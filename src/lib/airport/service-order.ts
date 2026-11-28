@@ -213,6 +213,38 @@ const PROVINCIAS = new Set([
   "lacar"
 ]);
 
+const altura = /^\d{1,5}[a-z]?$/i;
+const tipoDeCalle = /^(?:av\.?|avenida|calle|pasaje|pje\.?|boulevard)\s/i;
+const referencia = /^(?:barrio|zona|centro|hotel|hostal|hostería|hosteria|cabañas|piso|depto|lote|km)\b/i;
+
+function ordenarCalleYAltura(partes: string[]) {
+  const indice = partes.findIndex((parte) => altura.test(parte));
+  if (indice !== -1) {
+    const anterior = partes[indice - 1];
+    const siguiente = partes[indice + 1];
+    if (siguiente && !referencia.test(siguiente) && (!anterior || referencia.test(anterior) || tipoDeCalle.test(siguiente))) {
+      partes.splice(indice, 2, `${siguiente} ${partes[indice]}`);
+    } else if (anterior && !referencia.test(anterior)) {
+      partes.splice(indice - 1, 2, `${anterior} ${partes[indice]}`);
+    }
+  } else {
+    // «9 de Julio» y «3 Arroyos 120» ya empiezan con el nombre de la calle.
+    for (const [i, parte] of partes.entries()) {
+      const invertida = /^(\d{1,5}[a-z]?)\s+(\p{L}.*)$/iu.exec(parte);
+      if (invertida && !/^(?:de|cuadras?|metros?|personas?|pasajeros?|pax|habitaciones?)\b/i.test(invertida[2]) && !/\d/.test(invertida[2]) && !referencia.test(invertida[2])) {
+        partes[i] = `${invertida[2]} ${invertida[1]}`;
+        break;
+      }
+    }
+  }
+  // Algunas etiquetas traen el barrio antes del domicilio.
+  const barrio = partes.findIndex((parte) => /^(?:barrio|zona)\s/i.test(parte));
+  if (barrio >= 0 && /\s\d{1,5}[a-z]?$/i.test(partes[barrio + 1] ?? "")) {
+    [partes[barrio], partes[barrio + 1]] = [partes[barrio + 1], partes[barrio]];
+  }
+  return partes.join(", ");
+}
+
 export function recortarDireccion(valor: string) {
   const partes = valor
     .split(",")
@@ -233,7 +265,7 @@ export function recortarDireccion(valor: string) {
 
   const utiles = corte === -1 ? partes : partes.slice(0, corte);
 
-  return (utiles.length ? utiles.join(", ") : valor).trim();
+  return (utiles.length ? ordenarCalleYAltura(utiles) : valor).trim();
 }
 
 /**

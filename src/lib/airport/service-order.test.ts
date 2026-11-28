@@ -220,12 +220,24 @@ describe("orden de servicio del aeropuerto", () => {
       recortarDireccion(
         "Hotel el Viejo Esquiador, 1242, Avenida San Martín, Cantera, Centro, Municipio de San Martín de los Andes, Departamento Lácar, Neuquén, 8370, Argentina"
       )
-    ).toBe("Hotel el Viejo Esquiador, 1242, Avenida San Martín, Cantera, Centro");
+    ).toBe("Hotel el Viejo Esquiador, Avenida San Martín 1242, Cantera, Centro");
     expect(
       recortarDireccion("AV DAMIAN ELORRIAGA (ESQUINA LOS SAUCOS), San Martín de los Andes, Lácar, Neuquén")
     ).toBe("AV DAMIAN ELORRIAGA (ESQUINA LOS SAUCOS), San Martín de los Andes");
     expect(recortarDireccion("Rudecindo Roca 1066")).toBe("Rudecindo Roca 1066");
     expect(recortarDireccion("Municipio de San Martín de los Andes")).toBe("Municipio de San Martín de los Andes");
+  });
+
+  it.each([
+    ["1242, Avenida San Martín, Centro", "Avenida San Martín 1242, Centro"],
+    ["Rudecindo Roca, 1066, Centro", "Rudecindo Roca 1066, Centro"],
+    ["Barrio La Cascada, 123B Los Notros", "Los Notros 123B, Barrio La Cascada"],
+    ["9 de Julio 123", "9 de Julio 123"],
+    ["9 de Julio", "9 de Julio"],
+    ["2 cuadras del puente", "2 cuadras del puente"],
+    ["Ruta 40, km 2220", "Ruta 40, km 2220"]
+  ])("presenta %s en el orden que lee el chofer", (entrada, esperada) => {
+    expect(recortarDireccion(entrada)).toBe(esperada);
   });
 
   it("el nombre del archivo lleva el vuelo cuando es una hoja por servicio", () => {
@@ -384,7 +396,7 @@ describe("orden de servicio del aeropuerto", () => {
     expect(fila).not.toBeNull();
     // Tres renglones de texto: 3 × 12 + 6. Con el alto fijo de antes (18) se veía sólo la primera línea.
     expect(fila!.height).toBeGreaterThanOrEqual(42);
-    expect(fila!.alojamiento).toContain("Avenida San Martín, Cantera, Centro");
+    expect(fila!.alojamiento).toContain("Avenida San Martín 1242, Cantera, Centro");
   });
 
   it("la fecha del encabezado es el día del servicio, sin corrimiento de zona", () => {
