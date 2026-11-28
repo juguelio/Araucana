@@ -9,6 +9,7 @@ const SLOW_QUERY_MS = Number(process.env.SLOW_QUERY_MS) || 300;
 
 function createClient() {
   const client = new PrismaClient({
+    omit: { passenger: { crmProfileId: true } },
     log: [
       { emit: "event", level: "query" },
       ...(process.env.NODE_ENV === "development" ? (["error", "warn"] as const) : (["error"] as const)).map((level) => ({ emit: "stdout" as const, level }))

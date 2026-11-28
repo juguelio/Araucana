@@ -27,6 +27,7 @@ export const auditActionLabels: Record<AuditAction, string> = {
 };
 
 export const auditEntityLabels: Record<AuditEntity, string> = {
+  PASSENGER: "Pasajeros del CRM",
   SESSION: "Accesos",
   RESERVATION: "Reservas y pagos",
   ACCOUNTING_ENTRY: "Contabilidad",
@@ -135,6 +136,7 @@ const fieldLabels: Record<string, string> = {
   duration: "Duración",
   photos: "Fotos",
   isOpen: "Abierta",
+  crmProfiles: "Fichas del CRM",
   firstName: "Nombre",
   lastName: "Apellido",
   documentType: "Tipo de documento",

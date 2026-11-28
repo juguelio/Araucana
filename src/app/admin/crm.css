@@ -12,3 +12,17 @@
 .crm-search .form-actions {
   align-items: end;
 }
+
+.crm-match {
+  margin-block: 1rem;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  border: 1px solid #ccd8d4;
+  border-radius: 1rem;
+  background: white;
+}
+.crm-match h2 { margin: .25rem 0 1rem; overflow-wrap: anywhere; }
+.crm-match fieldset { min-width: 0; padding: 0; border: 0; margin: 0 0 1rem; }
+.crm-match legend { margin-bottom: .75rem; }
+.crm-match th small { display: block; font-weight: normal; }
+.crm-match input { accent-color: #1f5b4f; }
+.crm-match button:disabled { opacity: .55; cursor: default; }

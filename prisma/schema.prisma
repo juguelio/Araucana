@@ -497,7 +497,13 @@ model Passenger {
   nationality  String?
   reservations Reservation[]
   excursionBookings ExcursionBooking[]
+  /// Agrupación interna del CRM. Las reservas conservan la ficha original de cada alta.
+  crmProfileId String?
+  crmProfile   Passenger?  @relation("CrmPassengerProfile", fields: [crmProfileId], references: [id], onDelete: Restrict)
+  crmMembers   Passenger[] @relation("CrmPassengerProfile")
   createdAt    DateTime      @default(now())
+
+  @@index([crmProfileId])
 }
 
 /// Contador de pedidos por IP y ventana de tiempo: el freno contra ráfagas de reservas.
