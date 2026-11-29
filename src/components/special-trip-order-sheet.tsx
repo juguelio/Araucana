@@ -1,8 +1,10 @@
 import { ORDER_LOGO_PNG_BASE64 } from "@/lib/airport/service-order-logo";
 import { argentina, pointsForLeg, statuses, tripContactLabel, type Leg } from "@/lib/special-trips/data";
+import type { LegalCompanies } from "@/lib/special-trips/legal-companies";
 import { ultimoDia } from "@/lib/special-trips/rango";
 import type { SpecialTripOrder } from "@/lib/special-trips/service-order";
 import { CabeceraOrden } from "./service-order-header";
+import { SpecialTripTransportSheet } from "./special-trip-transport-sheet";
 import "./service-order-sheet.css";
 import styles from "./special-trip-order-sheet.module.css";
 
@@ -27,7 +29,7 @@ function legTitle({ origin, destination }: Leg, number: number) {
   return `Tramo ${number}`;
 }
 
-export function SpecialTripOrderSheet({ trip }: { trip: SpecialTripOrder }) {
+export function SpecialTripOrderSheet({ trip, legal }: { trip: SpecialTripOrder; legal?: LegalCompanies }) {
   const dates = calendar.formatRange(trip.serviceDate, ultimoDia(trip));
   const status = statuses[trip.status as keyof typeof statuses] ?? trip.status;
 
@@ -86,6 +88,7 @@ export function SpecialTripOrderSheet({ trip }: { trip: SpecialTripOrder }) {
         <p className={styles.text}>{trip.notes}</p>
       </section>}
       <footer className={styles.signature}>Firma del chofer</footer>
+      {legal && <SpecialTripTransportSheet trip={trip} legal={legal} />}
     </article>
   );
 }
