@@ -9,6 +9,8 @@ import {
   SERVICE_ORDER_COLUMNS,
   serviceOrderRow,
   tituloDelTotal,
+  asignacionDeLaOrden,
+  totalesPorSentido,
   type ServiceOrderBlock
 } from "@/lib/airport/service-order";
 import { CeldaDeLaOrden, CeldaPieDeLaOrden } from "./service-order-cells";
@@ -47,8 +49,6 @@ export function groupAirportPair(blocks: readonly ServiceOrderBlock[]) {
  * Excel. Cada bloque es una orden: un vuelo, o una nave del vuelo cuando sale con más de una.
  */
 export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarResumen = true, accionesDeOrden, filasDeOrden, pieDeOrden }: ServiceOrderSheetProps) {
-  const totalDelDia = blocks.reduce((suma, bloque) => suma + bloque.totalCents, 0);
-  const totalPasajeros = blocks.reduce((suma, bloque) => suma + lugaresDeLaOrden(bloque), 0);
   const currency = blocks.find((bloque) => bloque.passengers.length)?.passengers[0]?.currency ?? "ARS";
   const conAcciones = variante === "panel";
   const fecha = fechaDeLaOrden(date);
@@ -77,7 +77,8 @@ export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarRes
                     <span className="orden-inicio-rotulo">Inicio de recorrida</span> <strong>{inicio}</strong>
                   </span>
                 ) : null}
-                <span>{blockTimeLabel(block, { sinRecorrida: Boolean(inicio) })}</span>
+                <span>{blockTimeLabel(block, { sinRecorrida: Boolean(inicio), sinNave: true })}</span>
+                <span className="orden-nave">{asignacionDeLaOrden(block)}</span>
               </h2>
               {accionesDeOrden ? accionesDeOrden(block) : null}
             </div>
@@ -116,8 +117,7 @@ export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarRes
                 <tr>
                   <CeldaPieDeLaOrden colSpan={5}>
                     <div className="orden-pasajeros">
-                      <span>Pasajeros IN <strong>{block.direction === "ARRIVAL" ? pasajeros : 0}</strong></span>
-                      <span>Pasajeros OUT <strong>{block.direction === "DEPARTURE" ? pasajeros : 0}</strong></span>
+                      <span>Pasajeros {block.direction === "ARRIVAL" ? "IN" : "OUT"} <strong>{pasajeros}</strong></span>
                     </div>
                   </CeldaPieDeLaOrden>
                   <td colSpan={3}>{tituloDelTotal(block)} · {plata(block.totalCents, currency)}</td>
@@ -133,10 +133,9 @@ export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarRes
 
       {mostrarResumen && blocks.length > 0 ? (
         <footer className="orden-total no-print">
-          <span>
-            {totalPasajeros} pasajero(s) · {blocks.length} {blocks.length === 1 ? "orden" : "órdenes"}
-          </span>
-          <strong>TOTAL DEL DÍA {plata(totalDelDia, currency)}</strong>
+          {totalesPorSentido(blocks).map(total => (
+            <strong key={total.sentido}>Total {total.sentido} · {total.pasajeros} pasajeros · {plata(total.monto, currency)}</strong>
+          ))}
         </footer>
       ) : null}
 

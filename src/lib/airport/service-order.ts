@@ -1,3 +1,4 @@
+import { COMPANY_CUIT_LABEL } from "../company";
 import { isPaihuen, paihuenPickupTime, PAIHUEN_POINT } from "./paihuen";
 /**
  * Orden de servicio del aeropuerto: la hoja que se le entrega al chofer.
@@ -162,13 +163,13 @@ const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
 /**
- * «Jueves 10-feb»: la fecha tal como la escribe el cliente en la planilla.
+ * «Jueves 10-feb-2026»: la fecha tal como la escribe el cliente en la planilla.
  * La fecha del servicio es un día de calendario, así que se lee en UTC: pasarla por la zona
  * argentina (UTC−3) la corre al día anterior.
  */
 export function fechaDeLaOrden(date: string) {
   const valor = new Date(`${date}T12:00:00.000Z`);
-  return `${DIAS[valor.getUTCDay()]} ${String(valor.getUTCDate()).padStart(2, "0")}-${MESES[valor.getUTCMonth()]}`;
+  return `${DIAS[valor.getUTCDay()]} ${String(valor.getUTCDate()).padStart(2, "0")}-${MESES[valor.getUTCMonth()]}-${valor.getUTCFullYear()}`;
 }
 
 export function plata(cents: number, currency = "ARS") {
@@ -664,6 +665,11 @@ export function naveDeLaOrden(block: ServiceOrderBlock) {
   return bloqueSinNaveAsignada(block) ? "sin nave asignada" : null;
 }
 
+export function asignacionDeLaOrden(block: ServiceOrderBlock) {
+  const servicio = block.privateOrderId ? "Privada · " : "";
+  return `${servicio}Nave: ${block.vehicle?.name || "Sin asignar"} · Chofer: ${block.vehicle?.driver || "Sin asignar"}`;
+}
+
 function conNave(block: ServiceOrderBlock) {
   const nave = naveDeLaOrden(block);
   return nave ? ` · ${nave}` : "";
@@ -681,7 +687,7 @@ export function inicioDeRecorrida(block: ServiceOrderBlock) {
  * Renglón de horario del bloque: lo que va en la banda sobre los pasajeros. Con `sinRecorrida` deja
  * afuera la hora de inicio de la recorrida, para cuando la hoja la muestra remarcada aparte.
  */
-export function blockTimeLabel(block: ServiceOrderBlock, { sinRecorrida = false }: { sinRecorrida?: boolean } = {}) {
+export function blockTimeLabel(block: ServiceOrderBlock, { sinRecorrida = false, sinNave = false }: { sinRecorrida?: boolean; sinNave?: boolean } = {}) {
   if (block.flights.length > 1) {
     // Varios vuelos en la misma vuelta: cada uno con su hora, en el orden en que salen o llegan.
     const vuelos = block.flights
@@ -692,7 +698,7 @@ export function blockTimeLabel(block: ServiceOrderBlock, { sinRecorrida = false 
       })
       .join(" + ");
     const recorrida = block.direction === "DEPARTURE" && !sinRecorrida ? ` · recorrida ${horaEnSalta(block.operationAt)}` : "";
-    return `${block.heading} ${vuelos}${recorrida}${conNave(block)}`;
+    return `${block.heading} ${vuelos}${recorrida}${sinNave ? "" : conNave(block)}`;
   }
   if (block.direction === "DEPARTURE") {
     const despegue = horaEnSalta(block.flightAt);
@@ -701,14 +707,14 @@ export function blockTimeLabel(block: ServiceOrderBlock, { sinRecorrida = false 
     // el papel no puede esconder la hora a la que estaba citado (issue #140).
     const corrido = despegue !== programado ? ` (programado ${programado})` : "";
     const recorrida = sinRecorrida ? "" : ` · recorrida ${horaEnSalta(block.operationAt)}`;
-    return `${block.heading} ${block.flightNumber}${recorrida} · despegue ${despegue}${corrido}${conNave(block)}`;
+    return `${block.heading} ${block.flightNumber}${recorrida} · despegue ${despegue}${corrido}${sinNave ? "" : conNave(block)}`;
   }
 
   const llega = horaEnSalta(block.flightAt);
   const programado = horaEnSalta(block.scheduledAt);
   const demorado = llega !== programado ? ` (programado ${programado})` : "";
 
-  return `${block.heading} ${block.flightNumber} · llega ${llega}${demorado}${conNave(block)}`;
+  return `${block.heading} ${block.flightNumber} · llega ${llega}${demorado}${sinNave ? "" : conNave(block)}`;
 }
 
 export const SERVICE_ORDER_COLUMNS = [
@@ -742,6 +748,18 @@ export function serviceOrderRow(pasajero: ServiceOrderPassenger): string[] {
     pasajero.contact,
     pasajero.paymentMethod ?? ""
   ];
+}
+
+export function totalesPorSentido(blocks: ServiceOrderBlock[]) {
+  return (["ARRIVAL", "DEPARTURE"] as const).flatMap(direction => {
+    const ordenes = blocks.filter(block => block.direction === direction);
+    if (!ordenes.length) return [];
+    return [{
+      sentido: direction === "ARRIVAL" ? "IN" : "OUT",
+      pasajeros: ordenes.reduce((sum, block) => sum + lugaresDeLaOrden(block), 0),
+      monto: ordenes.reduce((sum, block) => sum + block.totalCents, 0)
+    }];
+  });
 }
 
 /** «Total OUT 1671 · Sprinter 1910»: el pie de cada orden. */
@@ -898,19 +916,19 @@ export async function buildServiceOrderWorkbook(
 
   sheet.mergeCells("C1:E1");
   const titulo = sheet.getCell("C1");
-  titulo.value = "ORDEN DE SERVICIO";
+  titulo.value = "Traslados Aeropuerto Chapelco";
   titulo.font = { bold: true, size: 17, color: { argb: "FFFFFFFF" } };
   titulo.alignment = { horizontal: "center", vertical: "middle" };
 
   sheet.mergeCells("C2:E2");
   const subtitulo = sheet.getCell("C2");
-  subtitulo.value = "Traslados AEROPUERTO CHAPELCO";
+  subtitulo.value = `La Araucana Viajes S.R.L. · ${COMPANY_CUIT_LABEL}`;
   subtitulo.font = { size: 10.5, color: { argb: "FFD5E1DC" } };
   subtitulo.alignment = { horizontal: "center", vertical: "middle" };
 
   sheet.mergeCells("C3:E3");
   const emitida = sheet.getCell("C3");
-  emitida.value = `Emitida el ${emitidaEl(meta.generatedAt)}`;
+  emitida.value = `Orden de servicio · Emitida el ${emitidaEl(meta.generatedAt)}`;
   emitida.font = { size: 8, color: { argb: "FF9BB8AF" } };
   emitida.alignment = { horizontal: "center", vertical: "middle" };
 
@@ -925,14 +943,10 @@ export async function buildServiceOrderWorkbook(
   fecha.font = { bold: true, size: 13, color: { argb: "FFFFFFFF" } };
   fecha.alignment = { horizontal: "right", vertical: "middle" };
 
-  const pasajerosDelDia = blocks.reduce(
-    (total, block) => total + block.passengers.reduce((suma, pasajero) => suma + pasajero.seats, 0),
-    0
-  );
   sheet.mergeCells("F3:H3");
   const resumen = sheet.getCell("F3");
   const ordenesDelDia = blocks.length;
-  resumen.value = `${ordenesDelDia} ${ordenesDelDia === 1 ? "orden" : "órdenes"} · ${pasajerosDelDia} pasajeros`;
+  resumen.value = `${ordenesDelDia} ${ordenesDelDia === 1 ? "orden" : "órdenes"}`;
   resumen.font = { size: 8, color: { argb: "FF9BB8AF" } };
   resumen.alignment = { horizontal: "right", vertical: "top" };
 
@@ -961,26 +975,6 @@ export async function buildServiceOrderWorkbook(
   }
 
   for (const block of blocks) {
-    // Banda del vuelo: a la izquierda el rótulo de la operación, a la derecha cuántos van y cuánto.
-    const banda = sheet.getRow(fila);
-    sheet.mergeCells(`A${fila}:E${fila}`);
-    sheet.mergeCells(`F${fila}:H${fila}`);
-    const celdaBanda = banda.getCell(1);
-    celdaBanda.value = blockTimeLabel(block);
-    celdaBanda.font = { bold: true, size: 11, color: { argb: "FFFFFFFF" } };
-    celdaBanda.alignment = { vertical: "middle" };
-    const lugaresDelBloque = block.passengers.reduce((total, pasajero) => total + pasajero.seats, 0);
-    const celdaBandaMonto = banda.getCell(6);
-    celdaBandaMonto.value = `${lugaresDelBloque} ${lugaresDelBloque === 1 ? "pasajero" : "pasajeros"} · ${plata(
-      block.totalCents,
-      block.passengers[0]?.currency ?? "ARS"
-    )}`;
-    celdaBandaMonto.font = { bold: true, size: 10, color: { argb: "FFD5E1DC" } };
-    celdaBandaMonto.alignment = { vertical: "middle", horizontal: "right" };
-    pintarFila(sheet, { fila, desde: 1, hasta: SERVICE_ORDER_COLUMNS.length }, VERDE);
-    banda.height = 20;
-    fila += 1;
-
     // La hora de inicio de la recorrida va remarcada en su propio renglón: es la cita del chofer.
     const inicio = inicioDeRecorrida(block);
     if (inicio) {
@@ -994,6 +988,28 @@ export async function buildServiceOrderWorkbook(
       renglonInicio.height = 24;
       fila += 1;
     }
+
+    // Banda del vuelo: a la izquierda el rótulo de la operación, a la derecha cuántos van y cuánto.
+    const banda = sheet.getRow(fila);
+    sheet.mergeCells(`A${fila}:E${fila}`);
+    sheet.mergeCells(`F${fila}:H${fila}`);
+    const celdaBanda = banda.getCell(1);
+    const nave = asignacionDeLaOrden(block);
+    const horario = blockTimeLabel(block, { sinNave: true, sinRecorrida: true });
+    celdaBanda.value = [horario, nave].filter(Boolean).join("\n");
+    celdaBanda.font = { bold: true, size: 11, color: { argb: "FFFFFFFF" } };
+    celdaBanda.alignment = { vertical: "middle", wrapText: true };
+    const lugaresDelBloque = block.passengers.reduce((total, pasajero) => total + pasajero.seats, 0);
+    const celdaBandaMonto = banda.getCell(6);
+    celdaBandaMonto.value = `${lugaresDelBloque} ${lugaresDelBloque === 1 ? "pasajero" : "pasajeros"} · ${plata(
+      block.totalCents,
+      block.passengers[0]?.currency ?? "ARS"
+    )}`;
+    celdaBandaMonto.font = { bold: true, size: 10, color: { argb: "FFD5E1DC" } };
+    celdaBandaMonto.alignment = { vertical: "middle", horizontal: "right" };
+    pintarFila(sheet, { fila, desde: 1, hasta: SERVICE_ORDER_COLUMNS.length }, VERDE);
+    banda.height = 20 * (lineasDeTexto(horario, ANCHOS.slice(0, 5).reduce<number>((a, b) => a + b, 0), 11) + (nave ? 1 : 0));
+    fila += 1;
 
     block.passengers.forEach((pasajero, indice) => {
       const renglon = sheet.getRow(fila);
@@ -1100,23 +1116,26 @@ export async function buildServiceOrderWorkbook(
     fila += 2;
   }
 
-  if (blocks.length > 0) {
+  for (const resumen of totalesPorSentido(blocks)) {
     const total = sheet.getRow(fila);
     sheet.mergeCells(`A${fila}:E${fila}`);
     const etiquetaTotal = total.getCell(1);
-    etiquetaTotal.value = blocks.length === 1 ? "TOTAL DE LA ORDEN" : "TOTAL DEL DÍA";
+    etiquetaTotal.value = `TOTAL ${resumen.sentido} · ${resumen.pasajeros} pasajeros`;
     etiquetaTotal.font = { bold: true, size: 12, color: { argb: "FFFFFFFF" } };
     etiquetaTotal.alignment = { horizontal: "right", vertical: "middle" };
     const montoTotal = total.getCell(6);
     montoTotal.value = plata(
-      blocks.reduce((suma, block) => suma + block.totalCents, 0),
+      resumen.monto,
       blocks[0].passengers[0]?.currency ?? "ARS"
     );
     montoTotal.font = { bold: true, size: 12, color: { argb: "FFFFFFFF" } };
     montoTotal.alignment = { horizontal: "right", vertical: "middle" };
     pintarFila(sheet, { fila, desde: 1, hasta: SERVICE_ORDER_COLUMNS.length }, VERDE_HONDO);
     total.height = 24;
+    fila += 1;
+  }
 
+  if (blocks.length > 0) {
     const nota = sheet.getRow(fila + 2);
     sheet.mergeCells(`A${fila + 2}:H${fila + 2}`);
     nota.getCell(1).value =

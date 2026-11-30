@@ -210,9 +210,9 @@ test("«Por chofer» muestra el día de cada trafic, le suma el IN y abre su hoj
   await expect(hoja.locator("section.orden-bloque").nth(0)).toContainText(recorrida[0].number);
   await expect(hoja.locator("section.orden-bloque").nth(1)).toContainText(`Ivo ${suffix}`);
   await expect(hoja.locator("section.orden-bloque").nth(0).locator(".orden-pasajeros > span"))
-    .toHaveText(["Pasajeros IN 0", "Pasajeros OUT 8"]);
+    .toHaveText(["Pasajeros OUT 8"]);
   await expect(hoja.locator("section.orden-bloque").nth(1).locator(".orden-pasajeros > span"))
-    .toHaveText(["Pasajeros IN 3", "Pasajeros OUT 0"]);
+    .toHaveText(["Pasajeros IN 3"]);
   await hoja.emulateMedia({ media: "print" });
   await expect(hoja.locator(".orden-bloque > .orden-cabecera:visible")).toHaveCount(1);
   const pdf = await hoja.pdf({ preferCSSPageSize: true });

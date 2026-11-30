@@ -737,3 +737,13 @@ td.orden-solo-papel { display: var(--orden-papel-celda, none); }
     padding: 2px 8px;
   }
 }
+
+.orden-bloque-cabeza .orden-bloque-titulo { display: grid; justify-items: start; gap: 3px; }
+.orden-cabecera .orden-nombre .orden-titulo { font-size: clamp(20px, 2.5vw, 28px); line-height: 1.1; }
+.orden-cabecera .orden-nombre { flex: 1; text-align: center; }
+.orden-empresa small { display: block; font-size: 10px; }
+.orden-cabecera > .orden-empresa,
+.orden-cabecera > .orden-fecha { flex: 0 1 25%; }
+@media screen and (max-width: 700px) {
+  .orden-cabecera .orden-nombre { align-self: center; }
+}

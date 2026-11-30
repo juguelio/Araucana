@@ -400,8 +400,8 @@ describe("orden de servicio del aeropuerto", () => {
   });
 
   it("la fecha del encabezado es el día del servicio, sin corrimiento de zona", () => {
-    expect(fechaDeLaOrden("2026-02-10")).toBe("Martes 10-feb");
-    expect(fechaDeLaOrden("2026-08-01")).toBe("Sábado 01-ago");
+    expect(fechaDeLaOrden("2026-02-10")).toBe("Martes 10-feb-2026");
+    expect(fechaDeLaOrden("2026-08-01")).toBe("Sábado 01-ago-2026");
   });
 
   describe("vista en pantalla (issue #118)", () => {
