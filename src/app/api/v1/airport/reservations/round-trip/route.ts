@@ -1,3 +1,4 @@
+import { publicBookingEnabled, publicBookingPausedMessage } from "@/lib/booking/public-booking";
 import { NextResponse } from "next/server";
 import { cuposDeReserva, limitarPedido } from "@/lib/api/rate-limit";
 import { handleApiError, jsonError } from "@/lib/api/responses";
@@ -37,6 +38,7 @@ export async function POST(request: Request) {
   // El alta desde el panel es de un usuario logueado: el freno por IP es para el formulario público.
   const fromAdmin = new URL(request.url).searchParams.get("source") === "admin";
   if (!fromAdmin) {
+    if (!publicBookingEnabled) return jsonError("PUBLIC_BOOKING_PAUSED", publicBookingPausedMessage, 403);
     const rafaga = await limitarPedido(request, cuposDeReserva);
     if (rafaga) return rafaga;
   }

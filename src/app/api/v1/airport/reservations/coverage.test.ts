@@ -5,6 +5,9 @@ import { getAppUserFromToken, getTokenFromRequest, requireReservationsUser } fro
 import type { AirportCoverage, PickupPoint } from "@/lib/airport/pickup-zone";
 import { POST } from "./route";
 
+vi.mock("@/lib/booking/public-booking", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/booking/public-booking")>(), publicBookingEnabled: true
+}));
 vi.mock("@/lib/airport/booking", () => ({ createAirportReservation: vi.fn() }));
 vi.mock("@/lib/airport/pickup-zone-settings", () => ({ getAirportCoverage: vi.fn() }));
 vi.mock("@/lib/auth/service", () => ({

@@ -1,5 +1,6 @@
 "use server";
 
+import { publicBookingEnabled, publicBookingPausedMessage } from "@/lib/booking/public-booking";
 import { revalidatePath } from "next/cache";
 import { getAppUserFromToken } from "@/lib/auth/service";
 import { BookingError, createRouteRoundTripReservation, createWebReservation } from "@/lib/booking/repository";
@@ -36,6 +37,8 @@ const bookingMessages: Record<string, string> = {
 };
 
 export async function createReservationAction(input: CreateReservationInput, returnScheduleId?: string, regreso?: { boardingStop?: string; dropoffStop?: string }): Promise<ReservationActionResult> {
+  if (!publicBookingEnabled) return { ok: false, message: publicBookingPausedMessage };
+
   const parsed = createReservationSchema.safeParse(input);
 
   if (!parsed.success) {

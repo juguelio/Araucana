@@ -1,3 +1,4 @@
+import { publicBookingEnabled } from "@/lib/booking/public-booking";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SiteFooter } from "@/components/site-footer";
@@ -24,7 +25,7 @@ export default async function RoutesPage({ searchParams }: RoutesPageProps) {
   // Los tramos de aeropuerto se reservan por vuelo: elegirlos en el buscador lleva al flujo por vuelo.
   // Con «ida y vuelta» el buscador de la portada lleva al flujo que arma los dos tramos juntos.
   const airportSlug = airportSlugFromSelection(from) ?? airportSlugFromSelection(to);
-  if (airportSlug) {
+  if (publicBookingEnabled && airportSlug) {
     const query = date ? `?date=${encodeURIComponent(date)}` : "";
     const destino = idaYVuelta ? `/reservar/${airportSlug}/ida-y-vuelta${query}` : `/reservar/${airportSlug}${query}`;
     redirect(localizePath(destino, locale));
@@ -41,10 +42,10 @@ export default async function RoutesPage({ searchParams }: RoutesPageProps) {
             <h1 className="section-title">{t.subtitle}</h1>
           </div>
         </div>
-        <PublicBookingSearch catalog={catalog} locale={locale} query={params} />
+        {publicBookingEnabled && <PublicBookingSearch catalog={catalog} locale={locale} query={params} />}
         <section className="section" id="salidas">
           <div className="route-grid">
-            {catalog.services.length ? catalog.services.map(({route}) => (
+            {catalog.services.length ? catalog.services.map(({route, departures}) => (
               <article className={`route-card ${route.featured ? "featured" : ""}`} key={route.id}>
                 <div className="route-media" />
                 <div className="route-body">
@@ -60,6 +61,15 @@ export default async function RoutesPage({ searchParams }: RoutesPageProps) {
                       style: "currency", currency: route.currency
                     }).format(route.priceCents / 100) : "Consultar"}</span>
                   </div>
+                  {!publicBookingEnabled && departures.length > 0 && (
+                    <div className="schedule-rail">
+                      {departures.slice(0, 30).map((departure) => (
+                        <time className="schedule-card" key={departure.id} dateTime={new Date(departure.departureAt).toISOString()}>
+                          {new Date(departure.departureAt).toLocaleString(locale, { timeZone: "America/Argentina/Salta", dateStyle: "short", timeStyle: "short" })}
+                        </time>
+                      ))}
+                    </div>
+                  )}
                   <Link className="route-detail-link" href={localizePath(`/rutas/${route.slug}`, locale)} prefetch={true}>
                     Ver detalles de la ruta
                   </Link>

@@ -1,3 +1,4 @@
+import { publicBookingEnabled, publicBookingPausedMessage } from "@/lib/booking/public-booking";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { cuposDeReserva, limitarPedido } from "@/lib/api/rate-limit";
@@ -18,6 +19,7 @@ const bookingErrorResponses: Record<string, { message: string; status: number }>
 };
 
 export async function POST(request: Request) {
+  if (!publicBookingEnabled) return jsonError("PUBLIC_BOOKING_PAUSED", publicBookingPausedMessage, 403);
   const rafaga = await limitarPedido(request, cuposDeReserva);
   if (rafaga) return rafaga;
 

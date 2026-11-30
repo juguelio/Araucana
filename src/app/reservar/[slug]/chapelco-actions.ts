@@ -1,5 +1,6 @@
 "use server";
 
+import { publicBookingEnabled, publicBookingPausedMessage } from "@/lib/booking/public-booking";
 import { revalidatePath } from "next/cache";
 import { getAppUserFromToken } from "@/lib/auth/service";
 import { ChapelcoError, createChapelcoReservation } from "@/lib/chapelco/repository";
@@ -40,6 +41,8 @@ export type ChapelcoReservationActionResult =
 export async function createChapelcoReservationAction(
   input: ChapelcoReservationInput
 ): Promise<ChapelcoReservationActionResult> {
+  if (!publicBookingEnabled) return { ok: false, message: publicBookingPausedMessage };
+
   const parsed = chapelcoReservationSchema.safeParse(input);
 
   if (!parsed.success) {

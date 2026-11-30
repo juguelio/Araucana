@@ -1,3 +1,4 @@
+import { publicBookingEnabled } from "@/lib/booking/public-booking";
 import Link from "next/link";
 import { getStopFares } from "@/lib/booking/stop-fares";
 import { textoDeTerminales } from "@/lib/booking/terminals";
@@ -95,9 +96,9 @@ export default async function RouteDetailPage({ params }: RouteDetailPageProps) 
               <p className="lead">{route.description}</p>
               {terminales ? <p className="lead route-terminal">{terminales}</p> : null}
               <div className="hero-actions">
-                <Link className="cream-button" href={`/reservar/${route.slug}`} prefetch={true}>
+                {publicBookingEnabled && <Link className="cream-button" href={`/reservar/${route.slug}`} prefetch={true}>
                   Reservar asiento
-                </Link>
+                </Link>}
                 <Link className="ghost-button" href="/rutas" prefetch={true}>
                   Volver a rutas
                 </Link>
@@ -120,9 +121,9 @@ export default async function RouteDetailPage({ params }: RouteDetailPageProps) 
                 <span>Desde</span>
                 <strong>{formatPrice(route.priceCents, route.currency)}</strong>
               </div>
-              <Link className="button" href={`/reservar/${route.slug}`} prefetch={true}>
+              {publicBookingEnabled && <Link className="button" href={`/reservar/${route.slug}`} prefetch={true}>
                 Continuar
-              </Link>
+              </Link>}
             </div>
           </div>
         </section>

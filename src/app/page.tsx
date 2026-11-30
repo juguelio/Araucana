@@ -1,3 +1,4 @@
+import { publicBookingEnabled } from "@/lib/booking/public-booking";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { HistoricalMap } from "@/components/historical-map";
@@ -16,8 +17,8 @@ const whatsappUrl = "https://wa.me/5492944649049";
 export default async function HomePage() {
   const { locale, dict } = await getI18n();
   const home = (path: string) => localizePath(path, locale);
-  const catalog = await getTripCatalog();
-  const rutasAeropuerto = catalog.airports;
+  const catalog = publicBookingEnabled ? await getTripCatalog() : null;
+  const rutasAeropuerto = catalog?.airports ?? [];
   const rutaAeropuerto = rutasAeropuerto.find((r) => r.specialType !== "DEPARTURE") ?? rutasAeropuerto[0] ?? null;
   const rutaAeropuertoVuelta = rutasAeropuerto.find((r) => r.specialType === "DEPARTURE") ?? null;
   const finalStyle = { "--final-image": `url(${laninSummer.src})` } as CSSProperties;
@@ -25,9 +26,9 @@ export default async function HomePage() {
     number: `0${index + 1}`,
     title: item.title,
     text: item.text,
-    cta: [dict.services.book, dict.services.ask, dict.services.ask, dict.services.quote][index],
+    cta: [publicBookingEnabled ? dict.services.book : dict.services.ask, dict.services.ask, dict.services.ask, dict.services.quote][index],
     href: [
-      rutaAeropuerto ? `/reservar/${rutaAeropuerto.slug}` : "#chapelco",
+      rutaAeropuerto ? `/reservar/${rutaAeropuerto.slug}` : whatsappUrl,
       whatsappUrl,
       `${whatsappUrl}?text=${encodeURIComponent("Hola, quiero consultar por excursiones y destinos.")}`,
       `${whatsappUrl}?text=${encodeURIComponent("Hola, quiero consultar por un traslado grupal.")}`
@@ -48,7 +49,7 @@ export default async function HomePage() {
             <p className="new-hero-lead">{dict.hero.leadA}<br />{dict.hero.leadB}</p>
             <p className="new-hero-detail">{dict.hero.detail}</p>
             <div className="hero-actions">
-              <Link className="accent-button" href={home("/rutas")} prefetch={true}>{dict.hero.cta} <span>↗</span></Link>
+              <Link className="accent-button" href={home("/rutas")} prefetch={true}>{publicBookingEnabled ? dict.hero.cta : dict.routes.title} <span>↗</span></Link>
               <a className="hero-whatsapp-link" href={whatsappUrl} target="_blank" rel="noreferrer">{dict.nav.whatsapp} <span>↗</span></a>
             </div>
             <WeatherForecast />
@@ -76,13 +77,13 @@ export default async function HomePage() {
             </div>
             <div className="chapelco-actions">
               {rutaAeropuerto ? <Link className="accent-button" href={home(`/reservar/${rutaAeropuerto.slug}`)} prefetch={true}>{dict.featured.ctaFlight} <span>↗</span></Link> : null}
-              <Link className="cream-button" href={home("/rutas")} prefetch={true}>{dict.featured.ctaTransfer} <span>↗</span></Link>
+              <Link className="cream-button" href={home("/rutas")} prefetch={true}>{publicBookingEnabled ? dict.featured.ctaTransfer : dict.routes.title} <span>↗</span></Link>
             </div>
           </div>
-          <div className="booking-search-card">
+          {catalog && <div className="booking-search-card">
             <div className="booking-card-top"><span>{dict.featured.formTitle}</span></div>
             <PublicBookingSearch catalog={catalog} locale={locale} />
-          </div>
+          </div>}
         </section>
 
         <section className="page-shell new-section destination-section" id="destinos">
