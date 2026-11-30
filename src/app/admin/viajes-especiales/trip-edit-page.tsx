@@ -13,7 +13,7 @@ export async function TripEditPage({ id, initialDate }: { id?: string; initialDa
     where: { id }, include: { assignments: { orderBy: { startsAt: "asc" } } }
   }) : null;
   if (!trip && id) notFound();
-  const [vehicles, drivers] = await Promise.all([
+  const [vehicles, drivers, clients] = await Promise.all([
     prisma.vehicle.findMany({
       where: { OR: [{ isActive: true, kind: { not: "UTILITARIO" } }, { id: { in: trip?.assignments.map((a) => a.vehicleId) ?? [] } }] },
       orderBy: { name: "asc" }, select: { id: true, name: true, internalNumber: true, licensePlate: true }
@@ -21,11 +21,14 @@ export async function TripEditPage({ id, initialDate }: { id?: string; initialDa
     prisma.user.findMany({
       where: { OR: [{ role: "DRIVER", isActive: true }, { id: { in: trip?.assignments.flatMap((a) => a.driverId ?? []) ?? [] } }] },
       orderBy: { name: "asc" }, select: { id: true, name: true, email: true }
+    }),
+    prisma.referralAgency.findMany({
+      orderBy: { name: "asc" }, select: { name: true, legalName: true, cuit: true, contactName: true, phone: true }
     })
   ]);
   return <AdminShell title={trip ? "Editar viaje especial" : "Nuevo viaje especial"} eyebrow={trip?.client} role={user.role}
     action={<Link className="ghost-button" href={trip ? `/admin/viajes-especiales/${trip.id}` : "/admin/viajes-especiales"}>{trip ? "Volver al detalle" : "Volver a Viajes especiales"}</Link>}>
-    <TripForm key={trip?.id ?? "new"} vehicles={vehicles} drivers={drivers.map((d) => ({ id: d.id, name: d.name ?? d.email, email: d.email }))}
+    <TripForm key={trip?.id ?? "new"} vehicles={vehicles} drivers={drivers.map((d) => ({ id: d.id, name: d.name ?? d.email, email: d.email }))} clients={clients}
       draft={{
         id: trip?.id ?? null, version: trip?.updatedAt.toISOString() ?? null, client: trip?.client ?? "",
         serviceDate: trip?.serviceDate.toISOString().slice(0, 10) ?? initialDate ?? localInput(new Date()).slice(0, 10),
