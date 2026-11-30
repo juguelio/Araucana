@@ -15,7 +15,8 @@ import {
 } from "@/lib/booking/admin-filters";
 import { Paginador } from "@/components/admin-list/paginador";
 import { CopiarVoucher } from "@/components/copiar-voucher";
-import { absoluteUrl, voucherMessage, voucherPath, whatsappShareUrl } from "@/lib/booking/voucher";
+import { absoluteUrl, whatsappShareUrl } from "@/lib/booking/voucher";
+import { comprobanteDe, comprobanteLabel, comprobanteMessage, comprobantePath } from "@/lib/booking/comprobante";
 import { siteOrigin } from "@/lib/site-origin";
 import { approveDisabilityDocumentAction, rejectDisabilityDocumentAction, approveManualPaymentAction, rejectManualPaymentAction, manageReservationAction } from "./actions";
 import { reservationRowClassName } from "./row-style";
@@ -289,10 +290,12 @@ function FilaDeReserva({
   const detailPath = `/admin/reservas/${reservation.code}`;
   const codigo = formatShortCode(reservation.shortCode);
   const subtitulo = `${reservation.passenger} · ${codigo}`;
-  const voucherUrl = absoluteUrl(voucherPath(reservation.code), origen);
+  const comprobante = comprobanteDe(reservation.bookingMode);
+  const comprobanteNombre = comprobanteLabel(comprobante);
+  const comprobanteUrl = absoluteUrl(comprobantePath(reservation.code, comprobante), origen);
   const whatsappUrl = whatsappShareUrl(
     reservation.passengerPhone,
-    voucherMessage({ firstName: reservation.passenger.split(" ")[0], shortCode: codigo, url: voucherUrl })
+    comprobanteMessage({ firstName: reservation.passenger.split(" ")[0], shortCode: codigo, kind: comprobante, url: comprobanteUrl })
   );
   const companero = reservation.roundTripPartner;
   const conComprobante = estado.puedeSubirComprobante || (reservation.hasReceipt && estado.canViewReceipt);
@@ -344,7 +347,7 @@ function FilaDeReserva({
           <form action={manageReservationAction}>
             <Ocultos code={reservation.code} listQuery={listQuery} />
             <input type="hidden" name="operation" value="confirm" />
-            <button className="button table-action" type="submit" title="El pago ya está registrado: confirma la reserva y habilita el voucher.">{accion}</button>
+            <button className="button table-action" type="submit" title={`El pago ya está registrado: confirma la reserva y habilita el ${comprobanteNombre}.`}>{accion}</button>
           </form>
         ) : estado.accion === "whatsapp" && whatsappUrl ? (
           <a
@@ -352,8 +355,8 @@ function FilaDeReserva({
             href={whatsappUrl}
             rel="noopener noreferrer"
             target="_blank"
-            title={`Enviar el voucher por WhatsApp a ${reservation.passenger}`}
-            aria-label={`Enviar el voucher por WhatsApp a ${reservation.passenger}`}
+            title={`Enviar el ${comprobanteNombre} por WhatsApp a ${reservation.passenger}`}
+            aria-label={`Enviar el ${comprobanteNombre} por WhatsApp a ${reservation.passenger}`}
           >
             WhatsApp
           </a>
@@ -364,11 +367,11 @@ function FilaDeReserva({
           <Link className="menu-fila-item" href={detailPath}>Ver reserva</Link>
           <Link className="menu-fila-item" href={`${detailPath}/editar`}>Editar reserva</Link>
           {whatsappUrl && estado.accion !== "whatsapp" ? (
-            <a className="menu-fila-item" href={whatsappUrl} rel="noopener noreferrer" target="_blank">Enviar voucher por WhatsApp</a>
+            <a className="menu-fila-item" href={whatsappUrl} rel="noopener noreferrer" target="_blank">Enviar {comprobanteNombre} por WhatsApp</a>
           ) : null}
           {!whatsappUrl ? <span className="menu-fila-nota">Sin teléfono para WhatsApp</span> : null}
           <span className="menu-fila-copiar" data-mantener>
-            <CopiarVoucher url={voucherUrl} />
+            <CopiarVoucher url={comprobanteUrl} kind={comprobante} />
           </span>
           {conComprobante ? (
             <RowModal

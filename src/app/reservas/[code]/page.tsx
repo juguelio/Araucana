@@ -10,7 +10,8 @@ import Link from "next/link";
 import { SiteFooter } from "@/components/site-footer";
 import { getReservationByCode } from "@/lib/booking/repository";
 import { formatShortCode } from "@/lib/booking/codes";
-import { absoluteUrl, voucherMessage, voucherPath, whatsappShareUrl } from "@/lib/booking/voucher";
+import { absoluteUrl, whatsappShareUrl } from "@/lib/booking/voucher";
+import { comprobanteDe, comprobanteMessage, comprobantePath } from "@/lib/booking/comprobante";
 import { siteOrigin } from "@/lib/site-origin";
 import { ManualPaymentPanel } from "./manual-payment-panel";
 import { BoletoCard } from "./boleto-card";
@@ -53,14 +54,15 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
   const pickupStart = airport?.flight && reservation.status !== "CANCELLED"
     ? paihuenPickupTime(airportPickupStart({ ...airport.flight, direction: airport.direction }), retiroPaihuen)
     : null;
-  // Voucher (#166): el pasajero lo abre desde acá y lo puede reenviar por WhatsApp.
-  const voucherHref = voucherPath(reservation.code);
-  const voucherWhatsApp = whatsappShareUrl(
+  const comprobante = comprobanteDe(reservation.bookingMode);
+  const comprobanteHref = comprobantePath(reservation.code, comprobante);
+  const comprobanteWhatsApp = whatsappShareUrl(
     reservation.passenger.phone,
-    voucherMessage({
+    comprobanteMessage({
       firstName: reservation.passenger.firstName,
       shortCode: formatShortCode(reservation.shortCode),
-      url: absoluteUrl(voucherHref, await siteOrigin())
+      kind: comprobante,
+      url: absoluteUrl(comprobanteHref, await siteOrigin())
     })
   );
 
@@ -120,22 +122,29 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
               <Link className="ghost-button" href={`/reservas/${reservation.code}/boleto`}>
                 Ver mi boleto para imprimir
               </Link>
+              {comprobanteWhatsApp ? (
+                <a className="ghost-button" href={comprobanteWhatsApp} target="_blank" rel="noopener noreferrer">
+                  Compartir boleto por WhatsApp
+                </a>
+              ) : null}
             </div>
           </section>
         ) : null}
 
-        <section className="plain-card voucher-cta rp-voucher">
-          <div>
-            <p className="eyebrow">Voucher</p>
-            <p>Tu comprobante para presentar en el viaje, con las políticas de cancelación. Podés mostrarlo desde el celular o imprimirlo.</p>
-          </div>
-          <div className="form-actions">
-            <Link className="button" href={voucherHref}>Ver mi voucher</Link>
-            {voucherWhatsApp ? (
-              <a className="ghost-button" href={voucherWhatsApp} target="_blank" rel="noopener noreferrer">Compartir por WhatsApp</a>
-            ) : null}
-          </div>
-        </section>
+        {comprobante === "voucher" ? (
+          <section className="plain-card voucher-cta rp-voucher">
+            <div>
+              <p className="eyebrow">Voucher</p>
+              <p>Tu comprobante para presentar en el viaje, con las políticas de cancelación. Podés mostrarlo desde el celular o imprimirlo.</p>
+            </div>
+            <div className="form-actions">
+              <Link className="button" href={comprobanteHref}>Ver mi voucher</Link>
+              {comprobanteWhatsApp ? (
+                <a className="ghost-button" href={comprobanteWhatsApp} target="_blank" rel="noopener noreferrer">Compartir por WhatsApp</a>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
 
         <section className="rp-layout">
           <div className="plain-card rp-card">

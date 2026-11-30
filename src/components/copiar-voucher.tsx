@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import type { ComprobanteKind } from "@/lib/booking/comprobante";
 
 /**
- * Copia al portapapeles el link del voucher (#243). Dice «Copiar voucher», no «Copiar link»: el
- * admin no copia una dirección, copia el voucher. El admin lo necesita cuando el pasajero no dejó
- * teléfono: se lo pasa por donde pueda, sin tener que abrir el voucher y copiar la barra de
+ * Copia al portapapeles el link del comprobante (#243). Para una salida regular es el boleto; para
+ * aeropuerto, Chapelco y charter, el voucher. El admin lo necesita cuando el pasajero no dejó
+ * teléfono: se lo pasa por donde pueda, sin tener que abrir el documento y copiar la barra de
  * direcciones. Si el navegador no permite el portapapeles, cae a un textarea temporal para que el
  * botón nunca quede muerto.
  */
@@ -30,14 +31,16 @@ async function copiar(texto: string) {
   document.body.removeChild(area);
 }
 
-export function CopiarVoucher({ url }: { url: string }) {
+export function CopiarVoucher({ url, kind = "voucher" }: { url: string; kind?: ComprobanteKind }) {
   const [estado, setEstado] = useState<"no" | "si" | "error">("no");
+  const nombre = kind === "boleto" ? "boleto" : "voucher";
+  const titulo = kind === "boleto" ? "Boleto" : "Voucher";
 
   return (
     <button
       type="button"
       className="ghost-button"
-      title="Copia el link del voucher para mandárselo al pasajero"
+      title={`Copia el link del ${nombre} para mandárselo al pasajero`}
       onClick={async () => {
         try {
           await copiar(url);
@@ -48,7 +51,7 @@ export function CopiarVoucher({ url }: { url: string }) {
         }
       }}
     >
-      {estado === "si" ? "¡Voucher copiado!" : estado === "error" ? "No se pudo copiar" : "Copiar voucher"}
+      {estado === "si" ? `¡${titulo} copiado!` : estado === "error" ? "No se pudo copiar" : `Copiar ${nombre}`}
     </button>
   );
 }
