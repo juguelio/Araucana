@@ -127,6 +127,12 @@ it("valida las paradas y el precio privado sólo en administración", () => {
   const privateTransfer = { stops: [{ destination: "Villa Traful", passengers: 5 }], totalCents: 400000 };
   const input = { ...reserva, passengerCount: 5, privateTransfer };
   expect(adminAirportReservationSchema.parse(input).privateTransfer).toEqual(privateTransfer);
+  const withPoint = { ...privateTransfer, stops: [{ ...privateTransfer.stops[0], point: [-40.65, -71.4] }] };
+  expect(adminAirportReservationSchema.parse({ ...input, privateTransfer: withPoint }).privateTransfer).toEqual(withPoint);
+  for (const point of [[91, -71], [-40, -181], [0], ["-40", "-71"]]) {
+    const invalid = { ...privateTransfer, stops: [{ ...privateTransfer.stops[0], point }] };
+    expect(adminAirportReservationSchema.safeParse({ ...input, privateTransfer: invalid }).success).toBe(false);
+  }
   expect(airportReservationSchema.parse(input)).not.toHaveProperty("privateTransfer");
   expect(adminAirportReservationSchema.safeParse({ ...input, passengerCount: 4 }).success).toBe(false);
   expect(adminAirportReservationSchema.safeParse({ ...input, privateTransfer: { stops: privateTransfer.stops } }).success).toBe(true);

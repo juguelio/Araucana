@@ -175,6 +175,23 @@ it("mantiene dos reservas privadas pendientes separadas en una recorrida compart
   expect(orders.find(o => !o.privateOrderId)?.passengers.map(p => p.code)).toEqual(["Ana", "Beto"]);
 });
 
+it("conserva el orden y las coordenadas de cada parada privada repartida entre naves", () => {
+  const vehicles = ["a1", "a2"].map(id => ({ ...nave(id, id), seats: 2 }));
+  const orders = buildServiceOrderBlocks([reserva("Grupo", { ...ar, vehicles }, {
+    privateOrderId: "r1", passengerCount: 4,
+    privateStops: [
+      { destination: "Parada anotada", passengers: 1 },
+      { destination: "Hostería del Lago", passengers: 2, point: [-40.65, -71.4] },
+      { destination: "Recepción", passengers: 1, point: [-40.16, -71.35] }
+    ]
+  })]);
+  expect(orders.map(order => order.passengers.map(p => [p.lodging, p.pickup]))).toEqual([
+    [["Parada anotada", null], ["Recepción", { latitude: -40.16, longitude: -71.35 }]],
+    [["Hostería del Lago", { latitude: -40.65, longitude: -71.4 }]]
+  ]);
+  expect(orders.map(order => order.totalCents)).toEqual([100000, 0]);
+});
+
 it("reparte una parada privada entre naves y conserva un solo cobro y un enlace por chofer", () => {
   const vehicles = ["a1", "a2"].map(id => ({ ...nave(id, id), seats: 2 }));
   const orders = buildServiceOrderBlocks([reserva("Grupo", { ...ar, vehicles }, {

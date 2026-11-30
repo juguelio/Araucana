@@ -12,19 +12,21 @@ export type GoogleSuggestion = {
 export async function searchGoogleAirportPlaces(
   query: string,
   token: { current: google.maps.places.AutocompleteSessionToken | null },
-  signal: AbortSignal
+  signal: AbortSignal,
+  scope: "shared" | "private" = "shared"
 ): Promise<GoogleSuggestion[]> {
   const { AutocompleteSessionToken, AutocompleteSuggestion, Place } = await loadGoogleLibrary("places");
   if (signal.aborted) return [];
   token.current ??= new AutocompleteSessionToken();
-  const localQuery = (value: string) => splitPlaceQuery(value).context
+  const area = scope === "private" ? { locationBias: airportSearchBounds } : { locationRestriction: airportSearchBounds };
+  const localQuery = (value: string) => scope === "private" || splitPlaceQuery(value).context
     || normalizePlaceText(value).includes(normalizePlaceText(airportSearchLocality))
     ? value : `${value}, ${airportSearchLocality}`;
   let results: GoogleSuggestion[] = [];
   try {
     const response = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
       input: localQuery(query), sessionToken: token.current,
-      includedRegionCodes: ["ar"], locationRestriction: airportSearchBounds,
+      includedRegionCodes: ["ar"], ...area,
       language: "es", region: "ar"
     });
     results = response.suggestions.flatMap(({ placePrediction: prediction }) => prediction ? [{
@@ -43,7 +45,7 @@ export async function searchGoogleAirportPlaces(
       const { places } = await Place.searchByText({
         textQuery: localQuery(lodgingQuery || query),
         fields: ["id", "displayName", "formattedAddress", "types"],
-        locationRestriction: airportSearchBounds, language: "es", region: "ar", maxResultCount: 8
+        ...area, language: "es", region: "ar", maxResultCount: 8
       });
       if (signal.aborted) return [];
       results.push(...places.filter((place) => place.displayName && place.formattedAddress).map((place) => ({

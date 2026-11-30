@@ -94,7 +94,9 @@ function locationIqAutocomplete() {
   return url;
 }
 
-async function lookupNamedPlaces(query: string, requestSignal: AbortSignal): Promise<AirportPlaceSuggestion[]> {
+type SearchScope = "shared" | "private";
+
+async function lookupNamedPlaces(query: string, requestSignal: AbortSignal, scope: SearchScope = "shared"): Promise<AirportPlaceSuggestion[]> {
   const locationIqUrl = locationIqAutocomplete();
   const photonEndpoint = process.env.AIRPORT_PHOTON_URL
     || (process.env.NODE_ENV === "development" ? "https://photon.komoot.io/api/" : "");
@@ -105,8 +107,8 @@ async function lookupNamedPlaces(query: string, requestSignal: AbortSignal): Pro
 
   const { lat, lng } = airportSearchCenter;
   const params = locationIqUrl
-    ? { q: query, viewbox, bounded: "1", countrycodes: "ar", limit: "6", "accept-language": "es" }
-    : { q: query, bbox: viewbox, lat: String(lat), lon: String(lng), limit: "6" };
+    ? { q: query, viewbox, bounded: scope === "shared" ? "1" : "0", countrycodes: "ar", limit: "6", "accept-language": "es" }
+    : { q: query, ...(scope === "shared" ? { bbox: viewbox } : {}), lat: String(lat), lon: String(lng), limit: "6" };
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
 
   try {
@@ -171,12 +173,12 @@ async function nominatimStreetPoint(street: string, city: string, requestSignal:
  * Primero el geocoder comercial de la app y, si no la conoce o está limitado,
  * OpenStreetMap. Se cachea para no repetir la consulta por cada búsqueda.
  */
-async function lookupStreetPoint(street: string, city: string, requestSignal: AbortSignal): Promise<PickupPoint | null> {
-  const key = `${streetKey(street)},${normalizePlaceText(city)}`;
+async function lookupStreetPoint(street: string, city: string, requestSignal: AbortSignal, scope: SearchScope): Promise<PickupPoint | null> {
+  const key = `${scope}:${streetKey(street)},${normalizePlaceText(city)}`;
   const cached = streetPointCache.get(key);
   if (cached && Date.now() - cached.at < cached.ttl) return cached.point;
 
-  const named = await lookupNamedPlaces(`${street}, ${city}`, requestSignal).catch(() => []);
+  const named = await lookupNamedPlaces(`${street}, ${city}`, requestSignal, scope).catch(() => []);
   const match = named.find((candidate) => candidate.point
     && candidate.approximate && matchesLocality(candidate.label, city)
     && streetKey(candidate.label.split(",")[0]) === streetKey(street));
@@ -280,7 +282,7 @@ function nearbyDowntownReference(street: string, number: string, city: string): 
   return nearest ? { label: `${street} ${number}, ${city}`, point: nearest, source: "municipal", approximate: true, precision: "street" } : null;
 }
 
-async function suggestStreetAddress(name: string, context: string, address: NonNullable<ReturnType<typeof splitStreetAddress>>, signal: AbortSignal) {
+async function suggestStreetAddress(name: string, context: string, address: NonNullable<ReturnType<typeof splitStreetAddress>>, signal: AbortSignal, scope: SearchScope) {
   const locality = context.split(",")[0].trim() || airportSearchLocality;
   const nearby = nearbyDowntownReference(address.street, address.number, locality);
   // Las calles homónimas pueden compartir municipio. Una cuadra verificada permite
@@ -288,7 +290,7 @@ async function suggestStreetAddress(name: string, context: string, address: NonN
   const plausible = (point: PickupPoint | null) => !nearby?.point || (point !== null
     && Math.abs(point[0] - nearby.point[0]) < 0.01 && Math.abs(point[1] - nearby.point[1]) < 0.015);
   const street = normalizePlaceText(address.street);
-  const named = await lookupNamedPlaces(`${name}, ${locality}`, signal).catch((error: unknown) => error);
+  const named = await lookupNamedPlaces(`${name}, ${locality}`, signal, scope).catch((error: unknown) => error);
   const exact = Array.isArray(named)
     ? named.filter((match) => plausible(match.point) && matchesLocality(match.label, locality) && matchesStreetNumber(match.label, street, address.number))
     : [];
@@ -320,7 +322,7 @@ async function suggestStreetAddress(name: string, context: string, address: NonN
       continue;
     }
 
-    const candidates = await lookupNamedPlaces(label, signal).catch(() => []);
+    const candidates = await lookupNamedPlaces(label, signal, scope).catch(() => []);
     const canonical = normalizePlaceText(officialStreet);
     const canonicalExact = candidates.filter((candidate) => plausible(candidate.point) && matchesLocality(candidate.label, city) && matchesStreetNumber(candidate.label, canonical, address.number));
     if (canonicalExact.length) {
@@ -351,7 +353,7 @@ async function suggestStreetAddress(name: string, context: string, address: NonN
     }
     // La altura exacta no está en ningún geocoder, pero la calle puede estarlo:
     // se ancla el pin sobre el eje para que el operador lo arrastre hasta la altura.
-    const streetPoint = await lookupStreetPoint(officialStreet, city, signal);
+    const streetPoint = await lookupStreetPoint(officialStreet, city, signal, scope);
     if (streetPoint) {
       suggestions.push({ label, point: streetPoint, source: "georef", approximate: true, precision: "street" });
       continue;
@@ -370,7 +372,7 @@ async function suggestStreetAddress(name: string, context: string, address: NonN
   return suggestions;
 }
 
-export async function suggestProviderAirportPlaces(query: string, signal: AbortSignal): Promise<AirportPlaceSuggestion[]> {
+export async function suggestProviderAirportPlaces(query: string, signal: AbortSignal, scope: SearchScope = "shared"): Promise<AirportPlaceSuggestion[]> {
   if (isIntersectionQuery(query)) {
     const corners = await lookupAirportIntersection(query, signal).catch(() => []);
     if (corners.length > 0) {
@@ -383,13 +385,13 @@ export async function suggestProviderAirportPlaces(query: string, signal: AbortS
   const { name, context } = splitPlaceQuery(search);
   const address = splitStreetAddress(name);
   const matches = address
-    ? await suggestStreetAddress(name, context, address, signal)
-    : await lookupNamedPlaces(search, signal);
+    ? await suggestStreetAddress(name, context, address, signal, scope)
+    : await lookupNamedPlaces(search, signal, scope);
   const lodgingQuery = !address && lodgingSearchQuery(search);
   if (lodgingQuery && !signal.aborted) {
     // Complementa el nombre literal: «Hotel del Esquiador» puede estar registrado
-    // como «Hostal del Esquiador». La misma área geográfica sigue restringida.
-    matches.push(...await lookupNamedPlaces(lodgingQuery, signal).catch(() => []));
+    // como «Hostal del Esquiador».
+    matches.push(...await lookupNamedPlaces(lodgingQuery, signal, scope).catch(() => []));
   }
   const unique = [...new Map(matches.map((match) => [
     `${match.label}:${match.point ? match.point.join(",") : "sin-punto"}`, match
@@ -397,10 +399,10 @@ export async function suggestProviderAirportPlaces(query: string, signal: AbortS
   return context ? unique : prioritizeLocalPlaces(unique, (place) => place.label);
 }
 
-export async function suggestAirportPlaces(query: string, signal: AbortSignal): Promise<AirportPlaceSuggestion[]> {
+export async function suggestAirportPlaces(query: string, signal: AbortSignal, scope: SearchScope = "shared"): Promise<AirportPlaceSuggestion[]> {
   if (signal.aborted) return [];
   try {
-    const external = await suggestProviderAirportPlaces(query, signal);
+    const external = await suggestProviderAirportPlaces(query, signal, scope);
     return signal.aborted ? [] : withMunicipalLodgings(query, external);
   } catch (error) {
     if (signal.aborted) return [];

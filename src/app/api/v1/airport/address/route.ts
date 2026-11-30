@@ -1,3 +1,4 @@
+import { requireReservationsUser } from "@/lib/auth/service";
 import { NextResponse } from "next/server";
 import { handleApiError, jsonError } from "@/lib/api/responses";
 import { airportAddressSchema, lookupAirportAddress } from "@/lib/airport/address-lookup";
@@ -29,10 +30,13 @@ export async function POST(request: Request) {
       const number = typeof body?.number === "string" ? body.number : "";
       return NextResponse.json({ match: await resolveStreetAddress(parsed.data, number, request.signal) }, { headers: noStore });
     }
-    const result = body?.kind === "suggestions"
-      ? { matches: await suggestAirportPlaces(parsed.data, request.signal) }
-      : await lookupAirportAddress(parsed.data);
-    return NextResponse.json(result, { headers: noStore });
+    if (body?.kind === "suggestions") {
+      const scope = body.scope === "private" ? "private" : "shared";
+      if (scope === "private") await requireReservationsUser(request);
+      const matches = await suggestAirportPlaces(parsed.data, request.signal, scope);
+      return NextResponse.json({ matches }, { headers: noStore });
+    }
+    return NextResponse.json(await lookupAirportAddress(parsed.data), { headers: noStore });
   } catch (error) {
     return handleApiError(error);
   }

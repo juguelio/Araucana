@@ -58,3 +58,13 @@ it("descarta respuestas de búsquedas canceladas", async () => {
   expect(await searchGoogleAirportPlaces("esquiador", { current: null }, controller.signal)).toEqual([]);
   expect(textSearch).not.toHaveBeenCalled();
 });
+
+it("busca traslados privados en la localidad indicada", async () => {
+  const { autocomplete, textSearch } = setup();
+  await searchGoogleAirportPlaces("Hotel del Lago, Villa Traful", { current: null }, new AbortController().signal, "private");
+  expect(autocomplete.mock.calls[0][0].input).toBe("Hotel del Lago, Villa Traful");
+  for (const request of [autocomplete.mock.calls[0][0], textSearch.mock.calls[0][0]]) {
+    expect(request).toHaveProperty("locationBias");
+    expect(request).not.toHaveProperty("locationRestriction");
+  }
+});

@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import ExcelJS from "exceljs";
 import bcrypt from "bcryptjs";
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { privateStopsSchema } from "../../src/lib/airport/private-transfer";
 
 const url = process.env.E2E_DATABASE_URL;
 if (!url || process.env.E2E_ISOLATED_DATABASE !== "1" || !["localhost", "127.0.0.1"].includes(new URL(url).hostname)) throw new Error("Requires isolated local database");
@@ -16,6 +17,13 @@ async function login(request: APIRequestContext, email: string, password: string
   // El cliente HTTP de Playwright no reenvía la cookie Secure por el HTTP local del build.
   const { cookies } = await request.storageState();
   return { cookie: cookies.map(({ name, value }) => `${name}=${value}`).join("; ") };
+}
+
+async function anotarDireccion(page: Page, campo: string, direccion: string) {
+  const input = page.getByRole("combobox", { name: campo, exact: true });
+  const row = page.locator(".private-place-row").filter({ has: input });
+  await input.fill(direccion);
+  await row.getByRole("button", { name: "Anotar dirección", exact: true }).click();
 }
 
 test("cinco pasajeros en tres alojamientos con una orden privada y una nave asignada después", async ({ page }) => {
@@ -36,11 +44,26 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();
   await expect(page.getByRole("button", { name: /Ida · Llegada/ })).toContainText(flight.number);
   const stops = ["Hotel Lago, Villa La Angostura", "Cabañas del Río, Junín", "Hostería del Bosque, Traful"];
-  for (const [i, stop] of stops.entries()) {
-    if (i) await page.getByRole("button", { name: "Agregar parada" }).click();
-    await page.getByLabel(`Parada ${i + 1}`, { exact: true }).fill(stop);
+  await page.route("**/api/v1/airport/address", async route => {
+    const query = route.request().postDataJSON();
+    const matches = query.kind === "suggestions" && query.scope === "private" && query.address === "Hotel Lago"
+      ? [{ label: stops[0], point: [-40.765, -71.644], source: "photon", precision: "exact", approximate: false }]
+      : [];
+    await route.fulfill({ json: { matches } });
+  });
+  const hacia = page.locator('[data-private-leg="ida"] [data-campo="hacia"]');
+  await hacia.click();
+  await page.getByRole("combobox", { name: "Destino 1" }).fill("Hotel Lago");
+  await page.getByRole("option", { name: stops[0], exact: true }).click();
+  const map = page.getByRole("region", { name: "Mapa del punto del traslado" }).first();
+  await expect(map.locator(".leaflet-marker-icon")).toBeVisible();
+  await page.getByLabel("Pasajeros en la parada 1", { exact: true }).fill("2");
+  for (let i = 1; i < stops.length; i++) {
+    await page.getByRole("button", { name: "Agregar parada" }).click();
+    await anotarDireccion(page, `Destino ${i + 1}`, stops[i]);
     await page.getByLabel(`Pasajeros en la parada ${i + 1}`, { exact: true }).fill(i === 2 ? "1" : "2");
   }
+  await page.getByRole("button", { name: "Listo", exact: true }).click();
   await expect(page.getByLabel(/Precio total del tramo/)).toHaveCount(0);
   await page.getByRole("button", { name: "Crear agencia" }).click();
   await page.getByLabel("Nombre de la agencia").fill(`Agencia ${suffix}`);
@@ -61,10 +84,16 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   const code = page.url().split("/").pop()!;
   const saved = await db.reservation.findUniqueOrThrow({ where: { code }, include: { payment: true, privateAirportVehicles: true, airportDetails: true } });
   expect(saved).toMatchObject({ referredBy: `Agencia ${suffix}`, passengerCount: 5, totalCents: 10000000, privateAirportVehicles: [], payment: { amountCents: 10000000 }, airportDetails: { isPrivate: true } });
+  const recorded = privateStopsSchema.parse(saved.airportDetails?.privateStops);
+  expect(recorded).toMatchObject(stops.map((destination, i) => ({ destination, passengers: i === 2 ? 1 : 2 })));
+  expect(recorded.map(stop => stop.point ?? null)).toEqual([[-40.765, -71.644], null, null]);
   await expect(page.locator("body")).toContainText("Traslado privado · paradas y nave");
   await page.getByLabel("Nave exclusiva", { exact: true }).selectOption(vehicle.id);
   await page.getByRole("button", { name: "Guardar paradas y nave" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Traslado privado actualizado." })).toBeVisible();
+
+  const updated = await db.airportReservationDetails.findUniqueOrThrow({ where: { reservationId: saved.id } });
+  expect(privateStopsSchema.parse(updated.privateStops).map(stop => stop.point ?? null)).toEqual([[-40.765, -71.644], null, null]);
 
   const common = { routeSlug: slug, serviceDate: day, direction: "ARRIVAL", flightNumber: flight.number, passengerCount: 1,
     passenger: { firstName: "Otro", lastName: "Pasajero", phone: "+5492944123456", email: "", documentType: "DNI", documentId: "" } };
@@ -122,6 +151,8 @@ test("ida y vuelta privada conserva la tarifa de cada tramo y permite asignar la
 });
 
 test("el selector privado invierte el recorrido, cambia de día y reserva los vuelos elegidos", async ({ page }) => {
+  const browserErrors: string[] = [];
+  page.on("pageerror", error => browserErrors.push(error.message));
   const suffix = randomUUID().slice(0, 8);
   await page.setViewportSize({ width: 390, height: 844 });
   const email = `selector-${suffix}@example.com`;
@@ -144,20 +175,23 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
   await login(page.request, email, password);
   await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
   const privada = page.getByRole("checkbox", { name: /Privada · nave exclusiva/ });
-  const lugares = page.locator(".trip-search-places-row");
+  const lugares = page.locator(".trip-search-places-row").last();
   async function comprobarUbicacion() {
     const [fila, opcion] = await Promise.all([lugares.boundingBox(), privada.boundingBox()]);
     expect(fila && opcion && opcion.y >= fila.y + fila.height).toBe(true);
-    await expect(page.locator(".trip-search-places-row + label").getByRole("checkbox")).toHaveCount(1);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await comprobarUbicacion();
   await page.setViewportSize({ width: 390, height: 844 });
   await comprobarUbicacion();
   await privada.check();
-  await page.getByLabel("Parada 1", { exact: true }).fill("Villa Traful");
+  const ida = page.locator('[data-private-leg="ida"]');
+  const vuelta = page.locator('[data-private-leg="vuelta"]');
+  await ida.locator('[data-campo="hacia"]').click();
+  await anotarDireccion(page, "Destino 1", "Villa Traful");
+  await page.getByRole("button", { name: "Listo", exact: true }).click();
   await page.getByRole("button", { name: /Invertir: cambiar desde y hacia/ }).click();
-  await expect(page.locator('[data-campo="desde"]')).toContainText("Villa Traful");
+  await expect(ida.locator('[data-campo="desde"]')).toContainText("Villa Traful");
   await page.locator('[data-campo="DEPARTURE"]').click();
   await page.getByRole("button", { name: new RegExp("17:00.*Vuelo " + departure.number) }).click();
   await page.getByRole("link", { name: /Agregar vuelta/ }).click();
@@ -174,14 +208,30 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
   await expect(inbound).toContainText(arrival.number);
   await page.getByRole("button", { name: /Invertir: cambiar desde y hacia/ }).click();
   await page.getByRole("button", { name: "No, dejarlo así" }).click();
-  const ida = page.locator(".private-leg").first();
-  const vuelta = page.locator(".private-leg").last();
-  await expect(ida.getByLabel("Parada 1", { exact: true })).toHaveValue("Villa Traful");
+  await expect(ida.locator('[data-campo="desde"]')).toContainText("Villa Traful");
   await page.getByRole("button", { name: "Crear agencia" }).click();
   await page.getByLabel("Nombre de la agencia").fill(`Agencia ${suffix}`);
   await page.getByRole("button", { name: "Guardar agencia" }).click();
   await page.getByLabel(/Precio total del tramo de ida/).fill("9000");
-  await vuelta.getByLabel("Parada 1", { exact: true }).fill("Lago Hermoso");
+  await ida.locator('[data-campo="desde"]').click();
+  await expect(page.getByRole("textbox", { name: "Origen 1" })).toHaveValue("Villa Traful");
+  await vuelta.locator('[data-campo="hacia"]').click();
+  const destinoVuelta = page.getByRole("combobox", { name: "Destino 1" });
+  await expect(destinoVuelta).toHaveValue("");
+  await destinoVuelta.fill("Búsqueda sin confirmar");
+  await ida.locator('[data-campo="desde"]').click();
+  await expect(page.getByRole("textbox", { name: "Origen 1" })).toHaveValue("Villa Traful");
+  await vuelta.locator('[data-campo="hacia"]').click();
+  await expect(destinoVuelta).toHaveValue("");
+  await destinoVuelta.fill("Lago Hermoso");
+  const map = page.getByRole("region", { name: "Mapa del punto del traslado" });
+  await expect(map.locator(".leaflet-control-zoom")).toBeVisible();
+  const box = (await map.boundingBox())!;
+  await map.click({ position: { x: Math.round(box.width / 2 + 35), y: Math.round(box.height / 2) } });
+  await expect(map.locator(".leaflet-marker-icon")).toBeVisible();
+  await page.getByRole("button", { name: "Listo", exact: true }).click();
+  await expect(ida.locator('[data-campo="desde"]')).toContainText("Villa Traful");
+  await expect(vuelta.locator('[data-campo="hacia"]')).toContainText("Lago Hermoso");
   await page.getByLabel(/Precio total del tramo de vuelta/).fill("8000");
   await page.locator('[name="firstName"]').fill("Luz");
   await page.locator('[name="lastName"]').fill("Pérez");
@@ -189,10 +239,17 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
   await page.getByRole("button", { name: "Crear reserva privada" }).click();
   await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
   const saved = await db.reservation.findUniqueOrThrow({ where: { code: page.url().split("/").pop()! }, include: { airportDetails: true } });
-  expect(saved).toMatchObject({ totalCents: 900000, airportDetails: { isPrivate: true, flightId: departure.id } });
+  expect(saved).toMatchObject({ totalCents: 900000, airportDetails: { isPrivate: true, flightId: departure.id, privateStops: [{ destination: "Villa Traful", passengers: 1 }] } });
   expect(saved.roundTripId).toBeTruthy();
-  expect(await db.reservation.findFirst({ where: { roundTripId: saved.roundTripId, airportDetails: { flightId: arrival.id } } }))
-    .toMatchObject({ totalCents: 800000 });
+  const retorno = await db.reservation.findFirstOrThrow({
+    where: { roundTripId: saved.roundTripId, airportDetails: { flightId: arrival.id } }, include: { airportDetails: true }
+  });
+  expect(retorno).toMatchObject({ totalCents: 800000, airportDetails: { privateStops: [{ destination: "Lago Hermoso", passengers: 1 }] } });
+  const [parada] = privateStopsSchema.parse(retorno.airportDetails?.privateStops);
+  expect(parada.point?.[0]).toBeCloseTo(-40.153, 2);
+  expect(parada.point?.[1]).toBeGreaterThan(-71.344);
+  expect(parada.point?.[1]).toBeLessThan(-71.33);
+  expect(browserErrors).toEqual([]);
 });
 
 test("el tablero suma dos naves privadas y dos públicas con sus choferes en el mismo vuelo", async ({ page }) => {
@@ -213,7 +270,7 @@ test("el tablero suma dos naves privadas y dos públicas con sus choferes en el 
     email: `${name}-${suffix}@example.com`, role: "DRIVER", isActive: true } })));
   const leg = { flightNumber: flight.number, serviceDate: day, direction: "ARRIVAL", routeSlug: slug, passengerCount: 1,
     passenger: { firstName: "Sol", lastName: "Pérez", phone: "+5492944123456", email: "", documentType: "DNI", documentId: "" } };
-  for (const data of [{ ...leg, passengerCount: 10, privateTransfer: { stops: [{ destination: "Villa Traful", passengers: 10 }], totalCents: 5000 } },
+  for (const data of [{ ...leg, passengerCount: 10, privateTransfer: { stops: [{ destination: "Villa Traful", passengers: 10, point: [-40.66, -71.40] }], totalCents: 5000 } },
     { ...leg, pickupPoint: [-40.157, -71.353] }]) {
     const response = await page.request.post("/api/v1/airport/reservations?source=admin", { headers, data });
     expect(response.ok(), await response.text()).toBe(true);
@@ -281,9 +338,12 @@ test("el tablero suma dos naves privadas y dos públicas con sus choferes en el 
   ]));
   const reserva = await db.reservation.findUniqueOrThrow({ where: { id: original.privateReservationId! } });
   await page.goto(`/admin/reservas/${reserva.code}`);
-  await page.getByLabel("Parada 1", { exact: true }).fill("Hotel del Lago");
+  await anotarDireccion(page, "Destino 1", "Hotel del Lago");
   await page.getByRole("button", { name: "Guardar paradas", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Traslado privado actualizado" })).toBeVisible();
+  const editada = await db.airportReservationDetails.findUniqueOrThrow({ where: { reservationId: reserva.id } });
+  expect(editada.privateStops).toMatchObject([{ destination: "Hotel del Lago", passengers: 10 }]);
+  expect(privateStopsSchema.parse(editada.privateStops)[0].point ?? null).toBeNull();
   expect(await db.airportVehicleAssignment.count({ where: { privateReservationId: reserva.id } })).toBe(2);
   await page.getByRole("link", { name: "Administrar naves y choferes" }).click();
   await button.click();

@@ -1,4 +1,5 @@
 import { reservationPriceCents } from "@/lib/booking/admin-price";
+import { airportPickupPointSchema } from "./pickup-point-schema";
 import { privateTransferSchema, privatePassengerCount, type PrivateTransfer } from "./private-transfer";
 import { z } from "zod";
 import { fareCounts, hasFullFare, sinAdultoMensaje } from "@/lib/booking/passenger-fares";
@@ -29,7 +30,7 @@ export const privateFlightSchema = z.object({
     .refine((valor) => !Number.isNaN(Date.parse(valor)), "La fecha y hora del vuelo no son válidas.")
 });
 
-export const airportPickupPointSchema = z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]);
+export { airportPickupPointSchema };
 
 /**
  * Idempotencia del alta (#139): la clave la genera el formulario del pasajero (`crypto.randomUUID()`)

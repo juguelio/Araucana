@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { airportPickupPointSchema } from "./pickup-point-schema";
 import { reservationPriceCents } from "@/lib/booking/admin-price";
 
 export const privateStopsSchema = z.array(z.object({
   destination: z.string().trim().min(1, "Ingresá el alojamiento o la dirección de cada parada.").max(200),
-  passengers: z.number().int().min(1).max(24)
+  passengers: z.number().int().min(1).max(24),
+  point: airportPickupPointSchema.nullish()
 })).min(1, "Agregá al menos una parada.").max(24);
 
 export type PrivateStop = z.infer<typeof privateStopsSchema>[number];

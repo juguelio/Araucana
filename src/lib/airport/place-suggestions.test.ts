@@ -366,3 +366,19 @@ it("usa la cuadra verificada de Belgrano 437 si el proveedor devuelve Villa Lolo
     { label, source: "municipal", precision: "street", approximate: true, point: [-40.1528451, -71.3513691] }
   ]);
 });
+
+it("busca destinos privados más allá de la zona del traslado compartido", async () => {
+  vi.stubEnv("AIRPORT_GEOCODER_URL", "");
+  vi.stubEnv("AIRPORT_PHOTON_URL", "https://photon.test/api/");
+  const provider = vi.fn().mockImplementation(async () => Response.json({ features: [{
+    geometry: { type: "Point", coordinates: [-71.4, -40.65] },
+    properties: { name: "Villa Traful", type: "village" }
+  }] }));
+  vi.stubGlobal("fetch", provider);
+  const signal = new AbortController().signal;
+  const matches = await suggestAirportPlaces("Villa Traful", signal, "private");
+  expect(matches[0].point).toEqual([-40.65, -71.4]);
+  expect(provider.mock.calls[0][0].searchParams.has("bbox")).toBe(false);
+  await suggestAirportPlaces("Villa Traful", signal);
+  expect(provider.mock.calls[1][0].searchParams.has("bbox")).toBe(true);
+});

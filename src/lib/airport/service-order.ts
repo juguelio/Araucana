@@ -572,7 +572,8 @@ export function buildServiceOrderBlocks(
       flightAt: vueloAt ?? operationAt,
       estimatedAt,
       passengers: reserva.privateStops?.length ? reserva.privateStops.map((stop, index) => ({
-        ...pasajero, seats: stop.passengers, lodging: stop.destination, lodgingDetail: null, pickup: null,
+        ...pasajero, seats: stop.passengers, lodging: stop.destination, lodgingDetail: null,
+        pickup: stop.point ? { latitude: stop.point[0], longitude: stop.point[1] } : null,
         amountCents: index === 0 ? pasajero.amountCents : 0,
         payment: index === 0 ? pasajero.payment : "Incluido",
         paymentMethod: index === 0 ? pasajero.paymentMethod : null
@@ -587,7 +588,9 @@ export function buildServiceOrderBlocks(
   for (const { flightKey, vehicles, pickupGroupId: _grupo, ...grupo } of grupos.values()) {
     // La recorrida usa los extremos del traslado y respeta el orden manual. Los que no tienen
     // ubicación en el mapa van al final, sin inventar un punto para ellos.
-    const recorrida = ordenDeLaRecorrida(grupo.passengers, grupo.direction, oficina);
+    const ordenar = (pasajeros: ServiceOrderPassenger[]) => grupo.privateOrderId
+      ? pasajeros : ordenDeLaRecorrida(pasajeros, grupo.direction, oficina);
+    const recorrida = ordenar(grupo.passengers);
     const naveUnica = vehicles.length === 1 ? vehicles[0] : null;
     const separaFaltantes = grupo.flightIds.length > 1 && naveUnica !== null &&
       naveUnica.seats > 0 && lugaresDe(recorrida) > naveUnica.seats;
@@ -611,10 +614,10 @@ export function buildServiceOrderBlocks(
     const { porNave, sinNave } = grupo.privateOrderId
       ? repartirParadasPrivadas(recorrida, vehicles) : repartirEnNaves(recorrida, vehicles, grupo.flightIds.length > 1);
     for (const nave of vehicles) {
-      const pasajeros = ordenDeLaRecorrida(porNave.get(nave.assignmentId) ?? [], grupo.direction, oficina);
+      const pasajeros = ordenar(porNave.get(nave.assignmentId) ?? []);
       if (pasajeros.length || incluirVacias) ordenes.push(orden(nave, pasajeros));
     }
-    if (sinNave.length) ordenes.push(orden(null, ordenDeLaRecorrida(sinNave, grupo.direction, oficina)));
+    if (sinNave.length) ordenes.push(orden(null, ordenar(sinNave)));
   }
 
   // `sort` es estable: las naves de un mismo vuelo quedan en el orden en que se asignaron.

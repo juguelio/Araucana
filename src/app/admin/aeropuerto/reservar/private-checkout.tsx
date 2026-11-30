@@ -9,7 +9,8 @@ import { parseReservationPrice } from "@/lib/booking/admin-price";
 import { nuevaClaveDeIdempotencia } from "@/lib/booking/idempotency";
 import { privatePassengerCount, type PrivateStop } from "@/lib/airport/private-transfer";
 import { effectiveFlightTime } from "@/lib/airport/round-trip-summary";
-import { PrivateStopsFields, type PrivateVehicleOption } from "./private-stops-fields";
+import { PrivatePlacesEditor } from "./private-places-editor";
+import { PrivateVehicleField, type PrivateVehicleOption } from "./private-stops-fields";
 import type { AirportFares } from "@/lib/airport/fares";
 
 function emptyLeg() {
@@ -69,6 +70,22 @@ export function AirportTransferChoice({ children, fares, vehicles, slug }: {
         return;
       }
     }
+    for (const [index, leg] of legs.entries()) {
+      const stops = drafts[index].stops;
+      const tramo = index === 0 ? "ida" : "vuelta";
+      const missingPlace = stops.some(stop => !stop.destination.trim());
+      const invalidCount = stops.some(stop => !Number.isInteger(stop.passengers) || stop.passengers < 1);
+      if (missingPlace || invalidCount) {
+        const field = leg.direction === "ARRIVAL" ? "Hacia" : "Desde";
+        setError(missingPlace
+          ? `Elegí el lugar de cada parada en «${field}» del tramo de ${tramo}.`
+          : `Indicá cuántos pasajeros viajan en cada parada de la ${tramo}.`);
+        const trigger = event.currentTarget.querySelector<HTMLButtonElement>(`[data-private-panel="paradas-${tramo}"]`);
+        if (trigger?.getAttribute("aria-expanded") === "false") trigger.click();
+        trigger?.scrollIntoView({ block: "center" });
+        return;
+      }
+    }
     const issues = validateCheckoutPassenger(passenger, true, true);
     setErrors(issues);
     if (Object.keys(issues).length) { setError("Revisá los datos del titular."); return; }
@@ -112,7 +129,7 @@ export function AirportTransferChoice({ children, fares, vehicles, slug }: {
           const [draft, change] = i === 0 ? [first, setFirst] as const : [second, setSecond] as const;
           const manual = !leg.flight && draft.manualFor === manualKey(leg);
           return <section key={leg.direction} className="leg-card private-leg">
-            <h3>{i === 0 ? "Ida" : "Vuelta"} · {leg.direction === "ARRIVAL" ? "Dónde bajan" : "Dónde se buscan"}</h3>
+            <h3>{i === 0 ? "Ida" : "Vuelta"} · Vuelo y nave</h3>
             <button type="button" className="ghost-button" aria-expanded={manual} onClick={() => {
               leg.clearFlight();
               change({ ...draft, manualFor: manual ? "" : manualKey(leg), number: "", time: "" });
@@ -122,9 +139,8 @@ export function AirportTransferChoice({ children, fares, vehicles, slug }: {
                 onChange={e => change({ ...draft, number: e.target.value })} /></label>
               <label>Hora del vuelo<input type="time" required value={draft.time} onChange={e => change({ ...draft, time: e.target.value })} /></label>
             </>}
-            <PrivateStopsFields stops={draft.stops} vehicles={vehicles} vehicleId={draft.vehicleId}
-              onChange={stops => change({ ...draft, stops })} onVehicle={vehicleId => change({ ...draft, vehicleId })} />
-
+            <PrivateVehicleField total={privatePassengerCount(draft.stops)} vehicles={vehicles} vehicleId={draft.vehicleId}
+              onVehicle={vehicleId => change(current => ({ ...current, vehicleId }))} />
           </section>;
         })}
         <h3>Datos del titular</h3>
@@ -147,7 +163,22 @@ export function AirportTransferChoice({ children, fares, vehicles, slug }: {
     </form>;
   }
 
-  const place = first.stops.length > 1 ? `${first.stops.length} paradas` : first.stops[0].destination.trim() || "Alojamiento o dirección";
+  function placeLabel(index: number, direction: PrivateAirportLeg["direction"]) {
+    const { stops } = index === 0 ? first : second;
+    const place = stops[0].destination.trim();
+    if (!place) return direction === "ARRIVAL" ? "Buscar destino" : "Buscar origen";
+    return stops.length > 1 ? `${place} +${stops.length - 1}` : place;
+  }
+
+  function renderPlaces(index: number, direction: PrivateAirportLeg["direction"]) {
+    const [draft, setDraft] = index === 0 ? [first, setFirst] as const : [second, setSecond] as const;
+    function updateStops(stops: PrivateStop[]) {
+      setDraft(current => ({ ...current, stops }));
+      setError("");
+    }
+    return <PrivatePlacesEditor stops={draft.stops} onChange={updateStops} direction={direction} disabled={pending} />;
+  }
+
   const choice = (
     <label className="checkbox-row trip-search-private">
       <input type="checkbox" checked={privada} disabled={pending}
@@ -155,7 +186,7 @@ export function AirportTransferChoice({ children, fares, vehicles, slug }: {
       Privada · nave exclusiva para el grupo
     </label>
   );
-  return <PrivateAirportContext.Provider value={privada ? { place, renderForm } : null}>
+  return <PrivateAirportContext.Provider value={privada ? { placeLabel, renderPlaces, renderForm } : null}>
     <PrivateAirportChoiceContext.Provider value={choice}>{children}</PrivateAirportChoiceContext.Provider>
   </PrivateAirportContext.Provider>;
 }

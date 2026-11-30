@@ -7,10 +7,11 @@ import "leaflet/dist/leaflet.css";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import styles from "./airport-address-map.module.css";
 
-export function AirportDraggableMap({ point, approximate, precision, disabled, onMove, onSelect }: {
+export function AirportDraggableMap({ point, approximate, precision, pointHint, disabled, onMove, onSelect }: {
   point: PickupPoint | null;
   approximate: boolean;
   precision?: PickupPrecision | null;
+  pointHint?: string;
   disabled: boolean;
   onMove: (point: PickupPoint) => boolean;
   onSelect: (point: PickupPoint) => void;
@@ -67,7 +68,7 @@ export function AirportDraggableMap({ point, approximate, precision, disabled, o
     }
     const alreadyVisible = instance.hasLayer(pin);
     pin.setLatLng(point).addTo(instance);
-    if (!alreadyVisible || !instance.getBounds().contains(point)) instance.setView(point, precision === "street" ? 15 : 18);
+    if (!alreadyVisible || !instance.getBounds().contains(point)) instance.setView(point, precision === "street" ? 15 : 18, { animate: false });
     if (disabled) pin.dragging?.disable();
     else pin.dragging?.enable();
   }, [point, precision, disabled, ready]);
@@ -78,11 +79,11 @@ export function AirportDraggableMap({ point, approximate, precision, disabled, o
         <div ref={container} className={styles.zoneCanvas} role="region" aria-label="Mapa del punto del traslado" />
       </div>
       {ready && point ? (
-        <p className="muted">{precision === "street"
+        <p className="muted">{pointHint ?? (precision === "street"
           ? "Encontramos la calle, pero no la altura exacta. Arrastrá el marcador hasta la entrada y confirmalo."
           : approximate
             ? "Este lugar es una referencia. Arrastrá el marcador hasta el punto exacto y confirmalo."
-            : "Arrastrá el marcador hasta el punto correcto y confirmalo."}</p>
+            : "Arrastrá el marcador hasta el punto correcto y confirmalo.")}</p>
       ) : null}
       {ready && !point ? <p className="muted">Tocá el mapa para marcar el punto exacto.</p> : null}
       {failed ? <p className="field-error" role="alert">No pudimos cargar el mapa.</p> : null}

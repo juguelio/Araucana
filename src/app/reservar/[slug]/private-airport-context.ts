@@ -12,7 +12,8 @@ export type PrivateAirportLeg = {
 
 /** El alta administrativa aporta los campos privados al mismo buscador que usa el traslado compartido. */
 export const PrivateAirportContext = createContext<{
-  place: string;
+  placeLabel: (legIndex: number, direction: Sentido) => string;
+  renderPlaces: (legIndex: number, direction: Sentido) => ReactNode;
   renderForm: (search: ReactNode, legs: PrivateAirportLeg[], flightError: string) => ReactNode;
 } | null>(null);
 

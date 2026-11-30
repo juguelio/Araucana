@@ -678,7 +678,6 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
     <TripSearchBar locale={locale}
       orden={orden}
       lugaresExtra={privateCheckout ? undefined : lugaresExtra}
-      privatePlace={privateCheckout?.place}
       abrirLaVuelta={abrirLaVuelta}
       tramos={bloquesDelViaje.map((bloque, i): TramoDeLaBarra => ({
         sentido: bloque.sentido,

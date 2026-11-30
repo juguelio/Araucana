@@ -106,7 +106,7 @@ export function useAirportSearch({ slug, fares, initialDirection, initialDate, i
   function searchBar(onDirection?: () => void, onSelect?: () => void) {
     const detalle = detalleDeLaVuelta(sentido, fares);
     return (
-      <TripSearchBar locale={locale} tramos={[tramoDeLaBarra]} routeSlug={slug} lugaresExtra={esPrivada ? undefined : lugaresExtra} privatePlace={privada?.place}
+      <TripSearchBar locale={locale} tramos={[tramoDeLaBarra]} routeSlug={slug} lugaresExtra={esPrivada ? undefined : lugaresExtra}
         onAbrirVuelos={() => { if (!loaded.current) void cargarVuelos(date); }}
         onPedirOrden={esPrivada && !fares[sentido === "ARRIVAL" ? "DEPARTURE" : "ARRIVAL"] ? undefined : (nuevo) => {
           if (nuevo === sentido || !fares[nuevo]) return;

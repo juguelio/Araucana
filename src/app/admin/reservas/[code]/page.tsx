@@ -380,7 +380,7 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
           <h2>Traslado privado · paradas y nave</h2>
           {privateFleet ? <>
             {privateFleet[1].length > 1 && <p>Naves exclusivas · {privateFleet[1].map(a => a.vehicle.name).join(" / ")}</p>}
-            <PrivateTransferEdit code={reservation.code} initialStops={airport.privateStops}
+            <PrivateTransferEdit code={reservation.code} direction={airport.direction === "DEPARTURE" ? "DEPARTURE" : "ARRIVAL"} initialStops={airport.privateStops}
             initialVehicle={privateFleet[1].length > 1 ? null : privateFleet[1][0]?.vehicleId ?? ""} vehicles={privateFleet[0]} />
             {airport.flight && <Link className="ghost-button" href={`/admin/aeropuerto?date=${argentinaDateKey(airport.flight.scheduledAt)}#vuelo-${airport.flightId}`}>Administrar naves y choferes</Link>}
           </>
