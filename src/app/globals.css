@@ -1365,6 +1365,14 @@ svg {
   text-transform: uppercase;
 }
 
+.data-table th small {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .table-link {
   color: var(--primary);
   font-weight: 800;
