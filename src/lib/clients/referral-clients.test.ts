@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clientFiscalText, cuitCheckDigitIsValid, normalizeCuit, validateClientInput } from "./referral-clients";
+import { clientFiscalText, cuitCheckDigitIsValid, matchClientByName, normalizeCuit, validateClientInput } from "./referral-clients";
 
 describe("clientes con datos fiscales (#474)", () => {
   it("normaliza el CUIT con guiones y valida el dígito verificador", () => {
@@ -54,5 +54,16 @@ describe("clientes con datos fiscales (#474)", () => {
       "Teléfono: +54 297 420-285",
       "Contacto: Marina"
     ].join("\n"));
+  });
+
+  it("matchea el cliente de un viaje por nombre, sin importar mayúsculas ni espacios (#476)", () => {
+    const clients = [
+      { name: "ATEN", legalName: "Asociación de Trabajadores de la Educación", cuit: "30-70959195-5", contactName: "Marina", phone: "299 555 0101" },
+      { name: "Cumbres", legalName: "Cumbres del Sur S.A.", cuit: "30-71234567-1", contactName: null, phone: null }
+    ];
+    expect(matchClientByName(clients, "  aten ")?.contactName).toBe("Marina");
+    expect(matchClientByName(clients, "CUMBRES")?.name).toBe("Cumbres");
+    expect(matchClientByName(clients, "Grupo nuevo")).toBeUndefined();
+    expect(matchClientByName(clients, "   ")).toBeUndefined();
   });
 });

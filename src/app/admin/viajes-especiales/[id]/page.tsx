@@ -11,6 +11,8 @@ import {
 } from "@/lib/special-trips/data";
 import { parseTripLegs, planillaKindsForSpecialTrip } from "@/lib/departure-sheets/applicability";
 import { listDepartureSheetsForSpecialTrip } from "@/lib/departure-sheets/repository";
+import { clientFiscalText, getClient } from "@/lib/clients/referral-clients";
+import { CopyFiscalButton } from "@/app/admin/clientes/copy-fiscal-button";
 import { PlanillasSection } from "./planillas-section";
 import { cadenaDeDias, cantidadDias, esDeVariosDias, estadoDelDia, etiquetaRango, etiquetaRangoLarga, motivoParaNoUnir, ultimoDia } from "@/lib/special-trips/rango";
 import { dateOnly, localInput } from "@/lib/special-trips/data";
@@ -49,6 +51,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
     }
   });
   if (!trip) notFound();
+  const fiscalClient = await getClient(prisma, trip.client);
   const legs = z.array(legSchema).safeParse(trip.legs).data ?? [];
   // Varios días: el viaje figura en cada día del rango. Y si la planilla lo cargó un renglón por día
   // (mismo cliente, mismo servicio, días seguidos), se ofrece unirlo.
@@ -224,6 +227,25 @@ export default async function TripPage({ params, searchParams }: { params: Promi
               </p>
             )}
           </section>
+
+          {fiscalClient ? (
+            <section className="plain-card admin-section" id="cliente-fiscal">
+              <h2>Cliente</h2>
+              <div className="summary-list viaje-resumen">
+                <div><span>Ficha</span><strong>{fiscalClient.legalName || fiscalClient.name}</strong></div>
+                {fiscalClient.cuit ? <div><span>CUIT</span><strong>{fiscalClient.cuit}</strong></div> : null}
+                {fiscalClient.taxCondition ? <div><span>Condición fiscal</span><strong>{fiscalClient.taxCondition}</strong></div> : null}
+                {fiscalClient.fiscalAddress ? <div><span>Domicilio fiscal</span><strong>{fiscalClient.fiscalAddress}</strong></div> : null}
+                {fiscalClient.email ? <div><span>Email</span><strong>{fiscalClient.email}</strong></div> : null}
+                {fiscalClient.phone ? <div><span>Teléfono</span><strong>{fiscalClient.phone}</strong></div> : null}
+                {fiscalClient.contactName ? <div><span>Contacto</span><strong>{fiscalClient.contactName}</strong></div> : null}
+              </div>
+              <div className="inline-actions">
+                <CopyFiscalButton text={clientFiscalText(fiscalClient)} />
+                <Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(fiscalClient.name)}`}>Editar ficha</Link>
+              </div>
+            </section>
+          ) : null}
 
           <section className="plain-card admin-section" id="facturacion" data-falta={sinPrecio || undefined}>
             <h2>Facturación</h2>

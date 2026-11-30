@@ -1,10 +1,12 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
+import Link from "next/link";
 import {
   billingModes, emptyLeg, localInput, MAX_TRIP_PAYMENTS, parseMoney, paymentKinds, statuses,
   tripPaymentTotals, type AssignmentInput, type PaymentInput, type Leg
 } from "@/lib/special-trips/data";
+import { matchClientByName, type ClientOption } from "@/lib/clients/referral-clients";
 import styles from "./trip-form.module.css";
 import { TripItinerary } from "./trip-itinerary";
 import { TripFleetModal } from "./trip-fleet-modal";
@@ -21,7 +23,7 @@ type Draft = {
   supplier?: string | null; invoice?: string | null; invoiceDate?: string; paymentStatus?: string | null;
 };
 
-export function TripForm({ draft, vehicles, drivers }: { draft: Draft; vehicles: Option[]; drivers: Option[] }) {
+export function TripForm({ draft, vehicles, drivers, clients = [] }: { draft: Draft; vehicles: Option[]; drivers: Option[]; clients?: ClientOption[] }) {
   const [legs, setLegs] = useState(draft.legs.length ? draft.legs : [emptyLeg]);
   const [assignments, setAssignments] = useState(draft.assignments);
   const [savingAssignments, setSavingAssignments] = useState(false);
@@ -30,6 +32,19 @@ export function TripForm({ draft, vehicles, drivers }: { draft: Draft; vehicles:
   const [total, setTotal] = useState(draft.total);
   const [currency, setCurrency] = useState(draft.currency);
   const [billingMode, setBillingMode] = useState(draft.billingMode);
+  const initialClient = matchClientByName(clients, draft.client);
+  const [client, setClient] = useState(draft.client);
+  const [contactName, setContactName] = useState(draft.contactName ?? initialClient?.contactName ?? "");
+  const [contactPhone, setContactPhone] = useState(draft.contactPhone ?? initialClient?.phone ?? "");
+  const selectedClient = matchClientByName(clients, client);
+
+  function chooseClient(value: string) {
+    setClient(value);
+    const match = matchClientByName(clients, value);
+    if (!match) return;
+    if (!contactName.trim() && match.contactName) setContactName(match.contactName);
+    if (!contactPhone.trim() && match.phone) setContactPhone(match.phone);
+  }
   // Sale el / vuelve el: con la vuelta cargada el viaje figura en cada día y la nave queda ocupada el bloque.
   const [serviceDate, setServiceDate] = useState(draft.serviceDate);
   const [endDate, setEndDate] = useState(draft.endDate);
@@ -70,10 +85,26 @@ export function TripForm({ draft, vehicles, drivers }: { draft: Draft; vehicles:
             <section className={`plain-card admin-section ${styles.section}`}>
               <h2>Cliente y contacto</h2>
               <div className="admin-form-grid">
-                <label>Cliente o grupo<input name="client" required maxLength={500} defaultValue={draft.client} /></label>
+                <label className="span-2">Cliente o grupo
+                  <input name="client" required maxLength={500} list="clientes-especiales" value={client}
+                    onChange={(event) => chooseClient(event.target.value)} />
+                  <datalist id="clientes-especiales">
+                    {clients.map((option) => <option key={option.name} value={option.name}
+                      label={[option.legalName, option.cuit].filter(Boolean).join(" · ") || option.name} />)}
+                  </datalist>
+                  <small className="muted" style={{ display: "block", marginTop: 4 }}>
+                    Elegí un cliente con ficha fiscal o escribí un grupo nuevo.
+                  </small>
+                  {selectedClient ? <small className="muted" style={{ display: "block", marginTop: 2 }}>
+                    Ficha: {selectedClient.legalName || selectedClient.name}{selectedClient.cuit ? ` · CUIT ${selectedClient.cuit}` : ""} ·{" "}
+                    <Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(selectedClient.name)}`}>Ver datos fiscales</Link>
+                  </small> : null}
+                </label>
                 {draft.contact ? <label>Contacto del registro original<input name="contact" maxLength={500} defaultValue={draft.contact} /></label> : null}
-                <label>Nombre de referencia<input name="contactName" maxLength={120} autoComplete="name" defaultValue={draft.contactName ?? ""} /></label>
-                <label>Teléfono de contacto<input name="contactPhone" type="tel" maxLength={32} autoComplete="tel" defaultValue={draft.contactPhone ?? ""} /></label>
+                <label>Nombre de referencia<input name="contactName" maxLength={120} autoComplete="name" value={contactName}
+                  onChange={(event) => setContactName(event.target.value)} /></label>
+                <label>Teléfono de contacto<input name="contactPhone" type="tel" maxLength={32} autoComplete="tel" value={contactPhone}
+                  onChange={(event) => setContactPhone(event.target.value)} /></label>
                 <label>Pasajeros<input name="passengers" type="number" min="1" max="100000" defaultValue={draft.passengers ?? ""} /></label>
                 <label>Estado<select name="status" defaultValue={draft.status}>{Object.entries(statuses).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
                 <label className="span-2">Observaciones<textarea name="notes" maxLength={12000} defaultValue={draft.notes ?? ""} /></label>

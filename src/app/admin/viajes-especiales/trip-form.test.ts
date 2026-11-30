@@ -31,6 +31,24 @@ it("muestra el itinerario y el contacto importados al editar, sin abrir opciones
   expect(html).toContain('value="120000.00"');
 });
 
+it("sugiere clientes con ficha fiscal y trae su contacto al elegirlos (#476)", () => {
+  const html = renderToStaticMarkup(createElement(TripForm, {
+    vehicles: [], drivers: [],
+    clients: [{ name: "ATEN", legalName: "Asociación de Trabajadores de la Educación", cuit: "30-70959195-5", contactName: "Marina Pérez", phone: "299 555 0101" }],
+    draft: {
+      id: null, version: null, client: "ATEN", serviceDate: "2026-12-15", endDate: "",
+      status: "PENDING", assignments: [], billingMode: "UNKNOWN", currency: "ARS", total: "", payments: [], legs: [emptyLeg]
+    }
+  }));
+
+  expect(html).toContain('list="clientes-especiales"');
+  expect(html).toContain('<option value="ATEN"');
+  expect(html).toContain("Asociación de Trabajadores de la Educación");
+  expect(html).toContain("CUIT 30-70959195-5");
+  expect(html).toContain('value="Marina Pérez"');
+  expect(html).toContain('value="299 555 0101"');
+});
+
 it("mantiene la descripción dentro de las opciones en un viaje con origen y destino cargados", () => {
   const html = renderToStaticMarkup(createElement(TripForm, {
     vehicles: [], drivers: [],

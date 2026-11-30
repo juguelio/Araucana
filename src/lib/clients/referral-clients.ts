@@ -41,6 +41,18 @@ export type ClientRow = {
   reservations: number;
 };
 
+export type ClientOption = Pick<ClientRow, "name" | "legalName" | "cuit" | "contactName" | "phone">;
+
+/**
+ * Empareja el texto libre de un viaje especial con una ficha de cliente.
+ * El nombre es la clave: se comparan trim + minúsculas para que «ATEN» y «aten » sean el mismo.
+ */
+export function matchClientByName<T extends Pick<ClientRow, "name">>(clients: readonly T[], value: string): T | undefined {
+  const key = value.trim().toLowerCase();
+  if (!key) return undefined;
+  return clients.find((client) => client.name.trim().toLowerCase() === key);
+}
+
 export type ClientValidation =
   | { ok: true; value: Required<Pick<ClientInput, "name">> & Omit<ClientInput, "name"> }
   | { ok: false; error: string };
@@ -156,8 +168,10 @@ export async function listClients(prisma: ClientPrisma, query = ""): Promise<Cli
 }
 
 export async function getClient(prisma: ClientPrisma, name: string): Promise<ClientRow | null> {
+  const key = name.trim().toLowerCase();
+  if (!key) return null;
   const row = await prisma.referralAgency.findUnique({
-    where: { name },
+    where: { nameKey: key },
     include: { _count: { select: { reservations: true } } }
   });
   if (!row) return null;
