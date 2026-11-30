@@ -516,6 +516,12 @@ model RateLimitHit {
   @@index([windowStart])
 }
 
+model ReferralAgency {
+  name         String @id
+  nameKey      String @unique
+  reservations Reservation[]
+}
+
 model Reservation {
   id          String     @id @default(cuid())
   code        String     @unique
@@ -570,6 +576,7 @@ model Reservation {
   // agencias no tienen usuario ni rol en la app: lo carga a mano el equipo desde el panel, y sale
   // en la columna «Derivado por» de la orden de servicio del chofer.
   referredBy  String?
+  referralAgency ReferralAgency? @relation(fields: [referredBy], references: [name], onDelete: Restrict, onUpdate: Cascade)
   payment     Payment?
   ticket      Ticket?
   serviceTicket ServiceTicket?

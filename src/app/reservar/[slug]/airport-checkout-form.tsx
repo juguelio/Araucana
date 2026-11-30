@@ -1,5 +1,7 @@
 "use client";
 
+import { ReferralAgencyField } from "@/components/referral-agency-field";
+
 import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -263,7 +265,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
   const moneda = tarifa?.currency ?? route.currency;
   const passengerCount = fullFareCount + halfFareCount + freeFareCount;
   const maxSeats = Math.min(selected?.available ?? 24, 24);
-  const overrideTotalCents = fromAdmin && customPrice.trim() ? parseReservationPrice(customPrice) : undefined;
+  const overrideTotalCents = fromAdmin && referredBy ? parseReservationPrice(customPrice) : undefined;
   const ofreceEquipaje = extras.sportsLuggageCents > 0;
   const adicionales = airportExtrasBreakdown(
     { zoneExtra: chargesZoneExtra(pickupPoint, coverage), sportsLuggageCount: ofreceEquipaje ? sportsLuggageCount : 0 },
@@ -828,18 +830,15 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
 
               {fromAdmin ? (
                 <div className="checkout-fields">
-                  <label>
-                    Precio total de la reserva ({moneda}, opcional)
-                    <input inputMode="decimal" value={customPrice} onChange={(event) => setCustomPrice(event.target.value)}
-                      placeholder="Usar tarifa automática" disabled={isSubmitting} aria-invalid={Boolean(fieldErrors.customPrice)} />
-                    {fieldErrors.customPrice ? <span className="field-error" role="alert">{fieldErrors.customPrice}</span> : null}
-                  </label>
-                  <label>
-                    Derivado por (opcional)
-                    <input maxLength={120} value={referredBy} onChange={(event) => setReferredBy(event.target.value)}
-                      placeholder="Ej. una agencia de viajes" disabled={isSubmitting} />
-                    <small>Quién vendió la reserva. Sale en la columna «Derivado por» de la orden de servicio del chofer.</small>
-                  </label>
+                  <ReferralAgencyField value={referredBy} disabled={isSubmitting} onChange={name => {
+                    setReferredBy(name);
+                    setCustomPrice(name ? "0" : "");
+                  }} />
+                  {referredBy && <label>Precio total de la reserva ({moneda})
+                    <input required inputMode="decimal" value={customPrice} onChange={event => setCustomPrice(event.target.value)}
+                      disabled={isSubmitting} aria-invalid={Boolean(fieldErrors.customPrice)} />
+                    {fieldErrors.customPrice && <span className="field-error" role="alert">{fieldErrors.customPrice}</span>}
+                  </label>}
                 </div>
               ) : null}
 

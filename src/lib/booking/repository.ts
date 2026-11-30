@@ -793,7 +793,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
     }
     const totalCents = disabilityFare
       ? 0
-      : tramo.overrideTotalCents ?? reservationTotalCents(unitPrice, fares);
+      : tramo.overrideTotalCents ?? (tramo.referredBy ? 0 : reservationTotalCents(unitPrice, fares));
     // El cupo es el de todas las naves de la salida, no sólo el de la principal.
     const seatPool = scheduleSeatPool(schedule);
     const availableSeats = Math.max(seatPool.length - occupiedSeats, 0);

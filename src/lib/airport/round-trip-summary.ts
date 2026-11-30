@@ -23,8 +23,8 @@ export function orderedRoundTrip<T>(arrival: T, departure: T, firstLeg: Directio
 
 /** Cotización por tramo: incluye zona y equipaje; nunca suma monedas distintas. */
 export function roundTripQuote(input: {
-  arrival: { priceCents: number; currency: string; point: PickupPoint | null; label?: string };
-  departure: { priceCents: number; currency: string; point: PickupPoint | null; label?: string };
+  arrival: { priceCents: number; currency: string; point: PickupPoint | null; label?: string; overrideTotalCents?: number };
+  departure: { priceCents: number; currency: string; point: PickupPoint | null; label?: string; overrideTotalCents?: number };
   passengerCount: number;
   halfFareCount: number;
   freeFareCount: number;
@@ -35,7 +35,7 @@ export function roundTripQuote(input: {
   const quote = (fare: typeof input.arrival) => {
     const extras = airportExtrasBreakdown({ zoneExtra: chargesZoneExtra(fare.point, input.coverage), sportsLuggageCount: input.sportsLuggageCount }, input.extras);
     const paihuenCents = fare.currency === "ARS" && isPaihuen(null, fare.label, fare.point) ? PAIHUEN_UNIT_CENTS * input.passengerCount : 0;
-    return { currency: fare.currency, extras, paihuenCents, totalCents: reservationTotalCents(fare.priceCents, fareCounts(input.passengerCount, input.halfFareCount, input.freeFareCount)) + extras.totalCents + paihuenCents };
+    return { currency: fare.currency, extras, paihuenCents, totalCents: fare.overrideTotalCents ?? reservationTotalCents(fare.priceCents, fareCounts(input.passengerCount, input.halfFareCount, input.freeFareCount)) + extras.totalCents + paihuenCents };
   };
   const arrival = quote(input.arrival);
   const departure = quote(input.departure);

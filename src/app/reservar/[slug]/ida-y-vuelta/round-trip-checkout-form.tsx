@@ -1,5 +1,8 @@
 "use client";
 
+import { parseReservationPrice, reservationPriceError } from "@/lib/booking/admin-price";
+import { ReferralAgencyField } from "@/components/referral-agency-field";
+
 import { avisoItinerario } from "@/lib/airport/data-quality";
 import { tramoDeVuelo } from "@/lib/airport/airports";
 import { PrivateAirportContext } from "../private-airport-context";
@@ -192,6 +195,8 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
   const [freeFareCount, setFreeFareCount] = useState(0);
   const [sportsLuggageCount, setSportsLuggageCount] = useState(0);
   // Derivación de otra agencia (#109): sólo existe en el alta del panel y vale para los dos tramos.
+  const [agencyPrice, setAgencyPrice] = useState("0");
+  const [departurePrice, setDeparturePrice] = useState("0");
   const [referredBy, setReferredBy] = useState("");
   const [passenger, setPassenger] = useState<PassengerForm>(initialPassenger);
   const [fieldErrors, setFieldErrors] = useState<PassengerFieldErrors>({});
@@ -430,9 +435,14 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
   const precioVuelta = fares.DEPARTURE?.priceCents ?? route.priceCents;
   const moneda = fares.ARRIVAL?.currency ?? route.currency;
   const monedaVuelta = fares.DEPARTURE?.currency ?? route.currency;
+  const price = referredBy ? parseReservationPrice(agencyPrice) : undefined;
+  const sameCurrency = moneda === monedaVuelta;
+  const arrivalOverride = price != null && sameCurrency ? Math.floor(price / 2) : price;
+  const departureOverride = sameCurrency ? (price != null ? price - Math.floor(price / 2) : price)
+    : referredBy ? parseReservationPrice(departurePrice) : undefined;
   const quote = roundTripQuote({
-    arrival: { priceCents: precioLlegada, currency: moneda, point: pickupLlegada.point, label: pickupLlegada.label },
-    departure: { priceCents: precioVuelta, currency: monedaVuelta, point: pickupVuelta.point, label: pickupVuelta.label },
+    arrival: { priceCents: precioLlegada, currency: moneda, point: pickupLlegada.point, label: pickupLlegada.label, overrideTotalCents: arrivalOverride ?? undefined },
+    departure: { priceCents: precioVuelta, currency: monedaVuelta, point: pickupVuelta.point, label: pickupVuelta.label, overrideTotalCents: departureOverride ?? undefined },
     passengerCount, halfFareCount, freeFareCount, sportsLuggageCount, coverage, extras
   });
   const totalTexto = quote.totals.map((total) => formatPrice(total.amountCents, total.currency)).join(" + ");
@@ -586,6 +596,7 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
       return;
     }
 
+    if (arrivalOverride === null || departureOverride === null) { mostrarProblema(reservationPriceError); return; }
     setIsSubmitting(true);
     setError("");
     try {
@@ -606,11 +617,13 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
           referredBy: fromAdmin ? referredBy.trim() || undefined : undefined,
           passenger: buildPassengerPayload(passenger),
           arrival: {
+            overrideTotalCents: arrivalOverride,
             flightNumber: llegada!.number,
             serviceDate: fechaLlegada,
             ...pickupDelPedido(pickupLlegada)
           },
           departure: {
+            overrideTotalCents: departureOverride,
             flightNumber: vuelta!.number,
             serviceDate: fechaVuelta,
             ...pickupDelPedido(pickupVuelta)
@@ -840,12 +853,16 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
 
               {fromAdmin ? (
                 <div className="checkout-fields">
-                  <label>
-                    Derivado por (opcional)
-                    <input maxLength={120} value={referredBy} onChange={(event) => setReferredBy(event.target.value)}
-                      placeholder="Ej. una agencia de viajes" disabled={isSubmitting} />
-                    <small>Quién vendió la reserva. Vale para los dos tramos y sale en la orden de servicio del chofer.</small>
-                  </label>
+                  <ReferralAgencyField value={referredBy} disabled={isSubmitting} onChange={name => {
+                    setReferredBy(name); setAgencyPrice("0"); setDeparturePrice("0");
+                  }} />
+                  {referredBy && <label>Precio total {sameCurrency ? "del ida y vuelta" : "de llegada"} ({moneda})
+                    <input required inputMode="decimal" value={agencyPrice} disabled={isSubmitting} onChange={e => setAgencyPrice(e.target.value)} />
+                    {sameCurrency && <small>El importe se reparte entre los dos tramos.</small>}
+                  </label>}
+                  {referredBy && !sameCurrency && <label>Precio total de salida ({monedaVuelta})
+                    <input required inputMode="decimal" value={departurePrice} disabled={isSubmitting} onChange={e => setDeparturePrice(e.target.value)} />
+                  </label>}
                 </div>
               ) : null}
 
@@ -853,8 +870,8 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
                 {resumenTramos.map(({ label, value }) => (
                   <div key={label}>
                     <span>{label} · {value.flight ? descripcionVuelo(value.flight) : "sin vuelo"}
-                      {value.quote.extras.zoneExtraCents > 0 ? ` · incluye recargo de zona ${formatPrice(value.quote.extras.zoneExtraCents, value.quote.currency)}` : ""}
-                      {sportsLuggageCount > 0 ? ` · incluye equipaje ${formatPrice(value.quote.extras.sportsLuggageTotalCents, value.quote.currency)}` : ""}
+                      {!referredBy && value.quote.extras.zoneExtraCents > 0 ? ` · incluye recargo de zona ${formatPrice(value.quote.extras.zoneExtraCents, value.quote.currency)}` : ""}
+                      {!referredBy && sportsLuggageCount > 0 ? ` · incluye equipaje ${formatPrice(value.quote.extras.sportsLuggageTotalCents, value.quote.currency)}` : ""}
                     </span>
                     <strong>{formatPrice(value.quote.totalCents, value.quote.currency)}</strong>
                   </div>
@@ -920,7 +937,7 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
         {resumenTramos.filter(({ value }) => value.quote.paihuenCents > 0).map(({ label, value }) => (
           <p className="muted" key={label}>{label} · Adicional Paihuén ({passengerCount} × $13.000): {formatPrice(value.quote.paihuenCents, value.quote.currency)}</p>
         ))}
-        {resumenTramos.filter(({ value }) => value.quote.extras.zoneExtraCents > 0).map(({ label, value }) => (
+        {resumenTramos.filter(({ value }) => !referredBy && value.quote.extras.zoneExtraCents > 0).map(({ label, value }) => (
           <p className="muted" key={label}>{label}: incluye recargo de zona {formatPrice(value.quote.extras.zoneExtraCents, value.quote.currency)}</p>
         ))}
         <strong className="price">{totalTexto}</strong>

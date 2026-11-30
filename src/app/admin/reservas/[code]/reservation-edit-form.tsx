@@ -1,5 +1,7 @@
 "use client";
 
+import { ReferralAgencyField } from "@/components/referral-agency-field";
+
 import { isPaihuen, PAIHUEN_UNIT_CENTS } from "@/lib/airport/paihuen";
 import { SegmentStopFields } from "@/components/segment-stop-fields";
 import { segmentPrice } from "@/lib/booking/segment-fares";
@@ -373,14 +375,7 @@ export function ReservationEditForm({ action, code, passenger, privateAirport, t
         </>
       ) : null}
       <h3 className="reservation-edit-wide">Origen de la venta</h3>
-      <label className="span-2">
-        Derivado por (opcional)
-        <input name="referredBy" maxLength={120} value={referredBy} disabled={pending} placeholder="Ej. una agencia de viajes"
-          aria-invalid={Boolean(errors.referredBy)} aria-describedby={errors.referredBy ? "reservation-origin-error" : undefined}
-          onChange={(event) => setReferredBy(event.target.value)} />
-        <small>Quién vendió la reserva. En las reservas de aeropuerto sale en la columna «Derivado por» de la orden de servicio.</small>
-        <FieldError id="reservation-origin-error" message={errors.referredBy} />
-      </label>
+      <ReferralAgencyField value={referredBy} disabled={pending} onChange={setReferredBy} />
       {proposal && !priceChanged && movesTotal ? (
         <div className="reservation-edit-wide">
           {proposal.seRecalcula ? (

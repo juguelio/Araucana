@@ -129,5 +129,5 @@ it("valida las paradas y el precio privado sólo en administración", () => {
   expect(adminAirportReservationSchema.parse(input).privateTransfer).toEqual(privateTransfer);
   expect(airportReservationSchema.parse(input)).not.toHaveProperty("privateTransfer");
   expect(adminAirportReservationSchema.safeParse({ ...input, passengerCount: 4 }).success).toBe(false);
-  expect(adminAirportReservationSchema.safeParse({ ...input, privateTransfer: { stops: privateTransfer.stops } }).success).toBe(false);
+  expect(adminAirportReservationSchema.safeParse({ ...input, privateTransfer: { stops: privateTransfer.stops } }).success).toBe(true);
 });

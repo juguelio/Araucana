@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ReferralAgencyField } from "@/components/referral-agency-field";
 import { useRouter } from "next/navigation";
 import { PassengerFields, buildPassengerPayload, initialPassenger, validateCheckoutPassenger, type PassengerFieldErrors } from "@/app/reservar/[slug]/passenger-fields";
 import { PrivateAirportChoiceContext, PrivateAirportContext, type PrivateAirportLeg } from "@/app/reservar/[slug]/private-airport-context";
@@ -13,7 +14,7 @@ import type { AirportFares } from "@/lib/airport/fares";
 
 function emptyLeg() {
   return {
-    manualFor: "", number: "", time: "", price: "", vehicleId: "",
+    manualFor: "", number: "", time: "", price: "0", vehicleId: "",
     stops: [{ destination: "", passengers: 1 }] as PrivateStop[]
   };
 }
@@ -23,7 +24,7 @@ function manualKey(leg: PrivateAirportLeg) {
   return `${leg.direction}/${leg.date}`;
 }
 
-function legPayload(leg: PrivateAirportLeg, draft: Draft) {
+function legPayload(leg: PrivateAirportLeg, draft: Draft, agency: string) {
   const manual = !leg.flight && draft.manualFor === manualKey(leg);
   return {
     flightNumber: leg.flight?.number ?? (manual ? draft.number.trim() : ""),
@@ -31,7 +32,7 @@ function legPayload(leg: PrivateAirportLeg, draft: Draft) {
     privateFlight: manual ? { number: draft.number.trim(), scheduledAt: `${leg.date}T${draft.time}:00-03:00` } : undefined,
     privateTransfer: {
       flightId: leg.flight?.id, stops: draft.stops, vehicleId: draft.vehicleId || undefined,
-      totalCents: parseReservationPrice(draft.price)
+      totalCents: agency ? parseReservationPrice(draft.price) : undefined
     }
   };
 }
@@ -55,7 +56,7 @@ export function AirportTransferChoice({ children, fares, vehicles, slug }: {
     if (pending) return;
     setError("");
     const drafts = [first, second];
-    const [ida, vuelta] = legs.map((leg, i) => legPayload(leg, drafts[i]));
+    const [ida, vuelta] = legs.map((leg, i) => legPayload(leg, drafts[i], referredBy));
     if (!ida.flightNumber || (vuelta && !vuelta.flightNumber)) {
       setError(!ida.flightNumber ? "Elegí el vuelo de ida." : "Elegí el vuelo de vuelta.");
       return;
@@ -75,7 +76,7 @@ export function AirportTransferChoice({ children, fares, vehicles, slug }: {
     if (count > 24 || (vuelta && count !== privatePassengerCount(second.stops))) {
       setError("El grupo admite hasta 24 pasajeros y debe tener la misma cantidad en ambos tramos."); return;
     }
-    if (ida.privateTransfer.totalCents == null || (vuelta && vuelta.privateTransfer.totalCents == null)) {
+    if (ida.privateTransfer.totalCents === null || (vuelta && vuelta.privateTransfer.totalCents === null)) {
       setError("Ingresá el precio total de cada tramo con hasta dos decimales."); return;
     }
 
@@ -123,14 +124,23 @@ export function AirportTransferChoice({ children, fares, vehicles, slug }: {
             </>}
             <PrivateStopsFields stops={draft.stops} vehicles={vehicles} vehicleId={draft.vehicleId}
               onChange={stops => change({ ...draft, stops })} onVehicle={vehicleId => change({ ...draft, vehicleId })} />
-            <label>Precio total del tramo ({fares[leg.direction]?.currency})<input inputMode="decimal" required value={draft.price}
-              onChange={e => change({ ...draft, price: e.target.value })} /></label>
+
           </section>;
         })}
         <h3>Datos del titular</h3>
         <PassengerFields passenger={passenger} fieldErrors={errors} optionalIdentity optionalDocument
           onChange={(key, value) => setPassenger({ ...passenger, [key]: value })} />
-        <label>Derivado por (opcional)<input maxLength={120} value={referredBy} onChange={e => setReferredBy(e.target.value)} /></label>
+        <ReferralAgencyField value={referredBy} disabled={pending} onChange={name => {
+          setReferredBy(name);
+          setFirst(current => ({ ...current, price: "0" }));
+          setSecond(current => ({ ...current, price: "0" }));
+        }} />
+        {referredBy && legs.map((leg, i) => {
+          const [draft, change] = i === 0 ? [first, setFirst] as const : [second, setSecond] as const;
+          return <label key={leg.direction}>Precio total del tramo {i === 0 ? "de ida" : "de vuelta"} ({fares[leg.direction]?.currency})
+            <input required inputMode="decimal" value={draft.price} onChange={event => change({ ...draft, price: event.target.value })} />
+          </label>;
+        })}
         {error && <p className="error" role="alert">{error}</p>}
         <button type="submit" className="button" disabled={pending}>{pending ? "Guardando…" : "Crear reserva privada"}</button>
       </div>

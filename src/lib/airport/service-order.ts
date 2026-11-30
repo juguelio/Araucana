@@ -178,12 +178,14 @@ export function plata(cents: number, currency = "ARS") {
   return new Intl.NumberFormat("es-AR", {
     style: "currency",
     currency,
-    maximumFractionDigits: 0
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2
   }).format(cents / 100);
 }
 
 /** Lo que el chofer lee en la columna Pago: el monto y si falta cobrarlo. */
 export function paymentLabel(status: string | null, cents: number, currency = "ARS") {
+  if (cents === 0) return "Vocher";
   const monto = plata(cents, currency);
 
   if (status === "APPROVED") return `Pagado ${monto}`;

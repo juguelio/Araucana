@@ -168,8 +168,8 @@ export const airportRoundTripSchema = airportRoundTripFields
 export const adminAirportRoundTripSchema = airportRoundTripFields
   .extend({
     passenger: adminPassengerSchema, referredBy: referredBySchema,
-    arrival: airportLegFields.extend({ privateTransfer: privateTransferSchema.optional() }),
-    departure: airportLegFields.extend({ privateTransfer: privateTransferSchema.optional() })
+    arrival: airportLegFields.extend({ overrideTotalCents: reservationPriceCents.optional(), privateTransfer: privateTransferSchema.optional() }),
+    departure: airportLegFields.extend({ overrideTotalCents: reservationPriceCents.optional(), privateTransfer: privateTransferSchema.optional() })
   })
   .refine(v => stopsMatchCount(v.arrival.privateTransfer, v.passengerCount) && stopsMatchCount(v.departure.privateTransfer, v.passengerCount), stopCountError)
   .refine(halfFareFitsSeats, halfFareCountError)

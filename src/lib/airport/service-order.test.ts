@@ -178,6 +178,8 @@ describe("orden de servicio del aeropuerto", () => {
   });
 
   it("imprime el pago como lo lee el chofer", () => {
+    expect(paymentLabel("PENDING", 0)).toBe("Vocher");
+    expect(paymentLabel("APPROVED", 0)).toBe("Vocher");
     expect(paymentLabel("PENDING", 475000)).toMatch(/^Cobrar/);
     expect(paymentLabel("APPROVED", 475000)).toMatch(/^Pagado/);
     expect(paymentLabel(null, 95000)).toMatch(/^Cobrar/);

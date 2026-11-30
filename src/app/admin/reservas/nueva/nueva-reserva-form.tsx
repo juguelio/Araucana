@@ -1,5 +1,7 @@
 "use client";
 
+import { ReferralAgencyField } from "@/components/referral-agency-field";
+
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useActionState, useState } from "react";
 import { createAdminReservationAction } from "../actions";
@@ -332,18 +334,14 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
                 />
                 {/* Precio y derivado: los mismos campos y textos que el aeropuerto del panel. */}
                 <div className="checkout-fields">
-                  <label id="campo-customPrice">
-                    Precio total {vuelta.activa ? "del ida y vuelta" : "de la reserva"} ({moneda}, opcional)
-                    <input inputMode="decimal" placeholder="Usar tarifa automática" disabled={pending} {...campo("customPrice")} />
-                    {vuelta.activa ? <small>El importe de todo el viaje: se reparte mitad por tramo.</small> : null}
+                  <ReferralAgencyField value={draft.referredBy} disabled={pending} onChange={name =>
+                    setDraft(current => ({ ...current, referredBy: name, customPrice: name ? "0" : "" }))} />
+                  {draft.referredBy && <label id="campo-customPrice">
+                    Precio total {vuelta.activa ? "del ida y vuelta" : "de la reserva"} ({moneda})
+                    <input required inputMode="decimal" disabled={pending} {...campo("customPrice")} />
+                    {vuelta.activa && <small>El importe se reparte entre los dos tramos.</small>}
                     <FieldError id="error-customPrice" message={errores.customPrice} />
-                  </label>
-                  <label id="campo-referredBy">
-                    Derivado por (opcional)
-                    <input maxLength={120} placeholder="Ej. una agencia de viajes" disabled={pending} {...campo("referredBy")} />
-                    <small>Quién vendió la reserva. Sale en la columna «Derivado por» de la orden de servicio del chofer.</small>
-                    <FieldError id="error-referredBy" message={errores.referredBy} />
-                  </label>
+                  </label>}
                 </div>
               </section>
             </div>

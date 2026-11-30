@@ -450,7 +450,7 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
       halfFareCount: fares.half,
       freeFareCount: fares.free,
       currency: rutaDelSentido.currency,
-      referredBy: params.referredBy ?? null,
+      referredBy: params.referredBy || null,
       airportDetails: {
         create: {
           halfFareCount,
@@ -554,7 +554,7 @@ export async function createAirportReservation(input: AdminAirportReservationInp
           passengerCount: parsed.passengerCount,
           halfFareCount: parsed.halfFareCount ?? 0,
           freeFareCount: parsed.freeFareCount ?? 0,
-          overrideTotalCents: parsed.overrideTotalCents,
+          overrideTotalCents: parsed.overrideTotalCents ?? (parsed.referredBy ? 0 : undefined),
           referredBy: parsed.referredBy ?? null,
           reglas,
           creator,
@@ -621,8 +621,8 @@ export async function createAirportRoundTripReservation(input: AirportRoundTripI
         }
         const passenger = await tx.passenger.create({ data: parsed.passenger });
         const base = { passengerId: passenger.id, passengerCount, halfFareCount, freeFareCount, roundTripId, referredBy: parsed.referredBy ?? null, reglas, creator };
-        const arrival = await crearTramo(tx, { ...base, tramo: arrivalLeg, idempotencyKey: claves?.arrival ?? null }, arrivalFlight);
-        const departure = await crearTramo(tx, { ...base, tramo: departureLeg, idempotencyKey: claves?.departure ?? null }, departureFlight);
+        const arrival = await crearTramo(tx, { ...base, overrideTotalCents: parsed.arrival.overrideTotalCents ?? (parsed.referredBy ? 0 : undefined), tramo: arrivalLeg, idempotencyKey: claves?.arrival ?? null }, arrivalFlight);
+        const departure = await crearTramo(tx, { ...base, overrideTotalCents: parsed.departure.overrideTotalCents ?? (parsed.referredBy ? 0 : undefined), tramo: departureLeg, idempotencyKey: claves?.departure ?? null }, departureFlight);
 
         return { roundTripId, arrival, departure };
       }, { isolationLevel: "Serializable" });

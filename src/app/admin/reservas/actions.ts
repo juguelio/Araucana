@@ -69,7 +69,7 @@ function pasajeroDelFormulario(formData: FormData) {
 export async function createAdminReservationAction(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
   const creator = await getCurrentReservationsUserOrRedirect();
 
-  const customPrice = value(formData, "customPrice");
+  const customPrice = value(formData, "customPrice") || (value(formData, "referredBy") ? "0" : "");
   const overrideTotalCents = customPrice ? parseReservationPrice(customPrice) : undefined;
   // Los errores vuelven como estado del formulario, no como `?notice=`: el usuario ve el campo
   // marcado, el foco va ahí y no pierde lo que ya cargó (#242).

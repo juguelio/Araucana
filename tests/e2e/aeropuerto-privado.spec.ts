@@ -41,6 +41,17 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
     await page.getByLabel(`Parada ${i + 1}`, { exact: true }).fill(stop);
     await page.getByLabel(`Pasajeros en la parada ${i + 1}`, { exact: true }).fill(i === 2 ? "1" : "2");
   }
+  await expect(page.getByLabel(/Precio total del tramo/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Crear agencia" }).click();
+  await page.getByLabel("Nombre de la agencia").fill(`Agencia ${suffix}`);
+  await page.getByRole("button", { name: "Guardar agencia" }).click();
+  await expect(page.getByLabel(/Precio total del tramo/)).toHaveValue("0");
+  const agencySelect = page.getByLabel("Derivado por (opcional)");
+  await agencySelect.selectOption("");
+  await expect(page.getByLabel(/Precio total del tramo/)).toHaveCount(0);
+  await agencySelect.click();
+  await page.getByPlaceholder("Buscar…").fill(suffix);
+  await page.getByRole("option", { name: `Agencia ${suffix}` }).click();
   await page.getByLabel(/Precio total del tramo/).fill("100000");
   await page.locator('[name="firstName"]').fill("Silvia");
   await page.locator('[name="lastName"]').fill("Del Valle");
@@ -49,7 +60,7 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
   const code = page.url().split("/").pop()!;
   const saved = await db.reservation.findUniqueOrThrow({ where: { code }, include: { payment: true, privateAirportVehicles: true, airportDetails: true } });
-  expect(saved).toMatchObject({ passengerCount: 5, totalCents: 10000000, privateAirportVehicles: [], payment: { amountCents: 10000000 }, airportDetails: { isPrivate: true } });
+  expect(saved).toMatchObject({ referredBy: `Agencia ${suffix}`, passengerCount: 5, totalCents: 10000000, privateAirportVehicles: [], payment: { amountCents: 10000000 }, airportDetails: { isPrivate: true } });
   await expect(page.locator("body")).toContainText("Traslado privado · paradas y nave");
   await page.getByLabel("Nave exclusiva", { exact: true }).selectOption(vehicle.id);
   await page.getByRole("button", { name: "Guardar paradas y nave" }).click();
@@ -63,12 +74,12 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   const shared = await page.request.post("/api/v1/airport/reservations?source=admin", { headers, data: { ...common, pickupPoint: [-40.157, -71.353] } });
   expect(shared.ok(), await shared.text()).toBe(true);
   await page.goto(`/admin/aeropuerto/orden-de-servicio/ver?date=${day}&flight=${flight.id}`);
-  const order = page.locator(".orden-bloque").filter({ has: page.getByRole("heading", { name: new RegExp(`Privada · ${vehicle.name}`) }) });
+  const order = page.locator(".orden-bloque").filter({ has: page.getByRole("heading", { name: new RegExp(`Privada · Nave: ${vehicle.name}`) }) });
   await expect(order.locator("tbody tr")).toHaveCount(3);
-  await expect(order.getByText("Silvia Del Valle")).toHaveCount(3);
+  await expect(order.locator("tbody tr").filter({ hasText: "Silvia Del Valle" })).toHaveCount(3);
   await expect(order.getByText("Otro Pasajero")).toHaveCount(0);
-  for (const stop of stops) await expect(order.getByText(stop, { exact: true })).toBeVisible();
-  await expect(order.getByText(/^Cobrar/)).toHaveCount(1);
+  for (const stop of stops) await expect(order.locator("tbody tr").filter({ hasText: stop })).toHaveCount(1);
+  await expect(order.locator("tbody tr").filter({ hasText: /Cobrar/ })).toHaveCount(1);
   const scope = new URLSearchParams({ date: day, flight: flight.id, vehicle: `privada-${saved.airportDetails!.id}` });
   const download = await page.request.get(`/admin/aeropuerto/orden-de-servicio?${scope}`, { headers });
   expect(download.ok()).toBe(true);
@@ -166,9 +177,12 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
   const ida = page.locator(".private-leg").first();
   const vuelta = page.locator(".private-leg").last();
   await expect(ida.getByLabel("Parada 1", { exact: true })).toHaveValue("Villa Traful");
-  await ida.getByLabel(/Precio total del tramo/).fill("9000");
+  await page.getByRole("button", { name: "Crear agencia" }).click();
+  await page.getByLabel("Nombre de la agencia").fill(`Agencia ${suffix}`);
+  await page.getByRole("button", { name: "Guardar agencia" }).click();
+  await page.getByLabel(/Precio total del tramo de ida/).fill("9000");
   await vuelta.getByLabel("Parada 1", { exact: true }).fill("Lago Hermoso");
-  await vuelta.getByLabel(/Precio total del tramo/).fill("8000");
+  await page.getByLabel(/Precio total del tramo de vuelta/).fill("8000");
   await page.locator('[name="firstName"]').fill("Luz");
   await page.locator('[name="lastName"]').fill("Pérez");
   await page.locator('[name="phone"]').fill("2944123456");
