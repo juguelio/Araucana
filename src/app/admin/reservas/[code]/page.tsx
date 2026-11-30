@@ -12,7 +12,8 @@ import { airportPickupStart } from "@/lib/airport/pickup-start";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { getAdminReservationByCode } from "@/lib/booking/repository";
 import { formatShortCode } from "@/lib/booking/codes";
-import { absoluteUrl, voucherMessage, voucherPath, whatsappShareUrl } from "@/lib/booking/voucher";
+import { absoluteUrl, whatsappShareUrl } from "@/lib/booking/voucher";
+import { comprobanteDe, comprobanteLabel, comprobanteMessage, comprobantePath, comprobanteTitle } from "@/lib/booking/comprobante";
 import { CopiarVoucher } from "@/components/copiar-voucher";
 import { siteOrigin } from "@/lib/site-origin";
 import { canRegisterManualPayment } from "@/lib/booking/admin-price";
@@ -102,14 +103,18 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
     ? [pickupDetails.pickupLatitude, pickupDetails.pickupLongitude] : null;
   const detailPath = `/admin/reservas/${reservation.code}`;
   const whatsappUrl = whatsappHref(reservation.passenger.phone);
-  // El voucher se comparte fuera de la app, así que el link del mensaje tiene que ser absoluto.
-  const voucherHref = voucherPath(reservation.code);
-  const voucherWa = whatsappShareUrl(
+  // El comprobante se comparte fuera de la app, así que el link del mensaje tiene que ser absoluto.
+  const comprobante = comprobanteDe(reservation.bookingMode);
+  const comprobanteNombre = comprobanteLabel(comprobante);
+  const comprobanteTitulo = comprobanteTitle(comprobante);
+  const comprobanteHref = comprobantePath(reservation.code, comprobante);
+  const comprobanteWa = whatsappShareUrl(
     reservation.passenger.phone,
-    voucherMessage({
+    comprobanteMessage({
       firstName: reservation.passenger.firstName,
       shortCode: formatShortCode(reservation.shortCode),
-      url: absoluteUrl(voucherHref, await siteOrigin())
+      kind: comprobante,
+      url: absoluteUrl(comprobanteHref, await siteOrigin())
     })
   );
   const hasReceipt = Boolean(payment?.receiptBlobPathname);
@@ -145,10 +150,10 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
           ) : null}
         </div>
         <div className="detalle-contacto">
-          <a className="ghost-button" href={voucherHref} target="_blank" rel="noopener noreferrer">Voucher</a>
-          <CopiarVoucher url={absoluteUrl(voucherHref, await siteOrigin())} />
-          {voucherWa ? (
-            <a className="ghost-button detalle-whatsapp" href={voucherWa} target="_blank" rel="noopener noreferrer">Enviar voucher por WhatsApp</a>
+          <a className="ghost-button" href={comprobanteHref} target="_blank" rel="noopener noreferrer">{comprobanteTitulo}</a>
+          <CopiarVoucher url={absoluteUrl(comprobanteHref, await siteOrigin())} kind={comprobante} />
+          {comprobanteWa ? (
+            <a className="ghost-button detalle-whatsapp" href={comprobanteWa} target="_blank" rel="noopener noreferrer">Enviar {comprobanteNombre} por WhatsApp</a>
           ) : null}
           {whatsappUrl ? (
             <a className="ghost-button detalle-whatsapp" href={whatsappUrl} target="_blank" rel="noopener noreferrer">WhatsApp al pasajero</a>
