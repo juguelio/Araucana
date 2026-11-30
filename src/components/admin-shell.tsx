@@ -57,6 +57,8 @@ const grupos: Array<{ titulo: string | null; enlaces: EnlaceDelPanel[] }> = [
     titulo: "Ventas",
     enlaces: [
       { href: "/admin/reservas", label: "Reservas", roles: ["ADMIN", "SECRETARY"] },
+      // Ficha fiscal de agencias, empresas, gremios y organismos (#474).
+      { href: "/admin/clientes", label: "Clientes", roles: ["ADMIN", "SECRETARY"] },
       { href: "/admin/usuarios", label: "CRM", roles: ["ADMIN"] }
     ]
   },

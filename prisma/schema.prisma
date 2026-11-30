@@ -519,7 +519,20 @@ model RateLimitHit {
 model ReferralAgency {
   name         String @id
   nameKey      String @unique
+  /// Datos fiscales para facturar (#474). Se completan desde la pantalla Clientes.
+  /// Todos nullable: los clientes que ya existen se cargan sin inventarles CUIT ni razón social.
+  legalName    String?
+  cuit         String?
+  taxCondition String?
+  fiscalAddress String?
+  email        String?
+  phone        String?
+  contactName  String?
+  notes        String?
+  updatedAt    DateTime @default(now()) @updatedAt
   reservations Reservation[]
+
+  @@index([cuit])
 }
 
 model Reservation {
