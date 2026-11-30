@@ -35,6 +35,20 @@ describe("circulación de la combi", () => {
       expect(result.passengers).toEqual(block.passengers);
     });
   }
+  it("sigue por la curva de la RN40 junto a Vega Maipú cuando va del centro al aeropuerto", () => {
+    const result = routeServiceOrder({ ...block, direction: "DEPARTURE" }, null);
+    expect(result.roadPath).toContainEqual([-40.118972, -71.233425]);
+    expect(result.roadPath).not.toContainEqual([-40.126846, -71.226021]);
+  });
+  it("entra al barrio cuando hay un retiro en Lago Pulmarí", () => {
+    const pickup = { latitude: -40.12687, longitude: -71.22602 };
+    const passengers = [...block.passengers, { ...block.passengers[0], lodging: "Lago Pulmarí", pickup }];
+    const result = routeServiceOrder({ ...block, passengers, direction: "DEPARTURE" }, null);
+    expect(result.passengers).toEqual(passengers);
+    expect(result.roadPath?.some(([lat, lon]) =>
+      Math.hypot((lat - pickup.latitude) * 111000, (lon - pickup.longitude) * 85000) < 10
+    )).toBe(true);
+  });
   it("conserva todos los pasajeros y avisa si falta un pin", () => {
     const passengers = block.passengers.map(p => ({ ...p, pickup: null }));
     const result = routeServiceOrder({ ...block, passengers }, null);

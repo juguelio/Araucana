@@ -22,6 +22,21 @@ def index(n):
 def access(tags):
     return next((tags[k] for k in ("motor_vehicle", "vehicle", "access") if k in tags), "yes")
 
+# Velocidades de planificación de una combi, en km/h. Se usan sólo para comparar caminos.
+def planning_speed(tags):
+    road = tags["highway"].removesuffix("_link")
+    speeds = {"motorway": 80, "trunk": 70, "primary": 60, "secondary": 40, "tertiary": 30,
+              "residential": 20, "unclassified": 25, "living_street": 10, "service": 12}
+    speed = speeds[road]
+    if tags["highway"].endswith("_link") or tags.get("junction") == "roundabout":
+        speed = min(speed, 25)
+    if tags.get("surface") in ("unpaved", "gravel", "ground", "dirt", "compacted", "sand"):
+        speed = min(speed, 20)
+    limit = tags.get("maxspeed", "")
+    if limit.isascii() and limit.isdecimal() and int(limit) > 0:
+        speed = min(speed, int(limit))
+    return speed
+
 for item in osmium.FileProcessor(source).with_locations():
     tags = item.tags
     if item.is_node() and inside(item):
@@ -36,13 +51,14 @@ for item in osmium.FileProcessor(source).with_locations():
     oneway = tags.get("oneway:motor_vehicle", tags.get("oneway", "yes" if tags.get("junction") == "roundabout" or tags["highway"] == "motorway" else "no"))
     if oneway not in ("yes", "1", "true", "-1", "no", "0", "false"):
         continue
+    speed = planning_speed(tags)
     nodes = list(item.nodes)
     for a, b in zip(nodes, nodes[1:]):
         if not inside(a) or not inside(b) or a.ref == b.ref or a.ref in barriers or b.ref in barriers:
             continue
         if oneway == "-1":
             a, b = b, a
-        segments.append([index(a), index(b), int(oneway in ("no", "0", "false"))])
+        segments.append([index(a), index(b), int(oneway in ("no", "0", "false")), speed])
         way_ids.add(item.id)
 
 # Evitar que una actualización ignore silenciosamente restricciones de giro nuevas.

@@ -1,21 +1,21 @@
 type Position = [number, number];
 type Pin = { latitude: number; longitude: number };
-type Edge = { from: number; to: number; length: number };
+type Edge = { from: number; to: number; seconds: number };
 type Stop = { edge: number; fraction: number; point: Position; uncertain: boolean };
 
-// Cola de prioridad para recorrer primero las calles con menor distancia acumulada.
-class DistanceQueue {
+// Cola de prioridad para recorrer primero las calles con menor tiempo estimado acumulado.
+class TravelTimeQueue {
   entries: [number, number][] = [];
-  push(edge: number, distance: number) {
+  push(edge: number, seconds: number) {
     let i = this.entries.length;
-    this.entries.push([edge, distance]);
+    this.entries.push([edge, seconds]);
     while (i > 0) {
       const parent = (i - 1) >> 1;
-      if (this.entries[parent][1] <= distance) break;
+      if (this.entries[parent][1] <= seconds) break;
       this.entries[i] = this.entries[parent];
       i = parent;
     }
-    this.entries[i] = [edge, distance];
+    this.entries[i] = [edge, seconds];
   }
   pop() {
     const first = this.entries[0];
@@ -37,13 +37,14 @@ class DistanceQueue {
 export function streetNetwork(points: number[][], segments: number[][]) {
   const edges: Edge[] = [];
   const outgoing = points.map(() => [] as number[]);
-  const streets = segments.map(([from, to, both]) => {
+  const streets = segments.map(([from, to, both, speedKmh = 25]) => {
     const dx = (points[to][1] - points[from][1]) * 85000;
     const dy = (points[to][0] - points[from][0]) * 111000;
     const length = Math.hypot(dx, dy);
+    const seconds = length * 3.6 / speedKmh;
     const forward = edges.length;
-    outgoing[from].push(edges.push({ from, to, length }) - 1);
-    if (both) outgoing[to].push(edges.push({ from: to, to: from, length }) - 1);
+    outgoing[from].push(edges.push({ from, to, seconds }) - 1);
+    if (both) outgoing[to].push(edges.push({ from: to, to: from, seconds }) - 1);
     return { from, to, dx, dy, length, forward, both };
   });
 
@@ -75,27 +76,27 @@ export function streetNetwork(points: number[][], segments: number[][]) {
       indices.push(i);
       targets.set(stop.edge, indices);
       if (stop.edge === start.edge && stop.fraction >= start.fraction) {
-        const distance = (stop.fraction - start.fraction) * edges[start.edge].length;
-        if (distance < best) { best = distance; chosen = i; }
+        const seconds = (stop.fraction - start.fraction) * edges[start.edge].seconds;
+        if (seconds < best) { best = seconds; chosen = i; }
       }
     });
     const costs = new Float64Array(edges.length).fill(Infinity);
     const parent = new Int32Array(edges.length).fill(-1);
-    const queue = new DistanceQueue();
-    costs[start.edge] = (1 - start.fraction) * edges[start.edge].length;
+    const queue = new TravelTimeQueue();
+    costs[start.edge] = (1 - start.fraction) * edges[start.edge].seconds;
     queue.push(start.edge, costs[start.edge]);
     while (queue.entries.length) {
-      const [id, distance] = queue.pop();
-      if (distance >= best) break;
-      if (distance !== costs[id]) continue;
+      const [id, seconds] = queue.pop();
+      if (seconds >= best) break;
+      if (seconds !== costs[id]) continue;
       for (const next of outgoing[edges[id].to]) {
         const edge = edges[next];
         if (edge.to === edges[id].from && outgoing[edge.from].length > 1) continue;
         for (const i of targets.get(next) ?? []) {
-          const total = distance + candidates[i].fraction * edge.length;
+          const total = seconds + candidates[i].fraction * edge.seconds;
           if (total < best) { best = total; chosen = i; last = id; }
         }
-        const total = distance + edge.length;
+        const total = seconds + edge.seconds;
         if (total >= costs[next] || total >= best) continue;
         costs[next] = total;
         parent[next] = id;
