@@ -1,0 +1,131 @@
+.referral-field {
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+}
+
+.referral-field > label {
+  display: block;
+}
+
+.referral-optional {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.referral-controls {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.referral-picker {
+  position: relative;
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+
+.referral-field .referral-picker select {
+  display: block;
+  width: 100%;
+  height: 44px;
+  padding: 0 2.2rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  text-overflow: ellipsis;
+  appearance: none;
+  cursor: pointer;
+}
+
+.referral-picker::after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  top: calc(50% - 4px);
+  width: 7px;
+  height: 7px;
+  border: solid var(--ink-soft);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.referral-search-icon {
+  position: absolute;
+  top: calc(50% - 7px);
+  left: 14px;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--ink-muted);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.referral-search-icon::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 8px;
+  width: 6px;
+  border-top: 1.5px solid var(--ink-muted);
+  transform: rotate(45deg);
+}
+
+.referral-controls .referral-create {
+  min-height: 44px;
+  padding-inline: 14px;
+  border-color: var(--line-strong);
+  border-radius: 12px;
+  color: var(--primary);
+  font-size: 14px;
+}
+
+.referral-create:hover:enabled {
+  background: var(--primary-soft);
+}
+
+.referral-create span {
+  font-size: 20px;
+  font-weight: 400;
+}
+
+dialog.referral-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(420px, calc(100% - 32px));
+  margin: auto;
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.referral-dialog::backdrop {
+  background: rgba(15, 40, 34, .62);
+  backdrop-filter: blur(4px);
+}
+
+.referral-dialog .fleet-docs-head {
+  align-items: center;
+}
+
+.referral-dialog .referral-dialog-form {
+  margin-top: 20px;
+  padding: 0;
+  border: 0;
+  gap: 20px;
+}
+
+.referral-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.referral-dialog-actions :disabled {
+  opacity: .55;
+  cursor: default;
+}
