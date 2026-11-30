@@ -10,12 +10,22 @@ const pasajero = {
   documentId: "30111222"
 };
 
-const reserva = (over: Record<string, unknown> = {}) => ({
-  scheduleId: "salida-1",
-  passengerCount: 1,
-  passenger: pasajero,
-  ...over
-});
+const reserva = (over: Record<string, unknown> = {}) => {
+  const passengerCount = typeof over.passengerCount === "number" ? over.passengerCount : 1;
+  const additionalPassengers = Array.from({ length: Math.max(passengerCount - 1, 0) }, (_, index) => ({
+    firstName: `Acompanante${index + 1}`,
+    lastName: "Perez",
+    documentType: "DNI",
+    documentId: `3011122${index + 3}`
+  }));
+  return {
+    scheduleId: "salida-1",
+    passengerCount: 1,
+    passenger: pasajero,
+    additionalPassengers,
+    ...over
+  };
+};
 
 describe("validación de reservas con tarifas por edad", () => {
   it("no deja vender una reserva entera de menores de 4: alguien paga tarifa entera", () => {

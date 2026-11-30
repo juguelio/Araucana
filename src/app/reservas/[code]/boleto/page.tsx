@@ -38,7 +38,8 @@ export default async function BoletoPage({ params }: BoletoPageProps) {
   const reservation = await getReservationByCode(normalized);
   if (!reservation) notFound();
 
-  if (!reservation.serviceTicket) {
+  const boletos = reservation.serviceTickets ?? (reservation.serviceTicket ? [reservation.serviceTicket] : []);
+  if (!boletos.length) {
     return (
       <main className="page-shell section">
         <h1>Esta reserva no lleva boleto numerado</h1>
@@ -48,15 +49,15 @@ export default async function BoletoPage({ params }: BoletoPageProps) {
     );
   }
 
-  const anulado = reservation.serviceTicket.status === "ANULADO";
+  const anulado = boletos.every((boleto) => boleto.status === "ANULADO");
 
   return (
     <main className="page-shell section boleto-hoja">
       <div className="boleto-acciones no-print">
         <div>
-          <p className="eyebrow">Boleto {reservation.serviceTicket.displayNumber}</p>
+          <p className="eyebrow">{boletos.length > 1 ? `${boletos.length} boletos` : `Boleto ${boletos[0].displayNumber}`}</p>
           <p>
-            {anulado ? "Este boleto está anulado: no es válido para viajar." : "Podés mostrarlo desde el celular o imprimirlo."}
+            {anulado ? "Estos boletos están anulados: no son válidos para viajar." : "Podés mostrarlos desde el celular o imprimirlos."}
           </p>
         </div>
         <div className="form-actions">
@@ -67,7 +68,14 @@ export default async function BoletoPage({ params }: BoletoPageProps) {
         </div>
       </div>
 
-      <BoletoCard reservation={reservation} />
+      {boletos.map((boleto) => (
+        <BoletoCard
+          key={boleto.displayNumber}
+          reservation={reservation}
+          ticket={boleto}
+          passenger={reservation.passengers?.[boleto.passengerIndex] ?? null}
+        />
+      ))}
     </main>
   );
 }

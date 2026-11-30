@@ -259,18 +259,21 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
               <span>Código corto</span>
               <strong>{formatShortCode(reservation.shortCode)}</strong>
             </div>
-            {reservation.serviceTicket ? (
-              <div>
-                <span>Boleto N°</span>
-                <strong>
-                  {reservation.serviceTicket.displayNumber}
-                  {reservation.serviceTicket.status === "ANULADO" ? " · anulado" : ""}
-                </strong>
-                <Link className="ghost-button" href={`/reservas/${reservation.code}/boleto`} prefetch={false}>
-                  Abrir boleto
-                </Link>
-              </div>
-            ) : null}
+            {(reservation.serviceTickets ?? (reservation.serviceTicket ? [reservation.serviceTicket] : [])).map((boleto) => {
+              const pasajero = reservation.passengers?.[boleto.passengerIndex];
+              return (
+                <div key={boleto.displayNumber}>
+                  <span>Boleto N° {pasajero ? `${pasajero.firstName} ${pasajero.lastName}` : ""}</span>
+                  <strong>
+                    {boleto.displayNumber}
+                    {boleto.status === "ANULADO" ? " · anulado" : ""}
+                  </strong>
+                  <Link className="ghost-button" href={`/reservas/${reservation.code}/boleto`} prefetch={false}>
+                    Abrir boleto
+                  </Link>
+                </div>
+              );
+            })}
             {reservation.cancellationReason || reservation.cancelledAt ? (
               <div>
                 <span>Motivo de la cancelación</span>

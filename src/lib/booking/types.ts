@@ -93,6 +93,29 @@ export type TicketDto = {
   qrPayload: string;
 };
 
+/** Identidad de un pasajero de la reserva (#472). */
+export type ReservationPassengerDto = {
+  firstName: string;
+  lastName: string;
+  documentType: string;
+  documentId: string;
+};
+
+/** Boleto numerado del servicio público (#370). */
+export type ServiceTicketDto = {
+  displayNumber: string;
+  status: string;
+  issuedAt: Date;
+  origin: string;
+  destination: string;
+  departureAt?: Date | null;
+  fareCents: number;
+  currency: string;
+  annulledAt?: Date | null;
+  annulReason?: string | null;
+  passengerIndex: number;
+};
+
 export type ReservationDetailDto = {
   id: string;
   code: string;
@@ -132,18 +155,11 @@ export type ReservationDetailDto = {
   shortCode: string;
   bookingMode: string;
   /** Boleto numerado del servicio público (#370). `null` en aeropuerto, Chapelco y charter. */
-  serviceTicket?: {
-    displayNumber: string;
-    status: string;
-    issuedAt: Date;
-    origin: string;
-    destination: string;
-    departureAt?: Date | null;
-    fareCents: number;
-    currency: string;
-    annulledAt?: Date | null;
-    annulReason?: string | null;
-  } | null;
+  serviceTicket?: ServiceTicketDto | null;
+  /** Todos los boletos de la reserva; desde #472 hay uno por pasajero. */
+  serviceTickets?: ServiceTicketDto[];
+  /** Identidad de cada pasajero; el índice coincide con `passengerIndex` del boleto. */
+  passengers?: ReservationPassengerDto[] | null;
   boardingStop?: string | null;
   dropoffStop?: string | null;
   passengerCount: number;

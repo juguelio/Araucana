@@ -543,6 +543,9 @@ model Reservation {
   route       TravelRoute? @relation(fields: [routeId], references: [id], onDelete: SetNull)
   passengerId String
   passenger   Passenger  @relation(fields: [passengerId], references: [id])
+  /// Identidad de cada pasajero de la reserva (nombre, apellido y documento). El primer elemento
+  /// coincide con `passenger`; los siguientes son los acompañantes cargados en el checkout (#472).
+  passengers  Json?
   seatId      String?
   seat        Seat?      @relation(fields: [seatId], references: [id], onDelete: Restrict)
   seatNumber  String?
@@ -579,7 +582,7 @@ model Reservation {
   referralAgency ReferralAgency? @relation(fields: [referredBy], references: [name], onDelete: Restrict, onUpdate: Cascade)
   payment     Payment?
   ticket      Ticket?
-  serviceTicket ServiceTicket?
+  serviceTickets ServiceTicket[]
   chapelcoDetails ChapelcoReservationDetails?
   privateAirportVehicles AirportVehicleAssignment[]
   airportDetails  AirportReservationDetails?
@@ -649,9 +652,11 @@ model ServiceTicket {
   displayNumber String
   seriesId      String
   seriesRow     TicketSeries @relation(fields: [seriesId], references: [id], onDelete: Restrict)
-  reservationId String       @unique
+  reservationId String
   /// `Restrict` a propósito (#381): borrar la reserva no puede llevarse el número emitido.
   reservation   Reservation  @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  /// Posición del pasajero dentro de la reserva: 0 es el titular y 1..n los acompañantes (#472).
+  passengerIndex Int         @default(0)
   /// EMITIDO | ANULADO
   status        String       @default("EMITIDO")
   issuedAt      DateTime     @default(now())
@@ -672,6 +677,8 @@ model ServiceTicket {
   updatedAt     DateTime     @updatedAt
 
   @@unique([series, number])
+  @@unique([reservationId, passengerIndex])
+  @@index([reservationId])
   @@index([status])
   @@index([displayNumber])
 }

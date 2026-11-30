@@ -1,4 +1,4 @@
-import type { ReservationDetailDto } from "@/lib/booking/types";
+import type { ReservationDetailDto, ReservationPassengerDto, ServiceTicketDto } from "@/lib/booking/types";
 import { COMPANY_CUIT_LABEL } from "@/lib/company";
 import { formatDateTime, formatPrice, placesLabel } from "./presentation";
 
@@ -6,15 +6,24 @@ import { formatDateTime, formatPrice, placesLabel } from "./presentation";
  * Boleto del servicio público (#370): el comprobante que el pasajero muestra en el viaje.
  * Replica el boleto físico de La Araucana (empresa, recorrido, fecha/hora, tarifa y pie legal),
  * con el número de la serie W bien visible. No es el voucher: el voucher es la reserva.
+ *
+ * Desde #472 hay uno por pasajero; el que lo usa puede pasar el boleto y la identidad de ese
+ * pasajero. Sin props muestra el primero, para las reservas viejas de un solo boleto.
  */
-export function BoletoCard({ reservation }: { reservation: ReservationDetailDto }) {
-  const boleto = reservation.serviceTicket;
+export function BoletoCard({ reservation, ticket, passenger }: {
+  reservation: ReservationDetailDto;
+  ticket?: ServiceTicketDto | null;
+  passenger?: ReservationPassengerDto | null;
+}) {
+  const boleto = ticket ?? reservation.serviceTicket;
   if (!boleto) return null;
 
-  const pasajero = `${reservation.passenger.firstName} ${reservation.passenger.lastName}`.trim();
-  const documento = [reservation.passenger.documentType, reservation.passenger.documentId].filter(Boolean).join(" ");
+  const identidad = passenger ?? reservation.passengers?.[boleto.passengerIndex] ?? reservation.passenger;
+  const pasajero = `${identidad.firstName} ${identidad.lastName}`.trim();
+  const documento = [identidad.documentType, identidad.documentId].filter(Boolean).join(" ");
   const salida = boleto.departureAt ?? reservation.schedule.departureAt;
   const anulado = boleto.status === "ANULADO";
+  const lugares = (reservation.serviceTickets?.length ?? 0) > 1 ? 1 : reservation.passengerCount;
 
   return (
     <article className="boleto" data-anulado={anulado ? "si" : undefined} aria-label={`Boleto ${boleto.displayNumber}`}>
@@ -57,10 +66,10 @@ export function BoletoCard({ reservation }: { reservation: ReservationDetailDto 
         </div>
         <div>
           <dt>Lugares</dt>
-          <dd>{placesLabel(reservation.passengerCount)}</dd>
+          <dd>{placesLabel(lugares)}</dd>
         </div>
         <div>
-          <dt>{reservation.passengerCount > 1 ? "Tarifa total" : "Tarifa"}</dt>
+          <dt>Tarifa</dt>
           <dd>{formatPrice(boleto.fareCents, boleto.currency)}</dd>
         </div>
         <div>

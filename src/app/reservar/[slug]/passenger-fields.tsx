@@ -120,6 +120,120 @@ export function buildPassengerPayload(passenger: PassengerForm): CreateReservati
   };
 }
 
+/** Identidad mínima de un acompañante (#472): sin email ni teléfono, con documento obligatorio. */
+export type TravelerForm = {
+  firstName: string;
+  lastName: string;
+  documentType: string;
+  documentId: string;
+};
+
+export const initialTraveler: TravelerForm = {
+  firstName: "",
+  lastName: "",
+  documentType: "DNI",
+  documentId: ""
+};
+
+export function validateTraveler(traveler: TravelerForm): Partial<Record<keyof TravelerForm, string>> {
+  const errors: Partial<Record<keyof TravelerForm, string>> = {};
+  if (traveler.firstName.trim().length < 2) errors.firstName = "Ingresa el nombre del pasajero.";
+  if (traveler.lastName.trim().length < 2) errors.lastName = "Ingresa el apellido del pasajero.";
+  if (!traveler.documentType) errors.documentType = "Selecciona el tipo de documento.";
+  const documentError = passengerDocumentError(traveler.documentType, traveler.documentId, false);
+  if (documentError) errors.documentId = documentError;
+  return errors;
+}
+
+export function buildTravelerPayload(traveler: TravelerForm) {
+  return {
+    firstName: traveler.firstName.trim(),
+    lastName: traveler.lastName.trim(),
+    documentType: traveler.documentType,
+    documentId: traveler.documentId.trim()
+  };
+}
+
+export function TravelerFields({
+  index,
+  traveler,
+  fieldErrors,
+  disabled,
+  onChange
+}: {
+  index: number;
+  traveler: TravelerForm;
+  fieldErrors: Partial<Record<keyof TravelerForm, string>>;
+  disabled?: boolean;
+  onChange: (field: keyof TravelerForm, value: string) => void;
+}) {
+  const id = (field: keyof TravelerForm) => `traveler-${index}-${field}`;
+  return (
+    <div className="traveler-fields">
+      <p className="traveler-title">Pasajero {index + 2}</p>
+      <div className="checkout-fields">
+        <label>
+          Nombre
+          <input
+            id={id("firstName")}
+            value={traveler.firstName}
+            onChange={(event) => onChange("firstName", event.target.value)}
+            disabled={disabled}
+            aria-invalid={Boolean(fieldErrors.firstName)}
+            aria-describedby={fieldErrors.firstName ? `${id("firstName")}-error` : undefined}
+            required
+          />
+          {fieldErrors.firstName ? <span className="field-error" id={`${id("firstName")}-error`}>{fieldErrors.firstName}</span> : null}
+        </label>
+        <label>
+          Apellido
+          <input
+            id={id("lastName")}
+            value={traveler.lastName}
+            onChange={(event) => onChange("lastName", event.target.value)}
+            disabled={disabled}
+            aria-invalid={Boolean(fieldErrors.lastName)}
+            aria-describedby={fieldErrors.lastName ? `${id("lastName")}-error` : undefined}
+            required
+          />
+          {fieldErrors.lastName ? <span className="field-error" id={`${id("lastName")}-error`}>{fieldErrors.lastName}</span> : null}
+        </label>
+        <label>
+          Tipo de documento
+          <select
+            id={id("documentType")}
+            value={traveler.documentType}
+            onChange={(event) => onChange("documentType", event.target.value)}
+            disabled={disabled}
+            aria-invalid={Boolean(fieldErrors.documentType)}
+            aria-describedby={fieldErrors.documentType ? `${id("documentType")}-error` : undefined}
+            required
+          >
+            <option value="DNI">DNI</option>
+            <option value="Pasaporte">Pasaporte</option>
+            <option value="Cedula">Cedula</option>
+          </select>
+          {fieldErrors.documentType ? <span className="field-error" id={`${id("documentType")}-error`}>{fieldErrors.documentType}</span> : null}
+        </label>
+        <label>
+          Documento
+          <input
+            id={id("documentId")}
+            inputMode={traveler.documentType === "DNI" ? "numeric" : "text"}
+            value={traveler.documentId}
+            onChange={(event) => onChange("documentId", event.target.value)}
+            disabled={disabled}
+            aria-invalid={Boolean(fieldErrors.documentId)}
+            aria-describedby={fieldErrors.documentId ? `${id("documentId")}-error` : undefined}
+            required
+          />
+          {fieldErrors.documentId ? <span className="field-error" id={`${id("documentId")}-error`}>{fieldErrors.documentId}</span> : null}
+        </label>
+      </div>
+    </div>
+  );
+}
+
 type PassengerFieldsProps = {
   passenger: PassengerForm;
   fieldErrors: PassengerFieldErrors;

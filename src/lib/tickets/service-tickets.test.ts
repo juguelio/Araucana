@@ -35,7 +35,6 @@ function fakeDb(options: { nextNumber?: number; series?: string } = {}): FakeDb 
     },
     serviceTicket: {
       async findUnique({ where }) {
-        if (where.reservationId) return tickets.find((t) => t.reservationId === where.reservationId) ?? null;
         if (where.series_number) {
           return (
             tickets.find((t) => t.series === where.series_number!.series && t.number === where.series_number!.number) ??
@@ -44,6 +43,12 @@ function fakeDb(options: { nextNumber?: number; series?: string } = {}): FakeDb 
         }
         if (where.id) return tickets.find((t) => t.id === where.id) ?? null;
         return null;
+      },
+      async findFirst({ where }) {
+        return tickets.find((t) => t.reservationId === where.reservationId && (t.passengerIndex ?? 0) === where.passengerIndex) ?? null;
+      },
+      async findMany({ where }) {
+        return tickets.filter((t) => t.reservationId === where.reservationId);
       },
       async create({ data }) {
         const record = {
@@ -60,6 +65,7 @@ function fakeDb(options: { nextNumber?: number; series?: string } = {}): FakeDb 
           currency: "ARS",
           issuedAt: new Date("2026-11-23T01:00:00Z"),
           status: ESTADO_EMITIDO,
+          passengerIndex: 0,
           ...data
         } as unknown as ServiceTicketRecord;
         tickets.push(record);

@@ -1,17 +1,22 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { CheckoutScheduleDto, PublicRouteDto, SeatMapDto } from "@/lib/booking/types";
 import {
   buildPassengerPayload,
+  buildTravelerPayload,
   initialPassenger,
+  initialTraveler,
   PassengerFields,
   QuantityPicker,
+  TravelerFields,
   validateCheckoutPassenger,
+  validateTraveler,
   type PassengerFieldErrors,
-  type PassengerForm
+  type PassengerForm,
+  type TravelerForm
 } from "./passenger-fields";
 import { fareCounts, reservationTotalCents } from "@/lib/booking/passenger-fares";
 import { corridorStops, destinationsFrom, segmentPrice } from "@/lib/booking/segment-fares";
@@ -97,6 +102,8 @@ export function CheckoutForm({ route, selectedSchedule, vuelta, boardingStop = "
   const [halfFareCount, setHalfFareCount] = useState(0);
   const [freeFareCount, setFreeFareCount] = useState(0);
   const [passenger, setPassenger] = useState<PassengerForm>(initialPassenger);
+  const [additionalPassengers, setAdditionalPassengers] = useState<TravelerForm[]>([]);
+  const [additionalErrors, setAdditionalErrors] = useState<Array<Partial<Record<keyof TravelerForm, string>>>>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<PassengerFieldErrors>({});
@@ -110,6 +117,27 @@ export function CheckoutForm({ route, selectedSchedule, vuelta, boardingStop = "
   const tarifas = fareCounts(personas, halfFareCount, freeFareCount);
   const totalPorEdad = reservationTotalCents(precioUnitario, tarifas) + (vuelta ? reservationTotalCents(precioVuelta, tarifas) : 0);
   const lugaresLibres = Math.min(selectedSchedule?.availableSeats ?? 0, vuelta?.availableSeats ?? Infinity);
+
+  // Un formulario de identidad por cada lugar extra; al bajar la cantidad no se pierden los ya cargados.
+  useEffect(() => {
+    setAdditionalPassengers((current) => {
+      const next = [...current];
+      while (next.length < Math.max(personas - 1, 0)) next.push({ ...initialTraveler });
+      return next.slice(0, Math.max(personas - 1, 0));
+    });
+  }, [personas]);
+
+  function updateTraveler(index: number, field: keyof TravelerForm, value: string) {
+    setAdditionalPassengers((current) => current.map((traveler, position) => (
+      position === index ? { ...traveler, [field]: value } : traveler
+    )));
+    setAdditionalErrors((current) => current.map((errors, position) => {
+      if (position !== index || !errors[field]) return errors;
+      const next = { ...errors };
+      delete next[field];
+      return next;
+    }));
+  }
 
   function updatePassenger(field: keyof PassengerForm, value: string) {
     setPassenger((current) => ({
@@ -133,10 +161,12 @@ export function CheckoutForm({ route, selectedSchedule, vuelta, boardingStop = "
     setFieldErrors({});
 
     const passengerErrors = validateCheckoutPassenger(passenger);
+    const travelerErrors = additionalPassengers.map(validateTraveler);
 
-    if (Object.keys(passengerErrors).length > 0) {
+    if (Object.keys(passengerErrors).length > 0 || travelerErrors.some((errors) => Object.keys(errors).length > 0)) {
       setFieldErrors(passengerErrors);
-      setError("Revisa los campos marcados.");
+      setAdditionalErrors(travelerErrors);
+      setError("Revisa los campos marcados. Cada pasajero necesita nombre y documento.");
       return;
     }
 
@@ -154,6 +184,7 @@ export function CheckoutForm({ route, selectedSchedule, vuelta, boardingStop = "
       passengerCount: personas,
       halfFareCount,
       freeFareCount,
+      additionalPassengers: additionalPassengers.map(buildTravelerPayload),
       passenger: buildPassengerPayload(passenger)
     }, vuelta?.id, vuelta ? { boardingStop: vuelta.boardingStop, dropoffStop: vuelta.dropoffStop } : undefined);
 
@@ -240,6 +271,26 @@ export function CheckoutForm({ route, selectedSchedule, vuelta, boardingStop = "
             onChange={updatePassenger}
           />
         </section>
+
+        {additionalPassengers.length ? (
+          <section className="form-panel checkout-panel">
+            <div>
+              <p className="eyebrow">Acompañantes</p>
+              <h2 className="route-title">Datos de cada pasajero</h2>
+              <p className="muted">Necesitamos nombre y documento de cada persona: cada una lleva su boleto.</p>
+            </div>
+            {additionalPassengers.map((traveler, index) => (
+              <TravelerFields
+                key={`traveler-${index}`}
+                index={index}
+                traveler={traveler}
+                fieldErrors={additionalErrors[index] ?? {}}
+                disabled={isSubmitting}
+                onChange={(field, value) => updateTraveler(index, field, value)}
+              />
+            ))}
+          </section>
+        ) : null}
       </div>
 
       <aside className="checkout-summary plain-card">
