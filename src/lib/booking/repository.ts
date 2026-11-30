@@ -17,7 +17,7 @@ import {
   SeatMapDto
 } from "./types";
 import { fareCounts, reservationTotalCents, seatsFromFares } from "./passenger-fares";
-import { adminPassengerSchema, adminReservationSchema, adminRouteRoundTripSchema, createReservationSchema, type AdminReservationInput, type AdminRouteRoundTripInput, type PassengerInput } from "./validation";
+import { adminPassengerSchema, adminReservationSchema, adminRouteRoundTripSchema, createReservationSchema, type AdminReservationInput, type AdminRouteRoundTripInput, type CreateReservationInput, type PassengerIdentityInput, type PassengerInput } from "./validation";
 import { manualPaymentProvider } from "@/lib/payments/manual-provider";
 import { politicaDeComprobante } from "@/lib/payments/receipt-policy";
 import { DISABILITY_DOCUMENT_PROVIDER, DISABILITY_PENDING_STATUS, receiptPendingStatus } from "./disability-fare";
@@ -128,6 +128,14 @@ type ServiceTicketSummaryRecord = {
   currency: string;
   annulledAt?: Date | null;
   annulReason?: string | null;
+  passengerIndex?: number;
+};
+
+type PassengerIdentityRecord = {
+  firstName: string;
+  lastName: string;
+  documentType: string;
+  documentId: string;
 };
 
 type ReservationRecord = {
@@ -162,9 +170,11 @@ type ReservationRecord = {
   schedule?: ScheduleRecord | null;
   route?: RouteRecord | null;
   passenger: PassengerRecord;
+  passengers?: unknown;
   payment?: PaymentRecord | null;
   ticket?: TicketRecord | null;
   serviceTicket?: ServiceTicketSummaryRecord | null;
+  serviceTickets?: ServiceTicketSummaryRecord[] | null;
   chapelcoDetails?: {
     serviceDate: Date;
     ascentSlot: string;
@@ -204,6 +214,8 @@ type TramoDeSalida = {
   passengerCount: number;
   halfFareCount?: number;
   freeFareCount?: number;
+  /** Identidad de los acompañantes; el titular sale de `pasajero` (#472). */
+  additionalPassengers?: PassengerIdentityInput[];
   requestDisabilityFare?: boolean;
   overrideTotalCents?: number;
   referredBy?: string | null;
@@ -229,6 +241,7 @@ type BookingTransactionClient = {
   passenger: {
     create(args: unknown): Promise<PassengerRecord & { id: string }>;
     update(args: unknown): Promise<PassengerRecord>;
+    findUnique(args: { where: { id: string } }): Promise<PassengerRecord & { id: string } | null>;
   };
   reservation: {
     findFirst(args: unknown): Promise<ReservationRecord | null>;
@@ -391,6 +404,39 @@ function mapSchedule(schedule: ScheduleSummaryRecord): ScheduleOptionDto {
   };
 }
 
+function pasajerosDeReserva(reservation: ReservationRecord): PassengerIdentityRecord[] {
+  if (Array.isArray(reservation.passengers)) {
+    const pasajeros = reservation.passengers.filter((item): item is PassengerIdentityRecord => {
+      if (!item || typeof item !== "object") return false;
+      const fila = item as Record<string, unknown>;
+      return typeof fila.firstName === "string" && typeof fila.lastName === "string";
+    });
+    if (pasajeros.length) return pasajeros;
+  }
+  return [{
+    firstName: reservation.passenger.firstName,
+    lastName: reservation.passenger.lastName,
+    documentType: reservation.passenger.documentType,
+    documentId: reservation.passenger.documentId
+  }];
+}
+
+function mapServiceTicket(ticket: ServiceTicketSummaryRecord) {
+  return {
+    displayNumber: ticket.displayNumber,
+    status: ticket.status,
+    issuedAt: ticket.issuedAt,
+    origin: ticket.origin,
+    destination: ticket.destination,
+    departureAt: ticket.departureAt ?? null,
+    fareCents: ticket.fareCents,
+    currency: ticket.currency,
+    annulledAt: ticket.annulledAt ?? null,
+    annulReason: ticket.annulReason ?? null,
+    passengerIndex: ticket.passengerIndex ?? 0
+  };
+}
+
 function mapReservation(reservation: ReservationRecord): ReservationDetailDto {
   const routeRecord = reservation.schedule?.route ?? reservation.route;
 
@@ -431,20 +477,9 @@ function mapReservation(reservation: ReservationRecord): ReservationDetailDto {
     restoredAt: reservation.restoredAt ?? null,
     restoredByName: reservation.restoredByName ?? null,
     seatNumber: reservation.seatNumber,
-    serviceTicket: reservation.serviceTicket
-      ? {
-          displayNumber: reservation.serviceTicket.displayNumber,
-          status: reservation.serviceTicket.status,
-          issuedAt: reservation.serviceTicket.issuedAt,
-          origin: reservation.serviceTicket.origin,
-          destination: reservation.serviceTicket.destination,
-          departureAt: reservation.serviceTicket.departureAt ?? null,
-          fareCents: reservation.serviceTicket.fareCents,
-          currency: reservation.serviceTicket.currency,
-          annulledAt: reservation.serviceTicket.annulledAt ?? null,
-          annulReason: reservation.serviceTicket.annulReason ?? null
-        }
-      : null,
+    serviceTicket: (reservation.serviceTickets?.[0] ?? reservation.serviceTicket) ? mapServiceTicket((reservation.serviceTickets?.[0] ?? reservation.serviceTicket)!) : null,
+    serviceTickets: (reservation.serviceTickets ?? (reservation.serviceTicket ? [reservation.serviceTicket] : [])).map(mapServiceTicket),
+    passengers: pasajerosDeReserva(reservation),
     totalCents: reservation.totalCents,
     total: centsToPrice(reservation.totalCents),
     currency: reservation.currency,
@@ -565,7 +600,7 @@ function reservationInclude() {
     passenger: true,
     payment: true,
     ticket: true,
-    serviceTicket: true,
+    serviceTickets: true,
     chapelcoDetails: true,
     airportDetails: { include: { flight: true } }
   };
@@ -846,6 +881,18 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
     const passengerId = "id" in tramo.pasajero
       ? tramo.pasajero.id
       : (await tx.passenger.create({ data: tramo.pasajero.data })).id;
+    const titular = "data" in tramo.pasajero
+      ? tramo.pasajero.data
+      : await tx.passenger.findUnique({ where: { id: passengerId } });
+    const pasajeros: PassengerIdentityInput[] = [
+      {
+        firstName: titular?.firstName ?? "",
+        lastName: titular?.lastName ?? "",
+        documentType: titular?.documentType ?? "",
+        documentId: titular?.documentId ?? ""
+      },
+      ...(tramo.additionalPassengers ?? [])
+    ];
     const code = createCode();
     const reservation = await tx.reservation.create({
       data: {
@@ -855,6 +902,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
         scheduleId: schedule.id,
         routeId: schedule.routeId,
         passengerId,
+        passengers: pasajeros,
         // Los dos tramos de un ida y vuelta comparten la clave del viaje (como en el aeropuerto).
         ...(tramo.roundTripId ? { roundTripId: tramo.roundTripId } : {}),
         seatId: seatIdForReservation,
@@ -896,18 +944,28 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
     // Boleto numerado del servicio público (#370): se consume al emitir y en la misma transacción
     // de la reserva, así que o queda el boleto con su número o no queda la reserva. El QR de
     // `issueScheduleTicket` sigue siendo el control interno; éste es el comprobante que se rinde.
-    await emitServiceTicket(tx as unknown as TicketTransactionClient, {
-      reservationId: reservation.id,
-      bookingMode: schedule.route.bookingMode,
-      origin: tramo.boardingStop ?? schedule.route.from,
-      destination: tramo.dropoffStop ?? schedule.route.to,
-      serviceDate: schedule.departureAt,
-      departureAt: schedule.departureAt,
-      fareCents: totalCents,
-      currency: schedule.route.currency,
-      issuedById: tramo.creator?.id ?? null,
-      issuedByName: tramo.creator ? tramo.creator.name?.trim() || tramo.creator.email : null
-    });
+    // Desde #472 hay un boleto por pasajero, con numeración W continua.
+    const tarifas = [fares.full, fares.half, fares.free];
+    const tarifaPorPasajero = [
+      ...Array(tarifas[0] ?? 0).fill(unitPrice),
+      ...Array(tarifas[1] ?? 0).fill(Math.round(unitPrice / 2)),
+      ...Array(tarifas[2] ?? 0).fill(0)
+    ];
+    for (const [index] of pasajeros.entries()) {
+      await emitServiceTicket(tx as unknown as TicketTransactionClient, {
+        reservationId: reservation.id,
+        passengerIndex: index,
+        bookingMode: schedule.route.bookingMode,
+        origin: tramo.boardingStop ?? schedule.route.from,
+        destination: tramo.dropoffStop ?? schedule.route.to,
+        serviceDate: schedule.departureAt,
+        departureAt: schedule.departureAt,
+        fareCents: disabilityFare ? 0 : (tarifaPorPasajero[index] ?? Math.round(totalCents / Math.max(pasajeros.length, 1))),
+        currency: schedule.route.currency,
+        issuedById: tramo.creator?.id ?? null,
+        issuedByName: tramo.creator ? tramo.creator.name?.trim() || tramo.creator.email : null
+      });
+    }
     await recordReservationCreated(tx, reservation, tramo.creator, "salida regular");
 
     return code;
@@ -1060,8 +1118,8 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
       };
     },
 
-    async createWebReservation(input: AdminReservationInput, { fromAdmin, creator }: ReservationCreationContext = {}) {
-      const parsed: AdminReservationInput = (fromAdmin ? adminReservationSchema : createReservationSchema).parse(input);
+    async createWebReservation(input: CreateReservationInput | AdminReservationInput, { fromAdmin, creator }: ReservationCreationContext = {}) {
+      const parsed: CreateReservationInput | AdminReservationInput = (fromAdmin ? adminReservationSchema : createReservationSchema).parse(input);
 
       for (let attempt = 1; attempt <= MAX_RESERVATION_CODE_ATTEMPTS; attempt += 1) {
         try {
@@ -1137,6 +1195,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
         passengerCount: parsed.passengerCount,
         halfFareCount: parsed.halfFareCount,
         freeFareCount: parsed.freeFareCount,
+        additionalPassengers: parsed.additionalPassengers,
         requestDisabilityFare: parsed.requestDisabilityFare,
         referredBy: parsed.referredBy,
         creator

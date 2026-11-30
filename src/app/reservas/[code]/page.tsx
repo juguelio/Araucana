@@ -38,7 +38,7 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
   const reservation = await getReservationByCode(code.toUpperCase());
 
   if (!reservation) {
-    notFound();
+    return notFound();
   }
 
   const passengerName = `${reservation.passenger.firstName} ${reservation.passenger.lastName}`;
@@ -80,7 +80,8 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
   const paymentText = disabilityFare ? "Sin cargo" : paymentLabel(reservation.payment?.status);
   const paymentTone = disabilityFare || reservation.payment?.status === "APPROVED" ? "ok" : reservation.payment?.status === "REJECTED" ? "grave" : "atencion";
   const [headingMain, headingRest] = statusHeading(reservation.status).split(" · ");
-  const ticketPendingNote = !reservation.ticket && !airport && !isChapelco && reservation.status !== "CANCELLED";
+  const boletos = reservation.serviceTickets ?? (reservation.serviceTicket ? [reservation.serviceTicket] : []);
+  const ticketPendingNote = !boletos.length && !airport && !isChapelco && reservation.status !== "CANCELLED";
 
   return (
     <>
@@ -115,12 +116,19 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
         </section>
 
         {/* El boleto va a lo ancho: es el comprobante que el pasajero muestra en el viaje. */}
-        {reservation.serviceTicket ? (
+        {boletos.length ? (
           <section className="plain-card rp-boleto">
-            <BoletoCard reservation={reservation} />
+            {boletos.map((boleto) => (
+              <BoletoCard
+                key={boleto.displayNumber}
+                reservation={reservation}
+                ticket={boleto}
+                passenger={reservation.passengers?.[boleto.passengerIndex] ?? null}
+              />
+            ))}
             <div className="form-actions">
               <Link className="ghost-button" href={`/reservas/${reservation.code}/boleto`}>
-                Ver mi boleto para imprimir
+                {boletos.length > 1 ? "Ver mis boletos para imprimir" : "Ver mi boleto para imprimir"}
               </Link>
               {comprobanteWhatsApp ? (
                 <a className="ghost-button" href={comprobanteWhatsApp} target="_blank" rel="noopener noreferrer">

@@ -29,6 +29,16 @@ function validatePassengerDocument<T extends { documentType: string; documentId:
 
 export const passengerSchema = passengerFieldsSchema.transform((passenger, ctx) => validatePassengerDocument(passenger, ctx));
 
+/** Identidad de un acompañante (#472): nombre, apellido y documento, sin email ni teléfono. */
+const passengerIdentityFieldsSchema = z.object({
+  firstName: z.string().trim().min(2, "Ingresa el nombre del pasajero."),
+  lastName: z.string().trim().min(2, "Ingresa el apellido del pasajero."),
+  documentType: z.string().min(1, "Selecciona el tipo de documento."),
+  documentId: z.string()
+});
+
+export const passengerIdentitySchema = passengerIdentityFieldsSchema.transform((passenger: z.infer<typeof passengerIdentityFieldsSchema>, ctx: z.RefinementCtx) => validatePassengerDocument(passenger, ctx));
+
 /**
  * El traslado al aeropuerto se reserva sin documento (#206, #208) y, desde el 18-nov, sin email
  * (#239): el pasajero se toma por teléfono o en el mostrador y el correo no siempre lo tienen a
@@ -111,6 +121,8 @@ const reservationFields = z.object({
     // Tarifas por edad: ambos contadores van incluidos dentro de passengerCount.
     halfFareCount: fareCounter,
     freeFareCount: fareCounter,
+    /** Acompañantes, sin el titular: uno por cada lugar extra (#472). */
+    additionalPassengers: z.array(passengerIdentitySchema).max(23).default([]),
   passenger: passengerSchema
 });
 
@@ -129,7 +141,14 @@ const noFullFareError = { path: ["freeFareCount"], message: sinAdultoMensaje };
 
 export const createReservationSchema = reservationFields
   .refine(faresFitPassengers, faresNotFitError)
-  .refine(faresHaveFull, noFullFareError);
+  .refine(faresHaveFull, noFullFareError)
+  .refine(
+    ({ passengerCount, additionalPassengers }: { passengerCount: number; additionalPassengers: unknown[] }) => additionalPassengers.length === passengerCount - 1,
+    {
+      path: ["additionalPassengers"],
+      message: "Completá los datos de cada pasajero: falta el nombre o el documento de un acompañante."
+    }
+  );
 
 export const adminReservationSchema = reservationFields
   .extend({
@@ -167,3 +186,4 @@ export type AdminRouteRoundTripInput = z.input<typeof adminRouteRoundTripSchema>
 export type CreateReservationInput = z.infer<typeof createReservationSchema>;
 export type AdminReservationInput = z.infer<typeof adminReservationSchema>;
 export type PassengerInput = z.infer<typeof passengerSchema>;
+export type PassengerIdentityInput = z.infer<typeof passengerIdentitySchema>;

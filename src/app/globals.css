@@ -760,6 +760,21 @@ svg {
   gap: 16px;
 }
 
+.traveler-fields {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.traveler-title {
+  margin: 0 0 12px;
+  color: var(--forest);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .phone-field-row {
   grid-column: 1 / -1;
   display: grid;

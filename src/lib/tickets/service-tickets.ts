@@ -10,6 +10,8 @@ export type ServiceTicketRecord = {
   displayNumber: string;
   seriesId: string;
   reservationId: string;
+  /** Posición del pasajero dentro de la reserva (#472). */
+  passengerIndex: number;
   status: string;
   issuedAt: Date;
   issuedById: string | null;
@@ -38,8 +40,10 @@ export type TicketTransactionClient = {
   $queryRaw<T = unknown>(query: TemplateStringsArray, ...values: unknown[]): Promise<T>;
   serviceTicket: {
     findUnique(args: {
-      where: { reservationId?: string; series_number?: { series: string; number: number }; id?: string };
+      where: { series_number?: { series: string; number: number }; id?: string };
     }): Promise<ServiceTicketRecord | null>;
+    findFirst(args: { where: { reservationId: string; passengerIndex: number } }): Promise<ServiceTicketRecord | null>;
+    findMany(args: { where: { reservationId: string } }): Promise<ServiceTicketRecord[]>;
     create(args: { data: Record<string, unknown> }): Promise<ServiceTicketRecord>;
     update(args: { where: { id: string }; data: Record<string, unknown> }): Promise<ServiceTicketRecord>;
   };
@@ -72,6 +76,8 @@ async function consumirNumero(tx: TicketTransactionClient, series: string): Prom
 
 export type EmitServiceTicketInput = {
   reservationId: string;
+  /** Posición del pasajero dentro de la reserva. Default 0 para las reservas de un solo pasajero. */
+  passengerIndex?: number;
   /** `SEATED` es servicio público; aeropuerto, Chapelco y charter no llevan boleto numerado. */
   bookingMode: string | null | undefined;
   origin: string;
@@ -109,7 +115,9 @@ export async function emitServiceTicket(
     throw new Error(`Tarifa inválida para el boleto: ${input.fareCents}`);
   }
 
-  const existente = await tx.serviceTicket.findUnique({ where: { reservationId: input.reservationId } });
+  const existente = await tx.serviceTicket.findFirst({
+    where: { reservationId: input.reservationId, passengerIndex: input.passengerIndex ?? 0 }
+  });
   if (existente) return existente;
 
   const series = input.series ?? SERIE_WEB;
@@ -123,6 +131,7 @@ export async function emitServiceTicket(
       displayNumber: formatTicketNumber(series, number),
       seriesId,
       reservationId: input.reservationId,
+      passengerIndex: input.passengerIndex ?? 0,
       status: ESTADO_EMITIDO,
       issuedAt: ahora,
       issuedById: input.issuedById ?? null,
@@ -154,10 +163,11 @@ export async function annulServiceTicket(
   tx: TicketTransactionClient,
   input: AnnulServiceTicketInput
 ): Promise<ServiceTicketRecord> {
-  const boleto = await tx.serviceTicket.findUnique({ where: { reservationId: input.reservationId } });
-  if (!boleto) {
+  const boletos = await tx.serviceTicket.findMany({ where: { reservationId: input.reservationId } });
+  if (!boletos.length) {
     throw new Error(`La reserva ${input.reservationId} no tiene boleto emitido.`);
   }
+  const boleto = boletos[0];
   if (boleto.status === ESTADO_ANULADO) return boleto;
 
   const motivo = input.reason.trim();
@@ -165,8 +175,8 @@ export async function annulServiceTicket(
     throw new Error("La anulación necesita un motivo.");
   }
 
-  return tx.serviceTicket.update({
-    where: { id: boleto.id },
+  const anulados = await Promise.all(boletos.map((ticket) => tx.serviceTicket.update({
+    where: { id: ticket.id },
     data: {
       status: ESTADO_ANULADO,
       annulledAt: input.now ?? new Date(),
@@ -174,7 +184,8 @@ export async function annulServiceTicket(
       annulledByName: input.annulledByName ?? null,
       annulReason: motivo
     }
-  });
+  })));
+  return anulados[0];
 }
 
 /** Busca un boleto por el número que muestra el pasajero (`W001`). */

@@ -176,8 +176,9 @@ export async function manageReservation(code: string, command: ReservationOperat
           await tx.chapelcoManifestStop.deleteMany({ where: { reservationId: id, status: "PENDING" } });
           // Boleto numerado (#370): conserva su número y queda ANULADO con motivo, fecha y usuario.
           if (reservation.bookingMode === "SEATED") {
-            const boleto = await tx.serviceTicket.findUnique({ where: { reservationId: id } });
-            if (boleto && boleto.status === "EMITIDO") {
+            const boletos = await tx.serviceTicket.findMany({ where: { reservationId: id } });
+            for (const boleto of boletos) {
+              if (boleto.status !== "EMITIDO") continue;
               await tx.serviceTicket.update({
                 where: { id: boleto.id },
                 data: {
@@ -265,8 +266,9 @@ export async function manageReservation(code: string, command: ReservationOperat
           // La reserva vuelve a estar viva: el boleto anulado se reactiva con su mismo número
           // (la base guarda un boleto por reserva y éste nunca viajó).
           if (reservation.bookingMode === "SEATED") {
-            const boleto = await tx.serviceTicket.findUnique({ where: { reservationId: id } });
-            if (boleto && boleto.status === "ANULADO") {
+            const boletos = await tx.serviceTicket.findMany({ where: { reservationId: id } });
+            for (const boleto of boletos) {
+              if (boleto.status !== "ANULADO") continue;
               await tx.serviceTicket.update({
                 where: { id: boleto.id },
                 data: { status: "EMITIDO", annulledAt: null, annulledById: null, annulledByName: null, annulReason: null }
@@ -280,7 +282,7 @@ export async function manageReservation(code: string, command: ReservationOperat
           // Boleto numerado (#381): el número emitido no se reutiliza ni se pierde con la reserva.
           // La base también lo impide (`ON DELETE RESTRICT`); acá se devuelve el motivo legible.
           if (reservation.bookingMode === "SEATED") {
-            const boleto = await tx.serviceTicket.findUnique({ where: { reservationId: id } });
+            const boleto = (await tx.serviceTicket.findMany({ where: { reservationId: id } }))[0];
             if (boleto) {
               throw new BookingError(
                 "TICKET_LOCKED",

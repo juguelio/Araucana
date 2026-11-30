@@ -98,6 +98,7 @@ type ServiceTicketRecord = {
   displayNumber: string;
   seriesId: string;
   reservationId: string;
+  passengerIndex?: number;
   status: string;
   issuedAt: Date;
   issuedById?: string | null;
@@ -337,6 +338,9 @@ class FakeBookingClient {
       this.passengers.push(passenger);
       return passenger;
     },
+    findUnique: async ({ where }: { where: { id: string } }) => (
+      this.passengers.find((passenger) => passenger.id === where.id) ?? null
+    ),
     update: async ({ where, data }: { where: { id: string }; data: Partial<PassengerRecord> }) => {
       this.assertTransactionOpen();
       const passenger = this.passengers.find((item) => item.id === where.id);
@@ -384,12 +388,17 @@ class FakeBookingClient {
   };
 
   serviceTicket = {
-    findUnique: async ({ where }: { where: { reservationId?: string; displayNumber?: string; id?: string } }) => {
-      if (where.reservationId) return this.serviceTickets.find((ticket) => ticket.reservationId === where.reservationId) ?? null;
+    findUnique: async ({ where }: { where: { displayNumber?: string; id?: string } }) => {
       if (where.displayNumber) return this.serviceTickets.find((ticket) => ticket.displayNumber === where.displayNumber) ?? null;
       if (where.id) return this.serviceTickets.find((ticket) => ticket.id === where.id) ?? null;
       return null;
     },
+    findFirst: async ({ where }: { where: { reservationId: string; passengerIndex: number } }) => (
+      this.serviceTickets.find((ticket) => ticket.reservationId === where.reservationId && (ticket.passengerIndex ?? 0) === where.passengerIndex) ?? null
+    ),
+    findMany: async ({ where }: { where: { reservationId: string } }) => (
+      this.serviceTickets.filter((ticket) => ticket.reservationId === where.reservationId)
+    ),
     create: async ({ data }: { data: Record<string, unknown> }) => {
       this.assertTransactionOpen();
       const ticket = {
@@ -485,11 +494,13 @@ class FakeBookingClient {
   }
 
   private withRelations(reservation: ReservationRecord) {
+    const serviceTickets = this.serviceTickets.filter((ticket) => ticket.reservationId === reservation.id);
     return {
       ...reservation,
       payment: this.payments.find((payment) => payment.reservationId === reservation.id) ?? null,
       ticket: this.tickets.find((ticket) => ticket.reservationId === reservation.id) ?? null,
-      serviceTicket: this.serviceTickets.find((ticket) => ticket.reservationId === reservation.id) ?? null
+      serviceTicket: serviceTickets[0] ?? null,
+      serviceTickets
     };
   }
 
@@ -557,6 +568,7 @@ const input: CreateReservationInput = {
   passengerCount: 1,
   halfFareCount: 0,
   freeFareCount: 0,
+  additionalPassengers: [],
   seatNumber: "04",
   passenger: {
     firstName: "Camila",
@@ -770,13 +782,55 @@ describe("booking repository", () => {
     expect(JSON.parse(client.tickets[0]?.qrPayload ?? "{}")).not.toHaveProperty("reservationCode");
   });
 
+  it("emite un boleto por pasajero y guarda el DNI de cada acompañante (#472)", async () => {
+    const client = new FakeBookingClient();
+    const repository = createTestRepository(client);
+    const reservation = await repository.createWebReservation({
+      ...input,
+      passengerCount: 2,
+      additionalPassengers: [{
+        firstName: "Acompanante",
+        lastName: "Prueba",
+        documentType: "DNI",
+        documentId: "30111223"
+      }]
+    });
+
+    expect(reservation.serviceTickets).toHaveLength(2);
+    expect(reservation.passengers).toMatchObject([
+      { firstName: "Camila", documentId: "30111222" },
+      { firstName: "Acompanante", lastName: "Prueba", documentId: "30111223" }
+    ]);
+    expect(client.serviceTickets.map((ticket) => [ticket.displayNumber, ticket.passengerIndex])).toEqual([
+      ["W001", 0],
+      ["W002", 1]
+    ]);
+  });
+
+  it("rechaza una reserva de varios pasajeros si falta la identidad de un acompañante", async () => {
+    const client = new FakeBookingClient();
+    const repository = createTestRepository(client);
+
+    await expect(repository.createWebReservation({ ...input, passengerCount: 2 })).rejects.toThrow(/cada pasajero/i);
+    expect(client.reservations).toHaveLength(0);
+  });
+
   it("charges the configured stop fare per passenger and keeps the dropoff after route changes", async () => {
     const client = new FakeBookingClient();
     client.route.stops = [{ name: "Villa La Angostura", priceCents: 700050 }];
     const repository = createTestRepository(client);
 
     const reservation = await repository.createWebReservation({
-      ...input, seatNumber: undefined, passengerCount: 2, dropoffStop: "Villa La Angostura"
+      ...input,
+      seatNumber: undefined,
+      passengerCount: 2,
+      additionalPassengers: [{
+        firstName: "Acompanante",
+        lastName: "Prueba",
+        documentType: "DNI",
+        documentId: "30111223"
+      }],
+      dropoffStop: "Villa La Angostura"
     });
     client.route.stops = [];
 
@@ -1267,7 +1321,17 @@ describe("booking repository", () => {
   it("rejects the disability exemption for group bookings, and the airport is not bookable at all", async () => {
     const client = new FakeBookingClient();
     const repository = createTestRepository(client);
-    await expect(repository.createWebReservation({ ...input, passengerCount: 2, requestDisabilityFare: true })).rejects.toMatchObject({ code: "DISABILITY_FARE_NOT_AVAILABLE" });
+    await expect(repository.createWebReservation({
+      ...input,
+      passengerCount: 2,
+      requestDisabilityFare: true,
+      additionalPassengers: [{
+        firstName: "Acompanante",
+        lastName: "Prueba",
+        documentType: "DNI",
+        documentId: "30111223"
+      }]
+    })).rejects.toMatchObject({ code: "DISABILITY_FARE_NOT_AVAILABLE" });
     client.route.bookingMode = "AIRPORT";
     // El aeropuerto ya no se reserva por salida horaria (issue #79): rebota antes de mirar la tarifa.
     await expect(repository.createWebReservation({ ...input, requestDisabilityFare: true })).rejects.toMatchObject({ code: "AIRPORT_SCHEDULE_NOT_BOOKABLE" });
