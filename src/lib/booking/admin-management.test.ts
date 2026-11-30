@@ -7,7 +7,7 @@ const tx = vi.hoisted(() => ({
   airportReservationDetails: { update: vi.fn(), findUnique: vi.fn() },
   chapelcoReservationDetails: { update: vi.fn(), findUnique: vi.fn() },
   chapelcoManifestStop: { deleteMany: vi.fn(), updateMany: vi.fn() },
-  serviceTicket: { findUnique: vi.fn(), update: vi.fn() },
+  serviceTicket: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
   schedule: { findUnique: vi.fn() },
   vehicle: { findMany: vi.fn() },
   travelRoute: { findUnique: vi.fn(), findFirst: vi.fn() },
@@ -40,6 +40,7 @@ const pending = {
 beforeEach(() => {
   vi.clearAllMocks();
   tx.reservation.findUnique.mockResolvedValue(pending);
+  tx.serviceTicket.findMany.mockResolvedValue([]);
   vi.mocked(getAirportCoverage).mockResolvedValue(initialAirportCoverage);
 });
 
@@ -112,7 +113,7 @@ describe("administración de reservas", () => {
 
   it("anula el boleto numerado conservando su número y el motivo (#370)", async () => {
     tx.reservation.findUnique.mockResolvedValue({ ...pending, bookingMode: "SEATED", shortCode: "2WGS-TTT7" });
-    tx.serviceTicket.findUnique.mockResolvedValue({ id: "boleto-1", status: "EMITIDO" });
+    tx.serviceTicket.findMany.mockResolvedValue([{ id: "boleto-1", status: "EMITIDO" }]);
     await manageReservation(code, { operation: "cancel", reason: "El pasajero avisó que no viaja", cancelledBy: "Vale" });
     expect(tx.serviceTicket.update).toHaveBeenCalledWith({
       where: { id: "boleto-1" },
@@ -164,7 +165,7 @@ describe("administración de reservas", () => {
 
   it("no borra una reserva con boleto numerado: el número emitido no se reutiliza (#381)", async () => {
     tx.reservation.findUnique.mockResolvedValue({ ...pending, bookingMode: "SEATED", shortCode: "2WGS-TTT7" });
-    tx.serviceTicket.findUnique.mockResolvedValue({ id: "boleto-3", displayNumber: "W003", status: "EMITIDO" });
+    tx.serviceTicket.findMany.mockResolvedValue([{ id: "boleto-3", displayNumber: "W003", status: "EMITIDO" }]);
 
     await expect(manageReservation(code, { operation: "delete" })).rejects.toMatchObject({
       code: "TICKET_LOCKED",
@@ -172,7 +173,7 @@ describe("administración de reservas", () => {
     });
 
     // Un boleto ya anulado tampoco se puede perder: su número sigue en la serie.
-    tx.serviceTicket.findUnique.mockResolvedValue({ id: "boleto-3", displayNumber: "W003", status: "ANULADO" });
+    tx.serviceTicket.findMany.mockResolvedValue([{ id: "boleto-3", displayNumber: "W003", status: "ANULADO" }]);
     await expect(manageReservation(code, { operation: "delete" })).rejects.toMatchObject({ code: "TICKET_LOCKED" });
 
     expect(tx.reservation.delete).not.toHaveBeenCalled();
@@ -181,7 +182,7 @@ describe("administración de reservas", () => {
 
   it("borra una reserva del servicio público que todavía no emitió boleto", async () => {
     tx.reservation.findUnique.mockResolvedValue({ ...pending, bookingMode: "SEATED", shortCode: "2WGS-TTT7" });
-    tx.serviceTicket.findUnique.mockResolvedValue(null);
+    tx.serviceTicket.findMany.mockResolvedValue([]);
     await manageReservation(code, { operation: "delete" });
     expect(tx.reservation.delete).toHaveBeenCalledWith({ where: { id: pending.id } });
   });
