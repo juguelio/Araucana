@@ -235,6 +235,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
       <article id={`vuelo-${v.id}`} className="flight-card" data-alerta={alerta} data-pasado={pasado ? "true" : undefined} key={v.id}>
         <div className="flight-main">
           <div className="flight-time">
+            {v.direction === "DEPARTURE" && <small className="muted">Partida</small>}
             <strong>{hhmm(v.scheduledAt)}</strong>
             {estima ? <span className="flight-estima">{estima} estima</span> : null}
           </div>
@@ -257,6 +258,17 @@ export default async function AirportPage({ searchParams }: PageProps) {
           </span>
         </div>
 
+        {v.direction === "DEPARTURE" && (
+          <div className="flight-info-recorrida">
+            Inicio de recorrida: {pickupStart ? <>
+              <strong>{diaLocal(pickupStart) === diaLocal(v.scheduledAt) ? hhmm(pickupStart) : airportPickupDateTime.format(pickupStart)}</strong>
+              {" · "}{v.pickupStartOverrideAt ? "Coordinada" : "Estimada"}
+            </> : <strong>{v.status === "CANCELLED" || v.status === "DIVERTED" ? "Sin recorrida" : "A confirmar"}</strong>}
+          </div>
+        )}
+        {companeros(v).length > 0 && (
+          <span className="pill aero-misma-vuelta">Recorrida con {companeros(v).map(otro => otro.number).join(", ")}</span>
+        )}
         {privadas.map(r => (
           <Link key={r.id} className="table-link" href={`/admin/reservas/${r.reservation.code}`}>
             Privada · {r.reservation.passenger.lastName} · {r.reservation.passengerCount} pax
@@ -288,19 +300,6 @@ export default async function AirportPage({ searchParams }: PageProps) {
             triggerLabel={pedidoRefuerzo ? `Asignar refuerzo a la recorrida del ${v.number}` : accionCombi}
             triggerClassName={`pill pill-combi aero-combi-boton${pedidoRefuerzo ? " pill-alerta" : recorridaDelVuelo.assignments.length ? " aero-combi-ok" : ocupados > 0 ? " pill-alerta" : " aero-combi-vacia"}`}
           />
-          {companeros(v).length ? (
-            // En una recorrida, un solo dato: con qué vuelos va y, en las partidas, a qué hora arranca.
-            <span
-              className="pill aero-misma-vuelta"
-              title={`Recorrida ${pickupStart ? `${v.pickupStartOverrideAt ? "coordinada" : "estimada"} ${airportPickupDateTime.format(pickupStart)} ` : ""}con ${companeros(v).map((otro) => otro.number).join(", ")}: la orden de servicio junta a sus pasajeros y, si sale con varias combis, los reparte por zona`}
-            >
-              Recorrida {pickupStart ? `${hhmm(pickupStart)} ` : ""}con {companeros(v).map((otro) => otro.number).join(", ")}
-            </span>
-          ) : pickupStart ? (
-            <span className="muted flight-info-recorrida" title={`Recorrida ${v.pickupStartOverrideAt ? "coordinada" : "estimada"}: ${airportPickupDateTime.format(pickupStart)}`}>
-              Recorrida {v.pickupStartOverrideAt ? "coordinada" : "estimada"}: {airportPickupDateTime.format(pickupStart)}
-            </span>
-          ) : null}
           <span className="muted flight-info-origen" title={ciudad}>{ciudad}</span>
           </div>
           <div className="flight-card-actions">

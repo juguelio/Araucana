@@ -92,8 +92,10 @@ test("dos partidas coordinadas juntas salen en una sola orden, desde la hoja de 
   await modal.getByRole("button", { name: "Siguiente: naves y choferes" }).click();
   await expect(page.getByText("Recorrida coordinada. Ahora elegí las naves y los choferes.")).toBeVisible();
   await page.getByRole("dialog").getByRole("link", { name: "Listo" }).click();
-  await expect(page.locator(`#vuelo-${ar.id}`)).toContainText(`Recorrida 11:30 con ${ja.number}`);
-  await expect(page.locator(`#vuelo-${ja.id}`)).toContainText(`Recorrida 11:30 con ${ar.number}`);
+  await expect(page.locator(`#vuelo-${ar.id}`)).toContainText("Inicio de recorrida: 11:30 · Coordinada");
+  await expect(page.locator(`#vuelo-${ar.id}`)).toContainText(`Recorrida con ${ja.number}`);
+  await expect(page.locator(`#vuelo-${ja.id}`)).toContainText("Inicio de recorrida: 11:30 · Coordinada");
+  await expect(page.locator(`#vuelo-${ja.id}`)).toContainText(`Recorrida con ${ar.number}`);
 
   // La hoja del segundo vuelo trae la orden de los dos.
   await page.goto(`/admin/aeropuerto/orden-de-servicio/ver?date=${day}&flight=${ja.id}`);

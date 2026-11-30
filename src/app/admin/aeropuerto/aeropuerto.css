@@ -42,7 +42,6 @@
    va en el title) en vez de pasar por debajo de los botones. La combi es lo último que se achica. */
 .aero-tablero .flight-info { overflow: hidden; }
 .aero-tablero .flight-info > .aero-combi-boton,
-.aero-tablero .flight-info > .flight-info-recorrida,
 .aero-tablero .flight-info > .aero-misma-vuelta { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .aero-tablero .flight-info > .aero-combi-boton { flex-shrink: 0.3; min-width: 8em; }
 .aero-tablero .flight-info > .aero-misma-vuelta { min-width: 7em; }
@@ -168,3 +167,6 @@
   .aero-jornada { grid-template-columns: minmax(0, 1fr); }
   .aero-jornada-acciones { justify-content: flex-start; }
 }
+
+.aero-tablero .flight-info-recorrida { font-size: 14px; line-height: 1.4; }
+.aero-tablero .flight-info-recorrida strong { font-variant-numeric: tabular-nums; }
