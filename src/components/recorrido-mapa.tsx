@@ -19,6 +19,8 @@ export type ParadaDelMapa = {
 };
 
 type RecorridoProps = {
+  roadPath?: [number, number][];
+  roadNote?: string;
   paradas: ParadaDelMapa[];
   sentido: "ARRIVAL" | "DEPARTURE";
   titulo: string;
@@ -33,19 +35,19 @@ type RecorridoProps = {
  * Sirve para revisar de un vistazo que el recorrido no vaya y venga. Los pasajeros sin punto en el mapa
  * se listan abajo.
  */
-export function VerRecorrido({ paradas, sentido, titulo, oficina, origenPaihuen }: RecorridoProps) {
+export function VerRecorrido(props: RecorridoProps) {
   const [abierto, setAbierto] = useState(false);
   return (
     <div className="recorrido-mapa no-print">
       <button className="ghost-button" type="button" aria-expanded={abierto} onClick={() => setAbierto((actual) => !actual)}>
         {abierto ? "Ocultar recorrido" : "Visualizar recorrido"}
       </button>
-      {abierto ? <MapaDelRecorrido paradas={paradas} sentido={sentido} titulo={titulo} oficina={oficina} origenPaihuen={origenPaihuen} /> : null}
+      {abierto ? <MapaDelRecorrido {...props} /> : null}
     </div>
   );
 }
 
-function MapaDelRecorrido({ paradas, sentido, titulo, oficina, origenPaihuen }: RecorridoProps) {
+function MapaDelRecorrido({ roadPath, roadNote, paradas, sentido, titulo, oficina, origenPaihuen }: RecorridoProps) {
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<LeafletMap | null>(null);
   const [fallo, setFallo] = useState(false);
@@ -64,14 +66,14 @@ function MapaDelRecorrido({ paradas, sentido, titulo, oficina, origenPaihuen }: 
         maxZoom: 19
       }).addTo(instancia);
 
-      const aeropuerto: [number, number] = [AEROPUERTO_CHAPELCO.latitude, AEROPUERTO_CHAPELCO.longitude];
+      const aeropuerto: [number, number] = roadPath?.[sentido === "DEPARTURE" ? roadPath.length - 1 : 0] ?? [AEROPUERTO_CHAPELCO.latitude, AEROPUERTO_CHAPELCO.longitude];
       const paradasUbicadas = paradas.filter((parada) => parada.punto);
       const puntos = paradasUbicadas.map((parada) => [parada.punto!.latitude, parada.punto!.longitude] as [number, number]);
       // La oficina es el origen de la nave, aunque el atajo del checkout esté desactivado.
       const origen = sentido === "DEPARTURE" ? oficina.point : null;
       const puntosEnCiudad = origen ? [origen, ...puntos] : puntos;
       const camino = sentido === "DEPARTURE" ? [...puntosEnCiudad, aeropuerto] : [aeropuerto, ...puntos];
-      L.polyline(camino, { color: "#1f5c4a", weight: 4, opacity: 0.75 }).addTo(instancia);
+      L.polyline(roadPath ?? camino, { dashArray: roadPath ? undefined : "6 8", color: "#1f5c4a", weight: 4, opacity: 0.75 }).addTo(instancia);
 
       if (origen) {
         const etiqueta = document.createElement("span");
@@ -111,7 +113,7 @@ function MapaDelRecorrido({ paradas, sentido, titulo, oficina, origenPaihuen }: 
       mapa.current?.remove();
       mapa.current = null;
     };
-  }, [paradas, sentido, oficina, origenPaihuen]);
+  }, [roadPath, paradas, sentido, oficina, origenPaihuen]);
 
   return (
     <div className="recorrido-mapa-cuerpo">
@@ -127,7 +129,7 @@ function MapaDelRecorrido({ paradas, sentido, titulo, oficina, origenPaihuen }: 
             : `Salida desde la oficina: ${oficina.address}. Falta configurar su punto en el mapa para mostrar el tramo inicial. Los números siguen el orden de la hoja y la línea termina en el aeropuerto.`
           : "Los números siguen el orden de la hoja: la línea sale del aeropuerto y el 1 es la primera parada."}
       </p>
-      <p className="muted recorrido-mapa-nota">Línea orientativa entre puntos: no representa el camino por calles ni contempla el tránsito.</p>
+      <p className="muted recorrido-mapa-nota">{roadPath ? "Recorrido por calles según los sentidos registrados en OpenStreetMap." : "Línea punteada orientativa entre los puntos."} {roadNote}</p>
       {sinUbicar.length ? (
         <p className="recorrido-mapa-sin-ubicar">
           <strong>Sin punto en el mapa ({sinUbicar.length}):</strong>{" "}

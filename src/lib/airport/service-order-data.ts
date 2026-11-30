@@ -1,5 +1,6 @@
 import { getAirportOfficePickup } from "./office-pickup";
-import { buildServiceOrderBlocks } from "./service-order";
+import { routeServiceOrder } from "./service-order-roads";
+import { retiroPaihuen, buildServiceOrderBlocks } from "./service-order";
 import { getAirportServiceOrderReservations } from "./service-order-repository";
 
 /** Una sola configuración de origen para panel, Excel, enlace del chofer y acciones de edición. */
@@ -9,5 +10,6 @@ export async function getAirportServiceOrder(date: string, flightId?: string | n
     getAirportOfficePickup()
   ]);
   const punto = oficina.point ? { latitude: oficina.point[0], longitude: oficina.point[1] } : null;
-  return { oficina, blocks: buildServiceOrderBlocks(reservas, { incluirVacias, oficina: punto }) };
+  const blocks = buildServiceOrderBlocks(reservas, { incluirVacias, oficina: punto });
+  return { oficina, blocks: blocks.map(block => routeServiceOrder(block, punto, retiroPaihuen)) };
 }

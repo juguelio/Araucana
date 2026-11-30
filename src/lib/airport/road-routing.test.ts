@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { streetNetwork } from "./road-routing";
+import { routeServiceOrder } from "./service-order-roads";
+import type { ServiceOrderBlock } from "./service-order";
+
+describe("circulación de la combi", () => {
+  const points = [[0, 0], [0, .001], [.001, .001], [.001, 0]];
+  const loop = streetNetwork(points, [[0,1,0],[1,2,0],[2,3,0],[3,0,0]]);
+  it("da la vuelta a la manzana y avisa si la puerta está enfrente", () => {
+    const start = loop.snap({latitude: -.0001, longitude: .0008})!;
+    const end = loop.snap({latitude: .0001, longitude: .0002})!;
+    expect(loop.nearest(start, [end])?.path.slice(0,4)).toEqual([points[1], points[2], points[3], points[0]]);
+    expect(start.uncertain).toBe(false);
+    expect(end.uncertain).toBe(true);
+  });
+  it("elige primero la parada alcanzable más cercana por calle", () => {
+    const pin = (longitude: number) => loop.snap({latitude: -.0001, longitude})!;
+    const result = loop.nearest(pin(.0005), [pin(.00049), pin(.0008)]);
+    expect(result?.index).toBe(1);
+  });
+  it("elige manos opuestas según la vereda de una calle de doble mano", () => {
+    const road = streetNetwork(points, [[0,1,1]]);
+    const snap = (latitude: number) => road.snap({latitude, longitude: .0005})!;
+    expect(snap(.0001).edge).not.toBe(snap(-.0001).edge);
+    expect(snap(.0001).uncertain).toBe(false);
+  });
+  const block = { passengers: [
+    { lodging: "Patagonia Plaza", pickup: { latitude: -40.158, longitude: -71.3546776 } },
+    { lodging: "Centro", pickup: { latitude: -40.1575, longitude: -71.351 } }
+  ], manualOrder: true } as ServiceOrderBlock;
+  for (const direction of ["ARRIVAL", "DEPARTURE"] as const) {
+    it("conecta el centro con la terminal y conserva el orden manual en " + direction, () => {
+      const result = routeServiceOrder({ ...block, direction }, null);
+      expect(result.roadPath?.length, result.roadNote).toBeGreaterThan(100);
+      expect(result.passengers).toEqual(block.passengers);
+    });
+  }
+  it("conserva todos los pasajeros y avisa si falta un pin", () => {
+    const passengers = block.passengers.map(p => ({ ...p, pickup: null }));
+    const result = routeServiceOrder({ ...block, passengers }, null);
+    expect(result.passengers).toEqual(passengers);
+    expect(result.roadNote).toContain("Falta ubicar");
+    expect(result.roadPath).toBeUndefined();
+  });
+});

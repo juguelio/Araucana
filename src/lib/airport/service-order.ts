@@ -116,6 +116,8 @@ export type ServiceOrderPassenger = {
 };
 
 export type ServiceOrderBlock = {
+  roadPath?: [number, number][];
+  roadNote?: string;
   privateOrderId?: string | null;
   scopedVehicle?: boolean;
   /** Vuelo + nave: una orden por nave cuando el vuelo sale con más de una. */

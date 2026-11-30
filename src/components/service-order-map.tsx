@@ -13,6 +13,8 @@ export function ServiceOrderMap({ block, oficina }: {
   const paihuen = block.direction === "DEPARTURE" && retiroPaihuen(primero);
   return (
     <VerRecorrido
+      roadPath={block.roadPath}
+      roadNote={block.roadNote}
       sentido={block.direction}
       titulo={[block.flightNumber, block.vehicle?.name].filter(Boolean).join(" · ")}
       oficina={paihuen ? { address: "Paihuén", point: primero.pickup ? [primero.pickup.latitude, primero.pickup.longitude] : PAIHUEN_POINT } : oficina}
