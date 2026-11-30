@@ -131,6 +131,7 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
 
   return (
     <AdminShell title={passengerName} eyebrow={`Reserva ${formatShortCode(reservation.shortCode)}`} role={user.role}>
+      <p>Cargada por: <strong>{reservation.creatorLabel}</strong></p>
       {/* Estado y pago arriba de todo: antes el estado estaba al final del resumen y el título se repetía. */}
       <div className="detalle-head">
         <div className="detalle-estado">
@@ -265,10 +266,6 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
                 </Link>
               </div>
             ) : null}
-            <div>
-              <span>Creada por</span>
-              <strong>{reservation.creatorLabel}</strong>
-            </div>
             {reservation.cancellationReason || reservation.cancelledAt ? (
               <div>
                 <span>Motivo de la cancelación</span>
