@@ -134,7 +134,7 @@ export function RecorridoEditable({ date, flightId, assignmentId, editable, nave
           onDragOver={(evento) => alPasar(evento, 0)}
           onDrop={(evento) => alSoltar(evento, 0)}
         >
-          <td colSpan={columnasTotales}>Sin pasajeros en esta nave. Arrastrá una fila de otra nave del vuelo hasta acá.</td>
+          <td colSpan={columnasTotales}>Sin pasajeros en este vehículo. Arrastrá una fila de otro vehículo del vuelo hasta acá.</td>
         </tr>
       ) : null}
       {visibles.map((code, indice) => {
@@ -201,14 +201,14 @@ export function RecorridoEditable({ date, flightId, assignmentId, editable, nave
                 {naves.length > 1 ? (
                   <select
                     className="orden-nave-select"
-                    aria-label={`Nave de ${fila.celdas[0]}`}
+                    aria-label={`Vehículo de ${fila.celdas[0]}`}
                     value={assignmentId ?? ""}
                     disabled={pendiente}
                     onChange={(evento) => {
                       if (evento.target.value) pasarANave(code, evento.target.value);
                     }}
                   >
-                    {assignmentId ? null : <option value="">Sin nave</option>}
+                    {assignmentId ? null : <option value="">Sin vehículo</option>}
                     {naves.map((nave) => (
                       <option key={nave.assignmentId} value={nave.assignmentId}>{nave.name}</option>
                     ))}

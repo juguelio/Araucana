@@ -247,15 +247,24 @@ describe("orden de servicio del aeropuerto", () => {
     expect(serviceOrderFileName("2026-11-12", "AR 1653")).toBe("orden-de-servicio-2026-11-12-ar-1653.xlsx");
   });
 
-  it("genera el .xlsx con el logo embebido", async () => {
+  it("destaca Orden de servicio en el .xlsx e identifica el vehículo por su interno", async () => {
+    const ExcelJS = (await import("exceljs")).default;
+    const vehicle = { assignmentId: "asig", vehicleId: "trafic", name: "Trafic", internalNumber: "1914", seats: 15, driver: "Ezequiel" };
     const workbook = await buildServiceOrderWorkbook(
       { date: "2026-11-12", generatedAt: new Date("2026-11-12T16:45:00Z") },
-      buildServiceOrderBlocks([reserva()])
+      buildServiceOrderBlocks([reserva({ flight: vuelo({ vehicles: [vehicle] }) })])
     );
 
     // Un .xlsx es un zip: la imagen del encabezado viaja como un archivo más del paquete.
     expect(workbook.includes(Buffer.from("xl/media/image1.png"))).toBe(true);
     expect(workbook.byteLength).toBeGreaterThan(10000);
+    const libro = new ExcelJS.Workbook();
+    await libro.xlsx.load(workbook as unknown as Parameters<typeof libro.xlsx.load>[0]);
+    const hoja = libro.getWorksheet("Orden de servicio")!;
+    expect(hoja.getCell("C1").value).toBe("Orden de servicio");
+    expect(hoja.getCell("C1").font.size).toBeGreaterThan(hoja.getCell("C2").font.size!);
+    expect(hoja.getCell("C2").value).toBe("Traslados Aeropuerto Chapelco");
+    expect(hoja.getCell("A7").text).toContain("Vehículo/interno: 1914 · Chofer: Ezequiel");
   });
 
   describe("recorrida desde la oficina", () => {
@@ -481,7 +490,7 @@ describe("orden de servicio del aeropuerto", () => {
       expect(blocks).toHaveLength(3);
       expect(blocks[2].vehicle).toBeNull();
       expect(blocks[2].passengers.map((p) => p.code)).toEqual(["ARA-3"]);
-      expect(blockTimeLabel(blocks[2])).toContain("sin nave asignada");
+      expect(blockTimeLabel(blocks[2])).toContain("sin vehículo asignado");
       expect(referenciaDeLaOrden(blocks[2])).toEqual({ flight: "vuelo-1671", vehicle: SIN_NAVE });
     });
 
@@ -575,6 +584,7 @@ describe("orden de servicio del aeropuerto", () => {
       libro.worksheets[0].eachRow((fila) => textos.push(String(fila.getCell(1).value ?? "")));
 
       expect(textos).toContain("INICIO DE RECORRIDA 12:45");
+      expect(textos.some(texto => texto.includes("Vehículo/interno: Sin asignar · Chofer: Sin asignar"))).toBe(true);
     });
   });
 });

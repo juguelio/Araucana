@@ -143,7 +143,7 @@ export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarRes
       {mostrarResumen ? <p className="orden-pie no-print">
         «Derivado por» es el origen que se cargó en la reserva (agencia o voucher); si la venta fue directa, va vacío.
         Cobrar / Pagado es el estado del pago. La forma de pago se puede cargar desde la orden o marcar a mano
-        en los casilleros al imprimir. Elegirla no confirma el cobro. Las filas siguen el orden de la recorrida. En «Visualizar recorrido» se indica si se pudo calcular el camino por calles. Si el vuelo sale con más de una nave, hay una orden por nave. El
+        en los casilleros al imprimir. Elegirla no confirma el cobro. Las filas siguen el orden de la recorrida. En «Visualizar recorrido» se indica si se pudo calcular el camino por calles. Si el vuelo usa varios vehículos, hay una orden por vehículo. El
         botón verde «W» al lado del contacto abre el WhatsApp.
       </p> : null}
     </article>

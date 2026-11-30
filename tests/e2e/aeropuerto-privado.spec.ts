@@ -103,7 +103,7 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   const shared = await page.request.post("/api/v1/airport/reservations?source=admin", { headers, data: { ...common, pickupPoint: [-40.157, -71.353] } });
   expect(shared.ok(), await shared.text()).toBe(true);
   await page.goto(`/admin/aeropuerto/orden-de-servicio/ver?date=${day}&flight=${flight.id}`);
-  const order = page.locator(".orden-bloque").filter({ has: page.getByRole("heading", { name: new RegExp(`Privada · Nave: ${vehicle.name}`) }) });
+  const order = page.locator(".orden-bloque").filter({ has: page.getByRole("heading", { name: `Privada · Vehículo/interno: ${vehicle.name}`, exact: false }) });
   await expect(order.locator("tbody tr")).toHaveCount(3);
   await expect(order.locator("tbody tr").filter({ hasText: "Silvia Del Valle" })).toHaveCount(3);
   await expect(order.getByText("Otro Pasajero")).toHaveCount(0);

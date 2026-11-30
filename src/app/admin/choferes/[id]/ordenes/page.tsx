@@ -39,7 +39,7 @@ function SpecialOrderSheet({ order, driver, date }: { order: SpecialOrder; drive
   const contact = tripContactLabel(trip);
   return (
     <article className="orden">
-      <CabeceraOrden fecha={fechaDeLaOrden(date)} subtitulo="Viaje especial" />
+      <CabeceraOrden fecha={fechaDeLaOrden(date)} antetitulo="Orden de servicio" titulo="Viaje especial" />
       <h2 className="orden-bloque-titulo">{trip.client}</h2>
       <dl className="orden-especial-datos">
         <div><dt>Chofer</dt><dd>{driver}</dd></div>
@@ -126,7 +126,7 @@ export default async function DriverOrdersPage({ params, searchParams }: {
     documents.push({
       id: JSON.stringify([servicio.id, servicio.nave?.id]), title: servicio.titulo,
       detail: [servicio.tipo, servicio.nave?.nombre ?? "Nave pendiente"].join(" · "),
-      content: <article className="orden"><CabeceraOrden fecha={fechaDeLaOrden(date)} subtitulo={servicio.tipo} />
+      content: <article className="orden"><CabeceraOrden fecha={fechaDeLaOrden(date)} antetitulo="Orden de servicio" titulo={servicio.tipo} />
         <h2>{servicio.titulo}</h2><p>{[servicio.nave?.nombre, ...servicio.indicaciones].filter(Boolean).join(" · ")}</p>
         {servicio.salida && <p>Salida · {horaEnSalta(new Date(servicio.salida))}</p>}
         {servicio.paradas.length > 0 && <ol>{servicio.paradas.map((p, i) => <li key={i}>{p}</li>)}</ol>}

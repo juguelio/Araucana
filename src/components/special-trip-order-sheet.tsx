@@ -35,7 +35,7 @@ export function SpecialTripOrderSheet({ trip, legal }: { trip: SpecialTripOrder;
 
   return (
     <article className={`orden ${styles.sheet}`}>
-      <CabeceraOrden fecha={dates} subtitulo="Viaje especial" logoSrc={`data:image/png;base64,${ORDER_LOGO_PNG_BASE64}`} />
+      <CabeceraOrden fecha={dates} antetitulo="Orden de servicio" titulo="Viaje especial" logoSrc={`data:image/png;base64,${ORDER_LOGO_PNG_BASE64}`} />
       <p className={styles.label}>Cliente o grupo</p>
       <h2 className={styles.client}>{trip.client}</h2>
       <dl className={styles.summary}>

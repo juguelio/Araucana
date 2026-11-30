@@ -69,7 +69,7 @@ export async function getAirportServiceOrderReservations(
                 select: {
                   id: true,
                   privateReservationId: true,
-                  vehicle: { select: { id: true, name: true, _count: { select: { seats: true } } } },
+                  vehicle: { select: { id: true, name: true, internalNumber: true, _count: { select: { seats: true } } } },
                   driver: { select: { id: true, name: !soloRecorrido, email: !soloRecorrido } }
                 }
               }
@@ -127,6 +127,7 @@ export async function getAirportServiceOrderReservations(
                 assignmentId: asignacion.id,
                 vehicleId: asignacion.vehicle.id,
                 name: asignacion.vehicle.name,
+                internalNumber: asignacion.vehicle.internalNumber,
                 // Lo que la nave vende para el aeropuerto: las chicas dejan 4 butacas para el equipaje.
                 seats: butacasParaAeropuerto(asignacion.vehicle._count.seats),
                 driver: asignacion.driver ? (asignacion.driver.name ?? asignacion.driver.email) : null,

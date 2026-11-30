@@ -571,6 +571,10 @@ td.orden-solo-papel { display: var(--orden-papel-celda, none); }
   font-size: 13px;
 }
 
+.orden-propuesta summary { cursor: pointer; }
+.orden-propuesta[open] { flex-basis: 100%; }
+.orden-propuesta ol { padding-inline-start: 1.5rem; }
+
 .orden-parada-numero {
   color: var(--orden-gris);
   font-weight: 600;

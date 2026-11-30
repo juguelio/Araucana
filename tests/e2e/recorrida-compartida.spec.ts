@@ -106,9 +106,9 @@ test("dos partidas coordinadas juntas salen en una sola orden, desde la hoja de 
   expect((await pasajerosDeLaOrden(page)).sort()).toEqual([
     `Ana ${suffix} · ${ar.number}`, `Beto ${suffix} · ${ar.number}`, `Ceci ${suffix} · ${ja.number}`, `Dani ${suffix} · ${ja.number}`
   ]);
-  // Un solo botón «Nave y chofer» por orden: la orden es de una camioneta, no de un vuelo.
-  await expect(orden.getByRole("button", { name: /nave y chofer del/ })).toHaveCount(1);
-  await expect(orden.getByRole("button", { name: /nave y chofer del/ })).toHaveText(/^Nave y chofer: Trafic /);
+  // Un solo botón «Vehículo y chofer» por orden: la orden es de una camioneta, no de un vuelo.
+  await expect(orden.getByRole("button", { name: /vehículo y chofer del/ })).toHaveCount(1);
+  await expect(orden.getByRole("button", { name: /vehículo y chofer del/ })).toHaveText(/^Vehículo y chofer: Trafic /);
   await page.screenshot({ path: "/tmp/araucana-recorrida-compartida.png", fullPage: true });
 
   // El orden de la recorrida se acomoda a mano entre pasajeros de los dos vuelos y queda guardado.
@@ -179,7 +179,7 @@ test("coordinadas juntas con una nave cada vuelo: se juntan y, si entran todos, 
   for (const vuelo of [ar, ja]) {
     await page.goto(`/admin/aeropuerto/orden-de-servicio/ver?date=${day}&flight=${vuelo.id}`);
     await expect(page.locator("section.orden-bloque")).toHaveCount(2);
-    const pasajeros = (await pasajerosDeLaOrden(page)).filter((fila) => !fila.startsWith("Sin pasajeros en esta nave"));
+    const pasajeros = (await pasajerosDeLaOrden(page)).filter((fila) => !fila.startsWith("Sin pasajeros en este vehículo"));
     expect(pasajeros.sort()).toEqual([`Hugo ${suffix} · ${ar.number}`, `Ines ${suffix} · ${ja.number}`]);
   }
   const conGente = page.locator("section.orden-bloque").filter({ hasText: `Hugo ${suffix}` });

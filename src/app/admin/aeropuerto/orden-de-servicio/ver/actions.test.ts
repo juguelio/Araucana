@@ -25,7 +25,7 @@ vi.mock("@/lib/db/prisma", () => ({
 }));
 
 import { createReservationCode } from "@/lib/booking/codes";
-import { guardarRecorridoAction, moverANaveAction } from "./actions";
+import { aplicarRecorridoHabitualAction, guardarRecorridoAction, moverANaveAction } from "./actions";
 
 const trafic = (flight: string, numero: 1 | 2): ServiceOrderVehicle => ({
   assignmentId: `t${numero}-${flight}`, vehicleId: `trafic-${numero}`, name: `Trafic ${numero}`, seats: 8, driver: null
@@ -93,4 +93,12 @@ describe("códigos de reserva reales", () => {
     expect(await guardarRecorridoAction({ date: "2026-11-20", flightId: "f-ar", assignmentId: "t1-ar", codes: [code] })).toEqual({ ok: "Recorrida guardada." });
     expect(await moverANaveAction({ date: "2026-11-20", flightId: "f-ar", assignmentId: "t1-ar", code })).toEqual({ ok: "Recorrida guardada." });
   });
+});
+
+it("al aplicar una propuesta desactualizada no mueve reservas de otra orden", async () => {
+  const resultado = await aplicarRecorridoHabitualAction({
+    date: "2026-11-20", flightId: "f-ar", assignmentId: "t1-ar", codes: ["J1", "A1"]
+  });
+  expect(resultado.error).toContain("La orden cambió");
+  expect(mocks.updateDetail).not.toHaveBeenCalled();
 });

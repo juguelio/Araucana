@@ -10,6 +10,7 @@ import { OrdenAcciones } from "@/components/orden-acciones";
 import { RecorridoEditable } from "@/components/recorrido-editable";
 import { ServiceOrderMap } from "@/components/service-order-map";
 import { getAirportServiceOrder } from "@/lib/airport/service-order-data";
+import { sugerirRecorridoHabitual } from "@/lib/airport/recorrido-habitual";
 import {
   bloqueSinNaveAsignada,
   esOrdenElegida,
@@ -118,6 +119,7 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
       ? new URLSearchParams({ date, flight: ref.flight, ...(ref.vehicle ? { vehicle: ref.vehicle } : {}) })
       : null;
     const codes = block.passengers.map((pasajero) => pasajero.code);
+    const habitual = sugerirRecorridoHabitual(block);
     // Una orden puede unir varios vuelos (una recorrida): un solo botón con la nave y el chofer de ESTA
     // orden, que abre las combis de toda la recorrida. Cada orden es una camioneta, no un vuelo.
     const vuelosDeLaOrden = block.flightIds.flatMap((id) => vueloPorId.get(id) ?? []);
@@ -137,7 +139,7 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
     return (
       <>
       {block.privateOrderId ? (
-        <Link className="ghost-button no-print" href={`/admin/aeropuerto?date=${date}#vuelo-${block.flightId}`}>Administrar naves y choferes</Link>
+        <Link className="ghost-button no-print" href={`/admin/aeropuerto?date=${date}#vuelo-${block.flightId}`}>Administrar vehículos y choferes</Link>
       ) : vuelo ? (
         <div className="no-print orden-asignar">
           <CombiDelVueloModal
@@ -149,9 +151,9 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
             ocupacion={ocupacion}
             recorrida={otros.map((otro) => otro.number)}
             trigger={propias.length
-              ? `Nave y chofer: ${propias.map((a) => `${a.vehicle.name} · ${a.driver ? nombreDeChofer(a.driver) : "sin chofer"}`).join(" · ")}`
-              : bloqueSinNaveAsignada(block) ? "Pasajeros sin nave: asignar otra nave" : "Asignar nave y chofer"}
-            triggerLabel={`${vuelo.assignments.length ? "Cambiar" : "Asignar"} nave y chofer del ${vuelosDeLaOrden.map((item) => item.number).join(" + ")}`}
+              ? `Vehículo y chofer: ${propias.map((a) => `${a.vehicle.name} · ${a.driver ? nombreDeChofer(a.driver) : "sin chofer"}`).join(" · ")}`
+              : bloqueSinNaveAsignada(block) ? "Asignar otro vehículo a los pasajeros pendientes" : "Asignar vehículo y chofer"}
+            triggerLabel={`${vuelo.assignments.length ? "Cambiar" : "Asignar"} vehículo y chofer del ${vuelosDeLaOrden.map((item) => item.number).join(" + ")}`}
             triggerClassName="ghost-button"
           />
         </div>
@@ -160,6 +162,10 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
         ordenId={idDeLaOrden(block)}
         excelHref={query && codes.length ? `/admin/aeropuerto/orden-de-servicio?${query}` : null}
         link={ref.flight && codes.length ? linkDeLaOrden(origen, date, ref.flight, ref.vehicle) : null}
+        habitual={habitual && block.flightId ? {
+          date, flightId: block.flightId, assignmentId: block.vehicle?.assignmentId ?? null,
+          paradas: habitual.map(p => ({ code: p.code, lugar: p.lodging === "—" ? p.name : p.lodging }))
+        } : null}
         restablecer={block.manualOrder && block.flightId ? { date, flightId: block.flightId, codes } : null}
       />
       </>
@@ -202,8 +208,8 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
     >
       <p className="orden-ayuda no-print">
         Seleccioná las órdenes para imprimir. Arrastrá las filas (o usá las flechas)
-        para ordenar la recorrida; si el vuelo sale con más de una nave, pasá pasajeros de una a otra arrastrándolos o
-        con «Nave». Los cambios se guardan solos.
+        para ordenar la recorrida. Si el vuelo usa varios vehículos, podés pasar un pasajero a otro vehículo
+        arrastrando su fila o eligiendo el vehículo en la columna «Acción». Los cambios se guardan solos.
       </p>
       <ServicePrintSelection key={JSON.stringify([date, blocks.map(({ key }) => key)])}
         documents={airportPrintDocuments(date, blocks)} defaultGrouped={groupAirportPair(blocks)}>

@@ -1,7 +1,7 @@
 import { COMPANY_CUIT_LABEL } from "@/lib/company";
 
-export function CabeceraOrden({ fecha, subtitulo = "Traslados Aeropuerto Chapelco", alcance, soloPantalla, logoSrc }: {
-  fecha: string; subtitulo?: string; alcance?: string; soloPantalla?: boolean; logoSrc?: string;
+export function CabeceraOrden({ fecha, titulo = "Orden de servicio", antetitulo = "Traslados Aeropuerto Chapelco", alcance, soloPantalla, logoSrc }: {
+  fecha: string; titulo?: string; antetitulo?: string; alcance?: string; soloPantalla?: boolean; logoSrc?: string;
 }) {
   return (
     <header className={soloPantalla ? "orden-cabecera no-print" : "orden-cabecera"}>
@@ -10,8 +10,8 @@ export function CabeceraOrden({ fecha, subtitulo = "Traslados Aeropuerto Chapelc
         <small>{COMPANY_CUIT_LABEL}</small>
       </div>
       <div className="orden-nombre">
-        <p className="orden-subtitulo">Orden de servicio</p>
-        <h1 className="orden-titulo">{subtitulo}</h1>
+        <p className="orden-subtitulo">{antetitulo}</p>
+        <h1 className="orden-titulo">{titulo}</h1>
       </div>
       <div className="orden-fecha">
         <span>Fecha</span>

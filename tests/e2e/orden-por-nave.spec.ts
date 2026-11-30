@@ -18,9 +18,9 @@ const day = "2031-03-14";
 const naves = { a: { name: `Sprinter ${suffix}`, id: "", assignment: "" }, b: { name: `Master ${suffix}`, id: "", assignment: "" } };
 // Del aeropuerto hacia el centro: Ana queda más cerca que Beto, y Beto más que Ceci.
 const pasajeros = {
-  ana: { firstName: "Ana", seats: 3, lat: -40.08, lng: -71.15, code: "" },
-  beto: { firstName: "Beto", seats: 2, lat: -40.12, lng: -71.3, code: "" },
-  ceci: { firstName: "Ceci", seats: 2, lat: -40.157, lng: -71.353, code: "" }
+  ana: { firstName: "Ana", pickupName: "Hotel Ana", seats: 3, lat: -40.08, lng: -71.15, code: "" },
+  beto: { firstName: "Beto", pickupName: "Mariano Moreno 829", seats: 2, lat: -40.12, lng: -71.3, code: "" },
+  ceci: { firstName: "Ceci", pickupName: "Plaza Mayor", seats: 2, lat: -40.157, lng: -71.353, code: "" }
 };
 let flightId = "";
 const chofer = `Rosa ${suffix}`;
@@ -49,7 +49,7 @@ test.beforeAll(async () => {
       passenger: { create: { firstName: pasajero.firstName, lastName: suffix, email: "orden@example.com", phone: "+5492944000000", documentType: "DNI", documentId: "30111222" } },
       airportDetails: { create: {
         flightId, flightNumber: flight.number, direction: "DEPARTURE", serviceDate: new Date(`${day}T12:00:00-03:00`),
-        pickupName: `Hotel ${pasajero.firstName}`, pickupLatitude: pasajero.lat, pickupLongitude: pasajero.lng
+        pickupName: pasajero.pickupName, pickupLatitude: pasajero.lat, pickupLongitude: pasajero.lng
       } }
     } });
   }
@@ -131,6 +131,42 @@ test("las flechas reordenan la recorrida y queda guardada para el chofer", async
   await expect.poll(() => nombres(page, naves.b.name)).toEqual(["Ceci", "Beto"]);
 });
 
+test("el recorrido de Quique se revisa y al aplicarlo pasa a la orden y al Excel", async ({ page }) => {
+  await abrir(page);
+  const bloque = orden(page, naves.b.name);
+  const alojamientos = bloque.locator('tr[data-codigo] td[data-columna="Alojamiento"]');
+  const anterior = [pasajeros.ceci.pickupName, pasajeros.beto.pickupName];
+  const propuesta = [pasajeros.beto.pickupName, pasajeros.ceci.pickupName];
+  await expect(alojamientos).toHaveText(anterior);
+  await bloque.getByText("Recorrido de Quique", { exact: true }).click();
+  await expect(bloque.getByRole("listitem")).toContainText(propuesta);
+  await expect(alojamientos).toHaveText(anterior);
+  await bloque.getByRole("button", { name: "Aplicar recorrido" }).click();
+
+  await expect.poll(async () => {
+    const guardadas = await db.airportReservationDetails.findMany({
+      where: { flightId, assignmentId: naves.b.assignment },
+      orderBy: { routePosition: "asc" }, select: { pickupName: true }
+    });
+    return guardadas.map(parada => parada.pickupName);
+  }).toEqual(propuesta);
+  await page.reload();
+  await expect(alojamientos).toHaveText(propuesta);
+  await expect(orden(page, naves.a.name).locator("tr[data-codigo]")).toHaveCount(1);
+
+  const enlace = await bloque.getByRole("link", { name: "Descargar Excel" }).getAttribute("href");
+  const respuesta = await page.request.get(enlace!);
+  expect(respuesta.status()).toBe(200);
+  const ExcelJS = (await import("exceljs")).default;
+  const libro = new ExcelJS.Workbook();
+  await libro.xlsx.load(await respuesta.body() as unknown as Parameters<typeof libro.xlsx.load>[0]);
+  const exportadas: string[] = [];
+  libro.getWorksheet("Orden de servicio")!.eachRow(fila => {
+    if (propuesta.includes(fila.getCell(4).text)) exportadas.push(fila.getCell(4).text);
+  });
+  expect(exportadas).toEqual(propuesta);
+});
+
 test("arrastrar una fila cambia el orden, y soltarla en la otra nave la pasa a esa nave", async ({ page }) => {
   // Las dos órdenes tienen que entrar en pantalla: un arrastre HTML que tiene que hacer scroll a mitad de
   // camino no suelta en Chromium.
@@ -150,12 +186,12 @@ test("arrastrar una fila cambia el orden, y soltarla en la otra nave la pasa a e
   expect(ceci.assignmentId).toBe(naves.a.assignment);
 });
 
-test("«Nave» pasa al pasajero al final de la otra nave", async ({ page }) => {
+test("el selector de vehículo pasa al pasajero al final de la otra recorrida", async ({ page }) => {
   await abrir(page);
-  await orden(page, naves.a.name).getByLabel(`Nave de Ana ${suffix}`).selectOption(naves.b.assignment);
+  await orden(page, naves.a.name).getByLabel(`Vehículo de Ana ${suffix}`).selectOption(naves.b.assignment);
   await expect.poll(() => nombres(page, naves.b.name)).toEqual(["Ceci", "Beto", "Ana"]);
   // La nave que quedó vacía sigue en pantalla para poder volver a soltar gente.
-  await expect(orden(page, naves.a.name)).toContainText("Sin pasajeros en esta nave");
+  await expect(orden(page, naves.a.name)).toContainText("Sin pasajeros en este vehículo");
 });
 
 test("el link copiado abre sólo la orden de esa nave, sin usuario", async ({ page, context, browser }) => {
@@ -178,20 +214,20 @@ test("el link copiado abre sólo la orden de esa nave, sin usuario", async ({ pa
   await anonimo.close();
 });
 
-test("cada orden tiene su «Nave y chofer», que abre el modal de la combi y vuelve a la orden", async ({ page }) => {
+test("cada orden tiene su «Vehículo y chofer», que abre el modal de la combi y vuelve a la orden", async ({ page }) => {
   await abrir(page);
   // Ya no hay un botón general que mandaba a «Salidas del día».
   await expect(page.getByRole("link", { name: "Asignar naves y choferes" })).toHaveCount(0);
   const b = orden(page, naves.b.name);
-  const boton = b.getByRole("button", { name: /nave y chofer del/ });
-  await expect(boton).toHaveText(`Nave y chofer: ${naves.b.name} · sin chofer`);
-  await expect(orden(page, naves.a.name).getByRole("button", { name: /nave y chofer del/ })).toHaveText(`Nave y chofer: ${naves.a.name} · sin chofer`);
+  const boton = b.getByRole("button", { name: /vehículo y chofer del/ });
+  await expect(boton).toHaveText(`Vehículo y chofer: ${naves.b.name} · sin chofer`);
+  await expect(orden(page, naves.a.name).getByRole("button", { name: /vehículo y chofer del/ })).toHaveText(`Vehículo y chofer: ${naves.a.name} · sin chofer`);
 
   await boton.click();
   const modal = page.getByRole("dialog", { name: /Combi del/ });
   // El mismo modal que en Aeropuerto: las combis del vuelo y los dos buscadores, nave y chofer.
-  await expect(modal.getByLabel(/Buscar nave para/)).toBeVisible();
-  await expect(modal.getByLabel(/Buscar chofer para/)).toBeVisible();
+  await expect(modal.getByRole("searchbox", { name: /Nave para/ })).toBeVisible();
+  await expect(modal.getByRole("searchbox", { name: /Chofer para/ })).toBeVisible();
   await page.screenshot({ path: "/tmp/araucana-orden-modal.png" });
   await modal.getByLabel(`Chofer de ${naves.b.name}`).selectOption({ label: chofer });
   await modal.getByRole("button", { name: "Guardar chofer" }).nth(1).click();
@@ -199,7 +235,7 @@ test("cada orden tiene su «Nave y chofer», que abre el modal de la combi y vue
   await expect(page.getByText("Chofer asignado a la combi.")).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/aeropuerto\/orden-de-servicio\/ver\?date=2031-03-14&flight=/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(orden(page, naves.b.name).getByRole("button", { name: /nave y chofer del/ })).toHaveText(`Nave y chofer: ${naves.b.name} · ${chofer}`);
+  await expect(orden(page, naves.b.name).getByRole("button", { name: /vehículo y chofer del/ })).toHaveText(`Vehículo y chofer: ${naves.b.name} · ${chofer}`);
   expect((await db.airportVehicleAssignment.findUniqueOrThrow({ where: { id: naves.b.assignment }, include: { driver: true } })).driver?.name).toBe(chofer);
   await page.screenshot({ path: "/tmp/araucana-orden-asignada.png", fullPage: true });
   await db.airportVehicleAssignment.update({ where: { id: naves.b.assignment }, data: { driverId: null } });
@@ -208,11 +244,17 @@ test("cada orden tiene su «Nave y chofer», que abre el modal de la combi y vue
 test("Imprimir de una orden deja sólo esa orden en el papel", async ({ page }) => {
   await page.addInitScript(() => { window.print = () => undefined; });
   await abrir(page);
+  await expect(page.locator(".orden-cabecera:visible").getByRole("heading", { name: "Orden de servicio" })).toBeVisible();
   await orden(page, naves.b.name).getByRole("button", { name: "Imprimir" }).click();
   await page.emulateMedia({ media: "print" });
   await expect(orden(page, naves.b.name)).toBeVisible();
   await expect(orden(page, naves.a.name)).toBeHidden();
-  await expect(page.locator(".orden-cabecera")).toBeVisible();
+  const cabecera = page.locator(".orden-cabecera:visible");
+  const titulo = cabecera.getByRole("heading", { name: "Orden de servicio" });
+  await expect(titulo).toBeVisible();
+  const fontSize = (el: Element) => Number.parseFloat(getComputedStyle(el).fontSize);
+  expect(await titulo.evaluate(fontSize)).toBeGreaterThan(await cabecera.getByText("Traslados Aeropuerto Chapelco").evaluate(fontSize));
+  await expect(orden(page, naves.b.name).locator(".orden-nave")).toContainText(`Vehículo/interno: ${naves.b.name}`);
 });
 
 test("«Visualizar recorrido» muestra debajo de la orden el mapa con las paradas numeradas", async ({ page }) => {
