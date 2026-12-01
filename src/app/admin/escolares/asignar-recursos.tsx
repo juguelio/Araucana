@@ -1,7 +1,7 @@
 "use client";
 
-import { RowModal } from "@/app/admin/reservas/row-modal";
-import { SelectorNaveYChofer, type ChoferOpcion, type NaveOpcion } from "@/components/asignar-flota/selector-nave-chofer";
+import { CrewDraft, type CrewPair } from "@/components/asignar-flota/crew-draft";
+import type { ChoferOpcion, NaveOpcion } from "@/components/asignar-flota/selector-nave-chofer";
 import type { EstadoDeOpcion } from "@/lib/fleet/ocupacion";
 import { assignSchoolRunResources } from "./actions";
 
@@ -13,7 +13,7 @@ import { assignSchoolRunResources } from "./actions";
 export function AsignarRecursosConcesion({
   id,
   titulo,
-  subtitulo,
+  extraUnits,
   fecha,
   revision,
   returnTo,
@@ -28,7 +28,7 @@ export function AsignarRecursosConcesion({
 }: {
   id: string;
   titulo: string;
-  subtitulo: string;
+  subtitulo: string; extraUnits: CrewPair[];
   fecha: string;
   revision: number;
   returnTo: string;
@@ -42,38 +42,8 @@ export function AsignarRecursosConcesion({
   ocupacionNaves?: Record<string, EstadoDeOpcion>;
   ocupacionChoferes?: Record<string, EstadoDeOpcion>;
 }) {
-  return (
-    <RowModal
-      trigger={trigger}
-      triggerLabel={`Asignar nave y chofer: ${titulo}`}
-      triggerClassName={triggerClassName}
-      modalClassName="asignar-flota-modal"
-      eyebrow={naveActual ? "Cambiar nave y chofer" : "Asignar nave y chofer"}
-      title={titulo}
-      subtitle={`${fecha} · ${subtitulo}`}
-    >
-      {naveActual ? (
-        <p className="asignar-flota-ahora">
-          <span>Ahora: <strong>{naves.find((nave) => nave.id === naveActual)?.name ?? "otra nave"}</strong></span>
-          <span>Chofer: <strong>{choferes.find((chofer) => chofer.id === choferActual)?.label ?? "sin chofer"}</strong></span>
-        </p>
-      ) : null}
-      <form className="asignar-flota-form" action={assignSchoolRunResources}>
-        <input type="hidden" name="id" value={id} />
-        <input type="hidden" name="fecha" value={fecha} />
-        <input type="hidden" name="revision" value={revision} />
-        <input type="hidden" name="returnTo" value={returnTo} />
-        <SelectorNaveYChofer
-          servicio={`${titulo} ${fecha}`}
-          naves={naves}
-          choferes={choferes}
-          naveActual={naveActual}
-          choferActual={choferActual}
-          ocupacionNaves={ocupacionNaves}
-          ocupacionChoferes={ocupacionChoferes}
-          boton={naveActual ? "Guardar cambios" : "Asignar"}
-        />
-      </form>
-    </RowModal>
-  );
+  return <CrewDraft key={revision} title={titulo} trigger={trigger} triggerClassName={triggerClassName} naves={naves} choferes={choferes}
+    initial={[...(naveActual || choferActual ? [{ vehicleId: naveActual, driverId: choferActual }] : []), ...extraUnits]}
+    action={assignSchoolRunResources} fields={{ id, fecha, revision: String(revision), returnTo }}
+    ocupacionNaves={ocupacionNaves} ocupacionChoferes={ocupacionChoferes} />;
 }

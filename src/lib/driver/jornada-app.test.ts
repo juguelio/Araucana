@@ -31,7 +31,7 @@ describe("jornada del chofer", () => {
     expect(db.specialTripAssignment.findMany.mock.calls[0][0].where.driverId).toBe("d");
     expect(db.chapelcoVehicleDuty.findMany.mock.calls[0][0].where).toMatchObject({ driverId: "d", status: "ACTIVE" });
     expect(db.schoolRun.findMany.mock.calls[0][0].where).toEqual({
-      driverId: "d", serviceDate: { gte: new Date(dia), lt: new Date("2026-12-02") }
+      OR: [{ driverId: "d" }, { extraUnits: { some: { driverId: "d" } } }], serviceDate: { gte: new Date(dia), lt: new Date("2026-12-02") }
     });
     expect(orden).not.toHaveBeenCalled();
   });

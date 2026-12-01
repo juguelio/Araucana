@@ -88,9 +88,12 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   expect(recorded).toMatchObject(stops.map((destination, i) => ({ destination, passengers: i === 2 ? 1 : 2 })));
   expect(recorded.map(stop => stop.point ?? null)).toEqual([[-40.765, -71.644], null, null]);
   await expect(page.locator("body")).toContainText("Traslado privado · paradas y nave");
-  await page.getByLabel("Nave exclusiva", { exact: true }).selectOption(vehicle.id);
-  await page.getByRole("button", { name: "Guardar paradas y nave" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Traslado privado actualizado." })).toBeVisible();
+  await page.getByRole("button", { name: /Asignar nave y chofer · Traslado privado/ }).click();
+  const modal = page.getByRole("dialog");
+  await modal.getByRole("searchbox", { name: /^Nave para/ }).fill(vehicle.name);
+  await modal.getByRole("radio", { name: new RegExp(vehicle.name) }).check();
+  await modal.getByRole("button", { name: "Agregar nave privada" }).click();
+  await expect(modal).toHaveCount(0);
 
   const updated = await db.airportReservationDetails.findUniqueOrThrow({ where: { reservationId: saved.id } });
   expect(privateStopsSchema.parse(updated.privateStops).map(stop => stop.point ?? null)).toEqual([[-40.765, -71.644], null, null]);

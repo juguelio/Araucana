@@ -105,7 +105,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
   const ordenElegido = Boolean(value("orden")) && orden.columna === value("orden");
   const page = Math.min(10000, Math.max(1, Number.parseInt(value("pagina"), 10) || 1));
   const [vehicles, trips, count, dias, agenda, conteos, drivers] = await Promise.all([
-    prisma.vehicle.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, isActive: true, kind: true } }),
+    prisma.vehicle.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, internalNumber: true, licensePlate: true, isActive: true, kind: true } }),
     prisma.specialTrip.findMany({
       where, skip: (page - 1) * porPagina, take: porPagina, orderBy: orderByDe(orden, porFecha),
       include: { assignments: { select: { vehicleId: true }, orderBy: { startsAt: "asc" } } }
@@ -128,8 +128,8 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
       from "SpecialTrip" t`,
     prisma.user.findMany({ where: { role: "DRIVER", isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true } })
   ]);
-  const fleet = vehicles.filter(v => v.isActive && v.kind !== "UTILITARIO").map(({ id, name }) => ({ id, name }));
-  const crew = drivers.map(d => ({ id: d.id, name: d.name ?? d.email }));
+  const fleet = vehicles.filter(v => v.isActive && v.kind !== "UTILITARIO");
+  const crew = drivers.map(d => ({ id: d.id, name: d.name ?? d.email, email: d.email }));
   const naves = new Map(vehicles.map((v) => [v.id, v.name]));
   const meses = mesesConViajes(dias.map((d) => ({ serviceDate: d.serviceDate, count: d._count._all })));
   const n = conteos[0] ?? { hoy: 0, semana: 0, pendientes: 0, sinnave: 0, total: 0 };

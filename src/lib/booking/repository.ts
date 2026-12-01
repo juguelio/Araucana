@@ -380,7 +380,7 @@ type ScheduleSummaryRecord = Omit<ScheduleRecord, "vehicle" | "reservations" | "
     _count?: { seats: number };
   } | null;
   driver?: { id: string; name: string | null; email: string } | null;
-  extraUnits?: Array<{ vehicle: { id: string; isActive?: boolean; name: string; _count?: { seats: number } } }>;
+  extraUnits?: Array<{ driver?: { id: string; name: string | null; email: string } | null; vehicle: { id: string; isActive?: boolean; name: string; _count?: { seats: number } } }>;
   reservations?: Array<{ status: string; passengerCount: number }>;
 };
 
@@ -1435,7 +1435,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
     async listAdminSchedules(filters: AdminScheduleFilters = {}): Promise<AdminScheduleRowDto[]> {
       const schedules = (await client.schedule.findMany({
         where: adminScheduleWhere(filters),
-        include: scheduleSummaryInclude(),
+        include: { ...scheduleSummaryInclude(), extraUnits: { ...extraUnitsCountInclude, include: { ...extraUnitsCountInclude.include, driver: { select: { id: true, name: true, email: true } } } } },
         orderBy: { departureAt: "asc" }
       })) as unknown as ScheduleSummaryRecord[];
 
@@ -1450,6 +1450,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
           vehicleInternalNumber: schedule.vehicle?.internalNumber ?? null,
           driverId: schedule.driver?.id ?? null,
           driverName: schedule.driver ? schedule.driver.name?.trim() || schedule.driver.email : null,
+          extraCrew: (schedule.extraUnits ?? []).map(u => ({ vehicleId: u.vehicle.id, vehicleName: u.vehicle.name, driverId: u.driver?.id ?? null, driverName: u.driver?.name || u.driver?.email || null })),
           extraVehicleNames: (schedule.extraUnits ?? []).map((unit) => unit.vehicle.name),
           route: `${schedule.route.from} -> ${schedule.route.to}`,
           bookingMode: schedule.route.bookingMode,

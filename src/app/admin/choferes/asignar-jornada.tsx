@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useMemo, useState } from "react";
+import { SelectorNaveYChofer } from "@/components/asignar-flota/selector-nave-chofer";
 import { FleetConflictWarning } from "@/app/admin/fleet-assignment-form";
 import { RowModal } from "@/app/admin/reservas/row-modal";
 import { ETIQUETA_AREA, type AreaDeServicio } from "@/lib/driver/tablero-choferes";
@@ -22,7 +23,6 @@ export type ServicioVista = {
 export type NaveVista = { id: string; titulo: string; detalle: string };
 export type ChoferVista = { id: string; nombre: string; iniciales: string };
 
-const sinTildes = (texto: string) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Igual que `preseleccion` (lib/driver/tablero-choferes): lo que no tiene chofer o ya es suyo. */
 const vieneTildado = (servicio: ServicioVista, driverId: string) => servicio.asignable && (!servicio.driverId || servicio.driverId === driverId);
@@ -40,7 +40,7 @@ export function AsignarJornada({
       trigger={trigger}
       triggerLabel={`Asignar chofer a ${tituloNave}`}
       triggerClassName={triggerClassName}
-      modalClassName="jornada-modal"
+      modalClassName="asignar-flota-modal jornada-modal"
       eyebrow="Asignar chofer por el día"
       title={`${tituloNave} · ${diaTexto}`}
       subtitle="Se le asignan los servicios que tildes de esa nave en el día."
@@ -57,7 +57,6 @@ function Formulario({ dia, servicios, tituloNave, choferes, vehicleId }: {
 }) {
   const [estado, despachar, guardando] = useActionState<AsignarChoferState, FormData>(asignarChoferANaveAction, {});
   const [driverId, setDriverId] = useState("");
-  const [buscar, setBuscar] = useState("");
   const [tildes, setTildes] = useState<Record<string, boolean>>({});
 
   const deLaNave = useMemo(() => servicios.filter((s) => s.vehicleId === vehicleId).sort((a, b) => a.desde - b.desde), [servicios, vehicleId]);
@@ -73,13 +72,11 @@ function Formulario({ dia, servicios, tituloNave, choferes, vehicleId }: {
 
   // Elegir el chofer (desde una nave): los que no se cruzan primero, y entre ellos los que menos manejan.
   const opcionesChofer = useMemo(() => {
-    const filtro = sinTildes(buscar.trim());
     return choferes
-      .filter((c) => !filtro || sinTildes(c.nombre).includes(filtro))
       .map((c) => ({ chofer: c, cruce: cruces(c.id, deLaNave).length, servicios: servicios.filter((s) => s.driverId === c.id).length }))
       .sort((a, b) => Number(a.cruce > 0) - Number(b.cruce > 0) || a.servicios - b.servicios || a.chofer.nombre.localeCompare(b.chofer.nombre, "es"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [choferes, servicios, deLaNave, buscar]);
+  }, [choferes, servicios, deLaNave]);
 
   const elegirChofer = (id: string) => { setDriverId(id); setTildes({}); };
   const listo = Boolean(vehicleId && driverId);
@@ -95,37 +92,12 @@ function Formulario({ dia, servicios, tituloNave, choferes, vehicleId }: {
       }}
     >
       <input type="hidden" name="dia" value={dia} />
-      <input type="hidden" name="driverId" value={driverId} />
-      <input type="hidden" name="vehicleId" value={vehicleId} />
+
       <fieldset disabled={guardando} className="jornada-pasos">
-        <section className="jornada-paso">
-            <h3><span>1</span> Chofer</h3>
-            {!driverId ? (
-              <>
-                <input className="jornada-buscar" type="search" placeholder="Buscar chofer" value={buscar} onChange={(e) => setBuscar(e.target.value)} aria-label="Buscar chofer" autoFocus />
-                <ul className="jornada-opciones" role="list">
-                  {opcionesChofer.map(({ chofer, cruce, servicios: suyos }) => (
-                    <li key={chofer.id}>
-                      <button type="button" className="jornada-opcion" onClick={() => elegirChofer(chofer.id)}>
-                        <span className="jornada-avatar" aria-hidden>{chofer.iniciales}</span>
-                        <strong>{chofer.nombre}</strong>
-                        <span className="jornada-opcion-chips">
-                          {cruce ? <em data-tono="alerta">Maneja otra nave a esa hora</em> : <em data-tono="ok">{suyos ? "Libre a esa hora" : "Libre todo el día"}</em>}
-                          {suyos ? <em>{suyos} {suyos === 1 ? "servicio" : "servicios"} ese día</em> : null}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                  {!opcionesChofer.length ? <li className="muted">No hay choferes con ese nombre.</li> : null}
-                </ul>
-              </>
-            ) : (
-              <p className="jornada-elegido">
-                <strong>{nombreDe(driverId)}</strong>
-                <button type="button" className="jornada-cambiar" onClick={() => { setDriverId(""); setBuscar(""); }}>Cambiar</button>
-              </p>
-            )}
-        </section>
+        <SelectorNaveYChofer servicio={tituloNave} naves={[{ id: vehicleId, name: tituloNave, internalNumber: null, licensePlate: null }]}
+          choferes={opcionesChofer.map(({ chofer }) => ({ id: chofer.id, label: chofer.nombre, email: "" }))}
+          ocupacionChoferes={Object.fromEntries(opcionesChofer.filter(c => c.cruce).map(c => [c.chofer.id, { estado: "posible", detalle: "Maneja otra nave a esa hora" }]))}
+          naveActual={vehicleId} showSubmit={false} boton="" onSelectionChange={(_, driver) => elegirChofer(driver)} />
 
         {listo ? (
           <section className="jornada-paso">

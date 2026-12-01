@@ -136,16 +136,17 @@ async function serviciosChapelco(driverId: string, rango: { gte: Date; lt: Date 
 
 async function concesiones(driverId: string, rango: { gte: Date; lt: Date }): Promise<ServicioApp[]> {
   const servicios = await prisma.schoolRun.findMany({
-    where: { driverId, serviceDate: rango },
-    select: { id: true, routeName: true, serviceDate: true, shift: true, companion: true, notes: true, vehicle: { select: camposDeNave } }
+    where: { OR: [{ driverId }, { extraUnits: { some: { driverId } } }], serviceDate: rango },
+    select: { id: true, routeName: true, serviceDate: true, shift: true, companion: true, notes: true, extraUnits: { where: { driverId }, select: { vehicle: { select: camposDeNave } } }, vehicle: { select: camposDeNave } }
   });
   return servicios.map(s => {
     const fecha = s.serviceDate.toISOString().slice(0, 10);
     const turno = leerTurno(s.shift);
+    const vehicle = s.extraUnits?.[0]?.vehicle ?? s.vehicle;
     // Los turnos con nombre son franjas de planificación, no un horario de viaje confirmado.
     const salida = turno.minutos === null ? null : new Date(+dayRange(fecha).from + turno.minutos * 60000).toISOString();
     return { id: s.id, fecha, tipo: "Concesiones", titulo: s.routeName, salida, fin: null, origen: "",
-      nave: s.vehicle && naveApp(s.vehicle), paradas: [], indicaciones: textos([s.shift, s.companion && "Acompañante: " + s.companion, s.notes]),
+      nave: vehicle && naveApp(vehicle), paradas: [], indicaciones: textos([s.shift, s.companion && "Acompañante: " + s.companion, s.notes]),
       filas: [], compartida: false };
   });
 }

@@ -77,6 +77,7 @@ export async function cargarPlanesDelDia(fecha: string, servicios: ServicioDelDi
         stops: { orderBy: { stopOrder: "asc" }, select: { pickupLatitude: true, pickupLongitude: true, passengerCount: true } } }
     }),
     prisma.schoolRun.findMany({ where: { serviceDate: new Date(fecha) }, select: { id: true, routeName: true, shift: true,
+      extraUnits: { select: { vehicle: { select: { id: true, name: true } }, driver: { select: { name: true } } } },
       vehicle: { select: { id: true, name: true } }, driver: { select: { name: true } } } }),
     prisma.driverServiceMark.findMany({ where: { fecha } })
   ]);
@@ -142,7 +143,7 @@ export async function cargarPlanesDelDia(fecha: string, servicios: ServicioDelDi
       completo: false });
   }
   for (const c of concesiones) planes.push({ id: c.id, titulo: c.routeName, detalle: c.shift, salida: null, fin: null,
-    unidades: c.vehicle ? [{ id: c.vehicle.id, nombre: c.vehicle.name, chofer: c.driver?.name ?? null }] : [], tramos: [], completo: false });
+    unidades: [c, ...(c.extraUnits ?? [])].flatMap(u => u.vehicle ? [{ id: u.vehicle.id, nombre: u.vehicle.name, chofer: u.driver?.name ?? null }] : []), tramos: [], completo: false });
   const vigentes = ultimasMarcas(marcas);
   for (const plan of planes) {
     const resumen = resumenDeMarcas(vigentes.filter(m => m.servicioId === plan.id));

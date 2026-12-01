@@ -26,6 +26,7 @@ import { getAirportServiceOrder } from "@/lib/airport/service-order-data";
 import { lugaresDeLaOrden, naveDeLaOrden, referenciaDeLaOrden } from "@/lib/airport/service-order";
 import { jornadasPorCombi } from "@/lib/airport/driver-day";
 import { hojaDeOrdenesHref } from "@/lib/airport/flight-selection";
+import { SelectorNaveYChofer } from "@/components/asignar-flota/selector-nave-chofer";
 import { FleetAssignmentForm } from "../fleet-assignment-form";
 import { CombiDelVueloModal, combisCortas, combisDelVuelo, INCLUDE_COMBIS_DEL_VUELO, opcionesDeCombi, vueloDeLaRecorrida } from "./combi-modal";
 import { RowModal } from "../reservas/row-modal";
@@ -562,17 +563,18 @@ export default async function AirportPage({ searchParams }: PageProps) {
                       <DriverSheetLabel>{new Set(jornada.tramos.map((tramo) => tramo.direction)).size > 1 ? "Hoja IN/OUT" : "Hoja del chofer"}</DriverSheetLabel>
                     </a>
                     {arribos.length ? (
+                      <RowModal trigger="Asignar IN" triggerLabel={`Asignar IN a ${jornada.nave}`} triggerClassName="ghost-button"
+                        modalClassName="asignar-flota-modal" title={jornada.nave} eyebrow="Asignar nave y chofer" closeKey={params?.notice}>
                       <FleetAssignmentForm action={assignVehicleAction}>
-                        <input type="hidden" name="vehicleId" value={jornada.vehicleId} />
-                        {jornada.choferId ? <input type="hidden" name="driverId" value={jornada.choferId} /> : null}
                         <select name="flightId" aria-label={`IN para ${jornada.nave}`} defaultValue="">
                           <option value="" disabled>Sumar IN…</option>
                           {arribos.map((vuelo) => (
                             <option key={vuelo.id} value={vuelo.id}>{vuelo.number} · llega {hhmm(reliableEstimate(vuelo) ?? vuelo.scheduledAt)}</option>
                           ))}
                         </select>
-                        <button className="ghost-button" type="submit">Asignar IN</button>
-                      </FleetAssignmentForm>
+                        <SelectorNaveYChofer servicio="el arribo" naves={naves} choferes={choferes}
+                          naveActual={jornada.vehicleId} choferActual={jornada.choferId ?? ""} allowUnchanged boton="Asignar IN" />
+                      </FleetAssignmentForm></RowModal>
                     ) : null}
                   </div>
                 </li>

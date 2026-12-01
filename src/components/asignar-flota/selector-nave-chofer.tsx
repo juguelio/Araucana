@@ -142,6 +142,10 @@ export function SelectorNaveYChofer({
   lugaresQueFaltan = null,
   seatsLabel = "lugares",
   boton,
+  requireDriver = false,
+  showSubmit = true,
+  allowUnchanged = false,
+  onSelectionChange,
   conChofer = true
 }: {
   /** Para leer en voz alta: «Salida 10:00 San Martín → Villa Traful». */
@@ -157,6 +161,10 @@ export function SelectorNaveYChofer({
   seatsLabel?: string;
   boton: string;
   conChofer?: boolean;
+  requireDriver?: boolean;
+  showSubmit?: boolean;
+  allowUnchanged?: boolean;
+  onSelectionChange?: (vehicleId: string, driverId: string) => void;
 }) {
   const [nave, setNave] = useState(naveActual);
   const [chofer, setChofer] = useState(choferActual);
@@ -187,7 +195,7 @@ export function SelectorNaveYChofer({
             )
           })}
           seleccion={nave}
-          onElegir={setNave}
+          onElegir={id => { setNave(id); onSelectionChange?.(id, chofer); }}
           actual={naveActual}
           ocupacion={ocupacionNaves ?? {}}
           sinElegir={null}
@@ -205,10 +213,10 @@ export function SelectorNaveYChofer({
               chip: chipDe(opcion.id, choferActual, ocupacionChoferes)
             })}
             seleccion={chofer}
-            onElegir={setChofer}
+            onElegir={id => { setChofer(id); onSelectionChange?.(nave, id); }}
             actual={choferActual}
             ocupacion={ocupacionChoferes ?? {}}
-            sinElegir={{ nombre: "Sin chofer", detalle: "Se puede asignar después" }}
+            sinElegir={requireDriver ? null : { nombre: "Sin chofer", detalle: "Se puede asignar después" }}
             servicio={servicio}
           />
         ) : null}
@@ -224,9 +232,9 @@ export function SelectorNaveYChofer({
             <span className="flota-resumen-aviso">El chofer está en otro servicio a esa hora: al guardar te avisa del cruce.</span>
           ) : null}
         </p>
-        <button className="button" type="submit" disabled={!nave || sinCambios}>
+        {showSubmit && <button className="button" type="submit" disabled={!nave || (requireDriver && !chofer) || (!allowUnchanged && sinCambios)}>
           {boton}
-        </button>
+        </button>}
       </div>
     </div>
   );

@@ -117,25 +117,10 @@ export function TripForm({ draft, vehicles, drivers, clients = [] }: { draft: Dr
                 <p>{sinCubrir.map((a) => nombreNave(a.vehicleId)).join(", ")} no {sinCubrir.length === 1 ? "queda ocupada" : "quedan ocupadas"} todos los días del viaje: el tablero la{sinCubrir.length === 1 ? "" : "s"} va a mostrar libre{sinCubrir.length === 1 ? "" : "s"} mientras está afuera.</p>
                 {!draft.id && <button type="button" className="ghost-button" onClick={() => setAssignments(assignments.map((a) => sinCubrir.includes(a) ? { ...a, ...bloque } : a))}>Ocupar los {dias} días</button>}
               </div>}
-              {draft.id && version ? (
-                <TripFleetModal id={draft.id} version={version} client={draft.client} assignments={assignments}
+                <TripFleetModal id={draft.id} version={version} client={client} assignments={assignments}
                   vehicles={vehicles} drivers={drivers} range={bloque} disabled={pending} onSavingChange={setSavingAssignments}
                   extend={sinCubrir.length ? { days: dias, assignments: assignments.map((a) => sinCubrir.includes(a) ? { ...a, ...bloque } : a) } : undefined}
-                  onSaved={(next, savedVersion) => { setVersion(savedVersion); setAssignments(next); }} />
-              ) : <>
-              {assignments.map((assignment, index) => {
-                const change = (patch: Partial<AssignmentInput>) => setAssignments(assignments.map((item, i) => i === index ? { ...item, ...patch } : item));
-                return <fieldset key={index} className="admin-form-grid">
-                  <legend>Unidad {index + 1}</legend>
-                  <label>Nave<select aria-label="Nave" required value={assignment.vehicleId} onChange={(e) => change({ vehicleId: e.target.value })}><option value="">Elegí una nave</option>{vehicles.map((v) => <option value={v.id} key={v.id}>{v.name}</option>)}</select></label>
-                  <label>Chofer<select aria-label="Chofer" value={assignment.driverId} onChange={(e) => change({ driverId: e.target.value })}><option value="">Sin asignar</option>{drivers.map((d) => <option value={d.id} key={d.id}>{d.name}</option>)}</select></label>
-                  <label>Desde<input required type="datetime-local" value={assignment.start} onChange={(e) => change({ start: e.target.value })} /></label>
-                  <label>Hasta<input required type="datetime-local" value={assignment.end} onChange={(e) => change({ end: e.target.value })} /></label>
-                  <button type="button" className="ghost-button" onClick={() => setAssignments(assignments.filter((_, i) => i !== index))}>Quitar unidad {index + 1}</button>
-                </fieldset>;
-              })}
-              <button type="button" className="ghost-button" onClick={() => setAssignments([...assignments, { vehicleId: "", driverId: "", ...bloque }])}>{assignments.length ? "Agregar otra nave" : "Agregar nave y chofer"}</button>
-              </>}
+                  onSaved={(next, savedVersion) => { if (savedVersion) setVersion(savedVersion); setAssignments(next); }} />
             </section>
             <section className={`plain-card admin-section ${styles.section}`} id="cobros">
               <h2>Precio y cobros</h2>

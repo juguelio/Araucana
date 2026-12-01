@@ -2,7 +2,7 @@ import { listAdminRoutes } from "@/lib/booking/repository";
 import { prisma } from "@/lib/db/prisma";
 
 export async function getScheduleFormData() {
-  const [routes, vehicles] = await Promise.all([
+  const [routes, vehicles, drivers] = await Promise.all([
     listAdminRoutes(),
     prisma.vehicle.findMany({
       orderBy: { name: "asc" },
@@ -13,8 +13,9 @@ export async function getScheduleFormData() {
           }
         }
       }
-    })
+    }),
+    prisma.user.findMany({ where: { isActive: true, role: "DRIVER" }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true } })
   ]);
 
-  return { routes, vehicles };
+  return { routes, vehicles, drivers: drivers.map(d => ({ id: d.id, label: d.name || d.email, email: d.email })) };
 }

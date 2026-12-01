@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ResumenDeServicios } from "@/lib/driver/servicios";
 import { seAsignaDesdeNavesEnVivo } from "@/lib/driver/servicio-id";
-import { AsignarUnidad, type ChoferParaAsignar, type NaveParaAsignar } from "./asignar-unidad";
+import { AsignarUnidad } from "./asignar-unidad";
 
 /**
  * Aviso arriba del mapa: mientras alguien mira las unidades, esto le dice si algún servicio del día
@@ -10,14 +10,10 @@ import { AsignarUnidad, type ChoferParaAsignar, type NaveParaAsignar } from "./a
  */
 export function AvisoDeServicios({
   resumen,
-  fecha,
-  naves = [],
-  choferes = []
+  fecha
 }: {
   resumen: ResumenDeServicios;
   fecha: string;
-  naves?: NaveParaAsignar[];
-  choferes?: ChoferParaAsignar[];
 }) {
   const pendientes = resumen.evaluados.filter(
     (servicio) => servicio.nivel === "sin-unidad" || servicio.nivel === "en-riesgo"
@@ -69,9 +65,6 @@ export function AvisoDeServicios({
                   servicioId={servicio.id}
                   titulo={servicio.titulo}
                   subtitulo={`${hora} · ${servicio.motivo}`}
-                  fecha={fecha}
-                  naves={naves}
-                  choferes={choferes}
                   triggerClassName="aviso-servicios-accion"
                 />
               ) : (

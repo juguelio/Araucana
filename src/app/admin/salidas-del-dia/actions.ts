@@ -1,5 +1,7 @@
 "use server";
 
+import { createScheduleCrew } from "@/lib/booking/create-schedule-crew";
+import { readCrew } from "@/lib/fleet/crew-input";
 import { revalidatePath } from "next/cache";
 import { getCurrentAdminOrRedirect, getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -226,6 +228,13 @@ export async function createBoardScheduleAction(_state: BoardFormState, formData
     orderBy: { createdAt: "asc" },
     select: { id: true }
   });
+  const input = readCrew(formData);
+  if (input?.error) return { error: input.error };
+  if (input?.crew) {
+    const saved = await createScheduleCrew(actor, { routeId, departureAt, arrivalAt, status: "OPEN" }, input.crew, value(formData, "confirmation"), existing?.id, true);
+    if (!saved.id) return saved;
+    return afterUnitChange({ ok: true, schedule: { id: saved.id, routeId, departureAt, slug: route.slug }, summary: existing ? "Naves sumadas a la salida." : "Salida creada." }, formData);
+  }
   if (existing) {
     if (!vehicleId) return { error: "Ya hay una salida de esa ruta a esa hora." };
     const added = await addScheduleUnit({ actor, scheduleId: existing.id, vehicleId, driverId, confirmation: value(formData, "confirmation") });

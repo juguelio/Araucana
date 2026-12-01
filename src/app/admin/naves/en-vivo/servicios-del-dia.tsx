@@ -5,7 +5,7 @@ import { paginarNaves } from "@/lib/vehicles/fleet-table";
 import { fechaLocal, minutosAHoras } from "@/lib/driver/jornada";
 import { AVISO_PREVIO_MINUTOS, type ResumenDeServicios } from "@/lib/driver/servicios";
 import { seAsignaDesdeNavesEnVivo } from "@/lib/driver/servicio-id";
-import { AsignarUnidad, type ChoferParaAsignar, type NaveParaAsignar } from "./asignar-unidad";
+import { AsignarUnidad } from "./asignar-unidad";
 
 /**
  * Servicios del día cruzados con la unidad asignada.
@@ -54,16 +54,12 @@ export function ServiciosDelDia({
   resumen,
   fecha,
   hoy,
-  page = 1,
-  naves = [],
-  choferes = []
+  page = 1
 }: {
   resumen: ResumenDeServicios;
   fecha: string;
   hoy?: string;
   page?: number;
-  naves?: NaveParaAsignar[];
-  choferes?: ChoferParaAsignar[];
 }) {
   const hoyKey = hoy ?? fechaLocal(new Date());
   const mananaKey = fechaLocal(new Date(Date.parse(`${hoyKey}T12:00:00Z`) + 86_400_000));
@@ -206,11 +202,6 @@ export function ServiciosDelDia({
                       servicioId={servicio.id}
                       titulo={servicio.titulo}
                       subtitulo={`${hora(servicio.at)} · ${NIVEL[servicio.nivel].etiqueta} · ${servicio.motivo}`}
-                      fecha={fecha}
-                      naves={naves}
-                      choferes={choferes}
-                      vista="servicios"
-                      page={pagina.page}
                     />
                   ) : (
                     <Link className="srv-asignar" href={servicio.href}>Abrir tablero</Link>
@@ -260,16 +251,8 @@ export function ServiciosDelDia({
                     servicioId={servicio.id}
                     titulo={servicio.titulo}
                     subtitulo={`${hora(servicio.at)} · ${NIVEL[servicio.nivel].etiqueta} · ${servicio.motivo}`}
-                    fecha={fecha}
-                    naves={naves}
-                    choferes={choferes}
-                    vista="servicios"
                     trigger="Cambiar nave y chofer"
                     triggerClassName="srv-cambiar"
-                    defaultVehicleId={servicio.unidades[0].vehicleId}
-                    defaultDriverId={servicio.unidades[0].driverId ?? ""}
-                    assignmentId={servicio.area === "AEROPUERTO" ? servicio.unidades[0].assignmentId ?? "" : ""}
-                    page={pagina.page}
                   />
                 ) : null}
               </div>

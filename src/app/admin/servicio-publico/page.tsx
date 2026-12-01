@@ -10,9 +10,7 @@ import { listAdminSchedules } from "@/lib/booking/repository";
 import { isDateKey, shiftDateKey } from "@/lib/operations/day-board";
 import { lunesDe } from "@/lib/school-runs/week";
 import { agruparPorTerminal, nombreDeTerminal, resumenDeSalidas, salidasDeTerminal, TERMINALES, type TerminalClave } from "@/lib/public-service/board";
-import { AsignarUnidad, opcionesParaAsignar } from "../naves/en-vivo/asignar-unidad";
-import { cargarOcupacionDelDia } from "@/lib/fleet/cargar-ocupacion";
-import { ocupacionEnVentana } from "@/lib/fleet/ocupacion";
+import { AsignarUnidad } from "../naves/en-vivo/asignar-unidad";
 import "./servicio-publico.css";
 
 export const metadata = { title: "Servicio público · La Araucana" };
@@ -54,12 +52,7 @@ export default async function ServicioPublicoPage({ searchParams }: ServicioPubl
     redirect(`/admin/servicio-publico/semana?${query.toString()}`);
   }
 
-  const [rows, opciones, ocupacionDelDia] = await Promise.all([
-    listAdminSchedules({ date: fecha, activeRoutesOnly: true }),
-    opcionesParaAsignar(),
-    // Qué naves y choferes están en otro servicio ese día, para marcarlos en el modal de asignar.
-    cargarOcupacionDelDia(fecha)
-  ]);
+  const rows = await listAdminSchedules({ date: fecha, activeRoutesOnly: true });
   const salidas = salidasDeTerminal(rows);
   const todosLosGrupos = agruparPorTerminal(salidas, rows);
   const grupos = todosLosGrupos.filter((grupo) => (filtro ? grupo.clave === filtro : grupo.salidas.length > 0));
@@ -172,28 +165,20 @@ export default async function ServicioPublicoPage({ searchParams }: ServicioPubl
                           </td>
                           <td data-label="Unidad">
                             {salida.vehicleId ? <Link href={`/admin/naves/${salida.vehicleId}`}>{salida.nave}</Link> : "Sin nave"}
+                            {salida.extraCrew?.map(u => <div key={u.vehicleId}><Link href={`/admin/naves/${u.vehicleId}`}>{u.vehicleName}</Link></div>)}
                           </td>
                           <td data-label="Chofer">
                             {salida.driverId && salida.driverName ? (
                               <Link className="sp-chofer-actual" href={`/admin/choferes/${salida.driverId}`}>{salida.driverName}</Link>
                             ) : null}
-                            <AsignarUnidad
+                            {salida.extraCrew?.map(u => <div key={u.vehicleId}>{u.driverId ? <Link href={`/admin/choferes/${u.driverId}`}>{u.driverName}</Link> : "Sin chofer"}</div>)}
+                            {roleCanAccess(user.role, ["ADMIN"]) && <AsignarUnidad
                               servicioId={`salida-${salida.id}`}
-                              eyebrow={`Salida ${salida.hora}`}
                               titulo={salida.recorrido}
                               subtitulo={`${salida.ocupados} ${salida.ocupados === 1 ? "pasajero" : "pasajeros"} · ${salida.vehicleId ? salida.nave : "sin nave asignada"}`}
-                              fecha={fecha}
-                              naves={opciones.naves}
-                              choferes={opciones.choferes}
-                              defaultVehicleId={salida.vehicleId ?? ""}
-                              defaultDriverId={salida.driverId ?? ""}
-                              ocupacionNaves={ocupacionEnVentana(ocupacionDelDia, "nave", { desde: salida.salidaAt, hasta: salida.llegadaAt }, [`salida:${salida.id}`])}
-                              ocupacionChoferes={ocupacionEnVentana(ocupacionDelDia, "chofer", { desde: salida.salidaAt, hasta: salida.llegadaAt }, [`salida:${salida.id}`])}
-                              lugaresQueFaltan={salida.ocupados || null}
                               trigger={textoDeAsignar(Boolean(salida.vehicleId && salida.driverId))}
                               triggerClassName="ghost-button modulo-asignar sp-asignar"
-                              returnTo={href({})}
-                            />
+                            />}
                           </td>
                           <td data-label="Ocupación">
                             <div className="sp-ocupacion">

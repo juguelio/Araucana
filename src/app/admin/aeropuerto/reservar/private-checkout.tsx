@@ -10,12 +10,14 @@ import { nuevaClaveDeIdempotencia } from "@/lib/booking/idempotency";
 import { privatePassengerCount, type PrivateStop } from "@/lib/airport/private-transfer";
 import { effectiveFlightTime } from "@/lib/airport/round-trip-summary";
 import { PrivatePlacesEditor } from "./private-places-editor";
-import { PrivateVehicleField, type PrivateVehicleOption } from "./private-stops-fields";
+import { CrewDraft, type CrewPair } from "@/components/asignar-flota/crew-draft";
+import type { ChoferOpcion, NaveOpcion } from "@/components/asignar-flota/selector-nave-chofer";
+import "./private-transfer.css";
 import type { AirportFares } from "@/lib/airport/fares";
 
 function emptyLeg() {
   return {
-    manualFor: "", number: "", time: "", price: "0", vehicleId: "",
+    manualFor: "", number: "", time: "", price: "0", crew: [] as CrewPair[],
     stops: [{ destination: "", passengers: 1 }] as PrivateStop[]
   };
 }
@@ -32,14 +34,14 @@ function legPayload(leg: PrivateAirportLeg, draft: Draft, agency: string) {
     serviceDate: leg.date,
     privateFlight: manual ? { number: draft.number.trim(), scheduledAt: `${leg.date}T${draft.time}:00-03:00` } : undefined,
     privateTransfer: {
-      flightId: leg.flight?.id, stops: draft.stops, vehicleId: draft.vehicleId || undefined,
+      flightId: leg.flight?.id, stops: draft.stops, crew: draft.crew.length ? draft.crew : undefined,
       totalCents: agency ? parseReservationPrice(draft.price) : undefined
     }
   };
 }
 
-export function AirportTransferChoice({ children, fares, vehicles, slug }: {
-  children: ReactNode; fares: AirportFares; vehicles: PrivateVehicleOption[]; slug: string
+export function AirportTransferChoice({ children, fares, vehicles, drivers, slug }: {
+  children: ReactNode; fares: AirportFares; vehicles: NaveOpcion[]; drivers: ChoferOpcion[]; slug: string
 }) {
   const router = useRouter();
   const [privada, setPrivada] = useState(false);
@@ -139,8 +141,8 @@ export function AirportTransferChoice({ children, fares, vehicles, slug }: {
                 onChange={e => change({ ...draft, number: e.target.value })} /></label>
               <label>Hora del vuelo<input type="time" required value={draft.time} onChange={e => change({ ...draft, time: e.target.value })} /></label>
             </>}
-            <PrivateVehicleField total={privatePassengerCount(draft.stops)} vehicles={vehicles} vehicleId={draft.vehicleId}
-              onVehicle={vehicleId => change(current => ({ ...current, vehicleId }))} />
+            <CrewDraft title={`Traslado privado · ${i === 0 ? "Ida" : "Vuelta"}`} naves={vehicles.filter(v => (v.seats ?? 0) > 0)}
+              choferes={drivers} initial={draft.crew} onChange={crew => change(current => ({ ...current, crew }))} />
           </section>;
         })}
         <h3>Datos del titular</h3>

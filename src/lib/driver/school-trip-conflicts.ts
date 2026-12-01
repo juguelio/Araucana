@@ -24,10 +24,10 @@ export async function schoolTripConflicts(
   const runs = await tx.schoolRun.findMany({
     where: {
       serviceDate: { gte: new Date(first + "T00:00:00Z"), lte: new Date(last + "T00:00:00Z") },
-      OR: [{ vehicleId: crew.vehicleId }, { driverId: crew.driverId }],
+      OR: [{ vehicleId: crew.vehicleId }, { driverId: crew.driverId }, { extraUnits: { some: { OR: [{ vehicleId: crew.vehicleId }, { driverId: crew.driverId }] } } }],
       ...(school ? { id: { not: school.id } } : {})
     },
-    select: { id: true, serviceDate: true, routeName: true, shift: true, driverId: true, vehicleId: true }
+    select: { id: true, serviceDate: true, routeName: true, shift: true, driverId: true, vehicleId: true, extraUnits: { select: { vehicleId: true, driverId: true } } }
   });
   const conflicts: FleetConflict[] = [];
   for (const run of runs) {
@@ -44,8 +44,8 @@ export async function schoolTripConflicts(
     }
     const label = `Concesiones · ${run.routeName} · ${shift.etiqueta}`;
     const base = { href: `/admin/escolares/${run.id}`, possible };
-    if (run.vehicleId === crew.vehicleId) conflicts.push({ ...base, id: `concesion:${run.id}`, label });
-    if (run.driverId === crew.driverId) conflicts.push({ ...base, id: `chofer:concesion:${run.id}`, label: `Chofer · ${label}`, subject: "driver" });
+    if ([run, ...(run.extraUnits ?? [])].some(u => u.vehicleId === crew.vehicleId)) conflicts.push({ ...base, id: `concesion:${run.id}`, label });
+    if ([run, ...(run.extraUnits ?? [])].some(u => u.driverId === crew.driverId)) conflicts.push({ ...base, id: `chofer:concesion:${run.id}`, label: `Chofer · ${label}`, subject: "driver" });
   }
   return conflicts;
 }

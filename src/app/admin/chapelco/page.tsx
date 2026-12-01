@@ -1,6 +1,7 @@
 import { dateOnly } from "@/lib/special-trips/data";
-import { FleetAssignmentForm } from "../fleet-assignment-form";
-import { assignChapelcoVehicle, releaseChapelcoVehicle } from "./actions";
+import { ServiceCrewModal } from "@/components/asignar-flota/service-crew-modal";
+import { cargarOcupacionDelDia } from "@/lib/fleet/cargar-ocupacion";
+import { releaseChapelcoVehicle } from "./actions";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -49,7 +50,7 @@ export default async function ChapelcoAdminPage({ searchParams }: ChapelcoAdminP
     );
   }
 
-  const [vehicles, reservations, availability, duties, marcas] = await Promise.all([
+  const [vehicles, reservations, availability, duties, marcas, choferes, occupations] = await Promise.all([
     prisma.vehicle.findMany({
       where: { isActive: true },
       orderBy: { name: "asc" },
@@ -101,9 +102,11 @@ export default async function ChapelcoAdminPage({ searchParams }: ChapelcoAdminP
     getChapelcoAvailability(route.id, serviceDate),
     prisma.chapelcoVehicleDuty.findMany({
       where: { status: "ACTIVE", operationDay: { routeId: route.id, serviceDate: serviceDateFromKey(serviceDate) } },
-      include: { vehicle: { select: { name: true } } }
+      include: { vehicle: { select: { name: true } }, driver: { select: { name: true, email: true } } }
     }),
-    prisma.driverServiceMark.findMany({ where: { fecha: serviceDate, servicioId: { startsWith: "vuelta-" }, tipo: "embarque" } })
+    prisma.driverServiceMark.findMany({ where: { fecha: serviceDate, servicioId: { startsWith: "vuelta-" }, tipo: "embarque" } }),
+    prisma.user.findMany({ where: { role: "DRIVER", isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true } }),
+    cargarOcupacionDelDia(serviceDate)
   ]);
 
   const porFila = new Map<string, typeof marcas>();
@@ -128,19 +131,16 @@ export default async function ChapelcoAdminPage({ searchParams }: ChapelcoAdminP
     <AdminShell title="Chapelco" notice={params?.notice} role={user.role}>
       <section className="plain-card admin-section">
         <h2>Asignaciones de naves · {serviceDate}</h2>
-        <FleetAssignmentForm action={assignChapelcoVehicle}>
-          <input type="hidden" name="routeId" value={route.id} />
-          <input type="hidden" name="serviceDate" value={serviceDate} />
-          <label>Nave<select aria-label="Nave" name="vehicleId" required defaultValue="">
-            <option value="">Elegí una nave</option>
-            {vehicles.filter((v) => v._count.seats > 0 && !duties.some((d) => d.vehicleId === v.id)).map((v) =>
-              <option key={v.id} value={v.id}>{v.name}</option>)}
-          </select></label>
-          <button className="ghost-button" type="submit">Asignar nave</button>
-        </FleetAssignmentForm>
+        <ServiceCrewModal movement={{ area: "CHAPELCO", title: "Jornada de Chapelco", firstDay: serviceDate, lastDay: serviceDate, start: null, end: null }}
+          returnTo={`/admin/chapelco?date=${serviceDate}`}
+          assignment={{ serviceId: route.id, units: duties.map(d => ({ id: d.id, vehicle: { id: d.vehicleId, label: d.vehicle.name },
+            driver: d.driverId && d.driver ? { id: d.driverId, label: d.driver.name || d.driver.email } : null })) }}
+          options={{ occupations, canEditRoutes: false, firstDay: serviceDate, lastDay: serviceDate,
+            drivers: choferes.map(d => ({ id: d.id, label: d.name || d.email, email: d.email })),
+            vehicles: vehicles.filter(v => v._count.seats > 0 && v._count.seats <= 80).map(v => ({ id: v.id, name: v.name, internalNumber: v.internalNumber, licensePlate: v.licensePlate, seats: v._count.seats })) }} />
         {duties.map((duty) => <form key={duty.id} className="inline-actions" action={releaseChapelcoVehicle}>
           <input type="hidden" name="id" value={duty.id} />
-          <span>{duty.vehicle.name}</span>
+          <span>{duty.vehicle.name} · {duty.driver?.name || duty.driver?.email || "Sin chofer"}</span>
           <button className="ghost-button" type="submit">Quitar</button>
         </form>)}
       </section>

@@ -1,3 +1,4 @@
+import { schoolUnitDetails } from "@/lib/school-runs/crew";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { ConcesionesNav } from "@/components/concesiones-nav";
@@ -47,7 +48,7 @@ export default async function WeekPage({ searchParams }: {
   const consultaPorChofer = () => prisma.schoolRun.findMany({
     where: { serviceDate: { gte: new Date(`${dias[0]}T00:00:00.000Z`), lte: new Date(`${dias[6]}T00:00:00.000Z`) }, ...(tipo ? { kind: tipo } : {}) },
     orderBy: [{ serviceDate: "asc" }, { shift: "asc" }, { routeName: "asc" }],
-    include: { driver: { select: { name: true, email: true } }, vehicle: { select: { name: true } } }
+    include: { extraUnits: schoolUnitDetails, driver: { select: { name: true, email: true } }, vehicle: { select: { name: true } } }
   });
   const [initial, runs] = await Promise.all([
     porChofer ? null : loadConcesionesWeek(semana, tipo),
@@ -55,7 +56,7 @@ export default async function WeekPage({ searchParams }: {
   ]);
 
   const porPersona = new Map<string, { nombre: string; dias: Map<string, typeof runs> }>();
-  for (const run of runs) {
+  for (const run of runs.flatMap(r => [r, ...r.extraUnits.map(u => ({ ...r, vehicle: u.vehicle, driver: u.driver, driverId: u.driverId }))])) {
     const dia = run.serviceDate.toISOString().slice(0, 10);
     const clave = run.driverId ?? "sin-chofer";
     const fila = porPersona.get(clave) ?? { nombre: run.driver?.name ?? run.driver?.email ?? "Sin chofer", dias: new Map(dias.map((d) => [d, [] as typeof runs])) };

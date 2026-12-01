@@ -1,5 +1,8 @@
 "use client";
 
+import { CrewDraft } from "@/components/asignar-flota/crew-draft";
+import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
+import type { ChoferOpcion } from "@/components/asignar-flota/selector-nave-chofer";
 import Link from "next/link";
 import { startTransition, useActionState } from "react";
 import { FleetConflictWarning } from "../fleet-assignment-form";
@@ -18,6 +21,7 @@ type RouteOption = {
 type VehicleOption = {
   id: string;
   name: string;
+  isActive: boolean; licensePlate: string | null; internalNumber: string | null;
   _count: {
     seats: number;
   };
@@ -57,17 +61,18 @@ function formatDateTimeInput(date?: Date) {
 type ScheduleFormProps = {
   action: ScheduleFormAction;
   routes: RouteOption[];
-  vehicles: VehicleOption[];
+  vehicles: VehicleOption[]; drivers: ChoferOpcion[];
   schedule?: ScheduleFormData;
   submitLabel: string;
 };
 
-export function ScheduleForm({ action, routes, vehicles, schedule, submitLabel }: ScheduleFormProps) {
+export function ScheduleForm({ action, routes, vehicles, drivers, schedule, submitLabel }: ScheduleFormProps) {
   const [state, dispatch, pending] = useActionState(action, initialAdminFormState);
   const errors = state.fieldErrors;
 
   return (
     <form onSubmit={(event) => {
+      if (event.target !== event.currentTarget) return;
       event.preventDefault();
       const data = new FormData(event.currentTarget, event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : undefined);
       startTransition(() => dispatch(data));
@@ -92,24 +97,12 @@ export function ScheduleForm({ action, routes, vehicles, schedule, submitLabel }
         </select>
         <FieldError id="routeId-error" message={errors.routeId} />
       </label>
-      <label>
-        Nave
-        <select
-          name="vehicleId"
-          defaultValue={schedule?.vehicleId ?? ""}
-          required={Boolean(schedule?.vehicleId)}
-          aria-invalid={Boolean(errors.vehicleId)}
-          aria-describedby={errors.vehicleId ? "vehicleId-error" : undefined}
-        >
-          {!schedule?.vehicleId ? <option value="">Sin nave asignada</option> : null}
-          {vehicles.map((vehicle) => (
-            <option key={vehicle.id} value={vehicle.id}>
-              {vehicle.name} · {vehicle._count.seats} asientos
-            </option>
-          ))}
-        </select>
-        <FieldError id="vehicleId-error" message={errors.vehicleId} />
-      </label>
+      {schedule?.id ? <>
+        <input type="hidden" name="keepCrew" value="1" /><input type="hidden" name="vehicleId" value={schedule.vehicleId ?? ""} />
+        <ServiceCrewButton kind="RUTA" id={schedule.id} title="Naves de la salida" />
+      </> : <CrewDraft title="Nueva salida" naves={vehicles.filter(v => v.isActive).map(v => ({ ...v, seats: v._count.seats }))}
+        choferes={drivers} initial={[]} />}
+      <FieldError id="vehicleId-error" message={errors.vehicleId} />
       <label>
         Fecha y hora
         <input

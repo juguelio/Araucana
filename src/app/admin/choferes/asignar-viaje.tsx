@@ -2,10 +2,12 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { ServiceCrewButton, type FleetKind } from "@/components/asignar-flota/service-crew-button";
+import { SelectorNaveYChofer, type NaveOpcion } from "@/components/asignar-flota/selector-nave-chofer";
 import { FleetConflictWarning } from "@/app/admin/fleet-assignment-form";
 import { RowModal } from "@/app/admin/reservas/row-modal";
 import type { PendingTrip } from "@/lib/driver/assign-trip-types";
-import type { NaveVista } from "./asignar-jornada";
+
 import { asignarViajeAction, cargarViajesPendientes } from "./asignar-viaje-action";
 
 type Props = { dia: string; fechaTexto: string; driverId: string; nombre: string; origen: "listado" | "ficha" };
@@ -20,6 +22,17 @@ const hora = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Sal
 function detalle(viaje: PendingTrip) {
   const conHora = viaje.kind === "airport" || viaje.kind === "private";
   return [viaje.day.split("-").reverse().join("/"), conHora ? hora.format(viaje.startsAt) : null, viaje.detail].filter(Boolean).join(" · ");
+}
+
+const kind = { schedule: "RUTA", airport: "AEROPUERTO", private: "AEROPUERTO", chapelco: "CHAPELCO", school: "CONCESION", special: "ESPECIAL" } satisfies Record<PendingTrip["kind"], FleetKind>;
+
+export function FlotaDelViajeAsignado({ query, day }: { query: Record<string, string | string[] | undefined>; day: string }) {
+  const tipo = query.flota;
+  const id = query.servicio;
+  if (typeof tipo !== "string" || !Object.hasOwn(kind, tipo) || typeof id !== "string" || !id) return null;
+  const servicio = tipo as PendingTrip["kind"];
+  return <ServiceCrewButton kind={kind[servicio]} day={day} id={id} privateId={typeof query.privada === "string" ? query.privada : undefined}
+    title={rubroPorTipo[servicio]} trigger="Sumar otra nave" />;
 }
 
 export function AsignarViaje(props: Props) {
@@ -40,15 +53,19 @@ export function AsignarViaje(props: Props) {
     setOpen(abierto);
     if (abierto) cargar();
   }
-  function mostrarAsignacion(day: string) {
+  function mostrarAsignacion(trip: PendingTrip) {
+    const day = trip.day;
     setOpen(false);
     const params = new URLSearchParams({ dia: day, notice: "Viaje asignado al chofer con la nave elegida." });
+    params.set("flota", trip.kind);
+    params.set("servicio", trip.flightId ?? trip.id);
+    if (trip.kind === "private") params.set("privada", trip.id);
     const destino = props.origen === "listado" ? "/admin/choferes" : `/admin/choferes/${props.driverId}/actividad`;
     router.push(`${destino}?${params}`);
   }
   return (
     <RowModal trigger="Asignar viaje" triggerLabel={`Asignar viaje a ${props.nombre}`}
-      triggerClassName="ghost-button choferes-asignar" modalClassName="jornada-modal" eyebrow={props.fechaTexto}
+      triggerClassName="ghost-button choferes-asignar" modalClassName="asignar-flota-modal jornada-modal" eyebrow={props.fechaTexto}
       title={`Asignar viaje a ${props.nombre}`} open={open} onOpenChange={abrir}>
       {open && (cargando
         ? <p role="status">Buscando viajes sin nave…</p>
@@ -58,9 +75,9 @@ export function AsignarViaje(props: Props) {
   );
 }
 
-type AlGuardar = { onSaved: (day: string) => void };
+type AlGuardar = { onSaved: (trip: PendingTrip) => void };
 
-function ElegirViaje({ dia, driverId, nombre, viajes, naves, onSaved }: Props & { viajes: PendingTrip[]; naves: NaveVista[] } & AlGuardar) {
+function ElegirViaje({ dia, driverId, nombre, viajes, naves, onSaved }: Props & { viajes: PendingTrip[]; naves: NaveOpcion[] } & AlGuardar) {
   const [elegido, elegir] = useState<PendingTrip | null>(null);
   if (!viajes.length) return <p role="status">No hay viajes pendientes de nave desde el {dia.split("-").reverse().join("/")}.</p>;
   return <>
@@ -121,37 +138,21 @@ function ViajesDelRubro({ rubro, viajes, abiertoAlInicio, onElegir }: SelectorDe
   </details>;
 }
 
-function ElegirNave({ viaje, driverId, nombre, naves, onSaved }: Pick<Props, "driverId" | "nombre"> & { viaje: PendingTrip; naves: NaveVista[] } & AlGuardar) {
-  const [vehicleId, setVehicleId] = useState("");
-  return <div className="jornada-paso">
-    <label htmlFor="viaje-nave"><strong>Nave para el viaje</strong></label>
-    <select className="jornada-buscar" id="viaje-nave" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
-      <option value="">Elegí una nave</option>
-      {naves.map((n) => <option key={n.id} value={n.id}>{[n.titulo, n.detalle].filter(Boolean).join(" · ")}</option>)}
-    </select>
-    {!naves.length && <p role="status">No hay naves de pasajeros activas.</p>}
-    {vehicleId && <Confirmar key={vehicleId} viaje={viaje} driverId={driverId} nombre={nombre} vehicleId={vehicleId} onSaved={onSaved} />}
-  </div>;
-}
-
-function Confirmar({ viaje, driverId, nombre, vehicleId, onSaved }: Pick<Props, "driverId" | "nombre"> & { viaje: PendingTrip; vehicleId: string } & AlGuardar) {
+function ElegirNave({ viaje, driverId, nombre, naves, onSaved }: Pick<Props, "driverId" | "nombre"> & { viaje: PendingTrip; naves: NaveOpcion[] } & AlGuardar) {
   const [estado, enviar, guardando] = useActionState(async (_previo: unknown, form: FormData) => {
     const resultado = await asignarViajeAction(form);
-    if ("saved" in resultado) onSaved(viaje.day);
+    if ("saved" in resultado) onSaved(viaje);
     return resultado;
   }, null);
   return <form action={enviar}>
     <input type="hidden" name="kind" value={viaje.kind} />
     <input type="hidden" name="id" value={viaje.id} />
     <input type="hidden" name="day" value={viaje.day} />
-    <input type="hidden" name="driverId" value={driverId} />
-    <input type="hidden" name="vehicleId" value={vehicleId} />
     <fieldset className="jornada-pasos" disabled={guardando}>
+      <SelectorNaveYChofer servicio={viaje.title} naves={naves} choferActual={driverId}
+        choferes={[{ id: driverId, label: nombre, email: "" }]} boton="Asignar viaje" requireDriver />
       {estado && "error" in estado && <p className="form-alert error" role="alert">{estado.error}</p>}
       {estado && "conflicts" in estado && <FleetConflictWarning {...estado} />}
-      <div className="jornada-pie"><span>Chofer · {nombre}</span>
-        <button type="submit" className="button">{guardando ? "Guardando…" : "Asignar viaje"}</button>
-      </div>
     </fieldset>
   </form>;
 }

@@ -7,7 +7,7 @@ import WeekPage from "./semana/page";
 
 const fixture = vi.hoisted(() => ({
   id: "esc-7", serviceDate: new Date("2026-11-24T00:00:00Z"), kind: "escuela", routeName: "Primaria Quila Quina", shift: "Mañana",
-  driverId: "ch-5", driver: { name: "Ana", email: "ana@example.test" }, vehicleId: "n-1", vehicle: { name: "153" },
+  extraUnits: [], driverId: "ch-5", driver: { name: "Ana", email: "ana@example.test" }, vehicleId: "n-1", vehicle: { name: "153" },
   companion: "Luz", notes: "Entrada norte", review: "Confirmar horario", revision: 2, source: { sheet: "241126", row: 8 }
 }));
 vi.mock("@/lib/auth/admin", () => ({ getCurrentReservationsUserOrRedirect: async () => ({ role: "SECRETARY" }) }));
@@ -61,9 +61,9 @@ it("precarga la asignación importada y todos los campos operativos", async () =
   for (const field of ["date", "kind", "shift", "routeName", "driverId", "vehicleId", "companion", "review", "notes"]) {
     expect(edit).toContain(`name="${field}"`);
   }
-  for (const value of ["Mañana", "Primaria Quila Quina", "Luz", "Entrada norte", "Confirmar horario", "ABC123", "ana@example.test"]) {
+  for (const value of ["Mañana", "Primaria Quila Quina", "Luz", "Entrada norte", "Confirmar horario", "Ana", "153"]) {
     expect(edit).toContain(value);
   }
-  expect(edit).toMatch(/<input[^>]*checked=""[^>]*value="ch-5"/);
-  expect(edit).toMatch(/<input[^>]*checked=""[^>]*value="n-1"/);
+  expect(edit).toContain('name="driverId" value="ch-5"');
+  expect(edit).toContain('name="vehicleId" value="n-1"');
 });

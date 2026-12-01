@@ -37,6 +37,7 @@ export type SalidaDeTerminal = {
   desde: string;
   hacia: string;
   nave: string;
+  extraCrew?: AdminScheduleRowDto["extraCrew"];
   vehicleId: string | null;
   patente: string | null;
   driverId: string | null;
@@ -92,6 +93,7 @@ export function salidasDeTerminal(rows: AdminScheduleRowDto[], now = new Date())
         desde: row.from,
         hacia: row.to,
         nave: row.vehicleName,
+        extraCrew: row.extraCrew,
         vehicleId: row.vehicleId,
         patente: row.vehiclePlate,
         driverId: row.driverId ?? null,

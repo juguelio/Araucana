@@ -1,6 +1,8 @@
 import { butacasParaAeropuerto } from "./capacity";
 import { CAPACIDAD_POR_VUELO, cargarMiembrosDeRecorridas, cupoDeRecorrida, incluirCupoDelVuelo, leerCupoDeRecorrida } from "./recorrida-capacity";
 import { privateDestination, type PrivateTransfer } from "./private-transfer";
+import { lockFleet, driverConflicts } from "@/lib/special-trips/conflicts";
+import { airportServiceWindow } from "./service-window";
 import { assignPrivateVehicle } from "./private-vehicle";
 import { isPaihuen, PAIHUEN_UNIT_CENTS } from "@/lib/airport/paihuen";
 import { flightEvidenceWarning, reliableEstimate, fuentesSinOferta, fuentesRetiradas } from "./data-quality";
@@ -475,7 +477,22 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
     include: { route: true, passenger: true, airportDetails: true }
   });
 
-  if (tramo.privateTransfer?.vehicleId) {
+  if (tramo.privateTransfer?.crew?.length) {
+    const crew = tramo.privateTransfer.crew;
+    const ids = crew.map(u => u.vehicleId);
+    await lockFleet(tx, ids);
+    const vehicles = await tx.vehicle.findMany({ where: { id: { in: ids }, isActive: true, kind: { not: "UTILITARIO" } }, select: { _count: { select: { seats: true } } } });
+    if (vehicles.length !== ids.length || vehicles.reduce((sum, v) => sum + butacasParaAeropuerto(v._count.seats), 0) < passengerCount) {
+      throw new BookingError("PRIVATE_VEHICLE_UNAVAILABLE", "Las naves elegidas no cubren a todos los pasajeros.");
+    }
+    for (const { vehicleId, driverId } of crew) {
+      if (driverId && (!await tx.user.findFirst({ where: { id: driverId, isActive: true, role: "DRIVER" } }) ||
+        (await driverConflicts(tx, { driverId, ...airportServiceWindow(vuelo) })).length)) {
+        throw new BookingError("PRIVATE_VEHICLE_UNAVAILABLE", "El chofer elegido no está disponible para ese traslado.");
+      }
+      await assignPrivateVehicle(tx, reservation.id, vuelo, 1, vehicleId, driverId || null);
+    }
+  } else if (tramo.privateTransfer?.vehicleId) {
     await assignPrivateVehicle(tx, reservation.id, vuelo, passengerCount, tramo.privateTransfer.vehicleId);
   }
 

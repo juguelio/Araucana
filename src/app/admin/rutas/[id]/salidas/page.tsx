@@ -108,16 +108,10 @@ export default async function RouteSchedulesPage({ params, searchParams }: Route
   const sessionUser = await getCurrentAdminOrRedirect();
   const { id } = await params;
   const query = await searchParams;
-  const [route, schedules, vehicles] = await Promise.all([
+  const [route, schedules] = await Promise.all([
     prisma.travelRoute.findUnique({ where: { id }, select: { id: true, from: true, to: true, via: true, category: true } }),
     // Sólo las salidas de esta ruta: antes traía las de todas las rutas y filtraba acá.
-    listAdminSchedules({ routeId: id }),
-    // Para reasignar la nave desde el calendario (issue #81): las unidades activas de la flota.
-    prisma.vehicle.findMany({
-      where: { isActive: true },
-      select: { id: true, name: true, licensePlate: true, internalNumber: true, _count: { select: { seats: true } } },
-      orderBy: { name: "asc" }
-    })
+    listAdminSchedules({ routeId: id })
   ]);
 
   if (!route) {
@@ -284,7 +278,6 @@ export default async function RouteSchedulesPage({ params, searchParams }: Route
                         key={schedule.id}
                         schedule={schedule}
                         routeId={route.id}
-                        vehicles={vehicles}
                         timeLabel={timeFormatter.format(schedule.departureAt)}
                       />
                     ))}

@@ -16,6 +16,7 @@ export type MapAssignment = {
   sharedFlightIds?: string[];
   privateReservationId?: string;
   ascentSlot?: string;
+  descent?: boolean;
 };
 
 export type MapMovement = {

@@ -11,7 +11,6 @@ import { nombreDeUnidad } from "@/lib/vehicles/enlace-mapa";
 import { cargarServiciosDelDia } from "@/lib/driver/servicios-consulta";
 import { evaluarServiciosDelDia } from "@/lib/driver/servicios";
 import { ServiciosDelDia } from "./servicios-del-dia";
-import { opcionesParaAsignar } from "./asignar-unidad";
 import { AvisoDeServicios } from "./aviso-servicios";
 import { AutoRefresco } from "./auto-refresco";
 import { FlotaEnVivoMapa } from "./flota-en-vivo-mapa";
@@ -71,15 +70,6 @@ export default async function NavesEnVivoPage({ searchParams }: Props) {
   const planes = vista === "en-vivo" && servicios ? await cargarPlanesDelDia(hoy, servicios) : [];
   const resumenServicios = servicios ? evaluarServiciosDelDia(servicios, flota) : null;
 
-  // Naves y choferes para el modal «Asignar nave»: en Servicios del día se puede asignar
-  // cualquier servicio que no haya terminado, aunque todavía no esté en riesgo.
-  const necesitaAsignar = Boolean(
-    resumenServicios &&
-      (resumenServicios.enRiesgo > 0 ||
-        (vista === "servicios" && resumenServicios.evaluados.some((servicio) => servicio.nivel !== "pasado")))
-  );
-  const opciones = necesitaAsignar ? await opcionesParaAsignar() : { naves: [], choferes: [] };
-
   return (
     <AdminShell
       role={sessionUser.role}
@@ -133,7 +123,7 @@ export default async function NavesEnVivoPage({ searchParams }: Props) {
       {vista === "en-vivo" && flota ? (
         <>
           <AutoRefresco cadaMs={60_000} />
-          <AvisoDeServicios resumen={resumenServicios ?? evaluarServiciosDelDia([], flota)} fecha={fecha} naves={opciones.naves} choferes={opciones.choferes} />
+          <AvisoDeServicios resumen={resumenServicios ?? evaluarServiciosDelDia([], flota)} fecha={fecha} />
           <FlotaEnVivoMapa
             inicial={flota}
             key={hoy}
@@ -149,7 +139,7 @@ export default async function NavesEnVivoPage({ searchParams }: Props) {
       ) : vista === "servicios" && resumenServicios ? (
         <>
           <AutoRefresco cadaMs={60_000} />
-          <ServiciosDelDia resumen={resumenServicios} fecha={fecha} hoy={hoy} page={paginaServicios} naves={opciones.naves} choferes={opciones.choferes} />
+          <ServiciosDelDia resumen={resumenServicios} fecha={fecha} hoy={hoy} page={paginaServicios} />
         </>
       ) : dia ? (
         <ResumenDelDia dia={dia} dias={dias} hoy={hoy} />

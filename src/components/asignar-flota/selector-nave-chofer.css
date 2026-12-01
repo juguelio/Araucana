@@ -125,3 +125,6 @@
 /* Aeropuerto: las combis ya asignadas, con el mismo fondo que «Ahora» en Servicio público. */
 .asignar-flota-modal .aero-combi-asignadas > strong { color: var(--ink); font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .asignar-flota-modal .aero-combi-asignada { border: 0; border-radius: 12px; background: rgba(24, 59, 50, .05); padding: 10px 14px; font-size: 14px; }
+
+.rt-assignment-hours { display: flex; flex-wrap: wrap; gap: 12px; }
+.rt-assignment-hours label { display: grid; gap: 4px; }

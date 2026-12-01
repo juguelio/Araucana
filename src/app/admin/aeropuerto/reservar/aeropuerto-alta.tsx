@@ -1,5 +1,5 @@
 import { AirportTransferChoice } from "./private-checkout";
-import { opcionesDeNave } from "../combi-modal";
+import { opcionesDeCombi } from "../combi-modal";
 import { AirportCheckoutForm } from "@/app/reservar/[slug]/airport-checkout-form";
 import { RoundTripCheckoutForm } from "@/app/reservar/[slug]/ida-y-vuelta/round-trip-checkout-form";
 import { loadAirportCheckoutFlights } from "@/lib/airport/checkout-flights";
@@ -36,14 +36,14 @@ export async function AeropuertoAlta({ date, tramos, sentido, vuelo, abrir, luga
   const route = fares.ARRIVAL ?? fares.DEPARTURE;
   if (!route) return <p className="muted">No hay rutas de aeropuerto activas para reservar.</p>;
 
-  const [flights, coverage, extras, officePickup, vehicles] = await Promise.all([
-    loadAirportCheckoutFlights(initialDate), getAirportCoverage(), getAirportExtras(), getAirportOfficePickup(), opcionesDeNave()
+  const [flights, coverage, extras, officePickup, fleet] = await Promise.all([
+    loadAirportCheckoutFlights(initialDate), getAirportCoverage(), getAirportExtras(), getAirportOfficePickup(), opcionesDeCombi()
   ]);
   const preferredDirection = sentidoPedido ?? sentidoPorDefecto;
   const initialDirection = preferredDirection && fares[preferredDirection] ? preferredDirection : fares.ARRIVAL ? "ARRIVAL" : "DEPARTURE";
 
   return (
-    <AirportTransferChoice slug={route.slug} fares={fares} vehicles={vehicles}>
+    <AirportTransferChoice slug={route.slug} fares={fares} vehicles={fleet.naves} drivers={fleet.choferes}>
       {idaYVuelta ? (
         <RoundTripCheckoutForm
           fromAdmin

@@ -1,7 +1,8 @@
 import { routeStopMapUrl } from "@/lib/booking/route-stops";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
+import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
 import { PrivateTransferEdit } from "../../aeropuerto/reservar/private-edit";
-import { opcionesDeNave } from "../../aeropuerto/combi-modal";
+
 import { prisma } from "@/lib/db/prisma";
 import { isPaihuenReservation, paihuenPickupTime } from "@/lib/airport/paihuen";
 import Link from "next/link";
@@ -92,9 +93,10 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
   const disability = payment?.provider === DISABILITY_DOCUMENT_PROVIDER || reservation.status === "DOCUMENTATION_PENDING";
   const paid = payment?.status === "APPROVED" && !disability;
   const cancelled = reservation.status === "CANCELLED";
-  const privateFleet = airport?.isPrivate && !cancelled ? await Promise.all([
-    opcionesDeNave(), prisma.airportVehicleAssignment.findMany({ where: { privateReservationId: reservation.id }, orderBy: { createdAt: "asc" }, select: { vehicleId: true, vehicle: { select: { name: true } } } })
-  ]) : null;
+  const privateFleet = airport?.isPrivate && !cancelled ? await prisma.airportVehicleAssignment.findMany({
+    where: { privateReservationId: reservation.id }, orderBy: { createdAt: "asc" },
+    select: { vehicle: { select: { name: true } }, driver: { select: { name: true, email: true } } }
+  }) : null;
   const pending = reservation.status === "PENDING_PAYMENT";
   const canRecordPayment = canRegisterManualPayment(reservation.status, reservation.totalCents, payment);
   const total = new Intl.NumberFormat("es-AR", { style: "currency", currency: reservation.currency }).format(reservation.total);
@@ -396,9 +398,9 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
         <section className="plain-card admin-section">
           <h2>Traslado privado · paradas y nave</h2>
           {privateFleet ? <>
-            {privateFleet[1].length > 1 && <p>Naves exclusivas · {privateFleet[1].map(a => a.vehicle.name).join(" / ")}</p>}
-            <PrivateTransferEdit code={reservation.code} direction={airport.direction === "DEPARTURE" ? "DEPARTURE" : "ARRIVAL"} initialStops={airport.privateStops}
-            initialVehicle={privateFleet[1].length > 1 ? null : privateFleet[1][0]?.vehicleId ?? ""} vehicles={privateFleet[0]} />
+            {privateFleet.map(a => <p key={a.vehicle.name}>{a.vehicle.name} · {a.driver?.name || a.driver?.email || "Sin chofer"}</p>)}
+            <PrivateTransferEdit code={reservation.code} direction={airport.direction === "DEPARTURE" ? "DEPARTURE" : "ARRIVAL"} initialStops={airport.privateStops} />
+            {airport.flightId && <ServiceCrewButton kind="AEROPUERTO" id={airport.flightId} privateId={reservation.id} title={`Traslado privado · ${reservation.shortCode}`} />}
             {airport.flight && <Link className="ghost-button" href={`/admin/aeropuerto?date=${argentinaDateKey(airport.flight.scheduledAt)}#vuelo-${airport.flightId}`}>Administrar naves y choferes</Link>}
           </>
             : <p>{airport.pickupAddress}</p>}

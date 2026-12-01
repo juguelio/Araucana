@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
-import { FleetAssignmentForm } from "@/app/admin/fleet-assignment-form";
-import { addScheduleUnitAction, removeScheduleUnitAction } from "@/app/admin/salidas/actions";
+import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
+import { removeScheduleUnitAction } from "@/app/admin/salidas/actions";
 
 type RouteSchedulePageProps = {
   params: Promise<{ id: string; scheduleId: string }>;
@@ -42,7 +42,7 @@ function whatsappHref(phone: string) {
 export default async function RouteSchedulePage({ params, searchParams }: RouteSchedulePageProps) {
   const sessionUser = await getCurrentAdminOrRedirect();
   const [{ id: routeId, scheduleId }, query] = await Promise.all([params, searchParams]);
-  const [schedule, reservations, vehicles, drivers] = await Promise.all([
+  const [schedule, reservations] = await Promise.all([
     prisma.schedule.findFirst({
       where: { id: scheduleId, routeId },
       include: {
@@ -63,8 +63,6 @@ export default async function RouteSchedulePage({ params, searchParams }: RouteS
       },
       orderBy: { createdAt: "asc" }
     }),
-    prisma.vehicle.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, _count: { select: { seats: true } } } }),
-    prisma.user.findMany({ where: { role: "DRIVER", isActive: true }, orderBy: [{ name: "asc" }, { email: "asc" }], select: { id: true, name: true, email: true } })
   ]);
 
   if (!schedule) {
@@ -83,7 +81,6 @@ export default async function RouteSchedulePage({ params, searchParams }: RouteS
   ];
   const capacity = units.reduce((total, unit) => total + unit.seats, 0);
   const taken = reservations.filter((reservation) => reservation.status !== "CANCELLED").reduce((total, reservation) => total + reservation.passengerCount, 0);
-  const freeVehicles = vehicles.filter((vehicle) => !units.some((unit) => unit.vehicle.id === vehicle.id));
   const status = { OPEN: "Abierta", DOCUMENTATION: "Documentación", CLOSED: "Cerrada" }[schedule.status] ?? schedule.status;
   return (
     <AdminShell role={sessionUser.role} title={`${schedule.route.from} → ${schedule.route.to}`} eyebrow="Salida" notice={query?.notice}
@@ -126,20 +123,7 @@ export default async function RouteSchedulePage({ params, searchParams }: RouteS
             </tbody>
           </table>
         </div>
-        {freeVehicles.length ? (
-          <FleetAssignmentForm action={addScheduleUnitAction}>
-            <input type="hidden" name="scheduleId" value={schedule.id} />
-            <select name="vehicleId" defaultValue="" aria-label="Nave para sumar a la salida" required>
-              <option value="" disabled>{units.length ? "Sumar otra nave…" : "Elegir nave…"}</option>
-              {freeVehicles.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.name} · {vehicle._count.seats} asientos</option>)}
-            </select>
-            <select name="driverId" defaultValue="" aria-label="Chofer de la nave nueva">
-              <option value="">Sin chofer</option>
-              {drivers.map((driver) => <option key={driver.id} value={driver.id}>{driver.name ?? driver.email}</option>)}
-            </select>
-            <button className="ghost-button" type="submit">{units.length ? "Sumar nave" : "Asignar nave"}</button>
-          </FleetAssignmentForm>
-        ) : null}
+        <ServiceCrewButton kind="RUTA" id={schedule.id} title={`${schedule.route.from} → ${schedule.route.to}`} />
       </section>
       <section className="plain-card admin-section schedule-reservations-panel">
         <div className="admin-edit-head">

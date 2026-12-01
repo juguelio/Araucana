@@ -13,7 +13,7 @@ import { tituloDeNave } from "@/lib/fleet/titulo-de-nave";
 import { isDateKey, localDateKey, shiftDateKey } from "@/lib/operations/day-board";
 import { HoraDeAhora, MarcaDeAhora, TableroConReloj } from "./reloj-del-tablero";
 import { AsignarJornada, type ChoferVista, type ServicioVista } from "./asignar-jornada";
-import { AsignarViaje } from "./asignar-viaje";
+import { AsignarViaje, FlotaDelViajeAsignado } from "./asignar-viaje";
 import "./choferes.css";
 
 type Props = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
@@ -145,6 +145,7 @@ export default async function ChoferesPage({ searchParams }: Props) {
       notice={texto("notice") || undefined}
       action={<Link className="button" href="/admin/choferes/nueva">Crear chofer</Link>}
     >
+      {puedeAsignar && <FlotaDelViajeAsignado query={params} day={dia} />}
       <TableroConReloj activo={esHoy} inicio={limitesDelDia.inicio} fin={limitesDelDia.fin} ahoraInicial={ahora.getTime()}>
       <nav className="choferes-dia" aria-label="Día">
         <Link className="choferes-dia-flecha" href={enlace({ dia: shiftDateKey(dia, -1) })} aria-label="Día anterior">‹</Link>

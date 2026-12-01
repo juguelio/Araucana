@@ -2,8 +2,8 @@
 
 import { useCallback, useRef, useState } from "react";
 import { localDateTime, argentina, type AssignmentInput } from "@/lib/special-trips/data";
-import { ChoferBuscador } from "../aeropuerto/chofer-buscador";
-import { NaveBuscador } from "../aeropuerto/nave-buscador";
+import { SelectorNaveYChofer } from "@/components/asignar-flota/selector-nave-chofer";
+
 import { FleetConflictWarning } from "../fleet-assignment-form";
 import { RowModal } from "../reservas/row-modal";
 import { editarNavesDelViaje } from "./asignar-naves";
@@ -12,8 +12,8 @@ import "../aeropuerto/combi-modal.css";
 type VehicleOption = { id: string; name: string; internalNumber?: string | null; licensePlate?: string | null };
 type DriverOption = { id: string; name: string; email?: string };
 type Props = {
-  id: string;
-  version: string;
+  id: string | null;
+  version: string | null;
   client: string;
   assignments: AssignmentInput[];
   vehicles: VehicleOption[];
@@ -60,6 +60,12 @@ export function TripFleetModal({ id, version, client, assignments, vehicles, dri
 
   async function save(next: AssignmentInput[], confirmation = "") {
     if (inFlight.current) return;
+    if (!id || !version) {
+      onSaved(next, "");
+      setEditing(null);
+      setNotice("Asignación preparada.");
+      return;
+    }
     inFlight.current = true;
     setSaving(true);
     onSavingChange(true);
@@ -100,9 +106,9 @@ export function TripFleetModal({ id, version, client, assignments, vehicles, dri
       ) : <p className="muted">Sin naves asignadas.</p>}
       {!open && notice && <p className="muted" role="status">{notice}</p>}
       <RowModal open={open} onOpenChange={changeOpen} triggerDisabled={disabled}
-        trigger="Agregar nave" triggerLabel="Agregar nave" triggerClassName="ghost-button" modalClassName="aero-combi-modal"
+        trigger={id ? "Agregar nave" : "Agregar nave y chofer"} triggerLabel={id ? "Agregar nave" : "Agregar nave y chofer"} triggerClassName="ghost-button" modalClassName="asignar-flota-modal aero-combi-modal"
         eyebrow="Viaje especial" title="Naves y choferes" subtitle={client}>
-        <p className="muted">Las asignaciones se guardan en este modal. Los demás cambios se guardan con «Guardar viaje».</p>
+        <p className="muted">{id ? "Las asignaciones se guardan en este modal. Los demás cambios se guardan con «Guardar viaje»." : "Las asignaciones se guardan al guardar el viaje."}</p>
         {assignments.length > 0 && (
           <div className="aero-combi-asignadas">
             <strong>Asignadas</strong>
@@ -152,23 +158,16 @@ export function TripFleetModal({ id, version, client, assignments, vehicles, dri
           void save(next);
         }}>
           <fieldset className="inline-actions" disabled={saving || Boolean(proposal)}>
-            <div className="aero-combi-columnas">
-              <NaveBuscador flightNumber={client} defaultId={current?.vehicleId}
-                naves={vehicles.map(({ id, name, internalNumber, licensePlate }) => ({
-                  id, name, internalNumber: internalNumber ?? null, licensePlate: licensePlate ?? null
-                }))} />
-              <ChoferBuscador flightNumber={client} defaultId={current?.driverId}
-                choferes={drivers.map(({ id, name, email }) => ({ id, label: name, email: email ?? name }))} />
-            </div>
             <div className="admin-form-grid">
               <label>Desde<input name="start" type="datetime-local" defaultValue={current?.start ?? range.start} required /></label>
               <label>Hasta<input name="end" type="datetime-local" defaultValue={current?.end ?? range.end} required /></label>
             </div>
             {result.error && <p className="form-alert error" role="alert">{result.error}</p>}
             <div className="inline-actions">
-              <button className="button" type="submit" disabled={editing === null && assignments.length >= 50}>
-                {saving ? "Guardando…" : editing !== null ? "Guardar cambios de la nave" : assignments.length ? "Sumar y guardar nave" : "Guardar nave"}
-              </button>
+              <SelectorNaveYChofer allowUnchanged servicio={client || "Viaje especial"} naveActual={current?.vehicleId} choferActual={current?.driverId}
+                naves={vehicles.map(v => ({ ...v, internalNumber: v.internalNumber ?? null, licensePlate: v.licensePlate ?? null }))}
+                choferes={drivers.map(d => ({ id: d.id, label: d.name, email: d.email ?? d.name }))}
+                boton={editing !== null ? "Guardar cambios de la nave" : assignments.length ? "Sumar y guardar nave" : "Guardar nave"} />
               {editing !== null && <button className="ghost-button" type="button" onClick={() => edit(null)}>Cancelar cambio</button>}
               <button className="ghost-button" type="button" onClick={() => changeOpen(false)}>Listo</button>
             </div>

@@ -28,7 +28,7 @@ export default async function EditRouteSchedulePage({ params, searchParams }: Ed
       action={<Link className="ghost-button" href={detail}>Volver a la salida</Link>}>
       <section className="plain-card admin-section">
         <h2>{schedule.route.from} → {schedule.route.to}</h2>
-        <ScheduleForm action={updateScheduleAction} routes={formData.routes} vehicles={formData.vehicles}
+        <ScheduleForm action={updateScheduleAction} routes={formData.routes} vehicles={formData.vehicles} drivers={formData.drivers}
           schedule={{ ...schedule, status }} submitLabel="Guardar cambios" />
       </section>
     </AdminShell>

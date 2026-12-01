@@ -60,7 +60,7 @@ function pendingRuns(flights: RunFlight[], day: string, upcoming: boolean): Pend
         if (!detail.isPrivate || flight.assignments.some(a => a.privateReservationId === detail.reservationId)) continue;
         const reservation = detail.reservation;
         runs.push({ flights: [flight], trip: {
-          id: detail.reservationId, kind: "private", service: "Aeropuerto privado",
+          id: detail.reservationId, flightId: flight.id, kind: "private", service: "Aeropuerto privado",
           title: `${flight.number} · ${reservation.shortCode}`,
           detail: `${directionLabel(flight)} · ${reservation.passengerCount} pax`,
           startsAt, day: operationDay
@@ -77,7 +77,7 @@ function pendingRuns(flights: RunFlight[], day: string, upcoming: boolean): Pend
     if (!includesDay(operationDay)) continue;
     const count = passengers.reduce((sum, r) => sum + (r.isPrivate ? 0 : r.reservation.passengerCount), 0);
     runs.push({ flights: members, trip: {
-      id, kind: "airport", service: "Aeropuerto", day: operationDay,
+      id, flightId: members[0].id, kind: "airport", service: "Aeropuerto", day: operationDay,
       title: members.map(f => f.number).join(" + "), detail: `${directionLabel(members[0])} · ${count} pax`, startsAt
     } });
   }

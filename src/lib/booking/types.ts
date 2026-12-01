@@ -234,6 +234,7 @@ export type AdminScheduleRowDto = {
   driverName?: string | null;
   /** Naves que se sumaron a la salida además de la principal (sus nombres). */
   extraVehicleNames?: string[];
+  extraCrew?: { vehicleId: string; vehicleName: string; driverId: string | null; driverName: string | null }[];
   departureAt: Date;
   arrivalAt: Date;
   status: string;

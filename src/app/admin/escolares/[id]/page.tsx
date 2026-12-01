@@ -1,3 +1,4 @@
+import { schoolUnitDetails, schoolCrewLabel } from "@/lib/school-runs/crew";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
@@ -13,7 +14,7 @@ export default async function SchoolDetail({ params, searchParams }: {
   const user = await getCurrentReservationsUserOrRedirect();
   const { id } = await params;
   const run = await prisma.schoolRun.findUnique({ where: { id }, include: {
-    driver: { select: { name: true, email: true } }, vehicle: { select: { name: true } }
+    extraUnits: schoolUnitDetails, driver: { select: { name: true, email: true } }, vehicle: { select: { name: true } }
   } });
   if (!run) notFound();
   const date = run.serviceDate.toISOString().slice(0, 10);
@@ -23,7 +24,7 @@ export default async function SchoolDetail({ params, searchParams }: {
     ["Tipo", etiquetaDeConcesion(tipo)],
     ["Fecha", run.serviceDate.toLocaleDateString("es-AR", { dateStyle: "long", timeZone: "UTC" })],
     ["Turno u horario", run.shift], ["Chofer", run.driver?.name ?? run.driver?.email ?? "Sin asignar"],
-    ["Nave", run.vehicle?.name ?? "Sin asignar"], ["Segunda persona", run.companion ?? "Sin asignar"],
+    ["Nave", run.vehicle?.name ?? "Sin asignar"], ...run.extraUnits.map(u => ["Nave y chofer", schoolCrewLabel(u)]), ["Segunda persona", run.companion ?? "Sin asignar"],
     ["Observaciones", run.notes ?? "—"], ["Pendiente de revisión", run.review ?? "—"]
   ];
   return <AdminShell title={run.routeName} eyebrow={`Concesiones · ${etiquetaDeConcesion(tipo)}`} role={user.role} notice={(await searchParams).aviso}

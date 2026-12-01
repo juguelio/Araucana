@@ -13,7 +13,7 @@ export default async function NewRouteSchedulePage({ params, searchParams }: New
   const sessionUser = await getCurrentAdminOrRedirect();
   const { id } = await params;
   const query = await searchParams;
-  const { routes, vehicles } = await getScheduleFormData();
+  const { routes, vehicles, drivers } = await getScheduleFormData();
   const departureAt = query?.date && /^\d{4}-\d{2}-\d{2}$/.test(query.date)
     ? new Date(`${query.date}T09:00:00-03:00`)
     : undefined;
@@ -25,7 +25,7 @@ export default async function NewRouteSchedulePage({ params, searchParams }: New
         <ScheduleForm
           action={createScheduleAction}
           routes={routes}
-          vehicles={vehicles}
+          vehicles={vehicles} drivers={drivers}
           schedule={{ routeId: id, departureAt }}
           submitLabel="Crear salida"
         />

@@ -108,8 +108,8 @@ export async function assignChapelcoVehicle(_state: unknown, form: FormData): Pr
     const duty = await addChapelcoVehicleDuty({
       operationDayId: operation.id, vehicleId, capacity: vehicle._count.seats, driverId: driverId ?? current?.driverId, notes: current?.notes
     }, tx);
-    if (ascentSlot) {
-      await createChapelcoRunInTransaction(tx, { direction: "UP", vehicleDutyId: duty.id, operationDayId: operation.id, ascentSlot });
+    if (ascentSlot || value(form, "descent") === "1") {
+      await createChapelcoRunInTransaction(tx, { direction: ascentSlot ? "UP" : "DOWN", vehicleDutyId: duty.id, operationDayId: operation.id, ascentSlot });
     }
     await recordAcceptance(tx, "CHAPELCO", duty.id, user.id, conflicts);
     // Volver a asignar una nave que ya estaba activa ese día no cambia nada y no deja fila.

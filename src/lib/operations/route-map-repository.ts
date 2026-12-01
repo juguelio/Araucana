@@ -337,7 +337,8 @@ function addChapelco(data: MapData, days: ChapelcoDay[], bookings: ChapelcoDeman
       const start = up && run.ascentSlot ? localDateTime(`${date}T${run.ascentSlot}`, "America/Argentina/Salta") : null;
       data.movements.push({
         ...common, id: `${serviceKey}-${run.id}`, title: up ? "Ascenso a Chapelco" : "Descenso de Chapelco",
-        assignment: { serviceId: routeId, units: [crewUnit(duty)] },
+        assignment: { serviceId: routeId, ascentSlot: up ? run.ascentSlot ?? undefined : undefined, descent: !up || undefined,
+          units: vehicleDuties.filter(d => runs.some(r => r.vehicleDutyId === d.id && r.direction === run.direction && r.ascentSlot === run.ascentSlot)).map(crewUnit) },
         start: start?.getTime() ?? null, vehicles: [mapVehicle(duty.vehicle)],
         from: up ? sanMartin() : hill(), to: up ? hill() : sanMartin()
       });

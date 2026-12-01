@@ -14,6 +14,13 @@ export function returnsToBoard(formData: FormData) {
 }
 
 export function boardHref(dateKey: string, notice?: string, form?: FormData) {
+  const target = form?.get("fleetReturn");
+  if (typeof target === "string" && /^\/admin\/(?:reservas\/[\w-]+|rutas\/[\w-]+\/salidas(?:\/[\w-]+(?:\/editar)?)?|servicio-publico|naves\/en-vivo|choferes(?:\/[\w-]+\/actividad)?|viajes-especiales(?:\/dia)?|chapelco|salidas-del-dia)(?:\?|$)/.test(target)) {
+    const url = new URL(target, "https://araucana.local");
+    if (notice && Array.from(url.searchParams.values()).includes(notice)) url.searchParams.set("guardado", Date.now().toString(36));
+    if (notice) url.searchParams.set(/^\/admin\/(?:servicio-publico|naves)/.test(url.pathname) ? "ok" : "notice", notice);
+    return url.pathname + url.search + url.hash;
+  }
   const query = new URLSearchParams({ date: dateKey });
   const hour = form?.get("hora");
   const day = form?.get("date");

@@ -1,3 +1,4 @@
+import { schoolUnitDetails, schoolCrewLabel } from "@/lib/school-runs/crew";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
@@ -59,14 +60,14 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
     prisma.schoolRun.findMany({
       where: { serviceDate: day, ...delTipo },
       orderBy: [{ routeName: "asc" }, { id: "asc" }],
-      include: { driver: { select: { name: true, email: true } }, vehicle: { select: { name: true, internalNumber: true } } }
+      include: { extraUnits: schoolUnitDetails, driver: { select: { name: true, email: true } }, vehicle: { select: { name: true, internalNumber: true } } }
     }),
     // El calendario semanal de arriba: los siete días, con sus servicios.
     prisma.schoolRun.findMany({
       where: { serviceDate: { gte: new Date(`${semana[0]}T00:00:00Z`), lte: new Date(`${semana[6]}T00:00:00Z`) }, ...delTipo },
       orderBy: [{ serviceDate: "asc" }, { routeName: "asc" }],
       select: {
-        id: true, serviceDate: true, kind: true, routeName: true, shift: true, companion: true,
+        extraUnits: schoolUnitDetails, id: true, serviceDate: true, kind: true, routeName: true, shift: true, companion: true,
         driver: { select: { name: true, email: true } }, vehicle: { select: { name: true } }
       }
     }),
@@ -86,9 +87,10 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
 
   // Los choques entre servicios de Concesiones (con todos los tipos: un chofer puede tener una escuela
   // y personal de aeropuerto a la misma hora) y, para cada servicio con hora, el resto del día.
-  const todosDelDia = tipo
-    ? await prisma.schoolRun.findMany({ where: { serviceDate: day }, select: { id: true, routeName: true, shift: true, driverId: true, vehicleId: true, review: true } })
+  const serviciosDelDia = tipo
+    ? await prisma.schoolRun.findMany({ where: { serviceDate: day }, select: { extraUnits: schoolUnitDetails, id: true, routeName: true, shift: true, driverId: true, vehicleId: true, review: true } })
     : runs;
+  const todosDelDia = serviciosDelDia.flatMap(run => [run, ...run.extraUnits.map(u => ({ ...run, id: u.id, vehicleId: u.vehicleId, driverId: u.driverId }))]);
   const choques = choquesDelDia(todosDelDia);
   const externos = new Map<string, { naves: Record<string, EstadoDeOpcion>; choferes: Record<string, EstadoDeOpcion> }>();
   for (const run of runs) {
@@ -107,9 +109,9 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
       choferes: suavizar(ocupacionEnVentana(ocupaciones, "chofer", ventana))
     });
   }
-  const choquesDe = (run: (typeof runs)[number]): Choque[] => {
+  const choquesDe = (run: Pick<(typeof runs)[number], "id" | "vehicleId" | "driverId">, serviceId = run.id): Choque[] => {
     const propios = choques.get(run.id) ?? [];
-    const fuera = externos.get(run.id);
+    const fuera = externos.get(serviceId);
     const deFuera: Choque[] = [];
     if (fuera && run.driverId && fuera.choferes[run.driverId]) {
       const e = fuera.choferes[run.driverId];
@@ -123,9 +125,9 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
   };
 
   const filas = runs.map((run) => {
-    const suyos = choquesDe(run);
+    const suyos = [...choquesDe(run), ...run.extraUnits.flatMap(u => choquesDe(u, run.id))];
     const chofer = run.driver ? run.driver.name?.trim() || run.driver.email : null;
-    return { run, choques: suyos, estado: estadoDelServicio(run, suyos), chofer, nave: run.vehicle ? tituloDeNave(run.vehicle) : null };
+    return { run, choques: suyos, estado: estadoDelServicio(run.extraUnits.some(u => !u.driverId) ? { ...run, driverId: null } : run, suyos), chofer, nave: run.vehicle ? tituloDeNave(run.vehicle) : null };
   });
   const cuentas: Record<FiltroDelDia, number> = {
     todos: filas.length,
@@ -139,14 +141,15 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
     (filtro === "choque" && fila.choques.some((c) => c.seguro)) ||
     (filtro === "revisar" && (fila.estado === "revisar" || Boolean(fila.run.review?.trim())));
   const pasaBusqueda = (fila: (typeof filas)[number]) =>
-    !buscar || sinTildes([fila.run.routeName, fila.chofer, fila.nave, fila.run.companion, fila.run.shift].filter(Boolean).join(" ")).includes(sinTildes(buscar));
+    !buscar || sinTildes([fila.run.routeName, fila.chofer, fila.nave, fila.run.companion, fila.run.shift, ...fila.run.extraUnits.map(schoolCrewLabel)].filter(Boolean).join(" ")).includes(sinTildes(buscar));
   const visibles = filas.filter((fila) => pasaFiltro(fila) && pasaBusqueda(fila));
-  const choferesDelDia = new Set(filas.map((f) => f.run.driverId).filter(Boolean)).size;
+  const choferesDelDia = new Set(filas.flatMap(f => [f.run.driverId, ...f.run.extraUnits.map(u => u.driverId)]).filter(Boolean)).size;
 
   const grupos = porChofer
     ? [...visibles.reduce((mapa, fila) => {
-        const clave = fila.run.driverId ?? "";
-        const grupo = mapa.get(clave) ?? { clave, titulo: fila.chofer ?? "Sin chofer", filas: [] as typeof visibles };
+        const equipo = [fila.run, ...fila.run.extraUnits].filter(u => u.driverId).sort((a, b) => a.driverId!.localeCompare(b.driverId!));
+        const clave = equipo.map(u => u.driverId).join("|");
+        const grupo = mapa.get(clave) ?? { clave, titulo: equipo.map(u => u.driver?.name || u.driver?.email).join(" / ") || "Sin chofer", filas: [] as typeof visibles };
         grupo.filas.push(fila);
         return mapa.set(clave, grupo);
       }, new Map<string, { clave: string; titulo: string; filas: typeof visibles }>()).values()]
@@ -171,7 +174,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
   for (const run of deLaSemana) {
     porDiaSemana.get(run.serviceDate.toISOString().slice(0, 10))?.push({
       id: run.id, kind: run.kind, routeName: run.routeName, shift: run.shift, companion: run.companion,
-      chofer: run.driver ? run.driver.name?.trim() || run.driver.email : null, nave: run.vehicle?.name ?? null
+      chofer: [run, ...run.extraUnits].map(u => u.driver?.name || u.driver?.email || "Sin chofer").join(" / "), nave: [run, ...run.extraUnits].map(u => u.vehicle?.name || "Sin nave").join(" / ")
     });
   }
   const hrefNuevo = (dia: string) => `/admin/escolares/nuevo?fecha=${dia}${tipo ? `&tipo=${tipo}` : ""}`;
@@ -270,7 +273,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
               </header>
               <ul className="cd-lista" role="list">
                 {grupo.filas.map(({ run, choques: suyos, estado, chofer, nave }) => {
-                  const ocupacion = ocupacionParaServicio(run, todosDelDia, externos.get(run.id));
+                  const ocupacion = ocupacionParaServicio(run, todosDelDia.filter(unit => !run.extraUnits.some(u => u.id === unit.id)), externos.get(run.id));
                   return (
                     <li key={run.id} id={`servicio-${run.id}`} className="cd-servicio" data-estado={estado}>
                       <div className="cd-servicio-que">
@@ -289,10 +292,12 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
                         <span className="cd-recurso" data-vacio={!nave || undefined}>
                           <small>Nave</small>{nave ?? "Sin nave"}
                         </span>
+                        {run.extraUnits.map(u => <span key={u.id} className="cd-recurso">{schoolCrewLabel(u)}</span>)}
                       </div>
                       <div className="cd-servicio-accion">
                         <span className="cd-estado" data-estado={estado}>{NOMBRE_ESTADO[estado]}</span>
                         <AsignarRecursosConcesion
+                          extraUnits={run.extraUnits.map(u => ({ vehicleId: u.vehicleId, driverId: u.driverId ?? "" }))}
                           id={run.id}
                           titulo={run.routeName}
                           subtitulo={run.shift}

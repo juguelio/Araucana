@@ -46,7 +46,7 @@ export async function cargarServiciosDelDia(dia: string): Promise<ServicioDelDia
     }),
     prisma.schoolRun.findMany({
       where: { serviceDate: new Date(dia), vehicleId: { not: null } },
-      select: { id: true, vehicleId: true, driverId: true, routeName: true, shift: true }
+      select: { id: true, vehicleId: true, driverId: true, routeName: true, shift: true, extraUnits: { select: { vehicleId: true, driverId: true } } }
     })
   ]);
 
@@ -91,14 +91,16 @@ export async function cargarServiciosDelDia(dia: string): Promise<ServicioDelDia
     });
   }
   for (const run of concesiones) {
-    if (!run.vehicleId) continue;
     const window = schoolTripWindow(dia, run.shift);
-    servicios.push({
-      clave: `concesion:${run.id}`, area: "CONCESION", titulo: run.routeName, turno: leerTurno(run.shift).etiqueta,
-      // Una concesión sin horario cuenta en la jornada sin sumar horas ni dibujar un bloque.
-      desde: window?.startsAt ?? fin, hasta: window?.endsAt ?? fin,
-      vehicleId: run.vehicleId, driverId: run.driverId, href: `/admin/escolares/${run.id}`, asignableDesdeChoferes: false
-    });
+    for (const unit of [run, ...(run.extraUnits ?? [])]) {
+      if (!unit.vehicleId) continue;
+      servicios.push({
+        clave: unit === run ? `concesion:${run.id}` : `concesion:${run.id}:${unit.vehicleId}`, area: "CONCESION", titulo: run.routeName, turno: leerTurno(run.shift).etiqueta,
+        // Una concesión sin horario cuenta en la jornada sin sumar horas ni dibujar un bloque.
+        desde: window?.startsAt ?? fin, hasta: window?.endsAt ?? fin,
+        vehicleId: unit.vehicleId, driverId: unit.driverId, href: `/admin/escolares/${run.id}`, asignableDesdeChoferes: false
+      });
+    }
   }
   return servicios;
 }

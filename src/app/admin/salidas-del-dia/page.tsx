@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
+import { ServiceCrewModal } from "@/components/asignar-flota/service-crew-modal";
+import { CrewDraft } from "@/components/asignar-flota/crew-draft";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
@@ -8,18 +10,18 @@ import { butacasParaAeropuerto, pasajerosOcupados } from "@/lib/airport/booking"
 import { airportPickupStart } from "@/lib/airport/pickup-start";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
 import { CHAPELCO_BOOKING_MODE, chapelcoActiveReservationStatuses } from "@/lib/chapelco/constants";
-import { buildDayBoard, dayRange, isDateKey, localDateKey, shiftDateKey, type BoardArea, type BoardRow, type BoardUnit } from "@/lib/operations/day-board";
+import { buildDayBoard, dayRange, isDateKey, localDateKey, shiftDateKey, type BoardArea, type BoardRow } from "@/lib/operations/day-board";
 import { cargarOcupacionDelDia } from "@/lib/fleet/cargar-ocupacion";
 import { cargarMapaDeRecorridos } from "@/lib/operations/route-map-repository";
 import { Paginador } from "@/components/admin-list/paginador";
 import { paginarNaves } from "@/lib/vehicles/fleet-table";
 import { FleetAssignmentForm } from "../fleet-assignment-form";
-import { assignVehicleAction, removeAssignmentAction } from "../aeropuerto/actions";
-import { assignChapelcoVehicle, releaseChapelcoVehicle } from "../chapelco/actions";
+import { removeAssignmentAction } from "../aeropuerto/actions";
+import { releaseChapelcoVehicle } from "../chapelco/actions";
 import { diaDelViaje, etiquetaRango, ultimoDia, whereVigenteEn } from "@/lib/special-trips/rango";
 import { salidaProgramada } from "@/lib/special-trips/dia";
-import { addBoardUnitAction, addSpecialVehicleAction, createBoardScheduleAction, removeBoardScheduleAction, removeSpecialVehicleAction, setAirportDriverAction, setChapelcoDriverAction, setSpecialDriverAction } from "./actions";
-import { ScheduleCrewForm, type Option } from "./crew-form";
+import { createBoardScheduleAction, removeBoardScheduleAction, removeSpecialVehicleAction } from "./actions";
+
 import { BOARD_RETURN_FIELD, BOARD_RETURN_VALUE } from "./return-to";
 import { BoardViews } from "./board-views";
 import { RouteMapView } from "./route-map-view";
@@ -88,7 +90,7 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
   const { from, to } = dayRange(dateKey);
   const serviceDate = new Date(`${dateKey}T00:00:00.000Z`);
 
-  const [schedules, flights, chapelcoRoutes, specialTrips, vehicles, drivers, routes] = await Promise.all([
+  const [schedules, flights, chapelcoRoutes, specialTrips, vehicles, drivers, routes, occupations] = await Promise.all([
     prisma.schedule.findMany({
       where: { departureAt: { gte: from, lt: to } },
       orderBy: { departureAt: "asc" },
@@ -129,14 +131,14 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
       where: { AND: [{ status: { not: "CANCELLED" } }, { OR: [whereVigenteEn(serviceDate), { assignments: { some: { startsAt: { lt: to }, endsAt: { gt: from } } } }] }] },
       include: { assignments: { orderBy: { startsAt: "asc" }, include: { vehicle: { select: VEHICLE_SELECT }, driver: { select: DRIVER_SELECT } } } }
     }),
-    prisma.vehicle.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { ...VEHICLE_SELECT, internalNumber: true } }),
+    prisma.vehicle.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { ...VEHICLE_SELECT, internalNumber: true, licensePlate: true } }),
     prisma.user.findMany({ where: { role: "DRIVER", isActive: true }, orderBy: [{ name: "asc" }, { email: "asc" }], select: DRIVER_SELECT }),
     // Rutas con salidas propias, para crear una desde el tablero (aeropuerto y Chapelco tienen su lógica).
     prisma.travelRoute.findMany({
       where: { bookingMode: { notIn: ["AIRPORT", CHAPELCO_BOOKING_MODE] } },
       orderBy: [{ isActive: "desc" }, { from: "asc" }, { to: "asc" }],
       select: { id: true, from: true, to: true, isActive: true, durationMin: true }
-    })
+    }), cargarOcupacionDelDia(dateKey)
   ]);
 
   const board = buildDayBoard({
@@ -270,15 +272,10 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
       />
     </div>
   );
-  const vehicleOptions: Option[] = vehicles.map((vehicle) => ({
-    id: vehicle.id,
-    label: `${vehicle.name}${vehicle.internalNumber ? ` · Int. ${vehicle.internalNumber}` : ""} · ${seatsOf(vehicle)} lug.`
-  }));
-  const driverOptions: Option[] = drivers.map((driver) => ({ id: driver.id, label: driver.name?.trim() || driver.email }));
-  // Un chofer o una nave que quedaron inactivos siguen apareciendo donde ya estaban asignados.
-  const withCurrent = (options: Option[], id: string | null, label: string | null) =>
-    id && !options.some((option) => option.id === id) ? [{ id, label: `${label ?? id} (inactivo)` }, ...options] : options;
-  const routeOptions: Option[] = routes.map((route) => ({ id: route.id, label: `${route.from} → ${route.to}${route.isActive ? "" : " (inactiva)"}` }));
+  const crew = { canEditRoutes, firstDay: dateKey, lastDay: dateKey, occupations,
+    vehicles: vehicles.map(({ _count, ...v }) => ({ ...v, seats: _count.seats })),
+    drivers: drivers.map(d => ({ id: d.id, label: d.name || d.email, email: d.email })) };
+  const routeOptions = routes.map(route => ({ id: route.id, label: `${route.from} → ${route.to}${route.isActive ? "" : " (inactiva)"}` }));
   const dayHref = (key: string) => `/admin/salidas-del-dia?date=${key}${falta ? `&falta=${falta}` : ""}`;
 
   const renderRow = (row: BoardRow) => (
@@ -319,19 +316,28 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
       </div>
 
       <div className="sd-assign">
-        {row.area === "RUTA" ? (
-          canEditRoutes ? (
-            <RouteUnits row={row} dateKey={dateKey} vehicleOptions={vehicleOptions} driverOptions={driverOptions} withCurrent={withCurrent} />
-          ) : (
-            <UnitsReadOnly units={row.units} note="La nave y el chofer de las rutas los asigna un administrador." />
-          )
-        ) : row.area === "AEROPUERTO" ? (
-          <AirportUnits row={row} dateKey={dateKey} vehicleOptions={vehicleOptions} driverOptions={driverOptions} withCurrent={withCurrent} />
-        ) : row.area === "CHAPELCO" ? (
-          <ChapelcoUnits row={row} dateKey={dateKey} vehicleOptions={vehicleOptions} driverOptions={driverOptions} withCurrent={withCurrent} />
-        ) : (
-          <SpecialUnits row={row} dateKey={dateKey} vehicleOptions={vehicleOptions} driverOptions={driverOptions} withCurrent={withCurrent} />
-        )}
+        {row.units.map(unit => <div key={unit.id} className="sd-unit">
+          <strong>{unit.vehicleName}</strong> · {unit.driverName ?? "Sin chofer"} · {unit.seats} lug.
+          {unit.from && unit.to && <small>{unit.from.toLocaleString("es-AR", { timeZone: "America/Argentina/Salta" })} → {unit.to.toLocaleString("es-AR", { timeZone: "America/Argentina/Salta" })}</small>}
+          {unit.editHref && <Link href={unit.editHref}>Editar</Link>}
+          {unit.status && <small>{unit.status}</small>}
+          {(row.area !== "RUTA" || (canEditRoutes && unit.removable)) && <form className="sd-remove" action={row.area === "RUTA" ? removeBoardScheduleAction
+            : row.area === "AEROPUERTO" ? removeAssignmentAction : row.area === "CHAPELCO" ? releaseChapelcoVehicle : removeSpecialVehicleAction}>
+            <input type="hidden" name="id" value={unit.id} /><input type="hidden" name="kind" value={unit.unitKind ?? ""} />
+            <input type="hidden" name="date" value={dateKey} /><input type="hidden" name={BOARD_RETURN_FIELD} value={BOARD_RETURN_VALUE} />
+            <button type="submit" className="text-button" aria-label={`Quitar ${unit.vehicleName}`}>Quitar</button>
+          </form>}
+        </div>)}
+        {row.area === "RUTA" && !canEditRoutes ? <small>La asignación de rutas la hace un administrador.</small> :
+          row.area === "AEROPUERTO" ? <ServiceCrewButton kind="AEROPUERTO" id={row.serviceId} title={row.title} /> :
+          <ServiceCrewModal options={crew} returnTo={row.programmed ? programmedHref(programmedPageData.page) : listHref(servicesPage.page)}
+            movement={{ area: row.area, title: row.title, start: row.units[0]?.from?.getTime() ?? row.at?.getTime() ?? null,
+              end: row.units[0]?.to?.getTime() ?? schedules.find(v => v.id === row.serviceId)?.arrivalAt.getTime() ?? null,
+              firstDay: specialTrips.find(t => t.id === row.serviceId)?.serviceDate.toISOString().slice(0, 10) ?? dateKey,
+              lastDay: specialTrips.find(t => t.id === row.serviceId)?.endDate?.toISOString().slice(0, 10) ?? dateKey }}
+            assignment={{ serviceId: row.serviceId, units: row.units.map(u => ({ id: u.id, extra: u.unitKind === "EXTRA",
+              vehicle: { id: u.vehicleId, label: u.vehicleName }, driver: u.driverId ? { id: u.driverId, label: u.driverName ?? "Chofer" } : null })) }} />}
+
       </div>
     </li>
   );
@@ -416,18 +422,7 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
                   </select>
                 </label>
                 <label><span>Sale</span><input type="time" name="time" required /></label>
-                <label><span>Nave</span>
-                  <select name="vehicleId" defaultValue="">
-                    <option value="">Sin nave asignada</option>
-                    {vehicleOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-                  </select>
-                </label>
-                <label><span>Chofer</span>
-                  <select name="driverId" defaultValue="">
-                    <option value="">Sin chofer</option>
-                    {driverOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-                  </select>
-                </label>
+                <CrewDraft title="Nueva salida de ruta" naves={crew.vehicles} choferes={crew.drivers} initial={[]} />
                 <button className="button" type="submit">Crear salida</button>
               </FleetAssignmentForm>
               <p className="muted sd-note">La llegada se calcula con la duración de la ruta. Para cambiarla, después tocás «Editar».</p>
@@ -468,213 +463,9 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
         </details>
       ) : null}
 
-      {driverOptions.length === 0 ? (
+      {drivers.length === 0 ? (
         <p className="muted sd-footnote">No hay choferes activos: se cargan en <Link href="/admin/choferes">Choferes</Link>.</p>
       ) : null}
     </AdminShell>
   );
 }
-
-type UnitProps = {
-  row: BoardRow;
-  dateKey: string;
-  vehicleOptions: Option[];
-  driverOptions: Option[];
-  withCurrent: (options: Option[], id: string | null, label: string | null) => Option[];
-};
-
-const BoardReturn = () => <input type="hidden" name={BOARD_RETURN_FIELD} value={BOARD_RETURN_VALUE} />;
-
-function DriverForm({ unit, action, dateKey, options }: { unit: BoardUnit; action: (formData: FormData) => Promise<void>; dateKey: string; options: Option[] }) {
-  return (
-    <form action={action} className="sd-driver">
-      <input type="hidden" name="id" value={unit.id} />
-      <input type="hidden" name="date" value={dateKey} />
-      <select name="driverId" defaultValue={unit.driverId ?? ""} aria-label={`Chofer de ${unit.vehicleName}`} data-falta={!unit.driverId || undefined}>
-        <option value="">Sin chofer</option>
-        {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-      </select>
-      <button className="ghost-button" type="submit">Guardar</button>
-    </form>
-  );
-}
-
-function UnitHead({ unit }: { unit: BoardUnit }) {
-  return <p className="sd-unit-name"><strong>{unit.vehicleName}</strong> <span className="muted">{unit.seats} lug.</span></p>;
-}
-
-function AirportUnits({ row, dateKey, vehicleOptions, driverOptions, withCurrent }: UnitProps) {
-  const free = vehicleOptions.filter((option) => !row.units.some((unit) => unit.vehicleId === option.id));
-  return (
-    <div className="sd-units">
-      {row.units.map((unit) => (
-        <div className="sd-unit" key={unit.id}>
-          <UnitHead unit={unit} />
-          <DriverForm unit={unit} action={setAirportDriverAction} dateKey={dateKey} options={withCurrent(driverOptions, unit.driverId, unit.driverName)} />
-          <form action={removeAssignmentAction} className="sd-remove">
-            <input type="hidden" name="id" value={unit.id} />
-            <BoardReturn />
-            <button className="text-button" type="submit" aria-label={`Quitar ${unit.vehicleName} del vuelo`}>Quitar</button>
-          </form>
-        </div>
-      ))}
-      {/* Sólo las naves que el vuelo todavía no tiene: volver a «agregar» una ya asignada le borraría el chofer. */}
-      <div className="sd-sumar" data-campos="1">
-<FleetAssignmentForm action={assignVehicleAction}>
-        <input type="hidden" name="flightId" value={row.serviceId} />
-        <BoardReturn />
-        <select name="vehicleId" defaultValue="" aria-label="Combi para sumar al vuelo">
-          <option value="" disabled>{row.units.length ? "Sumar otra combi…" : "Elegir combi…"}</option>
-          {free.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-        </select>
-        <button className="ghost-button" type="submit">{row.units.length ? "Sumar" : "Asignar"}</button>
-      </FleetAssignmentForm>
-</div>
-    </div>
-  );
-}
-
-function ChapelcoUnits({ row, dateKey, vehicleOptions, driverOptions, withCurrent }: UnitProps) {
-  const free = vehicleOptions.filter((option) => !row.units.some((unit) => unit.vehicleId === option.id));
-  return (
-    <div className="sd-units">
-      {row.units.map((unit) => (
-        <div className="sd-unit" key={unit.id}>
-          <UnitHead unit={unit} />
-          <DriverForm unit={unit} action={setChapelcoDriverAction} dateKey={dateKey} options={withCurrent(driverOptions, unit.driverId, unit.driverName)} />
-          <form action={releaseChapelcoVehicle} className="sd-remove">
-            <input type="hidden" name="id" value={unit.id} />
-            <BoardReturn />
-            <button className="text-button" type="submit" aria-label={`Quitar ${unit.vehicleName} de Chapelco`}>Quitar</button>
-          </form>
-        </div>
-      ))}
-      <div className="sd-sumar" data-campos="1">
-<FleetAssignmentForm action={assignChapelcoVehicle}>
-        <input type="hidden" name="routeId" value={row.serviceId} />
-        <input type="hidden" name="serviceDate" value={dateKey} />
-        <BoardReturn />
-        <select name="vehicleId" defaultValue="" aria-label="Nave para sumar a Chapelco">
-          <option value="" disabled>{row.units.length ? "Sumar otra nave…" : "Elegir nave…"}</option>
-          {free.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-        </select>
-        <button className="ghost-button" type="submit">{row.units.length ? "Sumar" : "Asignar"}</button>
-      </FleetAssignmentForm>
-</div>
-    </div>
-  );
-}
-
-function UnitsReadOnly({ units, note }: { units: BoardUnit[]; note: ReactNode }) {
-  return (
-    <div className="sd-units">
-      {units.length ? units.map((unit) => (
-        <div className="sd-unit" key={unit.id}>
-          <UnitHead unit={unit} />
-          <p className={unit.driverName ? "sd-driver-name" : "sd-driver-name is-missing"}>{unit.driverName ?? "Sin chofer"}</p>
-        </div>
-      )) : <p className="sd-driver-name is-missing">Sin nave asignada</p>}
-      <p className="muted sd-note">{note}</p>
-    </div>
-  );
-}
-
-const timeFormat = (date?: Date) => (date ? hourFormat.format(date) : "");
-const dayKeyAr = (date: Date) => localDateKey(date);
-const shortDayFormat = new Intl.DateTimeFormat("es-AR", { weekday: "short", day: "numeric", timeZone: "America/Argentina/Salta" });
-/** «08:00–18:00», o con el día cuando la nave queda ocupada varios días: «jue 19 08:00 → lun 23 20:00». */
-function blockLabel(from?: Date, to?: Date) {
-  if (!from || !to || dayKeyAr(from) === dayKeyAr(to)) return `${timeFormat(from)}–${timeFormat(to)}`;
-  const day = (date: Date) => shortDayFormat.format(date).replace(",", "").replace(".", "");
-  return `${day(from)} ${timeFormat(from)} → ${day(to)} ${timeFormat(to)}`;
-}
-
-/** Rutas: las naves de la salida, cada una con su chofer; abajo, sumar otra nave a la salida. */
-function RouteUnits({ row, dateKey, vehicleOptions, driverOptions, withCurrent }: UnitProps) {
-  return (
-    <div className="sd-units">
-      {row.units.map((unit) => (
-        <div className="sd-route-unit" key={unit.id}>
-          <ScheduleCrewForm
-            scheduleId={unit.id}
-            unitKind={unit.unitKind ?? "PRIMARY"}
-            dateKey={dateKey}
-            vehicleId={unit.vehicleId}
-            driverId={unit.driverId}
-            vehicles={withCurrent(vehicleOptions, unit.vehicleId, unit.vehicleName)}
-            drivers={withCurrent(driverOptions, unit.driverId, unit.driverName)}
-          />
-          <p className="sd-unit-meta">
-            {row.units.length > 1 ? <span>{unit.passengers !== undefined ? `${unit.passengers} de ` : ""}{unit.seats} lug.</span> : null}
-            {unit.status && !row.status ? <span className="pill pill-estado" data-tono="grave">{unit.status}</span> : null}
-            {unit.editHref ? <Link href={unit.editHref}>Editar</Link> : null}
-            {unit.removable ? (
-              <form action={removeBoardScheduleAction} className="sd-remove">
-                <input type="hidden" name="id" value={unit.id} />
-                <input type="hidden" name="kind" value={unit.unitKind ?? "PRIMARY"} />
-                <input type="hidden" name="date" value={dateKey} />
-                <button className="text-button" type="submit" aria-label={`Quitar la nave ${unit.vehicleName} de la salida`}>Quitar</button>
-              </form>
-            ) : null}
-          </p>
-        </div>
-      ))}
-      {/* Sumar otra nave a la misma salida: el cupo pasa a ser la suma de los asientos de todas. */}
-      <div className="sd-sumar" data-campos="3">
-<FleetAssignmentForm action={addBoardUnitAction}>
-        <input type="hidden" name="date" value={dateKey} />
-        <input type="hidden" name="scheduleId" value={row.serviceId} />
-        <select name="vehicleId" defaultValue="" aria-label="Nave para sumar a la salida" required>
-          <option value="" disabled>{row.units.length ? "Sumar otra nave…" : "Elegir nave…"}</option>
-          {vehicleOptions.filter((option) => !row.units.some((unit) => unit.vehicleId === option.id)).map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-        </select>
-        <select name="driverId" defaultValue="" aria-label="Chofer de la nave nueva">
-          <option value="">Sin chofer</option>
-          {driverOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-        </select>
-        <button className="ghost-button" type="submit">{row.units.length ? "Sumar" : "Asignar"}</button>
-      </FleetAssignmentForm>
-</div>
-    </div>
-  );
-}
-
-/** Viajes especiales: chofer de cada nave, quitar, y sumar otra nave con su horario. */
-function SpecialUnits({ row, dateKey, vehicleOptions, driverOptions, withCurrent }: UnitProps) {
-  const first = row.units[0];
-  return (
-    <div className="sd-units">
-      {row.units.map((unit) => (
-        <div className="sd-unit" key={unit.id}>
-          <p className="sd-unit-name"><strong>{unit.vehicleName}</strong> <span className="muted">{blockLabel(unit.from, unit.to)}</span></p>
-          <DriverForm unit={unit} action={setSpecialDriverAction} dateKey={dateKey} options={withCurrent(driverOptions, unit.driverId, unit.driverName)} />
-          <form action={removeSpecialVehicleAction} className="sd-remove">
-            <input type="hidden" name="id" value={unit.id} />
-            <input type="hidden" name="date" value={dateKey} />
-            <button className="text-button" type="submit" aria-label={`Quitar ${unit.vehicleName} del viaje`}>Quitar</button>
-          </form>
-        </div>
-      ))}
-      <div className="sd-sumar" data-campos="4">
-<FleetAssignmentForm action={addSpecialVehicleAction}>
-        <input type="hidden" name="tripId" value={row.serviceId} />
-        <input type="hidden" name="date" value={dateKey} />
-        <select name="vehicleId" defaultValue="" aria-label="Nave para sumar al viaje" required>
-          <option value="" disabled>{row.units.length ? "Sumar otra nave…" : "Elegir nave…"}</option>
-          {vehicleOptions.filter((option) => !row.units.some((unit) => unit.vehicleId === option.id)).map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-        </select>
-        <select name="driverId" defaultValue="" aria-label="Chofer de la nave nueva">
-          <option value="">Sin chofer</option>
-          {driverOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-        </select>
-        <span className="sd-window">
-          <input type="time" name="from" defaultValue={timeFormat(first?.from) || "08:00"} aria-label="Desde" required />
-          <input type="time" name="to" defaultValue={timeFormat(first?.to) || "18:00"} aria-label="Hasta" required />
-        </span>
-        <button className="ghost-button" type="submit">{row.units.length ? "Sumar" : "Asignar"}</button>
-      </FleetAssignmentForm>
-</div>
-    </div>
-  );
-}
-

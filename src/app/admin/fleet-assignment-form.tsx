@@ -25,6 +25,7 @@ export function FleetAssignmentForm({ action, children }: {
 }) {
   const [state, dispatch, pending] = useActionState(action, {});
   return <form onSubmit={(event) => {
+    if (event.target !== event.currentTarget) return;
     event.preventDefault();
     const data = new FormData(event.currentTarget, event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : undefined);
     startTransition(() => dispatch(data));

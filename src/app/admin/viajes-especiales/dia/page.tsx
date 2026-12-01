@@ -1,3 +1,4 @@
+import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
@@ -96,7 +97,7 @@ export default async function SpecialTripDayPage({ searchParams }: {
                   <td>{trip.passengers ?? "—"}</td>
                   <td><span className="pill">{statuses[trip.status as keyof typeof statuses] ?? trip.status}</span></td>
                   <td>{!["PENDING", "CONFIRMED"].includes(trip.status) ? null : naves.length
-                    ? <Link className="ghost-button modulo-asignar" href={`${base}/${trip.id}#naves`}>{textoDeAsignar(!sinChofer)}</Link>
+                    ? <ServiceCrewButton kind="ESPECIAL" id={trip.id} className="ghost-button modulo-asignar" title={trip.client} trigger={textoDeAsignar(!sinChofer)} />
                     : <NavesPendientes id={trip.id} version={trip.updatedAt.toISOString()} client={trip.client}
                         start={trip.serviceDate.toISOString().slice(0, 10)} end={(trip.endDate ?? trip.serviceDate).toISOString().slice(0, 10)}
                         label={textoDeAsignar(false)} tone="atencion" boton vehicles={vehiculos} drivers={choferes.map((chofer) => ({ id: chofer.id, name: chofer.name?.trim() || chofer.email }))} />}</td>

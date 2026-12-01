@@ -7,20 +7,20 @@ import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { dateOnly, localInput } from "@/lib/special-trips/data";
 import { etiquetaDeConcesion, normalizarTipoDeConcesion, SCHOOL_RUN_KINDS } from "@/lib/school-runs/kinds";
-import { ChoferBuscador } from "../aeropuerto/chofer-buscador";
-import { NaveBuscador } from "../aeropuerto/nave-buscador";
+import { CrewDraft } from "@/components/asignar-flota/crew-draft";
+
 import { saveSchoolRun } from "./actions";
 import "./escolares.css";
 
 export async function SchoolEditPage({ id, fecha, tipo, aviso }: { id?: string; fecha?: string; tipo?: string; aviso?: string }) {
   const user = await getCurrentReservationsUserOrRedirect();
-  const run = id ? await prisma.schoolRun.findUnique({ where: { id } }) : null;
+  const run = id ? await prisma.schoolRun.findUnique({ where: { id }, include: { extraUnits: { orderBy: { id: "asc" } } } }) : null;
   if (id && !run) notFound();
   const date = run?.serviceDate.toISOString().slice(0, 10) ?? (fecha && dateOnly(fecha) ? fecha : localInput(new Date()).slice(0, 10));
   const kind = normalizarTipoDeConcesion(run?.kind ?? tipo);
   const [drivers, vehicles] = await Promise.all([
-    prisma.user.findMany({ where: { OR: [{ role: "DRIVER", isActive: true }, ...(run?.driverId ? [{ id: run.driverId }] : [])] }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true } }),
-    prisma.vehicle.findMany({ where: { OR: [{ isActive: true }, ...(run?.vehicleId ? [{ id: run.vehicleId }] : [])] }, orderBy: { name: "asc" }, select: { id: true, name: true, internalNumber: true, licensePlate: true } })
+    prisma.user.findMany({ where: { OR: [{ role: "DRIVER", isActive: true }, { id: { in: [run?.driverId, ...(run?.extraUnits.map(u => u.driverId) ?? [])].filter((id): id is string => !!id) } }] }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true } }),
+    prisma.vehicle.findMany({ where: { OR: [{ isActive: true }, { id: { in: [run?.vehicleId, ...(run?.extraUnits.map(u => u.vehicleId) ?? [])].filter((id): id is string => !!id) } }] }, orderBy: { name: "asc" }, select: { id: true, name: true, internalNumber: true, licensePlate: true } })
   ]);
   // La asignación actual queda a la vista al abrir ambos buscadores.
   drivers.sort((a, b) => Number(b.id === run?.driverId) - Number(a.id === run?.driverId));
@@ -38,8 +38,11 @@ export async function SchoolEditPage({ id, fecha, tipo, aviso }: { id?: string; 
         <label>Turno u horario<input name="shift" required maxLength={100} defaultValue={run?.shift} /></label>
       </div></section>
       <section className="plain-card admin-section"><h2>Chofer y nave</h2><div className="school-pickers">
-        <ChoferBuscador choferes={drivers.map(d => ({ id: d.id, label: d.name ?? d.email, email: d.email }))} flightNumber={run?.routeName ?? "el recorrido"} defaultId={run?.driverId ?? ""} />
-        <NaveBuscador naves={vehicles} flightNumber={run?.routeName ?? "el recorrido"} defaultId={run?.vehicleId ?? ""} optional />
+        <CrewDraft title={run?.routeName ?? "Nuevo servicio"} naves={vehicles}
+          choferes={drivers.map(d => ({ id: d.id, label: d.name ?? d.email, email: d.email }))}
+          initial={[...(run?.vehicleId || run?.driverId ? [{ vehicleId: run.vehicleId ?? "", driverId: run.driverId ?? "" }] : []),
+            ...(run?.extraUnits.map(u => ({ vehicleId: u.vehicleId, driverId: u.driverId ?? "" })) ?? [])]} />
+
       </div><div className="admin-form-grid"><label className="span-2">Segunda persona<input name="companion" maxLength={200} defaultValue={run?.companion ?? ""} /></label></div></section>
       <section className="plain-card admin-section"><h2>Observaciones</h2><div className="admin-form-grid">
         <label className="span-2">Observaciones<textarea name="notes" maxLength={2000} defaultValue={run?.notes ?? ""} /></label>

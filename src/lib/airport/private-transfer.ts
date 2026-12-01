@@ -14,7 +14,11 @@ export const privateTransferSchema = z.object({
   stops: privateStopsSchema,
   flightId: z.string().min(1).optional(),
   totalCents: reservationPriceCents.optional(),
-  vehicleId: z.string().min(1).optional()
+  vehicleId: z.string().min(1).optional(),
+  crew: z.array(z.object({ vehicleId: z.string().min(1), driverId: z.string() })).max(24).refine(units => {
+    const drivers = units.flatMap(u => u.driverId || []);
+    return new Set(units.map(u => u.vehicleId)).size === units.length && new Set(drivers).size === drivers.length;
+  }, "No se puede repetir una nave o un chofer en el traslado.").optional()
 });
 
 export type PrivateTransfer = z.infer<typeof privateTransferSchema>;

@@ -50,11 +50,11 @@ export async function driversWithServiceOrders(driverIds: string[], date: string
     assignedServices(driverIds, date),
     prisma.chapelcoVehicleDuty.findMany({ where: { driverId, status: "ACTIVE", operationDay: {
       serviceDate: new Date(date), status: { not: "CANCELLED" } } }, select: { driverId: true } }),
-    prisma.schoolRun.findMany({ where: { driverId, serviceDate: new Date(date) }, select: { driverId: true } }),
+    prisma.schoolRun.findMany({ where: { OR: [{ driverId }, { extraUnits: { some: { driverId } } }], serviceDate: new Date(date) }, select: { driverId: true, extraUnits: { select: { driverId: true } } } }),
     prisma.driverServiceMark.findMany({ where: { driverId, fecha: date }, distinct: ["driverId"], select: { driverId: true } })
   ]);
   const assigned = new Set([
-    ...[...guardias, ...concesiones, ...marcas].map(s => s.driverId),
+    ...[...guardias, ...concesiones.flatMap(c => [c, ...(c.extraUnits ?? [])]), ...marcas].map(s => s.driverId),
     ...airport.map((block) => block.vehicle?.driverId),
     ...special.map((assignment) => assignment.driverId),
     ...schedules.flatMap((schedule) => [schedule.driverId, ...schedule.extraUnits.map((unit) => unit.driverId)])

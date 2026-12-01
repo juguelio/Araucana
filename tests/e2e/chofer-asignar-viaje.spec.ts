@@ -105,13 +105,17 @@ test("agrupa los viajes pendientes por rubro y asigna sólo el viaje elegido con
   await expect(schedule).toHaveCount(1);
   await expect(schedule).toContainText("08:00");
   await schedule.click();
-  await modal.getByLabel("Nave para el viaje").selectOption(vehicleId);
+  await modal.getByRole("radio", { name: /Nave de prueba/ }).check();
   await modal.getByRole("button", { name: "Asignar viaje", exact: true }).click();
   await expect(page.getByText("Viaje asignado al chofer con la nave elegida.")).toBeVisible();
   expect(await db.schedule.findUnique({ where: { id: scheduleId }, select: { vehicleId: true, driverId: true } })).toEqual({ driverId, vehicleId });
   expect(await db.schoolRun.findUnique({ where: { id: runId }, select: { driverId: true, vehicleId: true } })).toEqual({ driverId: null, vehicleId: null });
   await expect(trigger).toHaveCount(0);
   await expect(hoja).toBeVisible();
+  await page.getByRole("button", { name: /Sumar otra nave/ }).click();
+  await modal.getByText("Sumar otra nave", { exact: true }).click();
+  await expect(modal.getByRole("searchbox", { name: /^Nave para/ }).last()).toBeVisible();
+  await modal.getByRole("button", { name: "Cerrar" }).click();
   await expect(hoja).toHaveAttribute("href", `/admin/choferes/${driverId}/ordenes?fecha=${day}`);
   await fila.getByRole("link", { name: driverName, exact: true }).click();
   await expect(page.getByRole("link", { name: "Editar chofer" })).toHaveAttribute("href", `/admin/choferes/${driverId}`);
@@ -123,7 +127,7 @@ test("agrupa los viajes pendientes por rubro y asigna sólo el viaje elegido con
   await expect(rubro("Servicio público")).toHaveCount(0);
   await rubro("Aeropuerto").click();
   await lista("Aeropuerto").getByRole("button", { name: /AR721/ }).click();
-  await modal.getByLabel("Nave para el viaje").selectOption(vehicleId);
+  await modal.getByRole("radio", { name: /Nave de prueba/ }).check();
   await modal.getByRole("button", { name: "Asignar viaje", exact: true }).click();
   await expect(modal).toBeHidden();
   expect(await db.airportVehicleAssignment.findFirst({ where: { flightId }, select: { driverId: true, vehicleId: true } })).toEqual({ driverId, vehicleId });
@@ -132,7 +136,7 @@ test("agrupa los viajes pendientes por rubro y asigna sólo el viaje elegido con
   await asignarEnFicha.click();
   await modal.getByLabel("Filtrar por día").fill(nextDay);
   await modal.getByRole("button", { name: /Traslado de personal/ }).click();
-  await modal.getByLabel("Nave para el viaje").selectOption(vehicleId);
+  await modal.getByRole("radio", { name: /Nave de prueba/ }).check();
   await modal.getByRole("button", { name: "Asignar viaje", exact: true }).click();
   await expect(page).toHaveURL(new RegExp("dia=" + nextDay));
   await expect(modal).toBeHidden();

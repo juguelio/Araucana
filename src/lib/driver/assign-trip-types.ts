@@ -8,6 +8,7 @@ export type PendingTrip = {
   day: string;
   kind: TripKind;
   id: string;
+  flightId?: string;
   title: string;
   detail: string;
   /** Hora o inicio del turno para ordenar los recorridos del día. */

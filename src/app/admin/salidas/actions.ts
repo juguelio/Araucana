@@ -1,5 +1,7 @@
 "use server";
 
+import { createScheduleCrew } from "@/lib/booking/create-schedule-crew";
+import { readCrew } from "@/lib/fleet/crew-input";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
@@ -135,10 +137,11 @@ async function saveAudited(
   data: Parameters<typeof savePublicSchedule>[1],
   confirmation: string,
   id?: string,
-  statusOnly = false
+  statusOnly = false, preserveVehicle = false
 ) {
   return prisma.$transaction(async (tx) => {
     const before = id ? await tx.schedule.findUnique({ where: { id } }) : null;
+    if (preserveVehicle && before) data = { ...data, vehicleId: before.vehicleId };
     const problem = id && !statusOnly ? await primaryVehicleProblem(tx, id, data.vehicleId) : null;
     if (problem) throw new FormValidationError(problem, { vehicleId: problem });
     const result = await savePublicSchedule(tx, data, actor.id, confirmation, id, statusOnly);
@@ -150,7 +153,15 @@ async function saveAudited(
 }
 
 async function saveSchedule(data: Awaited<ReturnType<typeof scheduleData>>["data"], form: FormData, actor: AuditActor & { id: string }, id?: string) {
-  const result = await saveAudited(actor, id ? "Salida editada." : "Salida creada.", data, value(form, "confirmation"), id);
+  const input = readCrew(form);
+  if (input?.error) return errorState(input.error);
+  if (!id && input?.crew) {
+    const result = await createScheduleCrew(actor, data, input.crew, value(form, "confirmation"));
+    if (result.error) return errorState(result.error);
+    if (result.conflicts) return { ...errorState("Revisá los cruces de las asignaciones."), ...result };
+    return null;
+  }
+  const result = await saveAudited(actor, id ? "Salida editada." : "Salida creada.", data, value(form, "confirmation"), id, false, form.has("keepCrew"));
   if (result.conflicts) return { ...errorState("La nave ya está tomada en ese horario."), ...result };
   return null;
 }

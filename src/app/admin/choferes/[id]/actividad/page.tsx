@@ -12,7 +12,7 @@ import {
 import { listDriverActivity } from "@/lib/driver/activity-repository";
 import { localDateKey } from "@/lib/operations/day-board";
 import { dateOnly } from "@/lib/special-trips/data";
-import { AsignarViaje } from "../../asignar-viaje";
+import { AsignarViaje, FlotaDelViajeAsignado } from "../../asignar-viaje";
 import "../../choferes.css";
 import "./driver-activity.css";
 
@@ -67,6 +67,7 @@ export default async function DriverActivityPage({ params, searchParams }: {
         <Link className="button" href={`${driverHref}/ordenes?fecha=${dia}`} prefetch={false}>Ver hoja del chofer</Link>
       </div>}
     >
+      {actorIsAdmin && <FlotaDelViajeAsignado query={query} day={dia} />}
       <p className="inline-actions">
         <span>{driver.email}</span>
         <span className={`status-pill ${driver.isActive ? "active" : "inactive"}`}>{driver.isActive ? "Activo" : "Inactivo"}</span>

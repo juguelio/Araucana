@@ -19,7 +19,7 @@ export async function cargarViajesPendientes(day: string) {
     })
   ]);
   const naves = flota.map((v) => ({
-    id: v.id, titulo: tituloDeNave(v),
+    ...v, seats: v._count.seats, titulo: tituloDeNave(v),
     detalle: [v.licensePlate, v._count.seats ? `${v._count.seats} butacas` : null].filter(Boolean).join(" · ")
   })).sort((a, b) => a.titulo.localeCompare(b.titulo, "es", { numeric: true }));
   return { viajes, naves };

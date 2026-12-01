@@ -98,5 +98,3 @@
 .rt-departures .rt-empty { padding: 12px 0; }
 .rt-fleet summary { cursor: pointer; font-weight: 700; }
 .rt-fleet[open] > summary { margin-bottom: 12px; }
-.rt-assignment-hours { display: flex; flex-wrap: wrap; gap: 12px; }
-.rt-assignment-hours label { display: grid; gap: 4px; }

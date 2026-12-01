@@ -45,7 +45,7 @@ export async function listDriverActivity(driverId: string): Promise<DriverActivi
         trip: { select: { id: true, client: true, destinationSearch: true, status: true } }
       }
     }),
-    prisma.schoolRun.findMany({ where: { driverId }, select: { id: true, serviceDate: true, shift: true, routeName: true, vehicle } })
+    prisma.schoolRun.findMany({ where: { OR: [{ driverId }, { extraUnits: { some: { driverId } } }] }, select: { id: true, serviceDate: true, shift: true, routeName: true, vehicle, extraUnits: { where: { driverId }, select: { vehicle } } } })
   ]);
 
   const routes: DriverActivity[] = schedules.flatMap((schedule) => {
@@ -127,7 +127,7 @@ export async function listDriverActivity(driverId: string): Promise<DriverActivi
     return {
       id: `concesion-${run.id}`, area: "CONCESION", date,
       startsAt: shift.minutos === null ? null : new Date(`${date}T${shift.clave}:00-03:00`), endsAt: null,
-      title: `${run.routeName} · ${shift.etiqueta}`, vehicle: run.vehicle?.name ?? "Sin nave",
+      title: `${run.routeName} · ${shift.etiqueta}`, vehicle: (run.extraUnits?.[0]?.vehicle ?? run.vehicle)?.name ?? "Sin nave",
       links: [{ href: `/admin/escolares/${run.id}`, label: "Ver recorrido" }]
     };
   });
