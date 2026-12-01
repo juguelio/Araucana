@@ -34,10 +34,23 @@ const references: MapReference[] = [
   ["Santiago de Chile", [-33.45, -70.67], ["Santiago, Chile"]],
 ];
 
-const byName = new Map<string, MapPlace>();
+type LocatedPlace = MapPlace & { coords: Coordinates };
+const byName = new Map<string, LocatedPlace>();
 for (const [name, coords, aliases = []] of references) {
   const place = { key: normalizePlaceText(name), name, coords };
   for (const label of [name, ...aliases]) byName.set(normalizePlaceText(label), place);
+}
+
+export function suggestRouteMapPlaces(query: string): LocatedPlace[] {
+  const term = normalizePlaceText(query);
+  if (term.length < 3) return [];
+  const matches = new Set<LocatedPlace>();
+  const exact = byName.get(term);
+  if (exact) matches.add(exact);
+  for (const [label, place] of byName) {
+    if (label.startsWith(term) || label.includes(` ${term}`)) matches.add(place);
+  }
+  return [...matches];
 }
 
 export function resolveMapPlace(name: string, coords?: Coordinates | null): MapPlace | null {

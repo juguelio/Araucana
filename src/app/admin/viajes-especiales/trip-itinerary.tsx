@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { AirportDraggableMap } from "@/components/airport-draggable-map";
 import { resolveMapPlace } from "@/lib/operations/route-map-places";
 import { emptyLeg, MAX_TRIP_POINTS, pointsForLeg, timezones, type Leg, type TripCoordinates, type TripPoint } from "@/lib/special-trips/data";
+import { TripPlaceInput } from "./trip-place-input";
 import styles from "./trip-form.module.css";
 
 type Props = {
@@ -101,19 +102,15 @@ export function TripItinerary({ legs, setLegs, serviceDate, endDate, setServiceD
       onClick={() => setTarget(item)}>{point ? "Editar ubicación" : "Ubicar en el mapa"}</button>;
   }
 
-  function place(label: string, index: number, field: "origin" | "destination", placeholder?: string) {
+  function place(label: string, index: number, field: "origin" | "destination", primary = false) {
     const pin = field === "origin" ? "originPoint" : "destinationPoint";
-    const input = <input maxLength={500} value={legs[index][field]} placeholder={placeholder}
-      onChange={(event) => changeLeg(index, { [field]: event.target.value, [pin]: null })} />;
     const endpoint = field === "origin" ? "origen" : "destino";
-    const button = pointButton({ field, leg: index, label: placeholder ? endpoint : `${endpoint} del recorrido ${index + 1}` }, legs[index][pin]);
-    if (!placeholder) return <div className={styles.placeControl}><label>{label}{input}</label>{button}</div>;
-    return <div className="trip-search-field"><label className={styles.placeControl}>
-      <span className="trip-search-label">{label}</span>
-      <span className="trip-search-chip">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>
-        {input}
-      </span></label>{button}</div>;
+    return <div data-trip-place-control className={primary ? "trip-search-field" : styles.placeControl}>
+      <TripPlaceInput label={label} value={legs[index][field]} hasPoint={Boolean(legs[index][pin])}
+        placeholder={primary ? "Buscá ciudad, dirección o lugar" : undefined}
+        onChange={(name, point) => changeLeg(index, { [field]: name, [pin]: point })} />
+      {pointButton({ field, leg: index, label: primary ? endpoint : `${endpoint} del recorrido ${index + 1}` }, legs[index][pin])}
+    </div>;
   }
 
   const targetLeg = target && legs[target.leg];
@@ -136,8 +133,8 @@ export function TripItinerary({ legs, setLegs, serviceDate, endDate, setServiceD
   return (
     <section className={styles.itinerary} aria-label="Fechas e itinerario">
       <div className={`trip-search-bar ${styles.itineraryBar}`}>
-        {place("Desde", 0, "origin", "Ingresá el origen")}
-        {place("Hacia", legs.length - 1, "destination", "Ingresá el destino final")}
+        {place("Desde", 0, "origin", true)}
+        {place("Hacia", legs.length - 1, "destination", true)}
         <label className="trip-search-field">
           <span className="trip-search-label">Fecha de inicio</span>
           <input name="serviceDate" type="date" required value={serviceDate} onChange={(event) => setServiceDate(event.target.value)} />
@@ -174,8 +171,9 @@ export function TripItinerary({ legs, setLegs, serviceDate, endDate, setServiceD
             {points.map((point, index) => {
               const change = (patch: Partial<TripPoint>) => savePoints(points.map((item, i) => i === index ? { ...item, ...patch } : item));
               return <div className={`admin-form-grid ${styles.pointRow}`} key={index} role="group" aria-label={`Punto ${index + 1}`}>
-                <div className={styles.placeControl}><label>Lugar<input maxLength={500} required value={point.name}
-                  onChange={(event) => change({ name: event.target.value, point: null })} /></label>
+                <div data-trip-place-control className={styles.placeControl}>
+                  <TripPlaceInput label="Lugar" required value={point.name} hasPoint={Boolean(point.point)}
+                    onChange={(name, location) => change({ name, point: location })} />
                   {pointButton({ leg: legIndex, field: "stop", index, label: `parada ${index + 1} del recorrido ${legIndex + 1}` }, point.point)}
                 </div>
                 <label>Fecha (opcional)<input type="date" value={point.date} onChange={(event) => change({ date: event.target.value })} /></label>

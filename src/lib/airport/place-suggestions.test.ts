@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { resetStreetPointCache, streetNameMatches, suggestProviderAirportPlaces as suggestAirportPlaces } from "./place-suggestions";
+import { resetStreetPointCache, streetNameMatches, suggestAirportPlaces as suggestionsWithCatalogue, suggestProviderAirportPlaces as suggestAirportPlaces } from "./place-suggestions";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -8,6 +8,55 @@ afterEach(() => {
 
 beforeEach(() => {
   resetStreetPointCache();
+});
+
+it.each(["Paris", "本町, 東京", "Av. Colón 1234, Santiago", "Alameda y Santa Rosa, Chile"])("busca mundialmente el texto literal «%s» sin consultar el aeropuerto", async (query) => {
+  vi.stubEnv("AIRPORT_GEOCODER_URL", "https://us1.locationiq.com/v1/search");
+  vi.stubEnv("AIRPORT_GEOCODER_KEY", "test-key");
+  const fetchProvider = vi.fn().mockResolvedValue(Response.json([
+    { display_name: "Place de Paris, Luxembourg", lat: "49.60", lon: "6.13" },
+    { display_name: "Calle París, San Martín de los Andes", lat: "-40.15", lon: "-71.35" }
+  ]));
+  vi.stubGlobal("fetch", fetchProvider);
+  const result = await suggestionsWithCatalogue(query, new AbortController().signal, "worldwide");
+  expect(result.map(p => p.label)).toEqual(["Place de Paris, Luxembourg", "Calle París, San Martín de los Andes"]);
+  expect(result[0].point).toEqual([49.60, 6.13]);
+  expect(fetchProvider).toHaveBeenCalledOnce();
+  const url = fetchProvider.mock.calls[0][0] as URL;
+  expect(url.hostname).toBe("api.locationiq.com");
+  expect(url.searchParams.get("q")).toBe(query);
+  expect([...url.searchParams.keys()].sort()).toEqual(["accept-language", "key", "limit", "q"]);
+});
+
+it("sin clave de LocationIQ usa Photon, sin geo preferida y con país para distinguir homónimos", async () => {
+  vi.stubEnv("AIRPORT_GEOCODER_URL", "");
+  vi.stubEnv("AIRPORT_GEOCODER_KEY", "");
+  vi.stubEnv("AIRPORT_PHOTON_URL", "https://photon.test/api/?bbox=1,2,3,4&lat=-40&lon=-71&countrycode=AR");
+  const fetchProvider = vi.fn().mockResolvedValue(Response.json({ features: [
+    { geometry: { type: "Point", coordinates: [-70.67, -33.45] }, properties: { name: "Santiago", city: "Santiago", state: "Región Metropolitana", country: "Chile", type: "city" } },
+    { geometry: { type: "Point", coordinates: [-8.54, 42.88] }, properties: { name: "Santiago de Compostela", country: "España", type: "city" } },
+    { geometry: { type: "Point", coordinates: [-70.61, -33.47] }, properties: { name: "Provincia de Santiago", country: "Chile", type: "county" } }
+  ] }));
+  vi.stubGlobal("fetch", fetchProvider);
+  const matches = await suggestionsWithCatalogue("Santiago", new AbortController().signal, "worldwide");
+  expect(matches).toMatchObject([
+    { label: "Santiago, Región Metropolitana, Chile", point: [-33.45, -70.67], source: "photon" },
+    { label: "Santiago de Compostela, España", point: [42.88, -8.54], source: "photon" },
+    { label: "Provincia de Santiago, Chile", point: [-33.47, -70.61], precision: "interpolated", approximate: true }
+  ]);
+  expect([...(fetchProvider.mock.calls[0][0] as URL).searchParams.keys()].sort()).toEqual(["limit", "q"]);
+});
+
+it("consulta el Photon configurado ante un fallo comercial y respeta la respuesta vacía", async () => {
+  vi.stubEnv("AIRPORT_GEOCODER_URL", "https://api.locationiq.com/v1/search");
+  vi.stubEnv("AIRPORT_GEOCODER_KEY", "test-key");
+  vi.stubEnv("AIRPORT_PHOTON_URL", "https://photon.test/api/");
+  const fetchProvider = vi.fn().mockResolvedValueOnce(new Response(null, { status: 429 }))
+    .mockResolvedValueOnce(Response.json({ features: [] }));
+  vi.stubGlobal("fetch", fetchProvider);
+  // El padrón del aeropuerto sí conoce a Patagonia Plaza. No aporta una coincidencia a este modo.
+  await expect(suggestionsWithCatalogue("Patagonia Plaza", new AbortController().signal, "worldwide")).resolves.toEqual([]);
+  expect(fetchProvider.mock.calls.map(([url]) => url.hostname)).toEqual(["api.locationiq.com", "photon.test"]);
 });
 
 it("devuelve las esquinas de GeoRef en la misma lista de sugerencias", async () => {

@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent } from "react";
 import { municipalLodgingsSource, suggestMunicipalLodgings } from "@/lib/airport/lodging-catalogue";
 import type { AirportPlaceSuggestion } from "@/lib/airport/place-suggestions";
+import { fetchPlaceSuggestions } from "@/lib/airport/client-place-suggestions";
 import { privatePassengerCount, type PrivateStop } from "@/lib/airport/private-transfer";
 import { initialAirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
 import { searchGoogleAirportPlaces, type GoogleSuggestion } from "@/lib/airport/google-place-search";
@@ -49,12 +50,7 @@ function StopPlaceInput({ label, value, point, disabled, mapOpen, showMap, onCha
         if (google) remote = await searchGoogleAirportPlaces(term, token, signal, "private").catch(() => []);
         if (signal.aborted) return;
         if (!remote.length) {
-          const response = await fetch("/api/v1/airport/address", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ kind: "suggestions", address: term, scope: "private" }), signal
-          });
-          if (!response.ok) return;
-          remote = (await response.json()).matches;
+          remote = await fetchPlaceSuggestions(term, "private", signal);
         }
         if (!signal.aborted) {
           setMatches([...new Map([...local, ...remote].map(place => [place.label, place])).values()].slice(0, 10));

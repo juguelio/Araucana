@@ -31,8 +31,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ match: await resolveStreetAddress(parsed.data, number, request.signal) }, { headers: noStore });
     }
     if (body?.kind === "suggestions") {
-      const scope = body.scope === "private" ? "private" : "shared";
-      if (scope === "private") await requireReservationsUser(request);
+      const scope = body.scope === "private" || body.scope === "worldwide" ? body.scope : "shared";
+      if (scope !== "shared") await requireReservationsUser(request);
       const matches = await suggestAirportPlaces(parsed.data, request.signal, scope);
       return NextResponse.json({ matches }, { headers: noStore });
     }

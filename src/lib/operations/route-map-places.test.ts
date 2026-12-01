@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { mapPinKey, movementPath, resolveMapPlace, routeProgress } from "./route-map-places";
+import { mapPinKey, movementPath, resolveMapPlace, routeProgress, suggestRouteMapPlaces } from "./route-map-places";
 
 describe("lugares del mapa de recorridos", () => {
+  it("sugiere la ciudad y el aeropuerto como lugares distintos al escribir Neuquén o NQN", () => {
+    const places = ["Neuquén", "Aeropuerto de Neuquén"].map(name => resolveMapPlace(name));
+    for (const term of ["neuqu", "Neuquén", "NQN"]) expect(suggestRouteMapPlaces(term)).toEqual(places);
+    expect(suggestRouteMapPlaces("Neuquén 123, Mendoza")).toEqual([]);
+    expect(suggestRouteMapPlaces("")).toEqual([]);
+  });
+
   it("reúne los alias de una misma ciudad y distingue los destinos terrestres del aeropuerto", () => {
     expect(resolveMapPlace("  nqn  ")).toEqual(resolveMapPlace("Neuquén"));
     expect(resolveMapPlace("S. M. Andes")).toEqual(resolveMapPlace("SAN MARTIN DE LOS ANDES"));

@@ -10,6 +10,7 @@ const token = randomUUID();
 const email = `mapa-${token}@example.com`;
 const password = `Prueba-${token}`;
 const clientWithPin = `Grupo con destino marcado ${token}`;
+const clientWithSuggestions = `Grupo con sugerencias mundiales ${token}`;
 const local = (at: string) => new Date(`${at}:00-03:00`);
 let vehicleId: string;
 let routeId: string;
@@ -44,7 +45,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (routeId) await db.travelRoute.delete({ where: { id: routeId } });
-  await db.specialTrip.deleteMany({ where: { OR: [{ id: { in: [tripId, opportunityId].filter(Boolean) } }, { client: clientWithPin }] } });
+  await db.specialTrip.deleteMany({ where: { OR: [{ id: { in: [tripId, opportunityId].filter(Boolean) } }, { client: { in: [clientWithPin, clientWithSuggestions] } }] } });
   if (vehicleId) await db.vehicle.delete({ where: { id: vehicleId } });
   await db.user.deleteMany({ where: { email } });
   await db.$disconnect();
@@ -126,7 +127,7 @@ test("un destino marcado en un especial se proyecta al llegar y pierde el pin al
 
   await page.goto(`/admin/viajes-especiales/nuevo?fecha=${day}`);
   await page.getByLabel(/Cliente o grupo/).fill(clientWithPin);
-  await page.getByPlaceholder("Ingresá el origen").fill(origin);
+  await page.getByRole("combobox", { name: "Desde", exact: true }).fill(origin);
   await page.getByRole("button", { name: "Ubicar el origen en el mapa", exact: true }).click();
   const originPicker = page.getByRole("dialog", { name: "Ubicación del origen" });
   await expect(originPicker.getByText("Tocá el mapa para marcar el punto exacto.")).toBeVisible();
@@ -139,7 +140,7 @@ test("un destino marcado en un especial se proyecta al llegar y pierde el pin al
   ];
   await originPicker.getByRole("button", { name: "Confirmar ubicación" }).click();
   await expect(originPicker).not.toBeVisible();
-  await page.getByPlaceholder("Ingresá el destino final").fill(destination);
+  await page.getByRole("combobox", { name: "Hacia", exact: true }).fill(destination);
   await page.getByRole("button", { name: "Ubicar el destino en el mapa", exact: true }).click();
   const picker = page.getByRole("dialog", { name: "Ubicación del destino" });
   await picker.getByText("Ingresar coordenadas", { exact: true }).click();
@@ -165,7 +166,7 @@ test("un destino marcado en un especial se proyecta al llegar y pierde el pin al
   await page.getByRole("link", { name: "Editar viaje", exact: true }).click();
   await expect(page.getByRole("button", { name: "Editar ubicación del origen", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Editar ubicación del destino", exact: true })).toBeVisible();
-  await page.getByPlaceholder("Ingresá el destino final").fill(renamed);
+  await page.getByRole("combobox", { name: "Hacia", exact: true }).fill(renamed);
   await expect(page.getByRole("button", { name: "Ubicar el destino en el mapa", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Guardar viaje", exact: true }).click();
   await expect(page.getByRole("link", { name: "Editar viaje", exact: true })).toBeVisible();
@@ -181,4 +182,81 @@ test("un destino marcado en un especial se proyecta al llegar y pierde el pin al
   await expect(incomplete).toContainText("Ubicación por completar");
   await expect(pin).toHaveCount(0);
   await expect(page.getByRole("button", { name: `${renamed} · Llegada sin nave asignada`, exact: true })).toHaveCount(0);
+});
+
+test("Secretaría elige sugerencias internacionales en Desde y Hacia y conserva los puntos en el mapa", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const day = "2032-11-11";
+  const mapUrl = `/admin/salidas-del-dia?date=${day}&vista=mapa&hora=16:00`;
+  const origin = { label: "Berlin Hauptbahnhof, Berlín, Alemania", point: [52.52508, 13.36940] };
+  const destination = { label: "Praha hlavní nádraží, Praga, Chequia", point: [50.08303, 14.43530] };
+  const renamed = "Punto de partida a confirmar";
+  const alternate = { label: "Praha Florenc, Praga, Chequia", point: [50.08936, 14.43908] };
+  const matchesByQuery = new Map([["Berl", [origin]], ["Prag", [alternate, destination]]]);
+
+  await page.route("**/api/v1/airport/address", async (route) => {
+    const request = route.request();
+    if (request.method() !== "POST") return route.fallback();
+    const body = request.postDataJSON();
+    if (body.kind !== "suggestions") return route.fallback();
+    const places = body.scope === "worldwide" ? matchesByQuery.get(body.address) ?? [] : [];
+    const matches = places.map((place) => ({ ...place, source: "photon", precision: "exact", approximate: false }));
+    await route.fulfill({ json: { matches } });
+  });
+  expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
+  await page.goto(`/admin/viajes-especiales/nuevo?fecha=${day}`);
+  await page.getByLabel(/Cliente o grupo/).fill(clientWithSuggestions);
+
+  const fromField = page.getByRole("combobox", { name: "Desde", exact: true });
+  const toField = page.getByRole("combobox", { name: "Hacia", exact: true });
+  const suggestions = page.getByRole("listbox", { name: "Sugerencias de lugares" });
+  await fromField.fill("Berl");
+  await expect(suggestions.getByRole("option", { name: origin.label, exact: true })).toBeVisible();
+  await fromField.press("ArrowDown");
+  await fromField.press("Enter");
+  await expect(fromField).toHaveValue(origin.label);
+  await toField.evaluate((field) => field.scrollIntoView({ block: "center" }));
+  await toField.fill("Prag");
+  const lastOption = suggestions.getByRole("option", { name: destination.label, exact: true });
+  await expect(suggestions.getByRole("option")).toHaveCount(2);
+  await expect(lastOption).toBeInViewport({ ratio: 0.95 });
+  await lastOption.click();
+  await expect(toField).toHaveValue(destination.label);
+
+  await page.getByText("Recorridos, horarios y otras opciones", { exact: true }).click();
+  await page.getByLabel("Salida", { exact: true }).fill(`${day}T09:00`);
+  await page.getByLabel("Llegada", { exact: true }).fill(`${day}T15:00`);
+  await page.getByRole("button", { name: "Guardar viaje", exact: true }).click();
+  const editTrip = page.getByRole("link", { name: "Editar viaje", exact: true });
+  await expect(editTrip).toBeVisible();
+  const trip = await db.specialTrip.findFirstOrThrow({ where: { client: clientWithSuggestions }, select: { id: true, legs: true } });
+  expect(trip.legs).toMatchObject([{
+    origin: origin.label, originPoint: origin.point, destination: destination.label, destinationPoint: destination.point
+  }]);
+
+  await page.goto(mapUrl);
+  const originPin = page.getByRole("button", { name: origin.label, exact: true });
+  const destinationPin = page.getByRole("button", { name: `${destination.label} · Llegada sin nave asignada`, exact: true });
+  await expect(originPin).toBeVisible();
+  await expect(destinationPin).toBeVisible();
+  const panel = page.getByRole("complementary", { name: "Detalle de la flota" });
+  await panel.getByLabel("Localidad", { exact: true }).selectOption({ label: destination.label });
+  await panel.getByRole("link", { name: clientWithSuggestions, exact: true }).click();
+  await editTrip.click();
+  await expect(fromField).toHaveValue(origin.label);
+  await expect(toField).toHaveValue(destination.label);
+  await fromField.fill(renamed);
+  await expect(page.getByRole("button", { name: "Ubicar el origen en el mapa", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Editar ubicación del destino", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Guardar viaje", exact: true }).click();
+  await expect(editTrip).toBeVisible();
+  const updated = await db.specialTrip.findUniqueOrThrow({ where: { id: trip.id }, select: { legs: true } });
+  expect(updated.legs).toMatchObject([{
+    origin: renamed, originPoint: null, destination: destination.label, destinationPoint: destination.point
+  }]);
+
+  await page.goto(mapUrl);
+  await expect(destinationPin).toBeVisible();
+  await expect(originPin).toHaveCount(0);
+  await expect(page.getByRole("button", { name: renamed, exact: true })).toHaveCount(0);
 });
