@@ -143,7 +143,8 @@ describe("pestañas y búsqueda del tablero", () => {
     expect(entraEnPestana("inactivas", { isActive: true, publicTransport: true }, disponible, null, 15)).toBe(true);
     expect(entraEnPestana("activas", { isActive: true, publicTransport: true }, disponible, { etiqueta: "x", tono: "atencion" })).toBe(false);
     expect(entraEnPestana("activas", { isActive: true, publicTransport: true }, enTaller, null)).toBe(false);
-    expect(entraEnPestana("activas", { isActive: true, publicTransport: false }, disponible, null)).toBe(false);
+    expect(entraEnPestana("activas", { isActive: true, publicTransport: false }, disponible, null)).toBe(true);
+    expect(entraEnPestana("activas", { isActive: true, publicTransport: false }, disponible, null, 15)).toBe(false);
     expect(entraEnPestana("alertas", { isActive: true }, disponible, null)).toBe(false);
     expect(entraEnPestana("alertas", { isActive: true }, disponible, { etiqueta: "x", tono: "atencion" })).toBe(true);
     expect(entraEnPestana("alertas", { isActive: true }, disponible, { etiqueta: "Sin fechas de papeles", tono: "normal" })).toBe(false);
@@ -153,8 +154,8 @@ describe("pestañas y búsqueda del tablero", () => {
     expect(entraEnPestana("recorrido", { isActive: true }, disponible, null)).toBe(false);
     expect(entraEnPestana("publico", { isActive: true, publicTransport: true }, disponible, null)).toBe(true);
     expect(entraEnPestana("inactivas", { isActive: false }, disponible, null)).toBe(true);
-    expect(entraEnPestana("inactivas", { isActive: true }, estadoDeNave({ ...sprinter, kind: "UTILITARIO" }), null)).toBe(true);
-    expect(entraEnPestana("inactivas", { isActive: true, publicTransport: false }, disponible, null)).toBe(true);
+    expect(entraEnPestana("inactivas", { isActive: true }, estadoDeNave({ ...sprinter, kind: "UTILITARIO" }), null)).toBe(false);
+    expect(entraEnPestana("inactivas", { isActive: true, publicTransport: false }, disponible, null)).toBe(false);
     expect(entraEnPestana("activas", { isActive: false }, disponible, null)).toBe(false);
   });
 

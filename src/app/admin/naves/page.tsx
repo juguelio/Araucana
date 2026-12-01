@@ -5,6 +5,10 @@ import { MenuFila } from "@/components/admin-list/menu-fila";
 import { Paginador } from "@/components/admin-list/paginador";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
+import { isDateKey, localDateKey, shiftDateKey } from "@/lib/operations/day-board";
+import { cargarMapaDeRecorridos } from "@/lib/operations/route-map-repository";
+import { cargarOcupacionDelDia } from "@/lib/fleet/cargar-ocupacion";
+import { MapDepartures, type CrewOptions } from "../salidas-del-dia/map-departures";
 import { complianceLabel, formatoFecha } from "@/lib/vehicles/compliance";
 import { leerOrdenDelListado, ordenarNaves, paginarNaves } from "@/lib/vehicles/fleet-table";
 import { cadenciaTecnica, edadDeNave, filtrarNaves, leerFiltroFlota, papelesDeNave } from "@/lib/vehicles/fleet-board";
@@ -17,14 +21,15 @@ import {
   leerPestanaDeFlota,
   type PestanaDeFlota
 } from "@/lib/vehicles/estado-en-flota";
-import type { Recorrido } from "@/lib/vehicles/ficha";
+import { AREA_LABEL, type Recorrido } from "@/lib/vehicles/ficha";
 import { proximoYHoy, type ServicioDeNave } from "@/lib/vehicles/servicio-en-curso";
 import { enlaceAlMapa } from "@/lib/vehicles/enlace-mapa";
 import { cargarSenalesDeChoferes, cargarServiciosDeLaFlota, type SenalDelChofer } from "./servicios-de-la-flota";
+import "../salidas-del-dia/route-map-view.css";
 import "./naves.css";
 
 type AdminVehiclesPageProps = {
-  searchParams?: Promise<{ notice?: string; q?: string; vista?: string; tipo?: string; papel?: string; edad?: string; uso?: string; orden?: string; dir?: string; page?: string; porPagina?: string }>;
+  searchParams?: Promise<{ notice?: string; ok?: string; q?: string; vista?: string; tipo?: string; papel?: string; edad?: string; uso?: string; orden?: string; dir?: string; page?: string; porPagina?: string; fecha?: string }>;
 };
 
 const PESTANAS: Array<{ id: PestanaDeFlota; etiqueta: string }> = [
@@ -37,12 +42,12 @@ const PESTANAS: Array<{ id: PestanaDeFlota; etiqueta: string }> = [
 
 const AYUDA: Record<PestanaDeFlota, string> = {
   todas: "Todas las unidades cargadas. Las pestañas son filtros que se superponen: una unidad puede estar en la calle y además tener una alerta.",
-  activas: "Pueden salir hoy: habilitadas, fuera de taller y sin alertas pendientes. Si tienen un aviso, están en Con alertas.",
+  activas: "Pueden salir hoy: activas, fuera de taller y sin alertas pendientes. Incluye las que sólo hacen traslados privados; el transporte público se ve en la columna de la unidad.",
   recorrido: "Trabajando o con señal del chofer en la calle.",
   alertas: "Papeles vencidos o por vencer, daños o capacidad sin cargar. Hay algo para resolver.",
   taller: "Daño grave o reparación en curso.",
   publico: "Unidades habilitadas para transporte público de pasajeros.",
-  inactivas: "Fuera de la flota, de uso interno o con 15 años o más: no transportan pasajeros."
+  inactivas: "Fuera de la flota o con 15 años o más: no transportan pasajeros. Una unidad activa sin transporte público no es una inactiva."
 };
 
 function lugarCorto(lugar: string) {
@@ -94,8 +99,12 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
   const filtro = leerFiltroFlota({ tipo: params?.tipo, papel: params?.papel, edad: params?.edad, uso: params?.uso });
   const orden = leerOrdenDelListado({ orden: params?.orden, dir: params?.dir, page: params?.page });
   const porPagina = params?.porPagina === "todas" ? 0 : params?.porPagina === "24" ? 24 : 12;
+  const hoyDia = localDateKey(ahora);
+  const fechaAsignar = params?.fecha && isDateKey(params.fecha) ? params.fecha : hoyDia;
+  const primerDiaAsignar = shiftDateKey(fechaAsignar, -3);
+  const ultimoDiaAsignar = shiftDateKey(fechaAsignar, 3);
 
-  const [flota, danios, servicios, senales] = await Promise.all([
+  const [flota, danios, servicios, senales, mapa, ocupaciones, choferes] = await Promise.all([
     prisma.vehicle.findMany({
       include: {
         _count: { select: { seats: true } },
@@ -105,10 +114,26 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
     }),
     prisma.vehicleDamage.findMany({ where: { status: { not: "REPARADO" } }, select: { vehicleId: true, status: true, severity: true } }),
     cargarServiciosDeLaFlota(ahora),
-    cargarSenalesDeChoferes(ahora)
+    cargarSenalesDeChoferes(ahora),
+    cargarMapaDeRecorridos(fechaAsignar, true),
+    cargarOcupacionDelDia(primerDiaAsignar, ultimoDiaAsignar),
+    prisma.user.findMany({ where: { isActive: true, role: "DRIVER" }, orderBy: [{ name: "asc" }, { email: "asc" }], select: { id: true, name: true, email: true } })
   ]);
 
-  const hoyDia = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" }).format(ahora);
+  const serviciosSinNave = mapa.movements
+    .filter((movimiento) => movimiento.firstDay === fechaAsignar && !movimiento.assignment?.units.length)
+    .sort((a, b) => (a.start ?? Infinity) - (b.start ?? Infinity) || a.title.localeCompare(b.title, "es"));
+  const crew: CrewOptions = {
+    canEditRoutes: true,
+    occupations: ocupaciones,
+    firstDay: primerDiaAsignar,
+    lastDay: ultimoDiaAsignar,
+    vehicles: flota
+      .filter((vehicle) => vehicle.isActive && vehicle.kind !== "UTILITARIO")
+      .map((vehicle) => ({ id: vehicle.id, name: vehicle.name, internalNumber: vehicle.internalNumber, licensePlate: vehicle.licensePlate, seats: vehicle._count.seats })),
+    drivers: choferes.map((driver) => ({ id: driver.id, label: driver.name || driver.email, email: driver.email }))
+  };
+  const horaAsignar = fechaAsignar === hoyDia ? horaArgentina.format(ahora) : "08:00";
   const ultimaReferenciaKm = new Map<string, Date | null>();
   for (const vehicle of flota) {
     const fechas = [vehicle.odometerReadings[0]?.readAt, vehicle.serviceSheets[0]?.servicedAt].filter(
@@ -226,7 +251,7 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
     <AdminShell
       role={sessionUser.role}
       title="Naves"
-      notice={params?.notice}
+      notice={params?.notice ?? params?.ok}
       action={
         <div className="table-actions">
           <Link className="ghost-button" href="/admin/naves/en-vivo">
@@ -267,6 +292,24 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
           : `${filtradas.length} ${filtradas.length === 1 ? "nave" : "naves"} · ${asientos} asientos`}
         {busqueda ? <> · <Link href="/admin/naves">Ver todas</Link></> : null}
       </p>
+
+      <section id="asignaciones" className="naves-asignaciones" aria-labelledby="naves-asignaciones-titulo">
+        <div className="naves-asignaciones-head">
+          <div>
+            <h2 id="naves-asignaciones-titulo">Asignar nave y chofer</h2>
+            <p className="naves-asignaciones-ayuda">Servicios del día que todavía no tienen nave. Se valida la ocupación de la nave y del chofer al guardar.</p>
+          </div>
+          <form action="/admin/naves" method="get" className="naves-asignaciones-fecha">
+            <label>Día <input type="date" name="fecha" defaultValue={fechaAsignar} /></label>
+            <button className="button" type="submit">Ver servicios</button>
+          </form>
+        </div>
+        {serviciosSinNave.length === 0 ? (
+          <p className="naves-vacio">No hay servicios sin nave para {fechaAsignar}. Cambiá el día o revisá Salidas del día.</p>
+        ) : (
+          <MapDepartures movements={serviciosSinNave} options={crew} hour={horaAsignar} returnTo={`/admin/naves?fecha=${fechaAsignar}&ok=${encodeURIComponent("Asignación guardada.")}`} />
+        )}
+      </section>
 
       <form action="/admin/naves" method="get" className="naves-filtros" aria-label="Filtros de flota">
         {pestana !== "todas" ? <input type="hidden" name="vista" value={pestana} /> : null}
@@ -325,13 +368,10 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
             const papeles = papelesDeNave(vehicle, ahora);
             const noHabilitada =
               !vehicle.isActive ||
-              !vehicle.publicTransport ||
               (edad !== null && edad.anios >= 15);
             const alertaVisible = alertas.principal?.tono === "grave" || alertas.principal?.tono === "atencion";
             const estadoCorto = noHabilitada
-              ? vehicle.isActive && !vehicle.publicTransport && vehicle.kind === "UTILITARIO"
-                ? "Uso interno"
-                : "No habilitada"
+              ? "No habilitada"
               : alertaVisible
                 ? "Con alerta"
                 : etiquetaCortaDeNave(estado);
@@ -363,7 +403,7 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
                       <span>{edad ? `${edad.anios} años${edad.estimada ? " (est.)" : ""}` : "antigüedad sin dato"}</span>
                       {vehicle.asientos > 0 ? <span>{vehicle.asientos} asientos</span> : null}
                       <span className={vehicle.publicTransport ? "naves-fila-tp" : undefined}>
-                        {vehicle.publicTransport ? "Transporte público" : vehicle.kind === "UTILITARIO" ? "Uso interno" : "Sin transporte público"}
+                        {vehicle.publicTransport ? "Transporte público" : vehicle.kind === "UTILITARIO" ? "Uso interno" : "Solo privados"}
                       </span>
                     </span>
                     <Link className="naves-fila-mapa" href={enlaceAlMapa(vehicle.id)} title={`Ver ${nombre} en el mapa`}>
@@ -374,6 +414,7 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
                   <div className="naves-fila-servicio">
                     {enCurso ? (
                       <>
+                        <span className="naves-fila-area">{AREA_LABEL[enCurso.area]}</span>
                         <span className="naves-fila-cuando naves-fila-ahora">{hastaCuando(enCurso)}</span>
                         {enCurso.href ? <Link className="naves-fila-que" href={enCurso.href}>{tituloCorto(enCurso)}</Link> : <span className="naves-fila-que">{tituloCorto(enCurso)}</span>}
                       </>
@@ -384,6 +425,7 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
                       </>
                     ) : proximo && proximoDia ? (
                       <>
+                        <span className="naves-fila-area">{AREA_LABEL[proximo.area]}</span>
                         <span className="naves-fila-cuando">{cuandoSale(proximo, proximoDia, hoyDia)}</span>
                         {proximo.href ? <Link className="naves-fila-que" href={proximo.href}>{tituloCorto(proximo)}</Link> : <span className="naves-fila-que">{tituloCorto(proximo)}</span>}
                       </>
@@ -447,7 +489,7 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
                     <Dato rotulo="Lugares">{vehicle.asientos || "Sin cargar"}</Dato>
                     <Dato rotulo="Titular">{vehicle.owner ?? "Sin dato"}</Dato>
                     <Dato rotulo="Seguro">{vehicle.insurer ?? "Sin dato"}</Dato>
-                    <Dato rotulo="Habilitación">{vehicle.publicTransport ? "Transporte público" : "No habilitada para pasajeros"}</Dato>
+                    <Dato rotulo="Habilitación">{vehicle.publicTransport ? "Transporte público" : vehicle.kind === "UTILITARIO" ? "Uso interno" : "Solo traslados privados"}</Dato>
                     <Dato rotulo="Técnica / RTO">{textoCadencia(cadencia)}</Dato>
                     <Dato rotulo="RTO">{formatoFecha(vehicle.rtoDueAt)} · {complianceLabel(vehicle.rtoDueAt, ahora, 30)}</Dato>
                     <Dato rotulo="Técnica">{formatoFecha(vehicle.technicalInspectionDueAt)} · {complianceLabel(vehicle.technicalInspectionDueAt, ahora, 30)}</Dato>

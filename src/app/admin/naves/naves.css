@@ -113,6 +113,7 @@
 .naves-fila-patente { font-weight: 700; letter-spacing: .05em; font-variant-numeric: tabular-nums; }
 .naves-fila-tp { color: var(--moss, var(--primary)); font-weight: 700; }
 .naves-fila-cuando { color: var(--ink); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.naves-fila-area { color: var(--primary); font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .naves-fila-que { color: var(--ink-muted); font-size: 12px; text-decoration: none; overflow-wrap: anywhere; }
 a.naves-fila-que:hover, a.naves-fila-que:focus-visible { color: var(--primary); text-decoration: underline; }
 .naves-fila-nada { color: var(--ink-muted); font-size: 12px; }
@@ -302,3 +303,19 @@ a.naves-fila-que:hover, a.naves-fila-que:focus-visible { color: var(--primary); 
 /* La paginación de Naves usa el mismo Paginador que el resto del panel. */
 .naves-paginacion .pagination { flex: 1; margin: 0; }
 .naves-ancla { scroll-margin-top: 20px; }
+
+.naves-asignaciones { margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface, #fff); }
+.naves-asignaciones-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 18px; margin-bottom: 10px; }
+.naves-asignaciones h2 { margin: 0; font-size: 18px; }
+.naves-asignaciones-ayuda { margin: 4px 0 0; color: var(--ink-muted); font-size: 12.5px; }
+.naves-asignaciones-fecha { display: flex; align-items: end; gap: 8px; }
+.naves-asignaciones-fecha label { display: grid; gap: 4px; color: var(--ink-muted); font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.naves-asignaciones-fecha input { min-height: 35px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); font: inherit; font-size: 13px; }
+.naves-asignaciones .rt-panel { max-height: 460px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.naves-asignaciones .rt-panel h3 { margin-top: 0; }
+@media (max-width: 760px) {
+  .naves-asignaciones { padding: 12px; }
+  .naves-asignaciones-fecha { width: 100%; }
+  .naves-asignaciones-fecha label { flex: 1; }
+  .naves-asignaciones-fecha input { width: 100%; }
+}

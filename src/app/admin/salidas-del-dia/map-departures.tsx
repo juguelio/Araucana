@@ -7,7 +7,7 @@ export type { CrewOptions } from "@/components/asignar-flota/service-crew-modal"
 
 const clock = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Salta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-export function MapDepartures({ movements, options, hour }: { movements: MapMovement[]; options: CrewOptions; hour: string }) {
+export function MapDepartures({ movements, options, hour, returnTo }: { movements: MapMovement[]; options: CrewOptions; hour: string; returnTo?: string }) {
   return <aside className="rt-panel rt-departures" aria-label="Salidas del día">
     <h3>Salidas del día <span>{movements.length}</span></h3>
     {movements.length === 0 ? <p className="rt-empty">Sin salidas para este día.</p> : <ol className="rt-service-list">
@@ -19,7 +19,7 @@ export function MapDepartures({ movements, options, hour }: { movements: MapMove
           {(m.from || m.to) && m.area !== "RUTA" && <span>{m.from?.name ?? "Origen por precisar"} → {m.to?.name ?? "Destino por precisar"}</span>}
           {assignment?.units.length ? assignment.units.map(unit => <small key={unit.id}>{unit.vehicle.label} · {unit.driver?.label ?? "Sin chofer"}</small>)
             : <small>{m.partiallyAssigned ? "Asignación parcial" : "Sin nave asignada"}</small>}
-          {editable && <ServiceCrewModal movement={m} assignment={assignment} options={options} hour={hour} triggerClassName="text-button" />}
+          {editable && <ServiceCrewModal movement={m} assignment={assignment} options={options} hour={hour} returnTo={returnTo} triggerClassName="text-button" />}
           {m.area === "RUTA" && !options.canEditRoutes && <small>La asignación de rutas la hace un administrador.</small>}
         </li>;
       })}

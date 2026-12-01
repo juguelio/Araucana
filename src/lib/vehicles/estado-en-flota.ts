@@ -153,10 +153,10 @@ export function entraEnPestana(
       return true;
     case "activas":
       // «Activa» para Quique es la que puede salir: no está en la calle, no está en el taller y no
-      // tiene una alerta pendiente. No alcanza con `isActive`.
+      // tiene una alerta pendiente. Incluye las unidades que sólo hacen traslados privados: el tilde
+      // de transporte público es para la venta web, no para la operación de la flota.
       return (
         nave.isActive &&
-        Boolean(nave.publicTransport) &&
         estado.clave !== "uso-interno" &&
         estado.clave !== "danio-grave" &&
         estado.clave !== "en-reparacion" &&
@@ -183,8 +183,9 @@ export function entraEnPestana(
     case "publico":
       return nave.isActive && Boolean(nave.publicTransport);
     case "inactivas":
-      // No habilitadas para pasajeros: dadas de baja, utilitarios y vehículos sin habilitación.
-      return !nave.isActive || estado.clave === "uso-interno" || !nave.publicTransport || (edad !== null && edad >= 15);
+      // Fuera de la flota o con 15 años o más: no transportan pasajeros. «Sin transporte público» no
+      // es una inactiva: una camioneta activa puede hacer aeropuerto y viajes especiales.
+      return !nave.isActive || (edad !== null && edad >= 15);
   }
 }
 
