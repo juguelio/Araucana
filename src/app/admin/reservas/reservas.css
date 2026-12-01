@@ -154,6 +154,24 @@
 .reservas-fila:first-child { border-radius: 16px 16px 0 0; }
 .reservas-fila:last-child { border-radius: 0 0 16px 16px; }
 .reservas-fila:only-child { border-radius: 16px; }
+/* Toda la fila abre la reserva; los controles de la fila quedan por encima del overlay. */
+.reservas-fila > .reservas-fila-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+}
+.reservas-fila > .reservas-fila-hit:hover { background: rgba(24, 59, 50, .035); }
+.reservas-fila a,
+.reservas-fila button,
+.reservas-fila form,
+.reservas-fila input,
+.reservas-fila select,
+.reservas-fila textarea,
+.reservas-fila [role="button"] {
+  position: relative;
+  z-index: 3;
+}
 /* Comprobante o documentación esperando: la fila lo avisa con un borde. */
 .reservas-fila[data-atencion] { background: #fff8ef; box-shadow: inset 4px 0 0 var(--accent); }
 
