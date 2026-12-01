@@ -114,7 +114,7 @@ test("asigna nave y chofer desde la fila de la nave", async ({ page }) => {
   await page.goto(`/admin/naves?fecha=${day}&asignar=${asignableId}#flota`);
   const asignar = page.locator(`#asignar-${asignableId}`);
   await expect(asignar).toBeVisible();
-  await asignar.getByRole("button", { name: /Asignar esta nave · Neuquén/ }).click();
+  await asignar.getByRole("button", { name: new RegExp(`Asignar esta nave · Neuquén ${token.slice(0, 4)}`) }).click();
 
   const modal = page.getByRole("dialog");
   await expect(modal).toBeVisible();
