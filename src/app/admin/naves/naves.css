@@ -127,6 +127,11 @@ a.naves-fila-que:hover, a.naves-fila-que:focus-visible { color: var(--primary); 
 .naves-alerta[data-tono="grave"] { color: #a12a1d; }
 .naves-alerta[data-tono="grave"]::before { background: #c0392b; }
 .naves-alerta-mas { padding: 1px 7px; border-radius: 999px; background: rgba(24, 59, 50, .08); color: var(--ink-soft); font-size: 11px; font-weight: 800; }
+.naves-fila:has(.menu-fila[open]),
+.naves-fila:focus-within {
+  position: relative;
+  z-index: 40;
+}
 .naves-fila-menu { grid-area: menu; display: flex; justify-content: flex-end; position: relative; z-index: 2; }
 
 /* --- Celular: cada nave en tres renglones --- */
