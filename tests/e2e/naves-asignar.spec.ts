@@ -96,37 +96,35 @@ test("una nave activa sin transporte público no se muestra como no habilitada",
   await expect(activa).toHaveCount(0);
 });
 
-test("abre el selector de nave y chofer desde Naves", async ({ page }) => {
-  await page.goto(`/admin/naves?fecha=${day}`);
-  const section = page.locator("#asignaciones");
-  await expect(section.getByRole("heading", { name: "Asignar nave y chofer" })).toBeVisible();
-  await page.screenshot({ path: "/tmp/araucana-487-asignar.png", fullPage: true });
-  const trigger = section.getByRole("button", { name: /Asignar nave y chofer · Neuquén/ });
-  await trigger.click();
+test("abre la asignación desde la fila de la nave", async ({ page }) => {
+  await page.goto(`/admin/naves?fecha=${day}#flota`);
+  await page.screenshot({ path: "/tmp/araucana-490-before.png", fullPage: true });
+  const fila = page.locator(".naves-fila").filter({ hasText: `A${token.slice(0, 4)}` });
+  await fila.locator(".menu-fila-boton").click();
+  await page.screenshot({ path: "/tmp/araucana-490-menu.png", fullPage: true });
+  await fila.getByRole("link", { name: "Asignar a un servicio" }).click();
 
-  const modal = page.getByRole("dialog");
-  await expect(modal).toBeVisible();
-  await page.screenshot({ path: "/tmp/araucana-487-selector.png", fullPage: true });
-  await modal.getByRole("searchbox", { name: /^Nave para/ }).fill(`N${token.slice(0, 4)}`);
-  await modal.getByRole("radio", { name: new RegExp(`Combi privada`) }).check();
-  await expect(modal.getByRole("button", { name: "Guardar asignación" })).toBeEnabled();
+  await expect(page).toHaveURL(new RegExp(`asignar=${asignableId}`));
+  const asignar = page.locator(`#asignar-${asignableId}`);
+  await expect(asignar.getByText(new RegExp(`Asignar .*A${token.slice(0, 4)}`))).toBeVisible();
+  await page.screenshot({ path: "/tmp/araucana-490-asignar.png", fullPage: true });
 });
 
-test("asigna nave y chofer desde Naves y la salida deja de figurar sin nave", async ({ page }) => {
-  await page.goto(`/admin/naves?fecha=${day}`);
-  const section = page.locator("#asignaciones");
-  await section.getByRole("button", { name: /Asignar nave y chofer · Neuquén/ }).click();
+test("asigna nave y chofer desde la fila de la nave", async ({ page }) => {
+  await page.goto(`/admin/naves?fecha=${day}&asignar=${asignableId}#flota`);
+  const asignar = page.locator(`#asignar-${asignableId}`);
+  await expect(asignar).toBeVisible();
+  await asignar.getByRole("button", { name: /Asignar esta nave · Neuquén/ }).click();
 
   const modal = page.getByRole("dialog");
   await expect(modal).toBeVisible();
-  await modal.getByRole("searchbox", { name: /^Nave para/ }).fill(`A${token.slice(0, 4)}`);
-  await modal.getByRole("radio", { name: new RegExp(`Combi asignable`) }).check();
+  await expect(modal.getByRole("radio", { name: new RegExp(`Combi asignable`) })).toBeChecked();
   await modal.getByRole("searchbox", { name: /^Chofer para/ }).fill(`Chofer ${token.slice(0, 6)}`);
   await modal.getByRole("radio", { name: new RegExp(`Chofer ${token.slice(0, 6)}`) }).check();
   await modal.getByRole("button", { name: "Guardar asignación" }).click();
 
   await expect(page.getByRole("status").filter({ hasText: "Nave asignada a la salida." })).toBeVisible();
-  await expect(section.getByText("No hay servicios sin nave")).toBeVisible();
+  await expect(page.getByText("No hay servicios sin nave")).toHaveCount(0);
 
   const saved = await db.schedule.findUniqueOrThrow({ where: { id: scheduleId }, select: { vehicleId: true, driverId: true } });
   expect(saved).toEqual({ vehicleId: asignableId, driverId });
