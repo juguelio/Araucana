@@ -137,6 +137,12 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
   return (
     <AdminShell title={passengerName} eyebrow={`Reserva ${formatShortCode(reservation.shortCode)}`} role={user.role}>
       <p>Cargada por: <strong>{reservation.creatorLabel}</strong></p>
+      <p>
+        Derivado por:{" "}
+        {reservation.referredBy
+          ? <strong>{reservation.referredBy}</strong>
+          : <span className="muted">Sin derivación</span>}
+      </p>
       {/* Estado y pago arriba de todo: antes el estado estaba al final del resumen y el título se repetía. */}
       <div className="detalle-head">
         <div className="detalle-estado">
