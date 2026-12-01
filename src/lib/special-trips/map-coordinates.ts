@@ -38,9 +38,16 @@ export function prepareLegMapForEdit(leg: Leg): Leg {
   const raw = "mapPoints" in leg ? leg.mapPoints : undefined;
   const imported = Array.isArray(raw) ? raw.map(readImported) : [];
   const used = new Set<ImportedPoint>();
+  const byName = new Map<string, ImportedPoint[]>();
+  for (const p of imported) {
+    if (!p) continue;
+    const group = byName.get(p.key);
+    if (group) group.push(p);
+    else byName.set(p.key, [p]);
+  }
   function matches(name: string) {
     const key = resolveMapPlace(name)?.key;
-    return imported.filter((p): p is ImportedPoint => p !== null && p.key === key);
+    return key ? byName.get(key) ?? [] : [];
   }
   function endpoint(name: string, explicit: TripCoordinates | null | undefined, last: boolean) {
     const named = matches(name);
