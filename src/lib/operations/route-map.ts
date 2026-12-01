@@ -13,6 +13,7 @@ export type MapCrewUnit = {
 export type MapAssignment = {
   serviceId: string;
   units: MapCrewUnit[];
+  sharedFlightIds?: string[];
   privateReservationId?: string;
   ascentSlot?: string;
 };

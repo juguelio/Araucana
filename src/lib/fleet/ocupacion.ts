@@ -12,6 +12,7 @@
 export type Ocupacion = {
   /** Qué servicio ocupa: `salida:<id>`, `vuelo:<id>`, `viaje:<id>`, `chapelco:<id>`. */
   clave: string;
+  assignmentId?: string;
   vehicleIds: string[];
   driverIds: string[];
   desde: Date;

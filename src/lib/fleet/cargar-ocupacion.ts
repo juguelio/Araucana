@@ -1,4 +1,5 @@
 import { airportServiceWindow } from "@/lib/airport/service-window";
+import { dayRange } from "@/lib/operations/day-board";
 import { prisma } from "@/lib/db/prisma";
 import type { Ocupacion } from "./ocupacion";
 
@@ -7,14 +8,14 @@ const hora = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digi
 const SALIDA_ACTIVA = { notIn: ["CANCELLED", "CANCELED", "CLOSED"] };
 
 /**
- * Todo lo que ocupa naves y choferes el día `dia` (YYYY-MM-DD, Argentina), con un día de margen de
+ * Todo lo que ocupa naves y choferes entre `dia` y `ultimoDia` (YYYY-MM-DD, Argentina), con un día de margen de
  * cada lado: un viaje especial de varios días o un arribo de la noche anterior que reparte pasada la
  * medianoche. Mismas fuentes que `fleetConflicts` y `driverConflicts`.
  */
-export async function cargarOcupacionDelDia(dia: string): Promise<Ocupacion[]> {
+export async function cargarOcupacionDelDia(dia: string, ultimoDia = dia): Promise<Ocupacion[]> {
   const inicio = new Date(`${dia}T00:00:00-03:00`);
   const desde = new Date(inicio.getTime() - 86_400_000);
-  const hasta = new Date(inicio.getTime() + 2 * 86_400_000);
+  const hasta = new Date(dayRange(ultimoDia).to.getTime() + 86_400_000);
   const diaUtc = new Date(`${dia}T00:00:00Z`);
 
   const [salidas, viajes, vuelos, chapelco] = await Promise.all([
@@ -43,8 +44,8 @@ export async function cargarOcupacionDelDia(dia: string): Promise<Ocupacion[]> {
       }
     }),
     prisma.chapelcoVehicleDuty.findMany({
-      where: { status: "ACTIVE", operationDay: { serviceDate: diaUtc, status: { not: "CANCELLED" } } },
-      select: { id: true, vehicleId: true, driverId: true }
+      where: { status: "ACTIVE", operationDay: { serviceDate: { gte: diaUtc, lte: new Date(ultimoDia) }, status: { not: "CANCELLED" } } },
+      select: { id: true, vehicleId: true, driverId: true, operationDay: { select: { serviceDate: true } } }
     })
   ]);
 
@@ -62,6 +63,7 @@ export async function cargarOcupacionDelDia(dia: string): Promise<Ocupacion[]> {
     })),
     ...viajes.map((viaje): Ocupacion => ({
       clave: `viaje:${viaje.tripId}`,
+      assignmentId: viaje.id,
       vehicleIds: [viaje.vehicleId],
       driverIds: viaje.driverId ? [viaje.driverId] : [],
       desde: viaje.startsAt,
@@ -85,14 +87,17 @@ export async function cargarOcupacionDelDia(dia: string): Promise<Ocupacion[]> {
         posible: true
       };
     }),
-    ...chapelco.map((turno): Ocupacion => ({
-      clave: `chapelco:${turno.id}`,
-      vehicleIds: [turno.vehicleId],
-      driverIds: turno.driverId ? [turno.driverId] : [],
-      desde: inicio,
-      hasta: new Date(inicio.getTime() + 86_400_000),
-      etiqueta: "Chapelco, todo el día",
-      posible: true
-    }))
+    ...chapelco.map((turno): Ocupacion => {
+      const { from, to } = dayRange(turno.operationDay.serviceDate.toISOString().slice(0, 10));
+      return {
+        clave: `chapelco:${turno.id}`,
+        vehicleIds: [turno.vehicleId],
+        driverIds: turno.driverId ? [turno.driverId] : [],
+        desde: from,
+        hasta: to,
+        etiqueta: "Chapelco, todo el día",
+        posible: true
+      };
+    })
   ];
 }

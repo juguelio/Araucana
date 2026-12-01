@@ -90,10 +90,21 @@ test("Secretaría sigue una llegada nocturna, consulta el hueco en Neuquén y vu
   // El cierre del día sigue ofreciendo la salida de las 16:00.
   await page.getByRole("button", { name: "Cierre del día" }).click();
   await expect(departures).toContainText("16:00");
-  await departures.getByRole("button", { name: "Asignar nave y chofer" }).click();
-  await departures.getByLabel("Nave", { exact: true }).selectOption(vehicleId);
-  await departures.getByLabel("Chofer", { exact: true }).selectOption(driverId);
-  await departures.getByRole("button", { name: "Guardar asignación" }).click();
+  const trigger = departures.getByRole("button", { name: /Asignar nave y chofer/ });
+  const modal = page.getByRole("dialog", { name: "Salida hacia San Martín" });
+  await trigger.click();
+  await modal.getByRole("searchbox", { name: /^Nave para/ }).fill("243");
+  await modal.getByRole("radio", { name: /Minibús del mapa/ }).check();
+  await page.keyboard.press("Escape");
+  await expect(modal).toHaveCount(0);
+  await expect(departures).toContainText("Sin nave asignada");
+  await trigger.click();
+  await expect(modal.getByRole("button", { name: "Guardar asignación" })).toBeDisabled();
+  await modal.getByRole("radio", { name: /Minibús del mapa.*Libre/ }).check();
+  await modal.getByRole("searchbox", { name: /^Chofer para/ }).fill("Chofer del mapa");
+  await modal.getByRole("radio", { name: /Chofer del mapa/ }).check();
+  await modal.getByRole("button", { name: "Guardar asignación" }).click();
+  await expect(modal).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Nave sumada al viaje" })).toBeVisible();
   await expect(page).toHaveURL(/vista=mapa/);
   await expect(page.getByLabel("Hora", { exact: true })).toHaveValue("23:59");
@@ -143,19 +154,22 @@ test("cada asignación del mapa llega al servicio elegido", async ({ page }) => 
     await db.schedule.update({ where: { id: scheduleId }, data: { vehicleId: null } });
     await page.goto(`/admin/salidas-del-dia?date=${day}&vista=mapa&hora=13%3A44`);
     const panel = page.getByRole("complementary", { name: "Salidas del día", exact: true });
-    const assign = async (title: RegExp, vehicleId: string, driver: string) => {
+    const assign = async (title: RegExp, vehicleName: string, withDriver: boolean) => {
       const row = panel.getByRole("listitem").filter({ has: page.getByRole("link", { name: title }) });
       await row.getByRole("button", { name: "Asignar nave y chofer" }).click();
-      await row.getByLabel("Nave", { exact: true }).selectOption(vehicleId);
-      await row.getByLabel("Chofer", { exact: true }).selectOption(driver);
-      await row.getByRole("button", { name: "Guardar asignación" }).click();
-      await expect(row.locator("small").first()).toContainText(driver ? "Chofer del mapa" : "Sin chofer");
+      const modal = page.getByRole("dialog", { name: title });
+      await modal.getByRole("searchbox", { name: /^Nave para/ }).fill(vehicleName);
+      await modal.getByRole("radio", { name: new RegExp(vehicleName) }).check();
+      if (withDriver) await modal.getByRole("radio", { name: /Chofer del mapa/ }).check();
+      await modal.getByRole("button", { name: "Guardar asignación" }).click();
+      await expect(modal).toHaveCount(0);
+      await expect(row.locator("small").first()).toContainText(withDriver ? "Chofer del mapa" : "Sin chofer");
       await expect(page.getByLabel("Hora", { exact: true })).toHaveValue("13:44");
     };
-    await assign(/Traslado privado/, vans[0], driverId);
-    await assign(/Traslado ·/, vans[1], "");
-    await assign(/Ascenso a Chapelco/, vans[2], driverId);
-    await assign(/Neuquén.*Junín/, vans[3], driverId);
+    await assign(/Traslado privado/, "Combi privado", true);
+    await assign(/Traslado ·/, "Combi compartido", false);
+    await assign(/Ascenso a Chapelco/, "Combi cerro", true);
+    await assign(/Neuquén.*Junín/, "Combi ruta", true);
     const airport = await db.airportVehicleAssignment.findMany({ where: { flightId: flight.id }, include: { privateReservation: true } });
     expect(airport).toHaveLength(2);
     expect(airport.find(a => a.vehicleId === vans[0])).toMatchObject({ privateReservation: { code: token + "privado" }, driverId });

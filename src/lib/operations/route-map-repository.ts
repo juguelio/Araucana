@@ -297,7 +297,7 @@ function addFlights(data: MapData, flights: Flight[]) {
       href: `/admin/aeropuerto?date=${localDateKey(flight.scheduledAt)}#vuelo-${flight.id}`,
       from: departing ? sanMartin() : airportPlace(), to: departing ? airportPlace() : sanMartin(), stops: [],
       start, end, firstDay: localDateKey(new Date(start)), lastDay: localDateKey(new Date(end)),
-      assignment: { serviceId: flight.id, units: [...units.values()] },
+      assignment: { serviceId: flight.id, sharedFlightIds: group.map(f => f.id), units: [...units.values()] },
       vehicles: [...units.values()].map(unit => unit.vehicle), noPassengers: group.every(f => f._count.reservations === 0), estimated: true
     });
   }

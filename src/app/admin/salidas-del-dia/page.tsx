@@ -9,6 +9,7 @@ import { airportPickupStart } from "@/lib/airport/pickup-start";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
 import { CHAPELCO_BOOKING_MODE, chapelcoActiveReservationStatuses } from "@/lib/chapelco/constants";
 import { buildDayBoard, dayRange, isDateKey, localDateKey, shiftDateKey, type BoardArea, type BoardRow, type BoardUnit } from "@/lib/operations/day-board";
+import { cargarOcupacionDelDia } from "@/lib/fleet/cargar-ocupacion";
 import { cargarMapaDeRecorridos } from "@/lib/operations/route-map-repository";
 import { Paginador } from "@/components/admin-list/paginador";
 import { paginarNaves } from "@/lib/vehicles/fleet-table";
@@ -53,15 +54,19 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
   const today = localDateKey(now);
   const dateKey = isDateKey(params?.date) ? params.date : today;
   if (params?.vista === "mapa") {
-    const [data, fleet, drivers] = await Promise.all([
+    const firstDay = shiftDateKey(dateKey, -3);
+    const lastDay = shiftDateKey(dateKey, 3);
+    const [data, occupations, fleet, drivers] = await Promise.all([
       cargarMapaDeRecorridos(dateKey, canEditRoutes),
-      prisma.vehicle.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, internalNumber: true } }),
+      cargarOcupacionDelDia(firstDay, lastDay),
+      prisma.vehicle.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { ...VEHICLE_SELECT, internalNumber: true, licensePlate: true } }),
       prisma.user.findMany({ where: { isActive: true, role: "DRIVER" }, orderBy: [{ name: "asc" }, { email: "asc" }], select: DRIVER_SELECT })
     ]);
     const crew = {
       canEditRoutes,
-      vehicles: fleet.map(v => ({ id: v.id, label: v.internalNumber ? `${v.name} · Int. ${v.internalNumber}` : v.name })),
-      drivers: drivers.map(d => ({ id: d.id, label: d.name || d.email }))
+      occupations, firstDay, lastDay,
+      vehicles: fleet.map(({ _count, ...vehicle }) => ({ ...vehicle, seats: _count.seats })),
+      drivers: drivers.map(d => ({ id: d.id, label: d.name || d.email, email: d.email }))
     };
     return (
       <AdminShell title="Salidas del día" eyebrow="Operación" role={user.role}>
