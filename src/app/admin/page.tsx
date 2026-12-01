@@ -1,168 +1,104 @@
-import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
+import { BarraDelDia, BarraDelMes, BarraDeSemana, ChipsDeFiltro, SelectorDeVista } from "@/components/modulo/modulo";
+import { leerPagina } from "@/lib/admin/list-order";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
-import { formatCurrency } from "@/lib/admin/salary";
 import { countAdminReservations, listPublicRoutes } from "@/lib/booking/repository";
-import { getAdminOperationsSummary, type AdminReceiptRow } from "@/lib/booking/operations";
+import { getAdminOperationsSummary } from "@/lib/booking/operations";
+import { prisma } from "@/lib/db/prisma";
+import { opcionesParaAsignar } from "@/lib/fleet/opciones";
+import { cargarJornada } from "@/lib/operations/cargar-jornada";
+import { lugarDeJornada } from "@/lib/operations/jornada";
+import { etiquetaDeSemana, leerSemana, lunesDe, sumarDias } from "@/lib/school-runs/week";
 import { LogoutButton } from "./logout-button";
+import { AREAS_DEL_PANEL, ETIQUETA_AREA, ahoraEnArgentina, diasDelMes, esArea, hrefPanel, mesVecino, type Recursos, type Vista } from "./panel-datos";
+import { claveDeTramo } from "./panel-disponibilidad";
+import { BuscadorDeRecursos, PanelJornada, type Vencimiento } from "./panel-jornada";
+import { AccesosRapidos, ResumenComercial } from "./resumen-comercial";
 import "./panel.css";
+import "./panel-jornada.css";
 
-type AdminPageProps = {
-  searchParams?: Promise<{
-    notice?: string;
-  }>;
-};
+type Query = { vista?: string; date?: string; semana?: string; month?: string; area?: string; recursos?: string; q?: string; page?: string; notice?: string };
 
-const cuando = new Intl.DateTimeFormat("es-AR", {
-  weekday: "short",
-  day: "2-digit",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-  timeZone: "America/Argentina/Salta"
-});
+const VENCIMIENTOS = [["rtoDueAt", "RTO"], ["technicalInspectionDueAt", "técnica"], ["policyDueAt", "póliza"]] as const;
 
-function FilaComprobante({ item }: { item: AdminReceiptRow }) {
-  return (
-    <li>
-      {/* Cada fila abre la reserva: antes había que ir a la lista y buscarla por el código. */}
-      <Link className="panel-item-main" href={`/admin/reservas/${item.code}`}>
-        {item.passenger}
-        <span className="panel-item-code">{item.code}</span>
-      </Link>
-      <span className="panel-item-meta">
-        {formatCurrency(item.amountCents, item.currency)}
-        {item.uploadedAt ? ` · subido ${cuando.format(item.uploadedAt)}` : ""}
-      </span>
-    </li>
-  );
+/** Minutos de viaje entre dos lugares, de la duración de las rutas cargadas (el más corto si hay varias). */
+async function cargarTraslados() {
+  const rutas = await prisma.travelRoute.findMany({ where: { durationMin: { gt: 0 } }, select: { from: true, to: true, durationMin: true } });
+  const traslados: Record<string, number> = {};
+  for (const ruta of rutas) {
+    const de = lugarDeJornada(ruta.from), a = lugarDeJornada(ruta.to);
+    if (!de || !a) continue;
+    const clave = claveDeTramo(de, a);
+    traslados[clave] = Math.min(traslados[clave] ?? Infinity, ruta.durationMin);
+  }
+  return traslados;
 }
 
-export default async function AdminPage({ searchParams }: AdminPageProps) {
+async function cargarVencimientos(desde: string, hasta: string): Promise<Vencimiento[]> {
+  const rango = { gte: new Date(`${desde}T00:00:00Z`), lte: new Date(`${hasta}T23:59:59Z`) };
+  const naves = await prisma.vehicle.findMany({
+    where: { isActive: true, OR: VENCIMIENTOS.map(([campo]) => ({ [campo]: rango })) },
+    select: { id: true, name: true, rtoDueAt: true, technicalInspectionDueAt: true, policyDueAt: true }
+  });
+  return naves.flatMap((nave) => VENCIMIENTOS.flatMap(([campo, que]) => {
+    const dia = nave[campo]?.toISOString().slice(0, 10);
+    return dia && dia >= desde && dia <= hasta ? [{ dia, vehicleId: nave.id, nave: nave.name, que }] : [];
+  }));
+}
+
+export default async function AdminPage({ searchParams }: { searchParams?: Promise<Query> }) {
   const user = await getCurrentAdminOrRedirect();
-  const params = await searchParams;
-  const [routes, reservationCount, operaciones] = await Promise.all([
-    listPublicRoutes(),
-    countAdminReservations(),
-    getAdminOperationsSummary()
+  const params = (await searchParams) ?? {};
+  const ahora = Date.now();
+  const hoy = ahoraEnArgentina(ahora).dia;
+  const vista: Vista = params.vista === "semana" || params.vista === "mes" ? params.vista : "dia";
+  const area = esArea(params.area) ? params.area : undefined;
+  const recursos: Recursos = params.recursos === "choferes" ? "choferes" : "naves";
+  const fecha = vista === "semana" ? leerSemana(params.semana) : vista === "mes" ? leerSemana(`${params.month}-01`) : leerSemana(params.date);
+  const dia = fecha ?? hoy;
+  const diaElegido = leerSemana(params.date);
+  const foco = vista === "mes" && diaElegido?.slice(0, 7) === dia.slice(0, 7) ? diaElegido : dia;
+  const busqueda = typeof params.q === "string" ? params.q.trim().slice(0, 80) : "";
+  const pagina = leerPagina(params.page);
+  const lunes = lunesDe(dia);
+
+  // El día se lee con el anterior y el siguiente: dónde quedó cada nave anoche y qué sale mañana temprano.
+  const [desde, hasta] = vista === "dia" ? [sumarDias(dia, -1), sumarDias(dia, 1)]
+    : vista === "semana" ? [lunes, sumarDias(lunes, 6)] : [diasDelMes(dia)[0], diasDelMes(dia).at(-1)!];
+
+  const [servicios, { naves, choferes }, traslados, vencimientos, rutas, reservas, operaciones] = await Promise.all([
+    cargarJornada(desde, hasta), opcionesParaAsignar(), vista === "dia" ? cargarTraslados() : {}, cargarVencimientos(desde, hasta),
+    listPublicRoutes(), countAdminReservations(), getAdminOperationsSummary()
   ]);
 
-  const { receiptsPending, receiptsRejected, upcomingDepartures, flightsWithoutVehicle } = operaciones;
-  const pendientes = receiptsPending.count + receiptsRejected.count;
+  const href = (en: string, tipo = vista, rubro = area) => hrefPanel(en, tipo, rubro, recursos, busqueda);
+  const ocultos = { vista, area, recursos: recursos === "choferes" ? recursos : undefined, q: busqueda };
+  const buscador = <BuscadorDeRecursos dia={foco} vista={vista} area={area} recursos={recursos} busqueda={busqueda} />;
 
-  return (
-    <AdminShell role={user.role} title="Panel" eyebrow="Gestión comercial y operativa" action={<LogoutButton />} notice={params?.notice}>
-      <p className="panel-session muted">Sesión de {user.email}</p>
+  return <AdminShell role={user.role} title="Panel" eyebrow="Gestión comercial y operativa" action={<LogoutButton />} notice={params.notice}>
+    <p className="panel-session muted">Sesión de {user.email}</p>
+    <AccesosRapidos operaciones={operaciones} />
 
-      {/* Lo que se abre todos los días, a un toque. Son enlaces a pantallas que ya existen. */}
-      <nav className="panel-quick" aria-label="Accesos rápidos">
-        <Link className="panel-quick-link" href="/admin/aeropuerto">
-          <strong>Vuelos de hoy</strong>
-          <span>{flightsWithoutVehicle === 0 ? "Todos con unidad" : `${flightsWithoutVehicle} sin unidad`}</span>
-        </Link>
-        {/* Una sola pantalla para reservar (19-nov): aeropuerto primero, después las rutas. */}
-        <Link className="panel-quick-link" href="/admin/reservas/nueva">
-          <strong>Reservar</strong>
-          <span>Aeropuerto, Traful y demás rutas</span>
-        </Link>
-        <Link className="panel-quick-link" href="/admin/reservas?payment=receipt-pending" data-alerta={receiptsPending.count > 0 || undefined}>
-          <strong>Comprobantes por validar</strong>
-          <span>{receiptsPending.count === 0 ? "Nada pendiente" : `${receiptsPending.count} esperando`}</span>
-        </Link>
-      </nav>
+    <SelectorDeVista actual={vista} opciones={[
+      { id: "dia", etiqueta: "Día", href: href(foco, "dia") },
+      { id: "semana", etiqueta: "Semana", href: href(foco, "semana") },
+      { id: "mes", etiqueta: "Mes", href: href(foco, "mes") }
+    ]} />
+    {vista === "dia" && <BarraDelDia key={dia} accion="/admin" fecha={dia} anterior={href(sumarDias(dia, -1))}
+      siguiente={href(sumarDias(dia, 1))} ocultos={ocultos}>{buscador}</BarraDelDia>}
+    {vista === "semana" && <BarraDeSemana key={lunes} accion="/admin" lunes={lunes} rango={etiquetaDeSemana(lunes)}
+      anterior={href(sumarDias(lunes, -7))} siguiente={href(sumarDias(lunes, 7))} ocultos={ocultos}>{buscador}</BarraDeSemana>}
+    {vista === "mes" && <BarraDelMes key={dia} accion="/admin" mes={dia.slice(0, 7)}
+      anterior={href(mesVecino(dia, -1))} siguiente={href(mesVecino(dia, 1))} ocultos={ocultos}>{buscador}</BarraDelMes>}
+    <ChipsDeFiltro etiqueta="Área de servicio" actual={area ?? "todas"} filtros={[
+      { id: "todas", etiqueta: "Todas las áreas", href: hrefPanel(foco, vista, undefined, recursos, busqueda) },
+      ...AREAS_DEL_PANEL.map((id) => ({ id, etiqueta: ETIQUETA_AREA[id], href: href(foco, vista, id) }))
+    ]} />
 
-      <section className="admin-grid panel-stats">
-        <Link className="admin-card panel-stat" href="/admin/rutas">
-          <span className="muted">Rutas publicadas</span>
-          <strong>{routes.length}</strong>
-        </Link>
-        <Link className="admin-card panel-stat" href="/admin/reservas">
-          <span className="muted">Reservas registradas</span>
-          <strong>{reservationCount}</strong>
-        </Link>
-        <Link className="admin-card panel-stat" href="/admin/aeropuerto" data-alerta={flightsWithoutVehicle > 0 || undefined}>
-          <span className="muted">Vuelos sin unidad</span>
-          <strong>{flightsWithoutVehicle}</strong>
-        </Link>
-      </section>
+    <PanelJornada vista={vista} dia={dia} area={area} recursos={recursos} busqueda={busqueda} pagina={pagina}
+      servicios={servicios} naves={naves} choferes={choferes.map(({ id, label }) => ({ id, label }))} traslados={traslados}
+      vencimientos={vencimientos} ahora={ahora} comprobantes={operaciones.receiptsPending.count} />
 
-      <section className="panel-section">
-        <div className="panel-section-head">
-          <h2>Cobros</h2>
-          <p>{pendientes === 0 ? "Nada pendiente en este momento." : `${pendientes} ${pendientes === 1 ? "reserva espera" : "reservas esperan"} una respuesta.`}</p>
-        </div>
-
-        <div className="panel-queues">
-          <article className="admin-card panel-queue">
-            <header className="panel-queue-head">
-              <span className="muted">Comprobantes por validar</span>
-              <strong className={receiptsPending.count > 0 ? "panel-count is-pending" : "panel-count"}>{receiptsPending.count}</strong>
-            </header>
-            {receiptsPending.items.length ? (
-              <ul className="panel-list">
-                {receiptsPending.items.map((item) => (
-                  <FilaComprobante item={item} key={item.code} />
-                ))}
-              </ul>
-            ) : (
-              <p className="panel-empty">Sin comprobantes esperando validación.</p>
-            )}
-            <Link className="panel-link" href="/admin/reservas?payment=receipt-pending">
-              Ver la lista{receiptsPending.count > receiptsPending.items.length ? ` (${receiptsPending.count})` : ""} →
-            </Link>
-          </article>
-
-          <article className="admin-card panel-queue">
-            <header className="panel-queue-head">
-              <span className="muted">Comprobantes rechazados</span>
-              <strong className={receiptsRejected.count > 0 ? "panel-count is-rejected" : "panel-count"}>{receiptsRejected.count}</strong>
-            </header>
-            {receiptsRejected.items.length ? (
-              <ul className="panel-list">
-                {receiptsRejected.items.map((item) => (
-                  <FilaComprobante item={item} key={item.code} />
-                ))}
-              </ul>
-            ) : (
-              <p className="panel-empty">Ningún comprobante rechazado.</p>
-            )}
-            <Link className="panel-link" href="/admin/reservas?payment=rejected">
-              Ver la lista{receiptsRejected.count > receiptsRejected.items.length ? ` (${receiptsRejected.count})` : ""} →
-            </Link>
-          </article>
-        </div>
-      </section>
-
-      <section className="panel-section">
-        <div className="panel-section-head">
-          <h2>Próximas salidas</h2>
-          <p>Ocupados sobre los asientos de cada unidad, sin contar reservas canceladas.</p>
-        </div>
-
-        <article className="admin-card panel-departures">
-          {upcomingDepartures.length ? (
-            <ul className="panel-list">
-              {upcomingDepartures.map((departure) => (
-                <li key={departure.id}>
-                  <span className="panel-when">{cuando.format(departure.departureAt)}</span>
-                  <span className="panel-item-main">
-                    {departure.routeLabel} · {departure.vehicle}
-                  </span>
-                  <span className={departure.occupied >= departure.capacity ? "panel-seats is-full" : "panel-seats"}>
-                    {departure.occupied}/{departure.capacity}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="panel-empty">No hay salidas cargadas para los próximos días.</p>
-          )}
-          <Link className="panel-link" href="/admin/rutas">
-            Gestionar rutas y salidas →
-          </Link>
-        </article>
-      </section>
-    </AdminShell>
-  );
+    <ResumenComercial operaciones={operaciones} rutas={rutas.length} reservas={reservas} />
+  </AdminShell>;
 }

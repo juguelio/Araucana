@@ -1,0 +1,17 @@
+import { describe, expect, it } from "vitest";
+import { boardHref } from "./return-to";
+
+const con = (fleetReturn: string) => { const form = new FormData(); form.set("fleetReturn", fleetReturn); return form; };
+
+describe("boardHref", () => {
+  it("vuelve al Panel con el aviso, con su vista y filtros", () => {
+    expect(boardHref("2026-12-01", "Nave sumada al viaje.", con("/admin?vista=dia&date=2026-12-01&area=especiales")))
+      .toBe("/admin?vista=dia&date=2026-12-01&area=especiales&notice=Nave+sumada+al+viaje.");
+    expect(boardHref("2026-12-01", "Listo.", con("/admin"))).toBe("/admin?notice=Listo.");
+  });
+
+  it("no acepta otra pantalla parecida ni una dirección de afuera", () => {
+    expect(boardHref("2026-12-01", "Listo.", con("/adminx"))).toBe("/admin/salidas-del-dia?date=2026-12-01&notice=Listo.");
+    expect(boardHref("2026-12-01", "Listo.", con("//evil.example/admin"))).toBe("/admin/salidas-del-dia?date=2026-12-01&notice=Listo.");
+  });
+});

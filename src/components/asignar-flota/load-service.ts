@@ -8,7 +8,7 @@ import { opcionesParaAsignar } from "@/lib/fleet/opciones";
 import { vueloParaSelector, INCLUDE_COMBIS_DEL_VUELO, opcionesDeCombi, vueloDeLaRecorrida } from "@/app/admin/aeropuerto/combi-modal";
 
 import type { FleetKind } from "./service-crew-button";
-import { dateOnly } from "@/lib/special-trips/data";
+import { dateOnly, legSchema, localDateTime } from "@/lib/special-trips/data";
 
 export async function loadServiceCrew(kind: FleetKind, id: string, returnTo: string, privateId?: string, day?: string) {
   if (kind === "AEROPUERTO") {
@@ -46,7 +46,14 @@ export async function loadServiceCrew(kind: FleetKind, id: string, returnTo: str
     const [options, occupations] = await Promise.all([opcionesParaAsignar(), cargarOcupacionDelDia(firstDay, lastDay)]);
     const units = (trip?.assignments ?? operation!.vehicleDuties).map(u => ({ id: u.id, vehicle: { id: u.vehicle.id, label: u.vehicle.name },
       driver: u.driver && { id: u.driver.id, label: u.driver.name || u.driver.email } }));
-    return { type: "service" as const, props: { movement: { area: kind, title: trip?.client ?? "Jornada Chapelco", firstDay, lastDay, start: null, end: null },
+    // Un viaje sin naves todavía arranca con el horario de su recorrido (si lo tiene cargado), no de 8 a 18:
+    // así el selector marca las naves ocupadas en la franja real (el Panel lo abre desde «Aprovechar la vuelta»).
+    const legs = (Array.isArray(trip?.legs) ? trip.legs : []).flatMap(leg => legSchema.safeParse(leg).data ?? []);
+    const first = legs[0], last = legs.at(-1);
+    const departure = first ? localDateTime(first.departure, first.zone) : null;
+    const arrival = last ? localDateTime(last.arrival, last.arrivalZone ?? last.zone) : null;
+    const window = departure && arrival && arrival > departure ? { start: +departure, end: +arrival } : { start: null, end: null };
+    return { type: "service" as const, props: { movement: { area: kind, title: trip?.client ?? "Jornada Chapelco", firstDay, lastDay, ...window },
       assignment: { serviceId: id, units }, options: { firstDay, lastDay, canEditRoutes: false, vehicles: kind === "CHAPELCO" ? options.naves.filter(v => v.seats > 0 && v.seats <= 80) : options.naves, drivers: options.choferes, occupations }, returnTo } };
   }
   await getCurrentAdminOrRedirect();
