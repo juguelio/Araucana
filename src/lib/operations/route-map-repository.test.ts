@@ -77,6 +77,21 @@ describe("datos del mapa temporal de salidas", () => {
     });
   });
 
+  it("proyecta los pines propios en orden, incluso en dos direcciones de la misma localidad", async () => {
+    db.specialTrip.findMany.mockResolvedValue([{
+      id: "pins", client: "Visita", serviceDate: day(dateKey), endDate: null, assignments: [],
+      legs: [{ ...emptyLeg, origin: "NQN", originPoint: [-38.94, -68.07], destination: "Estancia", destinationPoint: [-40.2, -71.4],
+        points: [{ name: "NQN", point: [-38.95, -68.09], date: "", amount: "" }],
+        mapPoints: [{ label: "Anterior", location: { lat: -40.4, lng: -69 } }] }]
+    }]);
+    const { movements } = await cargarMapaDeRecorridos(dateKey);
+    expect(movements[0]).toMatchObject({
+      from: { name: "Neuquén", coords: [-38.94, -68.07] },
+      stops: [{ place: { name: "Neuquén", coords: [-38.95, -68.09] } }],
+      to: { name: "Estancia", coords: [-40.2, -71.4] }
+    });
+  });
+
   it("separa relevos parciales de los tramos y conserva la estadía entre ida y vuelta", async () => {
     db.specialTrip.findMany.mockResolvedValue([{
       id: "viaje", client: "Grupo", serviceDate: day("2026-11-30"), endDate: day("2026-12-03"),

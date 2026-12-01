@@ -55,6 +55,11 @@ export function resolveMapPlace(name: string, coords?: Coordinates | null): MapP
 
 type PathVertex = { coords: Coordinates; at: number | null };
 
+// El panel agrupa por localidad, pero cada dirección dentro de ella tiene su propio pin.
+export function mapPinKey(place: MapPlace) {
+  return JSON.stringify([place.key, place.coords]);
+}
+
 export function movementPath(movement: Pick<MapMovement, "from" | "stops" | "to" | "start" | "end">): PathVertex[] {
   const points = [{ place: movement.from, at: movement.start }, ...movement.stops, { place: movement.to, at: movement.end }];
   return points.flatMap(({ place, at }) => place?.coords ? [{ coords: place.coords, at }] : []);

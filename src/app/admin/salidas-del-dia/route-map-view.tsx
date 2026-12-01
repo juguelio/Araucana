@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { localDateKey, type BoardArea } from "@/lib/operations/day-board";
+import { mapPinKey } from "@/lib/operations/route-map-places";
 import {
   onwardOptions, projectRouteMap, type MapData, type MapMovement, type MapPlace,
   type MapSnapshot, type VehiclePosition
@@ -163,7 +164,8 @@ export function RouteMapView({ data, dateKey, now, initialTime }: Props) {
   const present = new Map<string, number>();
   for (const p of positions) {
     if (p.moving || p.uncertain || !p.place) continue;
-    present.set(p.place.key, (present.get(p.place.key) ?? 0) + 1);
+    const pinKey = mapPinKey(p.place);
+    present.set(pinKey, (present.get(pinKey) ?? 0) + 1);
     if (p.arrival) visible.set(p.arrival.id, p.arrival);
   }
   const places = new Map<string, MapPlace>();

@@ -7,16 +7,18 @@ import "leaflet/dist/leaflet.css";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import styles from "./airport-address-map.module.css";
 
-export function AirportDraggableMap({ point, approximate, precision, pointHint, disabled, onMove, onSelect }: {
+export function AirportDraggableMap({ point, approximate, precision, pointHint, initialView, disabled, onMove, onSelect }: {
   point: PickupPoint | null;
   approximate: boolean;
   precision?: PickupPrecision | null;
   pointHint?: string;
+  initialView?: { center: PickupPoint; zoom: number };
   disabled: boolean;
   onMove: (point: PickupPoint) => boolean;
   onSelect: (point: PickupPoint) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const firstView = useRef(initialView);
   const map = useRef<LeafletMap | null>(null);
   const marker = useRef<Marker | null>(null);
   const [ready, setReady] = useState(false);
@@ -33,7 +35,8 @@ export function AirportDraggableMap({ point, approximate, precision, pointHint, 
     let cancelled = false;
     void import("leaflet").then((L) => {
       if (cancelled || !container.current) return;
-      const instance = L.map(container.current, { scrollWheelZoom: false }).setView([-40.153, -71.344], 14);
+      const view = firstView.current;
+      const instance = L.map(container.current, { scrollWheelZoom: false }).setView(view?.center ?? [-40.153, -71.344], view?.zoom ?? 14);
       map.current = instance;
       instance.on("click", (event) => select(event.latlng));
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {

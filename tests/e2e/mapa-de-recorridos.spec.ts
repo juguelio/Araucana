@@ -9,6 +9,7 @@ const db = new PrismaClient({ datasourceUrl: process.env.E2E_DATABASE_URL });
 const token = randomUUID();
 const email = `mapa-${token}@example.com`;
 const password = `Prueba-${token}`;
+const clientWithPin = `Grupo con destino marcado ${token}`;
 const local = (at: string) => new Date(`${at}:00-03:00`);
 let vehicleId: string;
 let routeId: string;
@@ -43,7 +44,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (routeId) await db.travelRoute.delete({ where: { id: routeId } });
-  await db.specialTrip.deleteMany({ where: { id: { in: [tripId, opportunityId].filter(Boolean) } } });
+  await db.specialTrip.deleteMany({ where: { OR: [{ id: { in: [tripId, opportunityId].filter(Boolean) } }, { client: clientWithPin }] } });
   if (vehicleId) await db.vehicle.delete({ where: { id: vehicleId } });
   await db.user.deleteMany({ where: { email } });
   await db.$disconnect();
@@ -112,4 +113,72 @@ test("el enlace de Secretaría abre la página de la salida en la programación 
   await page.getByRole("link", { name: "Mapa de recorridos" }).click();
   await page.getByRole("link", { name: "Listado", exact: true }).click();
   await expect(page.locator(".sd-programmed .pagination-actual").first()).toHaveText("2");
+});
+
+test("un destino marcado en un especial se proyecta al llegar y pierde el pin al editar sólo el texto", async ({ page }) => {
+  const day = "2032-11-09";
+  const origin = "Punto de encuentro junto al lago";
+  const destination = "Parador de prueba junto al río";
+  const renamed = "Nuevo parador pendiente de ubicación";
+  const coordinates = [-38.9722, -68.0844];
+  const mapUrl = `/admin/salidas-del-dia?date=${day}&vista=mapa&hora=16:00`;
+  expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
+
+  await page.goto(`/admin/viajes-especiales/nuevo?fecha=${day}`);
+  await page.getByLabel(/Cliente o grupo/).fill(clientWithPin);
+  await page.getByPlaceholder("Ingresá el origen").fill(origin);
+  await page.getByRole("button", { name: "Ubicar el origen en el mapa", exact: true }).click();
+  const originPicker = page.getByRole("dialog", { name: "Ubicación del origen" });
+  await expect(originPicker.getByText("Tocá el mapa para marcar el punto exacto.")).toBeVisible();
+  await originPicker.getByRole("region", { name: "Mapa del punto del traslado" }).click({ position: { x: 130, y: 90 } });
+  await expect(originPicker.getByText(/Punto elegido/)).toBeVisible();
+  await originPicker.getByText("Ingresar coordenadas", { exact: true }).click();
+  const originCoordinates = [
+    Number(await originPicker.getByLabel("Latitud", { exact: true }).inputValue()),
+    Number(await originPicker.getByLabel("Longitud", { exact: true }).inputValue())
+  ];
+  await originPicker.getByRole("button", { name: "Confirmar ubicación" }).click();
+  await expect(originPicker).not.toBeVisible();
+  await page.getByPlaceholder("Ingresá el destino final").fill(destination);
+  await page.getByRole("button", { name: "Ubicar el destino en el mapa", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "Ubicación del destino" });
+  await picker.getByText("Ingresar coordenadas", { exact: true }).click();
+  await picker.getByLabel("Latitud", { exact: true }).fill(String(coordinates[0]));
+  await picker.getByLabel("Longitud", { exact: true }).fill(String(coordinates[1]));
+  await picker.getByRole("button", { name: "Confirmar ubicación" }).click();
+  await expect(picker).not.toBeVisible();
+
+  await page.getByText("Recorridos, horarios y otras opciones", { exact: true }).click();
+  await page.getByLabel("Salida", { exact: true }).fill(`${day}T09:00`);
+  await page.getByLabel("Llegada", { exact: true }).fill(`${day}T15:00`);
+  await page.getByRole("button", { name: "Guardar viaje", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Editar viaje", exact: true })).toBeVisible();
+  const trip = await db.specialTrip.findFirstOrThrow({ where: { client: clientWithPin }, select: { id: true, legs: true } });
+  expect(trip.legs).toMatchObject([{ origin, originPoint: originCoordinates, destination, destinationPoint: coordinates }]);
+
+  await page.goto(mapUrl);
+  const pin = page.getByRole("button", { name: `${destination} · Llegada sin nave asignada`, exact: true });
+  await expect(pin).toBeVisible();
+  await pin.click();
+  const panel = page.getByRole("complementary", { name: "Detalle de la flota" });
+  await panel.getByRole("link", { name: clientWithPin, exact: true }).click();
+  await page.getByRole("link", { name: "Editar viaje", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Editar ubicación del origen", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Editar ubicación del destino", exact: true })).toBeVisible();
+  await page.getByPlaceholder("Ingresá el destino final").fill(renamed);
+  await expect(page.getByRole("button", { name: "Ubicar el destino en el mapa", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Guardar viaje", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Editar viaje", exact: true })).toBeVisible();
+  const updated = await db.specialTrip.findUniqueOrThrow({ where: { id: trip.id }, select: { legs: true } });
+  expect(updated.legs).toMatchObject([{ origin, originPoint: originCoordinates, destination: renamed }]);
+  expect(updated.legs).not.toMatchObject([{ destinationPoint: coordinates }]);
+
+  await page.goto(mapUrl);
+  await expect(page.getByRole("button", { name: "Ver todo el mapa" })).toBeVisible();
+  await page.getByLabel("Localidad", { exact: true }).selectOption({ label: renamed });
+  await page.getByText(/Recorridos con datos pendientes/).click();
+  const incomplete = page.locator(".rt-incomplete li").filter({ has: page.getByRole("link", { name: clientWithPin, exact: true }) });
+  await expect(incomplete).toContainText("Ubicación por completar");
+  await expect(pin).toHaveCount(0);
+  await expect(page.getByRole("button", { name: `${renamed} · Llegada sin nave asignada`, exact: true })).toHaveCount(0);
 });

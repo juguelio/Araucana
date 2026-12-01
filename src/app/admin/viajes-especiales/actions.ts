@@ -6,10 +6,11 @@ import { z } from "zod";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import {
-  argentina, assignmentSchema, billingModes, dateOnly, legSchema, localDateTime, MAX_TRIP_PAYMENTS, parseMoney,
+  argentina, assignmentSchema, billingModes, dateOnly, legSchema, localDateTime, MAX_TRIP_PAYMENTS, MAX_TRIP_POINTS, parseMoney,
   paymentSchema, statuses, tripPaymentTotals, type Leg
 } from "@/lib/special-trips/data";
 import { conflictKey, fleetConflicts, lockFleet, recordAcceptance, type FleetConflict } from "@/lib/special-trips/conflicts";
+import { canSaveTripPoints } from "@/lib/special-trips/map-coordinates";
 import { leerRango } from "@/lib/special-trips/rango";
 import { listChange, recordEntityAudit } from "@/lib/audit/entity";
 import { formatAuditDate } from "@/lib/audit/labels";
@@ -96,6 +97,7 @@ export async function saveTrip(id: string | null, version: string | null, _state
       } else {
         await lockFleet(tx, assignments.map((a) => a.vehicleId));
       }
+      if (!canSaveTripPoints(legs, previous?.legs)) throw new TripError(`Podés cargar hasta ${MAX_TRIP_POINTS} puntos por tramo o conservar los puntos de un tramo ya importado.`);
       const { paid, balance } = tripPaymentTotals(totalCents, payments);
       const previousPayments = z.array(paymentSchema).parse(previous?.payments ?? []);
       const previousTotals = tripPaymentTotals(previous?.totalCents ?? null, previousPayments);
@@ -166,6 +168,7 @@ export async function saveTrip(id: string | null, version: string | null, _state
   }
 
   revalidatePath("/admin/viajes-especiales");
+  revalidatePath("/admin/salidas-del-dia");
   const detailPath = `/admin/viajes-especiales/${tripId}`;
   revalidatePath(detailPath);
   revalidatePath(`${detailPath}/editar`);

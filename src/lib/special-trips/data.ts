@@ -39,8 +39,12 @@ export function parseMoney(raw: string, max = 2_147_483_647) {
 }
 
 const line = z.string().trim().max(500);
+const tripCoordinates = z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]);
+export type TripCoordinates = z.infer<typeof tripCoordinates>;
+export const MAX_TRIP_POINTS = 50;
 export const tripPointSchema = z.object({
   name: line.min(1),
+  point: tripCoordinates.nullish(),
   date: z.string().refine((value) => value === "" || dateOnly(value) !== null),
   amount: z.string().trim().refine((value) => value === "" || parseMoney(value) !== null)
 });
@@ -49,7 +53,8 @@ export const tripPointSchema = z.object({
 // próximo guardado desde el panel las borra sin aviso (#459).
 const legBase = z.object({
   origin: line, destination: line, country: z.enum(["AR", "CL", "AR_CL"]), stops: line,
-  points: z.array(tripPointSchema).max(50).optional(),
+  originPoint: tripCoordinates.nullish(), destinationPoint: tripCoordinates.nullish(),
+  points: z.array(tripPointSchema).optional(),
   zone: z.enum(timezones), arrivalZone: z.enum(timezones).optional(), departure: line, arrival: line, included: z.boolean(), description: z.string().max(4000)
 });
 export const legSchema = legBase.passthrough();

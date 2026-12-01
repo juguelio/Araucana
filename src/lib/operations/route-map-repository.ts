@@ -1,5 +1,4 @@
 import { Prisma } from "@prisma/client";
-import { z } from "zod";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
 import { normalizePlaceText } from "@/lib/airport/place-search-area";
 import { privateStopsSchema } from "@/lib/airport/private-transfer";
@@ -9,11 +8,12 @@ import { airportServiceWindow, ARRIVAL_DROP_OFF_MINUTES, ARRIVAL_WAIT_MINUTES } 
 import { chapelcoActiveReservationStatuses, CHAPELCO_BOOKING_MODE } from "@/lib/chapelco/constants";
 import { prisma } from "@/lib/db/prisma";
 import { normalizeRouteSheetStops } from "@/lib/driver/route-sheet";
-import { legSchema, localDateTime, pointsForLeg } from "@/lib/special-trips/data";
+import { legSchema, localDateTime, type Leg } from "@/lib/special-trips/data";
+import { prepareLegMapForEdit } from "@/lib/special-trips/map-coordinates";
 import { claveDe, ultimoDia, whereSolapa } from "@/lib/special-trips/rango";
 import { dayRange, localDateKey, shiftDateKey, type BoardArea } from "./day-board";
 import { resolveMapPlace } from "./route-map-places";
-import type { MapData, MapMovement, MapPlace, MapVehicle } from "./route-map";
+import type { MapData, MapMovement, MapVehicle } from "./route-map";
 
 const vehicleSelect = { id: true, name: true, internalNumber: true } as const;
 type Vehicle = Prisma.VehicleGetPayload<{ select: typeof vehicleSelect }>;
@@ -177,57 +177,15 @@ function addSchedule(data: MapData, schedule: Schedule, canOpenRouteDetail: bool
   });
 }
 
-// Los mapPoints históricos vienen de importaciones: los nombres y las coordenadas
-// se guardaron con dos convenciones. Este lector no transforma el JSON del viaje.
-const savedPointSchema = z.object({
-  name: z.string().optional(), label: z.string().optional(),
-  location: z.object({
-    latitude: z.number().min(-90).max(90).optional(), longitude: z.number().min(-180).max(180).optional(),
-    lat: z.number().min(-90).max(90).optional(), lng: z.number().min(-180).max(180).optional()
-  }).nullish()
-});
-
-function readSavedPoint(input: unknown) {
-  const result = savedPointSchema.safeParse(input);
-  if (!result.success) return null;
-  const { name, label, location } = result.data;
-  const lat = location?.latitude ?? location?.lat;
-  const lng = location?.longitude ?? location?.lng;
-  const place = resolveMapPlace(name || label || "", lat !== undefined && lng !== undefined ? [lat, lng] : null);
-  return place ? { place, coordinateLabel: !name && !!label && lat !== undefined && lng !== undefined } : null;
-}
-
-function legPlaces(leg: ReturnType<typeof legSchema.parse> | null) {
-  const saved = Array.isArray(leg?.mapPoints) ? leg.mapPoints.map(readSavedPoint) : [];
-  const used = new Set<MapPlace>();
-  function matching(name: string | undefined, last = false) {
-    const normalized = name && resolveMapPlace(name);
-    const matches = saved.filter(p => p && normalized && (p.place.key === normalized.key ||
-      normalizePlaceText(p.place.name) === normalizePlaceText(normalized.name)));
-    return (last ? matches.at(-1) : matches[0])?.place;
-  }
-  function endpoint(name: string | undefined, last: boolean) {
-    const byName = matching(name, last);
-    const edge = last ? (saved.length > 1 ? saved.at(-1) : null) : saved[0];
-    if (byName) {
-      used.add(byName);
-      return byName;
-    }
-    // En la forma antigua «Salida» y «Estancia» son etiquetas del punto
-    // ordenado, aunque en el formulario el destino tenga un nombre más preciso.
-    if (edge && (!name || (edge.coordinateLabel && saved.length > 1))) {
-      used.add(edge.place);
-      return name ? resolveMapPlace(name, edge.place.coords) : edge.place;
-    }
-    return name ? resolveMapPlace(name) : null;
-  }
-  const from = endpoint(leg?.origin, false);
-  const to = endpoint(leg?.destination, true);
-  const points = (leg ? pointsForLeg(leg) : []).map(p => matching(p.name) ?? resolveMapPlace(p.name)).filter((p): p is MapPlace => p !== null);
-  const otherSaved = saved.flatMap(p => p && !used.has(p.place) ? [p.place] : []);
-  const stops = (points.length ? points : otherSaved)
-    .filter(p => p.key !== from?.key && p.key !== to?.key)
-    .map(place => ({ place, at: null }));
+function legPlaces(leg: Leg | null) {
+  if (!leg) return { from: null, to: null, stops: [] };
+  const prepared = prepareLegMapForEdit(leg);
+  const from = resolveMapPlace(prepared.origin, prepared.originPoint);
+  const to = resolveMapPlace(prepared.destination, prepared.destinationPoint);
+  const stops = (prepared.points ?? []).flatMap(p => {
+    const place = resolveMapPlace(p.name, p.point);
+    return place ? [{ place, at: null }] : [];
+  });
   return { from, to, stops };
 }
 

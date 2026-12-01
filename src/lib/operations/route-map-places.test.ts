@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { movementPath, resolveMapPlace, routeProgress } from "./route-map-places";
+import { mapPinKey, movementPath, resolveMapPlace, routeProgress } from "./route-map-places";
 
 describe("lugares del mapa de recorridos", () => {
   it("reúne los alias de una misma ciudad y distingue los destinos terrestres del aeropuerto", () => {
@@ -17,6 +17,14 @@ describe("lugares del mapa de recorridos", () => {
     expect(resolveMapPlace("Estación Norte", [91, -52])?.coords).toBeNull();
     expect(resolveMapPlace("  ")).toBeNull();
     expect(resolveMapPlace("Hostería", [-40, -70])?.key).not.toBe(resolveMapPlace("Hostería", [-38, -68])?.key);
+  });
+
+  it("distingue dos pines de una localidad y reúne los alias del mismo punto", () => {
+    const hotel = resolveMapPlace("NQN", [-38.95, -68.08])!;
+    const terminal = resolveMapPlace("Neuquén capital", [-38.95, -68.10])!;
+    expect(hotel.key).toBe(terminal.key);
+    expect(mapPinKey(hotel)).not.toBe(mapPinKey(terminal));
+    expect(mapPinKey(hotel)).toBe(mapPinKey(resolveMapPlace("Neuquén", hotel.coords)!));
   });
 });
 

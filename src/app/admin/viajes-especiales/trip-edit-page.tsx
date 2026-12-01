@@ -5,6 +5,7 @@ import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { emptyLeg, legSchema, localInput, paymentSchema } from "@/lib/special-trips/data";
+import { prepareLegMapForEdit } from "@/lib/special-trips/map-coordinates";
 import { TripForm } from "./trip-form";
 
 export async function TripEditPage({ id, initialDate }: { id?: string; initialDate?: string | null }) {
@@ -35,7 +36,7 @@ export async function TripEditPage({ id, initialDate }: { id?: string; initialDa
         endDate: trip?.endDate?.toISOString().slice(0, 10) ?? "",
         status: trip?.status ?? "PENDING", contact: trip?.contact, contactName: trip?.contactName,
         contactPhone: trip?.contactPhone, passengers: trip?.passengers, notes: trip?.notes,
-        legs: trip ? z.array(legSchema).parse(trip.legs) : [emptyLeg],
+        legs: trip ? z.array(legSchema).parse(trip.legs).map(prepareLegMapForEdit) : [emptyLeg],
         assignments: trip?.assignments.map((a) => ({ vehicleId: a.vehicleId, driverId: a.driverId ?? "", start: localInput(a.startsAt), end: localInput(a.endsAt) })) ?? [],
         billingMode: trip?.billingMode ?? "UNKNOWN", currency: trip?.currency ?? "ARS",
         total: trip?.totalCents == null ? "" : (trip.totalCents / 100).toFixed(2),

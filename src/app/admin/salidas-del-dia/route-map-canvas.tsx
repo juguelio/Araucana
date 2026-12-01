@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { FeatureGroup, Map as LeafletMap, Marker } from "leaflet";
 import { localDateKey } from "@/lib/operations/day-board";
 import type { MapMovement, MapPlace } from "@/lib/operations/route-map";
-import { movementPath, routeProgress } from "@/lib/operations/route-map-places";
+import { mapPinKey, movementPath, routeProgress } from "@/lib/operations/route-map-places";
 import "leaflet/dist/leaflet.css";
 import "./route-map-canvas.css";
 
@@ -48,7 +48,7 @@ export function RouteMapCanvas({ movements, present, at, selected, onSelect }: P
       const candidates = movement.lastDay < day
         ? [movement.to] : [movement.from, movement.to, ...movement.stops.map(({ place }) => place)];
       for (const place of candidates) {
-        if (place?.coords && !found.has(place.key)) found.set(place.key, { ...place, coords: place.coords });
+        if (place?.coords) found.set(mapPinKey(place), { ...place, coords: place.coords });
       }
     }
     return [...found.values()];
@@ -129,21 +129,22 @@ export function RouteMapCanvas({ movements, present, at, selected, onSelect }: P
   useEffect(() => {
     if (!engine) return;
     const { L, map } = engine;
-    const keys = new Set(places.map((place) => place.key));
+    const keys = new Set(places.map(mapPinKey));
     for (const [key, pin] of pins.current) {
       if (!keys.has(key)) { pin.marker.remove(); pins.current.delete(key); }
     }
     const arrivedWithoutVehicle = new Set(movements.filter((m) =>
       !m.vehicles.length && m.end !== null && m.end <= at
       && (m.stayThrough !== undefined ? at < m.stayThrough : m.lastDay === day)
-    ).map((m) => m.to?.key));
+    ).flatMap((m) => m.to ? [mapPinKey(m.to)] : []));
     for (const place of places) {
-      const count = present.get(place.key) ?? 0;
-      const anonymous = arrivedWithoutVehicle.has(place.key);
+      const pinKey = mapPinKey(place);
+      const count = present.get(pinKey) ?? 0;
+      const anonymous = arrivedWithoutVehicle.has(pinKey);
       const isSelected = place.key === selected;
       const permanent = isSelected || count > 0 || anonymous || places.length <= 4;
       const state = JSON.stringify([place.coords, place.name, count, anonymous, isSelected, permanent]);
-      const existing = pins.current.get(place.key);
+      const existing = pins.current.get(pinKey);
       if (existing?.state === state) continue;
       const dot = label(count ? String(count) : "");
       dot.className = "sd-map-dot";
@@ -160,11 +161,14 @@ export function RouteMapCanvas({ movements, present, at, selected, onSelect }: P
       if (element) { element.title = title; element.setAttribute("aria-label", title); }
       marker.setZIndexOffset(isSelected ? 400 : count ? 300 : 0);
       marker.bindTooltip(label(place.name), { permanent, direction: "top", offset: [0, -12], className: "sd-map-place-label" });
-      pins.current.set(place.key, { marker, state });
+      pins.current.set(pinKey, { marker, state });
     }
     if (selected !== focusedKey.current) {
-      const place = places.find((p) => p.key === selected);
-      if (place && !map.getBounds().contains(place.coords)) map.panInside(place.coords, { padding: [40, 40] });
+      const points = places.filter((place) => place.key === selected).map((place) => place.coords);
+      if (points.length && !points.some((point) => map.getBounds().contains(point))) {
+        if (points.length === 1) map.panInside(points[0], { padding: [40, 40] });
+        else fitPlaces(engine, points);
+      }
       focusedKey.current = selected;
     }
   }, [engine, places, present, selected, movements, at, day]);
