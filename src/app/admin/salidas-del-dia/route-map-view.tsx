@@ -13,6 +13,7 @@ import "./route-map-view.css";
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
+const SCALE_HOURS = ["00", "06", "12", "18"];
 const ZONE = "America/Argentina/Salta";
 const fmt = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("es-AR", { timeZone: ZONE, ...options });
 const dateLabel = fmt({ weekday: "long", day: "numeric", month: "long" });
@@ -255,6 +256,15 @@ export function RouteMapView({ data, dateKey, now, initialTime }: Props) {
         <div className="rt-slider">
           <input aria-label="Línea de tiempo de recorridos" aria-valuetext={timestamp(at)} type="range" min={data.from} max={data.until - MINUTE} step={MINUTE} value={at} onChange={(e) => goTo(Number(e.target.value), false)} onPointerUp={(e) => goTo(Number(e.currentTarget.value))} onKeyUp={(e) => goTo(Number(e.currentTarget.value))} />
           <div className="rt-ticks" aria-hidden="true">{eventTimes.map((value) => <i key={value} style={{ left: `${100 * (value - data.from) / (data.until - data.from)}%` }} />)}</div>
+          <div className="rt-hour-scale" aria-hidden="true">
+            {weekDays.map((value) => (
+              <div key={value} className="rt-hour-day" data-selected={dateKeyOf(value) === day}>
+                {SCALE_HOURS.map((hour) => (
+                  <span key={hour} className="rt-hour">{hour}<span className="rt-hour-minutes">:00</span></span>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
         <div className="rt-event-nav">
           <button type="button" disabled={prev === undefined} onClick={() => prev !== undefined && goTo(prev)} aria-label="Evento anterior">‹ <span>Anterior</span></button>
