@@ -1,5 +1,6 @@
 "use client";
 
+import { RoutePlacePicker } from "@/components/route-place-picker";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { diasConSalidas, type SalidaOption } from "./salida-picker-utils";
@@ -215,22 +216,32 @@ export function ViajeSearchBar({
 
   function campoLugar(campo: "desde" | "hacia") {
     const nombre = campo === "desde" ? origen : destino;
+    const places = campo === "desde" ? origenes : destinos;
+    const airportOption = campo === "desde" ? aeropuerto?.desde : origen === aeropuerto?.saleDe ? aeropuerto.hacia : undefined;
+    const names = places.map(place => place.nombre);
+    if (airportOption) names.unshift("Aeropuerto Chapelco");
     return (
-      <button
-        type="button"
-        className="trip-search-field trip-search-place"
-        data-campo={campo}
-        data-abierto={abierto === campo || undefined}
-        aria-expanded={abierto === campo}
-        aria-controls={panelId}
-        onClick={() => alternar(campo)}
-      >
-        <span className="trip-search-label">{campo === "desde" ? t("Desde", "From", "Origem") : t("Hacia", "To", "Destino")}</span>
-        <span className="trip-search-chip">
-          <IconoPin />
-          {nombre || (campo === "desde" ? t("Elegí el origen", "Choose your origin", "Escolha a origem") : t("Elegí el destino", "Choose your destination", "Escolha o destino"))}
-        </span>
-      </button>
+      <div className="trip-search-field trip-search-place" data-abierto={abierto === campo || undefined}>
+        <button
+          type="button"
+          className="trip-search-place trip-place-trigger"
+          data-campo={campo}
+          data-abierto={abierto === campo || undefined}
+          aria-expanded={abierto === campo}
+          aria-controls={panelId}
+          onClick={() => alternar(campo)}
+        >
+          <span className="trip-search-label">{campo === "desde" ? t("Desde", "From", "Origem") : t("Hacia", "To", "Destino")}</span>
+          <span className="trip-search-chip">
+            <IconoPin />
+            {nombre || (campo === "desde" ? t("Elegí el origen", "Choose your origin", "Escolha a origem") : t("Elegí el destino", "Choose your destination", "Escolha o destino"))}
+          </span>
+        </button>
+        <RoutePlacePicker names={names} current={nombre} field={campo} locale={locale}
+          pointFor={name => places.find(place => place.nombre === name)?.point}
+          linkFor={name => name === "Aeropuerto Chapelco" ? airportOption : undefined}
+          onChoose={name => elegirLugar(campo, name)} />
+      </div>
     );
   }
 

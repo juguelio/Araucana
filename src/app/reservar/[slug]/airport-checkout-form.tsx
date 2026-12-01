@@ -1,5 +1,7 @@
 "use client";
 
+import { PickupMapSection } from "@/components/pickup-map-section";
+
 import { ReferralAgencyField } from "@/components/referral-agency-field";
 
 import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
@@ -690,19 +692,21 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                   </p>
                 ) : null}
                 {fieldErrors.pickupAddress && !outsideCoverage ? <p className="field-error" role="alert">{fieldErrors.pickupAddress}</p> : null}
-                {useGooglePickup ? (
-                  <AirportGooglePickup
-                    coverage={coverage}
-                    point={pickupPoint}
-                    reference={googleReference}
-                    approximate={approximateAddress}
-                    disabled={isSubmitting}
-                    onPoint={markPickupPoint}
-                    onUnavailable={() => setUseGooglePickup(false)}
-                  />
-                ) : (
-                  <AirportDraggableMap point={pickupPoint} approximate={approximateAddress} precision={pickupPrecision} disabled={isSubmitting} onMove={(point) => { markPickupPoint(point); return true; }} onSelect={markPickupPoint} />
-                )}
+                <PickupMapSection hasPoint={Boolean(pickupPoint)} disabled={isSubmitting}>
+                  {useGooglePickup ? (
+                    <AirportGooglePickup
+                      coverage={coverage}
+                      point={pickupPoint}
+                      reference={googleReference}
+                      approximate={approximateAddress}
+                      disabled={isSubmitting}
+                      onPoint={markPickupPoint}
+                      onUnavailable={() => setUseGooglePickup(false)}
+                    />
+                  ) : (
+                    <AirportDraggableMap point={pickupPoint} approximate={approximateAddress} precision={pickupPrecision} disabled={isSubmitting} onMove={(point) => { markPickupPoint(point); return true; }} onSelect={markPickupPoint} />
+                  )}
+                </PickupMapSection>
                 {manual && manual.point === pickupPoint ? <MapPointAddress point={manual.point} onResult={(address) => {
                   setPickupAddress(address);
                   setManual({ point: manual.point, pending: false });

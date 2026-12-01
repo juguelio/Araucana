@@ -1,3 +1,4 @@
+import { readBookingLocations, type BookingLocations } from "@/lib/booking/map-locations";
 import { prisma } from "@/lib/db/prisma";
 import { rangoDelDia } from "@/lib/airport/booking";
 import type { ExcursionSheetBookingInput } from "./sheet";
@@ -39,6 +40,7 @@ export async function getExcursionBookingsForDay(
     currency: booking.currency,
     status: booking.status,
     referredBy: booking.referredBy,
+    locations: readBookingLocations(booking.locations),
     passenger: {
       firstName: booking.passenger.firstName,
       lastName: booking.passenger.lastName,
@@ -58,6 +60,7 @@ export type NuevaVentaDeExcursion = {
   currency?: string;
   referredBy?: string | null;
   notes?: string | null;
+  locations?: BookingLocations;
   passenger: {
     firstName: string;
     lastName: string;
@@ -97,6 +100,7 @@ export async function createExcursionBooking(input: NuevaVentaDeExcursion) {
         totalCents: input.totalCents,
         currency: input.currency ?? "ARS",
         referredBy: input.referredBy?.trim() || null,
+        ...(input.locations && Object.keys(input.locations).length > 0 && { locations: input.locations }),
         notes: input.notes?.trim() || null
       }
     });

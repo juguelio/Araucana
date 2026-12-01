@@ -4,15 +4,17 @@
  * puede ofrecer y cuánto sale.
  */
 
+import { configuredStopPoints } from "@/lib/booking/route-stops";
+import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import { corridorStops, segmentPrice } from "@/lib/booking/segment-fares";
 import { fareCounts, reservationTotalCents } from "@/lib/booking/passenger-fares";
 import { claveDeLugar } from "@/lib/booking/place-names";
 import type { SalidaOption } from "./salida-picker-utils";
 
-export type Lugar = { nombre: string; salidas: number };
+export type Lugar = { nombre: string; salidas: number; point?: PickupPoint };
 
 /** Una ruta activa, tenga o no salidas cargadas (para listarla igual en Desde/Hacia). */
-export type RutaDelPanel = { id: string; from: string; to: string; bookingMode?: string; currency?: string };
+export type RutaDelPanel = { id: string; from: string; to: string; bookingMode?: string; currency?: string; stops?: unknown };
 
 export function lugaresDeSalida(route: RutaDelPanel) {
   const stops = corridorStops(route);
@@ -68,22 +70,26 @@ function contar(nombres: string[], cabeceras = new Set<string>()): Lugar[] {
 }
 
 /** Suma con 0 salidas los lugares de rutas activas que todavía no tienen salidas cargadas. */
-function conRutasSinSalidas(lugares: Lugar[], nombres: string[]) {
+function conRutasSinSalidas(lugares: Lugar[], nombres: string[], rutas: RutaDelPanel[]): Lugar[] {
   const vistos = new Set(lugares.map((lugar) => lugar.nombre));
   const faltan = [...new Set(nombres)].filter((nombre) => !vistos.has(nombre)).sort((a, b) => a.localeCompare(b, "es"));
-  return [...lugares, ...faltan.map((nombre) => ({ nombre, salidas: 0 }))];
+  const points = configuredStopPoints(rutas);
+  return [...lugares, ...faltan.map((nombre) => ({ nombre, salidas: 0 }))].map(lugar => {
+    const point = points[claveDeLugar(lugar.nombre)];
+    return point ? { ...lugar, point } : lugar;
+  });
 }
 
 /** Desde dónde se puede salir (las rutas sin salidas cargadas, al final). */
 export function origenes(salidas: SalidaOption[], rutas: RutaDelPanel[] = []) {
-  return conRutasSinSalidas(contar(salidas.flatMap(lugaresDeSalida), new Set(salidas.map((s) => s.from))), rutas.flatMap(lugaresDeSalida));
+  return conRutasSinSalidas(contar(salidas.flatMap(lugaresDeSalida), new Set(salidas.map((s) => s.from))), rutas.flatMap(lugaresDeSalida), rutas);
 }
 
 /** Adónde se puede ir desde `origen` (las rutas sin salidas cargadas, al final). */
 export function destinosDesde(salidas: SalidaOption[], origen: string, rutas: RutaDelPanel[] = []) {
   return conRutasSinSalidas(
     contar(salidas.flatMap((salida) => lugaresDeLlegada(salida, origen)), new Set(salidas.map((s) => s.to))),
-    rutas.flatMap((ruta) => lugaresDeLlegada(ruta, origen))
+    rutas.flatMap((ruta) => lugaresDeLlegada(ruta, origen)), rutas.filter(ruta => lugaresDeSalida(ruta).includes(origen))
   );
 }
 

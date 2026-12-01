@@ -2328,13 +2328,17 @@ a.wizard-option { text-decoration: none; }
 .trip-search-field[data-abierto] { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(51, 89, 78, 0.18); }
 .trip-search-field:focus-visible, .trip-search-option:focus-visible, .trip-search-day:focus-visible, .trip-search-flight:focus-visible, .trip-search-swap:focus-visible, .trip-search-arrow:focus-visible, .trip-search-close:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .trip-search-label { font-size: 14px; font-weight: 700; color: var(--ink-muted); }
+.trip-place-map-hint { color: var(--primary); text-decoration: underline; font-size: 13px; font-weight: 700; }
+.trip-place-trigger { display: grid; gap: 6px; width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.trip-place-trigger:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.pickup-place-field { margin: 0; padding: 0; min-width: 0; border: 0; }
 .trip-search-place .trip-search-label { padding-left: 2px; }
 /* Los dos lugares se ven iguales aunque uno se parta en dos líneas («San Martín de los Andes»)
    contra uno corto («Villa Traful»): mismo alto, texto centrado (20-nov). */
 .trip-search-chip { display: inline-flex; align-items: center; gap: 8px; width: 100%; max-width: 100%; min-height: 58px; padding: 7px 12px; border-radius: 9px; background: var(--primary); color: #fff; font-size: 17px; font-weight: 800; line-height: 1.2; }
 .trip-search-chip svg, .trip-search-value svg, .trip-search-option-icon svg { flex: 0 0 auto; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.trip-search-places-row .trip-search-place:first-child { padding-right: 26px; }
-.trip-search-places-row .trip-search-place:last-child { padding-left: 26px; }
+.trip-search-places-row > .trip-search-place:first-child { padding-right: 26px; }
+.trip-search-places-row > .trip-search-place:last-child { padding-left: 26px; }
 /* Un solo tramo (la reserva simple del aeropuerto): Desde/Hacia son el dato del viaje que ya se
    eligió en las tarjetas del paso 1, no un control. No se tocan ni abren panel. */
 .trip-search-place[data-fijo] { cursor: default; }
@@ -2415,7 +2419,7 @@ a.wizard-option { text-decoration: none; }
 @container (max-width: 600px) {
   .trip-search-bar { grid-template-columns: minmax(0, 1fr); padding: 10px; }
   .trip-search-places-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .trip-search-places-row .trip-search-place:first-child, .trip-search-places-row .trip-search-place:last-child { padding: 10px 60px 10px 16px; }
+  .trip-search-places-row > .trip-search-place:first-child, .trip-search-places-row > .trip-search-place:last-child { padding: 10px 60px 10px 16px; }
   .trip-search-swap { left: auto; right: 12px; transform: translateY(-50%) rotate(90deg); }
   .trip-search-swap:hover { transform: translateY(-50%) rotate(270deg); }
   .trip-search-panel { padding: 16px 12px; }

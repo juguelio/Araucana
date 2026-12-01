@@ -222,7 +222,7 @@ function StopPlaceInput({ label, value, point, disabled, mapOpen, showMap, onCha
         {point && reversePoint === point && <MapPointAddress scope="private" point={point} onResult={address => {
           if (address) { const name = address.slice(0, 200); setQuery(name); onChange(name, point); }
         }} />}
-      </div> : <button type="button" className="private-place-map-action" disabled={disabled} onClick={showMap}>Ver mapa</button>}
+      </div> : <button type="button" className="private-place-map-action" disabled={disabled} onClick={showMap}>Ubicar en el mapa</button>}
     </>}
   </div>;
 }

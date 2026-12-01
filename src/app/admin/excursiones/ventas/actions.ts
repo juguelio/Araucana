@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { bookingLocationsSchema } from "@/lib/booking/map-locations";
 import { z } from "zod";
 import { errorState, type AdminFormState } from "@/app/admin/form-state";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
@@ -34,6 +35,17 @@ const ventaSchema = z.object({
 
 export async function crearVentaDeExcursionAction(_state: AdminFormState, form: FormData): Promise<AdminFormState> {
   const actor = await getCurrentReservationsUserOrRedirect();
+
+  let value: unknown;
+  try {
+    value = JSON.parse(String(form.get("locations") ?? "{}"));
+  } catch {
+    return errorState("Revisá los puntos del recorrido.", { locations: "Las ubicaciones son inválidas." });
+  }
+  const locations = bookingLocationsSchema.safeParse(value);
+  if (!locations.success) return errorState("Revisá los puntos del recorrido.", {
+    locations: "Elegí cada lugar de la lista o confirmalo en el mapa."
+  });
 
   const parsed = ventaSchema.safeParse({
     excursionId: form.get("excursionId"),
@@ -81,6 +93,7 @@ export async function crearVentaDeExcursionAction(_state: AdminFormState, form: 
       totalCents: Math.round(data.total * 100),
       referredBy: data.referredBy,
       notes: data.notes,
+      locations: locations.data,
       code: createReservationCode(),
       shortCode: createReservationShortCode(),
       passenger: {

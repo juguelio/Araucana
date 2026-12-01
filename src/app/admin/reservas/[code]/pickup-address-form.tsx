@@ -1,5 +1,7 @@
 "use client";
 
+import { PickupMapSection } from "@/components/pickup-map-section";
+
 import { useState } from "react";
 import { MapPointAddress } from "@/components/map-point-address";
 import { AirportDraggableMap } from "@/components/airport-draggable-map";
@@ -85,13 +87,15 @@ export function PickupAddressFields({ pickup, coverage, airport, changed, outsid
       <AirportPlaceSearch coverage={coverage} useGoogle={useGoogle} disabled={disabled}
         onChange={() => { setReference(null); }} onSelect={selectPlace}
         onUseText={airport ? useTypedText : undefined} />
-      {useGoogle ? (
-        <AirportGooglePickup coverage={coverage} point={point} reference={reference} approximate={approximate}
-          disabled={disabled} onPoint={markPoint} onUnavailable={() => setUseGoogle(false)} />
-      ) : (
-        <AirportDraggableMap point={point} approximate={approximate} precision={precision} disabled={disabled} onSelect={markPoint}
-          onMove={(nextPoint) => { markPoint(nextPoint); return true; }} />
-      )}
+      <PickupMapSection hasPoint={Boolean(point)} disabled={disabled}>
+        {useGoogle ? (
+          <AirportGooglePickup coverage={coverage} point={point} reference={reference} approximate={approximate}
+            disabled={disabled} onPoint={markPoint} onUnavailable={() => setUseGoogle(false)} />
+        ) : (
+          <AirportDraggableMap point={point} approximate={approximate} precision={precision} disabled={disabled} onSelect={markPoint}
+            onMove={(nextPoint) => { markPoint(nextPoint); return true; }} />
+        )}
+      </PickupMapSection>
       {manual && manual.point === point ? <MapPointAddress point={point} onResult={(address) => {
         setManual({ point, pending: false });
         // Sin respuesta de la inversa se conserva lo que había escrito (#355), no se vacía el campo.

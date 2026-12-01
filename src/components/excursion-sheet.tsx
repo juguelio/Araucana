@@ -1,3 +1,4 @@
+import { locationMapUrl } from "@/lib/booking/map-locations";
 import {
   EXCURSION_SHEET_COLUMNS,
   excursionBlockLabel,
@@ -63,6 +64,11 @@ export function ExcursionSheet({ date, blocks, variante = "panel" }: ExcursionSh
                         {EXCURSION_SHEET_COLUMNS[indice] === "Pago"
                           ? <PagoDeLaOrden estado={celda} />
                           : celda || <span className="orden-vacio">—</span>}
+                        {indice === 0 && (["origin", "destination"] as const).map((field) => {
+                          const place = pasajero.locations?.[field];
+                          return place && <div key={field}><small>{field === "origin" ? "Sube" : "Baja"} · <a
+                            href={locationMapUrl(place.point)} target="_blank" rel="noreferrer">{place.name}</a></small></div>;
+                        })}
                       </td>
                     ))}
                     {conAcciones ? (

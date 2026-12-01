@@ -1,0 +1,109 @@
+import { randomUUID } from "node:crypto";
+import { PrismaClient } from "@prisma/client";
+import { expect, test, type Page } from "@playwright/test";
+import bcrypt from "bcryptjs";
+
+const url = process.env.E2E_DATABASE_URL;
+if (!url || process.env.E2E_ISOLATED_DATABASE !== "1" || !["127.0.0.1", "localhost"].includes(new URL(url).hostname)) {
+  throw new Error("Las pruebas de ubicaciones requieren una base local aislada.");
+}
+const db = new PrismaClient({ datasourceUrl: url });
+const id = randomUUID();
+const day = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+const email = `mapa-${id}@example.com`;
+const password = `Mapa-${id}`;
+const routeData = { via: "Directo", durationMin: 60, priceCents: 3000000, category: "Argentina", description: "Reserva de prueba", stops: [] };
+let excursionId: string;
+let scheduleId: string;
+
+test.beforeAll(async () => {
+  await db.ticketSeries.upsert({ where: { series: "W" }, update: {}, create: { series: "W" } });
+  await db.user.create({ data: { role: "SECRETARY", email, passwordHash: await bcrypt.hash(password, 4), name: "Prueba mapa", isActive: true } });
+  const excursion = await db.excursion.create({ data: { name: "Lagos", description: "Prueba de mapa", duration: "1 hora" } });
+  excursionId = excursion.id;
+  const route = await db.travelRoute.create({ data: { ...routeData, slug: `linea-${id}`, from: "San Martín de los Andes", to: "Villa Traful" } });
+  const vehicle = await db.vehicle.create({ data: { name: "Combi del mapa", seats: { create: [{ number: "1", row: 1, column: 1 }] } } });
+  const schedule = await db.schedule.create({ data: { vehicleId: vehicle.id, routeId: route.id, departureAt: new Date(day+"T12:00:00Z"), arrivalAt: new Date(day+"T14:00:00Z") } });
+  scheduleId = schedule.id;
+  await db.travelRoute.create({ data: { ...routeData, slug: `cerro-${id}`, from: "San Martín de los Andes", to: "Cerro Chapelco", bookingMode: "CHAPELCO",
+    serviceStartDate: new Date(Date.now()-86400000), serviceEndDate: new Date(Date.now()+30*86400000) } });
+});
+test.afterAll(() => db.$disconnect());
+
+async function login(page: Page) {
+  expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
+}
+
+test("línea permite elegir sólo una parada del tramo, calcula su tarifa y la conserva", async ({ page }) => {
+  await login(page);
+  await page.goto(`/admin/reservas/nueva?desde=San+Martín+de+los+Andes&hacia=Villa+Traful&date=${day}`);
+  await page.locator(".trip-search-place").filter({ has: page.locator('[data-campo="hacia"]') }).getByText("Ubicar en el mapa").click();
+  const dialog = page.getByRole("dialog", { name: "Parada de bajada" });
+  await dialog.getByRole("searchbox").fill("Lugar fuera del catálogo");
+  await expect(dialog.getByRole("button", { name: "Elegir parada" })).toBeDisabled();
+  await dialog.getByRole("searchbox").fill("");
+  await dialog.locator('.leaflet-marker-icon[title="Río Hermoso"]').click();
+  await dialog.getByRole("button", { name: "Elegir parada" }).click();
+  await expect(page.locator('[data-campo="hacia"]')).toContainText("Río Hermoso");
+  await page.locator(".trip-search-flight").first().click();
+  await page.locator('[name="firstName"]').fill("Ana");
+  await page.locator('[name="lastName"]').fill("Pérez");
+  await page.getByLabel("Codigo de pais").selectOption("+54");
+  await page.getByLabel("Telefono").fill("9 294 400 0000");
+  await page.getByRole("button", { name: "Crear reserva", exact: true }).click();
+  await expect.poll(async () => page.url().includes("/reservas/ARC-") ? "Guardada" : (await page.locator("#alta-resumen").allTextContents()).join(" ")).toBe("Guardada");
+  await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
+  const booking = await db.reservation.findUniqueOrThrow({ where: { code: page.url().split("/").pop()! } });
+  expect(booking).toMatchObject({ scheduleId, dropoffStop: "Río Hermoso", totalCents: 900000 });
+});
+
+test("excursiones guarda la sugerencia y el marcador manual y los abre desde la planilla", async ({ page }) => {
+  await login(page);
+  await page.goto(`/admin/excursiones/ventas/nueva?excursion=${excursionId}&date=${day}`);
+  await page.getByRole("combobox", { name: "Desde" }).fill("Neuquén");
+  await page.getByRole("option", { name: "Neuquén", exact: true }).click();
+  await page.getByRole("button", { name: "Ubicar el destino en el mapa" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ubicación del destino" });
+  await dialog.getByLabel("Nombre del lugar").fill("Puerta del museo");
+  await dialog.getByText("Ingresar coordenadas").click();
+  await dialog.getByLabel("Latitud").fill("-38.9523");
+  await dialog.getByLabel("Longitud").fill("-68.059");
+  await dialog.getByRole("button", { name: "Confirmar ubicación" }).click();
+  for (const [name, value] of Object.entries({ firstName: "Luz", lastName: "Pérez", phone: "+5492944123456", documentId: "30111222", total: "15000" })) {
+    await page.locator(`[name="${name}"]`).fill(value);
+  }
+  await page.getByRole("button", { name: "Registrar venta" }).click();
+  await expect(page).toHaveURL(/excursiones\/planilla/);
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Puerta del museo", exact: true })).toHaveAttribute("href", /-38.9523%2C-68.059/);
+  const booking = await db.excursionBooking.findFirstOrThrow({ where: { excursionId } });
+  expect(booking.locations).toEqual({ origin: { name: "Neuquén", point: [-38.95, -68.067] }, destination: { name: "Puerta del museo", point: [-38.9523, -68.059] } });
+});
+
+test("Chapelco descarta el punto al cambiar el texto y guarda el hotel elegido", async ({ page }) => {
+  test.skip(process.env.PUBLIC_BOOKING_ENABLED !== "true", "El checkout público está deshabilitado.");
+  await page.route("**/api/v1/airport/address", async route => {
+    const query = route.request().postDataJSON();
+    expect(query.scope).toBe("shared");
+    await route.fulfill({ json: { matches: [{ source: "locationiq", label: "Hotel de prueba, San Martín", point: [-40.15, -71.35], approximate: false, precision: "exact" }] } });
+  });
+  await page.goto(`/reservar/cerro-${id}`);
+  await page.getByLabel("Nombre", { exact: true }).fill("Rosa");
+  await page.getByLabel("Apellido", { exact: true }).fill("Ríos");
+  await page.getByLabel("Email").fill("rosa@example.com");
+  await page.getByLabel("Telefono").fill("2944123456");
+  await page.getByLabel("Documento", { exact: true }).fill("32111222");
+  await page.getByLabel("Hotel o lugar").fill("Hotel de prueba");
+  const address = page.getByRole("combobox", { name: "Dirección de búsqueda" });
+  await address.fill("Hotel");
+  await page.getByRole("option", { name: /Hotel de prueba/ }).click();
+  await address.fill("Hotel nuevo");
+  await page.getByRole("button", { name: "Confirmar reserva" }).click();
+  await expect(page.getByText("Elegí una dirección de la lista o marcá el punto en el mapa.").first()).toBeVisible();
+  await address.fill("Hotel de prueba");
+  await page.getByRole("option", { name: /Hotel de prueba/ }).click();
+  await page.getByRole("button", { name: "Confirmar reserva" }).click();
+  await expect(page).toHaveURL(/\/reservas\/ARC-/);
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Ver punto en el mapa" })).toHaveAttribute("href", /-40.15%2C-71.35/);
+});

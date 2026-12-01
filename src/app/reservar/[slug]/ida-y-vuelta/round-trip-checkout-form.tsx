@@ -1,5 +1,7 @@
 "use client";
 
+import { PickupMapSection } from "@/components/pickup-map-section";
+
 import { parseReservationPrice, reservationPriceError } from "@/lib/booking/admin-price";
 import { ReferralAgencyField } from "@/components/referral-agency-field";
 
@@ -416,8 +418,10 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
             {lugar.approximate ? " · referencia (no encontramos la altura exacta)" : ""}
           </p>
         ) : null}
-        <AirportDraggableMap point={lugar.point} approximate={lugar.approximate} precision={lugar.precision}
-          disabled={deshabilitado} onMove={(point) => { markPoint(point); return true; }} onSelect={markPoint} />
+        <PickupMapSection hasPoint={Boolean(lugar.point)} disabled={deshabilitado}>
+          <AirportDraggableMap point={lugar.point} approximate={lugar.approximate} precision={lugar.precision}
+            disabled={deshabilitado} onMove={(point) => { markPoint(point); return true; }} onSelect={markPoint} />
+        </PickupMapSection>
         {lugar.origen === "mapa" && lugar.point ? <MapPointAddress point={lugar.point} onResult={(label) => {
           ponerLugar(sentido, { ...lugar, label, elegido: true });
         }} /> : null}

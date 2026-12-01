@@ -3,6 +3,8 @@
 import { ReferralAgencyField } from "@/components/referral-agency-field";
 
 import Link from "next/link";
+import { configuredStopPoints, routeStopPoint } from "@/lib/booking/route-stops";
+import { RoutePlacePicker } from "@/components/route-place-picker";
 import { useEffect, useMemo, useRef, useActionState, useState } from "react";
 import { createAdminReservationAction } from "../actions";
 import { FieldError } from "../../form-ui";
@@ -184,6 +186,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
     if (boton?.getAttribute("aria-expanded") !== "true") boton?.click();
   }
 
+  const routePoints = useMemo(() => configuredStopPoints(rutas), [rutas]);
   const conParadas = [
     salidaIda?.stopFares?.length ? { clave: "ida" as const, salida: salidaIda, parada: paradaIda, cambiar: setParadaIda } : null,
     salidaVuelta?.stopFares?.length ? { clave: "vuelta" as const, salida: salidaVuelta, parada: paradaVuelta, cambiar: setParadaVuelta } : null
@@ -250,6 +253,8 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
                       <p className="alta-paradas-tramo">
                         <b>{tramo.clave === "ida" ? "Ida" : "Vuelta"}</b> · {tramo.salida.from} → {tramo.salida.to}
                       </p>
+                      <RoutePlacePicker field="hacia" pointFor={name => routeStopPoint(name, routePoints)} names={[tramo.salida.to, ...(tramo.salida.stopFares ?? []).map(fare => fare.name)]}
+                        current={tramo.parada || tramo.salida.to} onChoose={name => tramo.cambiar(name === tramo.salida.to ? "" : name)} />
                       <div className="alta-paradas-opciones" role="radiogroup" aria-label={`Dónde baja en la ${tramo.clave}`}>
                         {[{ name: "", label: tramo.salida.to, priceCents: tramo.salida.priceCents ?? 0 }, ...(tramo.salida.stopFares ?? []).map((fare) => ({ name: fare.name, label: fare.name, priceCents: fare.priceCents }))].map((opcion) => (
                           <button

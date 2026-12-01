@@ -1,3 +1,5 @@
+import { normalizeRouteSheetStops, type RouteSheetStop } from "@/lib/booking/route-stops";
+export { normalizeRouteSheetStops, type RouteSheetStop } from "@/lib/booking/route-stops";
 import { fareStopName } from "@/lib/booking/segment-fares";
 import ExcelJS from "exceljs";
 import {
@@ -18,15 +20,6 @@ import { lugarDeTerminal } from "@/lib/booking/terminals";
  * la combi de las 09:00 lleva su propia lista, con el mismo papel que las otras dos —un renglón por
  * reserva, «Derivado por», el estado del pago y el contacto como link de WhatsApp.
  */
-
-/** Parada de la ruta tal como la guarda el editor (`stops` es JSON). */
-export type RouteSheetStop = {
-  name: string;
-  minutes: number | null;
-  /** Coordenadas opcionales: hoy el editor no las guarda, pero si están se usa el recorrido. */
-  latitude: number | null;
-  longitude: number | null;
-};
 
 export type RouteSheetReservationInput = {
   id?: string;
@@ -106,24 +99,6 @@ export function routeSheetRow(passenger: RouteSheetPassenger): string[] {
     passenger.payment,
     passenger.contact
   ];
-}
-
-/** `stops` es JSON libre: se normaliza sin inventar paradas ni coordenadas. */
-export function normalizeRouteSheetStops(stops: unknown): RouteSheetStop[] {
-  if (!Array.isArray(stops)) return [];
-
-  return stops
-    .map((stop) => {
-      if (!stop || typeof stop !== "object") return null;
-      const record = stop as Record<string, unknown>;
-      const name = typeof record.name === "string" ? record.name.trim() : "";
-      if (!name) return null;
-      const minutes = typeof record.minutes === "number" && Number.isFinite(record.minutes) ? record.minutes : null;
-      const latitude = typeof record.latitude === "number" && Number.isFinite(record.latitude) ? record.latitude : null;
-      const longitude = typeof record.longitude === "number" && Number.isFinite(record.longitude) ? record.longitude : null;
-      return { name, minutes, latitude, longitude };
-    })
-    .filter((stop): stop is RouteSheetStop => Boolean(stop));
 }
 
 const coordenadasDeLaParada = (stop: RouteSheetStop): PickupCoords | null =>

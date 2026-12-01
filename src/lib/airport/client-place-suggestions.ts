@@ -1,6 +1,6 @@
 import type { AirportPlaceSuggestion } from "./place-suggestions";
 
-export async function fetchPlaceSuggestions(address: string, scope: "private" | "worldwide", signal: AbortSignal): Promise<AirportPlaceSuggestion[]> {
+export async function fetchPlaceSuggestions(address: string, scope: "shared" | "private" | "worldwide", signal: AbortSignal): Promise<AirportPlaceSuggestion[]> {
   const response = await fetch("/api/v1/airport/address", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

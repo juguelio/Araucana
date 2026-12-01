@@ -1,3 +1,4 @@
+import { routeStopMapUrl } from "@/lib/booking/route-stops";
 import { isPaihuenReservation, paihuenPickupTime } from "@/lib/airport/paihuen";
 import { DISABILITY_DOCUMENT_PROVIDER, receiptPendingStatus } from "@/lib/booking/disability-fare";
 import { AIRPORT_PICKUP_COPY, airportPickupStart } from "@/lib/airport/pickup-start";
@@ -45,10 +46,9 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
   const disabilityFare = reservation.payment?.provider === DISABILITY_DOCUMENT_PROVIDER;
   const isChapelco = reservation.bookingMode === "CHAPELCO";
   const airport = reservation.airportDetails;
-  const airportMapUrl = airport?.pickupLatitude != null && airport.pickupLongitude != null
-    ? `https://www.google.com/maps/search/?${new URLSearchParams({
-      api: "1", query: `${airport.pickupLatitude},${airport.pickupLongitude}`
-    })}`
+  const pickup = airport ?? reservation.chapelcoDetails;
+  const pickupMapUrl = pickup?.pickupLatitude != null && pickup.pickupLongitude != null
+    ? `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: `${pickup.pickupLatitude},${pickup.pickupLongitude}` })}`
     : null;
   const retiroPaihuen = airport?.direction === "DEPARTURE" && isPaihuenReservation(airport);
   const pickupStart = airport?.flight && reservation.status !== "CANCELLED"
@@ -169,17 +169,26 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
                 <dt>{airport ? "Horario del vuelo" : isChapelco ? "Fecha" : salidaRegular}</dt>
                 <dd>{departureLabel}</dd>
               </div>
-              {airport && (airport.pickupAddress || airportMapUrl) ? (
+              {!airport && !isChapelco && <div>
+                <dt>Paradas en el mapa</dt>
+                <dd>
+                  <a className="table-link" target="_blank" rel="noreferrer" href={routeStopMapUrl(reservation.boardingStop ?? reservation.route.from, reservation.route.stops)}>{reservation.boardingStop ?? reservation.route.from}</a>
+                  {" → "}
+                  <a className="table-link" target="_blank" rel="noreferrer" href={routeStopMapUrl(reservation.dropoffStop ?? reservation.route.to, reservation.route.stops)}>{reservation.dropoffStop ?? reservation.route.to}</a>
+                </dd>
+              </div>}
+              {airport && (airport.pickupAddress || pickupMapUrl) ? (
                 <div>
                   <dt>{airport.direction === "ARRIVAL" ? "Dirección de destino" : "Dirección de búsqueda"}</dt>
                   {airport.pickupAddress ? <dd>{airport.pickupAddress}</dd> : null}
-                  {airportMapUrl ? <dd><a className="ghost-button rp-map" href={airportMapUrl} target="_blank" rel="noreferrer">Ver punto en el mapa</a></dd> : null}
+                  {pickupMapUrl ? <dd><a className="ghost-button rp-map" href={pickupMapUrl} target="_blank" rel="noreferrer">Ver punto en el mapa</a></dd> : null}
                 </div>
               ) : null}
               {isChapelco && reservation.chapelcoDetails ? (
                 <div>
                   <dt>Búsqueda</dt>
                   <dd>{reservation.chapelcoDetails.pickupName} · {reservation.chapelcoDetails.pickupAddress}</dd>
+                  {pickupMapUrl && <dd><a className="ghost-button rp-map" href={pickupMapUrl} target="_blank" rel="noreferrer">Ver punto en el mapa</a></dd>}
                 </div>
               ) : null}
               {isChapelco && reservation.chapelcoDetails?.pickupNotes ? (

@@ -50,8 +50,10 @@ test("reserva y cobra dos tramos intermedios desde el buscador", async ({ page }
   await search.getByRole("radio", {name: /Río Hermoso/}).click();
   await expect(page).toHaveURL(/\/rutas\?from=/);
   await expect(search.locator('[data-campo="desde"]')).toContainText("Río Hermoso");
-  await search.locator('[data-campo="hacia"]').click();
-  await search.getByRole("radio", {name: /Falkner/}).click();
+  await search.locator(".trip-search-field").filter({ has: page.locator('[data-campo="hacia"]') }).getByText("Ubicar en el mapa").click();
+  const map = page.getByRole("dialog", { name: "Parada de bajada" });
+  await map.getByRole("searchbox").fill("Falkner");
+  await map.getByRole("button", { name: "Elegir parada" }).click();
   await search.locator(".trip-search-flight").first().click();
   await search.locator('[data-campo="agregar-vuelta"]').click();
   await search.locator(".trip-search-flight").first().click();
@@ -77,8 +79,12 @@ test("reserva y cobra dos tramos intermedios desde el buscador", async ({ page }
     { boardingStop: "Río Hermoso", dropoffStop: "Falkner", totalCents: 600000, payment: { amountCents: 600000 } },
     { boardingStop: "Falkner", dropoffStop: "Río Hermoso", totalCents: 600000, payment: { amountCents: 600000 } }
   ]);
-  await page.getByRole("link", { name: "Ver mi voucher" }).click();
-  await expect(page.getByRole("row").filter({ hasText: "Río Hermoso" })).toHaveCount(2);
+  await expect(page.getByRole("link", { name: "Río Hermoso", exact: true })).toHaveAttribute("href", /maps\/search/);
+  await page.getByRole("link", { name: "Ver mi boleto para imprimir" }).click();
+  await expect(page.locator(".boleto-recorrido strong")).toHaveText(["Río Hermoso", "Falkner"]);
+  await page.getByRole("link", { name: "Volver a la reserva" }).click();
+  await page.getByRole("link", { name: /Ver el otro tramo/ }).click();
+  await expect(page.locator(".boleto-recorrido strong")).toHaveText(["Falkner", "Río Hermoso"]);
 });
 
 test("el buscador de rutas conserva el vuelo elegido al continuar o agregar vuelta", async ({ page }) => {

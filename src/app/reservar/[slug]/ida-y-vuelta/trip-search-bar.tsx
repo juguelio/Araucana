@@ -1,6 +1,8 @@
 "use client";
 
 import { useContext, useEffect, useId, useRef, useState } from "react";
+import type { PickupPoint } from "@/lib/airport/pickup-zone";
+import { RoutePlacePicker } from "@/components/route-place-picker";
 import Link from "next/link";
 import "./private-trip-search.css";
 import { PrivateAirportChoiceContext, PrivateAirportContext } from "../private-airport-context";
@@ -146,7 +148,7 @@ function IconoCalendario() {
  * Un lugar de otro servicio en Desde/Hacia (pantalla única de «Reservar», 19-nov): Villa Traful,
  * Villa La Angostura… Elegirlo lleva al alta por salida de ese recorrido, en la misma pantalla.
  */
-export type LugarDeOtroServicio = { nombre: string; detalle: string; href: string; scroll?: boolean };
+export type LugarDeOtroServicio = { nombre: string; detalle: string; href: string; scroll?: boolean; point?: PickupPoint };
 
 export function TripSearchBar({
   orden, tramos, routeSlug, confirmarCambio = false,
@@ -311,18 +313,30 @@ export function TripSearchBar({
         </div>
       );
     }
+    const options = lugaresDelPanel(campo === "desde" ? hacia : desde);
+    const extras = campo === "desde" ? lugaresExtra?.desde : desde === "SMA" ? lugaresExtra?.hacia : [];
     return (
-      <button
-        type="button"
-        className="trip-search-field trip-search-place"
-        data-campo={campo}
-        data-abierto={abierto === campo || undefined}
-        aria-expanded={abierto === campo}
-        aria-controls={panelId}
-        onClick={() => alternar(campo)}
-      >
-        {contenido}
-      </button>
+      <div className="trip-search-field trip-search-place" data-abierto={abierto === campo || undefined}>
+        <button
+          type="button"
+          className="trip-search-place trip-place-trigger"
+          data-campo={campo}
+          data-abierto={abierto === campo || undefined}
+          aria-expanded={abierto === campo}
+          aria-controls={panelId}
+          onClick={() => alternar(campo)}
+        >
+          {contenido}
+        </button>
+        <RoutePlacePicker current={LUGARES[lugar].nombre} field={campo} locale={locale}
+          names={[...options.map(option => LUGARES[option].nombre), ...(extras ?? []).map(extra => extra.nombre)]}
+          pointFor={name => extras?.find(extra => extra.nombre === name)?.point}
+          linkFor={name => extras?.find(extra => extra.nombre === name)}
+          onChoose={(name) => {
+            const option = options.find(option => LUGARES[option].nombre === name);
+            if (option) elegirLugar(campo, option);
+          }} />
+      </div>
     );
   }
 
@@ -562,6 +576,7 @@ export function TripSearchBar({
       data-campo={campo} data-private-panel={clave} data-abierto={abierto === clave || undefined}
       aria-controls={panelId} aria-expanded={abierto === clave} onClick={() => alternar(clave)}>
       {contenido}
+      <small className="trip-place-map-hint">Ubicar en el mapa</small>
     </button>;
   }
 

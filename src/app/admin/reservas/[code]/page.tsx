@@ -1,3 +1,4 @@
+import { routeStopMapUrl } from "@/lib/booking/route-stops";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { PrivateTransferEdit } from "../../aeropuerto/reservar/private-edit";
 import { opcionesDeNave } from "../../aeropuerto/combi-modal";
@@ -307,7 +308,11 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
             <div>
               <span>Ruta</span>
               <strong>
-                {reservation.boardingStop ?? reservation.route.from} - {reservation.dropoffStop ?? reservation.route.to}
+                {airport || isChapelco ? `${reservation.route.from} - ${reservation.route.to}` : <>
+                  <a className="table-link" target="_blank" rel="noreferrer" href={routeStopMapUrl(reservation.boardingStop ?? reservation.route.from, reservation.route.stops)}>{reservation.boardingStop ?? reservation.route.from}</a>
+                  {" → "}
+                  <a className="table-link" target="_blank" rel="noreferrer" href={routeStopMapUrl(reservation.dropoffStop ?? reservation.route.to, reservation.route.stops)}>{reservation.dropoffStop ?? reservation.route.to}</a>
+                </>}
               </strong>
             </div>
             {airport ? (
@@ -381,6 +386,12 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
         </div>
       </section>
 
+      {isChapelco && reservation.chapelcoDetails && pickupPoint && (
+        <section className="plain-card admin-section">
+          <h2>Punto de búsqueda para Cerro Chapelco</h2>
+          <AirportAddressMap address={reservation.chapelcoDetails.pickupAddress} point={pickupPoint} />
+        </section>
+      )}
       {airport?.isPrivate && airport.privateStops && (
         <section className="plain-card admin-section">
           <h2>Traslado privado · paradas y nave</h2>

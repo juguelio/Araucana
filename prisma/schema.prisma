@@ -981,6 +981,7 @@ model ExcursionBooking {
   status         String    @default("PENDING_PAYMENT")
   /// Quién derivó la venta; `null` cuando se vendió directo.
   referredBy     String?
+  locations      Json?
   notes          String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt

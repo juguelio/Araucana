@@ -41,7 +41,7 @@ export default async function NewReservationPage({ searchParams }: NewReservatio
   // Chapelco van por su cuenta.
   const rutasCrudas = (await listAdminRoutes())
     .filter((ruta) => ruta.isActive && ruta.bookingMode !== "AIRPORT" && ruta.bookingMode !== "CHAPELCO")
-    .map((ruta) => ({ id: ruta.id, from: ruta.from, to: ruta.to, bookingMode: ruta.bookingMode, currency: ruta.currency }));
+    .map((ruta) => ({ id: ruta.id, from: ruta.from, to: ruta.to, bookingMode: ruta.bookingMode, currency: ruta.currency, stops: ruta.stops }));
   // `excludeAirport`: el aeropuerto se reserva por vuelo, no por salida horaria (issue #79).
   const salidasCrudas = (await listAdminSchedules({ bookableOnly: true, excludeAirport: true }))
     .filter((schedule) => schedule.availableSeats > 0)
@@ -85,10 +85,10 @@ export default async function NewReservationPage({ searchParams }: NewReservatio
   const lugaresExtra = {
     desde: origenes(salidas, rutas)
       .filter((item) => claveDeLugar(item.nombre) !== SAN_MARTIN)
-      .map((item) => ({ nombre: item.nombre, detalle: salidasDe(item.salidas), href: `${NUEVA}?desde=${encodeURIComponent(item.nombre)}` })),
+      .map((item) => ({ nombre: item.nombre, point: item.point, detalle: salidasDe(item.salidas), href: `${NUEVA}?desde=${encodeURIComponent(item.nombre)}` })),
     hacia: destinosDesde(salidas, sanMartin, rutas)
       .map((item) => ({
-        nombre: item.nombre,
+        nombre: item.nombre, point: item.point,
         detalle: salidasDe(item.salidas),
         href: `${NUEVA}?desde=${encodeURIComponent(sanMartin)}&hacia=${encodeURIComponent(item.nombre)}`
       }))

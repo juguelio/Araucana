@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { PlacePicker } from "@/components/place-picker";
+import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import { useRouter } from "next/navigation";
 import type { PublicRouteDto } from "@/lib/booking/types";
 import type { ChapelcoAvailabilityDto } from "@/lib/chapelco/types";
@@ -15,8 +17,8 @@ const CHAPELCO_FIELD_ORDER = [
   "serviceDate",
   "ascentSlot",
   "passengerCount",
-  "pickupName",
   "pickupAddress",
+  "pickupName",
   "firstName",
   "lastName",
   "email",
@@ -67,10 +69,10 @@ export function ChapelcoCheckoutForm({ route, initialAvailability }: ChapelcoChe
   const [passengerCount, setPassengerCount] = useState(1);
   const [halfFareCount, setHalfFareCount] = useState(0);
   const [freeFareCount, setFreeFareCount] = useState(0);
-  const [pickupName, setPickupName] = useState("");
+  const [nameOverride, setNameOverride] = useState("");
   const [pickupAddress, setPickupAddress] = useState("");
-  const [pickupLatitude, setPickupLatitude] = useState(-40.1576);
-  const [pickupLongitude, setPickupLongitude] = useState(-71.3534);
+  const [pickupPoint, setPickupPoint] = useState<PickupPoint | null>(null);
+  const pickupName = nameOverride || (pickupPoint ? pickupAddress.split(",")[0].trim().slice(0, 120) : "");
   const [pickupNotes, setPickupNotes] = useState("");
   const [passenger, setPassenger] = useState<PassengerForm>(initialPassenger);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -120,14 +122,6 @@ export function ChapelcoCheckoutForm({ route, initialAvailability }: ChapelcoChe
     }));
   }
 
-  function setMapPointFromClick(event: MouseEvent<HTMLButtonElement>) {
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const x = (event.clientX - bounds.left) / bounds.width;
-    const y = (event.clientY - bounds.top) / bounds.height;
-    setPickupLongitude(Number((-71.43 + x * 0.18).toFixed(6)));
-    setPickupLatitude(Number((-40.11 - y * 0.1).toFixed(6)));
-  }
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -152,15 +146,15 @@ export function ChapelcoCheckoutForm({ route, initialAvailability }: ChapelcoChe
       nextErrors.pickupName = "Ingresa el hotel o lugar.";
     }
 
-    if (!pickupAddress.trim()) {
-      nextErrors.pickupAddress = "Ingresa la direccion.";
+    if (!pickupPoint) {
+      nextErrors.pickupAddress = "Elegí una dirección de la lista o marcá el punto en el mapa.";
     }
 
     if (availability.isServiceActive && !hasCapacity) {
       nextErrors.passengerCount = "No quedan cupos suficientes para ese horario.";
     }
 
-    if (Object.keys(nextErrors).length > 0) {
+    if (!pickupPoint || Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
       setError("Revisa los campos marcados.");
       return;
@@ -176,8 +170,8 @@ export function ChapelcoCheckoutForm({ route, initialAvailability }: ChapelcoChe
       freeFareCount,
       pickupName,
       pickupAddress,
-      pickupLatitude,
-      pickupLongitude,
+      pickupLatitude: pickupPoint[0],
+      pickupLongitude: pickupPoint[1],
       pickupNotes: pickupNotes.trim() || null,
       passenger: buildPassengerPayload(passenger)
     });
@@ -330,47 +324,21 @@ export function ChapelcoCheckoutForm({ route, initialAvailability }: ChapelcoChe
             <h2 className="route-title">Hotel y mapa</h2>
           </div>
           <div className="pickup-fields">
+            <fieldset className="pickup-place-field" disabled={isSubmitting}>
+              <PlacePicker label="Dirección de búsqueda" name="pickupAddress" scope="shared" maxLength={180} required
+                locationLabel="del punto de búsqueda" mapActionLabel="Ubicar el punto de búsqueda en el mapa"
+                value={pickupAddress} point={pickupPoint} onChange={(address, point) => {
+                  setPickupAddress(address);
+                  setPickupPoint(point);
+                  if (point) setFieldErrors((errors) => ({ ...errors, pickupAddress: undefined }));
+                }} />
+              {fieldError(fieldErrors, "pickupAddress")}
+            </fieldset>
             <label>
               Hotel o lugar
-              <input value={pickupName} onChange={(event) => setPickupName(event.target.value)} disabled={isSubmitting} />
+              <input name="pickupName" maxLength={120} value={pickupName} onChange={(event) => setNameOverride(event.target.value)} disabled={isSubmitting} />
               {fieldError(fieldErrors, "pickupName")}
             </label>
-            <label>
-              Direccion
-              <input value={pickupAddress} onChange={(event) => setPickupAddress(event.target.value)} disabled={isSubmitting} />
-              {fieldError(fieldErrors, "pickupAddress")}
-            </label>
-            <button className="chapelco-map" type="button" onClick={setMapPointFromClick} disabled={isSubmitting}>
-              <span
-                className="map-marker"
-                style={{
-                  left: `${((pickupLongitude + 71.43) / 0.18) * 100}%`,
-                  top: `${((-40.11 - pickupLatitude) / 0.1) * 100}%`
-                }}
-              />
-            </button>
-            <div className="coordinate-grid">
-              <label>
-                Latitud
-                <input
-                  type="number"
-                  step="0.000001"
-                  value={pickupLatitude}
-                  onChange={(event) => setPickupLatitude(Number(event.target.value))}
-                  disabled={isSubmitting}
-                />
-              </label>
-              <label>
-                Longitud
-                <input
-                  type="number"
-                  step="0.000001"
-                  value={pickupLongitude}
-                  onChange={(event) => setPickupLongitude(Number(event.target.value))}
-                  disabled={isSubmitting}
-                />
-              </label>
-            </div>
             <label>
               Observaciones
               <textarea value={pickupNotes} onChange={(event) => setPickupNotes(event.target.value)} disabled={isSubmitting} />

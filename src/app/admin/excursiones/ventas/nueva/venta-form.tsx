@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { BookingLocationFields } from "@/components/booking-location-fields";
 import { FieldError } from "@/app/admin/form-ui";
 import { initialAdminFormState, type AdminFormState } from "@/app/admin/form-state";
 import { crearVentaDeExcursionAction } from "../actions";
@@ -50,6 +51,8 @@ export function VentaDeExcursionForm({ excursiones, porDefecto }: { excursiones:
           <FieldError id="passengerCount-error" message={state.fieldErrors.passengerCount} />
         </label>
       </div>
+
+      <BookingLocationFields disabled={pending} error={state.fieldErrors.locations} />
 
       <h3>Pasajero</h3>
       <div className="admin-form-grid">

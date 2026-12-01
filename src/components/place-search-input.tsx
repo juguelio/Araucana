@@ -3,22 +3,25 @@ import { createPortal } from "react-dom";
 import { fetchPlaceSuggestions } from "@/lib/airport/client-place-suggestions";
 import type { AirportPlaceSuggestion } from "@/lib/airport/place-suggestions";
 import { suggestRouteMapPlaces } from "@/lib/operations/route-map-places";
-import type { TripCoordinates } from "@/lib/special-trips/data";
-import styles from "./trip-form.module.css";
+import type { PickupPoint } from "@/lib/airport/pickup-zone";
+import styles from "./place-picker.module.css";
 
 type Props = {
   label: string;
   value: string;
   hasPoint: boolean;
   required?: boolean;
+  name?: string;
+  scope?: "worldwide" | "shared";
+  maxLength?: number;
   placeholder?: string;
-  onChange: (name: string, point: TripCoordinates | null) => void;
+  onChange: (name: string, point: PickupPoint | null) => void;
 };
 
-type Option = { label: string; point: TripCoordinates; source: AirportPlaceSuggestion["source"] | "reference"; approximate: boolean };
+type Option = { label: string; point: PickupPoint; source: AirportPlaceSuggestion["source"] | "reference"; approximate: boolean; lodgingId?: string };
 type Remote = { query: string; options: Option[]; failed?: boolean };
 
-export function TripPlaceInput({ label, value, hasPoint, required, placeholder, onChange }: Props) {
+export function PlaceSearchInput({ label, value, hasPoint, required, placeholder, name, scope = "worldwide", maxLength = 500, onChange }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const popup = useRef<HTMLDivElement>(null);
@@ -29,7 +32,7 @@ export function TripPlaceInput({ label, value, hasPoint, required, placeholder, 
   const term = editing ? value.trim() : "";
   const searching = term.length >= 3 && term.length <= 160;
   const result = remote?.query === term ? remote : null;
-  const options: Option[] = searching ? suggestRouteMapPlaces(term).slice(0, 4).map((place) => ({
+  const options: Option[] = searching && scope === "worldwide" ? suggestRouteMapPlaces(term).slice(0, 4).map((place) => ({
     label: place.name, point: place.coords, source: "reference", approximate: true
   })) : [];
   for (const option of result?.options ?? []) {
@@ -42,14 +45,14 @@ export function TripPlaceInput({ label, value, hasPoint, required, placeholder, 
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const matches = await fetchPlaceSuggestions(term, "worldwide", controller.signal);
+        const matches = await fetchPlaceSuggestions(term, scope, controller.signal);
         if (!controller.signal.aborted) setRemote({ query: term, options: matches.flatMap((m) => m.point ? [{ ...m, point: m.point }] : []) });
       } catch {
         if (!controller.signal.aborted) setRemote({ query: term, options: [], failed: true });
       }
     }, 350);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [searching, term]);
+  }, [scope, searching, term]);
 
   // El formulario tiene varias grillas y paneles. Anclar la lista al campo en el viewport evita que la recorten.
   useLayoutEffect(() => {
@@ -96,7 +99,7 @@ export function TripPlaceInput({ label, value, hasPoint, required, placeholder, 
     if (input.current?.matches(":disabled")) return;
     setEditing(false);
     setActive(-1);
-    onChange(option.label.slice(0, 500), option.point);
+    onChange(option.label.slice(0, maxLength), option.point);
   }
 
   function handleKey(event: KeyboardEvent<HTMLInputElement>) {
@@ -115,7 +118,7 @@ export function TripPlaceInput({ label, value, hasPoint, required, placeholder, 
 
   const field = <input id={id} ref={input} type="text" role="combobox" aria-autocomplete="list" aria-expanded={hasOptions}
     aria-controls={hasOptions ? id + "-options" : undefined} aria-activedescendant={hasOptions && active >= 0 ? id + "-" + active : undefined}
-    maxLength={500} autoComplete="off" value={value} placeholder={placeholder} required={required}
+    maxLength={maxLength} name={name} autoComplete="off" value={value} placeholder={placeholder ?? "Buscá ciudad, dirección o lugar"} required={required}
     onFocus={() => { if (!hasPoint) { setEditing(true); setActive(-1); } }}
     onBlur={() => setEditing(false)} onKeyDown={handleKey} onChange={(e) => {
       setEditing(true); setActive(-1); setRemote(null); onChange(e.target.value, null);
@@ -139,7 +142,10 @@ export function TripPlaceInput({ label, value, hasPoint, required, placeholder, 
         : "Sin coincidencias. Podés escribir el lugar o ubicarlo en el mapa."}</p>}
       {result && result.options.length > 0 && <p className={styles.placeSources}>
         {result.options.some((o) => o.source === "locationiq") && <a href="https://locationiq.com" target="_blank" rel="noreferrer">LocationIQ</a>}
-        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>
+        {result.options.some(o => o.source === "municipal" && !o.lodgingId?.startsWith("nqn-")) && <a href="https://sanmartindelosandes.gob.ar/alojamientos/" target="_blank" rel="noreferrer">Turismo San Martín de los Andes</a>}
+        {result.options.some(o => o.lodgingId?.startsWith("nqn-")) && <a href="https://turismo.neuquen.gob.ar/alojamientos/" target="_blank" rel="noreferrer">Turismo Neuquén</a>}
+        {result.options.some(o => o.source === "georef") && <a href="https://www.argentina.gob.ar/georef" target="_blank" rel="noreferrer">GeoRef Argentina</a>}
+        {result.options.some(o => o.source === "locationiq" || o.source === "photon") && <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>}
       </p>}
     </div>, document.body)}
   </>;
