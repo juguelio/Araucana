@@ -19,12 +19,14 @@
 }
 .rt-quick button, .rt-event-nav :is(button, select), .rt-date input, .rt-filters button { padding: 5px 10px; font-size: 13px; }
 .rt-date { color: var(--ink-soft); font-size: 12px; font-weight: 650; }
-.rt-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.rt-time-scroll { container-type: inline-size; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.rt-time-track { display: grid; gap: 8px; padding-block: 4px; }
+.rt-days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .rt-days button { display: flex; align-items: baseline; justify-content: center; gap: 5px; min-width: 0; min-height: 38px; padding: 5px 0; border: 1px solid transparent; border-radius: 7px; background: var(--primary-soft); color: var(--primary-deep); }
 .rt-days span { font-size: 12px; }
 .rt-days strong { font-size: 16px; line-height: 1.1; }
 .rt-days button[aria-pressed=true], .rt-filters button[aria-pressed=true] { background: var(--primary); color: white; border-color: var(--primary); }
-.rt-slider { padding: 0 5px; container-type: inline-size; }
+.rt-slider { padding: 0 5px; }
 .rt-slider input { display: block; width: 100%; height: 25px; margin: -3px 0 0; padding: 0; accent-color: var(--primary); cursor: ew-resize; }
 .rt-ticks { position: relative; height: 5px; margin: -1px 7px 0; }
 .rt-ticks i { position: absolute; top: 0; height: 4px; border-left: 1px solid var(--primary); }

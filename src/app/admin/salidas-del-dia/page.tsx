@@ -12,7 +12,7 @@ import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
 import { CHAPELCO_BOOKING_MODE, chapelcoActiveReservationStatuses } from "@/lib/chapelco/constants";
 import { buildDayBoard, dayRange, isDateKey, localDateKey, shiftDateKey, type BoardArea, type BoardRow } from "@/lib/operations/day-board";
 import { cargarOcupacionDelDia } from "@/lib/fleet/cargar-ocupacion";
-import { cargarMapaDeRecorridos } from "@/lib/operations/route-map-repository";
+import { readMapWindow } from "./map-window";
 import { Paginador } from "@/components/admin-list/paginador";
 import { paginarNaves } from "@/lib/vehicles/fleet-table";
 import { FleetAssignmentForm } from "../fleet-assignment-form";
@@ -56,11 +56,8 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
   const today = localDateKey(now);
   const dateKey = isDateKey(params?.date) ? params.date : today;
   if (params?.vista === "mapa") {
-    const firstDay = shiftDateKey(dateKey, -3);
-    const lastDay = shiftDateKey(dateKey, 3);
-    const [data, occupations, fleet, drivers] = await Promise.all([
-      cargarMapaDeRecorridos(dateKey, canEditRoutes),
-      cargarOcupacionDelDia(firstDay, lastDay),
+    const [{ data, occupations, firstDay, lastDay }, fleet, drivers] = await Promise.all([
+      readMapWindow(dateKey, canEditRoutes),
       prisma.vehicle.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { ...VEHICLE_SELECT, internalNumber: true, licensePlate: true } }),
       prisma.user.findMany({ where: { isActive: true, role: "DRIVER" }, orderBy: [{ name: "asc" }, { email: "asc" }], select: DRIVER_SELECT })
     ]);

@@ -377,3 +377,43 @@ test("Secretaría elige sugerencias internacionales en Desde y Hacia y conserva 
   await expect(originPin).toHaveCount(0);
   await expect(page.getByRole("button", { name: renamed, exact: true })).toHaveCount(0);
 });
+
+test("la rueda lateral recorre horas y carga más días con sus salidas", async ({ page }) => {
+  await page.route("https://tile.openstreetmap.org/**", route => route.abort());
+  expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
+  await page.goto("/admin/salidas-del-dia?date=2032-04-27&vista=mapa&hora=11%3A27");
+  const rail = page.getByRole("region", { name: "Navegación horizontal por días y horas" });
+  const days = rail.locator(".rt-days button");
+  const date = page.getByLabel("Ir a fecha");
+  const time = page.getByLabel("Hora", { exact: true });
+  const slider = rail.getByRole("slider");
+  const departures = page.getByRole("complementary", { name: "Salidas del día", exact: true });
+
+  await expect(days).toHaveCount(7);
+  await page.getByRole("button", { name: "Rutas", exact: true }).click();
+  await rail.hover();
+  const weekWidth = await rail.evaluate(node => node.scrollWidth);
+  await page.mouse.wheel(40, 0);
+  await expect(time).not.toHaveValue("11:27");
+  await page.mouse.wheel(-40, 0);
+  await expect(time).toHaveValue("11:27");
+
+  // Un solo gesto atraviesa el extremo incluso cuando la semana todavía se está cargando.
+  await page.mouse.wheel(weekWidth, 0);
+  await expect(date).toHaveValue("2032-05-04");
+  await expect(time).toHaveValue("11:27");
+  await expect(days).toHaveCount(14);
+  await expect(departures.locator(`a[href*="salida=${scheduleId}#"]`)).toHaveText("Neuquén → Junín de los Andes");
+  await expect(page).toHaveURL(/date=2032-05-04.*hora=11%3A27/);
+  await expect(page.getByRole("button", { name: "Rutas", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  // Recorrer la barra nativa también agrega fechas, sin desplazar lo que se estaba mirando.
+  const right = await rail.evaluate(node => { node.scrollLeft = node.scrollWidth; return node.scrollLeft; });
+  await expect(days).toHaveCount(21);
+  await expect.poll(() => rail.evaluate(node => node.scrollLeft)).toBe(right);
+  await expect(date).toHaveValue("2032-05-04");
+  await rail.hover();
+  await page.mouse.wheel(-weekWidth, 0);
+  await expect(date).toHaveValue("2032-04-27");
+  await expect(slider).toHaveAttribute("aria-valuetext", /11:27/);
+});

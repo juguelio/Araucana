@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { loadMapWindow } from "./load-map-window";
 import { localDateKey, type BoardArea } from "@/lib/operations/day-board";
 import { mapPinKey } from "@/lib/operations/route-map-places";
 import {
@@ -133,23 +134,38 @@ function VehicleDetails({ position, snapshot, at, data }: { position: VehiclePos
 
 type Props = { crew: CrewOptions; data: MapData; dateKey: string; now: number; initialTime?: string };
 
-export function RouteMapView({ crew, data, dateKey, now, initialTime }: Props) {
+type MapWeek = Awaited<ReturnType<typeof loadMapWindow>>;
+
+export function RouteMapView({ crew: baseCrew, data: baseData, dateKey, now, initialTime }: Props) {
   const router = useRouter();
   const initial = localInstant(dateKey, initialTime && /^([01]\d|2[0-3]):[0-5]\d$/.test(initialTime) ? initialTime : dateKey === dateKeyOf(now) ? clock.format(now) : "23:59");
-  const source = `${data.from}|${dateKey}|${initialTime ?? ""}`;
+  const source = `${baseData.from}|${dateKey}|${initialTime ?? ""}`;
   const [cursor, setCursor] = useState({ source, at: initial });
   if (cursor.source !== source) setCursor({ source, at: initial });
   const at = cursor.source === source ? cursor.at : initial;
   const day = dateKeyOf(at);
+
+  const [timeline, setTimeline] = useState<{ base: MapData; extra: MapWeek[]; status: "idle" | "loading" | "error" }>({ base: baseData, extra: [], status: "idle" });
+  if (timeline.base !== baseData) setTimeline({ base: baseData, extra: [], status: "idle" });
+  const weeks = useMemo(() => [baseData, ...timeline.extra.map(w => w.data)], [baseData, timeline.extra]);
+  const first = baseData.from;
+  const until = weeks[weeks.length - 1].until;
+  const selectedWeek = timeline.extra.find(w => w.data.from <= at && at < w.data.until);
+  const data = selectedWeek?.data ?? baseData;
+  const crew = selectedWeek ? { ...baseCrew, firstDay: selectedWeek.firstDay, lastDay: selectedWeek.lastDay, occupations: selectedWeek.occupations } : baseCrew;
+  const rail = useRef<HTMLDivElement>(null);
+  const lastPosition = useRef<{ first: number; at: number } | null>(null);
+  const loading = useRef<{ base: MapData; until: number } | null>(null);
+  const queued = useRef<{ base: MapData; at: number } | null>(null);
   const [area, setArea] = useState<BoardArea | "">("");
   const [selectedPlace, setSelectedPlace] = useState<MapPlace | null>(null);
   const [selectedVehicle, setSelectedVehicle] = useState("");
 
   const snapshot = useMemo(() => projectRouteMap(data, at), [data, at]);
   const filtered = useMemo(() => data.movements.filter((movement) => !area || movement.area === area), [data.movements, area]);
-  const events = useMemo(() => eventsInWindow(filtered, data.from, data.until), [filtered, data.from, data.until]);
+  const events = useMemo(() => weeks.flatMap(w => eventsInWindow(area ? w.movements.filter(m => m.area === area) : w.movements, w.from, w.until)), [weeks, area]);
   const eventTimes = useMemo(() => [...new Set(events.map((event) => event.at))], [events]);
-  const weekDays = useMemo(() => Array.from({ length: Math.ceil((data.until - data.from) / DAY) }, (_, i) => data.from + i * DAY), [data.from, data.until]);
+  const weekDays = useMemo(() => Array.from({ length: Math.round((until - first) / DAY) }, (_, i) => first + i * DAY), [first, until]);
   const dayEvents = events.filter((event) => dateKeyOf(event.at) === day);
   const prev = eventTimes.find((time, index) => time < at && (index === eventTimes.length - 1 || eventTimes[index + 1] >= at));
   const next = eventTimes.find((time) => time > at);
@@ -217,15 +233,94 @@ export function RouteMapView({ crew, data, dateKey, now, initialTime }: Props) {
     else window.history.replaceState(null, "", href);
   }
 
+  async function loadMore() {
+    if (loading.current?.base === baseData && loading.current.until === until) return;
+    const request = { base: baseData, until };
+    loading.current = request;
+    setTimeline(t => ({ ...t, status: "loading" }));
+    try {
+      const week = await loadMapWindow(dateKeyOf(until + 3 * DAY));
+      if (week.data.from !== until) throw new Error("El período no es contiguo.");
+      setTimeline(t => t.base !== baseData || (t.extra.at(-1)?.data.until ?? baseData.until) !== until ? t :
+        { ...t, extra: [...t.extra, week], status: "idle" });
+    } catch {
+      setTimeline(t => t.base === baseData ? { ...t, status: "error" } : t);
+    } finally {
+      if (loading.current === request) loading.current = null;
+    }
+  }
+
   function goTo(value: number, commit = true) {
     if (!Number.isFinite(value)) return;
-    if (value < data.from || value >= data.until) {
+    queued.current = null;
+    if (value < first || value >= until) {
       updateUrl(value, true);
       return;
     }
     setCursor({ source, at: value });
     if (commit || dateKeyOf(value) !== day) updateUrl(value, false);
+    if (value >= until - DAY && timeline.status === "idle") void loadMore();
   }
+
+  // Una rueda puede cruzar el límite antes de que termine la consulta. Conservamos
+  // el destino del gesto salvo que el usuario elija otro momento mientras carga.
+  useLayoutEffect(() => {
+    const target = queued.current;
+    if (target?.base === baseData && target.at < until) {
+      queued.current = null;
+      setCursor({ source, at: target.at });
+      updateUrl(target.at, false);
+    }
+  }, [baseData, until, source]);
+
+  useLayoutEffect(() => {
+    const node = rail.current;
+    if (!node || (lastPosition.current?.first === first && lastPosition.current.at === at)) return;
+    lastPosition.current = { first, at };
+    const x = (at - first) / (until - first) * node.scrollWidth;
+    const margin = Math.min(42, node.clientWidth / 6);
+    if (x < node.scrollLeft + margin) node.scrollLeft = Math.max(0, x - margin);
+    else if (x > node.scrollLeft + node.clientWidth - margin) node.scrollLeft = x - node.clientWidth + margin;
+  }, [at, first, until]);
+
+  const scrub = useEffectEvent((pixels: number) => {
+    const node = rail.current;
+    if (!node || !pixels) return;
+    const delta = Math.round(pixels * (until - first) / node.scrollWidth / MINUTE);
+    const previous = queued.current?.base === baseData ? queued.current.at : at;
+    const target = Math.max(first, previous + (delta || Math.sign(pixels)) * MINUTE);
+    if (target >= until) {
+      goTo(until - MINUTE, false);
+      queued.current = { base: baseData, at: Math.min(target, until + 7 * DAY - MINUTE) };
+    } else {
+      goTo(target, false);
+    }
+  });
+  const commitWheel = useEffectEvent(() => updateUrl(at, false));
+
+  useEffect(() => {
+    const node = rail.current;
+    if (!node) return;
+    let pixels = 0;
+    let frame = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    function wheel(event: WheelEvent) {
+      if (event.ctrlKey || event.metaKey) return;
+      const horizontal = event.deltaX || (event.shiftKey ? event.deltaY : 0);
+      if (!horizontal || (!event.shiftKey && Math.abs(event.deltaY) > Math.abs(horizontal))) return;
+      event.preventDefault();
+      pixels += horizontal * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? node!.clientWidth : 1);
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; scrub(pixels); pixels = 0; });
+      clearTimeout(timer);
+      timer = setTimeout(commitWheel, 180);
+    }
+    node.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      node.removeEventListener("wheel", wheel);
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [source]);
 
   return (
     <section className="rt-view" aria-label="Mapa de recorridos">
@@ -243,7 +338,7 @@ export function RouteMapView({ crew, data, dateKey, now, initialTime }: Props) {
         <div className="rt-week-head">
           <div className="rt-week-nav">
             <button type="button" aria-label="Semana anterior" onClick={() => goTo(at - 7 * DAY)}>‹</button>
-            <strong>{shortDate.format(data.from)} – {shortDate.format(data.until - MINUTE)}</strong>
+            <strong>{shortDate.format(first)} – {shortDate.format(until - MINUTE)}</strong>
             <button type="button" aria-label="Semana siguiente" onClick={() => goTo(at + 7 * DAY)}>›</button>
           </div>
           <div className="rt-inputs">
@@ -251,24 +346,34 @@ export function RouteMapView({ crew, data, dateKey, now, initialTime }: Props) {
             <label className="rt-date"><span>Hora</span><input type="time" value={clock.format(at)} onChange={(e) => goTo(localInstant(day, e.target.value))} /></label>
           </div>
         </div>
-        <div className="rt-days" aria-label="Días de la semana">
-          {weekDays.map((value) => <button type="button" key={value} aria-label={dateLabel.format(value)} aria-pressed={dateKeyOf(value) === day} onClick={() => goTo(localInstant(dateKeyOf(value), clock.format(at)))}>
-            <span>{weekday.format(value).replace(".", "")}</span><strong>{dayNumber.format(value)}</strong>
-          </button>)}
-        </div>
-        <div className="rt-slider">
-          <input aria-label="Línea de tiempo de recorridos" aria-valuetext={timestamp(at)} type="range" min={data.from} max={data.until - MINUTE} step={MINUTE} value={at} onChange={(e) => goTo(Number(e.target.value), false)} onPointerUp={(e) => goTo(Number(e.currentTarget.value))} onKeyUp={(e) => goTo(Number(e.currentTarget.value))} />
-          <div className="rt-ticks" aria-hidden="true">{eventTimes.map((value) => <i key={value} style={{ left: `${100 * (value - data.from) / (data.until - data.from)}%` }} />)}</div>
-          <div className="rt-hour-scale" aria-hidden="true">
-            {weekDays.map((value) => (
-              <div key={value} className="rt-hour-day" data-selected={dateKeyOf(value) === day}>
-                {SCALE_HOURS.map((hour) => (
-                  <span key={hour} className="rt-hour">{hour}<span className="rt-hour-minutes">:00</span></span>
+        <div className="rt-time-scroll" ref={rail} role="region" aria-label="Navegación horizontal por días y horas"
+          onScroll={e => {
+            const node = e.currentTarget;
+            if (timeline.status === "idle" && node.scrollLeft > 0 && node.scrollLeft + node.clientWidth >= node.scrollWidth - 2) void loadMore();
+          }}>
+          <div className="rt-time-track" style={{ width: `${weekDays.length / 7 * 100}%`, minWidth: weekDays.length * 65 }}>
+            <div className="rt-days" aria-label="Días de la semana">
+              {weekDays.map((value) => <button type="button" key={value} aria-label={dateLabel.format(value)} aria-pressed={dateKeyOf(value) === day} onClick={() => goTo(localInstant(dateKeyOf(value), clock.format(at)))}>
+                <span>{weekday.format(value).replace(".", "")}</span><strong>{dayNumber.format(value)}</strong>
+              </button>)}
+            </div>
+            <div className="rt-slider">
+              <input aria-label="Línea de tiempo de recorridos" aria-valuetext={timestamp(at)} type="range" min={first} max={until - MINUTE} step={MINUTE} value={at} onChange={(e) => goTo(Number(e.target.value), false)} onPointerUp={(e) => goTo(Number(e.currentTarget.value))} onKeyUp={(e) => goTo(Number(e.currentTarget.value))} />
+              <div className="rt-ticks" aria-hidden="true">{eventTimes.map((value) => <i key={value} style={{ left: `${100 * (value - first) / (until - first)}%` }} />)}</div>
+              <div className="rt-hour-scale" aria-hidden="true">
+                {weekDays.map((value) => (
+                  <div key={value} className="rt-hour-day" data-selected={dateKeyOf(value) === day}>
+                    {SCALE_HOURS.map((hour) => (
+                      <span key={hour} className="rt-hour">{hour}<span className="rt-hour-minutes">:00</span></span>
+                    ))}
+                  </div>
                 ))}
               </div>
-            ))}
+            </div>
           </div>
         </div>
+        {timeline.status === "loading" && <small role="status">Cargando más días…</small>}
+        {timeline.status === "error" && <p role="alert">No se pudieron cargar los días siguientes. <button type="button" onClick={loadMore}>Reintentar</button></p>}
         <div className="rt-event-nav">
           <button type="button" disabled={prev === undefined} onClick={() => prev !== undefined && goTo(prev)} aria-label="Evento anterior">‹ <span>Anterior</span></button>
           <select aria-label="Ir a una salida, parada o llegada del día" value="" disabled={!dayEvents.length} onChange={(e) => e.target.value && goTo(Number(e.target.value))}>
