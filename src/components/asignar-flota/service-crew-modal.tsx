@@ -25,8 +25,8 @@ const dateFormat = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "sh
 const dayLabel = (day: string) => dateFormat.format(new Date(day));
 const clock = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Salta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-function CrewEditor({ movement, assignment, unit, options, hour, returnTo }: {
-  movement: FleetService; assignment: MapAssignment; unit?: MapCrewUnit; options: CrewOptions; hour?: string; returnTo?: string;
+function CrewEditor({ movement, assignment, unit, options, hour, returnTo, initialVehicleId }: {
+  movement: FleetService; assignment: MapAssignment; unit?: MapCrewUnit; options: CrewOptions; hour?: string; returnTo?: string; initialVehicleId?: string;
 }) {
   const { area, firstDay, lastDay } = movement;
   const [from, setFrom] = useState(movement.start === null ? "08:00" : clock.format(movement.start));
@@ -90,6 +90,7 @@ function CrewEditor({ movement, assignment, unit, options, hour, returnTo }: {
       naves={area === "AEROPUERTO" ? vehicles.map(v => ({ ...v, seats: v.seats === undefined ? undefined : butacasParaAeropuerto(v.seats) })) : vehicles}
       choferes={drivers}
       naveActual={unit?.vehicle.id}
+      initialNave={initialVehicleId}
       choferActual={unit?.driver?.id}
       ocupacionNaves={window ? ocupacionEnVentana(occupations, "nave", window) : undefined}
       ocupacionChoferes={window ? ocupacionEnVentana(occupations, "chofer", window) : undefined}
@@ -137,13 +138,13 @@ function CrewEditor({ movement, assignment, unit, options, hour, returnTo }: {
 
 export type FleetService = Pick<MapMovement, "area" | "title" | "start" | "end" | "firstDay" | "lastDay">;
 
-export function ServiceCrewModal({ movement: m, assignment, options, hour, returnTo, trigger = "Asignar nave y chofer", triggerClassName = "ghost-button" }: {
+export function ServiceCrewModal({ movement: m, assignment, options, hour, returnTo, trigger = "Asignar nave y chofer", triggerClassName = "ghost-button", initialVehicleId }: {
   movement: FleetService; assignment: MapAssignment; options: CrewOptions; hour?: string; returnTo?: string;
-  trigger?: string; triggerClassName?: string;
+  trigger?: string; triggerClassName?: string; initialVehicleId?: string;
 }) {
   return <RowModal
     trigger={trigger}
-    triggerLabel={`Asignar nave y chofer · ${m.title}`}
+    triggerLabel={`${trigger} · ${m.title}`}
     triggerClassName={triggerClassName}
     modalClassName="asignar-flota-modal aero-combi-modal"
     eyebrow="Asignar nave y chofer"
@@ -151,24 +152,24 @@ export function ServiceCrewModal({ movement: m, assignment, options, hour, retur
     subtitle={`${dayLabel(m.firstDay)} · ${m.start === null ? "Sin hora" : clock.format(m.start)}`}
     closeKey={JSON.stringify(assignment.units)}
   >
-    <ServiceCrewFields movement={m} assignment={assignment} options={options} hour={hour} returnTo={returnTo} />
+    <ServiceCrewFields movement={m} assignment={assignment} options={options} hour={hour} returnTo={returnTo} initialVehicleId={initialVehicleId} />
   </RowModal>;
 }
 
-export function ServiceCrewFields({ movement: m, assignment, options, hour, returnTo }: {
-  movement: FleetService; assignment: MapAssignment; options: CrewOptions; hour?: string; returnTo?: string;
+export function ServiceCrewFields({ movement: m, assignment, options, hour, returnTo, initialVehicleId }: {
+  movement: FleetService; assignment: MapAssignment; options: CrewOptions; hour?: string; returnTo?: string; initialVehicleId?: string;
 }) {
   return <>
     {assignment.units.map(unit => {
-      const editor = <CrewEditor key={unit.id} movement={m} assignment={assignment} unit={unit} options={options} hour={hour} returnTo={returnTo} />;
+      const editor = <CrewEditor key={unit.id} movement={m} assignment={assignment} unit={unit} options={options} hour={hour} returnTo={returnTo} initialVehicleId={initialVehicleId} />;
       return assignment.units.length === 1 ? editor : <details key={unit.id} className="aero-editar-nave">
         <summary>{unit.vehicle.label} · {unit.driver?.label ?? "Sin chofer"}</summary>{editor}
       </details>;
     })}
     {assignment.units.length > 0 && <details className="aero-editar-nave">
       <summary>Sumar otra nave</summary>
-      <CrewEditor movement={m} assignment={assignment} options={options} hour={hour} returnTo={returnTo} />
+      <CrewEditor movement={m} assignment={assignment} options={options} hour={hour} returnTo={returnTo} initialVehicleId={initialVehicleId} />
     </details>}
-    {assignment.units.length === 0 && <CrewEditor movement={m} assignment={assignment} options={options} hour={hour} returnTo={returnTo} />}
+    {assignment.units.length === 0 && <CrewEditor movement={m} assignment={assignment} options={options} hour={hour} returnTo={returnTo} initialVehicleId={initialVehicleId} />}
   </>;
 }
