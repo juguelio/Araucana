@@ -443,7 +443,7 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
 
                   <div className="naves-fila-menu">
                     <MenuFila etiqueta={`Más opciones de ${nombre}`}>
-                      {puedeAsignar ? <a className="menu-fila-item" href={`/admin/naves?fecha=${fechaAsignar}&asignar=${vehicle.id}#asignar-${vehicle.id}`}>Asignar a un servicio</a> : null}
+                      {puedeAsignar ? <a className="menu-fila-item" href={`${urlFlota({ fecha: fechaAsignar, asignar: vehicle.id })}#asignar-${vehicle.id}`}>Asignar a un servicio</a> : null}
                       <Link className="menu-fila-item" href={enlaceAlMapa(vehicle.id)}>Ver en el mapa</Link>
                       <Link className="menu-fila-item" href={ficha}>Ver ficha</Link>
                       <Link className="menu-fila-item" href={`${ficha}/recorridos`}>Recorridos</Link>
@@ -475,7 +475,7 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
                     options={crewPara(vehicle.id)}
                     hour={horaAsignar}
                     fecha={fechaAsignar}
-                    returnTo={`/admin/naves?fecha=${fechaAsignar}`}
+                    returnTo={urlFlota({ fecha: fechaAsignar })}
                   />
                 ) : null}
 
