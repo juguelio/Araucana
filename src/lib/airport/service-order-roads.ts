@@ -30,9 +30,17 @@ export function routeServiceOrder(block: ServiceOrderBlock, office: { latitude: 
   while (pending.length) {
     const preferred = pending.filter(row => priority(row.passenger) === departure);
     const candidates = fixed ? pending.slice(0, 1) : preferred.length ? preferred : pending;
-    const leg = roads.nearest(current, candidates.map(row => row.stop));
+    // La secuencia de pasajeros se elige como hasta ahora. Entre dos pasajeros, el mapa
+    // minimiza kilómetros por calles habilitadas, sin suponer que una avenida está despejada.
+    const betweenPassengers = passengers.length > 0;
+    const metric = betweenPassengers && candidates.length === 1 ? "meters" : "seconds";
+    const choice = roads.nearest(current, candidates.map(row => row.stop), metric);
+    if (!choice) return fallback("No se encontró un camino habilitado para completar la recorrida.");
+    const next = candidates[choice.index];
+    const leg = betweenPassengers && candidates.length > 1
+      ? roads.nearest(current, [next.stop], "meters")
+      : choice;
     if (!leg) return fallback("No se encontró un camino habilitado para completar la recorrida.");
-    const next = candidates[leg.index];
     pending.splice(pending.indexOf(next), 1);
     roadPath.push(...leg.path);
     passengers.push(next.passenger);

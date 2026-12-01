@@ -1,21 +1,21 @@
 type Position = [number, number];
 type Pin = { latitude: number; longitude: number };
-type Edge = { from: number; to: number; seconds: number };
+type Edge = { from: number; to: number; meters: number; seconds: number };
 type Stop = { edge: number; fraction: number; point: Position; uncertain: boolean };
 
-// Cola de prioridad para recorrer primero las calles con menor tiempo estimado acumulado.
-class TravelTimeQueue {
+// Cola de prioridad para recorrer primero las calles con menor costo acumulado.
+class RoadCostQueue {
   entries: [number, number][] = [];
-  push(edge: number, seconds: number) {
+  push(edge: number, cost: number) {
     let i = this.entries.length;
-    this.entries.push([edge, seconds]);
+    this.entries.push([edge, cost]);
     while (i > 0) {
       const parent = (i - 1) >> 1;
-      if (this.entries[parent][1] <= seconds) break;
+      if (this.entries[parent][1] <= cost) break;
       this.entries[i] = this.entries[parent];
       i = parent;
     }
-    this.entries[i] = [edge, seconds];
+    this.entries[i] = [edge, cost];
   }
   pop() {
     const first = this.entries[0];
@@ -43,8 +43,8 @@ export function streetNetwork(points: number[][], segments: number[][]) {
     const length = Math.hypot(dx, dy);
     const seconds = length * 3.6 / speedKmh;
     const forward = edges.length;
-    outgoing[from].push(edges.push({ from, to, seconds }) - 1);
-    if (both) outgoing[to].push(edges.push({ from: to, to: from, seconds }) - 1);
+    outgoing[from].push(edges.push({ from, to, meters: length, seconds }) - 1);
+    if (both) outgoing[to].push(edges.push({ from: to, to: from, meters: length, seconds }) - 1);
     return { from, to, dx, dy, length, forward, both };
   });
 
@@ -68,7 +68,7 @@ export function streetNetwork(points: number[][], segments: number[][]) {
     return stop;
   }
 
-  function nearest(start: Stop, candidates: Stop[]) {
+  function nearest(start: Stop, candidates: Stop[], metric: "seconds" | "meters" = "seconds") {
     const targets = new Map<number, number[]>();
     let best = Infinity, chosen = -1, last = -1;
     candidates.forEach((stop, i) => {
@@ -76,27 +76,27 @@ export function streetNetwork(points: number[][], segments: number[][]) {
       indices.push(i);
       targets.set(stop.edge, indices);
       if (stop.edge === start.edge && stop.fraction >= start.fraction) {
-        const seconds = (stop.fraction - start.fraction) * edges[start.edge].seconds;
-        if (seconds < best) { best = seconds; chosen = i; }
+        const cost = (stop.fraction - start.fraction) * edges[start.edge][metric];
+        if (cost < best) { best = cost; chosen = i; }
       }
     });
     const costs = new Float64Array(edges.length).fill(Infinity);
     const parent = new Int32Array(edges.length).fill(-1);
-    const queue = new TravelTimeQueue();
-    costs[start.edge] = (1 - start.fraction) * edges[start.edge].seconds;
+    const queue = new RoadCostQueue();
+    costs[start.edge] = (1 - start.fraction) * edges[start.edge][metric];
     queue.push(start.edge, costs[start.edge]);
     while (queue.entries.length) {
-      const [id, seconds] = queue.pop();
-      if (seconds >= best) break;
-      if (seconds !== costs[id]) continue;
+      const [id, cost] = queue.pop();
+      if (cost >= best) break;
+      if (cost !== costs[id]) continue;
       for (const next of outgoing[edges[id].to]) {
         const edge = edges[next];
         if (edge.to === edges[id].from && outgoing[edge.from].length > 1) continue;
         for (const i of targets.get(next) ?? []) {
-          const total = seconds + candidates[i].fraction * edge.seconds;
+          const total = cost + candidates[i].fraction * edge[metric];
           if (total < best) { best = total; chosen = i; last = id; }
         }
-        const total = seconds + edge.seconds;
+        const total = cost + edge[metric];
         if (total >= costs[next] || total >= best) continue;
         costs[next] = total;
         parent[next] = id;
