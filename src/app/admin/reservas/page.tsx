@@ -304,6 +304,7 @@ function FilaDeReserva({
 
   return (
     <li className={`reservas-fila ${reservationRowClassName(reservation.status) ?? ""}`} data-atencion={pideAtencion || undefined}>
+      <Link className="reservas-fila-hit" href={detailPath} aria-hidden="true" tabIndex={-1} />
       <span className="reservas-fila-hora">{reservation.travelTime ?? (reservation.bookingMode === "CHAPELCO" ? "Chapelco" : "—")}</span>
       <div className="reservas-fila-viaje">
         <span className="reservas-fila-ruta">{rutaCorta(reservation.route)}</span>
