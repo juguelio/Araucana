@@ -9,6 +9,7 @@ import { airportPickupStart } from "@/lib/airport/pickup-start";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
 import { CHAPELCO_BOOKING_MODE, chapelcoActiveReservationStatuses } from "@/lib/chapelco/constants";
 import { buildDayBoard, dayRange, isDateKey, localDateKey, shiftDateKey, type BoardArea, type BoardRow, type BoardUnit } from "@/lib/operations/day-board";
+import { cargarMapaDeRecorridos } from "@/lib/operations/route-map-repository";
 import { Paginador } from "@/components/admin-list/paginador";
 import { paginarNaves } from "@/lib/vehicles/fleet-table";
 import { FleetAssignmentForm } from "../fleet-assignment-form";
@@ -18,10 +19,12 @@ import { diaDelViaje, etiquetaRango, ultimoDia, whereVigenteEn } from "@/lib/spe
 import { addBoardUnitAction, addSpecialVehicleAction, createBoardScheduleAction, removeBoardScheduleAction, removeSpecialVehicleAction, setAirportDriverAction, setChapelcoDriverAction, setSpecialDriverAction } from "./actions";
 import { ScheduleCrewForm, type Option } from "./crew-form";
 import { BOARD_RETURN_FIELD, BOARD_RETURN_VALUE } from "./return-to";
+import { BoardViews } from "./board-views";
+import { RouteMapView } from "./route-map-view";
 import "./salidas-del-dia.css";
 
 type PageProps = {
-  searchParams?: Promise<{ date?: string; falta?: string; page?: string; programadas?: string; ppage?: string; notice?: string }>;
+  searchParams?: Promise<{ date?: string; falta?: string; page?: string; programadas?: string; ppage?: string; notice?: string; vista?: string; hora?: string; salida?: string }>;
 };
 
 const AREA_LABEL: Record<BoardArea, string> = { RUTA: "Ruta", AEROPUERTO: "Aeropuerto", CHAPELCO: "Chapelco", ESPECIAL: "Viaje especial" };
@@ -45,15 +48,24 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
   const user = await getCurrentReservationsUserOrRedirect();
   const canEditRoutes = isAdminRole(user.role);
   const params = await searchParams;
-  const today = localDateKey(new Date());
+  const now = new Date();
+  const today = localDateKey(now);
   const dateKey = isDateKey(params?.date) ? params.date : today;
-  const falta: "nave" | "chofer" | "sobrecupo" | "todo" | null =
+  if (params?.vista === "mapa") {
+    const data = await cargarMapaDeRecorridos(dateKey, canEditRoutes);
+    return (
+      <AdminShell title="Salidas del día" eyebrow="Operación" role={user.role}>
+        <BoardViews dateKey={dateKey} map />
+        <RouteMapView data={data} dateKey={dateKey} now={now.getTime()} initialTime={params.hora} />
+      </AdminShell>
+    );
+  }
+  const requestedFilter =
     params?.falta === "nave" || params?.falta === "chofer" || params?.falta === "sobrecupo"
       ? params.falta
       : params?.falta === "1" || params?.falta === "todo"
         ? "todo"
         : null;
-  const onlyMissing = falta !== null;
   const page = Math.max(1, Number.parseInt(String(params?.page ?? ""), 10) || 1);
   const programmedPage = Math.max(1, Number.parseInt(String(params?.ppage ?? ""), 10) || 1);
   const programmedOpen = params?.programadas === "1";
@@ -184,16 +196,22 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
   // Servicios reales primero; la programación sin demanda va aparte y colapsada (issue #258).
   const serviceRows = board.rows.filter((row) => !row.programmed);
   const programmedRows = board.rows.filter((row) => row.programmed);
-  const rows = falta
-    ? serviceRows.filter((row) =>
-        falta === "nave" ? row.missingVehicle
-        : falta === "chofer" ? row.missingDriver
-        : falta === "sobrecupo" ? row.overbooked
-        : row.missingVehicle || row.missingDriver || row.overbooked
-      )
-    : serviceRows;
-  const servicesPage = paginarNaves(rows, page, PAGE_SIZE);
-  const programmedPageData = paginarNaves(programmedRows, programmedPage, PAGE_SIZE);
+  const focusedRow = params?.salida ? board.rows.find((row) => row.area === "RUTA" &&
+    (row.serviceId === params.salida || row.units.some((unit) => unit.scheduleId === params.salida))) : undefined;
+  const matchesFilter = (row: BoardRow) => requestedFilter === "nave" ? row.missingVehicle
+    : requestedFilter === "chofer" ? row.missingDriver
+    : requestedFilter === "sobrecupo" ? row.overbooked
+    : row.missingVehicle || row.missingDriver || row.overbooked;
+  const falta = focusedRow && (focusedRow.programmed || !matchesFilter(focusedRow)) ? null : requestedFilter;
+  const onlyMissing = falta !== null;
+  const rows = falta ? serviceRows.filter(matchesFilter) : serviceRows;
+  // Las salidas sin pasajeros tienen paginación propia. El enlace del mapa puede apuntar a cualquiera de las dos listas.
+  function pageFor(selectedRows: BoardRow[], fallback: number) {
+    const index = focusedRow ? selectedRows.indexOf(focusedRow) : -1;
+    return index < 0 ? fallback : 1 + Math.floor(index / PAGE_SIZE);
+  }
+  const servicesPage = paginarNaves(rows, pageFor(rows, page), PAGE_SIZE);
+  const programmedPageData = paginarNaves(programmedRows, pageFor(programmedRows, programmedPage), PAGE_SIZE);
   const emptyMessage = onlyMissing && serviceRows.length
     ? "No hay servicios con ese faltante para este día."
     : programmedRows.length
@@ -250,6 +268,7 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
   const renderRow = (row: BoardRow) => (
     <li
       key={row.key}
+      id={row.key}
       className="sd-row"
       data-area={row.area}
       data-sigue={row.continuing || undefined}
@@ -320,6 +339,7 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
         </nav>
       }
     >
+      <BoardViews dateKey={dateKey} map={false} />
       {params?.notice ? <p className="admin-notice" role="status">{params.notice}</p> : null}
 
       <section className="sd-head">
@@ -420,7 +440,7 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
       )}
 
       {programmedRows.length > 0 && !falta ? (
-        <details className="plain-card sd-programmed" open={programmedOpen || programmedPageData.page > 1 ? true : undefined}>
+        <details className="plain-card sd-programmed" open={programmedOpen || focusedRow?.programmed || programmedPageData.page > 1 ? true : undefined}>
           <div id="programacion" className="sd-ancla" />
           <summary>
             <strong>Ver la programación del día ({programmedRows.length})</strong>

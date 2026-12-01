@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { movementPath, resolveMapPlace, routeProgress } from "./route-map-places";
+
+describe("lugares del mapa de recorridos", () => {
+  it("reúne los alias de una misma ciudad y distingue los destinos terrestres del aeropuerto", () => {
+    expect(resolveMapPlace("  nqn  ")).toEqual(resolveMapPlace("Neuquén"));
+    expect(resolveMapPlace("S. M. Andes")).toEqual(resolveMapPlace("SAN MARTIN DE LOS ANDES"));
+    expect(resolveMapPlace("Aeropuerto NQN")?.key).not.toBe(resolveMapPlace("NQN")?.key);
+    expect(resolveMapPlace("CPC")?.key).not.toBe(resolveMapPlace("Cerro Chapelco")?.key);
+  });
+
+  it("usa las coordenadas cargadas y conserva los lugares que faltan ubicar", () => {
+    const precise = resolveMapPlace("SMA", [-40.163, -71.355]);
+    expect(precise?.coords).toEqual([-40.163, -71.355]);
+    expect(precise?.key).toEqual(resolveMapPlace("SMA")?.key);
+    expect(resolveMapPlace("Otro paraje, Neuquén")?.coords).toBeNull();
+    expect(resolveMapPlace("Estación Norte", [91, -52])?.coords).toBeNull();
+    expect(resolveMapPlace("  ")).toBeNull();
+    expect(resolveMapPlace("Hostería", [-40, -70])?.key).not.toBe(resolveMapPlace("Hostería", [-38, -68])?.key);
+  });
+});
+
+describe("avance estimado por los tramos del recorrido", () => {
+  const from = resolveMapPlace("Origen", [-40, -71])!;
+  const stop = resolveMapPlace("Parada", [-39, -71])!;
+  const to = resolveMapPlace("Destino", [-39, -70])!;
+
+  it("llega a la parada en su horario y sigue en el sentido del siguiente tramo", () => {
+    const path = movementPath({ from, to, start: 0, end: 100, stops: [{ place: stop, at: 80 }] });
+    expect(routeProgress(path, 40)).toEqual({ coords: [-39.5, -71], angle: 0 });
+    expect(routeProgress(path, 80)).toEqual({ coords: [-39, -71], angle: 90 });
+    expect(routeProgress(path, 90)).toEqual({ coords: [-39, -70.5], angle: 90 });
+    expect(routeProgress(path, 100)).toBeNull();
+  });
+
+  it("respeta la forma del recorrido con paradas sin hora y tolera duplicados en los extremos", () => {
+    const path = movementPath({ from, to, start: 0, end: 100, stops: [
+      { place: from, at: null }, { place: stop, at: null }, { place: to, at: null },
+    ] });
+    const first = routeProgress(path, 25);
+    const last = routeProgress(path, 75);
+    expect(first?.coords[1]).toBe(-71);
+    expect(first?.coords[0]).toBeGreaterThan(-40);
+    expect(last?.coords[0]).toBe(-39);
+    expect(last?.coords[1]).toBeGreaterThan(-71);
+  });
+
+  it("sin un segundo horario y punto conocidos no proyecta la posición", () => {
+    const path = movementPath({ from, to: resolveMapPlace("Falta ubicar"), start: 0, end: 100, stops: [] });
+    expect(routeProgress(path, 25)).toBeNull();
+    expect(routeProgress(movementPath({ from, to, start: 0, end: null, stops: [] }), 25)).toBeNull();
+  });
+});

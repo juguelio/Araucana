@@ -1,0 +1,115 @@
+import { randomUUID } from "node:crypto";
+import { PrismaClient } from "@prisma/client";
+import { expect, test } from "@playwright/test";
+import bcrypt from "bcryptjs";
+import { emptyLeg } from "../../src/lib/special-trips/data";
+
+if (!process.env.E2E_DATABASE_URL || process.env.E2E_ISOLATED_DATABASE !== "1") throw new Error("Se requiere una base de prueba aislada.");
+const db = new PrismaClient({ datasourceUrl: process.env.E2E_DATABASE_URL });
+const token = randomUUID();
+const email = `mapa-${token}@example.com`;
+const password = `Prueba-${token}`;
+const local = (at: string) => new Date(`${at}:00-03:00`);
+let vehicleId: string;
+let routeId: string;
+let scheduleId: string;
+let tripId: string;
+let opportunityId: string;
+
+test.beforeAll(async () => {
+  await db.user.create({ data: { email, role: "SECRETARY", isActive: true, passwordHash: await bcrypt.hash(password, 4) } });
+  const vehicle = await db.vehicle.create({ data: { name: "Minibús del mapa", internalNumber: "243" } });
+  vehicleId = vehicle.id;
+  const trip = { status: "CONFIRMED", billingMode: "ACCOUNT", currency: "ARS", payments: [], passengers: 8 };
+  const ida = await db.specialTrip.create({ data: {
+    ...trip, serviceDate: new Date("2032-04-23"), endDate: new Date("2032-04-24"), client: "Especial nocturno", destinationSearch: "NQN",
+    legs: [{ ...emptyLeg, origin: "SMA", destination: "NQN", departure: "2032-04-23T22:00", arrival: "2032-04-24T06:00" }],
+    assignments: { create: { vehicleId, startsAt: local("2032-04-23T21:00"), endsAt: local("2032-04-24T14:00") } }
+  } });
+  tripId = ida.id;
+  const opportunity = await db.specialTrip.create({ data: {
+    ...trip, client: "Salida hacia San Martín", serviceDate: new Date("2032-04-24"), destinationSearch: "SMA",
+    legs: [{ ...emptyLeg, origin: "Neuquén", destination: "SMA", departure: "2032-04-24T16:00", arrival: "2032-04-24T21:00" }]
+  } });
+  opportunityId = opportunity.id;
+  const route = await db.travelRoute.create({ data: {
+    slug: `prueba-mapa-${token}`, from: "Neuquén", to: "Junín de los Andes", via: "", durationMin: 240,
+    priceCents: 10000, category: "Regular", description: "Prueba de mapa", stops: [],
+    schedules: { create: { vehicleId, departureAt: local("2032-05-04T10:00"), arrivalAt: local("2032-05-04T14:00") } }
+  }, include: { schedules: { select: { id: true } } } });
+  routeId = route.id;
+  scheduleId = route.schedules[0].id;
+});
+
+test.afterAll(async () => {
+  if (routeId) await db.travelRoute.delete({ where: { id: routeId } });
+  await db.specialTrip.deleteMany({ where: { id: { in: [tripId, opportunityId].filter(Boolean) } } });
+  if (vehicleId) await db.vehicle.delete({ where: { id: vehicleId } });
+  await db.user.deleteMany({ where: { email } });
+  await db.$disconnect();
+});
+
+test("Secretaría sigue una llegada nocturna, consulta el hueco en Neuquén y vuelve a la fecha del cursor", async ({ page }) => {
+  expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
+  await page.goto("/admin/salidas-del-dia?date=2032-04-23");
+  await page.getByRole("link", { name: "Mapa de recorridos" }).click();
+  const timeline = page.getByRole("slider", { name: "Línea de tiempo de recorridos" });
+  await expect(timeline).toBeVisible();
+  await expect(page.locator(".sd-map-arrow").first()).toBeVisible();
+  await page.getByLabel("Localidad", { exact: true }).selectOption({ label: "Neuquén" });
+  await page.getByRole("button", { name: "Evento siguiente" }).click();
+  await expect(timeline).toHaveAttribute("aria-valuetext", /06:00/);
+  await page.getByRole("button", { name: /Int\. 243/ }).click();
+  const details = page.locator(".rt-vehicle-detail");
+  await expect(details).toContainText("Comprometida hasta");
+  await expect(details).toContainText("14:00");
+  await expect(details.getByRole("link", { name: "Salida hacia San Martín" })).toHaveAttribute("href", `/admin/viajes-especiales/${opportunityId}`);
+  await expect(details).toContainText("Revisar traslado");
+  const nextCommitment = details.getByRole("link", { name: /Neuquén.*Junín/ });
+  await expect(nextCommitment).toHaveAttribute("href", `/admin/salidas-del-dia?date=2032-05-04&salida=${scheduleId}#${encodeURIComponent(`ruta-${routeId}-${local("2032-05-04T10:00").toISOString()}`)}`);
+  await page.getByRole("button", { name: "Evento anterior" }).click();
+  await expect(timeline).toHaveAttribute("aria-valuetext", /22:00/);
+  await page.getByRole("button", { name: "Evento siguiente" }).click();
+  await page.getByRole("link", { name: "Listado", exact: true }).click();
+  await expect(page).toHaveURL(/date=2032-04-24/);
+  await page.getByRole("link", { name: "Mapa de recorridos" }).click();
+  await page.getByLabel("Localidad", { exact: true }).selectOption({ label: "San Martín de los Andes" });
+  const panel = page.getByRole("complementary", { name: "Detalle de la flota" });
+  await expect(panel.getByRole("link", { name: "Salida hacia San Martín" })).toBeVisible();
+  await db.specialTripAssignment.create({ data: { tripId: opportunityId, vehicleId,
+    startsAt: local("2032-04-24T16:00"), endsAt: local("2032-04-24T21:00") } });
+  await page.reload();
+  await page.getByLabel("Localidad", { exact: true }).selectOption({ label: "San Martín de los Andes" });
+  await expect(panel.getByRole("button", { name: /Int\. 243/ })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Salida hacia San Martín" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Semana siguiente" }).click();
+  await expect(page.getByLabel("Ir a fecha")).toHaveValue("2032-05-01");
+  await expect(page.getByLabel("Localidad", { exact: true }).locator("option:checked")).toHaveText("San Martín de los Andes");
+  await expect(panel.getByRole("button", { name: /Int\. 243/ })).toBeVisible();
+});
+
+test("el enlace de Secretaría abre la página de la salida en la programación y conserva el listado al cambiar de pestaña", async ({ page }) => {
+  const serviceDate = "2032-05-04";
+  // Seis salidas anteriores llenan la primera página de la programación sin pasajeros.
+  await db.schedule.createMany({ data: Array.from({ length: 6 }, (_, index) => ({
+    routeId, departureAt: local(`${serviceDate}T0${index + 1}:00`), arrivalAt: local(`${serviceDate}T0${index + 1}:45`)
+  })) });
+  expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
+  await page.goto(`/admin/salidas-del-dia?date=${serviceDate}&vista=mapa&hora=09:00`);
+  const panel = page.getByRole("complementary", { name: "Detalle de la flota" });
+  await panel.getByLabel("Localidad", { exact: true }).selectOption({ label: "Junín de los Andes" });
+  const arrivals = panel.locator("details").filter({ has: page.locator("summary", { hasText: "Próximas llegadas" }) });
+  await arrivals.getByRole("link", { name: /Neuquén.*Junín/ }).click();
+  await expect(page).toHaveURL(new RegExp(`salida=${scheduleId}#`));
+  const fragment = decodeURIComponent(new URL(page.url()).hash.slice(1));
+  const targeted = page.locator(".sd-programmed li").and(page.locator(`[id="${fragment}"]`));
+  await expect(targeted).toBeVisible();
+  await expect(targeted).toBeInViewport();
+  await expect(targeted).toContainText("10:00");
+  await expect(targeted).toContainText("Minibús del mapa");
+  await expect(page.locator(".sd-programmed .pagination-actual").first()).toHaveText("2");
+  await page.goto(`/admin/salidas-del-dia?date=${serviceDate}&ppage=2&programadas=1`);
+  await page.getByRole("link", { name: "Mapa de recorridos" }).click();
+  await page.getByRole("link", { name: "Listado", exact: true }).click();
+  await expect(page.locator(".sd-programmed .pagination-actual").first()).toHaveText("2");
+});
