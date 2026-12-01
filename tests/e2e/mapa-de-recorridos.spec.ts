@@ -12,6 +12,7 @@ const password = `Prueba-${token}`;
 const clientWithPin = `Grupo con destino marcado ${token}`;
 const clientWithSuggestions = `Grupo con sugerencias mundiales ${token}`;
 const local = (at: string) => new Date(`${at}:00-03:00`);
+let driverId: string;
 let vehicleId: string;
 let routeId: string;
 let scheduleId: string;
@@ -20,6 +21,8 @@ let opportunityId: string;
 
 test.beforeAll(async () => {
   await db.user.create({ data: { email, role: "SECRETARY", isActive: true, passwordHash: await bcrypt.hash(password, 4) } });
+  const driver = await db.user.create({ data: { email: `chofer-${email}`, name: "Chofer del mapa", role: "DRIVER", isActive: true } });
+  driverId = driver.id;
   const vehicle = await db.vehicle.create({ data: { name: "Minibús del mapa", internalNumber: "243" } });
   vehicleId = vehicle.id;
   const trip = { status: "CONFIRMED", billingMode: "ACCOUNT", currency: "ARS", payments: [], passengers: 8 };
@@ -47,21 +50,30 @@ test.afterAll(async () => {
   if (routeId) await db.travelRoute.delete({ where: { id: routeId } });
   await db.specialTrip.deleteMany({ where: { OR: [{ id: { in: [tripId, opportunityId].filter(Boolean) } }, { client: { in: [clientWithPin, clientWithSuggestions] } }] } });
   if (vehicleId) await db.vehicle.delete({ where: { id: vehicleId } });
-  await db.user.deleteMany({ where: { email } });
+  await db.user.deleteMany({ where: { email: { in: [email, `chofer-${email}`] } } });
   await db.$disconnect();
 });
 
 test("Secretaría sigue una llegada nocturna, consulta el hueco en Neuquén y vuelve a la fecha del cursor", async ({ page }) => {
+  await page.route("https://tile.openstreetmap.org/**", route => route.abort());
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
   await page.goto("/admin/salidas-del-dia?date=2032-04-23");
   await page.getByRole("link", { name: "Mapa de recorridos" }).click();
   const timeline = page.getByRole("slider", { name: "Línea de tiempo de recorridos" });
   await expect(timeline).toBeVisible();
   await expect(page.locator(".sd-map-arrow").first()).toBeVisible();
+  const departures = page.getByRole("complementary", { name: "Salidas del día", exact: true });
+  await expect(departures).toContainText("Especial nocturno");
+  await expect(departures).not.toContainText("Salida hacia San Martín");
+  await expect(page.locator("summary").filter({ hasText: /^(En viaje|Próximas salidas)/ })).toHaveCount(0);
+  const fleetToggle = page.locator("summary").filter({ hasText: /^Detalle de la flota$/ });
+  await fleetToggle.click();
   await page.getByLabel("Localidad", { exact: true }).selectOption({ label: "Neuquén" });
   await page.getByRole("button", { name: "Evento siguiente" }).click();
   await expect(timeline).toHaveAttribute("aria-valuetext", /06:00/);
   await page.getByRole("button", { name: /Int\. 243/ }).click();
+  await expect(departures).not.toContainText("Especial nocturno");
+  await expect(departures).toContainText("Salida hacia San Martín");
   const details = page.locator(".rt-vehicle-detail");
   await expect(details).toContainText("Comprometida hasta");
   await expect(details).toContainText("14:00");
@@ -75,12 +87,24 @@ test("Secretaría sigue una llegada nocturna, consulta el hueco en Neuquén y vu
   await page.getByRole("link", { name: "Listado", exact: true }).click();
   await expect(page).toHaveURL(/date=2032-04-24/);
   await page.getByRole("link", { name: "Mapa de recorridos" }).click();
-  await page.getByLabel("Localidad", { exact: true }).selectOption({ label: "San Martín de los Andes" });
-  const panel = page.getByRole("complementary", { name: "Detalle de la flota" });
-  await expect(panel.getByRole("link", { name: "Salida hacia San Martín" })).toBeVisible();
-  await db.specialTripAssignment.create({ data: { tripId: opportunityId, vehicleId,
-    startsAt: local("2032-04-24T16:00"), endsAt: local("2032-04-24T21:00") } });
+  // El cierre del día sigue ofreciendo la salida de las 16:00.
+  await page.getByRole("button", { name: "Cierre del día" }).click();
+  await expect(departures).toContainText("16:00");
+  await departures.getByRole("button", { name: "Asignar nave y chofer" }).click();
+  await departures.getByLabel("Nave", { exact: true }).selectOption(vehicleId);
+  await departures.getByLabel("Chofer", { exact: true }).selectOption(driverId);
+  await departures.getByRole("button", { name: "Guardar asignación" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Nave sumada al viaje" })).toBeVisible();
+  await expect(page).toHaveURL(/vista=mapa/);
+  await expect(page.getByLabel("Hora", { exact: true })).toHaveValue("23:59");
+  await expect(departures).toContainText("Chofer del mapa");
   await page.reload();
+  await expect(departures).toContainText("Chofer del mapa");
+  expect(await db.specialTripAssignment.findFirst({ where: { tripId: opportunityId } })).toMatchObject({
+    vehicleId, driverId, startsAt: local("2032-04-24T16:00"), endsAt: local("2032-04-24T21:00")
+  });
+  const panel = page.getByRole("complementary", { name: "Detalle de la flota" });
+  await fleetToggle.click();
   await page.getByLabel("Localidad", { exact: true }).selectOption({ label: "San Martín de los Andes" });
   await expect(panel.getByRole("button", { name: /Int\. 243/ })).toBeVisible();
   await expect(panel.getByRole("link", { name: "Salida hacia San Martín" })).toHaveCount(0);
@@ -88,6 +112,66 @@ test("Secretaría sigue una llegada nocturna, consulta el hueco en Neuquén y vu
   await expect(page.getByLabel("Ir a fecha")).toHaveValue("2032-05-01");
   await expect(page.getByLabel("Localidad", { exact: true }).locator("option:checked")).toHaveText("San Martín de los Andes");
   await expect(panel.getByRole("button", { name: /Int\. 243/ })).toBeVisible();
+});
+
+test("cada asignación del mapa llega al servicio elegido", async ({ page }) => {
+  const admin = `admin-${email}`;
+  const day = "2032-05-04";
+  const serviceDate = new Date(day);
+  const flight = await db.flight.create({ data: { number: `PM${token.slice(0, 6)}`, origin: "Aeroparque", scheduledAt: local(day + "T17:00") } });
+  const passenger = await db.passenger.create({ data: { firstName: "Mapa", lastName: "Prueba", email, phone: "", documentType: "", documentId: "" } });
+  const reservations = { passengerId: passenger.id, status: "CONFIRMED", totalCents: 1000 };
+  const chapelco = await db.travelRoute.create({ data: { slug: `cerro-${token}`, from: "SMA", to: "Chapelco", via: "", durationMin: 40,
+    priceCents: 1000, category: "Regular", description: "", stops: [], bookingMode: "CHAPELCO", specialType: "CHAPELCO" } });
+  const vans: string[] = [];
+  try {
+    await db.user.create({ data: { email: admin, role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(password, 4) } });
+    for (const kind of ["privado", "compartido", "cerro", "ruta"]) {
+      const vehicle = await db.vehicle.create({ data: { name: `Combi ${kind}`,
+        seats: { create: Array.from({ length: 12 }, (_, i) => ({ number: String(i + 1), row: i + 1, column: 1 })) } } });
+      vans.push(vehicle.id);
+    }
+    for (const kind of ["privado", "compartido"]) {
+      await db.reservation.create({ data: { ...reservations, code: token + kind, shortCode: token + kind, bookingMode: "AIRPORT",
+        airportDetails: { create: { flightId: flight.id, serviceDate, flightNumber: flight.number, direction: "ARRIVAL",
+          isPrivate: kind === "privado", privateStops: [{ destination: "Junín", passengers: 1 }] } } } });
+    }
+    await db.reservation.create({ data: { ...reservations, code: token + "cerro", shortCode: token + "cerro", routeId: chapelco.id, bookingMode: "CHAPELCO",
+      chapelcoDetails: { create: { serviceDate, ascentSlot: "08:30", pickupName: "Hotel", pickupAddress: "Centro", pickupLatitude: -40.1, pickupLongitude: -71.3 } } } });
+    await page.route("https://tile.openstreetmap.org/**", route => route.abort());
+    expect((await page.request.post("/api/v1/auth/login", { data: { email: admin, password } })).status()).toBe(200);
+    await db.schedule.update({ where: { id: scheduleId }, data: { vehicleId: null } });
+    await page.goto(`/admin/salidas-del-dia?date=${day}&vista=mapa&hora=13%3A44`);
+    const panel = page.getByRole("complementary", { name: "Salidas del día", exact: true });
+    const assign = async (title: RegExp, vehicleId: string, driver: string) => {
+      const row = panel.getByRole("listitem").filter({ has: page.getByRole("link", { name: title }) });
+      await row.getByRole("button", { name: "Asignar nave y chofer" }).click();
+      await row.getByLabel("Nave", { exact: true }).selectOption(vehicleId);
+      await row.getByLabel("Chofer", { exact: true }).selectOption(driver);
+      await row.getByRole("button", { name: "Guardar asignación" }).click();
+      await expect(row.locator("small").first()).toContainText(driver ? "Chofer del mapa" : "Sin chofer");
+      await expect(page.getByLabel("Hora", { exact: true })).toHaveValue("13:44");
+    };
+    await assign(/Traslado privado/, vans[0], driverId);
+    await assign(/Traslado ·/, vans[1], "");
+    await assign(/Ascenso a Chapelco/, vans[2], driverId);
+    await assign(/Neuquén.*Junín/, vans[3], driverId);
+    const airport = await db.airportVehicleAssignment.findMany({ where: { flightId: flight.id }, include: { privateReservation: true } });
+    expect(airport).toHaveLength(2);
+    expect(airport.find(a => a.vehicleId === vans[0])).toMatchObject({ privateReservation: { code: token + "privado" }, driverId });
+    expect(airport.find(a => a.vehicleId === vans[1])).toMatchObject({ privateReservationId: null, driverId: null });
+    expect(await db.chapelcoRun.findFirst({ where: { operationDay: { routeId: chapelco.id } }, include: { vehicleDuty: true } }))
+      .toMatchObject({ ascentSlot: "08:30", vehicleDuty: { vehicleId: vans[2], driverId } });
+    expect(await db.schedule.findFirst({ where: { routeId } })).toMatchObject({ vehicleId: vans[3], driverId });
+  } finally {
+    await db.schedule.updateMany({ where: { routeId }, data: { vehicleId, driverId: null } });
+    await db.reservation.deleteMany({ where: { passengerId: passenger.id } });
+    await db.flight.delete({ where: { id: flight.id } });
+    await db.travelRoute.delete({ where: { id: chapelco.id } });
+    await db.vehicle.deleteMany({ where: { id: { in: vans } } });
+    await db.passenger.delete({ where: { id: passenger.id } });
+    await db.user.deleteMany({ where: { email: admin } });
+  }
 });
 
 test("el enlace de Secretaría abre la página de la salida en la programación y conserva el listado al cambiar de pestaña", async ({ page }) => {
@@ -99,6 +183,7 @@ test("el enlace de Secretaría abre la página de la salida en la programación 
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
   await page.goto(`/admin/salidas-del-dia?date=${serviceDate}&vista=mapa&hora=09:00`);
   const panel = page.getByRole("complementary", { name: "Detalle de la flota" });
+  await page.locator("summary").filter({ hasText: /^Detalle de la flota$/ }).click();
   await panel.getByLabel("Localidad", { exact: true }).selectOption({ label: "Junín de los Andes" });
   const arrivals = panel.locator("details").filter({ has: page.locator("summary", { hasText: "Próximas llegadas" }) });
   await arrivals.getByRole("link", { name: /Neuquén.*Junín/ }).click();
@@ -176,6 +261,7 @@ test("un destino marcado en un especial se proyecta al llegar y pierde el pin al
 
   await page.goto(mapUrl);
   await expect(page.getByRole("button", { name: "Ver todo el mapa" })).toBeVisible();
+  await page.locator("summary").filter({ hasText: /^Detalle de la flota$/ }).click();
   await page.getByLabel("Localidad", { exact: true }).selectOption({ label: renamed });
   await page.getByText(/Recorridos con datos pendientes/).click();
   const incomplete = page.locator(".rt-incomplete li").filter({ has: page.getByRole("link", { name: clientWithPin, exact: true }) });
@@ -256,6 +342,7 @@ test("Secretaría elige sugerencias internacionales en Desde y Hacia y conserva 
   await expect(originPin).toBeVisible();
   await expect(destinationPin).toBeVisible();
   const panel = page.getByRole("complementary", { name: "Detalle de la flota" });
+  await page.locator("summary").filter({ hasText: /^Detalle de la flota$/ }).click();
   await panel.getByLabel("Localidad", { exact: true }).selectOption({ label: destination.label });
   await panel.getByRole("link", { name: clientWithSuggestions, exact: true }).click();
   await editTrip.click();

@@ -82,7 +82,7 @@ export async function saveScheduleCrewAction(_state: CrewState, formData: FormDa
 
   const vehicleChanged = vehicleId !== current.vehicleId;
   const driverChanged = driverId !== current.driverId;
-  if (!vehicleChanged && !driverChanged) redirectToBoard(dateKey, "La salida ya tenía esa nave y ese chofer.");
+  if (!vehicleChanged && !driverChanged) redirectToBoard(dateKey, "La salida ya tenía esa nave y ese chofer.", formData);
 
   if (driverId && driverChanged && !(await activeDriver(driverId))) {
     return { error: "Ese chofer no está disponible: elegí un chofer activo." };
@@ -120,7 +120,7 @@ export async function saveScheduleCrewAction(_state: CrewState, formData: FormDa
     revalidatePath(`/rutas/${current.route.slug}`);
     revalidatePath(`/reservar/${current.route.slug}`);
   }
-  redirectToBoard(dateKey, vehicleChanged ? "Salida actualizada." : driverId ? "Chofer asignado a la salida." : "Chofer quitado de la salida.");
+  redirectToBoard(dateKey, vehicleChanged ? "Salida actualizada." : driverId ? "Chofer asignado a la salida." : "Chofer quitado de la salida.", formData);
 }
 
 /** Chofer de una combi ya asignada a un vuelo. Agregar o quitar la combi sigue en las acciones del aeropuerto. */
@@ -163,11 +163,11 @@ export async function setChapelcoDriverAction(formData: FormData) {
     select: { driverId: true, operationDayId: true, operationDay: { select: { serviceDate: true } }, vehicle: { select: { name: true } }, driver: { select: { name: true, email: true } } }
   });
   const fallbackDate = boardDate(formData, new Date());
-  if (!duty) redirectToBoard(fallbackDate, "Esa nave ya no está en la operación de Chapelco.");
+  if (!duty) redirectToBoard(fallbackDate, "Esa nave ya no está en la operación de Chapelco.", formData);
   const day = duty.operationDay.serviceDate.toISOString().slice(0, 10);
-  if (duty.driverId === driverId) redirectToBoard(day, "La nave ya tenía ese chofer.");
+  if (duty.driverId === driverId) redirectToBoard(day, "La nave ya tenía ese chofer.", formData);
   const driver = driverId ? await activeDriver(driverId) : null;
-  if (driverId && !driver) redirectToBoard(day, "Ese chofer no está disponible: elegí un chofer activo.");
+  if (driverId && !driver) redirectToBoard(day, "Ese chofer no está disponible: elegí un chofer activo.", formData);
 
   await prisma.chapelcoVehicleDuty.update({ where: { id }, data: { driverId } });
   await recordEntityAuditAfterCommit(prisma, {
@@ -179,7 +179,7 @@ export async function setChapelcoDriverAction(formData: FormData) {
   });
   revalidatePath("/admin/chapelco");
   revalidatePath("/admin/salidas-del-dia");
-  redirectToBoard(day, driverId ? "Chofer asignado a la nave." : "Chofer quitado de la nave.");
+  redirectToBoard(day, driverId ? "Chofer asignado a la nave." : "Chofer quitado de la nave.", formData);
 }
 
 // ── Más flexibilidad desde el tablero (pedido de Jugue, 16-nov): crear salidas, sumar unidades y
@@ -271,7 +271,7 @@ function afterUnitChange(result: UnitResult, formData: FormData): CrewState {
     revalidatePath(`/rutas/${schedule.slug}`);
     revalidatePath(`/reservar/${schedule.slug}`);
   }
-  redirectToBoard(boardDate(formData, schedule.departureAt), summary);
+  redirectToBoard(boardDate(formData, schedule.departureAt), summary, formData);
 }
 
 /** Sumar otra nave (con su chofer) a una salida: el cupo pasa a ser la suma de los asientos. */
@@ -345,12 +345,12 @@ export async function setSpecialDriverAction(formData: FormData) {
     select: { driverId: true, tripId: true, vehicle: { select: { name: true } }, driver: { select: { name: true, email: true } }, trip: { select: { client: true, serviceDate: true } } }
   });
   const fallback = boardDate(formData, new Date());
-  if (!assignment) redirectToBoard(fallback, "Esa nave ya no está en el viaje.");
+  if (!assignment) redirectToBoard(fallback, "Esa nave ya no está en el viaje.", formData);
   // Se vuelve al día que se estaba mirando: un viaje de varios días se edita desde cualquiera de sus días.
   const dateKey = tripBoardDate(formData, assignment.trip.serviceDate);
-  if (assignment.driverId === driverId) redirectToBoard(dateKey, "La nave ya tenía ese chofer.");
+  if (assignment.driverId === driverId) redirectToBoard(dateKey, "La nave ya tenía ese chofer.", formData);
   const driver = driverId ? await activeDriver(driverId) : null;
-  if (driverId && !driver) redirectToBoard(dateKey, "Ese chofer no está disponible: elegí un chofer activo.");
+  if (driverId && !driver) redirectToBoard(dateKey, "Ese chofer no está disponible: elegí un chofer activo.", formData);
   await prisma.$transaction(async (tx) => {
     await tx.specialTripAssignment.update({ where: { id }, data: { driverId } });
     await touchTrip(tx, assignment.tripId);
@@ -358,7 +358,7 @@ export async function setSpecialDriverAction(formData: FormData) {
   await auditTrip(actor, assignment.tripId, assignment.trip.client, `Chofer de la nave ${assignment.vehicle.name} cambiado en el viaje.`, { driver: personLabel(assignment.driver) }, { driver: personLabel(driver) });
   revalidatePath("/admin/salidas-del-dia");
   revalidatePath(`/admin/viajes-especiales/${assignment.tripId}`);
-  redirectToBoard(dateKey, driverId ? "Chofer asignado al viaje." : "Chofer quitado del viaje.");
+  redirectToBoard(dateKey, driverId ? "Chofer asignado al viaje." : "Chofer quitado del viaje.", formData);
 }
 
 /**
@@ -373,9 +373,11 @@ export async function addSpecialVehicleAction(_state: BoardFormState, formData: 
   const trip = await prisma.specialTrip.findUnique({ where: { id: tripId }, select: { id: true, client: true, serviceDate: true, endDate: true, status: true } });
   if (!trip) return { error: "El viaje ya no existe." };
   const dateKey = tripBoardDate(formData, trip.serviceDate);
-  // La nave queda ocupada el viaje entero: «desde» el día que sale y «hasta» el día que vuelve.
-  const startsAt = timeOnDay(trip.serviceDate.toISOString().slice(0, 10), value(formData, "from"));
-  const endsAt = timeOnDay(ultimoDia(trip).toISOString().slice(0, 10), value(formData, "to"));
+  // El mapa asigna por tramo. El listado usa las fechas del viaje completo.
+  const startDay = value(formData, "startDay") || trip.serviceDate.toISOString().slice(0, 10);
+  const startsAt = timeOnDay(startDay, value(formData, "from"));
+  const endDay = value(formData, "endDay") || ultimoDia(trip).toISOString().slice(0, 10);
+  const endsAt = timeOnDay(endDay, value(formData, "to"));
   if (!vehicleId) return { error: "Elegí la nave." };
   if (!startsAt || !endsAt || endsAt <= startsAt) return { error: "Revisá el horario: «hasta» tiene que ser después de «desde»." };
   const vehicle = await prisma.vehicle.findUnique({ where: { id: vehicleId }, select: { name: true, isActive: true } });
@@ -385,6 +387,9 @@ export async function addSpecialVehicleAction(_state: BoardFormState, formData: 
 
   const result = await prisma.$transaction(async (tx) => {
     await lockFleet(tx, [vehicleId]);
+    if (await tx.specialTripAssignment.findFirst({ where: { tripId, vehicleId, startsAt: { lt: endsAt }, endsAt: { gt: startsAt } } })) {
+      return { error: "Esa nave ya tiene un turno en el viaje en ese horario." };
+    }
     const found = trip.status === "CANCELLED" ? [] : await fleetConflicts(tx, { vehicleId, startsAt, endsAt }, trip.id);
     const conflicts = [...new Map(found.map((c) => [c.id, c])).values()];
     const confirmation = conflictKey(conflicts, [trip.id, vehicleId, startsAt.toISOString(), endsAt.toISOString()]);
@@ -398,7 +403,7 @@ export async function addSpecialVehicleAction(_state: BoardFormState, formData: 
   await auditTrip(actor, trip.id, trip.client, `Nave ${vehicle.name} sumada al viaje.`, null, { vehicle: vehicle.name, driver: personLabel(driver), from: value(formData, "from"), to: value(formData, "to") });
   revalidatePath("/admin/salidas-del-dia");
   revalidatePath(`/admin/viajes-especiales/${trip.id}`);
-  redirectToBoard(dateKey, "Nave sumada al viaje.");
+  redirectToBoard(dateKey, "Nave sumada al viaje.", formData);
 }
 
 /** Quitar una nave de un viaje especial. */

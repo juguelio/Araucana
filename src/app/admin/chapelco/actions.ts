@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
-import { CHAPELCO_BOOKING_MODE } from "@/lib/chapelco/constants";
-import { addChapelcoVehicleDuty } from "@/lib/chapelco/repository";
+import { CHAPELCO_BOOKING_MODE, chapelcoAscentSlots } from "@/lib/chapelco/constants";
+import { addChapelcoVehicleDuty, createChapelcoRunInTransaction, ChapelcoError } from "@/lib/chapelco/repository";
 import { conflictKey, dayInterval, lockFleet, recordAcceptance, specialConflicts, type FleetConflict } from "@/lib/special-trips/conflicts";
 import { dateOnly } from "@/lib/special-trips/data";
 import { prisma } from "@/lib/db/prisma";
@@ -77,6 +77,10 @@ export async function assignChapelcoVehicle(_state: unknown, form: FormData): Pr
   const vehicleId = value(form, "vehicleId");
   if (!serviceDate || !vehicleId) return { error: "Elegí la fecha y una nave." };
 
+  const driverId = value(form, "driverId") || null;
+  const slotText = value(form, "ascentSlot");
+  const ascentSlot = chapelcoAscentSlots.find(slot => slot === slotText);
+  if (slotText && !ascentSlot) return { error: "Elegí un horario de ascenso válido." };
   const result = await prisma.$transaction(async (tx) => {
     await lockFleet(tx, [vehicleId]);
     const [route, vehicle] = await Promise.all([
@@ -95,9 +99,18 @@ export async function assignChapelcoVehicle(_state: unknown, form: FormData): Pr
     });
     if (operation.status === "CANCELLED") return { error: "La operación de ese día está cancelada." };
     const current = await tx.chapelcoVehicleDuty.findUnique({ where: { operationDayId_vehicleId: { operationDayId: operation.id, vehicleId } } });
+    if (driverId && !(await tx.user.findFirst({ where: { id: driverId, isActive: true, role: "DRIVER" } }))) {
+      return { error: "Elegí un chofer activo." };
+    }
+    if (current?.driverId && driverId && current.driverId !== driverId) {
+      return { error: "La nave tiene otro chofer para la jornada. Revisá la asignación de Chapelco." };
+    }
     const duty = await addChapelcoVehicleDuty({
-      operationDayId: operation.id, vehicleId, capacity: vehicle._count.seats, driverId: current?.driverId, notes: current?.notes
+      operationDayId: operation.id, vehicleId, capacity: vehicle._count.seats, driverId: driverId ?? current?.driverId, notes: current?.notes
     }, tx);
+    if (ascentSlot) {
+      await createChapelcoRunInTransaction(tx, { direction: "UP", vehicleDutyId: duty.id, operationDayId: operation.id, ascentSlot });
+    }
     await recordAcceptance(tx, "CHAPELCO", duty.id, user.id, conflicts);
     // Volver a asignar una nave que ya estaba activa ese día no cambia nada y no deja fila.
     if (current?.status !== "ACTIVE") {
@@ -108,11 +121,14 @@ export async function assignChapelcoVehicle(_state: unknown, form: FormData): Pr
       });
     }
     return { saved: true };
+  }).catch(error => {
+    if (error instanceof ChapelcoError) return { error: "La nave no está disponible para ese ascenso." };
+    throw error;
   });
-  if (!result.saved) return result;
+  if (!("saved" in result)) return result;
   revalidatePath("/admin/chapelco");
   revalidatePath("/admin/salidas-del-dia");
-  if (returnsToBoard(form)) redirectToBoard(day, "Nave asignada a Chapelco.");
+  if (returnsToBoard(form)) redirectToBoard(day, "Nave asignada a Chapelco.", form);
   return chapelcoRedirect(day, "Nave asignada a Chapelco.");
 }
 

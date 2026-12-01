@@ -285,7 +285,7 @@ export async function assignVehicleAction(_state: unknown, formData: FormData): 
   revalidatePath("/admin/aeropuerto");
   revalidatePath("/admin/salidas-del-dia");
   revalidatePath("/admin/aeropuerto/orden-de-servicio/ver");
-  if (returnsToBoard(formData)) redirectToBoard(day, message);
+  if (returnsToBoard(formData)) redirectToBoard(day, message, formData);
   const toOrder = orderReturnHref(formData, message);
   if (toOrder) redirect(toOrder);
   const toNaves = navesStepHref(formData, day, message);

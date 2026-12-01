@@ -3,7 +3,22 @@ import { dayRange, localDateKey, type BoardArea } from "./day-board";
 export type MapPlace = { key: string; name: string; coords: [number, number] | null };
 export type MapVehicle = { id: string; label: string };
 
+export type MapCrewUnit = {
+  id: string;
+  vehicle: MapVehicle;
+  driver: { id: string; label: string } | null;
+  extra?: boolean;
+};
+
+export type MapAssignment = {
+  serviceId: string;
+  units: MapCrewUnit[];
+  privateReservationId?: string;
+  ascentSlot?: string;
+};
+
 export type MapMovement = {
+  assignment?: MapAssignment;
   id: string;
   serviceKey: string;
   title: string;

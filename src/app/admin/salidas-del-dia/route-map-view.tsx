@@ -9,6 +9,7 @@ import {
   onwardOptions, projectRouteMap, type MapData, type MapMovement, type MapPlace,
   type MapSnapshot, type VehiclePosition
 } from "@/lib/operations/route-map";
+import { MapDepartures, type CrewOptions } from "./map-departures";
 import { RouteMapCanvas } from "./route-map-canvas";
 import "./route-map-view.css";
 
@@ -130,9 +131,9 @@ function VehicleDetails({ position, snapshot, at, data }: { position: VehiclePos
   );
 }
 
-type Props = { data: MapData; dateKey: string; now: number; initialTime?: string };
+type Props = { crew: CrewOptions; data: MapData; dateKey: string; now: number; initialTime?: string };
 
-export function RouteMapView({ data, dateKey, now, initialTime }: Props) {
+export function RouteMapView({ crew, data, dateKey, now, initialTime }: Props) {
   const router = useRouter();
   const initial = localInstant(dateKey, initialTime && /^([01]\d|2[0-3]):[0-5]\d$/.test(initialTime) ? initialTime : dateKey === dateKeyOf(now) ? clock.format(now) : "23:59");
   const source = `${data.from}|${dateKey}|${initialTime ?? ""}`;
@@ -186,14 +187,14 @@ export function RouteMapView({ data, dateKey, now, initialTime }: Props) {
   const identified = localPositions.filter((p) => !p.moving && !p.uncertain && p.place);
   const uncertain = localPositions.filter((p) => p.uncertain);
   const vehicle = localPositions.find((p) => p.vehicle.id === selectedVehicle);
-  const localMoving = moving.filter(local);
+  const departures = useMemo(() => filtered.filter(m => m.firstDay === day)
+    .sort((a, b) => (a.start ?? Infinity) - (b.start ?? Infinity) || a.title.localeCompare(b.title, "es")), [filtered, day]);
   const localUnassigned = unidentified.filter((m) => !key || m.to?.key === key);
   const arrivals = upcomingDays.filter((m) => (!key || m.to?.key === key) && (m.end === null || m.end > at))
     .sort((a, b) => a.lastDay.localeCompare(b.lastDay) || (a.end ?? Infinity) - (b.end ?? Infinity));
   const departuresToCover = upcomingDays.filter((m) => !m.vehicles.length && (!key || m.from?.key === key) &&
     (m.start === null ? m.firstDay >= day : m.start >= at))
     .sort((a, b) => a.firstDay.localeCompare(b.firstDay) || (a.start ?? Infinity) - (b.start ?? Infinity));
-  const localUpcoming = snapshot.upcoming.filter((m) => matchesArea(m) && (!key || m.from?.key === key));
   const localIncomplete = incomplete.filter(local);
 
   function focusOn(placeKey: string) {
@@ -286,7 +287,11 @@ export function RouteMapView({ data, dateKey, now, initialTime }: Props) {
         <div className="rt-map-region">
           <RouteMapCanvas movements={[...visible.values()]} present={present} at={at} selected={key ?? null} onSelect={focusOn} />
         </div>
-        <aside className="rt-panel" aria-label="Detalle de la flota">
+        <MapDepartures key={day} movements={departures} options={crew} hour={clock.format(at)} />
+      </div>
+      <details className="rt-panel rt-fleet" open={Boolean(key)}>
+        <summary>Detalle de la flota</summary>
+        <aside aria-label="Detalle de la flota">
           <div className="rt-panel-controls">
             <label>Localidad<select aria-label="Localidad" value={key ?? ""} onChange={(e) => focusOn(e.target.value)}><option value="">Todas las localidades</option>{placeList.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}</select></label>
             <label>Nave<select aria-label="Nave" value={vehicle?.vehicle.id ?? ""} onChange={(e) => setSelectedVehicle(e.target.value)}><option value="">Todas las naves</option>{localPositions.map((p) => <option key={p.vehicle.id} value={p.vehicle.id}>{p.vehicle.label} · {positionLabel(p)}</option>)}</select></label>
@@ -306,14 +311,8 @@ export function RouteMapView({ data, dateKey, now, initialTime }: Props) {
             </>}
           </>}
         </aside>
-      </div>
+      </details>
       <div className="rt-lists">
-        <details open><summary>En viaje <span>{localMoving.length}</span></summary>
-          {localMoving.length ? <ul className="rt-service-list">{localMoving.map((m) => <ServiceLine key={m.id} movement={m} note={m.vehicles.map((v) => v.label).join(", ") || "Sin nave asignada"} />)}</ul> : <p className="rt-empty">Sin recorridos en marcha a esta hora.</p>}
-        </details>
-        <details><summary>Próximas salidas <span>{localUpcoming.length}</span></summary>
-          {localUpcoming.length ? <ul className="rt-service-list">{localUpcoming.map((m) => <ServiceLine key={m.id} movement={m} note={m.vehicles.map((v) => v.label).join(", ") || "Sin nave asignada"} />)}</ul> : <p className="rt-empty">Sin próximas salidas en la ventana cargada.</p>}
-        </details>
         {localIncomplete.length > 0 && <details className="rt-incomplete"><summary>Recorridos con datos pendientes <span>{localIncomplete.length}</span></summary>
           <ul className="rt-service-list">{localIncomplete.map((m) => <ServiceLine key={m.id} movement={m} note={!m.from?.coords || !m.to?.coords ? "Ubicación por completar" : "Horario por completar"} />)}</ul>
         </details>}

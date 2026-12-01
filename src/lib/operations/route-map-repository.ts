@@ -13,34 +13,43 @@ import { prepareLegMapForEdit } from "@/lib/special-trips/map-coordinates";
 import { claveDe, ultimoDia, whereSolapa } from "@/lib/special-trips/rango";
 import { dayRange, localDateKey, shiftDateKey, type BoardArea } from "./day-board";
 import { resolveMapPlace } from "./route-map-places";
-import type { MapData, MapMovement, MapVehicle } from "./route-map";
+import type { MapCrewUnit, MapData, MapMovement, MapVehicle } from "./route-map";
 
 const vehicleSelect = { id: true, name: true, internalNumber: true } as const;
 type Vehicle = Prisma.VehicleGetPayload<{ select: typeof vehicleSelect }>;
 const mapVehicle = (v: Vehicle): MapVehicle => ({
   id: v.id, label: v.internalNumber && v.internalNumber !== v.name ? `Int. ${v.internalNumber} · ${v.name}` : v.name
 });
+const crewSelect = {
+  id: true, vehicle: { select: vehicleSelect }, driver: { select: { id: true, name: true, email: true } }
+} as const;
+
+function crewUnit(unit: { id: string; vehicle: Vehicle; driver: { id: string; name: string | null; email: string } | null }): MapCrewUnit {
+  return { id: unit.id, vehicle: mapVehicle(unit.vehicle),
+    driver: unit.driver ? { id: unit.driver.id, label: unit.driver.name || unit.driver.email } : null };
+}
+
 const activeReservation = { status: { not: "CANCELLED" } };
 const routeSelect = {
-  id: true, routeId: true, departureAt: true, arrivalAt: true,
+  routeId: true, departureAt: true, arrivalAt: true,
   route: { select: { from: true, to: true, stops: true } },
-  vehicle: { select: vehicleSelect }, extraUnits: { select: { vehicle: { select: vehicleSelect } } },
+  ...crewSelect, extraUnits: { select: crewSelect },
   _count: { select: { reservations: { where: activeReservation } } }
 } satisfies Prisma.ScheduleSelect;
 const tripSelect = {
   id: true, client: true, legs: true, serviceDate: true, endDate: true,
-  assignments: { select: { startsAt: true, endsAt: true, vehicle: { select: vehicleSelect } } }
+  assignments: { select: { startsAt: true, endsAt: true, ...crewSelect } }
 } satisfies Prisma.SpecialTripSelect;
 const flightSelect = {
   id: true, direction: true, number: true, pickupGroupId: true, scheduledAt: true, estimatedAt: true,
   pickupStartInitialAt: true, pickupStartOverrideAt: true,
-  assignments: { select: { vehicle: { select: vehicleSelect }, privateReservationId: true } },
+  assignments: { select: { ...crewSelect, privateReservationId: true } },
   reservations: { where: { isPrivate: true, reservation: activeReservation }, select: { reservationId: true, privateStops: true } },
   _count: { select: { reservations: { where: { isPrivate: false, reservation: activeReservation } } } }
 } satisfies Prisma.FlightSelect;
 const chapelcoDaySelect = {
   id: true, routeId: true, serviceDate: true, status: true,
-  vehicleDuties: { where: { status: "ACTIVE" }, select: { id: true, vehicle: { select: vehicleSelect } } },
+  vehicleDuties: { where: { status: "ACTIVE" }, select: crewSelect },
   runs: { where: { status: { notIn: ["CANCELLED", "CANCELED"] } }, select: { id: true, vehicleDutyId: true, direction: true, ascentSlot: true } }
 } satisfies Prisma.ChapelcoOperationDaySelect;
 
@@ -169,6 +178,7 @@ function addSchedule(data: MapData, schedule: Schedule, canOpenRouteDetail: bool
   const href = canOpenRouteDetail ? `/admin/rutas/${schedule.routeId}/salidas/${schedule.id}` : `/admin/salidas-del-dia?${boardQuery}#${boardAnchor}`;
   addMovementWithDuties(data, {
     id: key, serviceKey: key, area: "RUTA", href,
+    assignment: { serviceId: schedule.id, units: [...(schedule.vehicle ? [crewUnit({ ...schedule, vehicle: schedule.vehicle })] : []), ...schedule.extraUnits.map(u => ({ ...crewUnit(u), extra: true }))] },
     title: `${schedule.route.from} → ${schedule.route.to}`, start, end, from, to,
     stops: allStops.filter(stop => stop.place.key !== from?.key && stop.place.key !== to?.key),
     firstDay, lastDay: localDateKey(schedule.arrivalAt),
@@ -222,6 +232,7 @@ function addSpecialTrip(data: MapData, trip: Trip) {
     const vehicles = new Map(covering.map(a => [a.vehicle.id, mapVehicle(a.vehicle)]));
     return {
       ...places, id: `${serviceKey}-${index}`, serviceKey, area: "ESPECIAL",
+      assignment: { serviceId: trip.id, units: covering.map(crewUnit) },
       title: trip.client, href, start: start?.getTime() ?? null, end: end?.getTime() ?? null,
       firstDay, lastDay, serviceLastDay: tripLastDay, vehicles: [...vehicles.values()],
       partiallyAssigned: !vehicles.size && overlaps, noPassengers: false, estimated: false
@@ -258,14 +269,15 @@ function addFlights(data: MapData, flights: Flight[]) {
       const key = `privado-${reservation.reservationId}`;
       const stops = privateStopsSchema.safeParse(reservation.privateStops);
       const places = stops.success ? stops.data.flatMap(stop => resolveMapPlace(stop.destination, stop.point) ?? []) : [];
-      const vehicles = flight.assignments.filter(a => a.privateReservationId === reservation.reservationId).map(a => mapVehicle(a.vehicle));
+      const units = flight.assignments.filter(a => a.privateReservationId === reservation.reservationId).map(crewUnit);
       addMovementWithDuties(data, {
         id: key, serviceKey: key, area: "AEROPUERTO", title: `Traslado privado · ${flight.number}`,
         href: `/admin/aeropuerto?date=${localDateKey(flight.scheduledAt)}#vuelo-${flight.id}`,
         from: departing ? places[0] ?? null : airportPlace(), to: departing ? airportPlace() : places.at(-1) ?? null,
         stops: (departing ? places.slice(1) : places.slice(0, -1)).map(place => ({ place, at: null })),
         start: +window.startsAt, end: +window.endsAt, firstDay: localDateKey(window.startsAt), lastDay: localDateKey(window.endsAt),
-        vehicles, noPassengers: false, estimated: true
+        assignment: { serviceId: flight.id, privateReservationId: reservation.reservationId, units },
+        vehicles: units.map(unit => unit.vehicle), noPassengers: false, estimated: true
       });
     }
     if (!flight._count.reservations && !flight.assignments.some(a => !a.privateReservationId)) continue;
@@ -279,13 +291,14 @@ function addFlights(data: MapData, flights: Flight[]) {
     const start = Math.min(...windows.map(w => +w.startsAt));
     const end = Math.max(...windows.map(w => +w.endsAt));
     const departing = flight.direction === "DEPARTURE";
-    const vehicles = new Map(group.flatMap(f => f.assignments.filter(a => !a.privateReservationId).map(a => [a.vehicle.id, mapVehicle(a.vehicle)] as const)));
+    const units = new Map(group.flatMap(f => f.assignments.filter(a => !a.privateReservationId).map(a => [a.vehicle.id, crewUnit(a)] as const)));
     addMovementWithDuties(data, {
       id: key, serviceKey: key, area: "AEROPUERTO", title: `Traslado · ${group.map(f => f.number).join(" / ")}`,
       href: `/admin/aeropuerto?date=${localDateKey(flight.scheduledAt)}#vuelo-${flight.id}`,
       from: departing ? sanMartin() : airportPlace(), to: departing ? airportPlace() : sanMartin(), stops: [],
       start, end, firstDay: localDateKey(new Date(start)), lastDay: localDateKey(new Date(end)),
-      vehicles: [...vehicles.values()], noPassengers: group.every(f => f._count.reservations === 0), estimated: true
+      assignment: { serviceId: flight.id, units: [...units.values()] },
+      vehicles: [...units.values()].map(unit => unit.vehicle), noPassengers: group.every(f => f._count.reservations === 0), estimated: true
     });
   }
 }
@@ -293,17 +306,17 @@ function addFlights(data: MapData, flights: Flight[]) {
 type ChapelcoDemand = { serviceDate: Date; ascentSlot: string; reservation: { routeId: string | null } };
 
 function addChapelco(data: MapData, days: ChapelcoDay[], bookings: ChapelcoDemand[]) {
-  const byKey = new Map<string, { day?: ChapelcoDay; slots: Set<string>; date: string }>();
+  const byKey = new Map<string, { routeId: string; day?: ChapelcoDay; slots: Set<string>; date: string }>();
   function entry(routeId: string, date: Date) {
     const dateKey = claveDe(date);
     const key = `chapelco-${routeId}-${dateKey}`;
-    if (!byKey.has(key)) byKey.set(key, { date: dateKey, slots: new Set() });
+    if (!byKey.has(key)) byKey.set(key, { routeId, date: dateKey, slots: new Set() });
     return byKey.get(key)!;
   }
   for (const day of days) entry(day.routeId, day.serviceDate).day = day;
   for (const b of bookings) if (b.reservation.routeId) entry(b.reservation.routeId, b.serviceDate).slots.add(b.ascentSlot);
 
-  for (const [serviceKey, { day, slots, date }] of byKey) {
+  for (const [serviceKey, { day, slots, date, routeId }] of byKey) {
     if (day && ["CANCELLED", "CANCELED"].includes(day.status)) continue;
     const { from, to } = dayRange(date);
     const href = `/admin/chapelco?date=${date}`;
@@ -324,6 +337,7 @@ function addChapelco(data: MapData, days: ChapelcoDay[], bookings: ChapelcoDeman
       const start = up && run.ascentSlot ? localDateTime(`${date}T${run.ascentSlot}`, "America/Argentina/Salta") : null;
       data.movements.push({
         ...common, id: `${serviceKey}-${run.id}`, title: up ? "Ascenso a Chapelco" : "Descenso de Chapelco",
+        assignment: { serviceId: routeId, units: [crewUnit(duty)] },
         start: start?.getTime() ?? null, vehicles: [mapVehicle(duty.vehicle)],
         from: up ? sanMartin() : hill(), to: up ? hill() : sanMartin()
       });
@@ -333,12 +347,14 @@ function addChapelco(data: MapData, days: ChapelcoDay[], bookings: ChapelcoDeman
       const start = localDateTime(`${date}T${slot}`, "America/Argentina/Salta");
       data.movements.push({
         ...common, id: `${serviceKey}-slot-${slot}`, title: "Ascenso a Chapelco", start: start?.getTime() ?? null,
+        assignment: { serviceId: routeId, ascentSlot: slot, units: [] },
         from: sanMartin(), to: hill(), vehicles: []
       });
     }
     const unused = vehicleDuties.filter(d => !runs.some(r => r.vehicleDutyId === d.id));
     if (unused.length) {
       data.movements.push({ ...common, title: "Jornada Chapelco", id: `${serviceKey}-jornada`, from: null, to: null,
+        assignment: { serviceId: routeId, units: unused.map(crewUnit) },
         start: null, vehicles: unused.map(d => mapVehicle(d.vehicle)) });
     }
   }

@@ -53,11 +53,21 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
   const today = localDateKey(now);
   const dateKey = isDateKey(params?.date) ? params.date : today;
   if (params?.vista === "mapa") {
-    const data = await cargarMapaDeRecorridos(dateKey, canEditRoutes);
+    const [data, fleet, drivers] = await Promise.all([
+      cargarMapaDeRecorridos(dateKey, canEditRoutes),
+      prisma.vehicle.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, internalNumber: true } }),
+      prisma.user.findMany({ where: { isActive: true, role: "DRIVER" }, orderBy: [{ name: "asc" }, { email: "asc" }], select: DRIVER_SELECT })
+    ]);
+    const crew = {
+      canEditRoutes,
+      vehicles: fleet.map(v => ({ id: v.id, label: v.internalNumber ? `${v.name} · Int. ${v.internalNumber}` : v.name })),
+      drivers: drivers.map(d => ({ id: d.id, label: d.name || d.email }))
+    };
     return (
       <AdminShell title="Salidas del día" eyebrow="Operación" role={user.role}>
         <BoardViews dateKey={dateKey} map />
-        <RouteMapView data={data} dateKey={dateKey} now={now.getTime()} initialTime={params.hora} />
+        {params.notice && <p className="admin-notice" role="status">{params.notice}</p>}
+        <RouteMapView crew={crew} data={data} dateKey={dateKey} now={now.getTime()} initialTime={params.hora} />
       </AdminShell>
     );
   }

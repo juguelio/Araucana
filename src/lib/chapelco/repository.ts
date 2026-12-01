@@ -432,53 +432,55 @@ export async function addChapelcoVehicleDuty(input: VehicleDutyInput, db: Prisma
 }
 
 export async function createChapelcoRun(input: RunInput) {
+  return prisma.$transaction(tx => createChapelcoRunInTransaction(tx, input));
+}
+
+export async function createChapelcoRunInTransaction(tx: Prisma.TransactionClient, input: RunInput) {
   const parsed = runSchema.parse(input);
 
   if (parsed.direction === "UP" && !parsed.ascentSlot) {
     throw new ChapelcoError("ASCENT_SLOT_REQUIRED", "Ascent runs require a slot");
   }
 
-  return prisma.$transaction(async (tx) => {
-    const duty = await tx.chapelcoVehicleDuty.findUnique({
-      where: { id: parsed.vehicleDutyId },
-      include: {
-        runs: {
-          where: { direction: "UP" },
-          select: { ascentSlot: true }
-        }
-      }
-    });
-
-    if (!duty || duty.operationDayId !== parsed.operationDayId) {
-      throw new ChapelcoError("VEHICLE_DUTY_NOT_FOUND", "Vehicle duty not found");
-    }
-
-    if (parsed.direction === "UP" && parsed.ascentSlot) {
-      const existingSlots = duty.runs
-        .map((run) => asChapelcoSlot(run.ascentSlot))
-        .filter((slot): slot is ChapelcoAscentSlot => Boolean(slot));
-
-      if (!vehicleCanServeSlot(existingSlots, parsed.ascentSlot)) {
-        throw new ChapelcoError("VEHICLE_SLOT_CONFLICT", "Vehicle is not available for this slot");
+  const duty = await tx.chapelcoVehicleDuty.findUnique({
+    where: { id: parsed.vehicleDutyId },
+    include: {
+      runs: {
+        where: { direction: "UP" },
+        select: { ascentSlot: true }
       }
     }
+  });
 
-    const existingRuns = await tx.chapelcoRun.count({
-      where: {
-        operationDayId: parsed.operationDayId,
-        direction: parsed.direction
-      }
-    });
+  if (!duty || duty.operationDayId !== parsed.operationDayId) {
+    throw new ChapelcoError("VEHICLE_DUTY_NOT_FOUND", "Vehicle duty not found");
+  }
 
-    return tx.chapelcoRun.create({
-      data: {
-        operationDayId: parsed.operationDayId,
-        vehicleDutyId: parsed.vehicleDutyId,
-        direction: parsed.direction,
-        ascentSlot: parsed.direction === "UP" ? parsed.ascentSlot : null,
-        sequence: existingRuns + 1
-      }
-    });
+  if (parsed.direction === "UP" && parsed.ascentSlot) {
+    const existingSlots = duty.runs
+      .map((run) => asChapelcoSlot(run.ascentSlot))
+      .filter((slot): slot is ChapelcoAscentSlot => Boolean(slot));
+
+    if (!vehicleCanServeSlot(existingSlots, parsed.ascentSlot)) {
+      throw new ChapelcoError("VEHICLE_SLOT_CONFLICT", "Vehicle is not available for this slot");
+    }
+  }
+
+  const existingRuns = await tx.chapelcoRun.count({
+    where: {
+      operationDayId: parsed.operationDayId,
+      direction: parsed.direction
+    }
+  });
+
+  return tx.chapelcoRun.create({
+    data: {
+      operationDayId: parsed.operationDayId,
+      vehicleDutyId: parsed.vehicleDutyId,
+      direction: parsed.direction,
+      ascentSlot: parsed.direction === "UP" ? parsed.ascentSlot : null,
+      sequence: existingRuns + 1
+    }
   });
 }
 

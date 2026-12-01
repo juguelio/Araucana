@@ -53,7 +53,7 @@ vi.mock("@/lib/db/prisma", () => ({
     $transaction: (run: (tx: unknown) => unknown) => run({
       schedule: { update: mocks.updateSchedule, findUnique: mocks.findSchedule, create: mocks.createSchedule, delete: mocks.deleteSchedule },
       specialTrip: { update: mocks.touchTrip },
-      specialTripAssignment: { create: mocks.createSpecialAssignment, update: mocks.updateSpecialAssignment, delete: mocks.deleteSpecialAssignment },
+      specialTripAssignment: { findFirst: vi.fn().mockResolvedValue(null), create: mocks.createSpecialAssignment, update: mocks.updateSpecialAssignment, delete: mocks.deleteSpecialAssignment },
       vehicle: { findMany: async () => [{ id: "v1", name: "Sprinter 1" }, { id: "v2", name: "Sprinter 2" }] },
       user: { findMany: async () => [{ id: "d1", name: "Ramón Paz", email: "ramon@ejemplo.test" }] },
       travelRoute: { findUnique: async () => ({ from: "SMA", to: "Villa Traful" }) }
