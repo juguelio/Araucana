@@ -11,6 +11,7 @@ type Props = {
   present: Map<string, number>;
   at: number;
   selected: string | null;
+  highlighted?: MapMovement;
   onSelect: (key: string) => void;
 };
 type Located = MapPlace & { coords: [number, number] };
@@ -28,7 +29,7 @@ function fitPlaces(engine: MapEngine, points: [number, number][]) {
   engine.map.fitBounds(points, { padding: [36, 36], maxZoom: 12, animate: false });
 }
 
-export function RouteMapCanvas({ movements, present, at, selected, onSelect }: Props) {
+export function RouteMapCanvas({ movements, present, at, selected, onSelect, highlighted }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const [engine, setEngine] = useState<MapEngine | null>(null);
   const [mapFailed, setMapFailed] = useState(false);
@@ -56,6 +57,7 @@ export function RouteMapCanvas({ movements, present, at, selected, onSelect }: P
 
   const paths = useMemo(() => movements.filter((movement) => movement.firstDay <= day && movement.lastDay >= day)
     .map((movement) => ({ movement, path: movementPath(movement) })), [movements, day]);
+  const previewPoints = useMemo(() => highlighted && movementPath(highlighted).map(point => point.coords), [highlighted]);
   const extent = useMemo(() => [
     ...places.map((place) => place.coords),
     ...paths.flatMap(({ path }) => path.map((point) => point.coords)),
@@ -68,6 +70,7 @@ export function RouteMapCanvas({ movements, present, at, selected, onSelect }: P
     void import("leaflet").then((L) => {
       if (disposed || !container.current) return;
       map = L.map(container.current, { scrollWheelZoom: false }).setView([-39.8, -70.4], 7);
+      map.createPane("departurePreview").style.zIndex = "450";
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       }).on("tileerror", () => { if (!disposed) setTilesFailed(true); })
@@ -127,6 +130,18 @@ export function RouteMapCanvas({ movements, present, at, selected, onSelect }: P
   }, [engine, paths, at]);
 
   useEffect(() => {
+    if (!engine || !previewPoints?.length) return;
+    const { L, map } = engine;
+    const preview = L.layerGroup().addTo(map);
+    const style = { pane: "departurePreview", interactive: false, className: "rt-route-preview", opacity: 1 };
+    if (previewPoints.length > 1) L.polyline(previewPoints, { ...style, weight: 6 }).addTo(preview);
+    for (const point of new Map(previewPoints.map(point => [point.join(","), point])).values()) {
+      L.circleMarker(point, { ...style, radius: 16, weight: 3, fill: false }).addTo(preview);
+    }
+    return () => { preview.remove(); };
+  }, [engine, previewPoints]);
+
+  useEffect(() => {
     if (!engine) return;
     const { L, map } = engine;
     const keys = new Set(places.map(mapPinKey));
@@ -177,8 +192,9 @@ export function RouteMapCanvas({ movements, present, at, selected, onSelect }: P
     <div className="sd-map-frame">
       <div className="sd-map-surface" ref={container} aria-label="Mapa de recorridos programados" />
       {engine && extent.length > 0 && <button className="sd-map-fit" type="button" onClick={() => fitPlaces(engine, extent)}>Ver todo el mapa</button>}
-      {mapFailed || !extent.length || tilesFailed ? <p className="sd-map-message" role="status">{mapFailed
+      {mapFailed || previewPoints?.length === 0 || !extent.length || tilesFailed ? <p className="sd-map-message" role="status">{mapFailed
         ? "No se pudo abrir el mapa. Los recorridos se pueden consultar en el detalle."
+        : previewPoints?.length === 0 ? "Esta salida todavía no tiene puntos ubicados en el mapa."
         : !extent.length ? "Sin puntos ubicados para esta vista."
           : "No se pudo cargar el mapa de fondo. Los recorridos siguen visibles."}</p> : null}
     </div>

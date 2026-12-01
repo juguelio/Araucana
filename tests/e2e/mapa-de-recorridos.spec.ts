@@ -154,6 +154,18 @@ test("cada asignación del mapa llega al servicio elegido", async ({ page }) => 
     await db.schedule.update({ where: { id: scheduleId }, data: { vehicleId: null } });
     await page.goto(`/admin/salidas-del-dia?date=${day}&vista=mapa&hora=13%3A44`);
     const panel = page.getByRole("complementary", { name: "Salidas del día", exact: true });
+    const preview = page.locator("path.rt-route-preview[stroke-width='6']");
+    const routeLink = panel.getByRole("link", { name: /Neuquén.*Junín/ });
+    await routeLink.hover();
+    await expect(preview).toBeVisible();
+    await expect(preview).toHaveCSS("stroke", await routeLink.evaluate(link => getComputedStyle(link).color));
+    const routeShape = await preview.getAttribute("d");
+    expect(routeShape).toBeTruthy();
+    await panel.getByRole("link", { name: "Ascenso a Chapelco" }).hover();
+    await expect(preview).toHaveCount(1);
+    await expect(preview).not.toHaveAttribute("d", routeShape!);
+    await panel.getByRole("heading").hover();
+    await expect(page.locator(".rt-route-preview")).toHaveCount(0);
     const assign = async (title: RegExp, vehicleName: string, withDriver: boolean) => {
       const row = panel.getByRole("listitem").filter({ has: page.getByRole("link", { name: title }) });
       await row.getByRole("button", { name: "Asignar nave y chofer" }).click();

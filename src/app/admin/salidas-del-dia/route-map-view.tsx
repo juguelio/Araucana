@@ -136,6 +136,19 @@ type Props = { crew: CrewOptions; data: MapData; dateKey: string; now: number; i
 
 type MapWeek = Awaited<ReturnType<typeof loadMapWindow>>;
 
+function MapWithDepartures({ departures, crew, ...map }: React.ComponentProps<typeof RouteMapCanvas> & {
+  departures: MapMovement[]; crew: CrewOptions;
+}) {
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [focused, setFocused] = useState<string | null>(null);
+  const highlighted = departures.find(movement => movement.id === (hovered ?? focused));
+  return <div className="rt-layout">
+    <div className="rt-map-region"><RouteMapCanvas {...map} highlighted={highlighted} /></div>
+    <MapDepartures key={dateKeyOf(map.at)} movements={departures} options={crew} hour={clock.format(map.at)}
+      highlightedId={highlighted?.id} onHover={setHovered} onKeyboardFocus={setFocused} />
+  </div>;
+}
+
 export function RouteMapView({ crew: baseCrew, data: baseData, dateKey, now, initialTime }: Props) {
   const router = useRouter();
   const initial = localInstant(dateKey, initialTime && /^([01]\d|2[0-3]):[0-5]\d$/.test(initialTime) ? initialTime : dateKey === dateKeyOf(now) ? clock.format(now) : "23:59");
@@ -388,12 +401,8 @@ export function RouteMapView({ crew: baseCrew, data: baseData, dateKey, now, ini
         <button type="button" aria-pressed={!area} onClick={() => setArea("")}>Todos</button>
         {(Object.entries(AREAS) as [BoardArea, string][]).map(([id, label]) => <button type="button" key={id} aria-pressed={area === id} onClick={() => setArea(id)}>{label}</button>)}
       </div>
-      <div className="rt-layout">
-        <div className="rt-map-region">
-          <RouteMapCanvas movements={[...visible.values()]} present={present} at={at} selected={key ?? null} onSelect={focusOn} />
-        </div>
-        <MapDepartures key={day} movements={departures} options={crew} hour={clock.format(at)} />
-      </div>
+      <MapWithDepartures movements={[...visible.values()]} present={present} at={at} selected={key ?? null}
+        onSelect={focusOn} departures={departures} crew={crew} />
       <details className="rt-panel rt-fleet" open={Boolean(key)}>
         <summary>Detalle de la flota</summary>
         <aside aria-label="Detalle de la flota">
