@@ -32,7 +32,7 @@ export async function TripEditPage({ id, initialDate }: { id?: string; initialDa
     <TripForm key={trip?.id ?? "new"} vehicles={vehicles} drivers={drivers.map((d) => ({ id: d.id, name: d.name ?? d.email, email: d.email }))} clients={clients}
       draft={{
         id: trip?.id ?? null, version: trip?.updatedAt.toISOString() ?? null, client: trip?.client ?? "",
-        serviceDate: trip?.serviceDate.toISOString().slice(0, 10) ?? initialDate ?? localInput(new Date()).slice(0, 10),
+        serviceDate: trip?.serviceDate.toISOString().slice(0, 10) ?? initialDate ?? "",
         endDate: trip?.endDate?.toISOString().slice(0, 10) ?? "",
         status: trip?.status ?? "PENDING", contact: trip?.contact, contactName: trip?.contactName,
         contactPhone: trip?.contactPhone, passengers: trip?.passengers, notes: trip?.notes,

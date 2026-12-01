@@ -57,6 +57,9 @@ export async function saveTrip(id: string | null, version: string | null, _state
     }
     // Los campos del tramo que la app valida, más lo que el cliente haya cargado de más (#459).
     const legs: Leg[] = parsedLegs.data;
+    if (!id && !legs[0].departure.startsWith(`${value("serviceDate")}T`)) {
+      throw new TripError("Elegí el día y la hora de salida del viaje.");
+    }
     for (const leg of legs) {
       if ((!leg.origin || !leg.destination) && !leg.description.trim()) throw new TripError("Ingresá origen y destino o una descripción para cada tramo.");
       const departure = localDateTime(leg.departure, leg.zone);

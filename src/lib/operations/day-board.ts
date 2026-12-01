@@ -311,7 +311,7 @@ export function specialTripRow(trip: SpecialTripInput): BoardRow {
     key: `especial-${trip.id}`,
     area: "ESPECIAL",
     serviceId: trip.id,
-    at: continuing ? null : firstUnit ?? trip.firstLegAt,
+    at: continuing ? null : trip.firstLegAt ?? firstUnit,
     atLabel: continuing ? (day ? `de ${day.total}` : "En viaje") : "Sale",
     ...(continuing ? { continuing: true, timeText: day ? `Día ${day.number}` : "—" } : {}),
     title: trip.client,

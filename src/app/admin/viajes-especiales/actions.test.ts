@@ -49,7 +49,7 @@ beforeEach(() => {
 it("guarda un viaje de varios días con recorridos, contacto y seña", async () => {
   db.create.mockResolvedValue({ id: "viaje", client: "Grupo" });
   const legs = [
-    { ...emptyLeg, origin: "San Martín", destination: "Lago Puelo", stops: "El Bolsón\nCerro Radal" },
+    { ...emptyLeg, origin: "San Martín", destination: "Lago Puelo", departure: "2026-12-01T00:00", stops: "El Bolsón\nCerro Radal" },
     { ...emptyLeg, origin: "Lago Puelo", destination: "El Hoyo", points: [
       { name: "Puerto Patriada", date: "2026-12-02", amount: "12500,50" },
       { name: "Cascada Corbata Blanca", date: "", amount: "" }
@@ -64,6 +64,12 @@ it("guarda un viaje de varios días con recorridos, contacto y seña", async () 
     legs: JSON.stringify(legs), assignments: "[]", payments: JSON.stringify(payments)
   })) form.set(key, value);
 
+  for (const departure of ["", "2026-12-02T09:35", "2026-12-01T25:00"]) {
+    form.set("legs", JSON.stringify([{ ...legs[0], departure }, ...legs.slice(1)]));
+    expect((await saveTrip(null, null, {}, form)).error).toBeTruthy();
+    expect(db.create).not.toHaveBeenCalled();
+  }
+  form.set("legs", JSON.stringify(legs));
   await expect(saveTrip(null, null, {}, form)).rejects.toThrow("?guardado=1");
   expect(db.create).toHaveBeenCalledWith({ data: expect.objectContaining({
     contactName: "Ana", contactPhone: "+54 9 2944 123456", serviceDate: new Date("2026-12-01T00:00:00Z"),

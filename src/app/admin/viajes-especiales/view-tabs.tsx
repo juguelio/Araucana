@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { SelectorDeVista, vistasDeModulo } from "@/components/modulo/modulo";
-import { argentinaDateKey } from "@/lib/booking/admin-filters";
+import { localDateKey } from "@/lib/operations/day-board";
 import { specialTripsPath, specialTripsViewHref, type SpecialTripsView } from "./view";
 
 /**
@@ -13,7 +13,7 @@ export function SpecialTripsViewTabs({ active, fecha }: { active: SpecialTripsVi
   const params = useSearchParams();
   const get = (key: string) => params.get(key);
   const semana = specialTripsViewHref("calendario", get);
-  const dia = `${specialTripsPath}/dia?fecha=${fecha ?? argentinaDateKey()}`;
+  const dia = `${specialTripsPath}/dia?fecha=${fecha ?? localDateKey(new Date())}`;
   return (
     <SelectorDeVista
       actual={active === "calendario" ? "semana" : active}

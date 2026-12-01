@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db/prisma";
 import { sumarDias } from "@/lib/school-runs/week";
 import { BarraDelDia, Cifras, ROTULO_DE_SERVICIOS, textoDeAsignar } from "@/components/modulo/modulo";
 import { statuses } from "@/lib/special-trips/data";
-import { navesDelDia, salidaDelDia } from "@/lib/special-trips/dia";
+import { navesDelDia, salidaDelDia, salidaProgramada } from "@/lib/special-trips/dia";
 import { estadoDelDia, whereSolapa } from "@/lib/special-trips/rango";
 import { NavesPendientes } from "../naves-pendientes";
 import { specialTripsPath as base } from "../view";
@@ -83,10 +83,13 @@ export default async function SpecialTripDayPage({ searchParams }: {
                 const naves = navesDelDia(trip.assignments, clave);
                 const choferesDelDia = [...new Set(trip.assignments.flatMap(({ driver }) => driver ? [driver.name?.trim() || driver.email] : []))];
                 const sinChofer = trip.assignments.length > 0 && trip.assignments.some(({ driverId }) => !driverId);
-                const salida = salidaDelDia(trip.assignments, clave);
+                const programada = salidaProgramada(trip.legs, clave);
+                const salida = programada ?? salidaDelDia(trip.assignments, clave)?.startsAt;
                 return <tr key={trip.id}>
                   <td><Link className="table-link" href={`${base}/${trip.id}`}>{trip.client}</Link></td>
-                  <td>{delDia ?? (salida ? `Sale ${hora.format(salida.startsAt)}` : "—")}</td>
+                  <td>{delDia
+                    ? [delDia, programada && hora.format(programada)].filter(Boolean).join(" · ")
+                    : salida ? `Sale ${hora.format(salida)}` : "—"}</td>
                   <td>{trip.destinationSearch.trim().replace(/\s*\n\s*/g, " · ")}</td>
                   <td>{naves.length ? naves.join(", ") : <span className="vesp-falta-dato">Sin nave</span>}</td>
                   <td>{choferesDelDia.length ? choferesDelDia.join(", ") : naves.length ? <span className="vesp-falta-dato">Sin chofer</span> : "—"}{sinChofer && choferesDelDia.length ? <span className="vesp-falta-dato"> · falta uno</span> : null}</td>

@@ -150,7 +150,7 @@ test("un destino marcado en un especial se proyecta al llegar y pierde el pin al
   await expect(picker).not.toBeVisible();
 
   await page.getByText("Recorridos, horarios y otras opciones", { exact: true }).click();
-  await page.getByLabel("Salida", { exact: true }).fill(`${day}T09:00`);
+  await page.getByLabel("Hora de salida", { exact: true }).fill("09:00");
   await page.getByLabel("Llegada", { exact: true }).fill(`${day}T15:00`);
   await page.getByRole("button", { name: "Guardar viaje", exact: true }).click();
   await expect(page.getByRole("link", { name: "Editar viaje", exact: true })).toBeVisible();
@@ -204,7 +204,11 @@ test("Secretaría elige sugerencias internacionales en Desde y Hacia y conserva 
     await route.fulfill({ json: { matches } });
   });
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
-  await page.goto(`/admin/viajes-especiales/nuevo?fecha=${day}`);
+  await page.goto("/admin/viajes-especiales/nuevo");
+  const departureDay = page.getByLabel("Día de salida", { exact: true });
+  const departureTime = page.getByLabel("Hora de salida", { exact: true });
+  await expect(departureDay).toHaveValue("");
+  await expect(departureTime).toHaveValue("");
   await page.getByLabel(/Cliente o grupo/).fill(clientWithSuggestions);
 
   const fromField = page.getByRole("combobox", { name: "Desde", exact: true });
@@ -223,16 +227,28 @@ test("Secretaría elige sugerencias internacionales en Desde y Hacia y conserva 
   await lastOption.click();
   await expect(toField).toHaveValue(destination.label);
 
+  const save = page.getByRole("button", { name: "Guardar viaje", exact: true });
+  await save.click();
+  await expect(departureDay).toBeFocused();
+  await departureDay.fill(day);
+  await save.click();
+  await expect(departureTime).toBeFocused();
+  await departureTime.fill("09:35");
   await page.getByText("Recorridos, horarios y otras opciones", { exact: true }).click();
-  await page.getByLabel("Salida", { exact: true }).fill(`${day}T09:00`);
   await page.getByLabel("Llegada", { exact: true }).fill(`${day}T15:00`);
   await page.getByRole("button", { name: "Guardar viaje", exact: true }).click();
   const editTrip = page.getByRole("link", { name: "Editar viaje", exact: true });
   await expect(editTrip).toBeVisible();
   const trip = await db.specialTrip.findFirstOrThrow({ where: { client: clientWithSuggestions }, select: { id: true, legs: true } });
   expect(trip.legs).toMatchObject([{
-    origin: origin.label, originPoint: origin.point, destination: destination.label, destinationPoint: destination.point
+    origin: origin.label, originPoint: origin.point, destination: destination.label, destinationPoint: destination.point,
+    departure: `${day}T09:35`
   }]);
+
+  await page.goto(`/admin/salidas-del-dia?date=${day}`);
+  await expect(page.locator(`[id="especial-${trip.id}"] .sd-time`)).toContainText("09:35");
+  await page.goto(`/admin/viajes-especiales/dia?fecha=${day}`);
+  await expect(page.getByRole("row").filter({ hasText: clientWithSuggestions })).toContainText("Sale 09:35");
 
   await page.goto(mapUrl);
   const originPin = page.getByRole("button", { name: origin.label, exact: true });

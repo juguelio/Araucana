@@ -1,5 +1,5 @@
 import { dayInterval } from "./conflicts";
-import { dateOnly, localInput } from "./data";
+import { dateOnly, legSchema, localDateTime } from "./data";
 
 /**
  * Lo que la vista «Día» del panel muestra de un viaje especial (issue #443).
@@ -30,10 +30,13 @@ export function salidaDelDia<T extends Asignacion>(assignments: T[], clave: stri
   return assignments.find((assignment) => assignment.startsAt >= startsAt && assignment.startsAt < endsAt) ?? null;
 }
 
-/**
- * Fecha con la que abre el alta de un viaje especial: la del día que el operador estaba mirando
- * (`/nuevo?fecha=YYYY-MM-DD`), o hoy en hora argentina. Cualquier otro valor cae a hoy.
- */
-export function fechaInicialDeAlta(raw: string | string[] | undefined, ahora: Date): string {
-  return (typeof raw === "string" && dateOnly(raw) ? raw : null) ?? localInput(ahora).slice(0, 10);
+/** Desde el calendario, el operador ya eligió el día. En un alta directa lo elige en el formulario. */
+export function fechaInicialDeAlta(raw: string | string[] | undefined): string {
+  return typeof raw === "string" && dateOnly(raw) ? raw : "";
+}
+
+export function salidaProgramada(legs: unknown, dia: string): Date | null {
+  const leg = legSchema.safeParse(Array.isArray(legs) ? legs[0] : null).data;
+  if (!leg || leg.departure.slice(0, 10) !== dia) return null;
+  return localDateTime(leg.departure, leg.zone);
 }

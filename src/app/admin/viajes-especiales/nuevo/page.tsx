@@ -9,5 +9,5 @@ export default async function NewTripPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  return <TripEditPage initialDate={fechaInicialDeAlta(params.fecha, new Date())} />;
+  return <TripEditPage initialDate={fechaInicialDeAlta(params.fecha)} />;
 }

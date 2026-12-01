@@ -7,6 +7,7 @@ import { TripPlaceInput } from "./trip-place-input";
 import styles from "./trip-form.module.css";
 
 type Props = {
+  isNew: boolean;
   legs: Leg[];
   setLegs: (legs: Leg[]) => void;
   serviceDate: string;
@@ -88,11 +89,23 @@ function PointDialog({ label, initialName, initialPoint, onSave, onClose }: {
   );
 }
 
-export function TripItinerary({ legs, setLegs, serviceDate, endDate, setServiceDate, setEndDate, currency, showDescriptions }: Props) {
+export function TripItinerary({ isNew, legs, setLegs, serviceDate, endDate, setServiceDate, setEndDate, currency, showDescriptions }: Props) {
   const [target, setTarget] = useState<Target | null>(null);
+  const departureTime = legs[0].departure.split("T")[1] ?? "";
 
   function changeLeg(index: number, changes: Partial<Leg>) {
     setLegs(legs.map((leg, i) => i === index ? { ...leg, ...changes } : leg));
+  }
+
+  function changeDay(day: string) {
+    setServiceDate(day);
+    if (isNew && departureTime) changeLeg(0, { departure: `${day}T${departureTime}` });
+  }
+
+  function removeLeg(index: number) {
+    const remaining = legs.filter((_, i) => i !== index);
+    if (isNew && index === 0 && remaining[0].departure) setServiceDate(remaining[0].departure.slice(0, 10));
+    setLegs(remaining);
   }
 
   function pointButton(item: Target, point: TripCoordinates | null | undefined) {
@@ -132,13 +145,18 @@ export function TripItinerary({ legs, setLegs, serviceDate, endDate, setServiceD
 
   return (
     <section className={styles.itinerary} aria-label="Fechas e itinerario">
-      <div className={`trip-search-bar ${styles.itineraryBar}`}>
+      <div className={`trip-search-bar ${styles.itineraryBar}`} data-new={isNew || undefined}>
         {place("Desde", 0, "origin", true)}
         {place("Hacia", legs.length - 1, "destination", true)}
         <label className="trip-search-field">
-          <span className="trip-search-label">Fecha de inicio</span>
-          <input name="serviceDate" type="date" required value={serviceDate} onChange={(event) => setServiceDate(event.target.value)} />
+          <span className="trip-search-label">{isNew ? "Día de salida" : "Fecha de inicio"}</span>
+          <input name="serviceDate" type="date" required value={serviceDate} onChange={(event) => changeDay(event.target.value)} />
         </label>
+        {isNew && <label className="trip-search-field">
+          <span className="trip-search-label">Hora de salida</span>
+          <input type="time" required value={departureTime} onChange={(event) =>
+            changeLeg(0, { departure: event.target.value ? `${serviceDate}T${event.target.value}` : "" })} />
+        </label>}
         <label className={`trip-search-field ${endDate ? "" : "trip-search-add"}`}>
           <span className="trip-search-label">Fecha de fin <small>(opcional)</small></span>
           <input name="endDate" type="date" min={serviceDate} value={endDate} onChange={(event) => setEndDate(event.target.value)} />
@@ -195,7 +213,7 @@ export function TripItinerary({ legs, setLegs, serviceDate, endDate, setServiceD
               <legend>Recorrido {index + 1}</legend>
               {index > 0 ? place("Origen del recorrido", index, "origin") : null}
               {index < legs.length - 1 ? place("Destino del recorrido", index, "destination") : null}
-              <label>Salida<input type="datetime-local" value={leg.departure} onChange={(event) => change({ departure: event.target.value })} /></label>
+              {(!isNew || index > 0) && <label>Salida<input type="datetime-local" value={leg.departure} onChange={(event) => change({ departure: event.target.value })} /></label>}
               <label>Llegada<input type="datetime-local" value={leg.arrival} onChange={(event) => change({ arrival: event.target.value })} /></label>
               <label>País<select value={leg.country} onChange={(event) => change({ country: event.target.value as Leg["country"] })}><option value="AR">Argentina</option><option value="CL">Chile</option><option value="AR_CL">Argentina y Chile</option></select></label>
               <label>Zona horaria de salida<select value={leg.zone} onChange={(event) => change({ zone: event.target.value as Leg["zone"] })}>{timezones.map((zone) => <option key={zone}>{zone}</option>)}</select></label>
@@ -204,7 +222,7 @@ export function TripItinerary({ legs, setLegs, serviceDate, endDate, setServiceD
               </select></label>
               <label className={styles.checkbox}><input type="checkbox" checked={leg.included} onChange={(event) => change({ included: event.target.checked })} /> Incluido en el paquete</label>
               {!showDescriptions ? <label className="span-2">Descripción<textarea maxLength={4000} value={leg.description} onChange={(event) => change({ description: event.target.value })} /></label> : null}
-              {legs.length > 1 && <button type="button" className="ghost-button" onClick={() => setLegs(legs.filter((_, i) => i !== index))}>Quitar recorrido {index + 1}</button>}
+              {legs.length > 1 && <button type="button" className="ghost-button" onClick={() => removeLeg(index)}>Quitar recorrido {index + 1}</button>}
             </fieldset>;
           })}
           <button type="button" className="ghost-button" disabled={legs.length >= 200} onClick={() => {

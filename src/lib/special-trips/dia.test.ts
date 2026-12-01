@@ -50,21 +50,13 @@ describe("día del viaje especial: la ventana de las naves es la argentina", () 
 });
 
 describe("fecha inicial del alta de un viaje especial", () => {
-  // 02:30Z del 25/11 = 23:30 ART del 24/11: el «hoy» del operador.
-  const ahora = new Date("2026-11-25T02:30:00Z");
-
   it("respeta la fecha del día que se estaba mirando", () => {
-    expect(fechaInicialDeAlta("2026-12-03", ahora)).toBe("2026-12-03");
+    expect(fechaInicialDeAlta("2026-12-03")).toBe("2026-12-03");
   });
 
-  it("sin parámetro abre en hoy, en hora argentina y no en UTC", () => {
-    expect(fechaInicialDeAlta(undefined, ahora)).toBe("2026-11-24");
-  });
-
-  it("una fecha inválida o repetida cae a hoy en vez de romper el formulario", () => {
-    expect(fechaInicialDeAlta("2026-13-45", ahora)).toBe("2026-11-24");
-    expect(fechaInicialDeAlta("2026-02-30", ahora)).toBe("2026-11-24");
-    expect(fechaInicialDeAlta("<script>", ahora)).toBe("2026-11-24");
-    expect(fechaInicialDeAlta(["2026-12-03", "2026-12-04"], ahora)).toBe("2026-11-24");
+  it("pide elegir el día si se abre sin una fecha válida y única", () => {
+    for (const raw of [undefined, "2026-13-45", "2026-02-30", "<script>", ["2026-12-03", "2026-12-04"]]) {
+      expect(fechaInicialDeAlta(raw)).toBe("");
+    }
   });
 });

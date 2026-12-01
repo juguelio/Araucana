@@ -193,12 +193,12 @@ describe("salidas del día: la programación no es servicio (issue #258)", () =>
 
   it("un viaje de varios días figura cada día: sale con su hora y después sigue afuera, arriba de todo", () => {
     const nave = { id: "a1", startsAt: at("07:00"), endsAt: new Date("2026-11-21T23:00:00Z"), vehicle: combi, driver: chofer };
-    const viaje = { id: "t9", client: "Collipulli (Chile)", passengers: 23, status: "CONFIRMED", firstLegAt: null, units: [nave] };
+    const viaje = { id: "t9", client: "Collipulli (Chile)", passengers: 23, status: "CONFIRMED", firstLegAt: at("07:45"), units: [nave] };
     const otro = { id: "s1", routeId: "r1", from: "San Martín", to: "Villa Traful", departureAt: at("06:30"), status: "OPEN", passengers: 6, vehicle: combi, driver: null };
     const sale = buildDayBoard({ dateKey: "2026-11-17", schedules: [otro], flights: [], chapelco: [], specialTrips: [{ ...viaje, day: { number: 1, total: 5, returnLabel: "vie 21" } }] }).rows;
     expect(sale.map((r) => r.area)).toEqual(["RUTA", "ESPECIAL"]);
     const especialSale = sale.find((r) => r.area === "ESPECIAL")!;
-    expect(especialSale).toMatchObject({ at: at("07:00"), atLabel: "Sale", detail: "Viaje especial · sale hoy, vuelve el vie 21" });
+    expect(especialSale).toMatchObject({ at: at("07:45"), atLabel: "Sale", detail: "Viaje especial · sale hoy, vuelve el vie 21" });
     expect(especialSale.continuing).toBeUndefined();
 
     const afuera = buildDayBoard({ dateKey: "2026-11-18", schedules: [otro], flights: [], chapelco: [], specialTrips: [{ ...viaje, continuing: true, day: { number: 2, total: 5, returnLabel: "vie 21" } }] }).rows;

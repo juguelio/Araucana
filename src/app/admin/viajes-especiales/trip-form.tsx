@@ -78,7 +78,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [] }: { draft: Dr
       startTransition(() => dispatch(form));
     }}>
       <fieldset disabled={pending} className={styles.form}>
-        <TripItinerary legs={legs} setLegs={setLegs} serviceDate={serviceDate} endDate={endDate}
+        <TripItinerary isNew={!draft.id} legs={legs} setLegs={setLegs} serviceDate={serviceDate} endDate={endDate}
           setServiceDate={setServiceDate} setEndDate={setEndDate} currency={currency} showDescriptions={showDescriptions} />
         <div className="checkout-layout">
           <div className="checkout-main">

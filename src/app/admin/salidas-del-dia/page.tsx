@@ -16,6 +16,7 @@ import { FleetAssignmentForm } from "../fleet-assignment-form";
 import { assignVehicleAction, removeAssignmentAction } from "../aeropuerto/actions";
 import { assignChapelcoVehicle, releaseChapelcoVehicle } from "../chapelco/actions";
 import { diaDelViaje, etiquetaRango, ultimoDia, whereVigenteEn } from "@/lib/special-trips/rango";
+import { salidaProgramada } from "@/lib/special-trips/dia";
 import { addBoardUnitAction, addSpecialVehicleAction, createBoardScheduleAction, removeBoardScheduleAction, removeSpecialVehicleAction, setAirportDriverAction, setChapelcoDriverAction, setSpecialDriverAction } from "./actions";
 import { ScheduleCrewForm, type Option } from "./crew-form";
 import { BOARD_RETURN_FIELD, BOARD_RETURN_VALUE } from "./return-to";
@@ -179,7 +180,7 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
       client: trip.client,
       passengers: trip.passengers,
       status: trip.status,
-      firstLegAt: null,
+      firstLegAt: salidaProgramada(trip.legs, dateKey),
       day: day ? { number: day.numero, total: day.total, returnLabel: etiquetaRango({ serviceDate: ultimoDia(trip) }, serviceDate) } : null,
       continuing: day ? !day.primero : trip.serviceDate.toISOString().slice(0, 10) !== dateKey,
       units: trip.assignments.map((assignment) => ({
@@ -421,7 +422,7 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
             <h3>Otros</h3>
             <Link className="ghost-button" href={`/admin/aeropuerto?date=${dateKey}`}>Cargar vuelo a mano</Link>
             <Link className="ghost-button" href={`/admin/reservas/nueva?servicio=aeropuerto&date=${dateKey}`}>Reserva de aeropuerto</Link>
-            <Link className="ghost-button" href="/admin/viajes-especiales/nuevo">Viaje especial</Link>
+            <Link className="ghost-button" href={`/admin/viajes-especiales/nuevo?fecha=${dateKey}`}>Viaje especial</Link>
             {canEditRoutes ? <Link className="ghost-button" href="/admin/naves/nueva">Nave nueva</Link> : null}
             {canEditRoutes ? <Link className="ghost-button" href="/admin/choferes/nueva">Chofer nuevo</Link> : null}
           </div>
