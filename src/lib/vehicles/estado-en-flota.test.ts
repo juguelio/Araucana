@@ -129,6 +129,7 @@ describe("alertasDeNave: una sola cosa para resolver", () => {
     expect(papelEnPalabras("RTO", 0)).toBe("RTO vence hoy");
     expect(papelEnPalabras("RTO", 1)).toBe("RTO vence en 1 día");
     expect(papelEnPalabras("Póliza", -1)).toBe("Póliza vencida hace 1 día");
+    expect(papelEnPalabras("RTO", -1)).toBe("RTO vencido hace 1 día");
   });
 });
 

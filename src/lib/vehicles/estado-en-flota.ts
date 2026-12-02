@@ -121,10 +121,11 @@ function recordatorioDeKm(nave: NaveDelTablero, hoy: Date): AlertaDeNave | null 
   return { etiqueta: `Km sin actualizar hace ${dias} ${dias === 1 ? "día" : "días"}`, tono: "normal" };
 }
 
-/** «Técnica vencida hace 3 días» · «Póliza vence hoy» · «RTO vence en 12 días» (los tres papeles son «la»). */
+/** «Técnica vencida hace 3 días» · «Póliza vence hoy» · «RTO vencido hace 3 días» (los tres papeles son «la» salvo RTO). */
 export function papelEnPalabras(tipo: string, dias: number): string {
   const n = Math.abs(dias);
-  if (dias < 0) return `${tipo} vencida hace ${n} ${n === 1 ? "día" : "días"}`;
+  const femenino = tipo !== "RTO";
+  if (dias < 0) return `${tipo} ${femenino ? "vencida" : "vencido"} hace ${n} ${n === 1 ? "día" : "días"}`;
   if (dias === 0) return `${tipo} vence hoy`;
   return `${tipo} vence en ${n} ${n === 1 ? "día" : "días"}`;
 }

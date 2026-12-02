@@ -12,7 +12,7 @@ import type { CrewOptions } from "@/components/asignar-flota/service-crew-modal"
 import { AsignarNave } from "./asignar-nave";
 import { complianceLabel, formatoFecha } from "@/lib/vehicles/compliance";
 import { leerOrdenDelListado, ordenarNaves, paginarNaves } from "@/lib/vehicles/fleet-table";
-import { cadenciaTecnica, edadDeNave, filtrarNaves, leerFiltroFlota, papelesDeNave } from "@/lib/vehicles/fleet-board";
+import { cadenciaTecnica, edadDeNave, filtrarNaves, gravedadDeVencimientos, leerFiltroFlota, ordenarPorVencimientos, papelesDeNave, resumenFlota } from "@/lib/vehicles/fleet-board";
 import {
   alertasDeNave,
   coincideBusqueda,
@@ -45,7 +45,7 @@ const AYUDA: Record<PestanaDeFlota, string> = {
   todas: "Todas las unidades cargadas. Las pestañas son filtros que se superponen: una unidad puede estar en la calle y además tener una alerta.",
   activas: "Pueden salir hoy: activas, fuera de taller y sin alertas pendientes. Incluye las que sólo hacen traslados privados; el transporte público se ve en la columna de la unidad.",
   recorrido: "Trabajando o con señal del chofer en la calle.",
-  alertas: "Papeles vencidos o por vencer, daños o capacidad sin cargar. Hay algo para resolver.",
+  alertas: "Ordenado por gravedad: primero lo vencido, después lo que vence en 30 días y al final lo que está al día. Rojo = vencido; amarillo = por vencer; verde = al día.",
   taller: "Daño grave o reparación en curso.",
   publico: "Unidades habilitadas para transporte público de pasajeros.",
   inactivas: "Fuera de la flota o con 15 años o más: no transportan pasajeros. Una unidad activa sin transporte público no es una inactiva."
@@ -183,20 +183,33 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
       (busqueda ? true : entraEnPestana(pestana, nave.vehicle, nave.estado, nave.alertas.principal, edadDeNave(nave.vehicle, ahora)?.anios ?? null)) &&
       coincideBusqueda(nave.vehicle, busqueda)
   );
-  const filtradas = ordenarNaves(
-    filtrarNaves(
-      visibles.map((nave) => nave.vehicle),
-      filtro,
-      ahora
-    ),
-    orden.orden,
-    orden.dir,
-    ahora
-  );
+  const filtradas = (pestana === "alertas"
+    ? ordenarPorVencimientos(
+        filtrarNaves(
+          visibles.map((nave) => nave.vehicle),
+          filtro,
+          ahora
+        ),
+        ahora
+      )
+    : ordenarNaves(
+        filtrarNaves(
+          visibles.map((nave) => nave.vehicle),
+          filtro,
+          ahora
+        ),
+        orden.orden,
+        orden.dir,
+        ahora
+      ));
   const tamanoPagina = porPagina === 0 ? Math.max(1, filtradas.length) : porPagina;
   const pagina = paginarNaves(filtradas, orden.page, tamanoPagina);
   const porId = new Map(visibles.map((nave) => [nave.vehicle.id, nave]));
   const asientos = filtradas.reduce((total, nave) => total + nave.asientos, 0);
+  const semaforo = resumenFlota(
+    naves.map((nave) => nave.vehicle),
+    ahora
+  );
 
   const urlFlota = (cambios: Record<string, string | null | undefined>) => {
     const query = new URLSearchParams();
@@ -290,6 +303,29 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
       </nav>
       <p className="naves-ayuda">{busqueda ? "Resultados de la búsqueda en toda la flota." : AYUDA[pestana]}</p>
 
+      {pestana === "alertas" ? (
+        <section className="naves-semaforo" aria-label="Semáforo de vencimientos de la flota">
+          <Link href="/admin/naves?papel=vencido" data-nivel="vencido">
+            <strong>{semaforo.vencidos}</strong>
+            <span>Vencidos</span>
+            <small>Rojo · resolver ya</small>
+          </Link>
+          <Link href="/admin/naves?papel=proximo" data-nivel="proximo">
+            <strong>{semaforo.porVencer}</strong>
+            <span>Por vencer</span>
+            <small>Amarillo · próximos 30 días</small>
+          </Link>
+          <Link href="/admin/naves?papel=ok" data-nivel="ok">
+            <strong>{semaforo.alDia}</strong>
+            <span>Al día</span>
+            <small>Verde · sin vencimientos próximos</small>
+          </Link>
+          {semaforo.sinDato > 0 ? (
+            <p className="naves-semaforo-nota">{semaforo.sinDato} {semaforo.sinDato === 1 ? "nave tiene" : "naves tienen"} fechas de papeles sin cargar.</p>
+          ) : null}
+        </section>
+      ) : null}
+
       <p className="naves-resumen" role="status">
         {busqueda ? <>Resultados para «{busqueda}» · </> : null}
         {filtradas.length === 0
@@ -355,6 +391,17 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
             const edad = edadDeNave(vehicle, ahora);
             const cadencia = cadenciaTecnica(edad?.anios ?? null);
             const papeles = papelesDeNave(vehicle, ahora);
+            const gravedad = gravedadDeVencimientos(vehicle, ahora);
+            const nivelSemaforo =
+              gravedad.nivel === "vencido"
+                ? "vencido"
+                : gravedad.nivel === "proximo"
+                  ? "proximo"
+                  : alertas.principal?.tono === "grave"
+                    ? "grave"
+                    : alertas.principal?.tono === "atencion"
+                      ? "atencion"
+                      : "ok";
             const noHabilitada =
               !vehicle.isActive ||
               (edad !== null && edad.anios >= 15);
@@ -370,6 +417,7 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
                 key={vehicle.id}
                 className="naves-fila"
                 data-tono={estado.tono === "grave" || alertas.principal?.tono === "grave" ? "grave" : undefined}
+                data-alerta={pestana === "alertas" ? nivelSemaforo : undefined}
                 data-inactiva={!vehicle.isActive || undefined}
               >
                 <div className="naves-fila-resumen">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cadenciaTecnica, edadDeNave, filtrarNaves, leerFiltroFlota, papelesDeNave, resumenFlota, type NaveDeFlota } from "./fleet-board";
+import { cadenciaTecnica, edadDeNave, filtrarNaves, gravedadDeVencimientos, leerFiltroFlota, ordenarPorVencimientos, papelesDeNave, resumenFlota, type NaveDeFlota } from "./fleet-board";
 
 const hoy = new Date(2026, 10, 23);
 
@@ -57,12 +57,44 @@ describe("tablero general de flota", () => {
     expect(filtrarNaves(naves, leerFiltroFlota({ papel: "proximo" }), hoy).map((n) => n.id)).toEqual(["bus"]);
   });
 
+  it("ordena por gravedad: vencido, por vencer, sin fecha y al día", () => {
+    const base = { technicalInspectionDueAt: new Date(2027, 5, 1), rtoDueAt: new Date(2027, 5, 1), policyDueAt: new Date(2027, 5, 1) };
+    const naves = [
+      nave({ id: "ok", internalNumber: "001", ...base }),
+      nave({ id: "sin-dato", internalNumber: "002", technicalInspectionDueAt: null, policyDueAt: null, rtoDueAt: null }),
+      nave({ id: "proximo-20", internalNumber: "003", ...base, rtoDueAt: new Date(2026, 11, 13) }),
+      nave({ id: "vencido-1", internalNumber: "004", ...base, rtoDueAt: new Date(2026, 10, 22) }),
+      nave({ id: "proximo-5", internalNumber: "005", ...base, rtoDueAt: new Date(2026, 10, 28) }),
+      nave({ id: "vencido-20", internalNumber: "006", ...base, rtoDueAt: new Date(2026, 10, 3) })
+    ];
+    expect(gravedadDeVencimientos(naves[0], hoy)).toMatchObject({ nivel: "ok" });
+    expect(gravedadDeVencimientos(naves[2], hoy)).toMatchObject({ nivel: "proximo", dias: 20, tipo: "RTO" });
+    expect(gravedadDeVencimientos(naves[4], hoy)).toMatchObject({ nivel: "proximo", dias: 5, tipo: "RTO" });
+    expect(gravedadDeVencimientos(naves[5], hoy)).toMatchObject({ nivel: "vencido", dias: -20, tipo: "RTO" });
+    expect(ordenarPorVencimientos(naves, hoy).map((n) => n.id)).toEqual([
+      "vencido-20",
+      "vencido-1",
+      "proximo-5",
+      "proximo-20",
+      "sin-dato",
+      "ok"
+    ]);
+  });
+
+  it("el filtro «al día» sólo deja las naves con las tres fechas vigentes", () => {
+    const naves = [
+      nave({ id: "ok", ...{ rtoDueAt: new Date(2027, 5, 1), technicalInspectionDueAt: new Date(2027, 5, 1), policyDueAt: new Date(2027, 5, 1) } }),
+      nave({ id: "sin-fecha" })
+    ];
+    expect(filtrarNaves(naves, leerFiltroFlota({ papel: "ok" }), hoy).map((n) => n.id)).toEqual(["ok"]);
+  });
+
   it("resume la flota para los indicadores", () => {
     const resumen = resumenFlota([
       nave({ id: "a", publicTransport: true, rtoDueAt: new Date(2026, 10, 20) }),
       nave({ id: "b", year: 2011, publicTransport: false, policyDueAt: new Date(2026, 11, 10) }),
       nave({ id: "c", year: 2012, publicTransport: false })
     ], hoy);
-    expect(resumen).toMatchObject({ total: 3, publico: 1, vencidos: 1, porVencer: 1, proximasA15: 2 });
+    expect(resumen).toMatchObject({ total: 3, publico: 1, vencidos: 1, porVencer: 1, alDia: 0, sinDato: 1, proximasA15: 2 });
   });
 });
