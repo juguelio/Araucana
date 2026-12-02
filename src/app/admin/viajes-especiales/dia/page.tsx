@@ -51,10 +51,7 @@ export default async function SpecialTripDayPage({ searchParams }: {
 
   return (
     <AdminShell title="Viajes especiales" eyebrow={ROTULO_DE_SERVICIOS} role={user.role}
-      action={<div className="inline-actions">
-        <Link className="ghost-button" href={`${base}/importar`}>Importar</Link>
-        <Link className="button" href={`${base}/nuevo?fecha=${clave}`}>Nuevo viaje</Link>
-      </div>}>
+      action={<Link className="button" href={`${base}/nuevo?fecha=${clave}`}>Nuevo viaje</Link>}>
       <SpecialTripsViewTabs active="dia" fecha={clave} />
       <BarraDelDia
         accion={`${base}/dia`}

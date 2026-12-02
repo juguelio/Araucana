@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { diasDeSemana } from "@/lib/school-runs/week";
 import { loadPublicServiceWeek } from "@/app/admin/servicio-publico/semana/data";
 import { GET as loadSpecialTripCalendar } from "@/app/admin/viajes-especiales/semana/datos/route";
 import { loadSpecialTripsByDriver, loadSpecialTripsWeek } from "@/app/admin/viajes-especiales/semana/data";
@@ -79,7 +80,7 @@ it("agrupa viajes por el chofer que cubre cada día y cuenta una vez las naves d
       unit(second, "N1", "2026-12-02T03:00Z", "2026-12-02T15:00Z")
     ]
   }]);
-  const [pending, ana, next] = await loadSpecialTripsByDriver("2026-11-30", { q: "", status: "", vehicleId: "" });
+  const [pending, ana, next] = await loadSpecialTripsByDriver(diasDeSemana("2026-11-30"), { q: "", status: "", vehicleId: "" });
   expect([pending.nombre, ana.nombre, next.nombre]).toEqual(["Sin chofer", "Ana", second.email]);
   expect(ana.total).toBe(1);
   expect([...ana.dias.keys()]).toEqual(["2026-11-30", "2026-12-01"]);

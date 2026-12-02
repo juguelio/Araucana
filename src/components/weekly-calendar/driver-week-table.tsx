@@ -8,7 +8,7 @@ const mesCorto = new Intl.DateTimeFormat("es-AR", { month: "short", timeZone: "U
 
 type DriverRow<T> = { clave: string; nombre: string; total: number; dias: Map<string, T[]> };
 
-export function DriverWeekTable<T>({ dias, hoy, choferes, hrefDia, renderServicio, singular, plural, vacio }: {
+export function DriverWeekTable<T>({ dias, hoy, choferes, hrefDia, renderServicio, singular, plural, vacio, label }: {
   dias: string[];
   hoy: string;
   choferes: DriverRow<T>[];
@@ -17,9 +17,10 @@ export function DriverWeekTable<T>({ dias, hoy, choferes, hrefDia, renderServici
   singular: string;
   plural: string;
   vacio: string;
+  label?: string;
 }) {
   return (
-    <section className="cn-choferes" aria-label={`Semana por chofer del ${etiquetaDeSemana(dias[0])}`}>
+    <section className="cn-choferes" data-month={dias.length > 7 || undefined} aria-label={label ?? `Semana por chofer del ${etiquetaDeSemana(dias[0])}`}>
       <div className="cn-choferes-scroll">
         <table className="cn-choferes-tabla">
           <thead>
@@ -33,7 +34,7 @@ export function DriverWeekTable<T>({ dias, hoy, choferes, hrefDia, renderServici
           </thead>
           <tbody>
             {choferes.length === 0 ? (
-              <tr><td colSpan={8} className="cn-choferes-vacio">{vacio}</td></tr>
+              <tr><td colSpan={dias.length + 1} className="cn-choferes-vacio">{vacio}</td></tr>
             ) : choferes.map((chofer) => (
               <tr key={chofer.clave}>
                 <th scope="row"><strong>{chofer.nombre}</strong><small>{chofer.total} {chofer.total === 1 ? singular : plural}</small></th>

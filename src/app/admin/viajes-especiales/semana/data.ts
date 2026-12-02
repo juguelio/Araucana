@@ -107,10 +107,10 @@ export async function loadSpecialTripsCalendar(dates: string[], filters: Filters
 
 type DriverTrip = { id: string; client: string; status: string; vehicles: Set<string>; start: Date | null; hora: string };
 
-export async function loadSpecialTripsByDriver(start: string, filters: Filters) {
-  const trips = await findCalendarTrips(start, sumarDias(start, 7), filters, true);
+export async function loadSpecialTripsByDriver(dates: string[], filters: Filters) {
+  const trips = await findCalendarTrips(dates[0], sumarDias(dates[dates.length - 1], 1), filters, true);
   const rows = new Map<string, { nombre: string; dias: Map<string, DriverTrip[]>; ids: Set<string> }>();
-  for (const date of diasDeSemana(start)) {
+  for (const date of dates) {
     const day = dateOnly(date)!;
     const midnight = dayInterval(date).startsAt;
     for (const trip of trips) {

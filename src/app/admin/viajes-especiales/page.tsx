@@ -153,10 +153,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
     <EncabezadoOrdenable etiqueta={ETIQUETAS[columna]} columna={columna} orden={orden} base={base} params={{ ...params, modo: "listado" }} clavePagina="pagina" />
   );
 
-  return <AdminShell title="Viajes especiales" eyebrow={ROTULO_DE_SERVICIOS} role={user.role} action={<div className="inline-actions">
-    <Link href={`${base}/importar`} className="ghost-button">Importar</Link>
-    <Link href={`${base}/nuevo`} className="button">Nuevo viaje</Link>
-  </div>}>
+  return <AdminShell title="Viajes especiales" eyebrow={ROTULO_DE_SERVICIOS} role={user.role} action={<Link href={`${base}/nuevo`} className="button">Nuevo viaje</Link>}>
     <SpecialTripsViewTabs active="listado" />
     <section className="plain-card admin-section">
       <ul className="vesp-vistas" aria-label="Vistas rápidas">

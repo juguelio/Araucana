@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { SelectorDeVista, vistasDeModulo } from "@/components/modulo/modulo";
+import { ChipsDeFiltro, SelectorDeVista, vistasDeModulo } from "@/components/modulo/modulo";
 import { weekFocus, calendarMonth, rangoMes } from "@/lib/admin/monthly-calendar";
 import { calendarWeekStart } from "@/lib/admin/weekly-calendar";
 import { lunesDe } from "@/lib/school-runs/week";
@@ -25,14 +25,27 @@ export function SpecialTripsViewTabs({ active, fecha }: { active: SpecialTripsVi
     const value = get(key);
     if (value) mes.set(key, value);
   }
-  const getWithWeek = (key: string) => key === "semana" ? lunesDe(date) : get(key);
-  const semana = specialTripsViewHref("calendario", getWithWeek) + `&fecha=${date}`;
+  const getWithWeek = (key: string) => {
+    if (key === "semana") return lunesDe(date);
+    if (key === "vista") return null;
+    return get(key);
+  };
+  const weekByDay = specialTripsViewHref("calendario", getWithWeek) + `&fecha=${date}`;
+  const monthByDay = `${specialTripsPath}/mes?${mes}`;
+  const byDayHref = active === "mes" ? monthByDay : weekByDay;
+  const byDriver = get("vista") === "chofer";
+  const groupingSuffix = byDriver ? "&vista=chofer" : "";
   const dia = `${specialTripsPath}/dia?fecha=${date}`;
   const listado = specialTripsViewHref("listado", getWithWeek) + (active === "mes" ? `&mes=${date.slice(0, 7)}` : "");
-  return (
+  const calendar = active === "mes" || active === "calendario";
+  return <>
     <SelectorDeVista
       actual={active === "calendario" ? "semana" : active}
-      opciones={vistasDeModulo(semana, dia, listado, `${specialTripsPath}/mes?${mes}`)}
+      opciones={vistasDeModulo(weekByDay + groupingSuffix, dia, listado, monthByDay + groupingSuffix)}
     />
-  );
+    <ChipsDeFiltro etiqueta="Agrupar" actual={calendar ? (byDriver ? "chofer" : "dia") : ""} filtros={[
+      { id: "dia", etiqueta: "Por día", href: byDayHref },
+      { id: "chofer", etiqueta: "Por chofer", href: byDayHref + "&vista=chofer" }
+    ]} />
+  </>;
 }

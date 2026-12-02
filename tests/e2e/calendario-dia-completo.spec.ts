@@ -128,3 +128,34 @@ for (const modulo of ["escolares", "viajes-especiales"]) {
       .locator(escolares ? ".cd-servicio" : "tbody tr")).toHaveCount(24);
   });
 }
+
+test("Viajes especiales muestra la agrupación junto a las vistas y permite recorrer el mes por chofer", async ({ page }) => {
+  expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const base = "/admin/viajes-especiales";
+  const vistas = page.getByRole("navigation", { name: "Vista", exact: true });
+  const agrupar = page.getByRole("navigation", { name: "Agrupar" });
+  for (const url of [base + "?modo=listado", base + "/dia?fecha=" + fecha, base + "/semana?semana=" + fecha,
+    base + "/mes?mes=2040-09&fecha=" + fecha + "&q=" + token]) {
+    await page.goto(url);
+    await expect(vistas.locator("+ nav")).toHaveAttribute("aria-label", "Agrupar");
+    await expect(agrupar.getByText("Por día")).toBeVisible();
+    await expect(agrupar.getByText("Por chofer")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Importar" })).toHaveCount(0);
+  }
+  await agrupar.getByText("Por chofer").click();
+  await expect(vistas.getByText("Mes", { exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(agrupar.getByText("Por chofer")).toHaveAttribute("aria-current", "page");
+  const tabla = page.getByRole("region", { name: /Mes por chofer/ });
+  await expect(tabla.getByRole("columnheader")).toHaveCount(31);
+  await expect(tabla.getByRole("row").filter({ hasText: "Chofer del club" })).toContainText(nombres[0]);
+  await page.getByRole("link", { name: "Mes siguiente" }).click();
+  await expect(tabla.getByRole("columnheader")).toHaveCount(32);
+  await expect(tabla.getByRole("link", { name: new RegExp(multiDayClient) })).toHaveCount(2);
+  await expect(page.getByRole("searchbox")).toHaveValue(token);
+  await vistas.getByText("Semana", { exact: true }).click();
+  await expect(agrupar.getByText("Por chofer")).toHaveAttribute("aria-current", "page");
+  await page.goto(base + "/importar");
+  await expect(page.getByRole("heading", { name: "Historial de viajes especiales" })).toBeVisible();
+  await expect(page.locator('input[type="file"]')).toHaveCount(0);
+});
