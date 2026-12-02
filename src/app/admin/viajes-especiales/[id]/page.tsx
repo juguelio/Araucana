@@ -105,6 +105,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
         <Link className="ghost-button" href="/admin/viajes-especiales">Volver a Viajes especiales</Link>
         <Link className="ghost-button" href={`/admin/viajes-especiales/${id}/orden-de-servicio`}>Orden de servicio</Link>
         <Link className="button" href={`/admin/viajes-especiales/${id}/editar`}>Editar viaje</Link>
+        {trip.status !== "CANCELLED" && <TripCancellation tripId={id} version={trip.updatedAt.toISOString()} client={trip.client} />}
       </div>}>
       {/* Cabecera: lo que se consulta de un vistazo. Los mismos datos que abajo, resumidos. */}
       <header className="viaje-cabecera">
@@ -139,7 +140,6 @@ export default async function TripPage({ params, searchParams }: { params: Promi
           </p>
         ) : null}
       </header>
-      {trip.status !== "CANCELLED" && <TripCancellation tripId={id} version={trip.updatedAt.toISOString()} />}
 
       {cadena.length > 1 && cadenaRango ? (
         <section className="plain-card admin-section viaje-unir" aria-label="Mismo viaje cargado por día">

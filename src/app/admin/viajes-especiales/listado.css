@@ -71,3 +71,7 @@
 
 /* Lo que falta en la fila del día (patrón común, 24-nov): en el color de alerta, sin botón al lado. */
 .vesp-falta-dato { color: var(--accent-deep); font-weight: 700; }
+.vesp-acciones-dia { align-items: center; gap: 6px; }
+@media (min-width: 761px) {
+  .vesp-acciones-dia { flex-wrap: nowrap; }
+}

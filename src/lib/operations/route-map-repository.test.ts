@@ -62,6 +62,7 @@ describe("datos del mapa temporal de salidas", () => {
 
   it("lee los puntos históricos con label y lat/lng aunque la etiqueta sea distinta del destino", async () => {
     db.specialTrip.findMany.mockResolvedValue([{
+      updatedAt: day(dateKey),
       id: "hist", client: "Histórico", serviceDate: day(dateKey), endDate: null, assignments: [],
       legs: [{ ...emptyLeg, origin: "SMA", destination: "Estancia Las Flores", mapPoints: [
         { label: "Salida", location: { lat: -40.1573, lng: -71.3528 } },
@@ -79,6 +80,7 @@ describe("datos del mapa temporal de salidas", () => {
 
   it("proyecta los pines propios en orden, incluso en dos direcciones de la misma localidad", async () => {
     db.specialTrip.findMany.mockResolvedValue([{
+      updatedAt: day(dateKey),
       id: "pins", client: "Visita", serviceDate: day(dateKey), endDate: null, assignments: [],
       legs: [{ ...emptyLeg, origin: "NQN", originPoint: [-38.94, -68.07], destination: "Estancia", destinationPoint: [-40.2, -71.4],
         points: [{ name: "NQN", point: [-38.95, -68.09], date: "", amount: "" }],
@@ -94,6 +96,7 @@ describe("datos del mapa temporal de salidas", () => {
 
   it("separa relevos parciales de los tramos y conserva la estadía entre ida y vuelta", async () => {
     db.specialTrip.findMany.mockResolvedValue([{
+      updatedAt: day(dateKey),
       id: "viaje", client: "Grupo", serviceDate: day("2026-11-30"), endDate: day("2026-12-03"),
       assignments: [
         { startsAt: time("2026-11-30T20:00"), endsAt: time("2026-12-01T01:00"), vehicle: bus },
@@ -114,6 +117,7 @@ describe("datos del mapa temporal de salidas", () => {
 
   it("deja los horarios pendientes incluso con una asignación fechada", async () => {
     db.specialTrip.findMany.mockResolvedValue([{
+      updatedAt: day(dateKey),
       id: "importado", client: "Importado", serviceDate: day(dateKey), endDate: null,
       legs: [{ ...emptyLeg, description: "Únicamente texto" }],
       assignments: [{ startsAt: time("2026-12-01T08:00"), endsAt: time("2026-12-01T20:00"), vehicle: bus }]

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { MapMovement } from "@/lib/operations/route-map";
 import { ServiceCrewModal, type CrewOptions } from "@/components/asignar-flota/service-crew-modal";
+import { TripCancellation } from "../viajes-especiales/trip-cancellation";
 export type { CrewOptions } from "@/components/asignar-flota/service-crew-modal";
 
 const clock = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Salta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -33,7 +34,10 @@ export function MapDepartures({ movements, options, hour, returnTo, highlightedI
           {(m.from || m.to) && m.area !== "RUTA" && <span>{m.from?.name ?? "Origen por precisar"} → {m.to?.name ?? "Destino por precisar"}</span>}
           {assignment?.units.length ? assignment.units.map(unit => <small key={unit.id}>{unit.vehicle.label} · {unit.driver?.label ?? "Sin chofer"}</small>)
             : <small>{m.partiallyAssigned ? "Asignación parcial" : "Sin nave asignada"}</small>}
-          {editable && <ServiceCrewModal movement={m} assignment={assignment} options={options} hour={hour} returnTo={returnTo} triggerClassName="text-button" />}
+          {editable && <div className="inline-actions">
+            <ServiceCrewModal movement={m} assignment={assignment} options={options} hour={hour} returnTo={returnTo} triggerClassName="text-button" />
+            {m.area === "ESPECIAL" && m.specialTripVersion && <TripCancellation tripId={assignment.serviceId} version={m.specialTripVersion} client={m.title} className="text-button" />}
+          </div>}
           {m.area === "RUTA" && !options.canEditRoutes && <small>La asignación de rutas la hace un administrador.</small>}
         </li>;
       })}

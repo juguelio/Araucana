@@ -21,6 +21,7 @@ export type MapAssignment = {
 
 export type MapMovement = {
   assignment?: MapAssignment;
+  specialTripVersion?: string;
   id: string;
   serviceKey: string;
   title: string;

@@ -10,6 +10,7 @@ import { statuses } from "@/lib/special-trips/data";
 import { navesDelDia, salidaDelDia, salidaProgramada } from "@/lib/special-trips/dia";
 import { estadoDelDia, whereSolapa } from "@/lib/special-trips/rango";
 import { NavesPendientes } from "../naves-pendientes";
+import { TripCancellation } from "../trip-cancellation";
 import { specialTripsPath as base } from "../view";
 import { SpecialTripsViewTabs } from "../view-tabs";
 import "../listado.css";
@@ -96,11 +97,13 @@ export default async function SpecialTripDayPage({ searchParams }: {
                   <td>{choferesDelDia.length ? choferesDelDia.join(", ") : naves.length ? <span className="vesp-falta-dato">Sin chofer</span> : "—"}{sinChofer && choferesDelDia.length ? <span className="vesp-falta-dato"> · falta uno</span> : null}</td>
                   <td>{trip.passengers ?? "—"}</td>
                   <td><span className="pill">{statuses[trip.status as keyof typeof statuses] ?? trip.status}</span></td>
-                  <td>{!["PENDING", "CONFIRMED"].includes(trip.status) ? null : naves.length
+                  <td><div className="inline-actions vesp-acciones-dia">{!["PENDING", "CONFIRMED"].includes(trip.status) ? null : naves.length
                     ? <ServiceCrewButton kind="ESPECIAL" id={trip.id} className="ghost-button modulo-asignar" title={trip.client} trigger={textoDeAsignar(!sinChofer)} />
                     : <NavesPendientes id={trip.id} version={trip.updatedAt.toISOString()} client={trip.client}
                         start={trip.serviceDate.toISOString().slice(0, 10)} end={(trip.endDate ?? trip.serviceDate).toISOString().slice(0, 10)}
-                        label={textoDeAsignar(false)} tone="atencion" boton vehicles={vehiculos} drivers={choferes.map((chofer) => ({ id: chofer.id, name: chofer.name?.trim() || chofer.email }))} />}</td>
+                        label={textoDeAsignar(false)} tone="atencion" boton vehicles={vehiculos} drivers={choferes.map((chofer) => ({ id: chofer.id, name: chofer.name?.trim() || chofer.email }))} />}
+                    {trip.status !== "CANCELLED" && <TripCancellation tripId={trip.id} version={trip.updatedAt.toISOString()} client={trip.client} className="ghost-button modulo-asignar" />}
+                  </div></td>
                 </tr>;
               })}</tbody>
             </table>

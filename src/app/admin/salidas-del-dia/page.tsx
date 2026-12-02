@@ -1,5 +1,6 @@
 import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
 import { ServiceCrewModal } from "@/components/asignar-flota/service-crew-modal";
+import { TripCancellation } from "../viajes-especiales/trip-cancellation";
 import { CrewDraft } from "@/components/asignar-flota/crew-draft";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
@@ -275,7 +276,10 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
   const routeOptions = routes.map(route => ({ id: route.id, label: `${route.from} → ${route.to}${route.isActive ? "" : " (inactiva)"}` }));
   const dayHref = (key: string) => `/admin/salidas-del-dia?date=${key}${falta ? `&falta=${falta}` : ""}`;
 
-  const renderRow = (row: BoardRow) => (
+  const specialTripsById = new Map(specialTrips.map(trip => [trip.id, trip]));
+  const renderRow = (row: BoardRow) => {
+    const specialTrip = row.area === "ESPECIAL" ? specialTripsById.get(row.serviceId) : undefined;
+    return (
     <li
       key={row.key}
       id={row.key}
@@ -325,19 +329,22 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
             <button type="submit" className="text-button" aria-label={`Quitar ${unit.vehicleName}`}>Quitar</button>
           </form>}
         </div>)}
-        {row.area === "RUTA" && !canEditRoutes ? <small>La asignación de rutas la hace un administrador.</small> :
+        <div className="inline-actions">{row.area === "RUTA" && !canEditRoutes ? <small>La asignación de rutas la hace un administrador.</small> :
           row.area === "AEROPUERTO" ? <ServiceCrewButton kind="AEROPUERTO" id={row.serviceId} title={row.title} /> :
           <ServiceCrewModal options={crew} returnTo={row.programmed ? programmedHref(programmedPageData.page) : listHref(servicesPage.page)}
             movement={{ area: row.area, title: row.title, start: row.units[0]?.from?.getTime() ?? row.at?.getTime() ?? null,
               end: row.units[0]?.to?.getTime() ?? schedules.find(v => v.id === row.serviceId)?.arrivalAt.getTime() ?? null,
-              firstDay: specialTrips.find(t => t.id === row.serviceId)?.serviceDate.toISOString().slice(0, 10) ?? dateKey,
-              lastDay: specialTrips.find(t => t.id === row.serviceId)?.endDate?.toISOString().slice(0, 10) ?? dateKey }}
+              firstDay: specialTrip?.serviceDate.toISOString().slice(0, 10) ?? dateKey,
+              lastDay: specialTrip?.endDate?.toISOString().slice(0, 10) ?? dateKey }}
             assignment={{ serviceId: row.serviceId, units: row.units.map(u => ({ id: u.id, extra: u.unitKind === "EXTRA",
               vehicle: { id: u.vehicleId, label: u.vehicleName }, driver: u.driverId ? { id: u.driverId, label: u.driverName ?? "Chofer" } : null })) }} />}
 
+          {specialTrip && <TripCancellation tripId={specialTrip.id} version={specialTrip.updatedAt.toISOString()} client={specialTrip.client} />}
+        </div>
       </div>
     </li>
-  );
+    );
+  };
 
   return (
     <AdminShell

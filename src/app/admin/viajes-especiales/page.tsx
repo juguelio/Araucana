@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { NavesPendientes } from "./naves-pendientes";
+import { TripCancellation } from "./trip-cancellation";
 import { ROTULO_DE_SERVICIOS } from "@/components/modulo/modulo";
 import type { Prisma } from "@prisma/client";
 import { AdminShell } from "@/components/admin-shell";
@@ -229,7 +230,10 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
                   : <span className="pill pill-estado" data-tono={estado.tono}>{estado.label}</span>}
                 {pendientes.length > 0 && <small className="vesp-falta">Falta: {pendientes.join(", ")}</small>}
               </td>
-              <td data-label="Acciones"><Link className="table-link" href={`${base}/${trip.id}/editar`}>Editar</Link></td>
+              <td data-label="Acciones"><div className="inline-actions">
+                <Link className="table-link" href={`${base}/${trip.id}/editar`}>Editar</Link>
+                {trip.status !== "CANCELLED" && <TripCancellation tripId={trip.id} version={trip.updatedAt.toISOString()} client={trip.client} className="ghost-button modulo-asignar" />}
+              </div></td>
             </tr>;
           })}
         </tbody>)}

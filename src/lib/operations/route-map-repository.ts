@@ -37,7 +37,7 @@ const routeSelect = {
   _count: { select: { reservations: { where: activeReservation } } }
 } satisfies Prisma.ScheduleSelect;
 const tripSelect = {
-  id: true, client: true, legs: true, serviceDate: true, endDate: true,
+  id: true, client: true, legs: true, serviceDate: true, endDate: true, updatedAt: true,
   assignments: { select: { startsAt: true, endsAt: true, ...crewSelect } }
 } satisfies Prisma.SpecialTripSelect;
 const flightSelect = {
@@ -232,6 +232,7 @@ function addSpecialTrip(data: MapData, trip: Trip) {
     const vehicles = new Map(covering.map(a => [a.vehicle.id, mapVehicle(a.vehicle)]));
     return {
       ...places, id: `${serviceKey}-${index}`, serviceKey, area: "ESPECIAL",
+      specialTripVersion: trip.updatedAt.toISOString(),
       assignment: { serviceId: trip.id, units: covering.map(crewUnit) },
       title: trip.client, href, start: start?.getTime() ?? null, end: end?.getTime() ?? null,
       firstDay, lastDay, serviceLastDay: tripLastDay, vehicles: [...vehicles.values()],
