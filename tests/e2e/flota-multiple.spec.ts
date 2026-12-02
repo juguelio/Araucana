@@ -47,6 +47,44 @@ async function selectPair(modal: Locator, i: number) {
   await modal.getByRole("radio", { name: new RegExp(driverName(i)) }).check();
 }
 
+test("Viajes especiales da espacio al selector y ubica los horarios debajo", async ({ page }) => {
+  const fecha = "2033-08-16";
+  const trip = await db.specialTrip.create({ data: {
+    client: routeName, serviceDate: new Date(fecha), status: "PENDING", legs: [], destinationSearch: routeName,
+    billingMode: "UNKNOWN", currency: "ARS", payments: []
+  } });
+  try {
+    expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
+    await page.goto(`/admin/viajes-especiales/dia?fecha=${fecha}`);
+    const row = page.getByRole("row").filter({ hasText: routeName });
+    await row.getByRole("button", { name: /Asignar nave y chofer/ }).click();
+    const dialog = page.getByRole("dialog", { name: routeName });
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const nave = (await dialog.getByRole("searchbox", { name: /^Nave para/ }).boundingBox())!;
+      const chofer = (await dialog.getByRole("searchbox", { name: /^Chofer para/ }).boundingBox())!;
+      const desde = (await dialog.getByLabel("Desde").boundingBox())!;
+      const selector = (await dialog.locator(".flota-selector").boundingBox())!;
+      expect(nave.width).toBeGreaterThan(200);
+      expect(chofer.width).toBeGreaterThan(200);
+      if (width > 720) expect(chofer.x).toBeGreaterThan(nave.x + nave.width);
+      else expect(chofer.y).toBeGreaterThan(nave.y + nave.height);
+      expect(desde.y).toBeGreaterThanOrEqual(selector.y + selector.height);
+      expect(desde.height).toBeLessThan(65);
+      expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+    await dialog.getByRole("searchbox", { name: /^Nave para/ }).fill(vehicleName(1));
+    await dialog.getByRole("radio", { name: new RegExp(vehicleName(1)) }).check();
+    await dialog.getByRole("radio", { name: new RegExp(driverName(1)) }).check();
+    await dialog.getByRole("button", { name: "Guardar asignaciones" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(row).toContainText(driverName(1));
+    await expect(row).toContainText(vehicleName(1));
+  } finally {
+    await db.specialTrip.delete({ where: { id: trip.id } });
+  }
+});
+
 test("la segunda nave se suma a la misma salida desde su ficha", async ({ page }) => {
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
   await page.goto(`/admin/rutas/${routeId}/salidas/${scheduleId}`);

@@ -49,12 +49,14 @@ function AssignmentDialog({ id, version, client, start, end, vehicles, drivers, 
       finally { setSaving(false); }
     }}>
       <fieldset disabled={saving} className="trip-assign-fields">
-        {rows.map((key, i) => <fieldset key={key} className="admin-form-grid"><legend>Unidad {i + 1}</legend>
+        {rows.map((key, i) => <fieldset key={key}><legend>Unidad {i + 1}</legend>
           <SelectorNaveYChofer servicio={`${client} · unidad ${i + 1}`} boton="" showSubmit={false}
             naves={vehicles.map(v => ({ ...v, internalNumber: v.internalNumber ?? null, licensePlate: v.licensePlate ?? null }))}
             choferes={drivers.map(d => ({ id: d.id, label: d.name, email: d.email ?? d.name }))} />
-          <label className="span-2">Desde<input type="datetime-local" name={"start-" + key} defaultValue={range.start} required /></label>
-          <label className="span-2">Hasta<input type="datetime-local" name={"end-" + key} defaultValue={range.end} required /></label>
+          <div className="admin-form-grid">
+            <label className="span-2">Desde<input type="datetime-local" name={"start-" + key} defaultValue={range.start} required /></label>
+            <label className="span-2">Hasta<input type="datetime-local" name={"end-" + key} defaultValue={range.end} required /></label>
+          </div>
           {rows.length > 1 && <button type="button" className="table-link" onClick={() => setRows(rows.filter(row => row !== key))}>Quitar unidad {i + 1}</button>}
         </fieldset>)}
         {rows.length < 50 && <button type="button" className="ghost-button" onClick={() => setRows([...rows, next.current++])}>Agregar otra nave</button>}
