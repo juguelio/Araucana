@@ -21,9 +21,10 @@ export function lodgingSearchQuery(query: string) {
   const { name, context } = splitPlaceQuery(query);
   if (splitStreetAddress(name)) return null;
   const normalized = normalizePlaceText(name);
-  if (!/^(?:hotel(?:es)?|hote|hostal|hosteria|hostel|cabana(?:s)?|apart(?: hotel)?)\s+/.test(normalized)) return null;
+  const prefix = /^(?:hotel(?:es)?|hote|hostal|hosteria|hostel|cab(?:ana)?s?|apart(?: hotel)?)\s+/;
+  if (!prefix.test(normalized)) return null;
   const distinctive = normalized
-    .replace(/^(?:hotel(?:es)?|hote|hostal|hosteria|hostel|cabana(?:s)?|apart(?: hotel)?)\s+/, "")
+    .replace(prefix, "")
     .replace(/^(?:(?:de|del|la|las|el|los)(?:\s+|$))+/, "");
   if (distinctive.length < 3) return null;
   return [distinctive, context].filter(Boolean).join(", ");

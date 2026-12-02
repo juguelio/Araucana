@@ -74,11 +74,12 @@ function SearchAttribution({ sources }: { sources: AttributionSource[] }) {
   return (
     <p className="muted">
       {sources.includes("google") ? <span translate="no">Google Maps </span> : null}
+      {sources.includes("establishment") ? <>Sitio del alojamiento · </> : null}
       {sources.includes("municipal") ? <><a href={municipalLodgingsSource} target="_blank" rel="noreferrer">Turismo San Martín de los Andes</a>{" · "}</> : null}
       {sources.includes("provincial") ? <a href="https://turismo.neuquen.gob.ar/alojamientos/" target="_blank" rel="noreferrer">Turismo Neuquén</a> : null}
       {sources.includes("georef") ? <a href="https://www.argentina.gob.ar/georef" target="_blank" rel="noreferrer">GeoRef Argentina</a> : null}
       {sources.includes("locationiq") ? <><a href="https://locationiq.com" target="_blank" rel="noreferrer">LocationIQ</a>{" · "}</> : null}
-      {sources.some((source) => source === "locationiq" || source === "photon") ? (
+      {sources.some((source) => source === "locationiq" || source === "photon" || source === "osm") ? (
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>
       ) : null}
     </p>
@@ -86,7 +87,7 @@ function SearchAttribution({ sources }: { sources: AttributionSource[] }) {
 }
 
 function SuggestionLabel({ suggestion }: { suggestion: Suggestion }) {
-  const lodging = suggestion.source === "municipal" && catalogueLodgings.find((entry) => entry.id === suggestion.lodgingId);
+  const lodging = "lodgingId" in suggestion && catalogueLodgings.find((entry) => entry.id === suggestion.lodgingId);
   return lodging ? <><strong>{lodging.name}</strong><small>{lodging.address}</small><small>{lodging.type} · {lodging.zone}</small></> : <>{suggestion.label}</>;
 }
 
@@ -256,7 +257,7 @@ export function AirportPlaceSearch({ coverage, useGoogle, disabled, onChange, on
     setSelectionSource(attributionSource(suggestion));
 
     token.current = null;
-    if (suggestion.source === "municipal" && suggestion.lodgingId) {
+    if ("lodgingId" in suggestion && suggestion.lodgingId) {
       const controller = new AbortController();
       selectionRequest.current = controller;
       setSearching(false);
@@ -391,7 +392,7 @@ export function AirportPlaceSearch({ coverage, useGoogle, disabled, onChange, on
         <>
           <ul id={listId} role="listbox" aria-label="Sugerencias de lugares" className={styles.suggestions}>
             {suggestions.map((suggestion, index) => (
-              <li key={suggestion.source === "google" ? suggestion.placeId : `${suggestion.label}:${suggestion.point ?? "sin-punto"}`}
+              <li key={suggestion.source === "google" ? suggestion.placeId : suggestion.lodgingId ?? `${suggestion.label}:${suggestion.point ?? "sin-punto"}`}
                 id={`${listId}-${index}`} role="option" aria-selected={index === activeIndex}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => { if (!disabled) void choose(suggestion); }}>

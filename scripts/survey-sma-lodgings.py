@@ -47,26 +47,30 @@ def records(page):
         assert all(record.values()), f'Incomplete record: {record}'
         yield record
 
-page = read(SOURCE)
-expected = int(re.search(r'Se encontraron (\d+) alojamientos', page.get_text()).group(1))
-# The site randomizes results. Preserve its seed across every page to avoid omissions.
-links = sorted(set(urljoin(BASE, a['href']) for a in page.select('a[href]')
-                   if re.search(r'/alojamientos/page/\d+/', a['href'])),
-               key=lambda link: int(re.search(r'/page/(\d+)/', link).group(1)))
-all_records = list(records(page))
-for index, link in enumerate(links, 2):
-    time.sleep(1)
-    all_records.extend(records(read(link)))
-    print(f'Página {index}: {len(all_records)}/{expected}', flush=True)
-assert len(all_records) == expected, (len(all_records), expected)
-assert len({r['id'] for r in all_records}) == expected, 'Duplicate IDs: do not publish a partial import'
-result = {
-    'sourceUrl': SOURCE,
-    'retrievedOn': datetime.now(ZoneInfo('America/Argentina/Salta')).date().isoformat(),
-    'reportedCount': expected,
-    'pageCount': len(links) + 1,
-    'lodgings': sorted(all_records, key=lambda item: (item['name'].casefold(), item['id'])),
-}
-output = ROOT / 'src/lib/airport/data/sma-lodgings.json'
-output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
-print(f'Saved {expected} unique lodgings to {output}', flush=True)
+def fetch_catalogue():
+    page = read(SOURCE)
+    expected = int(re.search(r'Se encontraron (\d+) alojamientos', page.get_text()).group(1))
+    # The site randomizes results. Preserve its seed across every page to avoid omissions.
+    links = sorted(set(urljoin(BASE, a['href']) for a in page.select('a[href]')
+                       if re.search(r'/alojamientos/page/\d+/', a['href'])),
+                   key=lambda link: int(re.search(r'/page/(\d+)/', link).group(1)))
+    all_records = list(records(page))
+    for index, link in enumerate(links, 2):
+        time.sleep(1)
+        all_records.extend(records(read(link)))
+        print(f'Página {index}: {len(all_records)}/{expected}', flush=True)
+    assert len(all_records) == expected, (len(all_records), expected)
+    assert len({r['id'] for r in all_records}) == expected, 'Duplicate IDs: do not publish a partial import'
+    return {
+        'sourceUrl': SOURCE,
+        'retrievedOn': datetime.now(ZoneInfo('America/Argentina/Salta')).date().isoformat(),
+        'reportedCount': expected,
+        'pageCount': len(links) + 1,
+        'lodgings': sorted(all_records, key=lambda item: (item['name'].casefold(), item['id'])),
+    }
+
+if __name__ == '__main__':
+    result = fetch_catalogue()
+    output = ROOT / 'src/lib/airport/data/sma-lodgings.json'
+    output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
+    print(f"Saved {len(result['lodgings'])} unique lodgings to {output}", flush=True)

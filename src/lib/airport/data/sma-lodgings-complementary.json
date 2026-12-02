@@ -1,6 +1,26 @@
 {
   "description": "Alojamientos verificados fuera del listado público municipal. Los ids «sma-N» son fichas municipales existentes (ver-alojamiento/?id=N) que el listado no muestra; los «nqn-…» sólo figuran en el registro provincial. Si el padrón municipal vuelve a listar una ficha, manda el padrón.",
   "checkedOn": "2026-11-20",
+  "previouslyListed": [
+    {
+      "id": "39",
+      "name": "Kalasur",
+      "type": "Apart Hoteles",
+      "zone": "Centro",
+      "address": "Los Pañiles 55",
+      "sourceUrl": "https://sanmartindelosandes.gob.ar/ver-alojamiento/?id=39"
+    }
+  ],
+  "establishments": [
+    {
+      "id": "local-lugar-del-sol",
+      "name": "Lugar del Sol",
+      "type": "Cabañas",
+      "zone": "Centro",
+      "address": "Antu Hue 401",
+      "sourceUrl": "https://www.lugardelsol.com.ar/ubicacion.html"
+    }
+  ],
   "lodgings": [
     {
       "id": "sma-125",

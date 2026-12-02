@@ -11,8 +11,7 @@ const noStore = { "Cache-Control": "no-store" };
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   if (body?.kind === "lodging") {
-    // Fichas del padrón municipal («183») y del catálogo complementario («sma-125», «nqn-terra-alta»).
-    if (typeof body.id !== "string" || !/^(?:\d{1,8}|sma-\d{1,8}|nqn-[a-z0-9]+(?:-[a-z0-9]+)*)$/.test(body.id) || body.id.length > 80) {
+    if (typeof body.id !== "string" || !/^(?:\d{1,8}|sma-\d{1,8}|osm-(?:node|way|relation)-\d+|(?:nqn|local)-[a-z0-9]+(?:-[a-z0-9]+)*)$/.test(body.id) || body.id.length > 80) {
       return jsonError("INVALID_LODGING", "Elegí un alojamiento de la lista.", 400);
     }
     const match = await resolveMunicipalLodging(body.id, request.signal);

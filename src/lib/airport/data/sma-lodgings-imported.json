@@ -1,0 +1,460 @@
+{
+  "lodgings": [
+    {
+      "id": "nqn-del-chapelco-563c394b229c",
+      "name": "Del Chapelco",
+      "type": "Hosterias",
+      "zone": "San Martín de los Andes",
+      "address": "Alte. Brown Nº 297 y Juez del Valle 297",
+      "sourceUrl": "https://turismo.neuquen.gob.ar/alojamientos/?turapi_localidad=San+Mart%C3%ADn+de+los+Andes+%2802972%29&turapi_busqueda=DEL+CHAPELCO"
+    },
+    {
+      "id": "nqn-kumelkan-1becb47d9245",
+      "name": "Kumelkan",
+      "type": "Apart Hoteles",
+      "zone": "San Martín de los Andes",
+      "address": "Quillén ruta 234 0",
+      "sourceUrl": "https://turismo.neuquen.gob.ar/alojamientos/?turapi_localidad=San+Mart%C3%ADn+de+los+Andes+%2802972%29&turapi_busqueda=KUMELKAN"
+    },
+    {
+      "id": "nqn-kumelkan-7f556ac37abe",
+      "name": "Kumelkan",
+      "type": "Cabañas",
+      "zone": "San Martín de los Andes",
+      "address": "Quillén ruta 234 0",
+      "sourceUrl": "https://turismo.neuquen.gob.ar/alojamientos/?turapi_localidad=San+Mart%C3%ADn+de+los+Andes+%2802972%29&turapi_busqueda=KUMELKAN"
+    },
+    {
+      "id": "nqn-pailacura-fdf4b94f5d1c",
+      "name": "Pailacura",
+      "type": "Estancia turistica c/aloj.",
+      "zone": "San Martín de los Andes",
+      "address": "",
+      "sourceUrl": "https://turismo.neuquen.gob.ar/alojamientos/?turapi_localidad=San+Mart%C3%ADn+de+los+Andes+%2802972%29&turapi_busqueda=PAILACURA"
+    },
+    {
+      "id": "nqn-regle-lafken-f5ba5ef56936",
+      "name": "Regle Lafken",
+      "type": "Apart Hoteles",
+      "zone": "San Martín de los Andes",
+      "address": "Juez del Valle 1174",
+      "sourceUrl": "https://turismo.neuquen.gob.ar/alojamientos/?turapi_localidad=San+Mart%C3%ADn+de+los+Andes+%2802972%29&turapi_busqueda=REGLE+LAFKEN"
+    },
+    {
+      "id": "nqn-rosas-blancas-015d4f6654ab",
+      "name": "Rosas Blancas",
+      "type": "Apart Hoteles",
+      "zone": "San Martín de los Andes",
+      "address": "El Oasis 256",
+      "sourceUrl": "https://turismo.neuquen.gob.ar/alojamientos/?turapi_localidad=San+Mart%C3%ADn+de+los+Andes+%2802972%29&turapi_busqueda=ROSAS+BLANCAS"
+    },
+    {
+      "id": "nqn-siete-flores-e6969d2cd643",
+      "name": "Siete Flores",
+      "type": "Hosterias",
+      "zone": "San Martín de los Andes",
+      "address": "Callejon de Gingins y Callejon de Bello 0",
+      "sourceUrl": "https://turismo.neuquen.gob.ar/alojamientos/?turapi_localidad=San+Mart%C3%ADn+de+los+Andes+%2802972%29&turapi_busqueda=SIETE+FLORES"
+    },
+    {
+      "id": "osm-node-12506366270",
+      "name": "Cabañas Casilda",
+      "type": "Cabañas",
+      "address": "",
+      "point": [
+        -40.1550948,
+        -71.3418724
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/node/12506366270"
+    },
+    {
+      "id": "osm-node-12621649500",
+      "name": "La Casa de Ale",
+      "type": "Cabañas",
+      "address": "Santa Fe 745",
+      "point": [
+        -40.1309496,
+        -71.2967695
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/node/12621649500"
+    },
+    {
+      "id": "osm-node-12917622002",
+      "name": "DEPTO GIORGIO",
+      "type": "Hosterias",
+      "address": "",
+      "point": [
+        -40.1566149,
+        -71.3457518
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/node/12917622002"
+    },
+    {
+      "id": "osm-node-3682642024",
+      "name": "Cabañas del Oso",
+      "type": "Cabañas",
+      "address": "Los Cipreses 1570",
+      "point": [
+        -40.1531666,
+        -71.3422315
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/node/3682642024"
+    },
+    {
+      "id": "osm-node-4487407872",
+      "name": "Aba Salomón",
+      "type": "Cabañas",
+      "address": "",
+      "point": [
+        -40.1534419,
+        -71.3206914
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/node/4487407872"
+    },
+    {
+      "id": "osm-node-4493366915",
+      "name": "Melodías del Bosque",
+      "type": "Cabañas",
+      "address": "",
+      "point": [
+        -40.1529637,
+        -71.3224362
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/node/4493366915"
+    },
+    {
+      "id": "osm-node-4798952022",
+      "name": "Camping Parra family",
+      "type": "Campings",
+      "address": "",
+      "point": [
+        -40.1495292,
+        -71.3537906
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/node/4798952022"
+    },
+    {
+      "id": "osm-node-5563162421",
+      "name": "la victoria",
+      "type": "Hosterias",
+      "address": "",
+      "point": [
+        -40.1180952,
+        -71.2448149
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/node/5563162421"
+    },
+    {
+      "id": "osm-node-6404151185",
+      "name": "Ruka 3",
+      "type": "Apartamentos",
+      "address": "Perito Moreno 946",
+      "point": [
+        -40.1543115,
+        -71.3501368
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/node/6404151185"
+    },
+    {
+      "id": "osm-node-6434085607",
+      "name": "La mejor estadía",
+      "type": "Apartamentos",
+      "address": "Teniente Ramayon 575",
+      "point": [
+        -40.1525017,
+        -71.3458444
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/node/6434085607"
+    },
+    {
+      "id": "osm-node-6502859171",
+      "name": "Colibrí House - Alojamiento Temporario",
+      "type": "Cabañas",
+      "address": "Quechuquina 20",
+      "point": [
+        -40.1494493,
+        -71.3244684
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/node/6502859171"
+    },
+    {
+      "id": "osm-node-6502859587",
+      "name": "Huelcan",
+      "type": "Cabañas",
+      "address": "",
+      "point": [
+        -40.0752542,
+        -71.3205402
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/node/6502859587"
+    },
+    {
+      "id": "osm-node-7074632791",
+      "name": "Cabañas Aldea Misenet",
+      "type": "Cabañas",
+      "address": "",
+      "point": [
+        -40.1530575,
+        -71.3379541
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/node/7074632791"
+    },
+    {
+      "id": "osm-node-7074632792",
+      "name": "Amanecer Andino",
+      "type": "Cabañas",
+      "address": "",
+      "point": [
+        -40.1530124,
+        -71.3375652
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/node/7074632792"
+    },
+    {
+      "id": "osm-node-7074632793",
+      "name": "Cabañas Amancay",
+      "type": "Cabañas",
+      "address": "",
+      "point": [
+        -40.1527397,
+        -71.3368061
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/node/7074632793"
+    },
+    {
+      "id": "osm-node-7624267816",
+      "name": "Aldea de Montaña II",
+      "type": "Cabañas",
+      "address": "Coronel Rohde",
+      "point": [
+        -40.1589274,
+        -71.3558562
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/node/7624267816"
+    },
+    {
+      "id": "osm-node-8307677917",
+      "name": "Villetta Chapelco",
+      "type": "Hosterias",
+      "address": "Los Álamos 484",
+      "point": [
+        -40.1412641,
+        -71.2816583
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/node/8307677917"
+    },
+    {
+      "id": "osm-way-1378826211",
+      "name": "Camping El Molino",
+      "type": "Campings",
+      "address": "Ruta Nacional 40 Km 2217,9",
+      "point": [
+        -40.1383953,
+        -71.2901388
+      ],
+      "zone": "San Martín de los Andes",
+      "sourceUrl": "https://www.openstreetmap.org/way/1378826211"
+    }
+  ],
+  "aliases": {
+    "1": [
+      "Patagonia Plaza Hotel"
+    ],
+    "103": [
+      "Apart Hotel My Friends"
+    ],
+    "107": [
+      "Posada Quinen"
+    ],
+    "11": [
+      "Amonite"
+    ],
+    "116": [
+      "Las Vertientes Lodge"
+    ],
+    "117": [
+      "Cabañas del Chapelco"
+    ],
+    "128": [
+      "Cabañas Humo Azul",
+      "Humo Azul"
+    ],
+    "139": [
+      "Cabañas Arco Iris"
+    ],
+    "14": [
+      "Cabañas Arique"
+    ],
+    "140": [
+      "Hueney Ruca"
+    ],
+    "142": [
+      "La Encantada"
+    ],
+    "145": [
+      "Le Village"
+    ],
+    "149": [
+      "Posada Quinen"
+    ],
+    "152": [
+      "Hostería Cumelén"
+    ],
+    "154": [
+      "Aspen"
+    ],
+    "159": [
+      "Anay",
+      "Latitud Cuarenta"
+    ],
+    "169": [
+      "Hostería La Raclette"
+    ],
+    "17": [
+      "Cabañas Catalanas"
+    ],
+    "171": [
+      "Hostería Las Walkirias"
+    ],
+    "172": [
+      "Hosteria Monte Verde",
+      "Monteverde"
+    ],
+    "174": [
+      "Posada Quinen"
+    ],
+    "175": [
+      "Wesley House Hostería Boutique"
+    ],
+    "178": [
+      "Aspen"
+    ],
+    "179": [
+      "Chapelco Ski Hotel"
+    ],
+    "180": [
+      "Hotel Crismalu"
+    ],
+    "181": [
+      "Hotel Rosa de los Viajes"
+    ],
+    "182": [
+      "Hotel Tunqueley"
+    ],
+    "184": [
+      "Hotel Caupolicán"
+    ],
+    "185": [
+      "Hotel el Viejo Esquiador"
+    ],
+    "186": [
+      "I.S.S.N. Hotel San Martin De Los Andes.",
+      "Instituto de Previsión Social de la provincia del Neuquén"
+    ],
+    "20": [
+      "Apart Hotel del Pellin"
+    ],
+    "23": [
+      "Intermonti Hotel"
+    ],
+    "24": [
+      "Le Village",
+      "Le Ville Hotel"
+    ],
+    "254": [
+      "YUCO HOSTEL"
+    ],
+    "255": [
+      "Camping ACA San Martín de los Andes",
+      "Camping Aca San Martin De Los Andes"
+    ],
+    "256": [
+      "Camping Amigos de la Naturaleza"
+    ],
+    "257": [
+      "Travellers Camping & Dorms"
+    ],
+    "27": [
+      "Alojamiento Pucará"
+    ],
+    "28": [
+      "Alojamiento Pucará"
+    ],
+    "3": [
+      "Le Chátelet Hotel"
+    ],
+    "33": [
+      "A.C.A. San Martin De Los Andes",
+      "Automovil Club Argentino"
+    ],
+    "330": [
+      "Camping Bandurrias"
+    ],
+    "38": [
+      "Hueney Ruca"
+    ],
+    "46": [
+      "Alhue (Del Arte)",
+      "Alhue Patagonia Hostel"
+    ],
+    "49": [
+      "Hostel Gleb"
+    ],
+    "5": [
+      "Cabañas Aitue"
+    ],
+    "50": [
+      "Puma"
+    ],
+    "57": [
+      "Apart Hotel Agua Escondida"
+    ],
+    "6": [
+      "Le Temps Des Cerises"
+    ],
+    "62": [
+      "Naum apart hotel"
+    ],
+    "63": [
+      "Apart del Faldeo"
+    ],
+    "65": [
+      "Apart Del Maitén"
+    ],
+    "8": [
+      "Sherpa Hostel"
+    ],
+    "86": [
+      "Humo Azul"
+    ],
+    "sma-150": [
+      "Cabañas Trabunche"
+    ]
+  },
+  "sources": {
+    "province": "https://turismo.neuquen.gob.ar/alojamientos/?turapi_localidad=San+Mart%C3%ADn+de+los+Andes+%2802972%29",
+    "provinceCount": 175,
+    "checkedOn": "2026-12-02",
+    "osmDate": "2026-11-29T00:56:46Z",
+    "osmCount": 80,
+    "boundary": "https://www.openstreetmap.org/relation/3340828",
+    "attribution": "© OpenStreetMap contributors, ODbL 1.0 — https://www.openstreetmap.org/copyright"
+  }
+}

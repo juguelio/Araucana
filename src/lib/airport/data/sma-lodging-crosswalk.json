@@ -1,0 +1,709 @@
+{
+  "provincial": {
+    "A.C.A. SAN MARTIN DE LOS ANDES|CABAÑAS": {
+      "address": "Av. Koessler 1986, San Martín de Los Andes",
+      "id": "33"
+    },
+    "ALHUE (DEL ARTE)|ALBERGUE TURISTICO o HOSTEL": {
+      "address": "Rudecindo Roca 720, San Martín de Los Andes",
+      "id": "46"
+    },
+    "AMONITE|APART HOTEL": {
+      "address": "Almirante Brown 385, San Martín de Los Andes",
+      "id": "11"
+    },
+    "ANAY|HOSTERIA": {
+      "address": "Drury 841, San Martín de Los Andes",
+      "id": "159"
+    },
+    "ASPEN|HOTEL": {
+      "address": "Tte. Coronel Pérez 1127, San Martín de Los Andes",
+      "id": "178"
+    },
+    "ASPEN|HOSTERIA": {
+      "address": "Tte. Coronel Pérez 1127, San Martín de Los Andes",
+      "id": "154"
+    },
+    "AUTOMOVIL CLUB ARGENTINO|CABAÑAS": {
+      "address": "Av. Koessler 2175, San Martín de Los Andes",
+      "id": "33"
+    },
+    "CAMPING ACA SAN MARTIN DE LOS ANDES|CAMPING": {
+      "address": "KOESSLER 2176, San Martín de Los Andes",
+      "id": "255"
+    },
+    "HUENEY RUCA|HOSTERIA": {
+      "address": "Gral. Obeid 697, San Martín de Los Andes",
+      "id": "38"
+    },
+    "HUENEY RUCA|CABAÑAS": {
+      "address": "Gabriel Obeid 697, San Martín de Los Andes",
+      "id": "140"
+    },
+    "HUMO AZUL|CABAÑAS": {
+      "address": "Rudecindo Roca 344, San Martín de Los Andes",
+      "id": "128"
+    },
+    "HUMO AZUL|APART HOTEL": {
+      "address": "Rudecindo Roca 344, San Martín de Los Andes",
+      "id": "86"
+    },
+    "I.S.S.N. HOTEL SAN MARTIN DE LOS ANDES.|HOTEL": {
+      "address": "Villegas y Rodhe 0, San Martín de Los Andes",
+      "id": "186"
+    },
+    "LA ENCANTADA|CABAÑAS": {
+      "address": "Perito Moreno y Los Enebros 2000, San Martín de Los Andes",
+      "id": "142"
+    },
+    "LATITUD CUARENTA|HOSTERIA": {
+      "address": "Cap. Drury 841, San Martín de Los Andes",
+      "id": "159"
+    },
+    "LE TEMPS DES CERISES|APART HOTEL": {
+      "address": "Mariano Moreno 1180, San Martín de Los Andes",
+      "id": "6"
+    },
+    "LE VILLAGE|HOTEL": {
+      "address": "Gral. Roca 816, San Martín de Los Andes",
+      "id": "24"
+    },
+    "LE VILLAGE|CABAÑAS": {
+      "address": "Gral. Roca 816, San Martín de Los Andes",
+      "id": "145"
+    },
+    "MONTEVERDE|HOSTERIA": {
+      "address": "Rivadavia 1165, San Martín de Los Andes",
+      "id": "172"
+    },
+    "NONTHUE|CABAÑAS": {
+      "address": "Cnel. Rodhe 1144, San Martín de Los Andes",
+      "id": "35"
+    },
+    "POSADA QUINEN|CABAÑAS": {
+      "address": "Ruta Nacional N° 234 Km 6 Loteo Alder 0, San Martín de Los Andes",
+      "id": "149"
+    },
+    "POSADA QUINEN|HOSTERIA": {
+      "address": "Ruta Nacional N° 234 Km 6 Loteo Alder 0, San Martín de Los Andes",
+      "id": "174"
+    },
+    "POSADA QUINEN|APART HOTEL": {
+      "address": "Ruta Nacional N° 234 Km 6 Loteo Alder 0, San Martín de Los Andes",
+      "id": "107"
+    },
+    "ADVENTURE|ALBERGUE TURISTICO o HOSTEL": {
+      "address": "Atahuelpa Yupanqui 289, San Martín de Los Andes",
+      "id": "45"
+    },
+    "AGUA ESCONDIDA|APART HOTEL": {
+      "address": "Cnel. Rodhe 1162, San Martín de Los Andes",
+      "id": "57"
+    },
+    "AITUE|CABAÑAS": {
+      "address": "Almirante Brown 781, San Martín de Los Andes",
+      "id": "5"
+    },
+    "ALTAVISTA|ALBERGUE TURISTICO o HOSTEL": {
+      "address": "Drury 841, San Martín de Los Andes",
+      "id": "47"
+    },
+    "ANTARES PATAGONIA|HOSTERIA": {
+      "address": "Av. San Martín 251, San Martín de Los Andes",
+      "id": "176"
+    },
+    "BUCALEMU|ALBERGUE TURISTICO o HOSTEL": {
+      "address": "Coronel Diaz 1021, San Martín de Los Andes",
+      "id": "362"
+    },
+    "CASA DE PIEDRA|CABAÑAS": {
+      "address": "Las pendientes - Cerro Chapelco 0, San Martín de Los Andes",
+      "id": "nqn-casa-de-piedra"
+    },
+    "CASONA DEL ALTO|HOSTERIA": {
+      "address": "Callejón Gingins Calle 5 187, San Martín de Los Andes",
+      "id": "177"
+    },
+    "CATALANAS|CABAÑAS": {
+      "address": "Almirante Brown 351, San Martín de Los Andes",
+      "id": "17"
+    },
+    "CERRO NEVADO|HOSTERIA": {
+      "address": "M. Moreno 590, San Martín de Los Andes",
+      "id": "156"
+    },
+    "CUMELEN|HOSTERIA": {
+      "address": "Eduardo Elordi 931, San Martín de Los Andes",
+      "id": "152"
+    },
+    "DE LA CORDILLERA|CABAÑAS": {
+      "address": "Almirante Brown 350, San Martín de Los Andes",
+      "id": "16"
+    },
+    "DE LA PATAGONIA|CABAÑAS": {
+      "address": "Almirante Brown 370, San Martín de Los Andes",
+      "id": "123"
+    },
+    "DEL FALDEO|APART HOTEL": {
+      "address": "Cnel. Rodhe 1250, San Martín de Los Andes",
+      "id": "63"
+    },
+    "DEL SAUCO|APART HOTEL": {
+      "address": "Calderon José F.N 36, San Martín de Los Andes",
+      "id": "66"
+    },
+    "EL ANDALUZ|ALBERGUE TURISTICO o HOSTEL": {
+      "address": "Eduardo Elordi 569, San Martín de Los Andes",
+      "id": "48"
+    },
+    "EL RECODO|CABAÑAS": {
+      "address": "Fosbery y Cnel. Dìaz 212, San Martín de Los Andes",
+      "id": "21"
+    },
+    "EL VIEJO NOGAL|APART HOTEL": {
+      "address": "Rivadavia 455, San Martín de Los Andes",
+      "id": "22"
+    },
+    "HOSTAL DEL ESQUIADOR|HOSTERIA": {
+      "address": "Cnel. Rodhe 975, San Martín de Los Andes",
+      "id": "165"
+    },
+    "HUELLA BLANCA|CABAÑAS": {
+      "address": "Las pendientes, lote 103 0, San Martín de Los Andes",
+      "id": "nqn-huella-blanca"
+    },
+    "LA BORA|APART HOTEL": {
+      "address": "Av. San Martín y Ramayón 0, San Martín de Los Andes",
+      "id": "97"
+    },
+    "LA CHEMINEE|HOTEL": {
+      "address": "Mariano Moreno 667, San Martín de Los Andes",
+      "id": "249"
+    },
+    "LA MADRIGUERA|CABAÑAS": {
+      "address": "Condominio Las Pendientes, U.F128/129, sobre Ladera del Cerro Chapelco 0, San Martín de Los Andes",
+      "id": "nqn-la-madriguera"
+    },
+    "LA POSTA DEL CAZADOR|HOSTERIA": {
+      "address": "Coronel Rohde 975, San Martín de Los Andes",
+      "id": "168"
+    },
+    "LA RACLETTE|HOSTERIA": {
+      "address": "Tte. Coronel Pérez 1170, San Martín de Los Andes",
+      "id": "169"
+    },
+    "LADERA SUR|VIVIENDA AMOBLADA": {
+      "address": "Ladera Cerro Chapelco 0, San Martín de Los Andes",
+      "id": "nqn-ladera-sur"
+    },
+    "LAGO LOLOG|CABAÑAS": {
+      "address": "Villa Lolog 0, San Martín de Los Andes",
+      "id": "129"
+    },
+    "LAGO VILLARINO|HOSTERIA": {
+      "address": "Ruta Nacional 234 0, San Martín de Los Andes",
+      "id": "nqn-lago-villarino"
+    },
+    "LAND OF HOPE AND DREAMS|VIVIENDA AMOBLADA": {
+      "address": "Unidad N° 3, Barrio Las Pendientes, Cerro Chapelco 0, San Martín de Los Andes",
+      "id": "nqn-land-of-hope-and-dreams"
+    },
+    "LAS ALJABAS|CABAÑAS": {
+      "address": "Los Pañiles y Pasaje Michay 388, San Martín de Los Andes",
+      "id": "sma-143"
+    },
+    "LAS CUMBRES|APART HOTEL": {
+      "address": "Confluencia 944, San Martín de Los Andes",
+      "id": "98"
+    },
+    "LAS ELCIRA|CABAÑAS": {
+      "address": "Las Pendientes- Cerro Chapelco 0, San Martín de Los Andes",
+      "id": "nqn-las-elcira"
+    },
+    "LAS FLORES|CABAÑAS": {
+      "address": "Tte. Coronel Perez 1100, San Martín de Los Andes",
+      "id": "120"
+    },
+    "LAS LENGAS|HOSTERIA": {
+      "address": "Tte. Coronel Pérez 1175, San Martín de Los Andes",
+      "id": "sma-170"
+    },
+    "LAS LUCARNAS|HOSTERIA": {
+      "address": "Tte. Coronel Pérez 632, San Martín de Los Andes",
+      "id": "158"
+    },
+    "LAS PAMPAS|CABAÑAS": {
+      "address": "Almirante Brown 341, San Martín de Los Andes",
+      "id": "144"
+    },
+    "LAS ROSAS|CABAÑAS": {
+      "address": "Almirante Brown 290, San Martín de Los Andes",
+      "id": "41"
+    },
+    "LAS VERTIENTES|ESTANCIA TURISTICA c/aloj.": {
+      "address": "Callejon Gingins 0, San Martín de Los Andes",
+      "id": "116"
+    },
+    "LOI SUITES CHAPELCO HOTEL|HOTEL": {
+      "address": "Chapelco Golf - Ruta 234 Km 58, San Martín de Los Andes",
+      "id": "61"
+    },
+    "MANA DEL CIELO|APART HOTEL": {
+      "address": "Tres de Caballería 738, San Martín de Los Andes",
+      "id": "333"
+    },
+    "MATICES DE OTOÑO|APART HOTEL": {
+      "address": "Ruta Nº 234 Lote Nº07 Mza \"S\", V.P. La Cascada 7, San Martín de Los Andes",
+      "id": "sma-90"
+    },
+    "MIRADORES DEL LANIN|DORMIS (compl. De Aloj.)": {
+      "address": "Lote pastoril setenta de la Vega Maipú, ladera Cerro Chapelco Las Pendientes 0, San Martín de Los Andes",
+      "id": "nqn-miradores-del-lanin"
+    },
+    "MIRADORES DEL LANIN|CABAÑAS": {
+      "address": "Lote pastoril setenta de la Vega Maipú, ladera Cerro Chapelco Las Pendientes - 0, San Martín de Los Andes",
+      "id": "nqn-miradores-del-lanin"
+    },
+    "MY FRIENDS|APART HOTEL": {
+      "address": "Gral. Villegas 1217, San Martín de Los Andes",
+      "id": "103"
+    },
+    "NUESTRO LUGAR|CABAÑAS": {
+      "address": "Tte. Coronel Perez 1190, San Martín de Los Andes",
+      "id": "26"
+    },
+    "PAIHUEN|CABAÑAS": {
+      "address": "Ruta 40 2207, San Martín de Los Andes",
+      "id": "147"
+    },
+    "PARAISO|HOTEL": {
+      "address": "Pasaje del Paraíso 180, San Martín de Los Andes",
+      "id": "188"
+    },
+    "PATAGONIA PLAZA|HOTEL": {
+      "address": "Avda. San Martín y Rivadavia 0, San Martín de Los Andes",
+      "id": "1"
+    },
+    "PLAZA MAYOR|HOSTERIA": {
+      "address": "Tte. Coronel Pérez 1189, San Martín de Los Andes",
+      "id": "173"
+    },
+    "PUMA YOUTH HOSTEL|ALBERGUE TURISTICO o HOSTEL": {
+      "address": "Asunción Fosbery 535, San Martín de Los Andes",
+      "id": "50"
+    },
+    "RIO HERMOSO|VIVIENDA AMOBLADA": {
+      "address": "Ruta Nacional N° 40 2188, San Martín de Los Andes",
+      "id": "nqn-rio-hermoso"
+    },
+    "ROBLES DEL SUR|APART HOTEL": {
+      "address": "Ramayon 896, San Martín de Los Andes",
+      "id": "109"
+    },
+    "RUCALEUFU|APART HOTEL": {
+      "address": "El Oasis 292, San Martín de Los Andes",
+      "id": "92"
+    },
+    "TAIQUEN|APART HOTEL": {
+      "address": "Calderón 733, San Martín de Los Andes",
+      "id": "93"
+    },
+    "TEMPORADA|CABAÑAS": {
+      "address": "Paraje el oasis lote 14 0, San Martín de Los Andes",
+      "id": "30"
+    },
+    "TERRA ALTA|HOTEL": {
+      "address": "Las Pendientes Lote 71 Cerro Chapelco 71, San Martín de Los Andes",
+      "id": "nqn-terra-alta"
+    },
+    "TERRAGONIA|APART HOTEL": {
+      "address": "Mariano Moreno 1070, San Martín de Los Andes",
+      "id": "111"
+    },
+    "TIERRA NATIVA|APART HOTEL": {
+      "address": "Almirante Brown 760, San Martín de Los Andes",
+      "id": "112"
+    },
+    "TORRES DEL SUR|APART HOTEL": {
+      "address": "Cnel. Díaz 1128, San Martín de Los Andes",
+      "id": "113"
+    },
+    "TUNQUELEY|HOTEL": {
+      "address": "Gral. Roca y Belgrano 0, San Martín de Los Andes",
+      "id": "182"
+    },
+    "VALLE HERMOSO|APART HOTEL": {
+      "address": "Juez del Valle 1128, San Martín de Los Andes",
+      "id": "94"
+    },
+    "VILLA CUMEN VOCHAI|CABAÑAS": {
+      "address": "Pirén 10, San Martín de Los Andes",
+      "id": "151"
+    }
+  },
+  "osm": {
+    "osm-node-11805899960": {
+      "name": "Cabañas del Chapelco",
+      "matches": [
+        "117"
+      ]
+    },
+    "osm-node-12466865039": {
+      "name": "Alojamiento Pucará",
+      "matches": [
+        "27",
+        "28"
+      ]
+    },
+    "osm-node-12503584726": {
+      "name": "Rincón de los Andes",
+      "matches": [
+        "108"
+      ]
+    },
+    "osm-node-12563922383": {
+      "name": "Cerro Nevado",
+      "matches": [
+        "156"
+      ]
+    },
+    "osm-node-13529979901": {
+      "name": "Wesley House Hostería Boutique",
+      "matches": [
+        "175"
+      ]
+    },
+    "osm-node-13606047801": {
+      "name": "Orilla mansa",
+      "matches": [
+        "105"
+      ]
+    },
+    "osm-node-1573515847": {
+      "name": "Tierra nativa",
+      "matches": [
+        "112"
+      ]
+    },
+    "osm-node-2543781325": {
+      "name": "Puma",
+      "matches": [
+        "50"
+      ]
+    },
+    "osm-node-2695735523": {
+      "name": "Del Tilo",
+      "matches": [
+        "nqn-del-tilo"
+      ]
+    },
+    "osm-node-2947199705": {
+      "name": "Hostel Gleb",
+      "matches": [
+        "49"
+      ]
+    },
+    "osm-node-3737547577": {
+      "name": "Villa Pirén",
+      "matches": [
+        "96"
+      ]
+    },
+    "osm-node-4116952110": {
+      "name": "Ensueño",
+      "matches": [
+        "53"
+      ]
+    },
+    "osm-node-4153521321": {
+      "name": "Hosteria Monte Verde",
+      "matches": [
+        "172"
+      ]
+    },
+    "osm-node-4189362374": {
+      "name": "La Bora",
+      "matches": [
+        "97"
+      ]
+    },
+    "osm-node-4200420294": {
+      "name": "Guardería Canina SMA",
+      "matches": []
+    },
+    "osm-node-4250665301": {
+      "name": "Cabañas Aitue",
+      "matches": [
+        "5"
+      ]
+    },
+    "osm-node-4280647207": {
+      "name": "Antiguos",
+      "matches": [
+        "13"
+      ]
+    },
+    "osm-node-4383715226": {
+      "name": "Hotel Crismalu",
+      "matches": [
+        "180"
+      ]
+    },
+    "osm-node-4493366916": {
+      "name": "Temporada",
+      "matches": [
+        "30"
+      ]
+    },
+    "osm-node-4593661489": {
+      "name": "La Fontaine",
+      "matches": [
+        "167"
+      ]
+    },
+    "osm-node-4630273090": {
+      "name": "Cabañas Arco Iris",
+      "matches": [
+        "139"
+      ]
+    },
+    "osm-node-4670168589": {
+      "name": "Cabañas Trabunche",
+      "matches": [
+        "sma-150"
+      ]
+    },
+    "osm-node-4692595090": {
+      "name": "Naum apart hotel",
+      "matches": [
+        "62"
+      ]
+    },
+    "osm-node-4721161892": {
+      "name": "Alquiler con mascotas",
+      "matches": []
+    },
+    "osm-node-5103909324": {
+      "name": "Marcelo Graf",
+      "matches": []
+    },
+    "osm-node-5148893522": {
+      "name": "El Andaluz",
+      "matches": [
+        "48"
+      ]
+    },
+    "osm-node-5437873780": {
+      "name": "Instituto de Previsión Social de la provincia del Neuquén",
+      "matches": [
+        "186"
+      ]
+    },
+    "osm-node-5945193591": {
+      "name": "Apart Hotel del Pellin",
+      "matches": [
+        "20"
+      ]
+    },
+    "osm-node-6286691385": {
+      "name": "Apart del Faldeo",
+      "matches": [
+        "63"
+      ]
+    },
+    "osm-node-634138086": {
+      "name": "Hostería La Raclette",
+      "matches": [
+        "169"
+      ]
+    },
+    "osm-node-6529240887": {
+      "name": "Cabañas Arique",
+      "matches": [
+        "14"
+      ]
+    },
+    "osm-node-6681639287": {
+      "name": "Las Terrazas",
+      "matches": [
+        "31"
+      ]
+    },
+    "osm-node-6721028780": {
+      "name": "Alhue Patagonia Hostel",
+      "matches": [
+        "46"
+      ]
+    },
+    "osm-node-6721050793": {
+      "name": "Bike",
+      "matches": [
+        "7"
+      ]
+    },
+    "osm-node-6721073227": {
+      "name": "Rukalhue",
+      "matches": [
+        "51"
+      ]
+    },
+    "osm-node-7826745405": {
+      "name": "Antuken",
+      "matches": [
+        "34"
+      ]
+    },
+    "osm-node-8284298114": {
+      "name": "Cabañas Humo Azul",
+      "matches": [
+        "128"
+      ]
+    },
+    "osm-node-9498140729": {
+      "name": "Camping Bandurrias",
+      "matches": [
+        "330"
+      ]
+    },
+    "osm-node-9506814417": {
+      "name": "Apart Del Maitén",
+      "matches": [
+        "65"
+      ]
+    },
+    "osm-way-1107861505": {
+      "name": "Apart hotel",
+      "matches": []
+    },
+    "osm-way-1107861506": {
+      "name": "apart hotel",
+      "matches": []
+    },
+    "osm-way-1352741522": {
+      "name": "Camping ACA San Martín de los Andes",
+      "matches": [
+        "255"
+      ]
+    },
+    "osm-way-1353258058": {
+      "name": "Cabañas Catalanas",
+      "matches": [
+        "17"
+      ]
+    },
+    "osm-way-1359707432": {
+      "name": "Travellers Camping & Dorms",
+      "matches": [
+        "257"
+      ]
+    },
+    "osm-way-1362742870": {
+      "name": "Las Vertientes Lodge",
+      "matches": [
+        "116"
+      ]
+    },
+    "osm-way-1365668831": {
+      "name": "Camping Amigos de la Naturaleza",
+      "matches": [
+        "256"
+      ]
+    },
+    "osm-way-1375324519": {
+      "name": "La Posta del Cazador",
+      "matches": [
+        "168"
+      ]
+    },
+    "osm-way-1384171701": {
+      "name": "YUCO HOSTEL",
+      "matches": [
+        "254"
+      ]
+    },
+    "osm-way-1384434736": {
+      "name": "Sherpa Hostel",
+      "matches": [
+        "8"
+      ]
+    },
+    "osm-way-653289095": {
+      "name": "Apart Hotel My Friends",
+      "matches": [
+        "103"
+      ]
+    },
+    "osm-way-815761713": {
+      "name": "Hotel el Viejo Esquiador",
+      "matches": [
+        "185"
+      ]
+    },
+    "osm-way-815953934": {
+      "name": "Hotel Caupolicán",
+      "matches": [
+        "184"
+      ]
+    },
+    "osm-way-815953952": {
+      "name": "Hotel Rosa de los Viajes",
+      "matches": [
+        "181"
+      ]
+    },
+    "osm-way-816349980": {
+      "name": "Patagonia Plaza Hotel",
+      "matches": [
+        "1"
+      ]
+    },
+    "osm-way-836638810": {
+      "name": "Le Ville Hotel",
+      "matches": [
+        "24"
+      ]
+    },
+    "osm-way-836815432": {
+      "name": "Hotel Tunqueley",
+      "matches": [
+        "182"
+      ]
+    },
+    "osm-way-836847023": {
+      "name": "Chapelco Ski Hotel",
+      "matches": [
+        "179"
+      ]
+    },
+    "osm-way-836892626": {
+      "name": "Le Chátelet Hotel",
+      "matches": [
+        "3"
+      ]
+    },
+    "osm-way-836899941": {
+      "name": "Intermonti Hotel",
+      "matches": [
+        "23"
+      ]
+    },
+    "osm-way-836899955": {
+      "name": "Hostería Las Walkirias",
+      "matches": [
+        "171"
+      ]
+    },
+    "osm-way-836905466": {
+      "name": "Hostería Cumelén",
+      "matches": [
+        "152"
+      ]
+    },
+    "osm-way-947824193": {
+      "name": "Apart Hotel Agua Escondida",
+      "matches": [
+        "57"
+      ]
+    }
+  }
+}

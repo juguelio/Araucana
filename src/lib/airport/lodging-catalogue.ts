@@ -1,6 +1,7 @@
 import { getVerifiedLodgingLocation } from "./lodging-locations";
 import catalogue from "./data/sma-lodgings.json";
 import complementary from "./data/sma-lodgings-complementary.json";
+import imported from "./data/sma-lodgings-imported.json";
 import { airportSearchLocality, normalizePlaceText, splitPlaceQuery } from "./place-search-area";
 import type { AirportPlaceSuggestion } from "./place-suggestions";
 
@@ -15,16 +16,25 @@ export const municipalLodgingsSource = catalogue.sourceUrl;
 export function unlistedLodgings<T extends { municipalId: string | null }>(entries: T[], listedIds: Set<string>) {
   return entries.filter((entry) => !entry.municipalId || !listedIds.has(entry.municipalId));
 }
-export const complementaryLodgings = unlistedLodgings(complementary.lodgings, new Set(municipalLodgings.map(({ id }) => id)));
-/** Padrón municipal más las fichas complementarias: lo que busca y selecciona el buscador. */
-export const catalogueLodgings: CatalogueLodging[] = [...municipalLodgings, ...complementaryLodgings];
-export type CatalogueLodging = { id: string; name: string; type: string; zone: string; address: string; sourceUrl: string };
+const municipalIds = new Set(municipalLodgings.map(({ id }) => id));
+export const complementaryLodgings = unlistedLodgings(complementary.lodgings, municipalIds);
+export const catalogueLodgings: CatalogueLodging[] = [
+  ...municipalLodgings, ...complementaryLodgings, ...complementary.establishments,
+  ...complementary.previouslyListed.filter(({ id }) => !municipalIds.has(id)), ...imported.lodgings
+];
+export type CatalogueLodging = { id: string; name: string; type: string; zone: string; address: string; sourceUrl: string; point?: number[] };
 
 export function municipalLodgingSuggestion(lodging: CatalogueLodging): AirportPlaceSuggestion {
   const location = getVerifiedLodgingLocation(lodging);
+  const label = `${lodging.name}, ${[lodging.address, lodging.zone, lodging.type].filter(Boolean).join(" · ")}`;
+  if (lodging.id.startsWith("osm-") && lodging.point) {
+    const [lat, lng] = lodging.point;
+    return { label, lodgingId: lodging.id, source: "osm", point: [lat, lng], approximate: true,
+      precision: "interpolated", locationMatch: "establishment", coordinateSourceUrl: lodging.sourceUrl };
+  }
   return {
-    label: `${lodging.name}, ${lodging.address} · ${lodging.zone} · ${lodging.type}`,
-    lodgingId: lodging.id, source: "municipal", point: location?.point ?? null, approximate: true,
+    label,
+    lodgingId: lodging.id, source: lodging.id.startsWith("local-") ? "establishment" : "municipal", point: location?.point ?? null, approximate: true,
     precision: location?.precision ?? "none",
     ...(location ? { locationMatch: location.locationMatch, coordinateSourceUrl: location.sourceUrl } : {})
   };
@@ -37,7 +47,7 @@ export function municipalLodgingSuggestion(lodging: CatalogueLodging): AirportPl
  * general tiene que estar más fino».
  */
 const typeWords: Record<string, string> = {
-  cabana: "Cabañas", cabanas: "Cabañas",
+  cab: "Cabañas", cabs: "Cabañas", cabana: "Cabañas", cabanas: "Cabañas",
   apart: "Apart Hoteles", aparts: "Apart Hoteles", apartamento: "Apart Hoteles", apartamentos: "Apart Hoteles",
   aparthotel: "Apart Hoteles", aparthoteles: "Apart Hoteles",
   hostel: "Albergues - Hostel", hostels: "Albergues - Hostel",
@@ -91,22 +101,24 @@ function oneLetterAway(a: string, b: string) {
 const commercialNames: Record<string, { municipalName: string; aliases: string[] }> = {
   "183": { municipalName: "Turismo", aliases: ["Hotel Turismo Patagonia", "Turismo Patagonia"] }
 };
+const importedAliases: Record<string, string[]> = imported.aliases;
 const indexed = catalogueLodgings.map((lodging) => ({
   lodging,
-  names: [lodging.name, ...(commercialNames[lodging.id]?.municipalName === lodging.name
+  names: [lodging.name, ...(importedAliases[lodging.id] ?? []), ...(commercialNames[lodging.id]?.municipalName === lodging.name
     ? commercialNames[lodging.id].aliases : [])].map((name) => ({ name: normalizePlaceText(name), words: lodgingNameWords(name) })),
   address: normalizePlaceText(lodging.address),
   zone: normalizePlaceText(lodging.zone)
 }));
 
-export function findMunicipalLodgings(query: string, limit = 8) {
+export function findMunicipalLodgings(query: string, limit?: number) {
   if (query.trim().length < 3) return [];
   const { name, context } = splitPlaceQuery(query);
   const normalizedContext = normalizePlaceText(context);
   const locality = normalizePlaceText(airportSearchLocality);
   // La localidad explícita siempre manda: no ofrecer homónimos de SMA en Junín.
-  const localContext = !context || normalizedContext.includes(locality);
-  const normalizedName = normalizePlaceText(name).replace(new RegExp(` ${locality}$`), "");
+  const localContext = !context || normalizedContext === "sma" || normalizedContext.includes(locality);
+  const normalizedName = normalizePlaceText(name).replace(new RegExp(` (?:en )?(?:${locality}|sma)$`), "");
+  const allLodgings = /^alojamientos?$/.test(normalizedName);
   const words = lodgingNameWords(normalizedName);
   // «cabañas» o «hosterías» solos devuelven la categoría completa del directorio; combinados con
   // un nombre («cabañas ñire») exigen las dos cosas. Sin nombre y sin tipo no hay resultado.
@@ -114,6 +126,7 @@ export function findMunicipalLodgings(query: string, limit = 8) {
   const typeOnly = Boolean(type) && words.length === 0;
   return indexed.flatMap((item) => {
     if (!localContext && normalizedContext !== item.zone) return [];
+    if (allLodgings) return [{ ...item.lodging, score: 300 }];
     // El tipo filtra sólo cuando la consulta es puramente un tipo («cabañas»). Si además hay un
     // nombre («hotel del esquiador», «cabañas ñire»), el nombre manda y el tipo suma: si no, buscar
     // por el nombre de una hostería escrita «hotel …» la dejaría afuera.
@@ -132,7 +145,7 @@ export function findMunicipalLodgings(query: string, limit = 8) {
     if (type) score = typeOnly ? (score || 300) : (score ? score + 50 : 0);
     return score ? [{ ...item.lodging, score }] : [];
   }).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id))
-    .slice(0, typeOnly ? Number.POSITIVE_INFINITY : limit);
+    .slice(0, typeOnly || allLodgings ? Infinity : limit ?? 8);
 }
 
 export function suggestMunicipalLodgings(query: string): AirportPlaceSuggestion[] {
@@ -145,9 +158,11 @@ export function withMunicipalLodgings<T extends { label: string; source: string 
   const signature = (label: string) => lodgingNameWords(label.split(",")[0]).sort().join(" ");
   // La referencia revisada del catálogo tiene prioridad sobre coincidencias externas.
   // Conservamos otras direcciones para no confundir establecimientos homónimos.
-  const matching = external.filter((place) => place.source !== "municipal" && place.source !== "georef"
+  const matching = external.filter((place) => !("lodgingId" in place) && place.source !== "municipal" && place.source !== "georef"
     && (!("precision" in place) || place.precision === "exact")
     && municipal.some((local) => signature(local.label) === signature(place.label)));
   const combined: (T | AirportPlaceSuggestion)[] = [...municipal.filter((place) => place.point), ...matching, ...municipal.filter((place) => !place.point), ...external];
-  return [...new Map(combined.map((place) => [`${place.source}:${place.label}`, place])).values()];
+  return [...new Map(combined.map((place) => [
+    "lodgingId" in place && place.lodgingId ? `lodging:${place.lodgingId}` : `${place.source}:${place.label}`, place
+  ])).values()];
 }

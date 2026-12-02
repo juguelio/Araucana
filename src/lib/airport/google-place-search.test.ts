@@ -22,6 +22,7 @@ it.each(["hotel del esquiador", "hote del esquiador", "Hostal del Esquiador"])("
   expect(lodgingSearchQuery(query)).toBe("esquiador");
 });
 it("respeta localidad y no simplifica direcciones ni búsquedas genéricas", () => {
+  expect(lodgingSearchQuery("Cab. Lugar del Sol")).toBe("lugar del sol");
   expect(lodgingSearchQuery("Hotel del Esquiador, Junín de los Andes")).toBe("esquiador, Junín de los Andes");
   expect(lodgingSearchQuery("Hotel 123")).toBeNull();
   expect(lodgingSearchQuery("hotel del")).toBeNull();

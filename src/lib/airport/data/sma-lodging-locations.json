@@ -1,4 +1,14 @@
 {
+  "local-lugar-del-sol": {
+    "name": "Lugar del Sol",
+    "address": "Antu Hue 401",
+    "point": [-40.1632691, -71.3535194],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.lugardelsol.com.ar/ubicacion.html",
+    "checkedOn": "2026-12-02",
+    "evidence": "El mapa incrustado por el complejo identifica el marcador Lugar del Sol en Antu Hue 401. El establecimiento también identifica la esquina como Rohde 1200 y Antu Hue."
+  },
   "1": {
     "name": "Patagonia Plaza",
     "address": "Av. San Martín 502",

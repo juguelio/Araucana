@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import catalogue from "./data/sma-lodgings.json";
-import { complementaryLodgings, findMunicipalLodgings, municipalLodgings, suggestMunicipalLodgings, unlistedLodgings, withMunicipalLodgings } from "./lodging-catalogue";
+import { catalogueLodgings, complementaryLodgings, findMunicipalLodgings, municipalLodgings, suggestMunicipalLodgings, unlistedLodgings, withMunicipalLodgings } from "./lodging-catalogue";
 import complementary from "./data/sma-lodgings-complementary.json";
 import { normalizePlaceText } from "./place-search-area";
 import { suggestAirportPlaces } from "./place-suggestions";
@@ -46,6 +46,31 @@ it("acepta abreviaturas habituales de tipos de alojamiento", () => {
   expect(findMunicipalLodgings("aparthotel Agua Escondida")[0].name).toBe("Agua Escondida");
 });
 
+it("encuentra Lugar del Sol por nombre, abreviatura y dirección con el marcador del complejo", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Offline")));
+  vi.stubEnv("AIRPORT_GEOCODER_URL", "");
+  vi.stubEnv("AIRPORT_PHOTON_URL", "");
+  for (const query of ["Cab Lugar del sol", "Cab. Lugar del Sol", "Lugar del Sol", "Cabañas Lugar del Sol, SMA", "Antu Hue 401"]) {
+    const results = await suggestAirportPlaces(query, new AbortController().signal);
+    expect(results[0], query).toMatchObject({
+      lodgingId: "local-lugar-del-sol", source: "establishment", label: expect.stringContaining("Antu Hue 401"),
+      point: [-40.1632691, -71.3535194], locationMatch: "establishment"
+    });
+  }
+  expect(findMunicipalLodgings("Cab Lugar del sol, Junín de los Andes")).toEqual([]);
+});
+
+it("lista todas las cabañas del catálogo y las encuentra por nombre abreviado", () => {
+  const cabins = catalogueLodgings.filter(({ type }) => type === "Cabañas");
+  const ids = cabins.map(({ id }) => id).sort();
+  for (const query of ["Cab.", "cabañas en SMA", "Cabañas, San Martín de los Andes"]) {
+    expect(findMunicipalLodgings(query).map(({ id }) => id).sort()).toEqual(ids);
+  }
+  for (const { name, id } of cabins) {
+    expect(findMunicipalLodgings(`Cab. ${name}`).map((entry) => entry.id), name).toContain(id);
+  }
+});
+
 it("mantiene las opciones del catálogo cuando el proveedor está caído", async () => {
   vi.stubEnv("AIRPORT_GEOCODER_URL", "");
   vi.stubEnv("AIRPORT_PHOTON_URL", "https://photon.test/api/");
@@ -53,6 +78,22 @@ it("mantiene las opciones del catálogo cuando el proveedor está caído", async
   const results = await suggestAirportPlaces("esquiador", new AbortController().signal);
   expect(results).toHaveLength(2);
   expect(results.every((place) => place.source === "municipal")).toBe(true);
+});
+
+it("permite buscar y seleccionar todo el catálogo precargado aunque fallen los proveedores", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Offline")));
+  const matches = await suggestAirportPlaces("alojamientos en SMA", new AbortController().signal);
+  const ids = catalogueLodgings.map(({ id }) => id).sort();
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(matches.map(({ lodgingId }) => lodgingId).sort()).toEqual(ids);
+  for (const place of catalogueLodgings) {
+    expect(findMunicipalLodgings(place.name).some(({ id }) => id === place.id), place.name).toBe(true);
+  }
+  expect(findMunicipalLodgings("Alhue Patagonia Hostel")[0].id).toBe("46");
+  expect(findMunicipalLodgings("Alhue (del Arte)")[0].id).toBe("46");
+  expect(matches.filter(({ lodgingId }) => lodgingId === "39")).toHaveLength(1);
+  expect(suggestMunicipalLodgings("Pailacura")[0]).toMatchObject({ point: null, precision: "none" });
+  expect(suggestMunicipalLodgings("Cabañas Casilda")[0]).toMatchObject({ source: "osm", point: expect.any(Array) });
 });
 
 it("no oculta un error del proveedor si tampoco hay coincidencia municipal", async () => {
@@ -99,12 +140,12 @@ it("reconoce el nombre comercial Turismo Patagonia sin confundirlo con Patagonia
  * devuelve la categoría completa, y un tipo con nombre («cabañas ñire») exige las dos cosas.
  */
 it.each([
-  ["cabañas", "Cabañas", 56],
-  ["apart", "Apart Hoteles", 53],
-  ["hosterías", "Hosterias", 28]
-])("buscar «%s» devuelve la categoría completa del directorio", (query, type, total) => {
+  ["cabañas", "Cabañas"],
+  ["apart", "Apart Hoteles"],
+  ["hosterías", "Hosterias"]
+])("buscar «%s» devuelve la categoría completa del directorio", (query, type) => {
   const found = findMunicipalLodgings(query, 8);
-  expect(found).toHaveLength(total);
+  expect(found.map(place => place.id).sort()).toEqual(catalogueLodgings.filter(place => place.type === type).map(place => place.id).sort());
   expect(found.every((place) => place.type === type)).toBe(true);
 });
 it("buscar por tipo con nombre exige el nombre y no filtra por la categoría equivocada", () => {

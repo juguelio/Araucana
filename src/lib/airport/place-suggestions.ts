@@ -27,7 +27,7 @@ export type AirportPlaceSuggestion = {
    * punto lo marca el operador en el mapa. Nunca se inventan coordenadas.
    */
   point: PickupPoint | null;
-  source: "georef" | "locationiq" | "photon" | "municipal";
+  source: "georef" | "locationiq" | "photon" | "municipal" | "establishment" | "osm";
   lodgingId?: string;
   isLodging?: true;
   locationMatch?: "address" | "establishment";

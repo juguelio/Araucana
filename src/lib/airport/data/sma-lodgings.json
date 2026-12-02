@@ -1,7 +1,8 @@
 {
   "sourceUrl": "https://sanmartindelosandes.gob.ar/alojamientos/",
-  "retrievedOn": "2026-11-20",
-  "reportedCount": 269,
+  "retrievedOn": "2026-12-02",
+  "reportedCount": 268,
+  "pageCount": 27,
   "lodgings": [
     {
       "id": "45",
@@ -914,14 +915,6 @@
       "zone": "Centro",
       "address": "Tte. Cnel. Pérez 977",
       "sourceUrl": "https://sanmartindelosandes.gob.ar/ver-alojamiento/?id=190"
-    },
-    {
-      "id": "39",
-      "name": "Kalasur",
-      "type": "Apart Hoteles",
-      "zone": "Centro",
-      "address": "Los Pañiles 55",
-      "sourceUrl": "https://sanmartindelosandes.gob.ar/ver-alojamiento/?id=39"
     },
     {
       "id": "130",
@@ -2155,6 +2148,5 @@
       "address": "Playa de Yuco",
       "sourceUrl": "https://sanmartindelosandes.gob.ar/ver-alojamiento/?id=366"
     }
-  ],
-  "pageCount": 27
+  ]
 }
