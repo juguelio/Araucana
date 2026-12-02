@@ -8,6 +8,9 @@
  * Todo acá es puro: recibe lo que ya se leyó de la base y devuelve las filas. Así se testea.
  */
 
+// El formulario de salidas guarda «Inactiva / cerrada» como CLOSED.
+export const HIDDEN_DEPARTURE_STATUSES: readonly string[] = ["CLOSED", "INACTIVE", "CANCELLED", "CANCELED"];
+
 export type BoardArea = "RUTA" | "AEROPUERTO" | "CHAPELCO" | "ESPECIAL";
 
 export type BoardPerson = { id: string; name: string | null; email: string };
@@ -345,12 +348,13 @@ export function buildDayBoard(input: {
   chapelco: ChapelcoInput[];
   specialTrips: SpecialTripInput[];
 }): { rows: BoardRow[]; summary: BoardSummary } {
+  const visible = (departure: { status: string }) => !HIDDEN_DEPARTURE_STATUSES.includes(departure.status);
   const rows = sortBoard([
-    ...scheduleRows(input.schedules.filter((schedule) => !["CANCELLED", "CANCELED"].includes(schedule.status))),
+    ...scheduleRows(input.schedules.filter(visible)),
     // Un vuelo sin pasajeros ni combis no es un servicio todavía: en el tablero sólo sería ruido.
-    ...input.flights.filter((flight) => flight.passengers > 0 || flight.units.length > 0).map((flight) => flightRow(flight, input.dateKey)),
-    ...input.chapelco.filter((day) => day.passengers > 0 || day.units.length > 0).map(chapelcoRow),
-    ...input.specialTrips.filter((trip) => trip.status !== "CANCELLED").map(specialTripRow)
+    ...input.flights.filter((flight) => visible(flight) && (flight.passengers > 0 || flight.units.length > 0)).map((flight) => flightRow(flight, input.dateKey)),
+    ...input.chapelco.filter((day) => visible(day) && (day.passengers > 0 || day.units.length > 0)).map(chapelcoRow),
+    ...input.specialTrips.filter(visible).map(specialTripRow)
   ]);
   // Los totales del día cuentan sólo servicios reales: la programación sin demanda se informa aparte
   // y no suma pasajeros, naves ni «falta chofer» (issue #258).

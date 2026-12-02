@@ -11,7 +11,7 @@ import { normalizeRouteSheetStops } from "@/lib/driver/route-sheet";
 import { legSchema, localDateTime, type Leg } from "@/lib/special-trips/data";
 import { prepareLegMapForEdit } from "@/lib/special-trips/map-coordinates";
 import { claveDe, ultimoDia, whereSolapa } from "@/lib/special-trips/rango";
-import { dayRange, localDateKey, shiftDateKey, type BoardArea } from "./day-board";
+import { dayRange, HIDDEN_DEPARTURE_STATUSES, localDateKey, shiftDateKey, type BoardArea } from "./day-board";
 import { resolveMapPlace } from "./route-map-places";
 import type { MapCrewUnit, MapData, MapMovement, MapVehicle } from "./route-map";
 
@@ -50,7 +50,7 @@ const flightSelect = {
 const chapelcoDaySelect = {
   id: true, routeId: true, serviceDate: true, status: true,
   vehicleDuties: { where: { status: "ACTIVE" }, select: crewSelect },
-  runs: { where: { status: { notIn: ["CANCELLED", "CANCELED"] } }, select: { id: true, vehicleDutyId: true, direction: true, ascentSlot: true } }
+  runs: { where: { status: { notIn: [...HIDDEN_DEPARTURE_STATUSES] } }, select: { id: true, vehicleDutyId: true, direction: true, ascentSlot: true } }
 } satisfies Prisma.ChapelcoOperationDaySelect;
 
 type Schedule = Prisma.ScheduleGetPayload<{ select: typeof routeSelect }>;
@@ -61,6 +61,7 @@ type ChapelcoDay = Prisma.ChapelcoOperationDayGetPayload<{ select: typeof chapel
 // Los instantes en Prisma/Postgres se guardan en UTC. Una fecha de Chapelco a las 00:00Z
 // representa una jornada argentina cuyo inicio real son las 03:00Z.
 async function relevantServices(from: Date, until: Date) {
+  const hiddenStatuses = Prisma.join(HIDDEN_DEPARTURE_STATUSES);
   const excludedFlights = Prisma.join([...VUELOS_QUE_NO_SE_OFRECEN]);
   const firstDay = localDateKey(from);
   const afterDay = localDateKey(until);
@@ -74,7 +75,7 @@ async function relevantServices(from: Date, until: Date) {
              COALESCE(f."pickupStartOverrideAt", f."pickupStartInitialAt",
                       f."scheduledAt" - ${AIRPORT_PICKUP_LEAD_MINUTES} * interval '1 minute') AS pickup
       FROM "Flight" f
-      WHERE f.status NOT IN ('CANCELLED', 'CANCELED', 'DIVERTED') AND f.source <> 'RETIRADO' AND f.number NOT IN (${excludedFlights})
+      WHERE f.status NOT IN (${hiddenStatuses}, 'DIVERTED') AND f.source <> 'RETIRADO' AND f.number NOT IN (${excludedFlights})
         AND (EXISTS (SELECT FROM "AirportVehicleAssignment" a WHERE a."flightId" = f.id)
           OR EXISTS (SELECT FROM "AirportReservationDetails" d JOIN "Reservation" r ON r.id = d."reservationId"
                      WHERE d."flightId" = f.id AND r.status <> 'CANCELLED'))
@@ -95,17 +96,17 @@ async function relevantServices(from: Date, until: Date) {
       WINDOW shared AS (PARTITION BY "pickupGroupId", CASE WHEN "pickupGroupId" IS NULL THEN id END, direction)
     ), assignments(area, id, vehicle, starts, ends) AS (
       SELECT 'RUTA', s.id, s."vehicleId", s."departureAt", s."arrivalAt" FROM "Schedule" s
-        WHERE s.status NOT IN ('CANCELLED', 'CANCELED')
+        WHERE s.status NOT IN (${hiddenStatuses})
       UNION ALL
       SELECT 'RUTA', s.id, u."vehicleId", s."departureAt", s."arrivalAt" FROM "ScheduleUnit" u
-        JOIN "Schedule" s ON s.id = u."scheduleId" WHERE s.status NOT IN ('CANCELLED', 'CANCELED')
+        JOIN "Schedule" s ON s.id = u."scheduleId" WHERE s.status NOT IN (${hiddenStatuses})
       UNION ALL
       SELECT 'ESPECIAL', a."tripId", a."vehicleId", a."startsAt", a."endsAt" FROM "SpecialTripAssignment" a
-        JOIN "SpecialTrip" t ON t.id = a."tripId" WHERE t.status NOT IN ('CANCELLED', 'CANCELED')
+        JOIN "SpecialTrip" t ON t.id = a."tripId" WHERE t.status NOT IN (${hiddenStatuses})
       UNION ALL
       SELECT 'CHAPELCO', d.id, a."vehicleId", d."serviceDate" + interval '3 hours', d."serviceDate" + interval '27 hours'
         FROM "ChapelcoVehicleDuty" a JOIN "ChapelcoOperationDay" d ON d.id = a."operationDayId"
-        WHERE a.status = 'ACTIVE' AND d.status NOT IN ('CANCELLED', 'CANCELED')
+        WHERE a.status = 'ACTIVE' AND d.status NOT IN (${hiddenStatuses})
       UNION ALL
       SELECT 'AEROPUERTO', f.id, a."vehicleId", f.start_time, f.end_time FROM shared_windows f
         LEFT JOIN "AirportVehicleAssignment" a ON a."flightId" = f.id AND a."privateReservationId" IS NULL
@@ -128,7 +129,7 @@ async function relevantServices(from: Date, until: Date) {
     UNION SELECT 'AEROPUERTO', peer.id FROM chosen c JOIN shared_windows f ON c.area = 'AEROPUERTO' AND f.id = c.id
       JOIN shared_windows peer ON peer."pickupGroupId" = f."pickupGroupId"
     UNION SELECT 'ESPECIAL', t.id FROM "SpecialTrip" t
-      WHERE t.status NOT IN ('CANCELLED', 'CANCELED')
+      WHERE t.status NOT IN (${hiddenStatuses})
         AND (t."serviceDate" >= ${afterDay}::date OR COALESCE(t."endDate", t."serviceDate") < ${firstDay}::date)
         AND EXISTS (
           SELECT FROM jsonb_array_elements(CASE WHEN jsonb_typeof(t.legs) = 'array' THEN t.legs ELSE '[]'::jsonb END) leg
@@ -318,7 +319,7 @@ function addChapelco(data: MapData, days: ChapelcoDay[], bookings: ChapelcoDeman
   for (const b of bookings) if (b.reservation.routeId) entry(b.reservation.routeId, b.serviceDate).slots.add(b.ascentSlot);
 
   for (const [serviceKey, { day, slots, date, routeId }] of byKey) {
-    if (day && ["CANCELLED", "CANCELED"].includes(day.status)) continue;
+    if (day && HIDDEN_DEPARTURE_STATUSES.includes(day.status)) continue;
     const { from, to } = dayRange(date);
     const href = `/admin/chapelco?date=${date}`;
     const vehicleDuties = day?.vehicleDuties ?? [];
@@ -374,13 +375,13 @@ export async function cargarMapaDeRecorridos(dateKey: string, canOpenRouteDetail
   const services = await relevantServices(from, until);
   const ids = (area: BoardArea) => services.filter(r => r.area === area).map(r => r.id);
   const [schedules, trips, flights, chapelcoDays, chapelcoBookings] = await Promise.all([
-    prisma.schedule.findMany({ where: { id: { in: ids("RUTA") } }, select: routeSelect }),
+    prisma.schedule.findMany({ where: { id: { in: ids("RUTA") }, status: { notIn: [...HIDDEN_DEPARTURE_STATUSES] } }, select: routeSelect }),
     prisma.specialTrip.findMany({
-      where: { status: { notIn: ["CANCELLED", "CANCELED"] }, OR: [
+      where: { status: { notIn: [...HIDDEN_DEPARTURE_STATUSES] }, OR: [
         whereSolapa(firstDay, afterDay), { id: { in: ids("ESPECIAL") } }
       ] }, select: tripSelect
     }),
-    prisma.flight.findMany({ where: { id: { in: ids("AEROPUERTO") }, source: { not: "RETIRADO" }, status: { notIn: ["CANCELLED", "CANCELED", "DIVERTED"] } },
+    prisma.flight.findMany({ where: { id: { in: ids("AEROPUERTO") }, source: { not: "RETIRADO" }, status: { notIn: [...HIDDEN_DEPARTURE_STATUSES, "DIVERTED"] } },
       select: flightSelect, orderBy: [{ scheduledAt: "asc" }, { id: "asc" }] }),
     prisma.chapelcoOperationDay.findMany({
       where: { route: { bookingMode: CHAPELCO_BOOKING_MODE, specialType: "CHAPELCO" },

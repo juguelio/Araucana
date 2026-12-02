@@ -49,9 +49,19 @@ describe("salidas del día (issue #174)", () => {
     expect(rows).toEqual([]);
   });
 
-  it("un vuelo cancelado con pasajeros no pide nave, pero sigue a la vista", () => {
-    const row = flightRow({ id: "f1", number: "WJ3044", direction: "ARRIVAL", scheduledAt: at("21:15"), estimatedAt: null, pickupStart: null, status: "CANCELLED", passengers: 3, units: [] }, "2026-11-17");
-    expect(row).toMatchObject({ missingVehicle: false, status: "Cancelado", href: "/admin/aeropuerto?date=2026-11-17#vuelo-f1" });
+  it.each(["CLOSED", "INACTIVE", "CANCELLED", "CANCELED"])("excluye %s aun con pasajeros o nave asignada", (status) => {
+    const dateKey = "2026-11-17";
+    const schedule = { id: "activa", routeId: "r", from: "A", to: "B", departureAt: at("09:00"), status: "DOCUMENTATION", passengers: 2, vehicle: combi, driver: chofer };
+    const { rows, summary } = buildDayBoard({
+      dateKey,
+      schedules: [schedule, { ...schedule, id: "baja", status, passengers: 9 }],
+      flights: [{ id: "f", number: "AR1658", direction: "ARRIVAL", scheduledAt: at("09:00"), estimatedAt: null, pickupStart: null, status, passengers: 3, units: [] }],
+      chapelco: [{ operationDayId: "op", routeId: "c", dateKey, status, passengers: 4, firstAscent: null, units: [] }],
+      specialTrips: [{ id: "t", client: "Grupo", status, passengers: 5, firstLegAt: null, units: [] }]
+    });
+    expect(rows.map(row => row.serviceId)).toEqual(["activa"]);
+    expect(rows[0].units).toHaveLength(1);
+    expect(summary).toEqual({ services: 1, programmed: 0, passengers: 2, missingVehicle: 0, missingDriver: 0, overbooked: 0 });
   });
 
   it("identifica los traslados con clientes pendientes de verificar", () => {

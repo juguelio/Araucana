@@ -37,6 +37,9 @@ describe("datos del mapa temporal de salidas", () => {
     expect(result.from).toBe(+time("2026-11-28T00:00"));
     expect(result.until).toBe(+time("2026-12-05T00:00"));
     expect(db.schedule.findMany.mock.calls[0][0].where.id.in).toEqual(["noviembre", "enero"]);
+    expect(db.schedule.findMany.mock.calls[0][0].where.status.notIn).toEqual(
+      expect.arrayContaining(["CLOSED", "INACTIVE", "CANCELLED", "CANCELED"])
+    );
     expect(result.movements[0]).toMatchObject({
       noPassengers: true, from: { coords: [-41, -71] }, to: { name: "Neuquén" },
       href: "/admin/salidas-del-dia?date=2026-11-15&salida=noviembre#ruta-r-2026-11-15T15%3A00%3A00.000Z",
@@ -178,5 +181,16 @@ describe("datos del mapa temporal de salidas", () => {
     expect(movements[0]).toMatchObject({ id: "privado-priv", vehicles: [{ id: "bus" }, { id: "van" }],
       stops: [{ place: { coords: [-40.16, -71.36] } }], to: { name: "Camping del grupo", coords: [-40.17, -71.37] } });
     expect(duties.map(d => d.vehicle.id)).toEqual(["bus", "van"]);
+  });
+
+  it("omite una jornada cancelada de Chapelco aunque conserve reservas y guardias", async () => {
+    db.chapelcoReservationDetails.findMany.mockResolvedValue([{ serviceDate: day(dateKey), ascentSlot: "08:30", reservation: { routeId: "r" } }]);
+    db.chapelcoOperationDay.findMany.mockResolvedValue([{
+      id: "op", serviceDate: day(dateKey), routeId: "r", status: "CANCELLED",
+      vehicleDuties: [{ id: "guardia", vehicle: bus }], runs: []
+    }]);
+    const result = await cargarMapaDeRecorridos(dateKey);
+    expect(result.movements).toEqual([]);
+    expect(result.duties).toEqual([]);
   });
 });
