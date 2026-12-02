@@ -204,9 +204,8 @@ test("cada asignación del mapa llega al servicio elegido", async ({ page }) => 
   }
 });
 
-test("el enlace de Secretaría abre la página de la salida en la programación y conserva el listado al cambiar de pestaña", async ({ page }) => {
+test("Secretaría ve todas las salidas juntas y el mapa enlaza a la salida elegida", async ({ page }) => {
   const serviceDate = "2032-05-04";
-  // Seis salidas anteriores llenan la primera página de la programación sin pasajeros.
   await db.schedule.createMany({ data: Array.from({ length: 6 }, (_, index) => ({
     routeId, departureAt: local(`${serviceDate}T0${index + 1}:00`), arrivalAt: local(`${serviceDate}T0${index + 1}:45`)
   })) });
@@ -219,16 +218,18 @@ test("el enlace de Secretaría abre la página de la salida en la programación 
   await arrivals.getByRole("link", { name: /Neuquén.*Junín/ }).click();
   await expect(page).toHaveURL(new RegExp(`salida=${scheduleId}#`));
   const fragment = decodeURIComponent(new URL(page.url()).hash.slice(1));
-  const targeted = page.locator(".sd-programmed li").and(page.locator(`[id="${fragment}"]`));
+  const targeted = page.locator(".sd-list li").and(page.locator(`[id="${fragment}"]`));
   await expect(targeted).toBeVisible();
   await expect(targeted).toBeInViewport();
   await expect(targeted).toContainText("10:00");
   await expect(targeted).toContainText("Minibús del mapa");
-  await expect(page.locator(".sd-programmed .pagination-actual").first()).toHaveText("2");
+  await expect(page.locator(".sd-list .sd-row")).toHaveCount(7);
+  await expect(page.locator(".pagination")).toHaveCount(0);
   await page.goto(`/admin/salidas-del-dia?date=${serviceDate}&ppage=2&programadas=1`);
   await page.getByRole("link", { name: "Mapa de recorridos" }).click();
   await page.getByRole("link", { name: "Listado", exact: true }).click();
-  await expect(page.locator(".sd-programmed .pagination-actual").first()).toHaveText("2");
+  await expect(page.locator(".sd-list .sd-row")).toHaveCount(7);
+  await expect(page.locator(".pagination")).toHaveCount(0);
 });
 
 test("un destino marcado en un especial se proyecta al llegar y pierde el pin al editar sólo el texto", async ({ page }) => {

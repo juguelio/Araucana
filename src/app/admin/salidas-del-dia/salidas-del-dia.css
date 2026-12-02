@@ -37,8 +37,6 @@
 
 .sd-empty { margin: 0; padding: 28px; color: var(--ink-soft); text-align: center; }
 .sd-ancla { scroll-margin-top: 20px; }
-.sd-paginacion { margin: 12px 0; }
-.sd-paginacion .pagination { margin: 0; }
 .sd-gestionar { color: var(--primary); font-weight: 800; }
 
 .sd-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
@@ -192,12 +190,6 @@
   .sd-window input { flex: 1; }
 }
 .sd-crew > .form-alert { grid-column: 1 / -1; margin: 0; }
-
-/* Programación sin demanda: colapsada y fuera de los totales del día (issue #258). */
-.sd-programmed { margin-top: 12px; }
-.sd-programmed > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
-.sd-programmed-list { margin-top: 10px; }
-.sd-programmed-list .sd-row { opacity: 0.82; }
 
 /* Viaje especial de varios días que sigue afuera: arriba, con «Día 3 / de 5» en lugar de la hora. */
 .sd-row[data-sigue] { background: color-mix(in srgb, var(--accent) 4%, transparent); }

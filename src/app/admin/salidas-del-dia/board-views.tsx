@@ -9,7 +9,7 @@ export function BoardViews({ dateKey, map }: { dateKey: string; map: boolean }) 
   const selected = search.get("date");
   const date = isDateKey(selected) ? selected : dateKey;
   const params = new URLSearchParams({ date });
-  for (const name of ["falta", "page", "programadas", "ppage", "salida"]) {
+  for (const name of ["falta", "salida"]) {
     const value = search.get(name);
     if (value) params.set(name, value);
   }
