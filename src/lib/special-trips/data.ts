@@ -18,6 +18,19 @@ export function dateOnly(raw: string) {
   return Number.isFinite(+result) && result.toISOString().startsWith(raw) ? result : null;
 }
 
+/**
+ * La franja del recorrido cargado: la salida del primer tramo y la llegada del último. `null` si no hay
+ * tramos, si falta una de las dos horas o si la llegada no es posterior a la salida (el selector de nave
+ * vuelve entonces a su franja de siempre, 8 a 18).
+ */
+export function ventanaDelRecorrido(legs: unknown): { start: number; end: number } | null {
+  const tramos = (Array.isArray(legs) ? legs : []).flatMap((leg) => legSchema.safeParse(leg).data ?? []);
+  const first = tramos[0], last = tramos.at(-1);
+  const departure = first ? localDateTime(first.departure, first.zone) : null;
+  const arrival = last ? localDateTime(last.arrival, last.arrivalZone ?? last.zone) : null;
+  return departure && arrival && +arrival > +departure ? { start: +departure, end: +arrival } : null;
+}
+
 export function localDateTime(raw: string, zone: string) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw) || !dateOnly(raw.slice(0, 10))) return null;
   const reference = +new Date(raw + ":00Z");

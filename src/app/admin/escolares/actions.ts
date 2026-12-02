@@ -45,7 +45,8 @@ export async function assignSchoolRunResources(form: FormData) {
   const fecha = field("fecha");
   const returnTo = field("returnTo");
   const back = (notice: string): never => {
-    if (/^\/admin\/choferes(?:\/[\w-]+\/actividad)?(?:\?|$)/.test(returnTo)) {
+    // Choferes y el Panel vuelven a su pantalla con el aviso.
+    if (/^\/admin(?:\/choferes(?:\/[\w-]+\/actividad)?)?(?:\?|$)/.test(returnTo)) {
       const url = new URL(returnTo, "https://araucana.local");
       url.searchParams.set("notice", notice);
       url.searchParams.set("guardado", Date.now().toString(36));

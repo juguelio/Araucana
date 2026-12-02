@@ -12,7 +12,7 @@ import { assignSchoolRunResources } from "@/app/admin/escolares/actions";
 
 export type FleetKind = "RUTA" | "AEROPUERTO" | "CHAPELCO" | "CONCESION" | "ESPECIAL";
 
-function Fields({ kind, id, privateId, day }: { kind: FleetKind; id: string; day?: string; privateId?: string }) {
+function Fields({ kind, id, privateId, day, initialVehicleId }: { kind: FleetKind; id: string; day?: string; privateId?: string; initialVehicleId?: string }) {
   const [fields, setFields] = useState<Awaited<ReturnType<typeof loadServiceCrew>> | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
@@ -28,16 +28,23 @@ function Fields({ kind, id, privateId, day }: { kind: FleetKind; id: string; day
   if (fields.type === "error") return <p role="alert">{fields.message}</p>;
   if (fields.type === "school") return <DraftFields {...fields.props} action={assignSchoolRunResources} />;
   if (fields.type === "airport") return <CombiDelVueloModal {...fields.props} />;
-  return <ServiceCrewFields {...fields.props} />;
+  return <ServiceCrewFields {...fields.props} initialVehicleId={initialVehicleId} />;
 }
 
-export function ServiceCrewButton({ kind, id, privateId, day, title, subtitle, trigger = "Asignar nave y chofer", className = "ghost-button" }: {
+/**
+ * `open`/`onOpenChange`: abrirlo desde otro lado (el Panel lo abre al soltar un servicio sobre una nave).
+ * Controlado, no se cierra solo al cambiar la URL: lo cierra quien lo abrió.
+ * `initialVehicleId`: la nave que viene elegida (salidas, especiales y Chapelco; en aeropuerto y
+ * escolares se elige en el selector de siempre).
+ */
+export function ServiceCrewButton({ kind, id, privateId, day, title, subtitle, trigger = "Asignar nave y chofer", className = "ghost-button", open, onOpenChange, initialVehicleId }: {
   kind: FleetKind; id: string; day?: string; privateId?: string; title: string; subtitle?: string; trigger?: string; className?: string;
+  open?: boolean; onOpenChange?: (open: boolean) => void; initialVehicleId?: string;
 }) {
   const query = useSearchParams();
   return <RowModal trigger={trigger} triggerLabel={`${trigger} · ${title}`} triggerClassName={className}
     modalClassName="asignar-flota-modal aero-combi-modal" eyebrow="Asignar nave y chofer" title={title}
-    subtitle={subtitle} closeKey={query.toString()}>
-    <Fields day={day} kind={kind} id={id} privateId={privateId} />
+    subtitle={subtitle} closeKey={open === undefined ? query.toString() : undefined} open={open} onOpenChange={onOpenChange}>
+    <Fields day={day} kind={kind} id={id} privateId={privateId} initialVehicleId={initialVehicleId} />
   </RowModal>;
 }
