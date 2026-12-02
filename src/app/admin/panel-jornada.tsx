@@ -221,7 +221,7 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
     <Cifras etiqueta="Resumen de la jornada" cifras={[
       { rotulo: area ? "Servicios del área" : "Servicios del día", valor: visibles.length },
       { rotulo: "Sin nave", valor: pendientes.length, alerta: pendientes.length > 0, href: "#pendientes",
-        detalle: opciones.length ? `${plural(conPropuesta.size, "con propuesta", "con propuesta")}` : null },
+        detalle: opciones.length ? `${conPropuesta.size} con propuesta` : null },
       { rotulo: `Naves libres ${momento}`, valor: libres },
       { rotulo: "Comprobantes por validar", valor: comprobantes, alerta: comprobantes > 0, href: "#cobros" }
     ]} />

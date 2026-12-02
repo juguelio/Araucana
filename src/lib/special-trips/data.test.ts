@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyLeg, legSchema } from "./data";
+import { emptyLeg, legSchema, ventanaDelRecorrido } from "./data";
 
 /**
  * #459: el cliente cargó coordenadas del mapa (`mapPoints`) directo en el JSON de los tramos, un
@@ -44,5 +44,24 @@ describe("el tramo conserva los datos que la app no conoce", () => {
   it("conserva también claves que todavía no existen en el código", () => {
     const futuro = { ...tramo, otroCampoDelCliente: { cualquier: "cosa" } } as Record<string, unknown>;
     expect(legSchema.parse(futuro)).toMatchObject({ otroCampoDelCliente: { cualquier: "cosa" } });
+  });
+});
+
+/** El selector de nave de un especial sin naves arranca con la franja de su recorrido (Panel, 1-dic). */
+describe("ventanaDelRecorrido", () => {
+  const leg = (departure: string, arrival: string, extra = {}) => ({ ...emptyLeg, origin: "San Martín", destination: "Neuquén",
+    included: true, zone: "America/Argentina/Salta", departure, arrival, ...extra });
+
+  it("va de la salida del primer tramo a la llegada del último, aunque sean varios días", () => {
+    expect(ventanaDelRecorrido([leg("2026-12-01T08:00", "2026-12-01T14:45"), leg("2026-12-03T09:00", "2026-12-03T16:00")]))
+      .toEqual({ start: Date.parse("2026-12-01T08:00:00-03:00"), end: Date.parse("2026-12-03T16:00:00-03:00") });
+  });
+
+  it("sin tramos, sin llegada o con la llegada antes de la salida no hay franja (el selector usa 8 a 18)", () => {
+    expect(ventanaDelRecorrido([])).toBeNull();
+    expect(ventanaDelRecorrido(null)).toBeNull();
+    expect(ventanaDelRecorrido([leg("2026-12-01T08:00", "")])).toBeNull();
+    expect(ventanaDelRecorrido([leg("", "2026-12-01T14:00")])).toBeNull();
+    expect(ventanaDelRecorrido([leg("2026-12-01T14:00", "2026-12-01T08:00")])).toBeNull();
   });
 });

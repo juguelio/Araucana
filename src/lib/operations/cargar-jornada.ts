@@ -52,8 +52,8 @@ export async function cargarJornada(desde: string, hasta = desde): Promise<Servi
         assignments: { select: { vehicleId: true, driverId: true, startsAt: true, endsAt: true } } }
     }),
     prisma.chapelcoOperationDay.findMany({
-      where: { serviceDate: { gte: primerDia, lte: ultimoDia }, status: { not: "CANCELLED" } },
-      select: { routeId: true, serviceDate: true,
+      where: { serviceDate: { gte: primerDia, lte: ultimoDia } },
+      select: { routeId: true, serviceDate: true, status: true,
         vehicleDuties: { where: { status: "ACTIVE" }, select: { vehicleId: true, driverId: true } } }
     }),
     prisma.schoolRun.findMany({
@@ -70,13 +70,17 @@ export async function cargarJornada(desde: string, hasta = desde): Promise<Servi
     select: { routeId: true, passengerCount: true, chapelcoDetails: { select: { serviceDate: true } } }
   });
   const chapelcoPorDia = new Map<string, EntradaJornada["chapelco"][number]>();
+  // Un día de operación cancelado no es un servicio, aunque queden reservas activas: no pide nave.
+  const cancelados = new Set(chapelco.filter((dia) => dia.status === "CANCELLED").map((dia) => `${dia.routeId}:${diaDe(dia.serviceDate)}`));
   for (const dia of chapelco) {
+    if (dia.status === "CANCELLED") continue;
     chapelcoPorDia.set(`${dia.routeId}:${diaDe(dia.serviceDate)}`, { routeId: dia.routeId, dia: diaDe(dia.serviceDate), pasajeros: 0, unidades: dia.vehicleDuties });
   }
   for (const reserva of reservasChapelco) {
     if (!reserva.routeId || !reserva.chapelcoDetails) continue;
     const dia = diaDe(reserva.chapelcoDetails.serviceDate);
     const clave = `${reserva.routeId}:${dia}`;
+    if (cancelados.has(clave)) continue;
     const actual = chapelcoPorDia.get(clave) ?? { routeId: reserva.routeId, dia, pasajeros: 0, unidades: [] };
     actual.pasajeros += reserva.passengerCount;
     chapelcoPorDia.set(clave, actual);
