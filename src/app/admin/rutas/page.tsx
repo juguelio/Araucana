@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ConfirmRemovalButton } from "@/components/confirm-removal-button";
 import { AdminShell } from "@/components/admin-shell";
 import { ServicePublicNav } from "@/components/service-public-nav";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
@@ -8,8 +9,6 @@ import { Paginador } from "@/components/admin-list/paginador";
 import { hrefDePagina, leerOrden, leerPagina, ordenarEnMemoria, paginar, type OrdenDeListado } from "@/lib/admin/list-order";
 import { deleteRouteAction, setRouteActiveAction } from "./actions";
 import "./rutas.css";
-
-const MODO_LABEL: Record<string, string> = { AIRPORT: "Aeropuerto", REGULAR: "Regular" };
 
 type AdminRoutesPageProps = {
   searchParams?: Promise<{
@@ -57,8 +56,8 @@ export default async function AdminRoutesPage({ searchParams }: AdminRoutesPageP
   const activas = routes.filter((r) => r.isActive);
   // Lo que conviene revisar antes de que un pasajero lo encuentre: una ruta activa sin precio se vende
   // en $0 y una activa sin salidas no aparece en la web. Son los mismos campos de la tabla, sumados.
-  const sinPrecio = activas.filter((r) => r.priceCents <= 0 && r.bookingMode !== "AIRPORT");
-  const sinSalidas = activas.filter((r) => r.scheduleCount === 0 && r.bookingMode !== "AIRPORT");
+  const sinPrecio = activas.filter((r) => r.priceCents <= 0);
+  const sinSalidas = activas.filter((r) => r.scheduleCount === 0);
   // Son pocas rutas: se ordenan y paginan en memoria, después de contar las tarjetas sobre todas.
   const filtros = params ?? {};
   const orden = leerOrden(COLUMNAS, POR_DEFECTO, filtros);
@@ -66,10 +65,9 @@ export default async function AdminRoutesPage({ searchParams }: AdminRoutesPageP
     ruta: (route) => `${route.from} ${route.to}`,
     via: (route) => route.via,
     duracion: (route) => route.durationMin,
-    // Las de aeropuerto y las «Consultar» no tienen precio fijo: van al final.
     precio: (route) => (route.priceCents > 0 ? route.priceCents : null),
     estado: (route) => (route.isActive ? 0 : 1),
-    salidas: (route) => (route.bookingMode === "AIRPORT" ? null : route.scheduleCount),
+    salidas: (route) => route.scheduleCount,
     defecto: () => 0
   });
   const pagina = paginar(ordenadas, leerPagina(filtros.page), POR_PAGINA);
@@ -123,15 +121,13 @@ export default async function AdminRoutesPage({ searchParams }: AdminRoutesPageP
         </thead>
         <tbody>
           {pagina.items.map((route) => {
-            const esAeropuerto = route.bookingMode === "AIRPORT";
-            const avisoPrecio = route.isActive && !esAeropuerto && route.priceCents <= 0;
-            const avisoSalidas = route.isActive && !esAeropuerto && route.scheduleCount === 0;
+            const avisoPrecio = route.isActive && route.priceCents <= 0;
+            const avisoSalidas = route.isActive && route.scheduleCount === 0;
             return (
             <tr key={route.id} data-inactiva={!route.isActive || undefined} data-aviso={avisoPrecio || avisoSalidas || undefined}>
               <td data-label="Ruta">
                 <strong className="rutas-nombre">{route.from} → {route.to}</strong>
                 <span className="rutas-meta">
-                  {esAeropuerto ? <span className="pill pill-estado rutas-modo">{MODO_LABEL[route.bookingMode] ?? route.bookingMode}</span> : null}
                   {route.featured ? <span className="pill pill-estado rutas-modo" data-tono="ok">Destacada</span> : null}
                   <span className="muted">{route.category}</span>
                 </span>
@@ -147,9 +143,7 @@ export default async function AdminRoutesPage({ searchParams }: AdminRoutesPageP
                 </span>
               </td>
               <td data-label="Salidas">
-                {esAeropuerto ? (
-                  <span className="muted">por vuelo</span>
-                ) : avisoSalidas ? (
+                {avisoSalidas ? (
                   <span className="pill pill-estado" data-tono="atencion">sin salidas</span>
                 ) : (
                   <Link className="table-link" href={`/admin/rutas/${route.id}/salidas`}>{route.scheduleCount}</Link>
@@ -168,7 +162,10 @@ export default async function AdminRoutesPage({ searchParams }: AdminRoutesPageP
                   </form>
                   <form action={deleteRouteAction}>
                     <input type="hidden" name="id" value={route.id} />
-                    <button className="danger-button" type="submit">Borrar</button>
+                    <ConfirmRemovalButton className="danger-button" name="confirmedRouteId" value={route.id}
+                      question={`¿Borrar la ruta ${route.from} → ${route.to}? Si tiene reservas, se archivará y se cerrarán sus salidas.`}>
+                      Borrar
+                    </ConfirmRemovalButton>
                   </form>
                 </div>
               </td>

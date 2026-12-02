@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { createScheduleAction } from "../../../../salidas/actions";
@@ -14,6 +15,7 @@ export default async function NewRouteSchedulePage({ params, searchParams }: New
   const { id } = await params;
   const query = await searchParams;
   const { routes, vehicles, drivers } = await getScheduleFormData();
+  if (!routes.some((route) => route.id === id)) notFound();
   const departureAt = query?.date && /^\d{4}-\d{2}-\d{2}$/.test(query.date)
     ? new Date(`${query.date}T09:00:00-03:00`)
     : undefined;

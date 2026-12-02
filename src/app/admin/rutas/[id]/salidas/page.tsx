@@ -8,6 +8,7 @@ import { hrefDePagina, leerOrden, leerPagina, paginar } from "@/lib/admin/list-o
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { listAdminSchedules } from "@/lib/booking/repository";
 import { vehicleLabel } from "@/lib/booking/schedule-vehicle";
+import { publicServiceRouteWhere } from "@/lib/booking/admin-filters";
 import { prisma } from "@/lib/db/prisma";
 import { deleteScheduleAction, setScheduleStatusAction } from "../../../salidas/actions";
 import { ScheduleCard, statusLabel } from "./schedule-card";
@@ -109,7 +110,7 @@ export default async function RouteSchedulesPage({ params, searchParams }: Route
   const { id } = await params;
   const query = await searchParams;
   const [route, schedules] = await Promise.all([
-    prisma.travelRoute.findUnique({ where: { id }, select: { id: true, from: true, to: true, via: true, category: true } }),
+    prisma.travelRoute.findUnique({ where: { id, ...publicServiceRouteWhere }, select: { id: true, from: true, to: true, via: true, category: true } }),
     // Sólo las salidas de esta ruta: antes traía las de todas las rutas y filtraba acá.
     listAdminSchedules({ routeId: id })
   ]);

@@ -1,5 +1,7 @@
 "use server";
 
+import { publicServiceRouteWhere } from "@/lib/booking/admin-filters";
+import { removePublicServiceRoute } from "@/lib/public-service/remove-route";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
@@ -173,7 +175,7 @@ export async function createRouteAction(_state: AdminFormState, formData: FormDa
   redirect(`/admin/rutas?notice=${encodeURIComponent("Ruta guardada con exito.")}`);
 }
 
-export async function updateRouteAction(_state: AdminFormState, formData: FormData): Promise<AdminFormState> {
+async function saveRouteEdits(formData: FormData, service: "publico" | "aeropuerto"): Promise<AdminFormState> {
   const actor = await getCurrentAdminOrRedirect();
 
   const id = value(formData, "id");
@@ -181,22 +183,35 @@ export async function updateRouteAction(_state: AdminFormState, formData: FormDa
     return errorState("Falta la ruta a editar. Volve a abrirla desde el listado.");
   }
 
-  const current = await prisma.travelRoute.findUnique({ where: { id }, select: { slug: true } });
+  const where = service === "aeropuerto" ? { id, bookingMode: "AIRPORT" } : { id, ...publicServiceRouteWhere };
+  let previousSlug: string;
   let data: ReturnType<typeof routeData>;
   try {
     data = routeData(formData);
-    await prisma.$transaction(async (tx) => {
-      const before = await tx.travelRoute.findUnique({ where: { id } });
-      const route = await tx.travelRoute.update({ where: { id }, data });
+    previousSlug = await prisma.$transaction(async (tx) => {
+      const before = await tx.travelRoute.findUnique({ where });
+      if (!before) throw new FormValidationError("La ruta no pertenece al servicio seleccionado.", {});
+      const route = await tx.travelRoute.update({ where, data });
       await recordEntityAudit(tx, { actor, entity: "ROUTE", entityId: id, entityLabel: routeLabel(route), summary: "Ruta editada.", before, after: route, json: ["stops"] });
+      return before.slug;
     });
   } catch (error) {
     return routeErrorState(error);
   }
 
-  revalidateRoutePaths(current?.slug);
+  revalidateRoutePaths(previousSlug);
   revalidateRoutePaths(data.slug);
-  redirect(`/admin/rutas?notice=${encodeURIComponent("Ruta guardada con exito.")}`);
+  const path = service === "aeropuerto" ? "/admin/aeropuerto/rutas" : "/admin/rutas";
+  revalidatePath(path);
+  redirect(`${path}?notice=${encodeURIComponent("Ruta guardada con exito.")}`);
+}
+
+export async function updateRouteAction(_state: AdminFormState, formData: FormData) {
+  return saveRouteEdits(formData, "publico");
+}
+
+export async function updateAirportRouteAction(_state: AdminFormState, formData: FormData) {
+  return saveRouteEdits(formData, "aeropuerto");
 }
 
 export async function setRouteActiveAction(formData: FormData) {
@@ -205,14 +220,16 @@ export async function setRouteActiveAction(formData: FormData) {
   const id = value(formData, "id");
   const isActive = value(formData, "isActive") === "true";
   const route = await prisma.$transaction(async (tx) => {
-    const before = await tx.travelRoute.findUnique({ where: { id }, select: { isActive: true } });
-    const updated = await tx.travelRoute.update({ where: { id }, data: { isActive } });
+    const before = await tx.travelRoute.findUnique({ where: { id, ...publicServiceRouteWhere }, select: { isActive: true } });
+    if (!before) return null;
+    const updated = await tx.travelRoute.update({ where: { id, ...publicServiceRouteWhere }, data: { isActive } });
     await recordEntityAudit(tx, {
       actor, entity: "ROUTE", entityId: id, entityLabel: routeLabel(updated),
       summary: isActive ? "Ruta activada." : "Ruta inactivada.", before, after: { isActive: updated.isActive }
     });
     return updated;
   });
+  if (!route) redirect("/admin/rutas");
   revalidateRoutePaths(route.slug);
   redirect(`/admin/rutas?notice=${encodeURIComponent(isActive ? "Ruta activada con exito." : "Ruta inactivada con exito.")}`);
 }
@@ -221,40 +238,13 @@ export async function deleteRouteAction(formData: FormData) {
   const actor = await getCurrentAdminOrRedirect();
 
   const id = value(formData, "id");
-  const route = await prisma.travelRoute.findUnique({ where: { id } });
-  if (!route) {
-    return;
+  if (!id || value(formData, "confirmedRouteId") !== id) {
+    redirect(`/admin/rutas?notice=${encodeURIComponent("Confirmá la ruta que querés borrar.")}`);
   }
+  const result = await removePublicServiceRoute(id, actor);
+  if (!result) redirect("/admin/rutas");
 
-  const reservations = await prisma.reservation.count({
-    where: {
-      schedule: {
-        routeId: id
-      }
-    }
-  });
-
-  let notice = "Ruta borrada con exito.";
-  if (reservations > 0) {
-    await prisma.$transaction(async (tx) => {
-      await tx.travelRoute.update({ where: { id }, data: { isActive: false } });
-      const closed = await tx.schedule.updateMany({ where: { routeId: id, status: { not: "CLOSED" } }, data: { status: "CLOSED" } });
-      await recordEntityAudit(tx, {
-        actor, entity: "ROUTE", entityId: id, entityLabel: routeLabel(route), action: "UPDATE",
-        summary: `Ruta archivada porque ya tenía reservas; se cerraron ${closed.count} salidas.`,
-        before: { isActive: route.isActive }, after: { isActive: false },
-        // Aunque la ruta ya estuviera inactiva, cerrar sus salidas es un cambio y tiene que quedar.
-        extra: closed.count ? { closedSchedules: { before: 0, after: closed.count } } : undefined
-      });
-    });
-    notice = "Ruta archivada con exito porque ya tenia reservas.";
-  } else {
-    await prisma.$transaction(async (tx) => {
-      await tx.travelRoute.delete({ where: { id } });
-      await recordEntityAudit(tx, { actor, entity: "ROUTE", entityId: id, entityLabel: routeLabel(route), summary: "Ruta borrada.", before: route, json: ["stops"] });
-    });
-  }
-
-  revalidateRoutePaths(route.slug);
+  revalidateRoutePaths(result.slug);
+  const notice = result.archived ? "Ruta archivada porque ya tenía reservas." : "Ruta borrada con éxito.";
   redirect(`/admin/rutas?notice=${encodeURIComponent(notice)}`);
 }

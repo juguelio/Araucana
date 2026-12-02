@@ -29,9 +29,10 @@ type RouteFormProps = {
   action: RouteFormAction;
   route?: RouteFormData;
   submitLabel: string;
+  cancelHref?: string;
 };
 
-export function RouteForm({ action, route, submitLabel }: RouteFormProps) {
+export function RouteForm({ action, route, submitLabel, cancelHref = "/admin/rutas" }: RouteFormProps) {
   const [state, formAction] = useActionState(action, initialAdminFormState);
   const errors = state.fieldErrors;
 
@@ -161,7 +162,7 @@ export function RouteForm({ action, route, submitLabel }: RouteFormProps) {
       </fieldset>
       <div className="form-actions ruta-form-ancho">
         <AdminSubmitButton>{submitLabel}</AdminSubmitButton>
-        <Link className="ghost-button" href="/admin/rutas">Cancelar</Link>
+        <Link className="ghost-button" href={cancelHref}>Cancelar</Link>
       </div>
     </form>
   );

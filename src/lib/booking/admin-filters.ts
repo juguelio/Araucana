@@ -197,6 +197,8 @@ export function argentinaDayStart(date: string): Date {
 // argentino de hoy. Sin esto la pantalla trae meses de historial con todas sus reservas.
 export const BOOKABLE_SCHEDULE_STATUSES = ["OPEN", "DOCUMENTATION"] as const;
 
+export const publicServiceRouteWhere = { bookingMode: { notIn: ["CHAPELCO", "AIRPORT"] } };
+
 export const adminScheduleFiltersSchema = z.object({
   routeId: z.string().trim().min(1).max(64).optional(),
   from: z.string().trim().max(120).optional(),

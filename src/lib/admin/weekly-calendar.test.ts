@@ -23,7 +23,7 @@ it("carga las salidas de la semana en un rango argentino, conserva el filtro y c
 
   const week = await loadPublicServiceWeek("2026-11-23", "sma");
 
-  const filters = { date: "2026-11-23", until: "2026-11-29", activeRoutesOnly: true };
+  const filters = { date: "2026-11-23", until: "2026-11-29", activeRoutesOnly: true, excludeAirport: true };
   expect(mock.schedules).toHaveBeenCalledExactlyOnceWith(filters);
   expect(adminScheduleWhere(filters).AND).toContainEqual({
     departureAt: { gte: new Date("2026-11-23T03:00:00Z"), lt: new Date("2026-11-30T03:00:00Z") }

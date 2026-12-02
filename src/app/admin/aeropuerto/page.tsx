@@ -398,6 +398,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
       notice={params?.notice}
       action={
         <div className="form-actions flights-header-actions">
+          {isAdminRole(usuario.role) ? <Link className="ghost-button" href="/admin/aeropuerto/rutas">Rutas de aeropuerto</Link> : null}
           {isAdminRole(usuario.role) ? <Link className="ghost-button" href="/admin/aeropuerto/cobertura">Mapa de cobertura</Link> : null}
           <Link
             className="ghost-button"

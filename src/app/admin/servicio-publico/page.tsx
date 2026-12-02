@@ -52,7 +52,7 @@ export default async function ServicioPublicoPage({ searchParams }: ServicioPubl
     redirect(`/admin/servicio-publico/semana?${query.toString()}`);
   }
 
-  const rows = await listAdminSchedules({ date: fecha, activeRoutesOnly: true });
+  const rows = await listAdminSchedules({ date: fecha, activeRoutesOnly: true, excludeAirport: true });
   const salidas = salidasDeTerminal(rows);
   const todosLosGrupos = agruparPorTerminal(salidas, rows);
   const grupos = todosLosGrupos.filter((grupo) => (filtro ? grupo.clave === filtro : grupo.salidas.length > 0));

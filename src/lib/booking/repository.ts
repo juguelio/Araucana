@@ -2,7 +2,7 @@ import { privateStopsSchema } from "@/lib/airport/private-transfer";
 import { randomUUID } from "node:crypto";
 import { mismoLugar } from "./place-names";
 import { extraUnitsCountInclude, extraUnitsSeatsInclude, scheduleSeatCount, scheduleSeatPool } from "./schedule-units";
-import { adminReservationsPageSize, normalizarBusqueda, travelDayKey, adminReservationWhere, adminReservationsPage, adminScheduleWhere, type AdminReservationFilters, type AdminScheduleFilters } from "./admin-filters";
+import { publicServiceRouteWhere, adminReservationsPageSize, normalizarBusqueda, travelDayKey, adminReservationWhere, adminReservationsPage, adminScheduleWhere, type AdminReservationFilters, type AdminScheduleFilters } from "./admin-filters";
 import { adminReservationOrder, adminReservationOrderBy } from "./admin-reservation-sort";
 import { claveDeViaje, horaDelViaje, ordenarPorViaje, type ClaveDeViaje } from "./admin-travel-order";
 import { prisma } from "@/lib/db/prisma";
@@ -1056,7 +1056,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
     async listPublicRoutes() {
       const routes = await client.travelRoute.findMany({
         // CHAPELCO y AIRPORT tienen su propio flujo (el aeropuerto se reserva por vuelo, no por horario).
-        where: { isActive: true, bookingMode: { notIn: ["CHAPELCO", "AIRPORT"] } },
+        where: { isActive: true, ...publicServiceRouteWhere },
         orderBy: [{ featured: "desc" }, { from: "asc" }, { to: "asc" }, { slug: "asc" }]
       });
 
@@ -1470,7 +1470,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
 
     async listAdminRoutes(): Promise<AdminRouteRowDto[]> {
       const routes = await client.travelRoute.findMany({
-        where: { bookingMode: { not: "CHAPELCO" } },
+        where: publicServiceRouteWhere,
         include: {
           _count: {
             select: {

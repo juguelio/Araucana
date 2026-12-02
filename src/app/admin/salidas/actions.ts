@@ -85,7 +85,7 @@ async function scheduleData(formData: FormData) {
     });
   }
 
-  if (!vehicleId && ["AIRPORT", "CHAPELCO"].includes(route.bookingMode)) {
+  if (route.bookingMode === "AIRPORT" || (!vehicleId && route.bookingMode === "CHAPELCO")) {
     throw new FormValidationError("Elegí una ruta con salidas propias.", {
       routeId: "Los vuelos y las operaciones de Chapelco se programan desde su módulo."
     });

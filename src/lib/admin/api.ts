@@ -10,6 +10,8 @@ const routeLabel = (route: { from: string; to: string }) => `${route.from} → $
 import { lockFleet, savePublicSchedule } from "@/lib/special-trips/conflicts";
 import { primaryVehicleProblem } from "@/lib/booking/schedule-unit-service";
 import { z, type ZodError } from "zod";
+import { publicServiceRouteWhere } from "@/lib/booking/admin-filters";
+import { removePublicServiceRoute } from "@/lib/public-service/remove-route";
 import { ApiError, type ApiErrorFields } from "@/lib/api/responses";
 import { approveManualPayment, getReservationByCode, listAdminReservations, listAdminRoutes, listAdminSchedules, updatePassengerForReservation } from "@/lib/booking/repository";
 import { getStopFares } from "@/lib/booking/stop-fares";
@@ -210,7 +212,7 @@ async function getRouteDuration(routeId: string, vehicleId: string | null) {
     throw new ApiError("ROUTE_NOT_FOUND", "Ruta no encontrada", 404);
   }
 
-  if (!vehicleId && ["AIRPORT", "CHAPELCO"].includes(route.bookingMode)) {
+  if (route.bookingMode === "AIRPORT" || (!vehicleId && route.bookingMode === "CHAPELCO")) {
     throw new ApiError("INVALID_ROUTE", "La ruta no tiene salidas propias.", 400);
   }
   return route.durationMin;
@@ -222,7 +224,7 @@ export async function listAdminApiRoutes() {
 
 export async function getAdminApiRoute(id: string) {
   const route = await prisma.travelRoute.findUnique({
-    where: { id },
+    where: { id, ...publicServiceRouteWhere },
     select: routeSelect()
   });
 
@@ -249,8 +251,9 @@ export async function createAdminApiRoute(payload: unknown, actor?: ApiActor | n
 /** Edita la ruta y deja la auditoría en la misma transacción. */
 async function updateRouteAudited(id: string, data: Prisma.TravelRouteUpdateInput, summary: string, actor?: ApiActor | null) {
   await prisma.$transaction(async (tx) => {
-    const before = await tx.travelRoute.findUnique({ where: { id } });
-    const after = await tx.travelRoute.update({ where: { id }, data });
+    const before = await tx.travelRoute.findUnique({ where: { id, ...publicServiceRouteWhere } });
+    if (!before) throw new ApiError("ROUTE_NOT_FOUND", "Ruta de servicio público no encontrada", 404);
+    const after = await tx.travelRoute.update({ where: { id, ...publicServiceRouteWhere }, data });
     await recordEntityAudit(tx, { actor, entity: "ROUTE", entityId: id, entityLabel: routeLabel(after), summary, before, after, json: ["stops"] });
   });
 }
@@ -272,39 +275,13 @@ export async function patchAdminApiRoute(id: string, payload: unknown, actor?: A
   return updateAdminApiRoute(id, payload, actor);
 }
 
-export async function deleteAdminApiRoute(id: string, actor?: ApiActor | null) {
-  const route = await prisma.travelRoute.findUnique({ where: { id } });
-  if (!route) {
-    throw new ApiError("ROUTE_NOT_FOUND", "Ruta no encontrada", 404);
+export async function deleteAdminApiRoute(id: string, confirmation: string | null, actor?: ApiActor | null) {
+  if (confirmation !== id) {
+    throw new ApiError("CONFIRMATION_REQUIRED", "Confirmá el ID de la ruta con X-Confirm-Route-Id.", 428);
   }
-
-  const reservations = await prisma.reservation.count({
-    where: {
-      schedule: {
-        routeId: id
-      }
-    }
-  });
-
-  if (reservations > 0) {
-    await prisma.$transaction(async (tx) => {
-      await tx.travelRoute.update({ where: { id }, data: { isActive: false } });
-      const closed = await tx.schedule.updateMany({ where: { routeId: id, status: { not: "CLOSED" } }, data: { status: "CLOSED" } });
-      await recordEntityAudit(tx, {
-        actor, entity: "ROUTE", entityId: id, entityLabel: routeLabel(route), action: "UPDATE",
-        summary: `Ruta archivada porque ya tenía reservas; se cerraron ${closed.count} salidas${VIA_API}.`,
-        before: { isActive: route.isActive }, after: { isActive: false },
-        extra: closed.count ? { closedSchedules: { before: 0, after: closed.count } } : undefined
-      });
-    });
-    return { archived: true };
-  }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.travelRoute.delete({ where: { id } });
-    await recordEntityAudit(tx, { actor, entity: "ROUTE", entityId: id, entityLabel: routeLabel(route), summary: `Ruta borrada${VIA_API}.`, before: route, json: ["stops"] });
-  });
-  return { deleted: true };
+  const result = await removePublicServiceRoute(id, actor, VIA_API);
+  if (!result) throw new ApiError("ROUTE_NOT_FOUND", "Ruta de servicio público no encontrada", 404);
+  return result.archived ? { archived: true } : { deleted: true };
 }
 
 export async function listAdminApiSchedules() {

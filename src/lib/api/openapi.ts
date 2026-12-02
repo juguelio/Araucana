@@ -203,7 +203,11 @@ export function getOpenApiSpec(baseUrl = "https://araucana.app"): OpenApiSpec {
       "/api/v1/admin/routes/{id}": {
         get: adminPath("Obtiene una ruta admin.", "#/components/schemas/RouteEnvelope"),
         patch: adminPath("Actualiza una ruta o su estado activo.", "#/components/schemas/RouteEnvelope"),
-        delete: adminPath("Borra o archiva una ruta.", "#/components/schemas/DeleteEnvelope")
+        delete: {
+          ...adminPath("Borra o archiva una ruta de servicio público.", "#/components/schemas/DeleteEnvelope"),
+          parameters: [{ in: "header", name: "X-Confirm-Route-Id", required: true, description: "ID de la ruta que se confirma borrar.", schema: { type: "string" } }],
+          responses: { ...jsonResponse("#/components/schemas/DeleteEnvelope"), "404": { description: "Ruta fuera de Servicio público o inexistente." }, "428": { description: "Falta confirmar el ID de la ruta." } }
+        }
       },
       "/api/v1/admin/schedules": {
         get: adminPath("Lista salidas para administracion.", "#/components/schemas/SchedulesEnvelope"),

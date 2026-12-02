@@ -9,7 +9,7 @@ export function leerTerminalSemanal(value: unknown) {
 }
 
 export async function loadPublicServiceWeek(start: string, terminal?: TerminalClave): Promise<CalendarWeek> {
-  const routes = await listAdminSchedules({ date: start, until: sumarDias(start, 6), activeRoutesOnly: true });
+  const routes = await listAdminSchedules({ date: start, until: sumarDias(start, 6), activeRoutesOnly: true, excludeAirport: true });
   const rows = salidasDeTerminal(routes);
   const visible = terminal ? rows.filter((row) => terminalDe(row.desde) === terminal) : rows;
   const dayById = new Map(routes.map((row) => [row.id, argentinaDateKey(row.departureAt)]));

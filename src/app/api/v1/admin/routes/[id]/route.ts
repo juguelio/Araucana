@@ -31,7 +31,7 @@ export async function DELETE(request: Request, context: RouteContext) {
   try {
     const actor = await requireAdminApi(request);
     const { id } = await context.params;
-    return NextResponse.json(await deleteAdminApiRoute(id, actor));
+    return NextResponse.json(await deleteAdminApiRoute(id, request.headers.get("X-Confirm-Route-Id"), actor));
   } catch (error) {
     return handleApiError(error);
   }

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { ServicePublicNav } from "@/components/service-public-nav";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { publicServiceRouteWhere } from "@/lib/booking/admin-filters";
 import { prisma } from "@/lib/db/prisma";
 import { updateRouteAction } from "../actions";
 import { RouteForm } from "../route-form";
@@ -16,7 +17,7 @@ type EditRoutePageProps = {
 export default async function EditRoutePage({ params }: EditRoutePageProps) {
   const sessionUser = await getCurrentAdminOrRedirect();
   const { id } = await params;
-  const route = await prisma.travelRoute.findUnique({ where: { id } });
+  const route = await prisma.travelRoute.findUnique({ where: { id, ...publicServiceRouteWhere } });
 
   if (!route) {
     notFound();
