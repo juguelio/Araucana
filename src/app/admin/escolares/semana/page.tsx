@@ -2,7 +2,7 @@ import { schoolUnitDetails } from "@/lib/school-runs/crew";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { ConcesionesNav } from "@/components/concesiones-nav";
-import { BarraDeSemana, ChipsDeFiltro, ROTULO_DE_SERVICIOS, SelectorDeVista, vistasDeModulo } from "@/components/modulo/modulo";
+import { BarraDeSemana, ChipsDeFiltro, ROTULO_DE_SERVICIOS } from "@/components/modulo/modulo";
 import { DriverWeekTable } from "@/components/weekly-calendar/driver-week-table";
 import { WeeklyCalendar } from "@/components/weekly-calendar/weekly-calendar";
 import { calendarWeekStart } from "@/lib/admin/weekly-calendar";
@@ -12,6 +12,7 @@ import { leerTurno } from "@/lib/school-runs/dia";
 import { leerTipoDeConcesion } from "@/lib/school-runs/kinds";
 import { diasDeSemana, etiquetaDeSemana, lunesDe, sumarDias } from "@/lib/school-runs/week";
 import { dateOnly, localInput } from "@/lib/special-trips/data";
+import { SchoolWeekTabs } from "./week-view-tabs";
 import { loadConcesionesWeek } from "./data";
 import "../escolares.css";
 
@@ -82,7 +83,7 @@ export default async function WeekPage({ searchParams }: {
         <Link className="button" href={`/admin/escolares/nuevo?fecha=${diaDeLaSemana}${tipo ? `&tipo=${tipo}` : ""}`}>Nuevo servicio</Link>
       </div>}>
       <ConcesionesNav actual={tipo ?? "todos"} semana={semana} />
-      <SelectorDeVista actual="semana" opciones={vistasDeModulo(hrefSemana(semana), hrefDia(diaDeLaSemana))} />
+      <SchoolWeekTabs start={semana} today={hoy} tipo={tipo} byDriver={porChofer} />
       {porChofer ? (
         <>
           <BarraDeSemana

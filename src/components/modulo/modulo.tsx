@@ -42,8 +42,9 @@ export function SelectorDeVista({ opciones, actual }: { opciones: OpcionDeVista[
 }
 
 /** Las vistas de un módulo con semana y día (y, en Viajes especiales, listado). */
-export function vistasDeModulo(semana: string, dia: string, listado?: string): OpcionDeVista[] {
+export function vistasDeModulo(semana: string, dia: string, listado?: string, mes?: string): OpcionDeVista[] {
   return [
+    ...(mes ? [{ id: "mes", etiqueta: "Mes", href: mes }] : []),
     { id: "semana", etiqueta: "Semana", href: semana },
     { id: "dia", etiqueta: "Día", href: dia },
     ...(listado ? [{ id: "listado", etiqueta: "Listado", href: listado }] : [])
@@ -176,6 +177,7 @@ export function BarraDeSemana({
  */
 export function BarraDelMes({
   accion,
+  nombre = "month",
   mes,
   anterior,
   siguiente,
@@ -184,6 +186,7 @@ export function BarraDelMes({
   children
 }: {
   accion: string;
+  nombre?: string;
   /** YYYY-MM. */
   mes: string;
   anterior: string;
@@ -199,7 +202,7 @@ export function BarraDelMes({
         <Link className="ghost-button flights-dia-paso" href={anterior} aria-label="Mes anterior">‹ Anterior</Link>
         <label>
           Mes
-          <input type="month" name="month" defaultValue={mes} />
+          <input type="month" name={nombre} defaultValue={mes} />
         </label>
         {Object.entries(ocultos).map(([clave, valor]) => (valor ? <input key={clave} type="hidden" name={clave} value={valor} /> : null))}
         <button className="button" type="submit">Ver</button>

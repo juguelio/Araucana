@@ -11,6 +11,7 @@ import { diasDeSemana, etiquetaDeSemana, lunesDe, sumarDias } from "@/lib/school
 import { statuses } from "@/lib/special-trips/data";
 import { specialTripsPath as base } from "../view";
 import { SpecialTripsViewTabs } from "../view-tabs";
+import { TripCalendarFilters } from "../calendar-filters";
 import { TripCalendarDate, TripWeekGrouping } from "./trip-calendar-date";
 import { loadSpecialTripsByDriver, loadSpecialTripsWeek, readTripCalendarFilters, tripWeekQuery } from "./data";
 import "../listado.css";
@@ -43,23 +44,11 @@ export default async function SpecialTripsWeekPage({ searchParams }: {
         <Link className="button" href={`${base}/nuevo`}>Nuevo viaje</Link>
       </div>}>
       <SpecialTripsViewTabs active="calendario" />
-      <form action={`${base}/semana`} className="admin-form-grid plain-card admin-section">
+      <TripCalendarFilters path={`${base}/semana`} clearHref={`${base}/semana?semana=${start}${byDriver ? "&vista=chofer" : ""}`}
+        filters={filters} vehicles={vehicles}>
         <TripCalendarDate start={start} />
         {byDriver && <input type="hidden" name="vista" value="chofer" />}
-        <label>Cliente, destino o contacto<input name="q" type="search" defaultValue={filters.q} placeholder="Buscar…" /></label>
-        <label>Estado<select name="estado" defaultValue={filters.status}>
-          <option value="">Todos</option>
-          {Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select></label>
-        <label>Nave<select name="nave" defaultValue={filters.vehicleId}>
-          <option value="">Todas</option>
-          {vehicles.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-        </select></label>
-        <div className="inline-actions">
-          <button className="ghost-button" type="submit">Filtrar</button>
-          {query.size > 0 && <Link href={`${base}/semana?semana=${start}${byDriver ? "&vista=chofer" : ""}`}>Limpiar filtros</Link>}
-        </div>
-      </form>
+      </TripCalendarFilters>
       {drivers && <>
         <BarraDeSemana accion={`${base}/semana`} lunes={start} rango={etiquetaDeSemana(start)}
           anterior={driverWeekHref(sumarDias(start, -7))} siguiente={driverWeekHref(sumarDias(start, 7))}

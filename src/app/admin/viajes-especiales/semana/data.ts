@@ -21,8 +21,7 @@ const detail = (count: number) => `${count} ${count === 1 ? "pasajero" : "pasaje
 
 type Filters = ReturnType<typeof readTripCalendarFilters>;
 
-async function findWeekTrips(start: string, { q, status, vehicleId }: Filters, withDrivers: boolean) {
-  const end = sumarDias(start, 7);
+async function findCalendarTrips(start: string, end: string, { q, status, vehicleId }: Filters, withDrivers: boolean) {
   const weekStart = dayInterval(start).startsAt;
   const weekEnd = dayInterval(end).startsAt;
   return prisma.specialTrip.findMany({
@@ -64,12 +63,16 @@ export function tripWeekQuery({ q, status, vehicleId }: Filters) {
 }
 
 export async function loadSpecialTripsWeek(start: string, filters: Filters): Promise<CalendarWeek> {
-  const trips = await findWeekTrips(start, filters, false);
+  return loadSpecialTripsCalendar(diasDeSemana(start), filters);
+}
+
+export async function loadSpecialTripsCalendar(dates: string[], filters: Filters): Promise<CalendarWeek> {
+  const trips = await findCalendarTrips(dates[0], sumarDias(dates[dates.length - 1], 1), filters, false);
   const query = tripWeekQuery(filters);
   const suffix = query.size ? `&${query}` : "";
   const hrefDia = (date: string) => `${base}/dia?fecha=${date}${suffix}#listado-del-dia`;
   return {
-    days: diasDeSemana(start).map((date) => {
+    days: dates.map((date) => {
       const day = dateOnly(date)!;
       const { startsAt } = dayInterval(date);
       return {
@@ -105,7 +108,7 @@ export async function loadSpecialTripsWeek(start: string, filters: Filters): Pro
 type DriverTrip = { id: string; client: string; status: string; vehicles: Set<string>; start: Date | null; hora: string };
 
 export async function loadSpecialTripsByDriver(start: string, filters: Filters) {
-  const trips = await findWeekTrips(start, filters, true);
+  const trips = await findCalendarTrips(start, sumarDias(start, 7), filters, true);
   const rows = new Map<string, { nombre: string; dias: Map<string, DriverTrip[]>; ids: Set<string> }>();
   for (const date of diasDeSemana(start)) {
     const day = dateOnly(date)!;

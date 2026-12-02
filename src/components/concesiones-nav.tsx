@@ -8,17 +8,18 @@ type ConcesionesNavProps = {
   fecha?: string;
   /** Si está, las pestañas apuntan a la vista semanal. */
   semana?: string;
+  mes?: string;
 };
 
-function conPeriodo(href: string, fecha?: string, semana?: string) {
-  const periodo = semana ? `semana=${encodeURIComponent(semana)}` : fecha ? `fecha=${encodeURIComponent(fecha)}` : "";
+function conPeriodo(href: string, fecha?: string, semana?: string, mes?: string) {
+  const periodo = mes ? `mes=${encodeURIComponent(mes)}` : semana ? `semana=${encodeURIComponent(semana)}` : fecha ? `fecha=${encodeURIComponent(fecha)}` : "";
   if (!periodo) return href;
   return `${href}${href.includes("?") ? "&" : "?"}${periodo}`;
 }
 
 /** Servicios recurrentes: escuelas, personal de aeropuerto y otros. */
-export function ConcesionesNav({ actual, fecha, semana }: ConcesionesNavProps) {
-  const base = semana ? "/admin/escolares/semana" : "/admin/escolares";
+export function ConcesionesNav({ actual, fecha, semana, mes }: ConcesionesNavProps) {
+  const base = mes ? "/admin/escolares/mes" : semana ? "/admin/escolares/semana" : "/admin/escolares";
   const secciones = [
     { id: "todos", label: "Todos", href: base },
     ...SCHOOL_RUN_KINDS.map((kind) => ({
@@ -32,7 +33,7 @@ export function ConcesionesNav({ actual, fecha, semana }: ConcesionesNavProps) {
       {secciones.map((seccion) => (
         <Link
           key={seccion.id}
-          href={conPeriodo(seccion.href, fecha, semana)}
+          href={conPeriodo(seccion.href, fecha, semana, mes)}
           aria-current={actual === seccion.id ? "page" : undefined}
         >
           {seccion.label}

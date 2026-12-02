@@ -11,7 +11,7 @@ const fixture = vi.hoisted(() => ({
   companion: "Luz", notes: "Entrada norte", review: "Confirmar horario", revision: 2, source: { sheet: "241126", row: 8 }
 }));
 vi.mock("@/lib/auth/admin", () => ({ getCurrentReservationsUserOrRedirect: async () => ({ role: "SECRETARY" }) }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/admin/escolares", notFound: () => { throw Error("404"); } }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/admin/escolares", useSearchParams: () => new URLSearchParams(), notFound: () => { throw Error("404"); } }));
 vi.mock("./actions", () => ({ saveSchoolRun: vi.fn(), assignSchoolRunResources: vi.fn() }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: {
   schoolRun: { findMany: async () => [fixture], findUnique: async () => fixture, groupBy: async () => [] },

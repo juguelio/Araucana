@@ -184,7 +184,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
     <AdminShell title="Concesiones" eyebrow={ROTULO_DE_SERVICIOS} role={user.role} notice={params.aviso}
       action={<div className="inline-actions"><Link className="ghost-button" href="/admin/escolares/importar">Importar</Link><Link className="button" href={hrefNuevo(date)}>Nuevo servicio</Link></div>}>
       <ConcesionesNav actual={tipo ?? "todos"} fecha={date} />
-      <SelectorDeVista actual="dia" opciones={vistasDeModulo(`/admin/escolares/semana?semana=${semana[0]}${tipo ? `&tipo=${tipo}` : ""}`, enlace({}))} />
+      <SelectorDeVista actual="dia" opciones={vistasDeModulo(`/admin/escolares/semana?semana=${semana[0]}${tipo ? `&tipo=${tipo}` : ""}`, enlace({}), undefined, `/admin/escolares/mes?mes=${date.slice(0, 7)}&fecha=${date}${tipo ? `&tipo=${tipo}` : ""}`)} />
       {tipo === "personal-aeropuerto" ? <p className="muted school-kind-help">Traslado diario de personal, por ejemplo al aeropuerto. No es el tablero de vuelos de pasajeros: eso sigue en Aeropuerto.</p> : null}
 
       <BarraDelDia

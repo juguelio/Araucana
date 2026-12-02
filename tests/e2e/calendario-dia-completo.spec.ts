@@ -13,6 +13,7 @@ const email = `calendario-${token}@example.test`;
 const driverEmail = `chofer-${email}`;
 const vehicleName = `Combi ${token}`;
 const fecha = "2040-09-10";
+const multiDayClient = `Cruce de mes ${token}`;
 const nombres = Array.from({ length: 24 }, (_, i) => `Servicio ${token} ${i + 1}`);
 
 test.beforeAll(async () => {
@@ -22,6 +23,10 @@ test.beforeAll(async () => {
   await db.specialTrip.createMany({ data: nombres.map(client => ({
     client, serviceDate, legs: [], destinationSearch: "Terminal", payments: [], status: "PENDING", billingMode: "UNKNOWN", currency: "ARS"
   })) });
+  await db.specialTrip.create({ data: {
+    client: multiDayClient, serviceDate: new Date("2040-09-30"), endDate: new Date("2040-10-02"),
+    legs: [], destinationSearch: "Terminal", payments: [], status: "PENDING", billingMode: "UNKNOWN", currency: "ARS"
+  } });
   const driver = await db.user.create({ data: { email: driverEmail, name: "Chofer del club", role: "DRIVER" } });
   const vehicle = await db.vehicle.create({ data: { name: vehicleName } });
   const trip = await db.specialTrip.findFirstOrThrow({ where: { client: nombres[0] } });
@@ -33,7 +38,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await db.schoolRun.deleteMany({ where: { routeName: { in: nombres } } });
-  await db.specialTrip.deleteMany({ where: { client: { in: nombres } } });
+  await db.specialTrip.deleteMany({ where: { client: { in: [...nombres, multiDayClient] } } });
   await db.vehicle.deleteMany({ where: { name: vehicleName } });
   await db.user.deleteMany({ where: { email: { in: [email, driverEmail] } } });
   await db.$disconnect();
@@ -93,3 +98,33 @@ test("Viajes especiales conserva semana y filtros al alternar Por día y Por cho
   await expect(switcher.getByText("Por día")).toHaveAttribute("aria-current", "page");
   await expect(page).toHaveURL(/semana=2040-09-17/);
 });
+
+for (const modulo of ["escolares", "viajes-especiales"]) {
+  test(`${modulo} abre el mes, conserva los filtros y permite entrar al día desde el celular`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
+    const escolares = modulo === "escolares";
+    const filtro = escolares ? "tipo=escuela" : `q=${token}&estado=PENDING`;
+    await page.goto(`/admin/${modulo}/semana?semana=${fecha}&${filtro}`);
+    const vistas = page.getByRole("navigation", { name: "Vista", exact: true });
+    await vistas.getByRole("link", { name: "Mes", exact: true }).click();
+    await expect(vistas.getByRole("link", { name: "Mes", exact: true })).toHaveAttribute("aria-current", "page");
+    const mes = page.locator(".monthly-calendar");
+    await expect(mes.getByRole("link")).toHaveCount(30);
+    expect(await mes.evaluate(el => el.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
+    await page.getByRole("link", { name: "Mes siguiente" }).click();
+    await expect(page).toHaveURL(new RegExp(filtro));
+    await expect(mes.getByRole("link")).toHaveCount(31);
+    if (!escolares) {
+      await expect(mes.getByRole("link", { name: /, 1 de octubre.*1 viaje/ })).toContainText(multiDayClient);
+      await expect(mes.getByRole("link", { name: /2 de octubre.*1 viaje/ })).toContainText(multiDayClient);
+      await expect(mes.getByRole("link", { name: /, 3 de octubre.*0 viajes/ })).toHaveCount(1);
+    }
+    await page.getByRole("link", { name: "Mes anterior" }).click();
+    const busy = mes.getByRole("link", { name: /10 de septiembre.*24 (servicios|viajes)/ });
+    await busy.click();
+    await expect(page).toHaveURL(new RegExp(fecha + ".*#listado-del-dia$"));
+    await expect(page.getByRole("region", { name: escolares ? "Servicios del día" : "Viajes del día" })
+      .locator(escolares ? ".cd-servicio" : "tbody tr")).toHaveCount(24);
+  });
+}

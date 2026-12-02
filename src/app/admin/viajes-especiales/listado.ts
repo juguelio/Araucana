@@ -84,11 +84,7 @@ export function mesesConViajes(dias: { serviceDate: Date; count: number }[]) {
   return [...conteo].sort(([a], [b]) => a.localeCompare(b)).map(([clave, count]) => ({ clave, count, label: etiquetaMes(clave) }));
 }
 
-export function rangoMes(clave: string) {
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(clave)) return null;
-  const inicio = new Date(clave + "-01T00:00:00Z");
-  return { gte: inicio, lt: new Date(Date.UTC(inicio.getUTCFullYear(), inicio.getUTCMonth() + 1, 1)) };
-}
+export { rangoMes } from "@/lib/admin/monthly-calendar";
 
 export type Tono = "normal" | "curso" | "ok" | "atencion" | "grave";
 
