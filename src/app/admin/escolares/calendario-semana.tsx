@@ -57,9 +57,11 @@ export function CalendarioSemana({
             return (
               <article key={dia} className="cn-semana-dia" data-hoy={dia === hoy} data-actual={dia === seleccionado || undefined}>
                 <header>
-                  <span>{diaCorto.format(fecha)}</span>
-                  <strong>{fecha.getUTCDate()}</strong>
-                  <small>{mesCorto.format(fecha)}</small>
+                  <Link className="cn-fecha" href={hrefDia(dia)} aria-label={`Ver el día completo, ${diaLargo.format(fecha)}`}>
+                    <span>{diaCorto.format(fecha)}</span>
+                    <strong>{fecha.getUTCDate()}</strong>
+                    <small>{mesCorto.format(fecha)}</small>
+                  </Link>
                 </header>
                 <div className="cn-semana-pie cn-semana-pie-top">
                   {dia === seleccionado ? <span className="cn-semana-viendo">Viendo este día</span> : <Link className="cn-semana-ver-dia" href={hrefDia(dia)}>Ver el día →</Link>}

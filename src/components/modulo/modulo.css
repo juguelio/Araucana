@@ -35,3 +35,7 @@
   .modulo-barra .flights-date > .flights-dia-paso:not([aria-label]) { order: 5; grid-column: 1 / -1; }
   .modulo-barra-derecha { width: 100%; }
 }
+.modulo-lista-dia { max-height: 76dvh; overflow: auto; scroll-padding-block: 2.5rem; }
+.modulo-lista-dia:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.modulo-lista-dia .data-table :is(th, td) { padding: 6px 10px; }
+.modulo-lista-dia .data-table thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }

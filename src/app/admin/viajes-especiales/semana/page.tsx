@@ -57,7 +57,7 @@ export default async function SpecialTripsWeekPage({ searchParams }: {
           {query.size > 0 && <Link href={`${base}/semana?semana=${start}`}>Limpiar filtros</Link>}
         </div>
       </form>
-      <WeeklyCalendar key={`${start}${suffix}`} start={start} today={today} initial={initial} dataUrl={`${base}/semana/datos${suffix}`}
+      <WeeklyCalendar compact key={`${start}${suffix}`} start={start} today={today} initial={initial} dataUrl={`${base}/semana/datos${suffix}`}
         label="Calendario de viajes especiales" singular="viaje" plural="viajes" empty="Sin viajes" />
     </AdminShell>
   );

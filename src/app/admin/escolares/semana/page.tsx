@@ -107,7 +107,7 @@ export default async function WeekPage({ searchParams }: {
                     <th>Chofer</th>
                     {dias.map((dia) => {
                       const fecha = fechaDe(dia);
-                      return <th key={dia} data-hoy={dia === hoy || undefined}><span>{diaCorto.format(fecha)}</span><strong>{fecha.getUTCDate()}</strong><small>{mesCorto.format(fecha)}</small></th>;
+                      return <th key={dia} data-hoy={dia === hoy || undefined}><Link href={`${hrefDia(dia)}#listado-del-dia`}><span>{diaCorto.format(fecha)}</span><strong>{fecha.getUTCDate()}</strong><small>{mesCorto.format(fecha)}</small></Link></th>;
                     })}
                   </tr>
                 </thead>
@@ -119,12 +119,13 @@ export default async function WeekPage({ searchParams }: {
                       <th scope="row"><strong>{chofer.nombre}</strong><small>{chofer.total} {chofer.total === 1 ? "servicio" : "servicios"}</small></th>
                       {dias.map((dia) => (
                         <td key={dia} data-hoy={dia === hoy || undefined}>
-                          {(chofer.dias.get(dia) ?? []).sort((a, b) => leerTurno(a.shift).orden - leerTurno(b.shift).orden).map((run) => (
+                          {(chofer.dias.get(dia) ?? []).sort((a, b) => leerTurno(a.shift).orden - leerTurno(b.shift).orden).slice(0, 3).map((run) => (
                             <Link key={run.id} className="cn-chofer-servicio" href={`${hrefDia(dia, run.kind)}#servicio-${run.id}`}>
                               <strong>{run.routeName}</strong>
                               <span>{leerTurno(run.shift).etiqueta} · {run.vehicle?.name ?? "Sin nave"}</span>
                             </Link>
                           ))}
+                          {(chofer.dias.get(dia)?.length ?? 0) > 3 && <Link className="cn-semana-ver-dia" href={`${hrefDia(dia)}#listado-del-dia`}>Ver el día completo →</Link>}
                         </td>
                       ))}
                     </tr>
@@ -137,7 +138,7 @@ export default async function WeekPage({ searchParams }: {
       ) : (
         <>
           <div className="modulo-barra-derecha cn-agrupar">{agrupar}</div>
-          <WeeklyCalendar key={`${semana}:${tipo ?? ""}`} start={semana} today={hoy} initial={initial!}
+          <WeeklyCalendar compact key={`${semana}:${tipo ?? ""}`} start={semana} today={hoy} initial={initial!}
             dataUrl={`/admin/escolares/semana/datos${tipo ? `?tipo=${tipo}` : ""}`}
             label="Calendario de Concesiones" singular="servicio" plural="servicios" empty="Sin servicios" />
         </>

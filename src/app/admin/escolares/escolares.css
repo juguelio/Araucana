@@ -108,23 +108,26 @@
 
 
 .cd-herramientas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
-.cd-semana-titulo { margin: 0 0 8px; font-size: 14px; }
+.cd-semana-opcional { margin-bottom: 10px; }
+.cd-semana-opcional > summary { cursor: pointer; font-size: 14px; font-weight: 700; }
+.cn-fecha { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; width: 100%; color: inherit; }
+.cn-choferes-tabla thead a { display: block; color: inherit; }
 .cd-buscar { display: flex; flex: 1 1 260px; gap: 6px; min-width: 0; }
 .cd-buscar input { flex: 1 1 auto; min-width: 0; font-size: 15px; }
 
-.cd-grupos { display: grid; gap: 18px; }
+.cd-grupos { display: grid; gap: 8px; align-content: start; }
 .cd-grupo-cabeza { position: sticky; top: 0; z-index: 2; display: flex; align-items: baseline; gap: 10px; padding: 6px 2px; background: var(--bg); }
 .cd-grupo-cabeza h2 { margin: 0; font-family: var(--display); font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .cd-grupo-cabeza span { color: var(--ink-muted); font-size: 13px; font-weight: 700; }
-.cd-lista { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cd-lista { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
 
 .cd-servicio {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
   grid-template-areas: "que quien accion" "avisos avisos avisos";
   align-items: center;
-  gap: 8px 18px;
-  padding: 12px 14px;
+  gap: 3px 12px;
+  padding: 5px 10px;
   border: 1px solid var(--line);
   border-left: 4px solid var(--primary-soft);
   border-radius: 12px;
@@ -172,7 +175,7 @@
   .cn-semana-compacta .cn-semana-grid { grid-template-columns: repeat(7, 148px); min-width: 0; }
   .cn-semana-compacta .cn-semana-lista { max-height: 120px; }
   .cd-buscar { flex-basis: 100%; }
-  .cd-servicio { grid-template-areas: "que que" "quien quien" "accion accion" "avisos avisos"; padding: 12px; }
+  .cd-servicio { grid-template-areas: "que que" "quien quien" "accion accion" "avisos avisos"; padding: 7px 9px; }
   .cd-servicio-accion { justify-content: space-between; }
   .cd-servicio-accion .modulo-asignar { flex: 1 1 auto; justify-content: center; }
   .cd-servicio-nombre { white-space: normal; }

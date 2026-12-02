@@ -213,22 +213,20 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
           ]}
         />
       ) : null}
-      <p className="muted flights-note">
-        <strong>{diaLargo.format(fechaUtc(date)).replace(/^./, (letra) => letra.toUpperCase())}</strong>{date === hoy ? " · hoy" : ""} · el <strong>borde de color</strong> marca lo que falta resolver: rojo, sin nave o sin chofer, o un choque; amarillo, para revisar.
-      </p>
-
-      <h2 className="cd-semana-titulo">Semana del {etiquetaDeSemana(semana[0])}</h2>
-      <CalendarioSemana
-        dias={semana}
-        hoy={hoy}
-        porDia={porDiaSemana}
-        seleccionado={date}
-        compacto
-        hrefDia={(dia) => enlace({ fecha: dia })}
-        hrefNuevo={hrefNuevo}
-        hrefServicio={(dia, servicio) => dia === date ? `${enlace({ filtro: null, q: null })}#servicio-${servicio.id}` : `${enlace({ fecha: dia, filtro: null, q: null })}#servicio-${servicio.id}`}
-        etiqueta={`Calendario de la semana del ${etiquetaDeSemana(semana[0])}`}
-      />
+      <details className="cd-semana-opcional">
+        <summary>Semana del {etiquetaDeSemana(semana[0])}</summary>
+        <CalendarioSemana
+          dias={semana}
+          hoy={hoy}
+          porDia={porDiaSemana}
+          seleccionado={date}
+          compacto
+          hrefDia={(dia) => `${enlace({ fecha: dia, filtro: null, q: null })}#listado-del-dia`}
+          hrefNuevo={hrefNuevo}
+          hrefServicio={(dia, servicio) => dia === date ? `${enlace({ filtro: null, q: null })}#servicio-${servicio.id}` : `${enlace({ fecha: dia, filtro: null, q: null })}#servicio-${servicio.id}`}
+          etiqueta={`Calendario de la semana del ${etiquetaDeSemana(semana[0])}`}
+        />
+      </details>
 
       <div className="cd-herramientas">
         <form className="cd-buscar" method="get" action="/admin/escolares" role="search">
@@ -250,6 +248,10 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
         />
       </div>
 
+      <p id="listado-del-dia" className="muted flights-note">
+        <strong>{diaLargo.format(fechaUtc(date)).replace(/^./, (letra) => letra.toUpperCase())}</strong>{date === hoy ? " · hoy" : ""} · el <strong>borde de color</strong> marca lo que falta resolver: rojo, sin nave o sin chofer, o un choque; amarillo, para revisar.
+      </p>
+
       {!runs.length ? (
         <div className="cd-vacio">
           <p>No hay servicios {tipo ? etiquetaDeConcesion(tipo).toLowerCase() : "de Concesiones"} para este día.</p>
@@ -264,7 +266,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
           <Link className="ghost-button" href={enlace({ filtro: null, q: null })}>Ver todos</Link>
         </div>
       ) : (
-        <div className="cd-grupos">
+        <div className="cd-grupos modulo-lista-dia" role="region" aria-label="Servicios del día" tabIndex={0}>
           {grupos.map((grupo) => (
             <section key={grupo.clave} className="cd-grupo" aria-labelledby={`cd-g-${grupo.clave}`}>
               <header className="cd-grupo-cabeza">

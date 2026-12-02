@@ -34,7 +34,7 @@ export async function loadConcesionesWeek(start: string, tipo: SchoolRunKind | n
         .sort((a, b) => leerTurno(a.shift).orden - leerTurno(b.shift).orden || a.routeName.localeCompare(b.routeName, "es", { numeric: true }));
       return {
         date,
-        href,
+        href: href + "#listado-del-dia",
         cards: delDia.map((run) => {
           const chofer = run.driver ? run.driver.name?.trim() || run.driver.email : null;
           const falta = !run.driverId || !run.vehicleId || run.extraUnits.some(u => !u.driverId);

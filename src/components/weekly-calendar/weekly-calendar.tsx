@@ -21,6 +21,7 @@ type Props = {
   singular: string;
   plural: string;
   empty: string;
+  compact?: boolean;
 };
 
 function columnStride(scroller: HTMLDivElement) {
@@ -28,7 +29,7 @@ function columnStride(scroller: HTMLDivElement) {
   return grid.children[1].getBoundingClientRect().left - grid.children[0].getBoundingClientRect().left;
 }
 
-export function WeeklyCalendar({ start, today, initial, dataUrl, label, singular, plural, empty }: Props) {
+export function WeeklyCalendar({ start, today, initial, dataUrl, label, singular, plural, empty, compact = false }: Props) {
   const [range, setRange] = useState({ start, end: start });
   const [visibleWeek, setVisibleWeek] = useState(start);
   const [weeks, setWeeks] = useState<Record<string, CalendarWeek>>({ [start]: initial });
@@ -167,7 +168,7 @@ export function WeeklyCalendar({ start, today, initial, dataUrl, label, singular
   });
 
   return (
-    <section className="weekly-calendar" aria-label={label}>
+    <section className="weekly-calendar" data-compact={compact || undefined} aria-label={label}>
       {/* La misma barra que el día de Aeropuerto (patrón común, 24-nov): ‹ Anterior · SEMANA · Siguiente ›. */}
       <nav className="flights-toolbar modulo-barra weekly-calendar-nav" aria-label="Navegación del calendario">
         <div className="flights-date">
@@ -200,25 +201,32 @@ export function WeeklyCalendar({ start, today, initial, dataUrl, label, singular
         <div className="weekly-calendar-grid">
           {days.map(({ date, week, data }) => {
             const day = fechaUTC(date)!;
+            const heading = <><span>{weekday.format(day)}</span><strong>{day.getUTCDate()}</strong><small>{month.format(day)}</small></>;
+            const cards = data?.cards ?? [];
+            const preview = compact ? cards.slice(0, 3) : cards;
             return (
               <article key={date} className="weekly-calendar-day" data-date={date} data-today={date === today}
                 aria-label={fullDate.format(day)} aria-busy={!data && !errors[week]}>
-                <header><span>{weekday.format(day)}</span><strong>{day.getUTCDate()}</strong><small>{month.format(day)}</small></header>
+                <header>{compact && data?.href
+                  ? <Link className="weekly-calendar-date" href={data.href} prefetch={false} aria-label={`Ver el día completo, ${fullDate.format(day)}`}>{heading}</Link>
+                  : heading}</header>
                 <p className="weekly-calendar-count">
                   {!data ? (errors[week] ? "Semana sin cargar" : "Cargando…") :
                     data.cards.length ? `${data.cards.length} ${data.cards.length === 1 ? singular : plural}` : empty}
                 </p>
                 <div className="weekly-calendar-cards">
-                  {data?.cards.map(({ id, href, kicker, title, details, status }) => (
+                  {preview.map(({ id, href, kicker, title, details, status }) => (
                     <Link key={id} className="weekly-calendar-card" href={href} prefetch={false}>
                       {kicker && <span className="weekly-calendar-kicker">{kicker}</span>}
                       <strong>{title}</strong>
-                      {details.map((line, index) => <span key={index}>{line}</span>)}
+                      {compact ? <span>{details.join(" · ")}</span> : details.map((line, index) => <span key={index}>{line}</span>)}
                       {status && <span className="weekly-calendar-status" data-tone={status.tone}>{status.label}</span>}
                     </Link>
                   ))}
                 </div>
-                {data?.href && <Link className="weekly-calendar-day-link" href={data.href} prefetch={false}>Ver el día →</Link>}
+                {data?.href && <Link className="weekly-calendar-day-link" href={data.href} prefetch={false}>
+                  {cards.length > preview.length ? `+${cards.length - preview.length} más · ` : ""}Ver el día →
+                </Link>}
               </article>
             );
           })}

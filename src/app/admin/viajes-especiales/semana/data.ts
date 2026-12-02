@@ -54,7 +54,7 @@ export async function loadSpecialTripsWeek(start: string, { q, status, vehicleId
   if (status) query.set("estado", status);
   if (vehicleId) query.set("nave", vehicleId);
   const suffix = query.size ? `&${query}` : "";
-  const hrefDia = (date: string) => `${base}/dia?fecha=${date}${suffix}`;
+  const hrefDia = (date: string) => `${base}/dia?fecha=${date}${suffix}#listado-del-dia`;
   return {
     days: diasDeSemana(start).map((date) => {
       const day = dateOnly(date)!;

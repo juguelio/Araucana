@@ -50,7 +50,7 @@ it("muestra la semana en el calendario común, con los servicios del día", asyn
   expect(week).toContain('aria-label="Semana anterior"');
   expect(week.match(/class="weekly-calendar-day"/g)).toHaveLength(7);
   expect(week.match(/weekly-calendar-day-link/g)).toHaveLength(7);
-  expect(week).toContain('href="/admin/escolares?fecha=2026-11-24"');
+  expect(week).toContain('href="/admin/escolares?fecha=2026-11-24#listado-del-dia"');
   // La tarjeta abre el día con su tipo y en ese servicio.
   expect(week).toContain("fecha=2026-11-24&amp;tipo=escuela#servicio-esc-7");
   expect(week).toContain('<p class="eyebrow">Servicios</p>');

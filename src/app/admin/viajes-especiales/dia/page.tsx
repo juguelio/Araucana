@@ -71,13 +71,13 @@ export default async function SpecialTripDayPage({ searchParams }: {
           { rotulo: "Sin chofer", valor: sinChoferDia, alerta: sinChoferDia > 0 }
         ]}
       />
-      <section className="plain-card admin-section">
+      <section id="listado-del-dia" className="plain-card admin-section">
         <div className="inline-actions" style={{ justifyContent: "space-between" }}>
           <h2 style={{ margin: 0 }}>{fechaLarga.format(fecha)}</h2>
           <span className="muted">{trips.length} {trips.length === 1 ? "viaje" : "viajes"}</span>
         </div>
         {!trips.length ? <p className="muted">No hay viajes especiales para este día.</p> : (
-          <div className="table-scroll">
+          <div className="table-scroll modulo-lista-dia" role="region" aria-label="Viajes del día" tabIndex={0}>
             <table className="data-table">
               <thead><tr>{["Cliente", "Estado del día", "Destino", "Nave", "Chofer", "Pax", "Estado"].map((h) => <th key={h} scope="col">{h}</th>)}<th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
               <tbody>{trips.map((trip) => {
