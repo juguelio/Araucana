@@ -64,18 +64,20 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
     await page.getByLabel(`Pasajeros en la parada ${i + 1}`, { exact: true }).fill(i === 2 ? "1" : "2");
   }
   await page.getByRole("button", { name: "Listo", exact: true }).click();
-  await expect(page.getByLabel(/Precio total del tramo/)).toHaveCount(0);
+  await expect(page.getByLabel(/Precio total del tramo/)).toBeEditable();
   await page.getByRole("button", { name: "Crear agencia" }).click();
   await page.getByLabel("Nombre de la agencia").fill(`Agencia ${suffix}`);
   await page.getByRole("button", { name: "Guardar agencia" }).click();
-  await expect(page.getByLabel(/Precio total del tramo/)).toHaveValue("0");
+  await expect(page.getByLabel(/Precio total del tramo/)).toHaveAttribute("placeholder", "0");
   const agencySelect = page.getByLabel("Derivado por (opcional)");
   await agencySelect.selectOption("");
-  await expect(page.getByLabel(/Precio total del tramo/)).toHaveCount(0);
+  await expect(page.getByLabel(/Precio total del tramo/)).toBeEditable();
   await agencySelect.click();
   await page.getByPlaceholder("Buscar…").fill(suffix);
   await page.getByRole("option", { name: `Agencia ${suffix}` }).click();
-  await page.getByLabel(/Precio total del tramo/).fill("100000");
+  await page.getByLabel(/Precio total del tramo/).fill("100000,50");
+  await agencySelect.selectOption("");
+  await expect(page.getByLabel(/Precio total del tramo/)).toHaveValue("100000,50");
   await page.locator('[name="firstName"]').fill("Silvia");
   await page.locator('[name="lastName"]').fill("Del Valle");
   await page.locator('[name="phone"]').fill("2944123456");
@@ -83,7 +85,7 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
   const code = page.url().split("/").pop()!;
   const saved = await db.reservation.findUniqueOrThrow({ where: { code }, include: { payment: true, privateAirportVehicles: true, airportDetails: true } });
-  expect(saved).toMatchObject({ referredBy: `Agencia ${suffix}`, passengerCount: 5, totalCents: 10000000, privateAirportVehicles: [], payment: { amountCents: 10000000 }, airportDetails: { isPrivate: true } });
+  expect(saved).toMatchObject({ referredBy: null, passengerCount: 5, totalCents: 10000050, privateAirportVehicles: [], payment: { amountCents: 10000050 }, airportDetails: { isPrivate: true } });
   const recorded = privateStopsSchema.parse(saved.airportDetails?.privateStops);
   expect(recorded).toMatchObject(stops.map((destination, i) => ({ destination, passengers: i === 2 ? 1 : 2 })));
   expect(recorded.map(stop => stop.point ?? null)).toEqual([[-40.765, -71.644], null, null]);
@@ -215,6 +217,7 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
   await page.getByRole("button", { name: "Crear agencia" }).click();
   await page.getByLabel("Nombre de la agencia").fill(`Agencia ${suffix}`);
   await page.getByRole("button", { name: "Guardar agencia" }).click();
+  await expect(page.getByRole("dialog", { name: "Crear agencia" })).toBeHidden();
   await page.getByLabel(/Precio total del tramo de ida/).fill("9000");
   await ida.locator('[data-campo="desde"]').click();
   await expect(page.getByRole("textbox", { name: "Origen 1" })).toHaveValue("Villa Traful");
@@ -235,6 +238,7 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
   await page.getByRole("button", { name: "Listo", exact: true }).click();
   await expect(ida.locator('[data-campo="desde"]')).toContainText("Villa Traful");
   await expect(vuelta.locator('[data-campo="hacia"]')).toContainText("Lago Hermoso");
+  await expect(page.getByLabel(/Precio total del tramo de ida/)).toHaveValue("9000");
   await page.getByLabel(/Precio total del tramo de vuelta/).fill("8000");
   await page.locator('[name="firstName"]').fill("Luz");
   await page.locator('[name="lastName"]').fill("Pérez");

@@ -13,6 +13,7 @@ import {
   PassengerFields, QuantityPicker, initialPassenger, validateCheckoutPassenger, type PassengerFieldErrors, type PassengerForm
 } from "@/app/reservar/[slug]/passenger-fields";
 import { seatsFromFares, type FareCounts } from "@/lib/booking/passenger-fares";
+import { reservationPriceOverride } from "@/lib/booking/admin-price";
 import type { SalidaOption } from "./salida-picker-utils";
 import { ViajeSearchBar, diaCorto, type ClaveTramo } from "./viaje-search-bar";
 import { precioDelTramo, totalDelViaje, unificarLugares, type RutaDelPanel } from "./viaje-utils";
@@ -140,7 +141,8 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
     ...(salidaVuelta ? [{ salida: salidaVuelta, parada: paradaVuelta }] : [])
   ];
   const total = totalDelViaje(tramosDelPrecio, { lugares, media, sinCargo });
-  const precioAjustado = draft.customPrice.trim() !== "";
+  const precioManual = reservationPriceOverride(draft.customPrice, draft.referredBy);
+  const precioAjustado = precioManual !== undefined;
 
   const campo = (name: keyof Draft) => ({
     name,
@@ -340,13 +342,13 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
                 {/* Precio y derivado: los mismos campos y textos que el aeropuerto del panel. */}
                 <div className="checkout-fields">
                   <ReferralAgencyField value={draft.referredBy} disabled={pending} onChange={name =>
-                    setDraft(current => ({ ...current, referredBy: name, customPrice: name ? "0" : "" }))} />
-                  {draft.referredBy && <label id="campo-customPrice">
+                    setDraft(current => ({ ...current, referredBy: name }))} />
+                  <label id="campo-customPrice">
                     Precio total {vuelta.activa ? "del ida y vuelta" : "de la reserva"} ({moneda})
-                    <input required inputMode="decimal" disabled={pending} {...campo("customPrice")} />
+                    <input placeholder={draft.referredBy ? "0" : formatPrice(total, moneda)} inputMode="decimal" disabled={pending} {...campo("customPrice")} />
                     {vuelta.activa && <small>El importe se reparte entre los dos tramos.</small>}
                     <FieldError id="error-customPrice" message={errores.customPrice} />
-                  </label>}
+                  </label>
                 </div>
               </section>
             </div>
@@ -377,7 +379,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
           ) : null}
           {precioAjustado ? <span>Precio total ajustado por administración</span> : null}
         </div>
-        {!precioAjustado ? <strong className="price">{salidaIda ? formatPrice(total, moneda) : "—"}</strong> : null}
+        <strong className="price">{salidaIda && precioManual !== null ? formatPrice(precioManual ?? total, moneda) : "—"}</strong>
         {!salidaIda ? (
           <button className="button checkout-submit" type="button" onClick={() => abrirCasillero("ida")}>Elegí la salida de ida</button>
         ) : vuelta.activa && !salidaVuelta ? (

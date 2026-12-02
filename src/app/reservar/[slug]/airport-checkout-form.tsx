@@ -14,7 +14,7 @@ import { useAirportSearch, type FlightOption } from "./airport-search";
 import { statusLabel } from "@/lib/airport/flights";
 import { AIRPORT_PICKUP_COPY, airportPickupDateTime, airportPickupStart } from "@/lib/airport/pickup-start";
 import type { LugarDeOtroServicio } from "./ida-y-vuelta/trip-search-bar";
-import { parseReservationPrice, reservationPriceError } from "@/lib/booking/admin-price";
+import { reservationPriceOverride, reservationPriceError } from "@/lib/booking/admin-price";
 import { nuevaClaveDeIdempotencia } from "@/lib/booking/idempotency";
 import { halfFareCents } from "@/lib/booking/passenger-fares";
 import { fareCounts, reservationTotalCents } from "@/lib/booking/passenger-fares";
@@ -267,7 +267,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
   const moneda = tarifa?.currency ?? route.currency;
   const passengerCount = fullFareCount + halfFareCount + freeFareCount;
   const maxSeats = Math.min(selected?.available ?? 24, 24);
-  const overrideTotalCents = fromAdmin && referredBy ? parseReservationPrice(customPrice) : undefined;
+  const overrideTotalCents = fromAdmin ? reservationPriceOverride(customPrice, referredBy) : undefined;
   const ofreceEquipaje = extras.sportsLuggageCents > 0;
   const adicionales = airportExtrasBreakdown(
     { zoneExtra: chargesZoneExtra(pickupPoint, coverage), sportsLuggageCount: ofreceEquipaje ? sportsLuggageCount : 0 },
@@ -834,15 +834,12 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
 
               {fromAdmin ? (
                 <div className="checkout-fields">
-                  <ReferralAgencyField value={referredBy} disabled={isSubmitting} onChange={name => {
-                    setReferredBy(name);
-                    setCustomPrice(name ? "0" : "");
-                  }} />
-                  {referredBy && <label>Precio total de la reserva ({moneda})
-                    <input required inputMode="decimal" value={customPrice} onChange={event => setCustomPrice(event.target.value)}
+                  <ReferralAgencyField value={referredBy} disabled={isSubmitting} onChange={setReferredBy} />
+                  <label>Precio total de la reserva ({moneda})
+                    <input placeholder={referredBy ? "0" : "Tarifa automática"} inputMode="decimal" value={customPrice} onChange={event => setCustomPrice(event.target.value)}
                       disabled={isSubmitting} aria-invalid={Boolean(fieldErrors.customPrice)} />
                     {fieldErrors.customPrice && <span className="field-error" role="alert">{fieldErrors.customPrice}</span>}
-                  </label>}
+                  </label>
                 </div>
               ) : null}
 

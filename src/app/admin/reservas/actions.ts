@@ -1,6 +1,6 @@
 "use server";
 
-import { parseReservationPrice, reservationPriceError } from "@/lib/booking/admin-price";
+import { parseReservationPrice, reservationPriceError, reservationPriceOverride } from "@/lib/booking/admin-price";
 import { passengerPhoneWithCountry } from "@/lib/booking/passenger-contact";
 import { reservationNotice } from "./notices";
 import { del } from "@vercel/blob";
@@ -69,8 +69,7 @@ function pasajeroDelFormulario(formData: FormData) {
 export async function createAdminReservationAction(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
   const creator = await getCurrentReservationsUserOrRedirect();
 
-  const customPrice = value(formData, "customPrice") || (value(formData, "referredBy") ? "0" : "");
-  const overrideTotalCents = customPrice ? parseReservationPrice(customPrice) : undefined;
+  const overrideTotalCents = reservationPriceOverride(value(formData, "customPrice"), value(formData, "referredBy"));
   // Los errores vuelven como estado del formulario, no como `?notice=`: el usuario ve el campo
   // marcado, el foco va ahí y no pierde lo que ya cargó (#242).
   if (overrideTotalCents === null) return errorState(reservationPriceError, { customPrice: reservationPriceError });
