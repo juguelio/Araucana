@@ -26,6 +26,7 @@ describe("viajes especiales de varios días", () => {
     expect(diaDelViaje(collipulli, hoy)).toEqual({ numero: 2, total: 5, primero: false, ultimo: false });
     expect(estadoDelDia(collipulli, d("2026-11-19"))).toBe("Sale · día 1 de 5");
     expect(estadoDelDia(collipulli, hoy)).toBe("En viaje · día 2 de 5");
+    expect(estadoDelDia({ ...collipulli, status: "CANCELLED" }, hoy)).toBeNull();
     expect(estadoDelDia(collipulli, d("2026-11-23"))).toBe("Vuelve · día 5 de 5");
     expect(estadoDelDia({ serviceDate: hoy }, hoy)).toBeNull();
   });
@@ -76,6 +77,7 @@ describe("viajes especiales de varios días", () => {
     expect(cadenaDeDias(dias[3], dias)).toEqual([]);
     expect(cadenaDeDias(t("5", "2026-11-22", { client: " distrito " }), dias).map((v) => v.id)).toEqual(["1", "2", "3", "5", "4"]);
     expect(cadenaDeDias(dias[1], [...dias, t("c", "2026-11-22", { status: "CANCELLED" })]).map((v) => v.id)).toEqual(["1", "2", "3"]);
+    expect(cadenaDeDias(t("c", "2026-11-22", { status: "CANCELLED" }), dias)).toEqual([]);
     // Un viaje ya unido (19 al 21) se encadena con el que sale el 22.
     const unido = t("u", "2026-11-19", { endDate: d("2026-11-21") });
     expect(cadenaDeDias(unido, [unido, t("6", "2026-11-22")]).map((v) => v.id)).toEqual(["u", "6"]);

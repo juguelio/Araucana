@@ -11,13 +11,15 @@ import styles from "./trip-form.module.css";
 import { TripItinerary } from "./trip-itinerary";
 import { TripFleetModal } from "./trip-fleet-modal";
 import { FleetConflictWarning } from "../fleet-assignment-form";
-import { saveTrip, type TripFormResult } from "./actions";
+import { cancelTrip, saveTrip, type TripFormResult } from "./actions";
+import { CancellationReasonField } from "./trip-cancellation";
 import { cantidadDias, navesQueNoCubren, ocupacionDelViaje } from "@/lib/special-trips/rango";
 
 type Option = { id: string; name: string; email?: string; internalNumber?: string | null; licensePlate?: string | null };
 type Draft = {
   id: string | null; version: string | null; serviceDate: string; endDate: string; client: string; contact?: string | null;
   contactName?: string | null; contactPhone?: string | null;
+  cancellationReason?: string | null;
   passengers?: number | null; status: string; notes?: string | null; legs: Leg[]; assignments: AssignmentInput[];
   billingMode: string; currency: string; total: string; payments: PaymentInput[];
   supplier?: string | null; invoice?: string | null; invoiceDate?: string; paymentStatus?: string | null;
@@ -29,6 +31,8 @@ export function TripForm({ draft, vehicles, drivers, clients = [] }: { draft: Dr
   const [savingAssignments, setSavingAssignments] = useState(false);
   const [version, setVersion] = useState(draft.version);
   const [payments, setPayments] = useState(draft.payments);
+  const [status, setStatus] = useState(draft.status);
+  const tripToCancel = draft.status !== "CANCELLED" && status === "CANCELLED" ? draft.id : null;
   const [total, setTotal] = useState(draft.total);
   const [currency, setCurrency] = useState(draft.currency);
   const [billingMode, setBillingMode] = useState(draft.billingMode);
@@ -54,7 +58,8 @@ export function TripForm({ draft, vehicles, drivers, clients = [] }: { draft: Dr
   const bloque = ocupacionDelViaje(serviceDate, endDate);
   const sinCubrir = dias > 1 ? navesQueNoCubren(assignments, serviceDate, endDate) : [];
   const nombreNave = (id: string) => vehicles.find((v) => v.id === id)?.name ?? "La nave";
-  const [state, dispatch, pending] = useActionState(saveTrip.bind(null, draft.id, version), {} as TripFormResult);
+  const action = tripToCancel ? cancelTrip.bind(null, tripToCancel, version) : saveTrip.bind(null, draft.id, version);
+  const [state, dispatch, pending] = useActionState(action, {} as TripFormResult);
   const cents = parseMoney(total);
   const { paid, balance } = tripPaymentTotals(cents, payments);
   const formatter = new Intl.NumberFormat("es-AR", { style: "currency", currency });
@@ -71,6 +76,14 @@ export function TripForm({ draft, vehicles, drivers, clients = [] }: { draft: Dr
     <form onSubmit={(event) => {
       event.preventDefault();
       if (savingAssignments) return;
+      if (tripToCancel) {
+        const reason = event.currentTarget.elements.namedItem("cancellationReason");
+        if (!(reason instanceof HTMLTextAreaElement) || !reason.reportValidity()) return;
+        const cancellation = new FormData();
+        cancellation.set("cancellationReason", reason.value);
+        startTransition(() => dispatch(cancellation));
+        return;
+      }
       const form = new FormData(event.currentTarget, event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : undefined);
       form.set("legs", JSON.stringify(legs));
       form.set("assignments", JSON.stringify(assignments));
@@ -106,7 +119,8 @@ export function TripForm({ draft, vehicles, drivers, clients = [] }: { draft: Dr
                 <label>Teléfono de contacto<input name="contactPhone" type="tel" maxLength={32} autoComplete="tel" value={contactPhone}
                   onChange={(event) => setContactPhone(event.target.value)} /></label>
                 <label>Pasajeros<input name="passengers" type="number" min="1" max="100000" defaultValue={draft.passengers ?? ""} /></label>
-                <label>Estado<select name="status" defaultValue={draft.status}>{Object.entries(statuses).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
+                <label>Estado<select name="status" value={status} onChange={(e) => setStatus(e.target.value)}>{Object.entries(statuses).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
+                {status === "CANCELLED" && <CancellationReasonField initialReason={draft.cancellationReason} />}
                 <label className="span-2">Observaciones<textarea name="notes" maxLength={12000} defaultValue={draft.notes ?? ""} /></label>
               </div>
             </section>
@@ -169,7 +183,8 @@ export function TripForm({ draft, vehicles, drivers, clients = [] }: { draft: Dr
             </div>
             {state.error && <p className="form-alert error" role="alert">{state.error}</p>}
             <FleetConflictWarning conflicts={state.conflicts} confirmation={state.confirmation} />
-            <button className="button" type="submit" disabled={savingAssignments}>{pending ? "Guardando…" : "Guardar viaje"}</button>
+            {tripToCancel && <p>Al confirmar se guardan solo el estado y el motivo de cancelación.</p>}
+            <button className="button" type="submit" disabled={savingAssignments} formNoValidate={Boolean(tripToCancel)}>{pending ? "Guardando…" : tripToCancel ? "Confirmar cancelación" : "Guardar viaje"}</button>
           </aside>
         </div>
       </fieldset>

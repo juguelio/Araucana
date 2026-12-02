@@ -6,7 +6,7 @@ import { z } from "zod";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import {
-  argentina, assignmentSchema, billingModes, dateOnly, legSchema, localDateTime, MAX_TRIP_PAYMENTS, MAX_TRIP_POINTS, parseMoney,
+  argentina, assignmentSchema, billingModes, dateOnly, legSchema, localDateTime, MAX_CANCELLATION_REASON, MAX_TRIP_PAYMENTS, MAX_TRIP_POINTS, parseMoney,
   paymentSchema, statuses, tripPaymentTotals, type Leg
 } from "@/lib/special-trips/data";
 import { conflictKey, fleetConflicts, lockFleet, recordAcceptance, type FleetConflict } from "@/lib/special-trips/conflicts";
@@ -19,6 +19,41 @@ export type TripFormResult = { error?: string; conflicts?: FleetConflict[]; conf
 
 class TripError extends Error {}
 
+function readCancellationReason(form: FormData) {
+  const reason = form.get("cancellationReason");
+  if (typeof reason !== "string" || !reason.trim()) throw new TripError("Ingresá el motivo de la cancelación.");
+  if (reason.trim().length > MAX_CANCELLATION_REASON) throw new TripError(`El motivo debe tener hasta ${MAX_CANCELLATION_REASON} caracteres.`);
+  return reason.trim();
+}
+
+export async function cancelTrip(id: string, version: string | null, _state: TripFormResult, form: FormData): Promise<TripFormResult> {
+  const user = await getCurrentReservationsUserOrRedirect();
+  try {
+    const cancellationReason = readCancellationReason(form);
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "SpecialTrip" WHERE id = ${id} FOR UPDATE`;
+      const trip = await tx.specialTrip.findUnique({ where: { id } });
+      if (trip?.status === "CANCELLED" && trip.cancellationReason === cancellationReason) return;
+      if (!trip || trip.updatedAt.toISOString() !== version || trip.status === "CANCELLED") {
+        throw new TripError("El viaje cambió. Volvé a abrir la ficha antes de cancelarlo.");
+      }
+      const updated = await tx.specialTrip.update({ where: { id }, data: { status: "CANCELLED", cancellationReason } });
+      await recordEntityAudit(tx, {
+        actor: user, action: "CANCEL", entity: "SPECIAL_TRIP", entityId: id, entityLabel: trip.client.slice(0, 120),
+        summary: "Viaje especial cancelado.", before: trip, after: updated
+      });
+    });
+  } catch (error) {
+    return { error: error instanceof TripError ? error.message : "No pudimos cancelar el viaje. Intentá nuevamente." };
+  }
+  const path = `/admin/viajes-especiales/${id}`;
+  revalidatePath("/admin/viajes-especiales");
+  revalidatePath("/admin/salidas-del-dia");
+  revalidatePath(path);
+  revalidatePath(`${path}/editar`);
+  redirect(`${path}?cancelado=1`);
+}
+
 export async function saveTrip(id: string | null, version: string | null, _state: TripFormResult, form: FormData): Promise<TripFormResult> {
   const user = await getCurrentReservationsUserOrRedirect();
   const value = (name: string) => String(form.get(name) ?? "").trim();
@@ -30,6 +65,7 @@ export async function saveTrip(id: string | null, version: string | null, _state
     if ("error" in rango) throw new TripError(rango.error);
     const { serviceDate, endDate } = rango;
     const status = value("status");
+    const cancellationReason = status === "CANCELLED" ? readCancellationReason(form) : null;
     const billingMode = value("billingMode");
     const currency = value("currency");
     const invoiceDate = dateOnly(value("invoiceDate"));
@@ -91,6 +127,7 @@ export async function saveTrip(id: string | null, version: string | null, _state
         await tx.$queryRaw`SELECT id FROM "SpecialTrip" WHERE id = ${id} FOR UPDATE`;
         const current = await tx.specialTrip.findUnique({ where: { id }, include: { assignments: true } });
         if (!current || current.updatedAt.toISOString() !== version) throw new TripError("El viaje cambió. Volvé a abrirlo antes de guardar.");
+        if (status === "CANCELLED" && current.status !== "CANCELLED") throw new TripError("Cancelá el viaje desde su ficha.");
         previous = current;
         current.assignments.forEach((a) => {
           assignedVehicles.add(a.vehicleId);
@@ -128,7 +165,7 @@ export async function saveTrip(id: string | null, version: string | null, _state
       if (unique.length && value("confirmation") !== confirmation) return { conflicts: unique, confirmation };
 
       const data = {
-        client, serviceDate, endDate, passengers, status, billingMode, currency, totalCents, legs, payments,
+        client, serviceDate, endDate, passengers, status, cancellationReason, billingMode, currency, totalCents, legs, payments,
         destinationSearch: legs.map((leg) => leg.destination || leg.description).join("\n"),
         contact: value("contact").slice(0, 500) || null,
         contactName: contactName || null, contactPhone: contactPhone || null, notes: value("notes").slice(0, 12000) || null,

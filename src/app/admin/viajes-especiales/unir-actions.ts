@@ -11,7 +11,7 @@ class UnirError extends Error {}
 
 /**
  * Une en un solo viaje de varios días los renglones que la planilla cargaba uno por día (mismo cliente,
- * mismo servicio, días seguidos). Queda el primero, con la vuelta en el último día; los demás se borran y
+ * mismo servicio, días seguidos). Queda activo el primero, con la vuelta en el último día; los demás se cancelan y
  * sus filas de origen pasan al que queda. Sólo si los días siguientes no tienen importe, cobros, naves ni
  * planillas propias: si los tienen, es un servicio que se cobra por día y no se toca.
  */
@@ -54,7 +54,6 @@ export async function unirViajesAction(formData: FormData) {
         }
       });
       await tx.specialTripSource.updateMany({ where: { tripId: { in: siguientes.map((t) => t.id) } }, data: { tripId: primero.id } });
-      await tx.specialTrip.deleteMany({ where: { id: { in: siguientes.map((t) => t.id) } } });
       const etiqueta = primero.client.slice(0, 120);
       const foto = ({ _count, ...resto }: (typeof ordenados)[number]) => (void _count, resto);
       await recordEntityAudit(tx, {
@@ -63,9 +62,11 @@ export async function unirViajesAction(formData: FormData) {
         before: foto(primero), after: updated, json: ["legs", "payments"]
       });
       for (const t of siguientes) {
+        const cancellationReason = `Unido al viaje ${primero.id} (renglón del ${t.serviceDate.toISOString().slice(0, 10)}).`;
+        const cancelled = await tx.specialTrip.update({ where: { id: t.id }, data: { status: "CANCELLED", cancellationReason } });
         await recordEntityAudit(tx, {
-          actor: user, action: "DELETE", entity: "SPECIAL_TRIP", entityId: t.id, entityLabel: t.client.slice(0, 120),
-          summary: `Unido al viaje ${primero.id} (renglón del ${t.serviceDate.toISOString().slice(0, 10)}).`, before: foto(t), after: null, json: ["legs", "payments"]
+          actor: user, action: "CANCEL", entity: "SPECIAL_TRIP", entityId: t.id, entityLabel: t.client.slice(0, 120),
+          summary: cancellationReason, before: foto(t), after: cancelled, json: ["legs", "payments"]
         });
       }
       return { id: primero.id, dias: Math.round((+endDate - +primero.serviceDate) / 86_400_000) + 1 };

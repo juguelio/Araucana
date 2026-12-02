@@ -816,6 +816,7 @@ model SpecialTrip {
   contactPhone  String?
   passengers    Int?
   status        String
+  cancellationReason String?
   notes         String?
   legs          Json
   destinationSearch String

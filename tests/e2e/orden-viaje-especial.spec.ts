@@ -20,7 +20,7 @@ test.beforeAll(async () => {
     client: "Grupo de prueba", status: "CONFIRMED", passengers: 16, contactName: "Sofía", contactPhone: "+5492944000000",
     serviceDate: new Date("2032-04-21"), endDate: new Date("2032-04-22"),
     destinationSearch: "Villa Traful", notes: "Encuentro en la entrada principal.",
-    billingMode: "ACCOUNT", currency: "ARS", payments: [], invoice: "Factura interna de prueba",
+    billingMode: "ACCOUNT", currency: "ARS", payments: [{ kind: "DEPOSIT", date: "2032-04-01", amount: "5000", note: "Seña" }], invoice: "Factura interna de prueba",
     legs: [
       { ...emptyLeg, origin: "San Martín de los Andes", destination: "Villa Traful", departure: "2032-04-21T08:15",
         points: [{ name: "Lago Hermoso", amount: "", date: "2032-04-21" }] },
@@ -72,11 +72,54 @@ test("secretaría imprime la orden del viaje y el chofer abre la misma hoja en e
     expect(await driver.locator("article.orden").innerText()).toBe(content);
     expect(await driver.locator("article").evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(375);
     await expect(driver.getByRole("link", { name: "+5492944000000" })).toHaveAttribute("href", "tel:+5492944000000");
-    await db.specialTrip.update({ where: { id: tripId }, data: { status: "CANCELLED" } });
+    const before = await db.specialTrip.findUniqueOrThrow({ where: { id: tripId }, include: { assignments: true } });
+    await page.emulateMedia({ media: "screen" });
+    await page.goto(`/admin/viajes-especiales/${tripId}`);
+    await page.getByText("Cancelar viaje", { exact: true }).click();
+    await page.getByLabel("Motivo de cancelación").fill("   ");
+    await page.getByRole("button", { name: "Confirmar cancelación" }).click();
+    await expect(page.getByText("Ingresá el motivo de la cancelación.", { exact: true })).toBeVisible();
+    await page.getByLabel("Motivo de cancelación").fill("Camino cerrado por nieve");
+    await page.getByRole("button", { name: "Confirmar cancelación" }).click();
+    await expect(page.getByText("Cancelado", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(/Motivo de cancelación.*Camino cerrado por nieve/)).toBeVisible();
+    const after = await db.specialTrip.findUniqueOrThrow({ where: { id: tripId }, include: { assignments: true } });
+    expect(after).toEqual({ ...before, status: "CANCELLED", cancellationReason: "Camino cerrado por nieve", updatedAt: expect.any(Date) });
     await driver.reload();
     await expect(driver.getByRole("heading", { name: "Viaje cancelado" })).toBeVisible();
     await expect(driver.locator("article.orden")).toHaveCount(0);
   } finally {
     await driver.close();
+  }
+});
+
+test("conserva los días unidos y permite cancelar el viaje principal desde el editor", async ({ page }) => {
+  const client = `Grupo de varios días ${suffix}`;
+  const data = {
+    client, status: "PENDING", legs: [{ ...emptyLeg, origin: "San Martín", destination: "Traful" }],
+    destinationSearch: "Traful", currency: "ARS", billingMode: "UNKNOWN", payments: []
+  };
+  try {
+    const first = await db.specialTrip.create({ data: { ...data, serviceDate: new Date("2032-05-01") } });
+    const second = await db.specialTrip.create({ data: { ...data, serviceDate: new Date("2032-05-02") } });
+    expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
+    await page.goto(`/admin/viajes-especiales/${second.id}`);
+    await page.getByRole("button", { name: /Unir en un viaje/ }).click();
+    await expect(page).toHaveURL(new RegExp(first.id));
+    const archived = await db.specialTrip.findUniqueOrThrow({ where: { id: second.id } });
+    expect(archived.status).toBe("CANCELLED");
+    expect(archived.cancellationReason).toContain(first.id);
+
+    await page.getByRole("link", { name: "Editar viaje" }).click();
+    await expect(page).toHaveURL(new RegExp(first.id + "/editar"));
+    await page.getByRole("combobox", { name: /^Estado/ }).selectOption("CANCELLED");
+    await page.getByLabel("Motivo de cancelación").fill("Lo solicitó el grupo");
+    await page.getByRole("button", { name: "Confirmar cancelación" }).click();
+    await expect(page).toHaveURL(`/admin/viajes-especiales/${first.id}?cancelado=1`);
+    await expect(page.getByText(/Motivo de cancelación.*Lo solicitó el grupo/)).toBeVisible();
+    expect(await db.specialTrip.count({ where: { client, status: "CANCELLED" } })).toBe(2);
+  } finally {
+    await db.specialTrip.deleteMany({ where: { client } });
   }
 });

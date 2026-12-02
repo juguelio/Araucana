@@ -35,6 +35,7 @@ export async function TripEditPage({ id, initialDate }: { id?: string; initialDa
         serviceDate: trip?.serviceDate.toISOString().slice(0, 10) ?? initialDate ?? "",
         endDate: trip?.endDate?.toISOString().slice(0, 10) ?? "",
         status: trip?.status ?? "PENDING", contact: trip?.contact, contactName: trip?.contactName,
+        cancellationReason: trip?.cancellationReason,
         contactPhone: trip?.contactPhone, passengers: trip?.passengers, notes: trip?.notes,
         legs: trip ? z.array(legSchema).parse(trip.legs).map(prepareLegMapForEdit) : [emptyLeg],
         assignments: trip?.assignments.map((a) => ({ vehicleId: a.vehicleId, driverId: a.driverId ?? "", start: localInput(a.startsAt), end: localInput(a.endsAt) })) ?? [],

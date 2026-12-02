@@ -100,7 +100,8 @@ export function etiquetaRangoLarga(trip: ConRango) {
 }
 
 /** Cómo está el viaje en ese día, en pocas palabras: «Sale hoy», «En viaje · día 3 de 5», «Vuelve hoy». */
-export function estadoDelDia(trip: ConRango, dia: Date) {
+export function estadoDelDia(trip: ConRango & { status?: string }, dia: Date) {
+  if (trip.status === "CANCELLED") return null;
   const d = diaDelViaje(trip, dia);
   if (!d || d.total === 1) return null;
   if (d.primero) return `Sale · día 1 de ${d.total}`;
@@ -133,6 +134,7 @@ export function navesQueNoCubren(assignments: { vehicleId: string; start: string
  * por día). Devuelve la cadena completa que contiene al viaje, en orden, o `[]` si no hay ninguna.
  */
 export function cadenaDeDias<T extends { id: string; client: string; destinationSearch: string; serviceDate: Date; endDate?: Date | null; status: string }>(viaje: T, candidatos: T[]) {
+  if (viaje.status === "CANCELLED") return [];
   const clave = (t: T) => `${t.client.trim().toLowerCase()}\u001f${t.destinationSearch.trim().toLowerCase()}`;
   const mismos = [viaje, ...candidatos.filter((t) => t.id !== viaje.id && t.status !== "CANCELLED" && clave(t) === clave(viaje))]
     .sort((a, b) => +a.serviceDate - +b.serviceDate);

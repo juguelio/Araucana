@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { addTripPayment, saveTrip } from "./actions";
+import { addTripPayment, cancelTrip, saveTrip } from "./actions";
 import { emptyLeg, tripPaymentTotals, type PaymentInput } from "@/lib/special-trips/data";
 
 const db = vi.hoisted(() => ({
@@ -44,6 +44,43 @@ function paymentForm(amount: string, currency = "ARS") {
 beforeEach(() => {
   vi.resetAllMocks();
   db.findUnique.mockResolvedValue({ client: "Grupo", currency: "ARS", totalCents: 100_000, payments: [deposit] });
+});
+
+const version = "2026-12-02T00:00:00.000Z";
+const trip = { id: "viaje", client: "Grupo", status: "CONFIRMED", payments: [deposit], updatedAt: new Date(version) };
+
+it.each([null, "", "  \n ", "a".repeat(1001)])("exige un motivo válido para cancelar", async (reason) => {
+  const form = new FormData();
+  if (reason !== null) form.set("cancellationReason", reason);
+  expect((await cancelTrip(trip.id, version, {}, form)).error).toBeTruthy();
+  expect(db.update).not.toHaveBeenCalled();
+  expect(db.audit).not.toHaveBeenCalled();
+});
+
+it("cancela sin modificar datos del viaje y registra el motivo una sola vez", async () => {
+  const form = new FormData();
+  form.set("cancellationReason", "  Suspendido por nieve  ");
+  const data = { status: "CANCELLED", cancellationReason: "Suspendido por nieve" };
+  const cancelled = { ...trip, ...data };
+  db.findUnique.mockResolvedValueOnce(trip).mockResolvedValue(cancelled);
+  db.update.mockResolvedValue(cancelled);
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await expect(cancelTrip(trip.id, version, {}, form)).rejects.toThrow("?cancelado=1");
+  }
+  expect(db.lock).toHaveBeenCalledBefore(db.findUnique);
+  expect(db.update).toHaveBeenCalledTimes(1);
+  expect(db.update).toHaveBeenCalledWith({ where: { id: trip.id }, data });
+  expect(db.audit).toHaveBeenCalledTimes(1);
+  expect(db.audit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: "CANCEL", before: trip, after: cancelled }));
+});
+
+it("protege una cancelación anterior frente a otra ficha abierta", async () => {
+  const form = new FormData();
+  form.set("cancellationReason", "Cambio de fecha");
+  db.findUnique.mockResolvedValue({ ...trip, status: "CANCELLED", cancellationReason: "Nieve", updatedAt: new Date(+trip.updatedAt + 1) });
+  expect((await cancelTrip(trip.id, version, {}, form)).error).toContain("viaje cambió");
+  expect(db.update).not.toHaveBeenCalled();
 });
 
 it("guarda un viaje de varios días con recorridos, contacto y seña", async () => {

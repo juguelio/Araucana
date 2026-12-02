@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const statuses = { PENDING: "Pendiente", CONFIRMED: "Confirmado", COMPLETED: "Realizado", CANCELLED: "Cancelado" };
+export const MAX_CANCELLATION_REASON = 1000;
 export const billingModes = { FIXED: "Importe acordado", ACCOUNT: "Cuenta corriente", UNKNOWN: "Importe por confirmar", INCLUDED: "Incluido en otro servicio" };
 export const argentina = "America/Argentina/Salta";
 export const timezones = [argentina, "America/Santiago", "America/Coyhaique", "America/Punta_Arenas"] as const;

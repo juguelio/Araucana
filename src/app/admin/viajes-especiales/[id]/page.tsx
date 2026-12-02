@@ -18,6 +18,7 @@ import { cadenaDeDias, cantidadDias, esDeVariosDias, estadoDelDia, etiquetaRango
 import { dateOnly, localInput } from "@/lib/special-trips/data";
 import { unirViajesAction } from "../unir-actions";
 import { TripPaymentForm } from "../trip-payment-form";
+import { TripCancellation } from "../trip-cancellation";
 import "./ficha.css";
 
 const dateFormat = new Intl.DateTimeFormat("es-AR", { dateStyle: "long", timeZone: "UTC" });
@@ -37,9 +38,9 @@ const capitalizar = (texto: string) => texto.charAt(0).toUpperCase() + texto.sli
 const tonoEstado: Record<string, string> = { PENDING: "atencion", CONFIRMED: "ok", COMPLETED: "normal", CANCELLED: "normal" };
 const paises: Record<string, string> = { AR: "Argentina", CL: "Chile", AR_CL: "Argentina y Chile" };
 
-export default async function TripPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ guardado?: string; planilla?: string; aviso?: string; cobro?: string }> }) {
+export default async function TripPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ guardado?: string; planilla?: string; aviso?: string; cobro?: string; cancelado?: string }> }) {
   const user = await getCurrentReservationsUserOrRedirect();
-  const [{ id }, { guardado, planilla, aviso, cobro }] = await Promise.all([params, searchParams]);
+  const [{ id }, { guardado, planilla, aviso, cobro, cancelado }] = await Promise.all([params, searchParams]);
   const trip = await prisma.specialTrip.findUnique({
     where: { id },
     include: {
@@ -58,7 +59,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
   const hoy = dateOnly(localInput(new Date()).slice(0, 10))!;
   const variosDias = esDeVariosDias(trip);
   const estadoHoy = estadoDelDia(trip, hoy);
-  const vecinos = await prisma.specialTrip.findMany({
+  const vecinos = trip.status === "CANCELLED" ? [] : await prisma.specialTrip.findMany({
     where: {
       id: { not: trip.id }, status: { not: "CANCELLED" },
       client: { equals: trip.client.trim(), mode: "insensitive" },
@@ -73,7 +74,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
   const cadenaRango = cadena.length ? { serviceDate: cadena[0].serviceDate, endDate: cadena.reduce((max, t) => +ultimoDia(t) > +max ? ultimoDia(t) : max, ultimoDia(cadena[0])) } : null;
   // Naves que quedan libres antes de que el viaje vuelva: el tablero las mostraría disponibles.
   const ultimoDiaClave = ultimoDia(trip).toISOString().slice(0, 10);
-  const navesCortas = variosDias ? trip.assignments.filter((a) => localInput(a.startsAt).slice(0, 10) > trip.serviceDate.toISOString().slice(0, 10) || localInput(a.endsAt).slice(0, 10) < ultimoDiaClave) : [];
+  const navesCortas = variosDias && trip.status !== "CANCELLED" ? trip.assignments.filter((a) => localInput(a.startsAt).slice(0, 10) > trip.serviceDate.toISOString().slice(0, 10) || localInput(a.endsAt).slice(0, 10) < ultimoDiaClave) : [];
   const departureSheets = await listDepartureSheetsForSpecialTrip(trip.id);
   const planillaKinds = planillaKindsForSpecialTrip({
     destinationSearch: trip.destinationSearch,
@@ -99,7 +100,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
 
   return (
     <AdminShell title={trip.client} eyebrow="Viaje especial" role={user.role}
-      notice={aviso ? decodeURIComponent(aviso) : planilla ? decodeURIComponent(planilla) : cobro ? "Cobro registrado." : guardado ? "Viaje guardado." : undefined}
+      notice={aviso ? decodeURIComponent(aviso) : planilla ? decodeURIComponent(planilla) : cancelado ? "Viaje cancelado." : cobro ? "Cobro registrado." : guardado ? "Viaje guardado." : undefined}
       action={<div className="inline-actions">
         <Link className="ghost-button" href="/admin/viajes-especiales">Volver a Viajes especiales</Link>
         <Link className="ghost-button" href={`/admin/viajes-especiales/${id}/orden-de-servicio`}>Orden de servicio</Link>
@@ -127,7 +128,9 @@ export default async function TripPage({ params, searchParams }: { params: Promi
             </span>
           ) : trip.contact ? <span className="viaje-dato viaje-contacto">{trip.contact}</span> : null}
         </div>
-        {faltan.length > 0 ? (
+        {trip.status === "CANCELLED" ? (
+          <p><strong>Motivo de cancelación</strong> · {trip.cancellationReason ?? "Sin motivo registrado"}</p>
+        ) : faltan.length > 0 ? (
           <p className="viaje-faltan">
             <span>Falta:</span>
             {faltan.map((f, i) => (
@@ -136,6 +139,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
           </p>
         ) : null}
       </header>
+      {trip.status !== "CANCELLED" && <TripCancellation tripId={id} version={trip.updatedAt.toISOString()} />}
 
       {cadena.length > 1 && cadenaRango ? (
         <section className="plain-card admin-section viaje-unir" aria-label="Mismo viaje cargado por día">
@@ -154,7 +158,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
             <form action={unirViajesAction}>
               {cadena.map((t) => <input key={t.id} type="hidden" name="ids" value={t.id} />)}
               <button className="button" type="submit">Unir en un viaje · {etiquetaRangoLarga(cadenaRango).replace(/^Del /, "del ")}</button>
-              <p className="muted">Queda el primer día con su importe y sus datos; los otros {cadena.length - 1} renglones se borran y sus filas de la planilla pasan a este viaje.</p>
+              <p className="muted">El primer día conserva su importe y sus datos. Los demás viajes quedan cancelados por la unión y sus filas de la planilla pasan al primer viaje.</p>
             </form>
           )}
         </section>
