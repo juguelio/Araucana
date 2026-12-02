@@ -32,7 +32,7 @@ export default async function AdminPassengersPage({
   return (
     <AdminShell role={sessionUser.role} title="CRM · Pasajeros" eyebrow="Panel de administración"
       action={<Link className="button" href="/admin/pasajeros/unificar" prefetch={false}>Unificar pasajeros</Link>}>
-      <CrmNavigation current="pasajeros" />
+      <CrmNavigation current="pasajeros" role={sessionUser.role} />
       <p className="muted">Cada contacto unificado cuenta una vez. Una reserva puede incluir acompañantes.</p>
       <form method="get" action="/admin/pasajeros" className="admin-form-grid crm-search">
         <OrdenOculto orden={orden} />

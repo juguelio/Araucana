@@ -3,6 +3,7 @@ import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { clientFiscalText, getClient, listClients } from "@/lib/clients/referral-clients";
+import { CrmNavigation } from "../crm-navigation";
 import { ClientForm } from "./client-form";
 import { CopyFiscalButton } from "./copy-fiscal-button";
 
@@ -30,11 +31,12 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
   return (
     <AdminShell
       role={session.role}
-      title="Clientes"
-      eyebrow="Ventas"
+      title="CRM · Clientes"
+      eyebrow="Panel de administración"
       notice={notice}
       action={<Link className="button" href="/admin/clientes?nuevo=1" prefetch={false}>Nuevo cliente</Link>}
     >
+      <CrmNavigation current="clientes" role={session.role} />
       <p className="muted">
         Agencias, empresas, gremios y organismos que piden servicios. Guardá acá sus datos fiscales
         para no volver a buscarlos cuando piden factura.

@@ -111,7 +111,7 @@ export async function ManagedUsersPage({ role, notice, query = "", access = "adm
       notice={notice}
       action={<Link className="button" href={`${basePath}/nuevo`}>{esChoferes ? "Crear chofer" : "Crear usuario"}</Link>}
     >
-      {!role && !esChoferes && <CrmNavigation current="usuarios" />}
+      {!role && !esChoferes && <CrmNavigation current="usuarios" role={sessionUser.role} />}
       <section className="admin-grid">
         <div className="admin-card"><span className="muted">{esChoferes ? "Inactivos" : "Pendientes"}</span><strong>{esChoferes ? users.length - activeCount : pendingCount}</strong></div>
         <div className="admin-card"><span className="muted">Activos</span><strong>{activeCount}</strong></div>
