@@ -4,6 +4,7 @@ import { EXPIRY_LABELS, expiryDaysLabel, expiryStatus, todayInArgentina, worstSt
 import { getCurrentDriverManagerOrRedirect } from "@/lib/auth/admin";
 import { roleCanAccess } from "@/lib/auth/roles";
 import { prisma } from "@/lib/db/prisma";
+import { absenceLabel, absenceRange } from "@/lib/driver/absences";
 import { cargarServiciosDelDia } from "@/lib/driver/cargar-servicios-del-dia";
 import {
   ETIQUETA_AREA, LINEA_DESDE_HORA, LINEA_HASTA_HORA, PESTANAS_CHOFERES, bloqueEnLinea, carriles, enCurso, entraEnPestanaChoferes, limitesDeLinea,
@@ -60,7 +61,7 @@ export default async function ChoferesPage({ searchParams }: Props) {
   const buscar = texto("q").trim();
   const ahora = new Date();
 
-  const [choferes, servicios, vehiculos, senales] = await Promise.all([
+  const [choferes, servicios, vehiculos, senales, ausencias] = await Promise.all([
     prisma.user.findMany({
       where: { role: "DRIVER" },
       orderBy: [{ name: "asc" }, { email: "asc" }],
@@ -78,8 +79,13 @@ export default async function ChoferesPage({ searchParams }: Props) {
           where: { recordedAt: { gte: new Date(ahora.getTime() - SENAL_VIVA_MS) } },
           select: { driverId: true, vehicleId: true, recordedAt: true, isStopped: true }
         })
-      : Promise.resolve([])
+      : Promise.resolve([]),
+    prisma.driverAbsence.findMany({
+      where: { approved: true, ...absenceRange(dia, dia) },
+      select: { driverId: true, kind: true }, orderBy: { fromDate: "asc" }
+    })
   ]);
+  const ausenciaDe = new Map(ausencias.map(ausencia => [ausencia.driverId, absenceLabel(ausencia.kind)]));
 
   const naveDe = new Map(vehiculos.map((vehiculo) => [vehiculo.id, vehiculo]));
   const tituloNave = (id: string) => {
@@ -96,14 +102,14 @@ export default async function ChoferesPage({ searchParams }: Props) {
     const antecedentes = expiryStatus(chofer.driverProfile?.criminalRecordExpiresAt, hoyAr);
     const papeles = worstStatus([licencia, antecedentes]);
     return {
-      chofer, jornada, licencia, antecedentes, papeles,
+      chofer, jornada, licencia, antecedentes, papeles, ausencia: ausenciaDe.get(chofer.id),
       nombre: nombreDe.get(chofer.id)!,
       naves: navesDeLaJornada(jornada),
       senal: senalDe.get(chofer.id) ?? null
     };
   });
   const enPestana = (fila: (typeof filas)[number], cual: PestanaChoferes) =>
-    entraEnPestanaChoferes(cual, { isActive: fila.chofer.isActive, servicios: fila.jornada.length, documentacionEnOrden: fila.papeles === "VALID" });
+    (cual !== "libres" || !fila.ausencia) && entraEnPestanaChoferes(cual, { isActive: fila.chofer.isActive, servicios: fila.jornada.length, documentacionEnOrden: fila.papeles === "VALID" });
   const buscadas = buscar ? filas.filter((fila) => sinTildes(`${fila.nombre} ${fila.chofer.email}`).includes(sinTildes(buscar))) : filas;
   const cuentas = Object.fromEntries(PESTANAS_CHOFERES.map((cual) => [cual, buscadas.filter((fila) => enPestana(fila, cual)).length])) as Record<PestanaChoferes, number>;
   const visibles = buscadas
@@ -122,7 +128,7 @@ export default async function ChoferesPage({ searchParams }: Props) {
     horario: horario(s), titulo: s.titulo, asignable: s.asignableDesdeChoferes
   }));
   const choferesVista: ChoferVista[] = filas
-    .filter((fila) => fila.chofer.isActive)
+    .filter((fila) => fila.chofer.isActive && !fila.ausencia)
     .map((fila) => ({ id: fila.chofer.id, nombre: fila.nombre, iniciales: iniciales(fila.chofer.name, fila.chofer.email) }));
   const fechaTexto = diaCorto.format(new Date(`${dia}T12:00:00Z`));
 
@@ -143,7 +149,7 @@ export default async function ChoferesPage({ searchParams }: Props) {
       title="Choferes"
       eyebrow="Operación"
       notice={texto("notice") || undefined}
-      action={<Link className="button" href="/admin/choferes/nueva">Crear chofer</Link>}
+      action={<div className="inline-actions"><Link className="ghost-button" href={`/admin/choferes/calendario?dia=${dia}`}>Calendario</Link><Link className="button" href="/admin/choferes/nueva">Crear chofer</Link></div>}
     >
       {puedeAsignar && <FlotaDelViajeAsignado query={params} day={dia} />}
       <TableroConReloj activo={esHoy} inicio={limitesDelDia.inicio} fin={limitesDelDia.fin} ahoraInicial={ahora.getTime()}>
@@ -260,7 +266,9 @@ export default async function ChoferesPage({ searchParams }: Props) {
                   <span className="chofer-estado">
                     {!chofer.isActive
                       ? "Inactivo"
-                      : actual
+                      : fila.ausencia
+                        ? <>{fila.ausencia}{jornada.length > 0 && " · Tiene servicios asignados"}</>
+                        : actual
                         ? <><b data-tono="curso">Manejando</b> {actual.titulo} · {tituloNave(actual.vehicleId)}</>
                         : siguiente
                           ? <>Próximo {siguiente.turno ?? hora.format(siguiente.desde)} · {siguiente.titulo}</>
@@ -332,7 +340,7 @@ export default async function ChoferesPage({ searchParams }: Props) {
                   ) : null}
                 </div>
                 <div className="chofer-acciones">
-                  {puedeAsignar && chofer.isActive && jornada.length === 0 && (
+                  {puedeAsignar && chofer.isActive && !fila.ausencia && jornada.length === 0 && (
                     <AsignarViaje origen="listado" dia={dia} fechaTexto={fechaTexto} driverId={chofer.id} nombre={fila.nombre} />
                   )}
                   {(jornada.length > 0 || !chofer.isActive) && <Link className="button choferes-asignar" href={`/admin/choferes/${chofer.id}/ordenes?fecha=${dia}`} prefetch={false}>

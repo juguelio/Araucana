@@ -1,3 +1,4 @@
+import { driverAbsenceProblem } from "./absences";
 import type { Prisma } from "@prisma/client";
 import { recordScheduleAudit } from "@/lib/audit/schedule";
 import { primaryVehicleProblem } from "@/lib/booking/schedule-unit-service";
@@ -53,6 +54,8 @@ export async function assignScheduleTrip(tx: Prisma.TransactionClient, input: As
   if (capacityProblem) return { error: capacityProblem };
 
   const interval = { startsAt: before.departureAt, endsAt: before.arrivalAt, driverId, vehicleId };
+  const absence = await driverAbsenceProblem(tx, interval);
+  if (absence) return { error: absence };
   const [fleet, driver, school] = await Promise.all([
     fleetConflicts(tx, interval, undefined, id),
     driverConflicts(tx, interval),

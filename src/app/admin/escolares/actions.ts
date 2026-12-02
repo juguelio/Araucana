@@ -7,6 +7,8 @@ import { redirect } from "next/navigation";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { recordEntityAudit } from "@/lib/audit/entity";
 import { prisma } from "@/lib/db/prisma";
+import { absenceDay, driverAbsenceProblem } from "@/lib/driver/absences";
+import { dayInterval } from "@/lib/special-trips/conflicts";
 import { dateOnly } from "@/lib/special-trips/data";
 import { normalizarTipoDeConcesion } from "@/lib/school-runs/kinds";
 
@@ -17,6 +19,15 @@ async function validateCrew(tx: Prisma.TransactionClient, crew: Pair[], previous
   const drivers = crew.map(p => p.driverId).filter(id => id && !old.some(p => p.driverId === id));
   if (vehicles.length && await tx.vehicle.count({ where: { id: { in: vehicles }, isActive: true } }) !== vehicles.length) return "Elegí naves activas.";
   if (drivers.length && await tx.user.count({ where: { id: { in: drivers }, isActive: true, role: "DRIVER" } }) !== drivers.length) return "Elegí choferes activos.";
+}
+
+async function checkAbsences(tx: Prisma.TransactionClient, serviceDate: Date, drivers: (string | null)[]) {
+  for (const driverId of [...new Set(drivers.filter(Boolean))].sort()) {
+    if (!driverId) continue;
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${driverId} FOR NO KEY UPDATE`;
+    const absence = await driverAbsenceProblem(tx, { driverId, ...dayInterval(absenceDay(serviceDate)) });
+    if (absence) return absence;
+  }
 }
 
 async function writeExtras(tx: Prisma.TransactionClient, runId: string, crew: Pair[]) {
@@ -52,6 +63,9 @@ export async function assignSchoolRunResources(form: FormData) {
       if (!previous || String(previous.revision) !== revision) return "El servicio cambió. Volvé a abrirlo antes de asignar.";
       const invalid = await validateCrew(tx, crew, previous);
       if (invalid) return invalid;
+      const current = [previous, ...previous.extraUnits];
+      const absence = await checkAbsences(tx, previous.serviceDate, crew.filter(p => !current.some(c => c.driverId === p.driverId && c.vehicleId === p.vehicleId)).map(p => p.driverId));
+      if (absence) return absence;
       const updated = await tx.schoolRun.updateMany({ where: { id, revision: previous.revision },
         data: { vehicleId: crew[0]?.vehicleId || null, driverId: crew[0]?.driverId || null, revision: { increment: 1 } } });
       if (!updated.count) return "Otra persona editó el servicio. Revisá las asignaciones.";
@@ -60,6 +74,7 @@ export async function assignSchoolRunResources(form: FormData) {
         summary: "Asignaciones del servicio actualizadas.", before: { unidades: [previous, ...previous.extraUnits].map(p => ({ vehicleId: p.vehicleId, driverId: p.driverId })) }, after: { unidades: crew } });
       return "Asignaciones guardadas.";
     });
+    revalidatePath("/admin/choferes/calendario");
     revalidatePath("/admin/escolares");
     revalidatePath("/admin/escolares/semana");
     revalidatePath(`/admin/escolares/${id}`);
@@ -78,6 +93,10 @@ export async function assignSchoolRunResources(form: FormData) {
     const previous = await tx.schoolRun.findUnique({ where: { id } });
     if (!previous) return "El servicio ya no existe.";
     if (revision && String(previous.revision) !== revision) return "El servicio cambió. Volvé a abrirlo antes de asignar.";
+    if (driverId !== previous.driverId || vehicleId !== previous.vehicleId) {
+      const absence = await checkAbsences(tx, previous.serviceDate, [driverId]);
+      if (absence) return absence;
+    }
     const after = await tx.schoolRun.update({
       where: { id },
       data: { vehicleId, driverId, revision: { increment: 1 } }
@@ -91,6 +110,7 @@ export async function assignSchoolRunResources(form: FormData) {
     return null;
   });
   if (message) back(message);
+  revalidatePath("/admin/choferes/calendario");
   revalidatePath("/admin/escolares");
   revalidatePath("/admin/escolares/semana");
   revalidatePath(`/admin/escolares/${id}`);
@@ -137,6 +157,10 @@ export async function saveSchoolRun(form: FormData) {
     if (!crew && vehicleId && vehicleId !== previous?.vehicleId && !await tx.vehicle.findFirst({ where: { id: vehicleId, isActive: true } })) {
       return "Elegí una nave activa.";
     }
+    const current = previous && +previous.serviceDate === +serviceDate ? [previous, ...previous.extraUnits] : [];
+    const next = crew ?? [{ vehicleId, driverId }, ...(previous?.extraUnits ?? [])];
+    const absence = await checkAbsences(tx, serviceDate, next.filter(p => !current.some(c => c.driverId === p.driverId && c.vehicleId === p.vehicleId)).map(p => p.driverId));
+    if (absence) return absence;
     if (previous) {
       const update = await tx.schoolRun.updateMany({ where: { id, revision: previous.revision }, data: { ...data, revision: { increment: 1 } } });
       if (!update.count) return "Otra persona editó el recorrido. Revisá la versión guardada.";
@@ -154,6 +178,7 @@ export async function saveSchoolRun(form: FormData) {
     });
     return "Servicio de concesión guardado.";
   });
+  revalidatePath("/admin/choferes/calendario");
   revalidatePath("/admin/escolares");
   revalidatePath(detail);
   if (message !== "Servicio de concesión guardado.") return back(message);

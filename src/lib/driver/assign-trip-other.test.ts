@@ -19,7 +19,7 @@ vi.mock("@/lib/special-trips/conflicts", async (previous) => ({
   ...await previous<typeof import("@/lib/special-trips/conflicts")>(),
   fleetConflicts: vi.fn(async () => []), driverConflicts: vi.fn(async () => []), recordAcceptance: vi.fn()
 }));
-const tx = db as unknown as Prisma.TransactionClient;
+const tx = { ...db, driverAbsence: { findFirst: async () => null } } as unknown as Prisma.TransactionClient;
 const input: AssignTripInput = { kind: "school", id: "run", day: "2026-11-26", vehicleId: "v", driverId: "d", actor: { id: "a", role: "ADMIN" }, confirmation: "" };
 const serviceDate = new Date("2026-11-26T00:00:00Z");
 const school = { id: "run", serviceDate, routeName: "Personal de pista", kind: "personal-aeropuerto", shift: "07:30", driverId: "d", revision: 2 };

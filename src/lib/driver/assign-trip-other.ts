@@ -1,3 +1,4 @@
+import { driverAbsenceProblem } from "./absences";
 import type { Prisma } from "@prisma/client";
 import { recordEntityAudit } from "@/lib/audit/entity";
 import { CHAPELCO_BOOKING_MODE, chapelcoActiveReservationStatuses } from "@/lib/chapelco/constants";
@@ -130,6 +131,8 @@ async function checkCrew(
   tx: Prisma.TransactionClient, input: AssignTripInput, window: Window | null, schoolShift?: string
 ): Promise<Exclude<AssignTripResult, { saved: true }> | { accepted: FleetConflict[] }> {
   const { driverId, vehicleId, kind, id, day } = input;
+  const absence = await driverAbsenceProblem(tx, { ...(window ?? dayInterval(day)), driverId });
+  if (absence) return { error: absence };
   const school = schoolShift === undefined ? undefined : { id, shift: schoolShift };
   const [vehicles, drivers, schools] = await Promise.all([
     window ? fleetConflicts(tx, { ...window, vehicleId }) : [],

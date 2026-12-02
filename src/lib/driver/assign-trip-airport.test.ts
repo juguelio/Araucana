@@ -17,7 +17,7 @@ const flight = {
 const privateReservation = {
   isPrivate: true, reservationId: "r1", reservation: { shortCode: "PR1", passengerCount: 6 }
 };
-const tx = { flight: { findMany: mocks.flights } } as unknown as Prisma.TransactionClient;
+const tx = { driverAbsence: { findFirst: async () => null }, flight: { findMany: mocks.flights } } as unknown as Prisma.TransactionClient;
 const request = {
   kind: "airport" as const, id: "vuelo-1", day, driverId: "chofer", vehicleId: "nave",
   actor: { id: "admin", role: "ADMIN" }, confirmation: ""

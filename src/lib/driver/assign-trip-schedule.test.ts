@@ -4,7 +4,7 @@ import type { AssignTripInput } from "./assign-trip-types";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(), find: vi.fn(), save: vi.fn(), fleet: vi.fn(), drivers: vi.fn(), concessions: vi.fn(),
-  audit: vi.fn(), acceptance: vi.fn(), capacity: vi.fn()
+  audit: vi.fn(), acceptance: vi.fn(), capacity: vi.fn(), absence: vi.fn()
 }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: { schedule: { findMany: mocks.list } } }));
 vi.mock("@/lib/booking/schedule-unit-service", () => ({ primaryVehicleProblem: mocks.capacity }));
@@ -21,11 +21,12 @@ const input: AssignTripInput = {
 };
 const schedule = { id: "s", vehicleId: null, departureAt: new Date("2026-11-25T08:00:00-03:00"),
   arrivalAt: new Date("2026-11-25T09:30:00-03:00"), route: { from: "SMA", to: "Traful", via: "Ruta 40" } };
-const tx = { schedule: { findFirst: mocks.find, updateMany: mocks.save } } as unknown as Prisma.TransactionClient;
+const tx = { driverAbsence: { findFirst: mocks.absence }, schedule: { findFirst: mocks.find, updateMany: mocks.save } } as unknown as Prisma.TransactionClient;
 
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.list.mockResolvedValue([schedule]);
+  mocks.absence.mockResolvedValue(null);
   mocks.find.mockResolvedValue(schedule);
   mocks.save.mockResolvedValue({ count: 1 });
   mocks.fleet.mockResolvedValue([]);
@@ -80,5 +81,19 @@ it("rechaza la superposición de chofer y pide confirmación ante un posible cru
 it("conserva el cupo necesario cuando la salida tiene reservas", async () => {
   mocks.capacity.mockResolvedValue("No entran los pasajeros reservados.");
   expect(await assignScheduleTrip(tx, input)).toEqual({ error: "No entran los pasajeros reservados." });
+  expect(mocks.save).not.toHaveBeenCalled();
+});
+
+it("bloquea una licencia que empieza el día local de llegada de una salida nocturna", async () => {
+  const licenseDay = new Date("2026-11-26T00:00:00Z");
+  mocks.find.mockResolvedValue({
+    ...schedule, departureAt: new Date("2026-11-26T02:30:00Z"), arrivalAt: new Date("2026-11-26T04:00:00Z")
+  });
+  mocks.absence.mockResolvedValue({ kind: "MEDICAL", fromDate: licenseDay, toDate: licenseDay });
+
+  expect(await assignScheduleTrip(tx, input)).toHaveProperty("error", expect.stringContaining("licencia médica"));
+  expect(mocks.absence).toHaveBeenCalledWith(expect.objectContaining({ where: {
+    driverId: "d", approved: true, fromDate: { lte: licenseDay }, toDate: { gte: new Date("2026-11-25T00:00:00Z") }
+  } }));
   expect(mocks.save).not.toHaveBeenCalled();
 });

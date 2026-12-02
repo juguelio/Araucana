@@ -31,6 +31,19 @@ model User {
   scheduleDuties Schedule[]
   scheduleUnitDuties ScheduleUnit[]
   driverProfile DriverProfile?
+  driverAbsences DriverAbsence[]
+}
+
+model DriverAbsence {
+  id        String   @id @default(cuid())
+  driverId  String
+  driver    User     @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  kind      String
+  fromDate  DateTime @db.Date
+  toDate    DateTime @db.Date
+  approved  Boolean  @default(true)
+
+  @@index([driverId, fromDate, toDate])
 }
 
 /// Documentación de un chofer (la planilla «Vencimientos Choferes» del cliente): DNI, licencia de

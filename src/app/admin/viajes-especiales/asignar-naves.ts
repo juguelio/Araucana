@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { argentina, assignmentSchema, localDateTime } from "@/lib/special-trips/data";
+import { driverAbsenceProblem } from "@/lib/driver/absences";
 import { conflictKey, driverConflicts, fleetConflicts, lockFleet, recordAcceptance, type FleetConflict } from "@/lib/special-trips/conflicts";
 import { recordEntityAudit } from "@/lib/audit/entity";
 
@@ -75,7 +76,12 @@ async function saveAssignments(id: string, version: string, items: unknown, conf
     if (trip.status !== "CANCELLED") {
       for (const a of changed) {
         hits.push(...await fleetConflicts(tx, a, id));
-        if (a.driverId) hits.push(...await driverConflicts(tx, { ...a, driverId: a.driverId }, undefined, id));
+        if (a.driverId) {
+          const interval = { ...a, driverId: a.driverId };
+          const absence = await driverAbsenceProblem(tx, interval);
+          if (absence) return { error: absence };
+          hits.push(...await driverConflicts(tx, interval, undefined, id));
+        }
       }
     }
     const conflicts = [...new Map(hits.map(hit => [hit.id, hit])).values()];
@@ -101,6 +107,7 @@ async function saveAssignments(id: string, version: string, items: unknown, conf
     revalidatePath(`/admin/viajes-especiales/${id}`);
     revalidatePath("/admin/viajes-especiales/semana");
     revalidatePath("/admin/choferes");
+    revalidatePath("/admin/choferes/calendario");
     revalidatePath("/admin/salidas-del-dia");
   }
   return result;

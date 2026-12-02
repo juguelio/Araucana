@@ -4,7 +4,7 @@ import { asignarNavesPendientes, editarNavesDelViaje } from "./asignar-naves";
 const db = vi.hoisted(() => ({ lookup: vi.fn(), insert: vi.fn(), remove: vi.fn(), update: vi.fn(), count: vi.fn(), driverConflicts: vi.fn() }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: {
   $transaction: (fn: (tx: unknown) => unknown) => fn({
-    $queryRaw: vi.fn(), specialTrip: { findUnique: db.lookup, update: db.update },
+    $queryRaw: vi.fn(), driverAbsence: { findFirst: async () => null }, specialTrip: { findUnique: db.lookup, update: db.update },
     specialTripAssignment: { createMany: db.insert, deleteMany: db.remove }, user: { count: db.count }, vehicle: { count: db.count }
   })
 } }));

@@ -10,6 +10,7 @@ import { EXPIRY_LABELS, dayKey, expiryDaysLabel, expiryStatus, formatExpiryDay, 
 import { createManagedUserAction, deleteManagedUserAction, setManagedUserActiveAction, updateManagedUserAction } from "./actions";
 import { ConfirmVehicleButton } from "../naves/[id]/confirm-vehicle-button";
 import { ManagedUserForm } from "./user-form";
+import { DriverAbsences } from "../choferes/driver-absences";
 import "./users.css";
 
 /**
@@ -91,6 +92,7 @@ export async function EditManagedUserPage({ id, driversOnly = false, notice }: {
           backHref={driversOnly ? "/admin/choferes" : managedUsersBasePath(actor.role)}
         />
       </section>
+      {driversOnly && <DriverAbsences driverId={user.id} />}
       {driversOnly && (
         <section className="plain-card admin-section">
           <h2>Acceso a la cuenta</h2>

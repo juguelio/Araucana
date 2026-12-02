@@ -10,7 +10,7 @@ import type { PendingTrip } from "@/lib/driver/assign-trip-types";
 
 import { asignarViajeAction, cargarViajesPendientes } from "./asignar-viaje-action";
 
-type Props = { dia: string; fechaTexto: string; driverId: string; nombre: string; origen: "listado" | "ficha" };
+type Props = { dia: string; fechaTexto: string; driverId: string; nombre: string; origen: "listado" | "ficha" | "calendario"; vista?: "mensual" | "semanal" };
 const clave = (trip: PendingTrip) => `${trip.day}:${trip.kind}:${trip.id}`;
 const normalizar = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es").trim();
 const rubroPorTipo = {
@@ -43,7 +43,7 @@ export function AsignarViaje(props: Props) {
   function cargar() {
     iniciarCarga(async () => {
       try {
-        setOpciones(await cargarViajesPendientes(props.dia));
+        setOpciones(await cargarViajesPendientes(props.dia, props.origen === "calendario"));
       } catch {
         setOpciones(null);
       }
@@ -57,6 +57,12 @@ export function AsignarViaje(props: Props) {
     const day = trip.day;
     setOpen(false);
     const params = new URLSearchParams({ dia: day, notice: "Viaje asignado al chofer con la nave elegida." });
+    if (props.origen === "calendario") {
+      params.set("vista", props.vista ?? "semanal");
+      router.push(`/admin/choferes/calendario?${params}#agenda`);
+      router.refresh();
+      return;
+    }
     params.set("flota", trip.kind);
     params.set("servicio", trip.flightId ?? trip.id);
     if (trip.kind === "private") params.set("privada", trip.id);
@@ -77,12 +83,12 @@ export function AsignarViaje(props: Props) {
 
 type AlGuardar = { onSaved: (trip: PendingTrip) => void };
 
-function ElegirViaje({ dia, driverId, nombre, viajes, naves, onSaved }: Props & { viajes: PendingTrip[]; naves: NaveOpcion[] } & AlGuardar) {
+function ElegirViaje({ dia, driverId, nombre, origen, viajes, naves, onSaved }: Props & { viajes: PendingTrip[]; naves: NaveOpcion[] } & AlGuardar) {
   const [elegido, elegir] = useState<PendingTrip | null>(null);
-  if (!viajes.length) return <p role="status">No hay viajes pendientes de nave desde el {dia.split("-").reverse().join("/")}.</p>;
+  if (!viajes.length) return <p role="status">No hay viajes pendientes de nave {origen === "calendario" ? "para el" : "desde el"} {dia.split("-").reverse().join("/")}.</p>;
   return <>
     <div hidden={elegido !== null}>
-      <BuscarViaje dia={dia} viajes={viajes} onElegir={elegir} />
+      <BuscarViaje dia={dia} soloDia={origen === "calendario"} viajes={viajes} onElegir={elegir} />
     </div>
     {elegido && <div className="jornada-pasos">
       <div className="jornada-elegido"><div><strong>{elegido.title}</strong><br /><small>{elegido.service} · {detalle(elegido)}</small></div>
@@ -95,7 +101,7 @@ function ElegirViaje({ dia, driverId, nombre, viajes, naves, onSaved }: Props & 
 
 type SelectorDeViajes = { viajes: PendingTrip[]; onElegir: (viaje: PendingTrip) => void };
 
-function BuscarViaje({ dia, viajes, onElegir }: SelectorDeViajes & { dia: string }) {
+function BuscarViaje({ dia, soloDia, viajes, onElegir }: SelectorDeViajes & { dia: string; soloDia: boolean }) {
   const [buscar, setBuscar] = useState("");
   const [fecha, setFecha] = useState("");
   const consulta = normalizar(buscar);
@@ -111,9 +117,9 @@ function BuscarViaje({ dia, viajes, onElegir }: SelectorDeViajes & { dia: string
   const grupos = [...porRubro].sort(([a], [b]) => a.localeCompare(b, "es"));
   return <section className="jornada-paso">
     <h3>Viajes sin nave</h3>
-    <label className="jornada-fecha">Filtrar por día
+    {!soloDia && <label className="jornada-fecha">Filtrar por día
       <input type="date" value={fecha} min={dia} onChange={(e) => setFecha(e.target.value)} />
-    </label>
+    </label>}
     <input type="search" className="jornada-buscar" aria-label="Buscar viaje" placeholder="Buscar por recorrido, servicio u horario"
       autoFocus value={buscar} onChange={(e) => setBuscar(e.target.value)} />
     {grupos.length ? <div className="jornada-rubros" key={`${fecha}:${consulta}`}>

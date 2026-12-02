@@ -1,3 +1,4 @@
+import { driverAbsenceProblem } from "./absences";
 import type { Prisma } from "@prisma/client";
 import { saveAirportFleet } from "@/lib/airport/fleet-assignment";
 import { vuelosParaElTablero } from "@/lib/airport/flight-board";
@@ -137,6 +138,8 @@ export async function assignAirportTrip(tx: Prisma.TransactionClient, input: Ass
     startsAt: new Date(Math.min(...windows.map(w => +w.startsAt))),
     endsAt: new Date(Math.max(...windows.map(w => +w.endsAt))), vehicleId, driverId
   };
+  const absence = await driverAbsenceProblem(tx, interval);
+  if (absence) return { error: absence };
   const [fleet, school, drivers] = await Promise.all([
     fleetConflicts(tx, interval), schoolTripConflicts(tx, interval),
     run.flights.length > 1 ? driverConflicts(tx, interval) : []

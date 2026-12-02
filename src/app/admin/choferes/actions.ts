@@ -7,6 +7,7 @@ import { formatAuditDate } from "@/lib/audit/labels";
 import { recordScheduleAudit } from "@/lib/audit/schedule";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
+import { driverAbsenceProblem } from "@/lib/driver/absences";
 import { cargarServiciosDelDia } from "@/lib/driver/cargar-servicios-del-dia";
 import { serviciosDeLaNave, type ServicioDelDia } from "@/lib/driver/tablero-choferes";
 import { isDateKey } from "@/lib/operations/day-board";
@@ -59,6 +60,11 @@ export async function asignarChoferANaveAction(_estado: AsignarChoferState, form
 
   const resultado = await prisma.$transaction(async (tx) => {
     await lockFleet(tx, [vehicleId]);
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${driverId} FOR NO KEY UPDATE`;
+    for (const servicio of cambian) {
+      const ausencia = await driverAbsenceProblem(tx, { driverId, startsAt: servicio.desde, endsAt: servicio.hasta });
+      if (ausencia) return { error: ausencia };
+    }
     // Lo que se le está dando no choca consigo mismo: los ids de los conflictos son `chofer:<id>`.
     const propios = new Set(elegidos.map((servicio) => `chofer:${partes(servicio.clave)[1]}`));
     const encontrados = (await Promise.all(cambian.map((servicio) => driverConflicts(tx, { driverId: chofer.id, startsAt: servicio.desde, endsAt: servicio.hasta })))).flat();
@@ -80,7 +86,7 @@ export async function asignarChoferANaveAction(_estado: AsignarChoferState, form
   });
   if (!("listo" in resultado)) return resultado;
 
-  for (const ruta of ["/admin/choferes", "/admin/salidas-del-dia", "/admin/servicio-publico", "/admin/aeropuerto", "/admin/viajes-especiales", "/admin/naves/en-vivo"]) {
+  for (const ruta of ["/admin/choferes", "/admin/choferes/calendario", "/admin/salidas-del-dia", "/admin/servicio-publico", "/admin/aeropuerto", "/admin/viajes-especiales", "/admin/naves/en-vivo"]) {
     revalidatePath(ruta);
   }
   const aviso = `${nombre} quedó en ${resultado.listo} ${resultado.listo === 1 ? "servicio" : "servicios"} de la nave.`;

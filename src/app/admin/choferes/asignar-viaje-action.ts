@@ -8,11 +8,11 @@ import { prisma } from "@/lib/db/prisma";
 import { tituloDeNave } from "@/lib/fleet/titulo-de-nave";
 import { fechaUTC } from "@/lib/school-runs/week";
 
-export async function cargarViajesPendientes(day: string) {
+export async function cargarViajesPendientes(day: string, soloDia = false) {
   await getCurrentAdminOrRedirect();
   if (typeof day !== "string" || !fechaUTC(day)) throw new Error("Fecha inválida.");
   const [viajes, flota] = await Promise.all([
-    listPendingTrips(day, true),
+    listPendingTrips(day, !soloDia),
     prisma.vehicle.findMany({
       where: { isActive: true, kind: { not: "UTILITARIO" } },
       select: { id: true, name: true, internalNumber: true, licensePlate: true, _count: { select: { seats: true } } }
@@ -42,6 +42,7 @@ export async function asignarViajeAction(form: FormData): Promise<AssignTripResu
   const result = await assignPendingTrip({ kind, id, day, driverId, vehicleId, actor, confirmation: field("confirmation") });
   if (!("saved" in result)) return result;
   revalidatePath("/admin/choferes");
+  revalidatePath("/admin/choferes/calendario");
   if (kind === "schedule") {
     revalidatePath("/admin/rutas/[id]/salidas", "page");
     revalidatePath("/admin/rutas/[id]/salidas/[scheduleId]", "page");
