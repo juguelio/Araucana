@@ -158,6 +158,10 @@ test("cada asignación del mapa llega al servicio elegido", async ({ page }) => 
     const routeLink = panel.getByRole("link", { name: /Neuquén.*Junín/ });
     await routeLink.hover();
     await expect(preview).toBeVisible();
+    const surface = page.getByLabel("Mapa de recorridos programados");
+    const mapWidth = await surface.evaluate(map => map.clientWidth);
+    const renderedWidth = await preview.evaluate(path => (path as SVGPathElement).ownerSVGElement!.getBoundingClientRect().width);
+    expect(renderedWidth).toBeGreaterThanOrEqual(mapWidth);
     await expect(preview).toHaveCSS("stroke", await routeLink.evaluate(link => getComputedStyle(link).color));
     const routeShape = await preview.getAttribute("d");
     expect(routeShape).toBeTruthy();

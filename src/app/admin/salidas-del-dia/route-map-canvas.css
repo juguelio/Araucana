@@ -8,6 +8,8 @@
   background: #edf1eb;
 }
 .sd-map-surface { height: clamp(350px, 53vh, 590px); width: 100%; background-color: #edf1eb; }
+/* Leaflet dimensiona los SVG del mapa; el max-width global los colapsa en las capas personalizadas. */
+.sd-map-surface .leaflet-pane > svg { max-width: none; }
 .sd-map-fit, .sd-map-message {
   position: absolute;
   z-index: 800;
