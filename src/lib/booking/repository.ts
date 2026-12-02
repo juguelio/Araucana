@@ -404,7 +404,10 @@ function mapSchedule(schedule: ScheduleSummaryRecord): ScheduleOptionDto {
   };
 }
 
-function pasajerosDeReserva(reservation: ReservationRecord): PassengerIdentityRecord[] {
+export function pasajerosDeReserva(reservation: {
+  passenger: PassengerIdentityRecord;
+  passengers?: unknown;
+}): PassengerIdentityRecord[] {
   if (Array.isArray(reservation.passengers)) {
     const pasajeros = reservation.passengers.filter((item): item is PassengerIdentityRecord => {
       if (!item || typeof item !== "object") return false;

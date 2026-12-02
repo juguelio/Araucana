@@ -304,6 +304,11 @@ export default async function AirportPage({ searchParams }: PageProps) {
           <span className="muted flight-info-origen" title={ciudad}>{ciudad}</span>
           </div>
           <div className="flight-card-actions">
+          {v.direction === "ARRIVAL" ? (
+            <a className="ghost-button" href={`/admin/aeropuerto/${v.id}/imprimir-nombres`} target="_blank" rel="noopener">
+              Imprimir nombres
+            </a>
+          ) : null}
           {ocupados > 0 ? (
             // «Hoja del chofer» abre un modal para elegir qué vuelos del día imprimir juntos, con este (y
             // los de su recorrida) ya marcados.

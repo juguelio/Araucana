@@ -1,0 +1,98 @@
+body:has(.cartel-aeropuerto) .site-header {
+  display: none;
+}
+
+.cartel-aeropuerto {
+  max-width: 210mm;
+  margin: 24px auto;
+  padding: 0 12px;
+}
+
+.cartel-aeropuerto-controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.cartel-aeropuerto-controles h1 {
+  flex: 1 1 220px;
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.cartel-aeropuerto-hoja {
+  margin-bottom: 16px;
+  padding: 20px 12px;
+  background: #fff;
+  color: #000;
+  text-align: center;
+  font-family: Arial, sans-serif;
+}
+
+.cartel-aeropuerto-hoja img {
+  display: block;
+  width: min(140mm, 100%);
+  height: auto;
+  margin: 0 auto;
+}
+
+.cartel-aeropuerto-hoja h2 {
+  margin: 12px 0 16px;
+  font-size: clamp(1.7rem, 8vw, 52pt);
+  line-height: 1;
+}
+
+.cartel-aeropuerto-hoja ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cartel-aeropuerto-hoja li {
+  margin: 0 0 3mm;
+  font-size: clamp(1.4rem, 6vw, 44pt);
+  font-weight: 700;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  body:has(.cartel-aeropuerto) {
+    background: #fff;
+  }
+
+  .cartel-aeropuerto-controles {
+    display: none;
+  }
+
+  .cartel-aeropuerto,
+  .cartel-aeropuerto-hoja {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .cartel-aeropuerto-hoja + .cartel-aeropuerto-hoja {
+    break-before: page;
+  }
+
+  .cartel-aeropuerto-hoja img {
+    width: 125mm;
+  }
+
+  .cartel-aeropuerto-hoja h2 {
+    font-size: 52pt;
+  }
+
+  .cartel-aeropuerto-hoja li {
+    font-size: 40pt;
+  }
+}
