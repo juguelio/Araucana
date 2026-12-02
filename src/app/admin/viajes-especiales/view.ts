@@ -18,6 +18,7 @@ export function specialTripsViewHref(view: SpecialTripsView, get: (key: string) 
     const value = get(key);
     if (typeof value === "string" && value.trim()) query.set(key, value.trim());
   }
+  if (view === "calendario" && get("vista") === "chofer") query.set("vista", "chofer");
   const path = view === "calendario" ? `${specialTripsPath}/semana` : specialTripsPath;
   return query.size ? `${path}?${query}` : path;
 }

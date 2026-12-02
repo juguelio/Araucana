@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { ConcesionesNav } from "@/components/concesiones-nav";
 import { BarraDeSemana, ChipsDeFiltro, ROTULO_DE_SERVICIOS, SelectorDeVista, vistasDeModulo } from "@/components/modulo/modulo";
+import { DriverWeekTable } from "@/components/weekly-calendar/driver-week-table";
 import { WeeklyCalendar } from "@/components/weekly-calendar/weekly-calendar";
 import { calendarWeekStart } from "@/lib/admin/weekly-calendar";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
@@ -14,17 +15,10 @@ import { dateOnly, localInput } from "@/lib/special-trips/data";
 import { loadConcesionesWeek } from "./data";
 import "../escolares.css";
 
-const diaCorto = new Intl.DateTimeFormat("es-AR", { weekday: "short", timeZone: "UTC" });
-const mesCorto = new Intl.DateTimeFormat("es-AR", { month: "short", timeZone: "UTC" });
-
-function fechaDe(dia: string) {
-  return new Date(`${dia}T12:00:00.000Z`);
-}
-
 /**
  * Concesiones · Semana, con el patrón común de los módulos de servicios (24-nov): el mismo
  * calendario que Servicio público y Viajes especiales (`WeeklyCalendar`), el selector Semana · Día
- * y, sólo acá, la vista «por chofer» (una fila por persona y una columna por día).
+ * y la vista «por chofer» (una fila por persona y una columna por día).
  */
 export default async function WeekPage({ searchParams }: {
   searchParams: Promise<{ semana?: string; tipo?: string; vista?: string; aviso?: string }>;
@@ -63,6 +57,9 @@ export default async function WeekPage({ searchParams }: {
     fila.dias.get(dia)?.push(run);
     porPersona.set(clave, fila);
   }
+  for (const fila of porPersona.values()) {
+    for (const servicios of fila.dias.values()) servicios.sort((a, b) => leerTurno(a.shift).orden - leerTurno(b.shift).orden);
+  }
   const choferes = [...porPersona.entries()]
     .map(([clave, fila]) => ({ clave, ...fila, total: [...fila.dias.values()].reduce((n, delDia) => n + delDia.length, 0) }))
     .sort((a, b) => Number(a.clave !== "sin-chofer") - Number(b.clave !== "sin-chofer") || a.nombre.localeCompare(b.nombre, "es"));
@@ -99,41 +96,14 @@ export default async function WeekPage({ searchParams }: {
           >
             {agrupar}
           </BarraDeSemana>
-          <section className="cn-choferes" aria-label={`Semana por chofer del ${etiquetaDeSemana(semana)}`}>
-            <div className="cn-choferes-scroll">
-              <table className="cn-choferes-tabla">
-                <thead>
-                  <tr>
-                    <th>Chofer</th>
-                    {dias.map((dia) => {
-                      const fecha = fechaDe(dia);
-                      return <th key={dia} data-hoy={dia === hoy || undefined}><Link href={`${hrefDia(dia)}#listado-del-dia`}><span>{diaCorto.format(fecha)}</span><strong>{fecha.getUTCDate()}</strong><small>{mesCorto.format(fecha)}</small></Link></th>;
-                    })}
-                  </tr>
-                </thead>
-                <tbody>
-                  {choferes.length === 0 ? (
-                    <tr><td colSpan={8} className="cn-choferes-vacio">No hay servicios esta semana.</td></tr>
-                  ) : choferes.map((chofer) => (
-                    <tr key={chofer.clave}>
-                      <th scope="row"><strong>{chofer.nombre}</strong><small>{chofer.total} {chofer.total === 1 ? "servicio" : "servicios"}</small></th>
-                      {dias.map((dia) => (
-                        <td key={dia} data-hoy={dia === hoy || undefined}>
-                          {(chofer.dias.get(dia) ?? []).sort((a, b) => leerTurno(a.shift).orden - leerTurno(b.shift).orden).slice(0, 3).map((run) => (
-                            <Link key={run.id} className="cn-chofer-servicio" href={`${hrefDia(dia, run.kind)}#servicio-${run.id}`}>
-                              <strong>{run.routeName}</strong>
-                              <span>{leerTurno(run.shift).etiqueta} · {run.vehicle?.name ?? "Sin nave"}</span>
-                            </Link>
-                          ))}
-                          {(chofer.dias.get(dia)?.length ?? 0) > 3 && <Link className="cn-semana-ver-dia" href={`${hrefDia(dia)}#listado-del-dia`}>Ver el día completo →</Link>}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+          <DriverWeekTable dias={dias} hoy={hoy} choferes={choferes} hrefDia={(dia) => `${hrefDia(dia)}#listado-del-dia`}
+            singular="servicio" plural="servicios" vacio="No hay servicios esta semana."
+            renderServicio={(run, dia, index) => (
+              <Link key={`${run.id}-${index}`} className="cn-chofer-servicio" href={`${hrefDia(dia, run.kind)}#servicio-${run.id}`}>
+                <strong>{run.routeName}</strong>
+                <span>{leerTurno(run.shift).etiqueta} · {run.vehicle?.name ?? "Sin nave"}</span>
+              </Link>
+            )} />
         </>
       ) : (
         <>
