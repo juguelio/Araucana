@@ -205,6 +205,7 @@ a.naves-fila-que:hover, a.naves-fila-que:focus-visible { color: var(--primary); 
 }
 
 @media (max-width: 760px) {
+  .naves-semaforo { grid-template-columns: 1fr; }
   .naves-indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .naves-filtros label, .naves-filtros select { width: 100%; }
   .naves-tabla-wrap { border: 0; background: transparent; overflow: visible; }
@@ -242,6 +243,22 @@ a.naves-fila-que:hover, a.naves-fila-que:focus-visible { color: var(--primary); 
   padding: 12px 12px 12px 16px;
 }
 .naves-fila-estado { grid-area: estado; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; min-width: 0; }
+/* Semáforo de vencimientos: rojo vencido, amarillo próximo (30 días), verde al día. */
+.naves-semaforo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
+.naves-semaforo a { display: grid; gap: 2px; padding: 11px 13px; border: 1px solid var(--line); border-left-width: 5px; border-radius: 12px; background: var(--surface, #fff); color: var(--ink); text-decoration: none; }
+.naves-semaforo a:hover, .naves-semaforo a:focus-visible { border-color: var(--primary); }
+.naves-semaforo a[data-nivel="vencido"] { border-left-color: #c0392b; background: #fff5f3; }
+.naves-semaforo a[data-nivel="proximo"] { border-left-color: #d99a2b; background: #fffbf2; }
+.naves-semaforo a[data-nivel="ok"] { border-left-color: #2f8f5b; background: #f4faf6; }
+.naves-semaforo strong { font-size: 24px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.naves-semaforo span { font-size: 12px; font-weight: 800; }
+.naves-semaforo small { color: var(--ink-muted); font-size: 11px; font-weight: 600; }
+.naves-semaforo-nota { grid-column: 1 / -1; margin: -2px 0 0; color: var(--ink-muted); font-size: 12px; }
+.naves-fila[data-alerta="vencido"] { background: #fff5f3; box-shadow: inset 4px 0 0 #c0392b; }
+.naves-fila[data-alerta="proximo"],
+.naves-fila[data-alerta="atencion"] { background: #fffbf2; box-shadow: inset 4px 0 0 #d99a2b; }
+.naves-fila[data-alerta="grave"] { background: #fff5f3; box-shadow: inset 4px 0 0 #c0392b; }
+
 .naves-fila-docs { grid-area: docs; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding-top: 8px; border-top: 1px dashed var(--line); }
 .naves-doc { display: grid; gap: 1px; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 9px; background: #fffaf1; color: var(--ink); text-decoration: none; }
 .naves-doc:hover, .naves-doc:focus-visible { border-color: var(--primary); }
@@ -252,6 +269,9 @@ a.naves-fila-que:hover, a.naves-fila-que:focus-visible { color: var(--primary); 
 .naves-doc[data-nivel="vencido"] strong { color: #a62c22; }
 .naves-doc[data-nivel="proximo"] { border-color: #e3cfa4; background: #fffbf2; }
 .naves-doc[data-nivel="proximo"] strong { color: #8a5a12; }
+.naves-doc[data-nivel="ok"] { border-color: #b8d9c5; background: #f4faf6; }
+.naves-doc[data-nivel="ok"] strong { color: #2f6b48; }
+.naves-doc[data-nivel="sin-dato"] { border-style: dashed; }
 .naves-doc-cadencia { color: var(--primary) !important; font-weight: 700; }
 .naves-fila-detalle { border-top: 1px dashed var(--line); padding: 0 12px 12px 16px; }
 .naves-fila-detalle summary { padding: 9px 0; color: var(--primary); font-size: 12px; font-weight: 800; cursor: pointer; }
