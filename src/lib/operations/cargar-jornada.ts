@@ -7,10 +7,11 @@ import { privateStopsSchema } from "@/lib/airport/private-transfer";
 import { CHAPELCO_BOOKING_MODE, chapelcoActiveReservationStatuses } from "@/lib/chapelco/constants";
 import { schoolTripWindow } from "@/lib/driver/school-trip-conflicts";
 import { legSchema, localDateTime, type Leg } from "@/lib/special-trips/data";
-import { dayRange } from "./day-board";
+import { HIDDEN_DEPARTURE_STATUSES, dayRange } from "./day-board";
 import { serviciosDeJornada, type EntradaJornada, type ServicioDeJornada } from "./jornada";
 
-const ACTIVA = { notIn: ["CANCELLED", "CANCELED", "CLOSED"] };
+// Las mismas que oculta Salidas del día: canceladas y la salida «Inactiva / cerrada» (una ruta que todavía no abrió).
+const ACTIVA = { notIn: [...HIDDEN_DEPARTURE_STATUSES] };
 const diaDe = (fecha: Date) => fecha.toISOString().slice(0, 10);
 
 /** La Jornada entre `desde` y `hasta` (YYYY-MM-DD, Argentina, ambos incluidos). Ver `jornada.ts`. */

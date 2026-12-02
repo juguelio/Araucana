@@ -2,33 +2,74 @@
    Disposición de la maqueta del Panel (Codex, 1-dic). El shell, los controles y el selector usan
    las clases de la app. El «ahora» no es una línea que cruza cada fila (era ruido, 27-nov): es una
    pastilla en la regla, lo que ya pasó apenas sombreado y el avance de cada servicio. */
-.panel-jornada-dia { margin-top: 16px; }
+.panel-jornada-dia { margin-top: 12px; }
 .modulo-barra .panel-jornada-buscar { align-items: center; }
 .panel-jornada-buscar input[type="search"] { width: clamp(190px, 21vw, 285px); min-width: 0; }
-.panel-jornada-buscar .button, .panel-jornada-buscar .ghost-button { min-height: 44px; }
+.panel-jornada-buscar .button, .panel-jornada-buscar .ghost-button { min-height: 40px; }
+
+/* Más chico que el resto del admin (2-dic: «el CSS es muy grande»): el Panel se lee de una mirada. */
+.panel-jornada-dia .plain-card { padding: 14px 16px; border-radius: 16px; }
+.panel-jornada-dia .admin-section { margin-bottom: 14px; }
+.panel-jornada-dia h2 { font-size: 18px; }
+.panel-jornada-dia .modulo-cifras { gap: 8px; margin-bottom: 12px; }
+.panel-jornada-dia .modulo-cifras > div { position: relative; padding: 8px 12px; border-radius: 12px; }
+.panel-jornada-dia .modulo-cifras dd:not(.modulo-cifra-detalle) { font-size: 22px; }
+.panel-jornada-dia .modulo-cifras dd.modulo-cifra-detalle { margin-top: 2px; }
+/* Toda la cifra se toca, no sólo el número. */
+.panel-jornada-dia .modulo-cifras dd a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.panel-jornada-dia .modulo-cifras > div:has(a):hover { border-color: var(--primary); background: var(--primary-soft); }
 
 .panel-jornada-regresos header h2, .panel-jornada-pendientes header h2 { margin: 0; }
-.panel-jornada-regresos header p, .panel-jornada-ayuda { margin: 5px 0 0; }
-.panel-jornada-regresos ul { list-style: none; padding: 0; margin: 14px 0 0; }
-.panel-jornada-regresos li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-.panel-jornada-regresos li:last-child { padding-bottom: 0; }
-.panel-jornada-regresos small { display: block; margin-top: 4px; color: var(--ink-muted); }
-.panel-jornada-regresos li > button { justify-self: start; }
+.panel-jornada-regresos header p, .panel-jornada-ayuda { margin: 3px 0 0; font-size: 13px; }
+.panel-jornada-regresos ul, .panel-jornada-incidentes { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
 
-.panel-jornada-pendientes header { margin-bottom: 12px; }
-.panel-jornada-incidentes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.panel-jornada-incidentes article { min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
-.panel-jornada-incidentes article[draggable="true"] { cursor: grab; }
-.panel-jornada-incidentes small, .panel-jornada-recurso small { display: block; margin-top: 3px; }
+/* «Aprovechar la vuelta», dibujado: nave → el viaje que llega → dónde espera y cuánto → el servicio que puede hacer. */
+.panel-jornada-combo {
+  width: 100%; display: grid; grid-template-columns: minmax(110px, 150px) minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center;
+  gap: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.panel-jornada-combo:hover, .panel-jornada-combo:focus-visible { border-color: var(--primary); background: var(--primary-soft); outline: none; }
+.panel-jornada-combo :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-jornada-combo small { font-size: 11px; color: var(--ink-muted); }
+.panel-jornada-combo strong { font-size: 13px; }
+.panel-jornada-combo-nave { padding-right: 8px; }
+.panel-jornada-combo-tramo { min-width: 0; padding: 5px 9px; border-radius: 8px; background: var(--primary-soft); color: var(--primary-deep); }
+.panel-jornada-combo-tramo[data-area="rutas"] { background: color-mix(in srgb, var(--sky) 48%, var(--surface)); color: var(--lake); }
+.panel-jornada-combo-tramo[data-area="especiales"], .panel-jornada-combo-tramo[data-area="chapelco"] { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent-deep); }
+.panel-jornada-combo-tramo[data-propuesta] { background: var(--surface); border: 2px dashed currentColor; }
+.panel-jornada-combo-tramo small { color: inherit; opacity: .8; }
+/* El puente: una línea punteada con el lugar donde espera la nave y cuánto. */
+.panel-jornada-combo-puente { position: relative; display: grid; justify-items: center; min-width: 96px; padding: 0 10px; text-align: center; }
+.panel-jornada-combo-puente::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dotted var(--ink-muted); z-index: 0; }
+.panel-jornada-combo-puente :is(b, small) { position: relative; z-index: 1; padding: 0 4px; background: inherit; }
+.panel-jornada-combo-puente b { font-size: 12px; background: var(--surface); border-radius: 999px; }
+.panel-jornada-combo:hover .panel-jornada-combo-puente b { background: var(--primary-soft); }
+.panel-jornada-combo-accion { margin-left: 10px; padding: 5px 10px; border-radius: 999px; background: var(--primary); color: var(--surface); font-size: 12px; font-weight: 800; }
+
+/* Sin nave: una fila por servicio, toda tocable. */
+.panel-jornada-incidentes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.panel-jornada-incidentes li[draggable="true"] { cursor: grab; }
+.panel-jornada-incidentes button {
+  width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 6px 8px; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px;
+  background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.panel-jornada-incidentes button:hover, .panel-jornada-incidentes button:focus-visible { border-color: var(--primary); background: var(--primary-soft); outline: none; }
+.panel-jornada-incidentes :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-jornada-incidentes strong { font-size: 13px; }
+.panel-jornada-incidentes small { font-size: 11px; }
+.panel-jornada-incidente-hora { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
 
 .panel-jornada-tablero h2 { margin: 0; }
 .panel-jornada-tablero h2 small { font-size: 13px; font-weight: 600; }
-.panel-jornada-tablero-cabeza { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.panel-jornada-tablero { --recurso: 200px; }
+.panel-jornada-tablero-cabeza { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.panel-jornada-tablero-cabeza .modulo-filtros { margin: 0; }
+.panel-jornada-tablero { --recurso: 170px; }
 .panel-jornada-regla, .panel-jornada-linea { display: grid; grid-template-columns: var(--recurso) minmax(0, 1fr); }
 .panel-jornada-regla { position: sticky; top: 0; z-index: 2; background: var(--primary-soft); color: var(--primary-deep); border-radius: 8px 8px 0 0; }
-.panel-jornada-regla > strong { padding: 8px 10px; }
-.panel-jornada-regla > span { position: relative; min-height: 34px; margin: 0 8px; }
+.panel-jornada-regla > strong { padding: 5px 8px; font-size: 12px; }
+.panel-jornada-regla > span { position: relative; min-height: 26px; margin: 0 8px; }
 .panel-jornada-regla small { position: absolute; top: 50%; left: calc(var(--en) * 1%); transform: translate(-50%, -50%); font-size: 11px; font-variant-numeric: tabular-nums; }
 .panel-jornada-regla small[data-borde="inicio"] { transform: translate(0, -50%); }
 .panel-jornada-regla small[data-borde="fin"] { transform: translate(-100%, -50%); }
@@ -42,11 +83,16 @@
 }
 .panel-jornada-ahora::after { content: ""; position: absolute; bottom: -4px; left: 50%; transform: translateX(-50%); border: 4px solid transparent; border-bottom: 0; border-top-color: var(--ink); }
 
-.panel-jornada-linea { min-height: 62px; border-top: 1px solid var(--line); }
+.panel-jornada-linea { min-height: 42px; border-top: 1px solid var(--line); }
 .panel-jornada-linea[data-sobre] { background: var(--primary-soft); outline: 2px dashed var(--primary); outline-offset: -2px; }
+.panel-jornada-linea[data-ausente] { background: repeating-linear-gradient(135deg, transparent 0 8px, rgba(26, 37, 34, .04) 8px 16px); }
 .panel-jornada-linea:last-child { border-bottom: 1px solid var(--line); }
-.panel-jornada-recurso { display: grid; align-content: center; padding: 8px 10px; border-right: 1px solid var(--line); min-width: 0; }
-.panel-jornada-recurso small, .panel-jornada-bloque small { font-size: 11px; }
+.panel-jornada-recurso { display: grid; align-content: center; gap: 1px; padding: 4px 8px; border-right: 1px solid var(--line); min-width: 0; }
+.panel-jornada-recurso a { color: var(--ink); text-decoration: none; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-jornada-recurso a:hover { color: var(--primary); text-decoration: underline; }
+.panel-jornada-recurso small { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-jornada-recurso small[data-estado="ausente"] { color: var(--accent-deep); font-weight: 700; }
+.panel-jornada-sinhora { justify-self: start; padding: 0; border: 0; background: none; color: var(--primary); font: inherit; font-size: 11px; text-decoration: underline; cursor: pointer; }
 .panel-jornada-pista {
   position: relative; min-width: 0; margin: 0 8px;
   background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px calc(100% / var(--tramos)));
@@ -57,21 +103,29 @@
   background: rgba(26, 37, 34, .06); box-shadow: inset -1px 0 0 rgba(26, 37, 34, .12); pointer-events: none;
 }
 .panel-jornada-bloque {
-  position: absolute; top: 8px; bottom: 8px; left: var(--desde); width: var(--duracion); min-width: 30px;
-  display: grid; align-content: center; text-align: left; padding: 4px 6px; overflow: hidden;
-  border: 1px solid var(--line); border-radius: 8px; background: var(--primary-soft); color: var(--primary-deep); font-size: 12px; cursor: pointer;
+  position: absolute; top: 5px; bottom: 5px; left: var(--desde); width: var(--duracion); min-width: 26px;
+  display: grid; align-content: center; text-align: left; padding: 2px 6px; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--primary-soft); color: var(--primary-deep); font-size: 11px; line-height: 1.25; cursor: pointer;
 }
 .panel-jornada-bloque :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.panel-jornada-bloque:hover { filter: brightness(1.05); border-color: currentColor; }
+.panel-jornada-bloque small { font-size: 10px; }
+.panel-jornada-bloque:hover { filter: brightness(1.05); border-color: currentColor; z-index: 1; }
 .panel-jornada-bloque:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .panel-jornada-bloque[data-area="rutas"] { background: color-mix(in srgb, var(--sky) 48%, var(--surface)); color: var(--lake); }
 .panel-jornada-bloque[data-area="concesiones"] { background: var(--surface-2); color: var(--ink); }
 .panel-jornada-bloque[data-area="especiales"], .panel-jornada-bloque[data-area="chapelco"] { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent-deep); }
+/* La combinación posible: el servicio sin nave, punteado, en la línea de la nave que lo puede hacer. */
+.panel-jornada-bloque[data-propuesta] { background: var(--surface); border: 2px dashed currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.panel-jornada-puente {
+  position: absolute; top: 50%; left: var(--desde); width: var(--duracion); height: 0; border-top: 2px dotted var(--ink-muted);
+  pointer-events: none;
+}
+.panel-jornada-puente small { position: absolute; left: 50%; top: -9px; transform: translateX(-50%); padding: 0 4px; border-radius: 999px; background: var(--surface); color: var(--ink-muted); font-size: 10px; font-weight: 700; white-space: nowrap; }
 /* Cuánto lleva: una barrita abajo; lo terminado, más claro. */
 .panel-jornada-bloque[data-estado]::after { content: ""; position: absolute; bottom: 0; left: 0; width: calc(var(--avance) * 100%); height: 3px; background: currentColor; opacity: .55; pointer-events: none; }
 .panel-jornada-bloque[data-estado="hecho"] { opacity: .55; }
 .panel-jornada-vacio { display: none; }
-.panel-jornada-nota { margin: 10px 0 0; font-size: 12px; }
+.panel-jornada-nota { margin: 8px 0 0; font-size: 12px; }
 
 .panel-jornada-mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .panel-jornada-dia-semana { text-align: center; font-size: 12px; font-weight: 700; }
@@ -85,15 +139,29 @@
 .panel-jornada-agenda .panel-jornada-titulo-calendario { margin: 0 0 12px; }
 .panel-jornada-titulo-calendario::first-letter { text-transform: uppercase; }
 
-/* Lo comercial del Panel de siempre, debajo de la jornada. */
-.panel-comercial { margin-top: 28px; }
+/* Lo comercial del Panel de siempre, debajo de la jornada, también más compacto. */
+.panel-comercial { margin-top: 20px; }
+.panel-comercial .admin-card { padding: 12px 14px; border-radius: 14px; }
+.panel-comercial .panel-stats { gap: 8px; margin-bottom: 0; }
+.panel-comercial .panel-stat strong { font-size: 24px; }
+.panel-comercial .panel-section { margin-top: 16px; gap: 8px; }
+.panel-quick { gap: 8px; margin-bottom: 12px; }
+.panel-quick-link { padding: 9px 12px; border-radius: 12px; }
 
 @media (max-width: 800px) {
-  .panel-jornada-tablero { --recurso: 130px; }
+  .panel-jornada-tablero { --recurso: 120px; }
   .panel-jornada-incidentes { grid-template-columns: minmax(0, 1fr); }
+  .panel-jornada-combo { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; row-gap: 4px; }
+  .panel-jornada-combo-nave { grid-column: 1 / -1; display: flex; gap: 6px; align-items: baseline; }
 }
 @media (max-width: 620px) {
-  .panel-jornada-regresos li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .panel-jornada-combo { grid-template-columns: minmax(0, 1fr); }
+  .panel-jornada-combo-puente { min-height: 26px; }
+  .panel-jornada-combo-puente::before { display: none; }
+  .panel-jornada-dia .modulo-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  /* aeropuerto.css (cargado por el selector de combis) estira las cifras de cualquier pantalla: acá no. */
+  .panel-jornada-dia .modulo-cifras > div { grid-column: auto; }
+  .panel-jornada-combo-accion { margin: 4px 0 0; justify-self: start; }
   .panel-jornada-ayuda { display: none; } /* arrastrar no anda con el dedo: se asigna con el botón */
   .modulo-barra .panel-jornada-buscar { display: flex; }
   .panel-jornada-buscar input[type="search"] { flex: 1; width: auto; }
@@ -102,12 +170,12 @@
   .panel-jornada-recurso { border-right: 0; }
   .panel-jornada-pista { display: flex; flex-wrap: wrap; padding: 0 8px 7px; margin: 0; gap: 5px; background: none; }
   .panel-jornada-lineas[data-hoy] .panel-jornada-pista::before { display: none; }
-  .panel-jornada-bloque { position: relative; top: auto; bottom: auto; left: auto; width: auto; min-height: 42px; }
+  .panel-jornada-bloque { position: relative; top: auto; bottom: auto; left: auto; width: auto; min-height: 36px; }
+  .panel-jornada-puente { display: none; }
   .panel-jornada-vacio { display: block; }
   .panel-jornada-mes { gap: 3px; }
   .panel-jornada-mes-dia { min-height: 50px; border-radius: 8px; padding: 4px; gap: 2px; }
   .panel-jornada-mes-dia > header strong { font-size: 13px; }
   .panel-jornada-mes-total, .panel-jornada-mes-aviso { display: none; }
   .panel-jornada-mes-num { display: block; font-size: 11px; }
-  .panel-jornada-incidentes article { align-items: start; flex-wrap: wrap; }
 }

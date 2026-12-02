@@ -3,8 +3,8 @@ import { formatCurrency } from "@/lib/admin/salary";
 import type { AdminReceiptRow, getAdminOperationsSummary } from "@/lib/booking/operations";
 
 /**
- * Lo comercial del Panel de siempre (accesos, cifras, cobros y próximas salidas), igual que antes:
- * el Panel operativo de la Jornada se sumó arriba sin sacar nada (1-dic).
+ * Lo comercial del Panel de siempre (accesos, cifras y cobros). «Próximas salidas» se sacó el 2-dic:
+ * repetía Salidas del día y la Jornada de arriba.
  */
 type Operaciones = Awaited<ReturnType<typeof getAdminOperationsSummary>>;
 
@@ -57,7 +57,7 @@ export function AccesosRapidos({ operaciones }: { operaciones: Operaciones }) {
 }
 
 export function ResumenComercial({ operaciones, rutas, reservas }: { operaciones: Operaciones; rutas: number; reservas: number }) {
-  const { receiptsPending, receiptsRejected, upcomingDepartures, flightsWithoutVehicle } = operaciones;
+  const { receiptsPending, receiptsRejected, flightsWithoutVehicle } = operaciones;
   const pendientes = receiptsPending.count + receiptsRejected.count;
 
   return (
@@ -124,35 +124,6 @@ export function ResumenComercial({ operaciones, rutas, reservas }: { operaciones
         </div>
       </section>
 
-      <section className="panel-section">
-        <div className="panel-section-head">
-          <h2>Próximas salidas</h2>
-          <p>Ocupados sobre los asientos de cada unidad, sin contar reservas canceladas.</p>
-        </div>
-
-        <article className="admin-card panel-departures">
-          {upcomingDepartures.length ? (
-            <ul className="panel-list">
-              {upcomingDepartures.map((departure) => (
-                <li key={departure.id}>
-                  <span className="panel-when">{cuando.format(departure.departureAt)}</span>
-                  <span className="panel-item-main">
-                    {departure.routeLabel} · {departure.vehicle}
-                  </span>
-                  <span className={departure.occupied >= departure.capacity ? "panel-seats is-full" : "panel-seats"}>
-                    {departure.occupied}/{departure.capacity}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="panel-empty">No hay salidas cargadas para los próximos días.</p>
-          )}
-          <Link className="panel-link" href="/admin/rutas">
-            Gestionar rutas y salidas →
-          </Link>
-        </article>
-      </section>
     </div>
   );
 }
