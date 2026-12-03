@@ -11,23 +11,26 @@ import { ConfirmVehicleButton } from "../../../naves/[id]/confirm-vehicle-button
 
 export default async function EditAirportFlightPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ notice?: string }>;
+  searchParams: Promise<{ notice?: string; origen?: string }>;
 }) {
   const user = await getCurrentReservationsUserOrRedirect();
-  const [{ id }, { notice }] = await Promise.all([params, searchParams]);
+  const [{ id }, { notice, origen }] = await Promise.all([params, searchParams]);
   const flight = await prisma.flight.findUnique({ where: { id }, include: { _count: { select: { reservations: true } } } });
   if (!flight) notFound();
 
-  const back = `/admin/aeropuerto?date=${fechaLocal(flight.scheduledAt)}#vuelo-${id}`;
+  const calendar = origen === "calendario";
+  const back = calendar ? `/admin/aeropuerto/rutas?mes=${fechaLocal(flight.scheduledAt).slice(0, 7)}#partida-${id}` : `/admin/aeropuerto?date=${fechaLocal(flight.scheduledAt)}#vuelo-${id}`;
   return (
     <AdminShell title="Editar vuelo" eyebrow={flight.number} role={user.role} notice={notice}
-      action={<Link className="ghost-button" href={back}>Volver a vuelos</Link>}>
+      action={<Link className="ghost-button" href={back}>{calendar ? "Volver al calendario" : "Volver a vuelos"}</Link>}>
       <section className="plain-card admin-section">
         <h2>{flight.number}</h2>
         <p>Programado para {localInput(flight.scheduledAt).replace("T", " ")}.</p>
         {flight.estimatedAt ? <p>Horario estimado actual {localInput(flight.estimatedAt).replace("T", " ")}.</p> : null}
-        <form className="admin-form-grid" action={updateFlightAction}>
+        <form key={flight.updatedAt.toISOString()} className="admin-form-grid" action={updateFlightAction}>
           <input type="hidden" name="id" value={id} />
+          {calendar && <input type="hidden" name="origen" value="calendario" />}
+          <input type="hidden" name="version" value={flight.updatedAt.toISOString()} />
           <label>Estado
             <select name="status" defaultValue={flight.status}>
               {!FLIGHT_STATUSES.some((status) => status.code === flight.status)
@@ -35,7 +38,7 @@ export default async function EditAirportFlightPage({ params, searchParams }: {
               {FLIGHT_STATUSES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
             </select>
           </label>
-          <label>Nueva fecha y hora estimada (opcional)<input type="datetime-local" name="estimatedAt" /></label>
+          <label>Fecha y hora estimada (opcional)<input type="datetime-local" name="estimatedAt" defaultValue={flight.estimatedAt ? localInput(flight.estimatedAt) : ""} /></label>
           <div className="form-actions"><button className="button" type="submit">Guardar cambios</button></div>
         </form>
       </section>

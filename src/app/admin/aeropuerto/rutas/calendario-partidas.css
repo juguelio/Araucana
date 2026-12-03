@@ -1,0 +1,20 @@
+.airport-month { min-width: 0; }
+.airport-month-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.airport-month-heading h2 { margin: 0; }
+.airport-month-heading > span, .airport-month-day > small, .airport-month-flight small { color: var(--ink-muted); }
+.airport-month-heading > span { font-size: .875rem; }
+.airport-month-day { align-items: stretch; gap: 4px; }
+.airport-month-day h3 { margin: 0; font: inherit; font-weight: 700; }
+.airport-month-day h3 span { display: none; }
+.airport-month-day > small, .airport-month-flight small, .airport-month-alert { font-size: .75rem; }
+.airport-month-flight { display: grid; gap: 1px; padding: 5px 4px; border-top: 1px solid var(--line); color: var(--ink); font-size: .82rem; text-decoration: none; overflow-wrap: anywhere; }
+.airport-month-flight b { color: var(--primary); font-variant-numeric: tabular-nums; }
+.airport-month-flight:hover, .airport-month-flight:focus-visible { background: var(--primary-soft); text-decoration: underline; }
+.airport-month-alert { color: #84350d; }
+@media (max-width: 760px) {
+  .airport-month-grid { grid-template-columns: 1fr; }
+  .airport-month-grid .monthly-weekday { display: none; }
+  .airport-month-day { grid-column: 1 !important; min-height: 0; padding: 8px 12px; align-items: stretch; }
+  .airport-month-day h3 span { display: inline; }
+  .airport-month-flight { padding: 8px 4px; }
+}

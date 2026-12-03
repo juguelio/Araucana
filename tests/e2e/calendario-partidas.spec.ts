@@ -1,0 +1,58 @@
+import { randomUUID } from "node:crypto";
+import { PrismaClient } from "@prisma/client";
+import { expect, test } from "@playwright/test";
+import bcrypt from "bcryptjs";
+
+const url = process.env.E2E_DATABASE_URL;
+if (!url || process.env.E2E_ISOLATED_DATABASE !== "1" || !["localhost", "127.0.0.1"].includes(new URL(url).hostname)) {
+  throw new Error("Se requiere una base local aislada.");
+}
+const db = new PrismaClient({ datasourceUrl: url });
+const prefix = randomUUID();
+const email = `calendario-${prefix}@example.com`;
+const base = "/admin/aeropuerto/rutas";
+test.afterAll(async () => {
+  await db.flight.deleteMany({ where: { id: { startsWith: prefix } } });
+  await db.auditLog.deleteMany({ where: { actorEmail: email } });
+  await db.user.deleteMany({ where: { email } });
+  await db.$disconnect();
+});
+
+test("revisa todas las partidas del mes argentino y vuelve a la fecha editada", async ({ page }) => {
+  await db.user.create({ data: { email, name: "Operaciones", role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(prefix, 4) } });
+  const flight = { origin: "CPC", destination: "AEP", direction: "DEPARTURE", source: "ITINERARIO" };
+  const times = ["09:57", "13:00", "23:59"];
+  await db.flight.createMany({ data: [
+    ...times.map((time, i) => ({ ...flight, id: prefix + i, number: `JA${i}-${prefix.slice(0, 4)}`, scheduledAt: new Date(`2032-01-31T${time}:00-03:00`) })),
+    { ...flight, id: prefix + "next", number: "AR-next-" + prefix, scheduledAt: new Date("2032-02-01T00:00:00-03:00") },
+    { ...flight, id: prefix + "arrival", number: "AR-in-" + prefix, direction: "ARRIVAL", scheduledAt: new Date("2032-01-31T18:00:00-03:00") }
+  ] });
+  expect((await page.request.post("/api/v1/auth/login", { data: { email, password: prefix } })).status()).toBe(200);
+  await page.goto(base + "?mes=2032-01");
+  const day = page.getByRole("region", { name: "2032-01-31", exact: true });
+  await expect(day.getByRole("link")).toHaveCount(3);
+  await expect(page.locator(`#partida-${prefix}next`)).toHaveCount(0);
+  await day.getByRole("link").first().click();
+  await expect(page.getByRole("heading", { name: "Editar vuelo" })).toBeVisible();
+  await page.getByRole("combobox", { name: /Estado/ }).selectOption("DELAYED");
+  await page.getByLabel("Fecha y hora estimada").fill("2032-01-31T10:40");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page).toHaveURL(/aeropuerto\/rutas\?mes=2032-01.*#partida-/);
+  await expect(day.getByRole("link").first()).toContainText("Est. 10:40");
+  await expect(day.getByRole("link").first()).toContainText("Demorado");
+  await day.getByRole("link").first().click();
+  await expect(page.getByLabel("Fecha y hora estimada")).toHaveValue("2032-01-31T10:40");
+  await db.flight.update({ where: { id: prefix + "0" }, data: { status: "CANCELLED" } });
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByText(/El vuelo cambió mientras lo editabas/)).toBeVisible();
+  await expect(page.getByRole("combobox", { name: /Estado/ })).toHaveValue("CANCELLED");
+  await page.getByLabel("Fecha y hora estimada").fill("");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(day.getByRole("link").first()).toContainText("Cancelado");
+  await expect(day.getByRole("link").first()).not.toContainText("Est. 10:40");
+  await page.getByRole("link", { name: "Mes siguiente" }).click();
+  await expect(page.locator(`#partida-${prefix}next`)).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(`#partida-${prefix}next`)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

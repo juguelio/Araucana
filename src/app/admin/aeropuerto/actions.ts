@@ -210,9 +210,23 @@ export async function updateFlightAction(formData: FormData) {
   const prev = await prisma.flight.findUnique({ where: { id } });
   if (!prev) notice("El vuelo ya no existe.");
 
-  const estimate = estimatedAt ? localDateTime(estimatedAt, argentina) : prev.estimatedAt;
+  const calendar = value(formData, "origen") === "calendario";
+  const version = value(formData, "version");
+  function feedback(message: string): never {
+    const query = new URLSearchParams({ notice: message });
+    if (calendar) query.set("origen", "calendario");
+    redirect(`/admin/aeropuerto/${id}/editar?${query}`);
+  }
+  const stale = "El vuelo cambió mientras lo editabas. Revisá los datos actuales antes de guardar.";
+  if (version && version !== prev.updatedAt.toISOString()) feedback(stale);
+  let estimate = prev.estimatedAt;
+  if (estimatedAt && (!estimate || localInput(estimate) !== estimatedAt)) {
+    estimate = localDateTime(estimatedAt, argentina);
+  } else if (version && !estimatedAt) {
+    estimate = null;
+  }
   if ((status && status !== prev.status && !FLIGHT_STATUSES.some((item) => item.code === status)) || (estimatedAt && !estimate)) {
-    redirect(`/admin/aeropuerto/${id}/editar?notice=${encodeURIComponent("Revisá el estado y la hora estimada del vuelo.")}`);
+    feedback("Revisá el estado y la hora estimada del vuelo.");
   }
   const next = { status: status || prev.status, scheduledAt: prev.scheduledAt, estimatedAt: estimate };
 
@@ -222,7 +236,7 @@ export async function updateFlightAction(formData: FormData) {
   );
 
   const updated = await prisma.flight.update({
-    where: { id },
+    where: { id, updatedAt: prev.updatedAt },
     data: {
       status: next.status,
       estimatedAt: next.estimatedAt,
@@ -231,6 +245,9 @@ export async function updateFlightAction(formData: FormData) {
         ? { events: { create: { kind: cambio.kind, fromValue: cambio.fromValue, toValue: cambio.toValue } } }
         : {})
     }
+  }).catch(error => {
+    if (error?.code === "P2025") feedback(stale);
+    throw error;
   });
   await auditAirport({
     actor, entityId: id, entityLabel: flightLabel(prev), summary: "Estado u horario del vuelo cambiado a mano.",
@@ -241,6 +258,11 @@ export async function updateFlightAction(formData: FormData) {
   revalidatePath("/admin/aeropuerto");
   revalidatePath(`/admin/aeropuerto/${id}/editar`);
   const message = cambio ? `Cambio registrado: ${cambio.kind} (${next.status}).` : "Vuelo actualizado.";
+  revalidatePath("/admin/aeropuerto/rutas");
+  if (calendar) {
+    const query = new URLSearchParams({ mes: fechaLocal(prev.scheduledAt).slice(0, 7), notice: "Vuelo actualizado." });
+    redirect(`/admin/aeropuerto/rutas?${query}#partida-${id}`);
+  }
   redirect(`/admin/aeropuerto?${new URLSearchParams({ date: fechaLocal(prev.scheduledAt), notice: message })}#vuelo-${id}`);
 }
 

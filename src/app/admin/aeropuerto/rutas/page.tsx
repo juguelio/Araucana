@@ -4,8 +4,9 @@ import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { updateAirportRouteAction } from "../../rutas/actions";
 import { RouteForm } from "../../rutas/route-form";
+import { CalendarioPartidas } from "./calendario-partidas";
 
-export default async function AirportRoutesPage({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
+export default async function AirportRoutesPage({ searchParams }: { searchParams: Promise<{ notice?: string; mes?: string }> }) {
   const user = await getCurrentAdminOrRedirect();
   const [routes, params] = await Promise.all([
     prisma.travelRoute.findMany({ where: { bookingMode: "AIRPORT" }, orderBy: [{ from: "asc" }, { to: "asc" }] }),
@@ -15,6 +16,7 @@ export default async function AirportRoutesPage({ searchParams }: { searchParams
   return (
     <AdminShell role={user.role} eyebrow="Aeropuerto" title="Rutas de aeropuerto" notice={params.notice}
       action={<Link className="ghost-button" href="/admin/aeropuerto">Volver a aeropuerto</Link>}>
+      <CalendarioPartidas mes={params.mes} />
       {routes.map((route) => (
         <details key={route.id} className="plain-card admin-section">
           <summary>{route.from} → {route.to} · {route.isActive ? "Activa" : "Inactiva"}</summary>
