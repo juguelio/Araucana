@@ -35,6 +35,8 @@ export type ServicioDeJornada = {
   hasta: number;
   /** Escolar sin horario cargado: cuenta en el día pero no ocupa una franja. */
   sinHorario?: boolean;
+  /** Turno declarado en Concesiones. La franja interna sólo se usa para verificar ocupación. */
+  turnoDeclarado?: string;
   origen: string | null;
   destino: string | null;
   pasajeros: number;
@@ -77,7 +79,7 @@ export type EntradaJornada = {
     salida: Date | null; llegada: Date | null; primerDia: string; ultimoDia: string;
     asignaciones: Array<UnidadJornada & { startsAt: Date; endsAt: Date }> }>;
   chapelco: Array<{ routeId: string; dia: string; pasajeros: number; unidades: UnidadJornada[] }>;
-  escolares: Array<{ id: string; dia: string; nombre: string; ventana: { startsAt: Date; endsAt: Date } | null; unidades: UnidadJornada[] }>;
+  escolares: Array<{ id: string; dia: string; nombre: string; turnoDeclarado?: string; ventana: { startsAt: Date; endsAt: Date } | null; unidades: UnidadJornada[] }>;
 };
 
 const ms = (fecha: Date) => fecha.getTime();
@@ -154,7 +156,7 @@ export function serviciosDeJornada(entrada: EntradaJornada): ServicioDeJornada[]
   for (const escolar of entrada.escolares) {
     const inicio = inicioDelDia(escolar.dia);
     servicios.push({
-      clave: `escolar:${escolar.id}`, area: "concesiones", titulo: escolar.nombre, corto: escolar.nombre,
+      clave: `escolar:${escolar.id}`, area: "concesiones", titulo: escolar.nombre, corto: escolar.nombre, turnoDeclarado: escolar.turnoDeclarado,
       desde: escolar.ventana ? ms(escolar.ventana.startsAt) : inicio, hasta: escolar.ventana ? ms(escolar.ventana.endsAt) : inicio,
       ...(escolar.ventana ? {} : { sinHorario: true }),
       // El recorrido no guarda de dónde sale ni dónde termina: no se adivina.

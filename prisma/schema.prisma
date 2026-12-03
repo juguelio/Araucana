@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  panelAlerts PanelAlert[]
   schoolRunUnits SchoolRunUnit[]
   schoolRuns SchoolRun[]
   id           String    @id @default(cuid())
@@ -136,6 +137,7 @@ model TravelRoute {
 }
 
 model Vehicle {
+  panelAlerts PanelAlert[]
   schoolRunUnits SchoolRunUnit[]
   schoolRuns SchoolRun[]
   id           String     @id @default(cuid())
@@ -1121,4 +1123,21 @@ model DriverServiceMark {
   @@index([fecha, servicioId])
   @@index([driverId, fecha])
   @@index([servicioId, vehicleId, tipo])
+}
+
+/// Aviso de oficina sobre una nave o un chofer, visible desde el día indicado hasta su resolución.
+model PanelAlert {
+  id           String    @id
+  vehicleId    String?
+  vehicle      Vehicle?  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  driverId     String?
+  driver       User?     @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  message      String
+  fromDay      DateTime  @db.Date
+  createdAt    DateTime  @default(now())
+  createdById  String
+  resolvedAt   DateTime?
+  resolvedById String?
+
+  @@index([resolvedAt, fromDay])
 }

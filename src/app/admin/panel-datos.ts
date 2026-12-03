@@ -14,18 +14,30 @@ export const AREAS_DEL_PANEL: AreaJornada[] = ["aeropuerto", "rutas", "especiale
 export const ETIQUETA_AREA = ETIQUETA_AREA_JORNADA;
 export const esArea = (valor: unknown): valor is AreaJornada => typeof valor === "string" && (AREAS_DEL_PANEL as string[]).includes(valor);
 
-export function parametrosPanel(dia: string, vista: Vista, area?: AreaJornada, recursos?: Recursos, busqueda?: string, pagina = 1) {
+/** Una URL sin áreas muestra toda la operación. También admite los enlaces históricos de una sola área. */
+export function leerAreas(raw: string | string[] | undefined): AreaJornada[] {
+  const valores = (Array.isArray(raw) ? raw : [raw ?? ""]).flatMap((valor) => valor.split(","));
+  const areas = AREAS_DEL_PANEL.filter((area) => valores.includes(area));
+  return areas.length === AREAS_DEL_PANEL.length ? [] : areas;
+}
+
+export function alternarArea(areas: AreaJornada[], area: AreaJornada) {
+  return leerAreas(areas.includes(area) ? areas.filter((a) => a !== area) : [...areas, area]);
+}
+
+export function parametrosPanel(dia: string, vista: Vista, area?: AreaJornada[] | AreaJornada, recursos?: Recursos, busqueda?: string, pagina = 1) {
   const clave = vista === "mes" ? "month" : vista === "semana" ? "semana" : "date";
   const params = new URLSearchParams({ vista, [clave]: vista === "mes" ? dia.slice(0, 7) : dia });
   if (vista === "mes" && !dia.endsWith("-01")) params.set("date", dia);
-  if (area) params.set("area", area);
+  const filtro = Array.isArray(area) ? area.join(",") : area;
+  if (filtro) params.set("area", filtro);
   if (recursos === "choferes") params.set("recursos", recursos);
   if (busqueda) params.set("q", busqueda);
   if (vista === "dia" && pagina > 1) params.set("page", String(pagina));
   return params;
 }
 
-export function hrefPanel(dia: string, vista: Vista, area?: AreaJornada, recursos?: Recursos, busqueda?: string, pagina = 1) {
+export function hrefPanel(dia: string, vista: Vista, area?: AreaJornada[] | AreaJornada, recursos?: Recursos, busqueda?: string, pagina = 1) {
   return `/admin?${parametrosPanel(dia, vista, area, recursos, busqueda, pagina)}`;
 }
 

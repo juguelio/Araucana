@@ -19,6 +19,7 @@ import { paginar } from "@/lib/admin/list-order";
 import { diasDeSemana, fechaUTC, lunesDe } from "@/lib/school-runs/week";
 import { diasDelServicio, sinNave, type AreaJornada, type ServicioDeJornada } from "@/lib/operations/jornada";
 import { absenceLabel } from "@/lib/driver/absences";
+import { AlertarRecurso } from "./alertas-del-panel";
 import { avisosDeRegreso, type AvisoRegreso } from "./panel-regresos";
 import { armarPlan, opcionesDeRegreso, proyectarDisponibilidad, type ChoferPanel, type ContextoPanel, type NavePanel, type Propuesta, type Turno } from "./panel-disponibilidad";
 import {
@@ -32,7 +33,7 @@ export type Vencimiento = { dia: string; vehicleId: string; nave: string; que: s
 /** Una ausencia de chofer (vacaciones, licencia, franco pedido) entre dos días, ambos incluidos. */
 export type Ausencia = { driverId: string; desde: string; hasta: string; motivo: string; aprobada: boolean };
 
-type Contexto = { dia: string; vista: Vista; area?: AreaJornada; recursos: Recursos; busqueda: string };
+type Contexto = { dia: string; vista: Vista; area: AreaJornada[]; recursos: Recursos; busqueda: string };
 type Seleccion = { servicio: ServicioDeJornada; nave?: string };
 
 const fechaCompleta = new Intl.DateTimeFormat("es-AR", { dateStyle: "full", timeZone: "UTC" });
@@ -75,7 +76,7 @@ function Agenda({ dia, area, vista, recursos, busqueda, serviciosDe, vencimiento
   const cards = dias.map((fecha) => {
     const fechaDia = fechaUTC(fecha)!;
     const href = hrefPanel(fecha, "dia", area, recursos, busqueda);
-    const visibles = serviciosDe(fecha).filter((s) => (!area || s.area === area) && (!busqueda || s.unidades.some((u) =>
+    const visibles = serviciosDe(fecha).filter((s) => (!area.length || area.includes(s.area)) && (!busqueda || s.unidades.some((u) =>
       coincidencias.naves.has(u.vehicleId) || (u.driverId && coincidencias.choferes.has(u.driverId)))));
     const faltan = busqueda ? [] : visibles.filter(sinNave);
     const vencen = vencimientosDe(fecha).filter((v) => !busqueda || coincidencias.naves.has(v.vehicleId));
@@ -96,7 +97,7 @@ function Agenda({ dia, area, vista, recursos, busqueda, serviciosDe, vencimiento
       <p className="weekly-calendar-count">{cuenta}{ausentes ? ` · ${plural(ausentes, "chofer ausente", "choferes ausentes")}` : ""}</p>
       <div className="weekly-calendar-cards">
         {faltan.slice(0, 4).map((s) => <Link key={s.clave} href={href} className="weekly-calendar-card">
-          <span className="weekly-calendar-kicker">{s.sinHorario ? "Sin horario" : horaPlan(fecha, minutosDelDia(fecha, s.desde))} · {ETIQUETA_AREA[s.area]}</span>
+          <span className="weekly-calendar-kicker">{s.turnoDeclarado ?? (s.sinHorario ? "Sin horario" : horaPlan(fecha, minutosDelDia(fecha, s.desde)))} · {ETIQUETA_AREA[s.area]}</span>
           <strong>{s.titulo}</strong>
           <span className="weekly-calendar-status" data-tone="warning">Sin nave</span>
         </Link>)}
@@ -105,7 +106,7 @@ function Agenda({ dia, area, vista, recursos, busqueda, serviciosDe, vencimiento
           <strong>Vence {v.que} · {v.nave}</strong>
         </Link>)}
         {!faltan.length && visibles.slice(0, 2).map((s) => <Link key={s.clave} href={href} className="weekly-calendar-card">
-          <span>{s.sinHorario ? "Sin horario" : horaPlan(fecha, minutosDelDia(fecha, s.desde))} · {ETIQUETA_AREA[s.area]}</span><strong>{s.titulo}</strong>
+          <span>{s.turnoDeclarado ?? (s.sinHorario ? "Sin horario" : horaPlan(fecha, minutosDelDia(fecha, s.desde)))} · {ETIQUETA_AREA[s.area]}</span><strong>{s.titulo}</strong>
         </Link>)}
       </div>
       <Link className="weekly-calendar-day-link" href={href}>Ver el día →</Link>
@@ -166,6 +167,8 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
   vencimientos: Vencimiento[]; ausencias: Ausencia[]; ahora: number;
 }) {
   const [seleccion, setSeleccion] = useState<Seleccion | null>(null);
+  const [incluirSinServicios, setIncluirSinServicios] = useState(false);
+  const [lineaDeTiempo, setLineaDeTiempo] = useState(false);
   const [sobre, setSobre] = useState<string | null>(null);
   const ahora = useAhora(ahoraInicial, vista === "dia", seleccion !== null);
   const hoy = ahoraEnArgentina(ahora).dia;
@@ -205,12 +208,12 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
 
   const plan = armarPlan(servicios, dia);
   const delDia = serviciosDe(dia);
-  const visibles = delDia.filter((s) => !area || s.area === area);
+  const visibles = delDia.filter((s) => !area.length || area.includes(s.area));
   const pendientes = visibles.filter(sinNave);
   const flota = proyectarDisponibilidad(plan, dia, aLas, ctx);
   const libres = flota.filter((d) => !d.activo && d.destino).length;
   const avisos = avisosDeRegreso(servicios, dia, ahora, ctx).filter(({ servicio, nave, chofer }) =>
-    (!area || servicio.area === area) && (!busqueda || coincidencias.naves.has(nave.id) || Boolean(chofer && coincidencias.choferes.has(chofer))));
+    (!area.length || area.includes(servicio.area)) && (!busqueda || coincidencias.naves.has(nave.id) || Boolean(chofer && coincidencias.choferes.has(chofer))));
   const libresParaRegreso = avisos.filter((a) => a.desde <= ahora);
   const revisar = visibles.filter((s) => dia >= hoy && s.area === "especiales" && s.unidades.length &&
     (!s.destino || !s.origen || s.llegadaItinerario == null) && s.unidades.some((u) => !busqueda ||
@@ -237,7 +240,7 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
   // Primero las que trabajan (por hora del primer servicio), después las libres.
   const primerServicio = (id: string) => Math.min(...deLaFila(id).filter((s) => !s.sinHorario).map((s) => s.desde), Infinity);
   const filas = (porNave ? naves.map((n) => ({ id: n.id, label: n.name, seats: n.seats })) : choferes.map((c) => ({ ...c, seats: 0 })))
-    .filter((fila) => !busqueda || ids.has(fila.id))
+    .filter((fila) => (!busqueda || ids.has(fila.id)) && (!area.length || incluirSinServicios || deLaFila(fila.id).length > 0))
     .sort((a, b) => primerServicio(a.id) - primerServicio(b.id) || a.label.localeCompare(b.label, "es"));
   const listado = paginar(filas, pagina, RECURSOS_POR_PAGINA);
 
@@ -256,7 +259,7 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
   const vencenHoy = vencimientosDe(dia);
   const ausentesHoy = new Map(ausentesDe(dia).map((a) => [a.driverId, a]));
   const ausentes = [...ausentesHoy.values()].filter((a) => a.aprobada).length;
-  const franja = (s: ServicioDeJornada) => s.sinHorario ? "Sin horario" : `${horaPlan(dia, minutosDelDia(dia, s.desde))}–${horaPlan(dia, minutosDelDia(dia, s.hasta))}`;
+  const franja = (s: ServicioDeJornada) => s.turnoDeclarado ?? (s.sinHorario ? "Sin horario" : `${horaPlan(dia, minutosDelDia(dia, s.desde))}–${horaPlan(dia, minutosDelDia(dia, s.hasta))}`);
   const recorrido = (s: Pick<ServicioDeJornada, "origen" | "destino">) => s.origen || s.destino ? `${s.origen ?? "¿?"} → ${s.destino ?? "¿?"}` : "";
   // El viaje que deja la nave donde sale la propuesta: el que termina cuando se libera.
   const viajeAnterior = ({ par, disponibilidad }: Propuesta): Turno | undefined =>
@@ -265,7 +268,7 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
 
   return <div className="panel-jornada-dia">
     <Cifras etiqueta="Resumen de la jornada" cifras={[
-      { rotulo: area ? "Servicios del área" : "Servicios del día", valor: visibles.length, href: "#jornada" },
+      { rotulo: area.length ? "Servicios seleccionados" : "Servicios del día", valor: visibles.length, href: "#jornada" },
       { rotulo: "Sin nave", valor: pendientes.length, alerta: pendientes.length > 0, href: opciones.length ? "#vuelta" : "#pendientes",
         detalle: opciones.length ? `${conPropuesta.size} se pueden combinar` : null },
       { rotulo: `Naves libres ${momento}`, valor: libres, href: "#jornada" },
@@ -339,7 +342,7 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
           onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData(ARRASTRE, s.clave); }}
           onDragEnd={() => setSobre(null)}>
           <button type="button" data-area={s.area} onClick={() => abrir(s)} aria-label={`Asignar nave y chofer · ${s.titulo}`}>
-            <span className="panel-jornada-incidente-hora">{s.sinHorario ? "s/h" : horaPlan(dia, minutosDelDia(dia, s.desde))}</span>
+            <span className="panel-jornada-incidente-hora">{s.turnoDeclarado ?? (s.sinHorario ? "s/h" : horaPlan(dia, minutosDelDia(dia, s.desde)))}</span>
             <span><strong>{s.titulo}</strong>
               <small className="muted">{[recorrido(s), s.pasajeros ? plural(s.pasajeros, "pasajero", "pasajeros") : "", ETIQUETA_AREA[s.area]].filter(Boolean).join(" · ")}</small></span>
             <span className="panel-jornada-combo-accion">Asignar</span>
@@ -348,7 +351,7 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
       </ul>
     </section>}
 
-    <section className="plain-card admin-section panel-jornada-tablero" id="jornada">
+    <section className="plain-card admin-section panel-jornada-tablero" id="jornada" data-agenda={!lineaDeTiempo || undefined}>
       <header className="panel-jornada-tablero-cabeza"><h2>{porNave ? "Jornada de la flota" : "Jornada de choferes"}{esHoy ? <small className="muted"> · Hoy · {hora(aLas)}</small> : null}</h2>
         <div className="inline-actions">
         {avisos.length > 0 && <a className="table-link" href="#regresos">{plural(avisos.length, "regreso para gestionar", "regresos para gestionar")}</a>}
@@ -358,10 +361,17 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
           { id: "choferes", etiqueta: "Por chofer", href: `${hrefPanel(dia, "dia", area, "choferes", busqueda)}#jornada` }
         ]} /></div>
       </header>
+      <div className="panel-formato"><div className="panel-segmentos" role="group" aria-label="Formato de jornada">
+        <button type="button" aria-pressed={!lineaDeTiempo} onClick={() => setLineaDeTiempo(false)}>Agenda</button>
+        <button type="button" aria-pressed={lineaDeTiempo} onClick={() => setLineaDeTiempo(true)}>Línea de tiempo</button>
+      </div>{area.length > 0 && <label className="panel-incluir-libres"><input type="checkbox" checked={incluirSinServicios}
+        onChange={(e) => setIncluirSinServicios(e.target.checked)}/> Incluir {porNave ? "naves" : "choferes"} sin servicio seleccionado</label>}</div>
+      {!busqueda && area.length > 0 && !listado.total && <p className="muted">Sin {porNave ? "naves" : "choferes"} asignados a los servicios seleccionados.</p>}
       {busqueda && <p className="muted" role="status">{listado.total
         ? `${plural(listado.total, porNave ? "nave" : "chofer", porNave ? "naves" : "choferes")} para «${busqueda}».`
         : `Sin resultados para «${busqueda}» en esta vista.`}</p>}
-      {!!listado.items.length && <div className="panel-jornada-regla" style={estiloRegla}><strong>{porNave ? "Nave" : "Chofer"}</strong>
+      {!lineaDeTiempo && listado.total > 0 && <div className="panel-agenda-cabecera"><span>{porNave ? "Nave y disponibilidad" : "Chofer y disponibilidad"}</span><span>Servicios de la jornada</span></div>}
+      {lineaDeTiempo && !!listado.items.length && <div className="panel-jornada-regla" style={estiloRegla}><strong>{porNave ? "Nave" : "Chofer"}</strong>
         <span>{marcas.map((t) => <small key={t} data-borde={t === inicio ? "inicio" : t === fin ? "fin" : undefined} style={{ "--en": pos(t) } as CSSProperties}>{hora(t)}</small>)}
           {esHoy && aLas >= inicio && aLas <= fin && <b className="panel-jornada-ahora" aria-label={`Ahora, ${hora(aLas)}`}>{hora(aLas)}</b>}</span>
       </div>}
@@ -375,8 +385,8 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
           const sinHorario = tarjetas.filter((s) => s.sinHorario);
           const propuestas = porNave ? propuestasDe(fila.id) : [];
           const estado = ausencia ? `${absenceLabel(ausencia.motivo)}${ausencia.aprobada ? "" : " (pendiente)"}`
-            : nave ? nave.destino ? `${nave.activo ? `Libera ${horaPlan(dia, nave.desde)}` : "Libre"} en ${nave.destino}` : "Dónde se libera: sin dato"
-            : turno ? `En servicio hasta ${horaPlan(dia, turno.hasta)}` : esHoy ? `Sin servicio a las ${hora(aLas)}` : plural(conHorario.length, "servicio", "servicios");
+            : nave ? nave.destino ? `${nave.activo ? `Libera ${horaPlan(dia, nave.desde)}` : "Libre"} en ${nave.destino}` : "Lugar de liberación a confirmar"
+            : turno ? turno.servicio.turnoDeclarado ? `Turno · ${turno.servicio.turnoDeclarado}` : `En servicio hasta ${horaPlan(dia, turno.hasta)}` : esHoy ? `Sin servicio a las ${hora(aLas)}` : plural(conHorario.length, "servicio", "servicios");
           return <div key={fila.id} className="panel-jornada-linea" data-sobre={sobre === fila.id || undefined} data-ausente={ausencia?.aprobada || undefined}
             onDragOver={(e) => { if (porNave && e.dataTransfer.types.includes(ARRASTRE)) { e.preventDefault(); setSobre(fila.id); } }}
             onDragLeave={(e) => { if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setSobre(null); }}
@@ -392,20 +402,22 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
             <div className="panel-jornada-recurso">
               <Link href={porNave ? `/admin/naves/${fila.id}` : `/admin/choferes/${fila.id}`}><strong>{fila.label}</strong>{fila.seats ? <small> · {fila.seats} lug.</small> : null}</Link>
               <small className="muted" data-estado={ausencia ? "ausente" : undefined}>{estado}{nave && nave.proximo !== null ? ` · próximo ${horaPlan(dia, nave.proximo)}` : ""}</small>
+              <AlertarRecurso tipo={recursos} id={fila.id} nombre={fila.label}/>
               {sinHorario.map((s) => <button key={s.clave} type="button" className="panel-jornada-sinhora" onClick={() => abrir(s)}>{s.titulo} · sin horario</button>)}</div>
             <div className="panel-jornada-pista">
               {conHorario.map((s) => {
                 const desde = minutosDelDia(dia, s.desde), hasta = minutosDelDia(dia, s.hasta);
-                const etiqueta = `${horaPlan(dia, desde)}–${horaPlan(dia, hasta)}`;
+                const etiqueta = franja(s);
                 const otras = s.unidades.filter((u) => u[campo] !== fila.id).length;
                 const avance = esHoy ? Math.min(1, Math.max(0, (aLas - desde) / Math.max(1, hasta - desde))) : 0;
                 const conQuien = porNave ? nombreChofer(s.unidades.find((u) => u.vehicleId === fila.id)?.driverId)
                   : nombreNave.get(s.unidades.find((u) => u.driverId === fila.id)?.vehicleId ?? "") ?? "";
                 return <button key={s.clave} type="button" className="panel-jornada-bloque" data-area={s.area}
-                  data-estado={esHoy ? (avance >= 1 ? "hecho" : avance > 0 ? "curso" : undefined) : undefined}
+                  data-turno={s.turnoDeclarado ? true : undefined} data-estado={esHoy && !s.turnoDeclarado ? (avance >= 1 ? "hecho" : avance > 0 ? "curso" : undefined) : undefined}
                   onClick={() => abrir(s)} title={`${s.titulo} · ${etiqueta}${recorrido(s) ? ` · ${recorrido(s)}` : ""} · ${conQuien}${otras ? ` · +${otras} ${porNave ? "naves" : "choferes"}` : ""}`}
                   style={{ "--desde": `${pos(desde)}%`, "--duracion": `${pos(hasta) - pos(desde)}%`, "--avance": avance } as CSSProperties}>
-                  <strong>{s.corto}</strong><small>{s.destino && s.destino !== s.origen ? `→ ${s.destino} · ` : ""}{etiqueta}</small>
+                  {!lineaDeTiempo && <span className="panel-agenda-area">{ETIQUETA_AREA[s.area]}</span>}
+                  <strong>{s.corto}</strong><small>{s.destino && s.destino !== s.origen ? `→ ${s.destino} · ` : ""}{etiqueta}{!lineaDeTiempo && conQuien ? ` · ${conQuien}` : ""}</small>
                 </button>;
               })}
               {/* La combinación posible, dibujada en la línea de la nave: la espera donde quedó y el servicio sin nave, punteado. */}
@@ -419,14 +431,14 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
                   <strong>+ {turno.servicio.corto}</strong><small>{recorrido(turno.servicio)} · {horaPlan(dia, turno.desde)}</small>
                 </button>
               </Fragment>)}
-              {!conHorario.length && !propuestas.length && <small className="panel-jornada-vacio muted">{ausencia?.aprobada ? estado : area ? "Sin servicios en esta área" : "Sin servicios"}</small>}
+              {!conHorario.length && !propuestas.length && <small className="panel-jornada-vacio muted">{ausencia?.aprobada ? estado : area.length ? "Sin servicios seleccionados" : "Sin servicios"}</small>}
             </div>
           </div>;
         })}
       </div>
-      <p className="muted panel-jornada-nota">{porNave
+      {lineaDeTiempo && <p className="muted panel-jornada-nota">{porNave
         ? <>Punteado: un servicio sin nave que esa nave puede hacer después de su viaje. Una nave sin servicios antes cuenta en San Martín; los traslados salen de la duración de las rutas cargadas.</>
-        : <>Las ausencias se cargan en Choferes.</>}</p>
+        : <>Las ausencias se cargan en Choferes.</>}</p>}
       <Paginador page={listado.page} totalPages={listado.totalPages} total={listado.total} desde={listado.desde} hasta={listado.hasta}
         etiqueta={porNave ? "naves" : "choferes"} hrefPagina={(numero) => `${hrefPanel(dia, "dia", area, recursos, busqueda, numero)}#jornada`} />
     </section>

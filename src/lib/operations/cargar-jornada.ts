@@ -5,6 +5,7 @@ import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
 import { pasajerosOcupados } from "@/lib/airport/booking";
 import { privateStopsSchema } from "@/lib/airport/private-transfer";
 import { CHAPELCO_BOOKING_MODE, chapelcoActiveReservationStatuses } from "@/lib/chapelco/constants";
+import { leerTurno } from "@/lib/school-runs/dia";
 import { schoolTripWindow } from "@/lib/driver/school-trip-conflicts";
 import { legSchema, localDateTime, type Leg } from "@/lib/special-trips/data";
 import { HIDDEN_DEPARTURE_STATUSES, dayRange } from "./day-board";
@@ -137,7 +138,7 @@ export async function cargarJornada(desde: string, hasta = desde): Promise<Servi
     escolares: escolares.map((escolar) => {
       const dia = diaDe(escolar.serviceDate);
       return {
-        id: escolar.id, dia, nombre: escolar.routeName, ventana: schoolTripWindow(dia, escolar.shift),
+        id: escolar.id, dia, nombre: escolar.routeName, turnoDeclarado: leerTurno(escolar.shift).etiqueta, ventana: schoolTripWindow(dia, escolar.shift),
         unidades: [...(escolar.vehicleId ? [{ vehicleId: escolar.vehicleId, driverId: escolar.driverId }] : []), ...escolar.extraUnits]
       };
     })

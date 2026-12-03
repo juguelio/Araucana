@@ -1,23 +1,22 @@
+import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
-import { BarraDelDia, BarraDelMes, BarraDeSemana, ChipsDeFiltro, SelectorDeVista } from "@/components/modulo/modulo";
+import { BarraDelDia, BarraDelMes, BarraDeSemana, SelectorDeVista } from "@/components/modulo/modulo";
 import { leerPagina } from "@/lib/admin/list-order";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
-import { countAdminReservations, listPublicRoutes } from "@/lib/booking/repository";
-import { getAdminOperationsSummary } from "@/lib/booking/operations";
 import { prisma } from "@/lib/db/prisma";
 import { opcionesParaAsignar } from "@/lib/fleet/opciones";
 import { cargarJornada } from "@/lib/operations/cargar-jornada";
 import { lugarDeJornada } from "@/lib/operations/jornada";
 import { etiquetaDeSemana, leerSemana, lunesDe, sumarDias } from "@/lib/school-runs/week";
 import { LogoutButton } from "./logout-button";
-import { AREAS_DEL_PANEL, ETIQUETA_AREA, ahoraEnArgentina, diasDelMes, esArea, hrefPanel, mesVecino, type Recursos, type Vista } from "./panel-datos";
+import { AREAS_DEL_PANEL, ETIQUETA_AREA, ahoraEnArgentina, diasDelMes, leerAreas, alternarArea, hrefPanel, mesVecino, type Recursos, type Vista } from "./panel-datos";
 import { claveDeTramo } from "./panel-disponibilidad";
 import { BuscadorDeRecursos, PanelJornada, type Ausencia, type Vencimiento } from "./panel-jornada";
-import { AccesosRapidos, ResumenComercial } from "./resumen-comercial";
+import { AlertasDelPanel, AlertasDeLaJornada } from "./alertas-del-panel";
 import "./panel.css";
 import "./panel-jornada.css";
 
-type Query = { vista?: string; date?: string; semana?: string; month?: string; area?: string; recursos?: string; q?: string; page?: string; notice?: string };
+type Query = { vista?: string; date?: string; semana?: string; month?: string; area?: string | string[]; recursos?: string; q?: string; page?: string; notice?: string };
 
 const VENCIMIENTOS = [["rtoDueAt", "RTO"], ["technicalInspectionDueAt", "técnica"], ["policyDueAt", "póliza"]] as const;
 
@@ -62,7 +61,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   const ahora = Date.now();
   const hoy = ahoraEnArgentina(ahora).dia;
   const vista: Vista = params.vista === "semana" || params.vista === "mes" ? params.vista : "dia";
-  const area = esArea(params.area) ? params.area : undefined;
+  const area = leerAreas(params.area);
   const recursos: Recursos = params.recursos === "choferes" ? "choferes" : "naves";
   const fecha = vista === "semana" ? leerSemana(params.semana) : vista === "mes" ? leerSemana(`${params.month}-01`) : leerSemana(params.date);
   const dia = fecha ?? hoy;
@@ -76,39 +75,56 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   const [desde, hasta] = vista === "dia" ? [sumarDias(dia, -1), sumarDias(dia, 1)]
     : vista === "semana" ? [lunes, sumarDias(lunes, 6)] : [diasDelMes(dia)[0], diasDelMes(dia).at(-1)!];
 
-  const [servicios, { naves, choferes }, traslados, vencimientos, ausencias, rutas, reservas, operaciones] = await Promise.all([
+  const [servicios, { naves, choferes }, traslados, vencimientos, ausencias, alertas] = await Promise.all([
     cargarJornada(desde, hasta), opcionesParaAsignar(), vista === "dia" ? cargarTraslados() : {}, cargarVencimientos(desde, hasta),
-    cargarAusencias(desde, hasta), listPublicRoutes(), countAdminReservations(), getAdminOperationsSummary()
+    cargarAusencias(desde, hasta), prisma.panelAlert.findMany({
+      where: { resolvedAt: null, fromDay: { lte: new Date((vista === "dia" ? dia : hasta) + "T00:00:00Z") } },
+      select: { id: true, message: true, fromDay: true, vehicle: { select: { id: true, name: true } }, driver: { select: { id: true, name: true, email: true } } },
+      orderBy: [{ fromDay: "desc" }, { createdAt: "desc" }, { id: "asc" }]
+    })
   ]);
 
   const href = (en: string, tipo = vista, rubro = area) => hrefPanel(en, tipo, rubro, recursos, busqueda);
-  const ocultos = { vista, area, recursos: recursos === "choferes" ? recursos : undefined, q: busqueda };
+  const ocultos = { vista, area: area.join(",") || undefined, recursos: recursos === "choferes" ? recursos : undefined, q: busqueda };
   const buscador = <BuscadorDeRecursos dia={foco} vista={vista} area={area} recursos={recursos} busqueda={busqueda} />;
 
-  return <AdminShell role={user.role} title="Panel" eyebrow="Gestión comercial y operativa" action={<LogoutButton />} notice={params.notice}>
-    <p className="panel-session muted">Sesión de {user.email}</p>
-    <AccesosRapidos operaciones={operaciones} />
-
-    <SelectorDeVista actual={vista} opciones={[
-      { id: "dia", etiqueta: "Día", href: href(foco, "dia") },
-      { id: "semana", etiqueta: "Semana", href: href(foco, "semana") },
-      { id: "mes", etiqueta: "Mes", href: href(foco, "mes") }
-    ]} />
+  return <AdminShell role={user.role} title="Panel" eyebrow="Operaciones" action={<LogoutButton />} notice={params.notice}>
+    <div className="panel-herramientas">
+      <SelectorDeVista actual={vista} opciones={[
+        { id: "dia", etiqueta: "Día", href: href(foco, "dia") },
+        { id: "semana", etiqueta: "Semana", href: href(foco, "semana") },
+        { id: "mes", etiqueta: "Mes", href: href(foco, "mes") }
+      ]} />
+      <nav className="inline-actions" aria-label="Accesos rápidos">
+        <a className="table-link" href="#alertas">Alertas</a>
+        <Link className="table-link" href={`/admin/aeropuerto?date=${foco}`}>Ver vuelos</Link>
+        <Link className="ghost-button" href="/admin/reservas/nueva">Nueva reserva</Link>
+      </nav>
+    </div>
     {vista === "dia" && <BarraDelDia key={dia} accion="/admin" fecha={dia} anterior={href(sumarDias(dia, -1))}
       siguiente={href(sumarDias(dia, 1))} ocultos={ocultos}>{buscador}</BarraDelDia>}
     {vista === "semana" && <BarraDeSemana key={lunes} accion="/admin" lunes={lunes} rango={etiquetaDeSemana(lunes)}
       anterior={href(sumarDias(lunes, -7))} siguiente={href(sumarDias(lunes, 7))} ocultos={ocultos}>{buscador}</BarraDeSemana>}
     {vista === "mes" && <BarraDelMes key={dia} accion="/admin" mes={dia.slice(0, 7)}
       anterior={href(mesVecino(dia, -1))} siguiente={href(mesVecino(dia, 1))} ocultos={ocultos}>{buscador}</BarraDelMes>}
-    <ChipsDeFiltro etiqueta="Área de servicio" actual={area ?? "todas"} filtros={[
-      { id: "todas", etiqueta: "Todas las áreas", href: hrefPanel(foco, vista, undefined, recursos, busqueda) },
-      ...AREAS_DEL_PANEL.map((id) => ({ id, etiqueta: ETIQUETA_AREA[id], href: href(foco, vista, id) }))
-    ]} />
+    <nav aria-label="Tipos de servicio" className="panel-servicios">
+      <span>Servicios</span>
+      <Link scroll={false} aria-current={!area.length ? "true" : undefined} href={hrefPanel(foco, vista, [], recursos, busqueda)}>Todos</Link>
+      {AREAS_DEL_PANEL.map((id) => <Link key={id} scroll={false} aria-label={`${area.includes(id) ? "Quitar" : "Ver"} ${ETIQUETA_AREA[id]}`}
+        aria-current={area.includes(id) ? "true" : undefined} href={href(foco, vista, alternarArea(area, id))}>
+        <span aria-hidden="true">{area.includes(id) ? "✓" : "+"}</span> {ETIQUETA_AREA[id]}</Link>)}
+    </nav>
+    <AlertasDeLaJornada key={foco + recursos} recursos={recursos}>
+    <AlertasDelPanel dia={foco} naves={naves} choferes={choferes}
+      busqueda={busqueda} desde={vista === "dia" ? dia : desde} hasta={vista === "dia" ? dia : hasta}
+      vencimientos={vencimientos} ausencias={ausencias}
+      alertas={alertas.map((a) => ({ id: a.id, mensaje: a.message, fecha: a.fromDay.toISOString().slice(0, 10),
+        tipo: a.vehicle ? "naves" : "choferes", recurso: a.vehicle?.id ?? a.driver!.id, nombre: a.vehicle?.name ?? a.driver?.name ?? a.driver!.email }))} />
 
     <PanelJornada vista={vista} dia={dia} area={area} recursos={recursos} busqueda={busqueda} pagina={pagina}
       servicios={servicios} naves={naves} choferes={choferes.map(({ id, label }) => ({ id, label }))} traslados={traslados}
       vencimientos={vencimientos} ausencias={ausencias} ahora={ahora} />
 
-    <ResumenComercial operaciones={operaciones} rutas={rutas.length} reservas={reservas} />
+    </AlertasDeLaJornada>
   </AdminShell>;
 }
