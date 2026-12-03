@@ -1,3 +1,4 @@
+import scheduleWindow from "./schedule-window.json" with { type: "json" };
 import { appendFile } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
 import { collectAerolineas } from './ar-schedules.mjs';
@@ -6,7 +7,7 @@ import { collectJetSmart } from './ja-schedules.mjs';
 const endpoint = 'https://araucana.vercel.app/api/internal/airport-schedules';
 const localDay = time => new Date(time - 3 * 3600000).toISOString().slice(0, 10);
 const now = Date.now();
-const days = Array.from({ length: 35 }, (_, index) => localDay(now + (index + 1) * 86400000));
+const days = Array.from({ length: scheduleWindow.daysAhead }, (_, index) => localDay(now + (index + 1) * 86400000));
 const batch = { asOf: localDay(now), flights: [], coverage: [] };
 const browser = await chromium.launch();
 const summary = [

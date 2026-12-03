@@ -1,3 +1,4 @@
+import scheduleWindow from "./schedule-window.json" with { type: "json" };
 import { fetchJetSmartItinerary } from "./ja-itinerary.mjs";
 
 const OFFICIAL = "https://jetsmart.com/ar/es/estado-de-vuelo/";
@@ -12,10 +13,10 @@ function addDays(date, offset) {
 }
 
 function validateDays(days, today) {
-  if (!Array.isArray(days) || days.length > 35) throw new Error("Se esperan hasta 35 fechas");
+  if (!Array.isArray(days) || days.length > scheduleWindow.daysAhead) throw new Error(`Se esperan hasta ${scheduleWindow.daysAhead} fechas`);
   for (const date of days) {
     if (typeof date !== "string" || !/^\d{4}-\d\d-\d\d$/.test(date) ||
-        date <= today || date > addDays(today, 35) || !Number.isFinite(Date.parse(date)) ||
+        date <= today || date > addDays(today, scheduleWindow.daysAhead) || !Number.isFinite(Date.parse(date)) ||
         addDays(date, 0) !== date) throw new Error("Fecha futura inválida: " + date);
   }
   return [...new Set(days)].sort();

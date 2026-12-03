@@ -1,3 +1,4 @@
+import scheduleWindow from "../../../../../scripts/airport/schedule-window.json";
 import { authenticateScheduleWorkflow } from "@/lib/airport/schedule-workflow";
 import { airportLocalDay } from "@/lib/airport/data-quality";
 import { prisma } from "@/lib/db/prisma";
@@ -12,7 +13,7 @@ export async function POST(request: Request) {
   const payload = await request.json();
   const now = new Date();
   const today = airportLocalDay(now);
-  const lastDay = airportLocalDay(new Date(now.getTime() + 35 * 86400000));
+  const lastDay = airportLocalDay(new Date(now.getTime() + scheduleWindow.daysAhead * 86400000));
   if (payload?.asOf !== today || !Array.isArray(payload.flights) || !Array.isArray(payload.coverage) ||
       !payload.flights.length || [...payload.flights, ...payload.coverage].some(
         row => !row || typeof row.date !== "string" || row.date <= today || row.date > lastDay

@@ -1,3 +1,4 @@
+import scheduleWindow from "./schedule-window.json" with { type: "json" };
 const timetable = "https://www.aerolineas.com.ar/scheduled-flights";
 const buenosAiresAirports = ["AEP", "EZE"];
 const validTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -7,10 +8,10 @@ function checkDays(days) {
     timeZone: "America/Argentina/Buenos_Aires"
   }).format(new Date());
   const horizon = new Date(today + "T00:00:00Z");
-  horizon.setUTCDate(horizon.getUTCDate() + 35);
+  horizon.setUTCDate(horizon.getUTCDate() + scheduleWindow.daysAhead);
   const lastDay = horizon.toISOString().slice(0, 10);
-  if (!Array.isArray(days) || days.length > 35) {
-    throw new RangeError("Se esperan hasta 35 fechas de Chapelco");
+  if (!Array.isArray(days) || days.length > scheduleWindow.daysAhead) {
+    throw new RangeError(`Se esperan hasta ${scheduleWindow.daysAhead} fechas de Chapelco`);
   }
   for (const day of days) {
     if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day <= today ||

@@ -1,6 +1,6 @@
 # Programación y operación de los vuelos de Chapelco
 
-## Próximos 35 días
+## Próximos 60 días
 
 El flujo de GitHub Actions **Programación de vuelos de Chapelco** consulta los servicios entre Buenos Aires (Aeroparque y Ezeiza) y Chapelco. Está programado para las 06:23 de Argentina desde `main` y admite ejecución manual. Cada registro identifica número de vuelo, sentido, fecha local, aeropuerto de origen, aeropuerto de destino y hora en Chapelco. La base guarda los instantes en UTC y el panel los muestra en hora argentina.
 

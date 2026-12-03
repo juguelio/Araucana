@@ -1,3 +1,4 @@
+import scheduleWindow from "./schedule-window.json" with { type: "json" };
 const base = 'https://www.flightinformation.com';
 const airports = ['AEP', 'EZE'];
 const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -133,9 +134,9 @@ export async function fetchJetSmartItinerary(days, { browser }) {
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(
     new Date(),
   );
-  const limit = new Date(Date.parse(today) + 35 * 86400000).toISOString().slice(0, 10);
+  const limit = new Date(Date.parse(today) + scheduleWindow.daysAhead * 86400000).toISOString().slice(0, 10);
   if (
-    dates.length > 35 ||
+    dates.length > scheduleWindow.daysAhead ||
     dates.some(
       (date) =>
         !/^\d{4}-\d\d-\d\d$/.test(date) ||
