@@ -12,7 +12,7 @@ import { etiquetaDeSemana, leerSemana, lunesDe, sumarDias } from "@/lib/school-r
 import { LogoutButton } from "./logout-button";
 import { AREAS_DEL_PANEL, ETIQUETA_AREA, ahoraEnArgentina, diasDelMes, esArea, hrefPanel, mesVecino, type Recursos, type Vista } from "./panel-datos";
 import { claveDeTramo } from "./panel-disponibilidad";
-import { BuscadorDeRecursos, PanelJornada, type Vencimiento } from "./panel-jornada";
+import { BuscadorDeRecursos, PanelJornada, type Ausencia, type Vencimiento } from "./panel-jornada";
 import { AccesosRapidos, ResumenComercial } from "./resumen-comercial";
 import "./panel.css";
 import "./panel-jornada.css";
@@ -46,6 +46,16 @@ async function cargarVencimientos(desde: string, hasta: string): Promise<Vencimi
   }));
 }
 
+/** Vacaciones, licencias y francos pedidos de los choferes que tocan el rango (se cargan en Choferes). */
+async function cargarAusencias(desde: string, hasta: string): Promise<Ausencia[]> {
+  const ausencias = await prisma.driverAbsence.findMany({
+    where: { fromDate: { lte: new Date(`${hasta}T00:00:00Z`) }, toDate: { gte: new Date(`${desde}T00:00:00Z`) } },
+    select: { driverId: true, kind: true, fromDate: true, toDate: true, approved: true }
+  });
+  return ausencias.map((a) => ({ driverId: a.driverId, motivo: a.kind, aprobada: a.approved,
+    desde: a.fromDate.toISOString().slice(0, 10), hasta: a.toDate.toISOString().slice(0, 10) }));
+}
+
 export default async function AdminPage({ searchParams }: { searchParams?: Promise<Query> }) {
   const user = await getCurrentAdminOrRedirect();
   const params = (await searchParams) ?? {};
@@ -66,9 +76,9 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   const [desde, hasta] = vista === "dia" ? [sumarDias(dia, -1), sumarDias(dia, 1)]
     : vista === "semana" ? [lunes, sumarDias(lunes, 6)] : [diasDelMes(dia)[0], diasDelMes(dia).at(-1)!];
 
-  const [servicios, { naves, choferes }, traslados, vencimientos, rutas, reservas, operaciones] = await Promise.all([
+  const [servicios, { naves, choferes }, traslados, vencimientos, ausencias, rutas, reservas, operaciones] = await Promise.all([
     cargarJornada(desde, hasta), opcionesParaAsignar(), vista === "dia" ? cargarTraslados() : {}, cargarVencimientos(desde, hasta),
-    listPublicRoutes(), countAdminReservations(), getAdminOperationsSummary()
+    cargarAusencias(desde, hasta), listPublicRoutes(), countAdminReservations(), getAdminOperationsSummary()
   ]);
 
   const href = (en: string, tipo = vista, rubro = area) => hrefPanel(en, tipo, rubro, recursos, busqueda);
@@ -97,7 +107,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
 
     <PanelJornada vista={vista} dia={dia} area={area} recursos={recursos} busqueda={busqueda} pagina={pagina}
       servicios={servicios} naves={naves} choferes={choferes.map(({ id, label }) => ({ id, label }))} traslados={traslados}
-      vencimientos={vencimientos} ahora={ahora} comprobantes={operaciones.receiptsPending.count} />
+      vencimientos={vencimientos} ausencias={ausencias} ahora={ahora} />
 
     <ResumenComercial operaciones={operaciones} rutas={rutas.length} reservas={reservas} />
   </AdminShell>;

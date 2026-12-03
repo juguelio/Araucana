@@ -150,6 +150,9 @@ export type Propuesta = { turno: Turno; par: Par; disponibilidad: Disponibilidad
  */
 export function opcionesDeRegreso(pendientes: readonly Turno[], plan: readonly Turno[], dia: string, aLas: number, ctx: ContextoPanel): Propuesta[] {
   return pendientes.flatMap((turno) => {
+    // El aeropuerto no se cubre desde acá: se asigna desde Reservas, que es donde se ve el vuelo y la
+    // combi. Sugerirlo en el Panel duplicaba el trabajo en dos pantallas.
+    if (turno.servicio.area === "aeropuerto") return [];
     if (turno.desde < aLas || turno.unidades.length) return [];
     return proyectarDisponibilidad(plan, dia, Math.max(aLas, turno.desde - 1), ctx).flatMap((d) => {
       if (!d.chofer || d.libera === null || d.libera > turno.desde || !mismoLugar(d.destino, turno.servicio.origen)
