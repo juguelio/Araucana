@@ -12,7 +12,7 @@ const LEAD_MS = AIRPORT_PICKUP_LEAD_MINUTES * 60 * 1000;
 export const AIRPORT_PICKUP_COPY =
   "Tené todo listo en la dirección indicada desde esa hora. La camioneta busca a los pasajeros uno por uno y puede pasar más tarde, según el orden de la recorrida.";
 
-/** La hora coordinada tiene prioridad sobre el inicio fijado al crear la partida. */
+/** La coordinación tiene prioridad. La base adelanta el inicio automático si cambia la partida. */
 export function airportPickupStart(flight: {
   direction: string;
   scheduledAt: Date;

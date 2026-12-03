@@ -310,7 +310,7 @@ model Flight {
   direction     String        @default("ARRIVAL")
   scheduledAt   DateTime
   estimatedAt   DateTime?
-  /// Inicio que se fija al crear la partida y se recupera al restaurar el horario inicial.
+  /// Inicio automático. Se adelanta para mantener el margen cuando se adelanta la partida.
   pickupStartInitialAt  DateTime?
   pickupStartOverrideAt DateTime?
   /// Vuelos del mismo día y sentido que hace una sola camioneta en la misma vuelta («Coordinar

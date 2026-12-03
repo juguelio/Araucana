@@ -67,5 +67,33 @@ test("cada partida abre su modal, suma otra partida y fija la hora de la recorri
   await page.locator(`#vuelo-${vuelos.a.id}`).getByRole("button", { name: `Coordinar recorrida del ${vuelos.a.number}` }).click();
   await expect(modal.getByLabel("Hora en que los busca")).toHaveValue(`${date}T12:10`);
   await modal.getByRole("button", { name: "Restaurar horario inicial" }).click();
-  await expect(page.locator(`#vuelo-${vuelos.a.id} .flight-info-recorrida`)).toContainText("12:45");
+  await expect(page.locator(`#vuelo-${vuelos.a.id} .flight-info-recorrida`)).toContainText("12:20");
+});
+
+test("una partida adelantada a las 09:57 corrige el inicio y respeta la coordinación válida", async ({ page }) => {
+  const dia = "2031-12-11";
+  const hora = (hhmm: string) => new Date(`${dia}T${hhmm}:00-03:00`);
+  const flight = await db.flight.create({ data: {
+    number: `JA-${suffix}`, origin: "CPC", destination: "AEP", direction: "DEPARTURE", scheduledAt: hora("12:37")
+  } });
+  const where = { id: flight.id };
+  try {
+    expect(flight.pickupStartInitialAt).toEqual(hora("10:07"));
+    await db.flight.update({ where, data: { scheduledAt: hora("09:57") } });
+    expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
+    await page.goto(`/admin/aeropuerto?date=${dia}`);
+    const inicio = page.locator(`#vuelo-${flight.id} .flight-info-recorrida`);
+    await expect(inicio).toContainText("07:27 · Estimada");
+
+    await db.flight.update({ where, data: { pickupStartOverrideAt: hora("07:30") } });
+    await db.flight.update({ where, data: { estimatedAt: hora("09:45") } });
+    await page.reload();
+    await expect(inicio).toContainText("07:30 · Coordinada");
+
+    await db.flight.update({ where, data: { estimatedAt: hora("07:30") } });
+    await page.reload();
+    await expect(inicio).toContainText("05:00 · Estimada");
+  } finally {
+    await db.flight.delete({ where });
+  }
 });
