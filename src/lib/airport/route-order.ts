@@ -1,3 +1,5 @@
+import { normalizePassengerPhone } from "@/lib/booking/passenger-contact";
+import { whatsappShareUrl } from "@/lib/booking/voucher";
 import { distanceMeters } from "@/lib/driver/location";
 
 /**
@@ -177,24 +179,14 @@ export function optimizarEntreExtremos<T>(
   return [...enOrigen, ...orden.map((i) => ubicadas[i]), ...sinUbicar];
 }
 
-/**
- * El WhatsApp del pasajero para que el chofer lo contacte con un click. Los números que se cargan son
- * argentinos: si vienen sin país se les pone 54 9, y si vienen con 54 sin el 9 se lo agrega (los móviles
- * lo necesitan). Un número que no tiene dígitos suficientes no genera link.
- */
+/** Acepta móviles argentinos con o sin prefijo y respeta el país de los números internacionales. */
 export function whatsappDigitos(telefono: string): string | null {
-  let digitos = telefono.replace(/\D/g, "");
-  if (!digitos) return null;
-  if (digitos.startsWith("54")) {
-    const resto = digitos.slice(2);
-    if (!resto.startsWith("9")) digitos = `549${resto}`;
-  } else if (digitos.length >= 10) {
-    digitos = `549${digitos}`;
-  }
-  return digitos.length >= 10 ? digitos : null;
+  const compact = telefono.trim().replace(/[() .-]/g, "");
+  const input = /^54(?:9)?[123]\d{9}$/.test(compact) ? "+" + compact : compact;
+  const phone = normalizePassengerPhone(input);
+  return phone?.slice(1).replace(/^54(?=[123]\d{9}$)/, "549") ?? null;
 }
 
-export function whatsappLink(telefono: string): string | null {
-  const digitos = whatsappDigitos(telefono);
-  return digitos ? `https://wa.me/${digitos}` : null;
+export function whatsappLink(telefono?: string | null): string | null {
+  return whatsappShareUrl(whatsappDigitos(telefono ?? ""), "¡Hola! Somos de Araucana. Ya estamos afuera 😊");
 }

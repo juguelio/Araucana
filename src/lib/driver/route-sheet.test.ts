@@ -213,7 +213,7 @@ describe("planilla del chofer de una salida (issue #136)", () => {
     expect(celdaContacto).not.toBeNull();
     expect(celdaContacto!.value).toMatchObject({
       text: telefono,
-      hyperlink: "https://wa.me/5492944123456"
+      hyperlink: whatsappLink(telefono)
     });
   });
 

@@ -1,3 +1,4 @@
+import { whatsappLink } from "@/lib/airport/route-order";
 import { ORDER_LOGO_PNG_BASE64 } from "@/lib/airport/service-order-logo";
 import { argentina, pointsForLeg, statuses, tripContactLabel, type Leg } from "@/lib/special-trips/data";
 import type { LegalCompanies } from "@/lib/special-trips/legal-companies";
@@ -30,6 +31,7 @@ function legTitle({ origin, destination }: Leg, number: number) {
 }
 
 export function SpecialTripOrderSheet({ trip, legal }: { trip: SpecialTripOrder; legal?: LegalCompanies }) {
+  const whatsapp = whatsappLink(trip.contactPhone ?? trip.contact);
   const dates = calendar.formatRange(trip.serviceDate, ultimoDia(trip));
   const status = statuses[trip.status as keyof typeof statuses] ?? trip.status;
 
@@ -43,7 +45,8 @@ export function SpecialTripOrderSheet({ trip, legal }: { trip: SpecialTripOrder;
         <div><dt>Pasajeros del grupo</dt><dd>{trip.passengers ?? "Por confirmar"}</dd></div>
         <div><dt>Contacto del grupo</dt><dd>{trip.contactPhone
           ? <>{trip.contactName && <>{trip.contactName} · </>}<a href={`tel:${trip.contactPhone.replace(/[^+\d]/g, "")}`}>{trip.contactPhone}</a></>
-          : tripContactLabel(trip) || "Sin registrar"}</dd></div>
+          : tripContactLabel(trip) || "Sin registrar"}
+          {whatsapp && <span className="no-print"> · <a href={whatsapp} target="_blank" rel="noreferrer">Avisar llegada por WhatsApp</a></span>}</dd></div>
       </dl>
 
       <section>

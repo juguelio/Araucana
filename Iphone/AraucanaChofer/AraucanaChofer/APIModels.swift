@@ -49,6 +49,7 @@ struct Fila: Codable, Identifiable {
     let cantidad: Int
     let detalle: String
     let telefono: String?
+    var whatsappLlegada: URL?
     let registroAnterior: String?
 }
 
@@ -65,6 +66,7 @@ struct Servicio: Codable {
     var indicaciones: [String]
     var filas: [Fila]
     let compartida: Bool
+    var whatsappGrupo: URL?
     var comprobante: String?
 
     var clave: String { "\(id)/\(nave?.id ?? "-")/\(fecha)" }
@@ -85,6 +87,7 @@ struct Servicio: Codable {
         var resumen = self
         resumen.paradas = [primeraParada].compactMap { $0 }
         resumen.comprobante = nil
+        resumen.whatsappGrupo = nil
         resumen.filas = []
         resumen.indicaciones = []
         return resumen

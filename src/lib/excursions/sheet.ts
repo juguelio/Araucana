@@ -1,4 +1,5 @@
 import type { BookingLocations } from "@/lib/booking/map-locations";
+import { whatsappLink } from "@/lib/airport/route-order";
 import ExcelJS from "exceljs";
 import {
   documentoDelPasajero,
@@ -200,7 +201,8 @@ export async function buildExcursionSheetWorkbook(
     for (const pasajero of bloque.passengers) {
       const filaDatos = sheet.getRow(fila);
       excursionSheetRow(pasajero).forEach((valor, indice) => {
-        filaDatos.getCell(indice + 1).value = valor;
+        const whatsapp = EXCURSION_SHEET_COLUMNS[indice] === "Contacto" ? whatsappLink(pasajero.contact) : null;
+        filaDatos.getCell(indice + 1).value = whatsapp ? { text: pasajero.contact, hyperlink: whatsapp } : valor;
       });
       fila += 1;
     }

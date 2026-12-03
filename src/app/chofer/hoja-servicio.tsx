@@ -1,5 +1,6 @@
 "use client";
 
+import { whatsappLink } from "@/lib/airport/route-order";
 import { memo, useState } from "react";
 import type { FilaApp, ServicioApp } from "@/lib/driver/jornada-app-types";
 import type { EnvioMarca, MarcaWeb } from "./almacen";
@@ -13,6 +14,7 @@ function FilaEmbarque({ fila, servicio, marcas, marcar, hoy }: { fila: FilaApp; 
   const [cantidad, setCantidad] = useState("");
   const [guardando, setGuardando] = useState(false);
   const valor = cantidad.trim() ? Number(cantidad) : NaN;
+  const whatsapp = fila.whatsappLlegada ?? whatsappLink(fila.telefono);
   const maximo = fila.cantidad;
   const guardar = async (n: number) => {
     if (guardando) return;
@@ -24,6 +26,7 @@ function FilaEmbarque({ fila, servicio, marcas, marcar, hoy }: { fila: FilaApp; 
     <div className="jc-entre"><strong>{fila.nombre || "Reserva"}</strong><span>{fila.cantidad} {fila.cantidad === 1 ? "pasajero" : "pasajeros"}</span></div>
     {fila.detalle && <p>{fila.detalle}</p>}
     {fila.telefono && <a href={"tel:" + fila.telefono}>Llamar · {fila.telefono}</a>}
+    {whatsapp && <div><a href={whatsapp} target="_blank" rel="noreferrer">Avisar llegada por WhatsApp</a></div>}
     <div className="jc-estado-fila">{propia ? propia.cantidad === 0 ? "Ausente en esta nave" : "Subieron en esta nave: " + propia.cantidad : fila.registroAnterior ?? "Sin informar"}
       {propia?.estado === "pendiente" ? " · Pendiente de envío" : ""}
       {enOtras > 0 && <span> · {enOtras} en otras naves</span>}
@@ -66,6 +69,7 @@ export const HojaServicio = memo(function HojaServicio({ servicio, marcas, hoy, 
     </section>
     <section className="jc-seccion"><h3>Recorrido y paradas</h3>
       {s.paradas.length ? <ol className="jc-paradas">{s.paradas.map((p, i) => <li key={i}>{p}</li>)}</ol> : <p>Operaciones todavía no cargó las paradas.</p>}
+      {s.whatsappGrupo && <a href={s.whatsappGrupo} target="_blank" rel="noreferrer">Avisar llegada al grupo por WhatsApp</a>}
       {s.indicaciones.length > 0 && <><h4>Indicaciones</h4><ul>{s.indicaciones.map((t,i) => <li key={i}>{t}</li>)}</ul></>}
     </section>
     <section className="jc-seccion"><h3>Pasajeros{s.filas.length > 0 && <small> · {s.filas.reduce((n, f) => n + f.cantidad, 0)} previstos</small>}</h3>

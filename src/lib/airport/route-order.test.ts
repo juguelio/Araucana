@@ -68,7 +68,11 @@ describe("WhatsApp del pasajero para el chofer", () => {
   });
 
   it("arma el link que abre el chat", () => {
-    expect(whatsappLink("+54 9 2944 123456")).toBe("https://wa.me/5492944123456");
+    const url = new URL(whatsappLink("+54 9 2944 123456")!);
+    expect(url.origin + url.pathname).toBe("https://wa.me/5492944123456");
+    expect(url.searchParams.get("text")).toBe("¡Hola! Somos de Araucana. Ya estamos afuera 😊");
+    expect(new URL(whatsappLink("+56 9 1234 5678")!).pathname).toBe("/56912345678");
+    expect(whatsappLink("pasajero1234567890@example.com")).toBeNull();
   });
 
   it("no inventa un link con un número incompleto", () => {
