@@ -23,8 +23,8 @@ function directionLabel(direction: string) {
   return direction === "ARRIVAL" ? "IN · Llegada" : "OUT · Salida";
 }
 
-function FlightDirectionBadge({ direction }: { direction: string }) {
-  return <span className="airport-direction-badge" data-direction={direction}>{directionLabel(direction)}</span>;
+function FlightDirectionBadge({ direction, compact = false }: { direction: string; compact?: boolean }) {
+  return <span className="airport-direction-badge" data-direction={direction}>{compact ? (direction === "ARRIVAL" ? "IN" : "OUT") : directionLabel(direction)}</span>;
 }
 
 export async function CalendarioPartidas({ mes, editar, notice }: { mes?: string; editar?: string; notice?: string }) {
@@ -67,19 +67,24 @@ export async function CalendarioPartidas({ mes, editar, notice }: { mes?: string
               const revised = estimate && +estimate !== +flight.scheduledAt;
               const remote = aeropuertoLabel(extremoDelVuelo(flight));
               const airline = flightAirlineCode(flight);
+              const airport = remote?.match(/\(([A-Z]{3})\)$/)?.[1] ?? remote;
+              const details = [
+                airlineName(airline), directionLabel(flight.direction), remote,
+                revised && `Est. ${airportLocalDay(estimate) !== date ? shortDay.format(estimate) + " " : ""}${hour.format(estimate)}`,
+                flight.source === "ITINERARIO" && "Itinerario",
+                flight.source === "REVISAR" && "Por verificar",
+                flight.status !== "SCHEDULED" && statusLabel(flight.status)
+              ].filter(Boolean).join(" · ");
               return <Link key={flight.id} id={`partida-${flight.id}`} prefetch={false}
                 href={`${path}?mes=${month.key}&editar=${encodeURIComponent(flight.id)}`} replace scroll={false} aria-haspopup="dialog"
-                className="airport-month-flight" title={airlineName(airline) ?? undefined} aria-label={`Editar ${flight.number}, ${directionLabel(flight.direction)}, ${airlineName(airline) ?? "aerolínea sin identificar"}, ${hour.format(flight.scheduledAt)}${remote ? ", " + remote : ""}`}>
-                <span className="airport-month-flight-heading">
-                  <AirlineBadge code={airline} size={26} />
-                  <span><b>{hour.format(flight.scheduledAt)}</b> {flight.number}</span>
-                </span>
-                <FlightDirectionBadge direction={flight.direction} />
-                {remote && <small>{flight.direction === "ARRIVAL" ? "Desde" : "Hacia"} {remote}</small>}
-                {revised && <small>Est. {airportLocalDay(estimate) !== date && shortDay.format(estimate) + " "}{hour.format(estimate)}</small>}
-                {flight.source === "ITINERARIO" && <small>Itinerario</small>}
-                {flight.source === "REVISAR" && <strong className="airport-month-alert">Por verificar</strong>}
-                {flight.status !== "SCHEDULED" && <strong className="airport-month-alert">{statusLabel(flight.status)}</strong>}
+                className="airport-month-flight" title={details} aria-label={`Editar ${flight.number}, ${hour.format(flight.scheduledAt)}, ${details}`}>
+                <AirlineBadge code={airline} size={17} />
+                <b>{hour.format(flight.scheduledAt)}</b>
+                <span className="airport-month-number">{flight.number}</span>
+                <FlightDirectionBadge direction={flight.direction} compact />
+                {airport && <small className="airport-month-code">({airport})</small>}
+                {(revised || flight.source === "REVISAR" || flight.status !== "SCHEDULED") &&
+                  <strong className="airport-month-alert" aria-hidden="true">!</strong>}
               </Link>;
             })}
           </section>;
@@ -94,6 +99,8 @@ export async function CalendarioPartidas({ mes, editar, notice }: { mes?: string
       </div>
       <FlightDirectionBadge direction={selected.direction} />
       <p>Programado para {localInput(selected.scheduledAt).replace("T", " ")} · {aeropuertoLabel(extremoDelVuelo(selected))}</p>
+      {selected.source === "ITINERARIO" && <p>Itinerario</p>}
+      {selected.source === "REVISAR" && <p className="airport-month-alert">Por verificar</p>}
       {notice && <p role="alert">{notice}</p>}
       <form id="airport-edit-form" action={updateFlightAction} key={selected.updatedAt.toISOString()} className="admin-form-grid">
         <input type="hidden" name="origen" value="modal-calendario" />

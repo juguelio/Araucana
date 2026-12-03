@@ -25,16 +25,29 @@ test("distingue las llegadas y salidas del mes argentino y vuelve a la fecha edi
   await db.flight.createMany({ data: [
     ...times.map((time, i) => ({ ...flight, airline: "JA", id: prefix + i, number: `JA${i}-${prefix.slice(0, 4)}`, scheduledAt: new Date(`2032-01-31T${time}:00-03:00`) })),
     { ...flight, airline: "AR", id: prefix + "next", number: "AR-next-" + prefix, scheduledAt: new Date("2032-02-01T00:00:00-03:00") },
-    { ...flight, id: prefix + "arrival", number: "AR-in-" + prefix, direction: "ARRIVAL", origin: "COR", destination: "CPC", scheduledAt: new Date("2032-01-31T18:00:00-03:00") }
+    { ...flight, id: prefix + "arrival", number: "AR1654", direction: "ARRIVAL", origin: "COR", destination: "CPC", scheduledAt: new Date("2032-01-31T18:00:00-03:00") }
   ] });
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password: prefix } })).status()).toBe(200);
   await page.goto(base + "?mes=2032-01");
   const day = page.getByRole("region", { name: "2032-01-31", exact: true });
   await expect(day.getByRole("link")).toHaveCount(4);
   const incoming = day.getByRole("link", { name: /IN · Llegada/ });
-  await expect(incoming).toContainText("Desde Córdoba (COR)");
+  await expect(incoming).toContainText("(COR)");
+  await expect(incoming.getByText("IN", { exact: true })).toBeVisible();
+  await expect(incoming).toHaveAccessibleName(/IN · Llegada.*Córdoba/);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const fits = await incoming.evaluate(row => {
+      const parts = Array.from(row.children, child => child.getBoundingClientRect());
+      return parts.every((part, i) => part.top < parts[0].bottom && part.bottom > parts[0].top &&
+        (i === 0 || part.left >= parts[i - 1].right)) &&
+        Array.from(row.children).every(child => child.scrollWidth <= child.clientWidth);
+    });
+    expect(fits).toBe(true);
+  }
+  await page.setViewportSize({ width: 1280, height: 844 });
   await expect(day.getByRole("link", { name: /OUT · Salida/ })).toHaveCount(3);
-  await expect(day.getByRole("link").first()).toContainText("Hacia Aeroparque (AEP)");
+  await expect(day.getByRole("link").first()).toContainText("(AEP)");
   await incoming.click();
   const editor = page.getByRole("dialog");
   await expect(editor.getByText("IN · Llegada", { exact: true })).toBeVisible();
@@ -61,8 +74,8 @@ test("distingue las llegadas y salidas del mes argentino y vuelve a la fecha edi
   await modal.getByLabel("Fecha y hora estimada").fill("2032-01-31T10:40");
   await modal.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(page).toHaveURL(/aeropuerto\/rutas\?mes=2032-01.*#partida-/);
-  await expect(day.getByRole("link").first()).toContainText("Est. 10:40");
-  await expect(day.getByRole("link").first()).toContainText("Demorado");
+  await expect(day.getByRole("link").first()).toHaveAccessibleName(/Est\. 10:40/);
+  await expect(day.getByRole("link").first()).toHaveAccessibleName(/Demorado/);
   await day.getByRole("link").first().click();
   await expect(modal.getByLabel("Fecha y hora estimada")).toHaveValue("2032-01-31T10:40");
   await db.flight.update({ where: { id: prefix + "0" }, data: { status: "CANCELLED" } });
@@ -71,8 +84,8 @@ test("distingue las llegadas y salidas del mes argentino y vuelve a la fecha edi
   await expect(modal.getByRole("combobox", { name: /Estado/ })).toHaveValue("CANCELLED");
   await modal.getByLabel("Fecha y hora estimada").fill("");
   await modal.getByRole("button", { name: "Guardar cambios" }).click();
-  await expect(day.getByRole("link").first()).toContainText("Cancelado");
-  await expect(day.getByRole("link").first()).not.toContainText("Est. 10:40");
+  await expect(day.getByRole("link").first()).toHaveAccessibleName(/Cancelado/);
+  await expect(day.getByRole("link").first()).not.toHaveAccessibleName(/Est\. 10:40/);
   await page.getByRole("link", { name: "Mes siguiente" }).click();
   await expect(page.locator(`#partida-${prefix}next`)).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
