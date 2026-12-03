@@ -22,7 +22,7 @@ export async function opcionesDeNave() {
   const vehicles = await prisma.vehicle.findMany({
     where: { isActive: true, kind: { not: "UTILITARIO" } },
     orderBy: { name: "asc" },
-    select: { id: true, name: true, internalNumber: true, licensePlate: true, _count: { select: { seats: true } } }
+    select: { id: true, name: true, internalNumber: true, licensePlate: true, technicalInspectionDueAt: true, rtoDueAt: true, policyDueAt: true, _count: { select: { seats: true } } }
   });
   return vehicles.map(({ _count, ...vehicle }) => ({ ...vehicle, seats: butacasParaAeropuerto(_count.seats) }));
 }

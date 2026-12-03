@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { ordenDeOpcion, type EstadoDeOpcion } from "@/lib/fleet/ocupacion";
 import { tituloDeNave } from "@/lib/fleet/titulo-de-nave";
+import { alertaDeNave, type AlertaDeNave } from "@/lib/vehicles/alerta-de-nave";
 import "./selector-nave-chofer.css";
 
 export type NaveOpcion = {
@@ -12,6 +13,10 @@ export type NaveOpcion = {
   licensePlate: string | null;
   /** Lugares que vende para este servicio (en el aeropuerto, las chicas dejan 4 para el equipaje). */
   seats?: number;
+  /** Papeles de la unidad: si alguno venció o está por vencer, se avisa acá mismo al asignar. */
+  technicalInspectionDueAt?: Date | string | null;
+  rtoDueAt?: Date | string | null;
+  policyDueAt?: Date | string | null;
 };
 
 export type ChoferOpcion = {
@@ -90,12 +95,14 @@ function Lista<T extends { id: string }>({
   const visibles = plegar ? ordenadas.filter((opcion) => !esOcupada(opcion)) : ordenadas;
   const ocultas = ordenadas.length - visibles.length;
 
-  const fila = (id: string, nombre: string, detalle: string, chip: Chip | null) => (
+  const fila = (id: string, nombre: string, detalle: string, chip: Chip | null, alerta?: AlertaDeNave | null) => (
     <label key={id || "ninguna"} className="flota-opcion" data-tono={chip?.tono}>
       <input type="radio" name={grupo} checked={seleccion === id} onChange={() => onElegir(id)} />
       <span className="flota-opcion-texto">
         <strong>{nombre}</strong>
         {detalle ? <small>{detalle}</small> : null}
+        {/* El papel vencido se ve al elegir la nave, sin ir a mirar otra pantalla. */}
+        {alerta ? <small className={`flota-alerta flota-alerta-${alerta.level}`}>{alerta.label}</small> : null}
       </span>
       {chip ? <span className="flota-chip" data-tono={chip.tono}>{chip.texto}</span> : null}
     </label>
@@ -112,7 +119,9 @@ function Lista<T extends { id: string }>({
         {visibles.length === 0 && termino ? <p className="flota-vacio">Nada coincide con «{busqueda}».</p> : null}
         {visibles.map((opcion) => {
           const { nombre, detalle, chip } = render(opcion);
-          return fila(opcion.id, nombre, detalle, chip);
+          // Sólo las naves traen fechas de papeles; para un chofer no hay nada que avisar.
+          const alerta = alertaDeNave(opcion as { technicalInspectionDueAt?: Date | string | null; rtoDueAt?: Date | string | null; policyDueAt?: Date | string | null });
+          return fila(opcion.id, nombre, detalle, chip, alerta);
         })}
         {ocultas > 0 ? (
           <button type="button" className="flota-ver-ocupadas" onClick={() => setVerOcupadas(true)}>
