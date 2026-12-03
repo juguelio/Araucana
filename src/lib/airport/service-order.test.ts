@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import ExcelJS from "exceljs";
 import {
   alojamientoDelPasajero,
   blockTimeLabel,
@@ -178,12 +179,38 @@ describe("orden de servicio del aeropuerto", () => {
   });
 
   it("imprime el pago como lo lee el chofer", () => {
-    expect(paymentLabel("PENDING", 0)).toBe("Vocher");
-    expect(paymentLabel("APPROVED", 0)).toBe("Vocher");
+    expect(paymentLabel("PENDING", 0)).toBe("Voucher");
+    expect(paymentLabel("APPROVED", 0)).toBe("Voucher");
     expect(paymentLabel("PENDING", 475000)).toMatch(/^Cobrar/);
     expect(paymentLabel("APPROVED", 475000)).toMatch(/^Pagado/);
     expect(paymentLabel(null, 95000)).toMatch(/^Cobrar/);
     expect(paymentLabel("REJECTED", 95000)).toMatch(/^Rechazado/);
+  });
+
+  it("un voucher lleva la agencia que cargó el panel (audio del 3-dic)", () => {
+    expect(paymentLabel("PENDING", 0, "ARS", "El Claro")).toBe("Voucher · El Claro");
+    expect(paymentLabel("APPROVED", 0, "ARS", "  Destino  ")).toBe("Voucher · Destino");
+    expect(paymentLabel("PENDING", 0, "ARS", "   ")).toBe("Voucher");
+    expect(paymentLabel("PENDING", 0, "ARS", null)).toBe("Voucher");
+    // El importe manda: una reserva con monto nunca se rotula voucher, aunque tenga origen.
+    expect(paymentLabel("PENDING", 475000, "ARS", "El Claro")).toMatch(/^Cobrar/);
+  });
+
+  it("la planilla impresa lleva «Voucher · agencia» y el origen en Derivado por", async () => {
+    const blocks = buildServiceOrderBlocks([reserva({ totalCents: 0, referredBy: "El Claro" })]);
+    const buffer = await buildServiceOrderWorkbook({ date: "2026-12-03", generatedAt: new Date("2026-12-03T12:00:00Z") }, blocks);
+    const workbook = new ExcelJS.Workbook();
+    // ExcelJS tipa `load` como ArrayBuffer; el Buffer de Node es un Uint8Array con offset.
+    await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+    const sheet = workbook.getWorksheet("Orden de servicio");
+    const textos: string[] = [];
+    sheet?.eachRow((row) => row.eachCell((cell) => {
+      if (typeof cell.value === "string") textos.push(cell.value);
+    }));
+
+    expect(textos).toContain("Voucher · El Claro");
+    expect(textos).toContain("El Claro");
+    expect(textos.some((t) => t.startsWith("Cobrar"))).toBe(false);
   });
 
   it("el DNI va solo y el pasaporte se aclara", () => {

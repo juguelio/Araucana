@@ -184,9 +184,18 @@ export function plata(cents: number, currency = "ARS") {
   }).format(cents / 100);
 }
 
-/** Lo que el chofer lee en la columna Pago: el monto y si falta cobrarlo. */
-export function paymentLabel(status: string | null, cents: number, currency = "ARS") {
-  if (cents === 0) return "Vocher";
+/**
+ * Lo que el chofer lee en la columna Pago: el monto y si falta cobrarlo.
+ *
+ * Con importe cero la reserva no se cobra: es un voucher de una agencia (el cliente lo dictó el
+ * 3-dic). Se imprime la palabra y, si el panel registró el origen, el nombre de la agencia —
+ * «Voucher · El Claro» —, que es de donde secretaría saca después la cuenta corriente.
+ */
+export function paymentLabel(status: string | null, cents: number, currency = "ARS", referredBy?: string | null) {
+  if (cents === 0) {
+    const agencia = referredBy?.trim();
+    return agencia ? `Voucher · ${agencia}` : "Voucher";
+  }
   const monto = plata(cents, currency);
 
   if (status === "APPROVED") return `Pagado ${monto}`;
@@ -533,7 +542,7 @@ export function buildServiceOrderBlocks(
       lodgingDetail,
       ...(reserva.pickupNotes?.trim() ? { pickupNotes: reserva.pickupNotes.trim() } : {}),
       referredBy: reserva.referredBy?.trim() || null,
-      payment: paymentLabel(reserva.paymentStatus, reserva.totalCents, reserva.currency),
+      payment: paymentLabel(reserva.paymentStatus, reserva.totalCents, reserva.currency, reserva.referredBy),
       paymentMethod: reserva.paymentMethod?.trim() || null,
       amountCents: reserva.totalCents,
       currency: reserva.currency,
@@ -1059,7 +1068,8 @@ export async function buildServiceOrderWorkbook(
       celdaPago.font = {
         bold: true,
         size: 9.5,
-        color: { argb: pasajero.payment.startsWith("Pagado") ? PAGADO : COBRAR }
+        // Un voucher no se cobra ni está pago: va en tinta, no en el color de «falta cobrar».
+        color: { argb: pasajero.payment.startsWith("Pagado") ? PAGADO : pasajero.payment.startsWith("Voucher") ? TINTA : COBRAR }
       };
       celdaPago.alignment = { horizontal: "right" };
 
