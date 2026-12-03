@@ -8,6 +8,7 @@ import { ETIQUETA_AREA_JORNADA, type AreaJornada } from "@/lib/operations/jornad
 
 export type Vista = "dia" | "semana" | "mes";
 export type Recursos = "naves" | "choferes";
+export type Agrupacion = Recursos | "servicios";
 
 /** En el orden de los chips. Excursiones no ocupa naves (sus salidas no tienen unidad), así que no está. */
 export const AREAS_DEL_PANEL: AreaJornada[] = ["aeropuerto", "rutas", "especiales", "chapelco", "concesiones"];
@@ -25,19 +26,19 @@ export function alternarArea(areas: AreaJornada[], area: AreaJornada) {
   return leerAreas(areas.includes(area) ? areas.filter((a) => a !== area) : [...areas, area]);
 }
 
-export function parametrosPanel(dia: string, vista: Vista, area?: AreaJornada[] | AreaJornada, recursos?: Recursos, busqueda?: string, pagina = 1) {
+export function parametrosPanel(dia: string, vista: Vista, area?: AreaJornada[] | AreaJornada, recursos?: Agrupacion, busqueda?: string, pagina = 1) {
   const clave = vista === "mes" ? "month" : vista === "semana" ? "semana" : "date";
   const params = new URLSearchParams({ vista, [clave]: vista === "mes" ? dia.slice(0, 7) : dia });
   if (vista === "mes" && !dia.endsWith("-01")) params.set("date", dia);
   const filtro = Array.isArray(area) ? area.join(",") : area;
   if (filtro) params.set("area", filtro);
-  if (recursos === "choferes") params.set("recursos", recursos);
+  if (recursos && recursos !== "naves") params.set("recursos", recursos);
   if (busqueda) params.set("q", busqueda);
   if (vista === "dia" && pagina > 1) params.set("page", String(pagina));
   return params;
 }
 
-export function hrefPanel(dia: string, vista: Vista, area?: AreaJornada[] | AreaJornada, recursos?: Recursos, busqueda?: string, pagina = 1) {
+export function hrefPanel(dia: string, vista: Vista, area?: AreaJornada[] | AreaJornada, recursos?: Agrupacion, busqueda?: string, pagina = 1) {
   return `/admin?${parametrosPanel(dia, vista, area, recursos, busqueda, pagina)}`;
 }
 

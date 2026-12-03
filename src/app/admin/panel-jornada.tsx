@@ -11,7 +11,7 @@
  */
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type CSSProperties } from "react";
 import { Paginador } from "@/components/admin-list/paginador";
 import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
 import { Cifras, ChipsDeFiltro } from "@/components/modulo/modulo";
@@ -23,8 +23,8 @@ import { AlertarRecurso } from "./alertas-del-panel";
 import { avisosDeRegreso, type AvisoRegreso } from "./panel-regresos";
 import { armarPlan, opcionesDeRegreso, proyectarDisponibilidad, type ChoferPanel, type ContextoPanel, type NavePanel, type Propuesta, type Turno } from "./panel-disponibilidad";
 import {
-  ETIQUETA_AREA, ahoraEnArgentina, buscarRecursos, diasDelMes, hora, horaPlan, hrefPanel, parametrosPanel,
-  type Recursos, type Vista
+  AREAS_DEL_PANEL, ETIQUETA_AREA, alternarArea, ahoraEnArgentina, buscarRecursos, diasDelMes, hora, horaPlan, hrefPanel, parametrosPanel,
+  type Agrupacion, type Vista
 } from "./panel-datos";
 import "@/components/weekly-calendar/weekly-calendar.css";
 
@@ -33,7 +33,7 @@ export type Vencimiento = { dia: string; vehicleId: string; nave: string; que: s
 /** Una ausencia de chofer (vacaciones, licencia, franco pedido) entre dos días, ambos incluidos. */
 export type Ausencia = { driverId: string; desde: string; hasta: string; motivo: string; aprobada: boolean };
 
-type Contexto = { dia: string; vista: Vista; area: AreaJornada[]; recursos: Recursos; busqueda: string };
+type Contexto = { dia: string; vista: Vista; area: AreaJornada[]; recursos: Agrupacion; busqueda: string };
 type Seleccion = { servicio: ServicioDeJornada; nave?: string };
 
 const fechaCompleta = new Intl.DateTimeFormat("es-AR", { dateStyle: "full", timeZone: "UTC" });
@@ -47,6 +47,25 @@ const DOS_HORAS = 120;
 
 const minutosDelDia = (dia: string, instante: number) => (instante - Date.parse(`${dia}T00:00:00-03:00`)) / 60_000;
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+
+export function FiltrosDeServicio({ dia, vista, area, recursos, busqueda }: Contexto) {
+  const router = useRouter();
+  const [, transicion] = useTransition();
+  const [marcadas, marcar] = useOptimistic(area);
+  function filtrar(siguiente: AreaJornada[]) {
+    transicion(() => {
+      marcar(siguiente);
+      router.push(hrefPanel(dia, vista, siguiente, recursos, busqueda), { scroll: false });
+    });
+  }
+  return <div role="group" aria-label="Tipos de servicio" className="panel-servicios">
+    <span>Servicios</span>
+    <button type="button" aria-pressed={!marcadas.length} onClick={() => filtrar([])}>Todos</button>
+    {AREAS_DEL_PANEL.map((id) => <button key={id} data-area={id} type="button" aria-pressed={marcadas.includes(id)}
+      aria-label={`${marcadas.includes(id) ? "Quitar" : "Ver"} ${ETIQUETA_AREA[id]}`} onClick={() => filtrar(alternarArea(marcadas, id))}>
+      {ETIQUETA_AREA[id]}{marcadas.includes(id) && <span aria-hidden="true"> ✓</span>}</button>)}
+  </div>;
+}
 
 export function BuscadorDeRecursos({ dia, vista, area, recursos, busqueda }: Contexto) {
   const router = useRouter();
@@ -168,7 +187,7 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
 }) {
   const [seleccion, setSeleccion] = useState<Seleccion | null>(null);
   const [incluirSinServicios, setIncluirSinServicios] = useState(false);
-  const [lineaDeTiempo, setLineaDeTiempo] = useState(false);
+  const [lineaDeTiempo, setLineaDeTiempo] = useState(true);
   const [sobre, setSobre] = useState<string | null>(null);
   const ahora = useAhora(ahoraInicial, vista === "dia", seleccion !== null);
   const hoy = ahoraEnArgentina(ahora).dia;
@@ -226,8 +245,11 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
   const sinPropuesta = pendientes.filter((s) => !conPropuesta.has(s.clave));
 
   const porNave = recursos === "naves";
+  const porServicio = recursos === "servicios";
+  const etiquetaFilas = porServicio ? "servicios" : recursos;
+  const servicioPorClave = new Map(visibles.map((s) => [s.clave, s]));
   const campo = porNave ? "vehicleId" : "driverId";
-  const deLaFila = (id: string) => visibles.filter((s) => s.unidades.some((u) => u[campo] === id));
+  const deLaFila = (id: string) => porServicio ? [servicioPorClave.get(id)!] : visibles.filter((s) => s.unidades.some((u) => u[campo] === id));
   const ids = new Set<string>(porNave ? coincidencias.naves : coincidencias.choferes);
   if (busqueda) {
     for (const unidad of visibles.flatMap((s) => s.unidades)) {
@@ -239,16 +261,20 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
   }
   // Primero las que trabajan (por hora del primer servicio), después las libres.
   const primerServicio = (id: string) => Math.min(...deLaFila(id).filter((s) => !s.sinHorario).map((s) => s.desde), Infinity);
-  const filas = (porNave ? naves.map((n) => ({ id: n.id, label: n.name, seats: n.seats })) : choferes.map((c) => ({ ...c, seats: 0 })))
+  const filas = porServicio ? visibles.filter((s) => !busqueda || s.unidades.some((u) =>
+    coincidencias.naves.has(u.vehicleId) || Boolean(u.driverId && coincidencias.choferes.has(u.driverId))))
+    .sort((a, b) => AREAS_DEL_PANEL.indexOf(a.area) - AREAS_DEL_PANEL.indexOf(b.area) || a.desde - b.desde || a.clave.localeCompare(b.clave))
+    .map((s) => ({ id: s.clave, label: s.corto, seats: 0 })) : (porNave ? naves.map((n) => ({ id: n.id, label: n.name, seats: n.seats })) : choferes.map((c) => ({ ...c, seats: 0 })))
     .filter((fila) => (!busqueda || ids.has(fila.id)) && (!area.length || incluirSinServicios || deLaFila(fila.id).length > 0))
     .sort((a, b) => primerServicio(a.id) - primerServicio(b.id) || a.label.localeCompare(b.label, "es"));
   const listado = paginar(filas, pagina, RECURSOS_POR_PAGINA);
 
-  // La regla: de 6 a 22 como mínimo, más si hay servicios antes o después; de a dos horas.
-  const enLinea = listado.items.flatMap((fila) => deLaFila(fila.id)).filter((s) => !s.sinHorario)
-    .concat(porNave ? opciones.map(({ turno }) => turno.servicio) : []);
-  const inicio = Math.max(0, Math.floor(Math.min(360, ...enLinea.map((s) => minutosDelDia(dia, s.desde))) / DOS_HORAS) * DOS_HORAS);
-  const fin = Math.min(1440, Math.ceil(Math.max(1320, ...enLinea.map((s) => minutosDelDia(dia, s.hasta))) / DOS_HORAS) * DOS_HORAS);
+  // Un turno de jornada completa ocupa la franja visible, sin forzar dos marcas de medianoche.
+  const enLinea = listado.items.flatMap((fila) => deLaFila(fila.id))
+    .concat(porNave ? opciones.map(({ turno }) => turno.servicio) : [])
+    .filter((s) => !s.sinHorario && s.turnoDeclarado !== "Jornada completa");
+  const inicio = Math.max(0, Math.floor(Math.min(480, esHoy ? aLas : 480, ...enLinea.map((s) => minutosDelDia(dia, s.desde))) / DOS_HORAS) * DOS_HORAS);
+  const fin = Math.min(1440, Math.ceil(Math.max(1200, esHoy ? aLas : 1200, ...enLinea.map((s) => minutosDelDia(dia, s.hasta))) / DOS_HORAS) * DOS_HORAS);
   const pos = (minutos: number) => (100 * (Math.min(Math.max(minutos, inicio), fin) - inicio)) / (fin - inicio);
   // La pastilla del ahora tapa la hora de la regla que tiene al lado: esa no se escribe.
   const marcas = Array.from({ length: (fin - inicio) / DOS_HORAS + 1 }, (_, i) => inicio + i * DOS_HORAS)
@@ -276,6 +302,130 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
     ]} />
 
     {esHoy && <AvisoDeLiberacion key={[dia, area, busqueda].join("|")} libres={libresParaRegreso} />}
+    {sinPropuesta.length > 0 && <section className="plain-card admin-section panel-jornada-pendientes" id="pendientes">
+      <header><h2>Sin nave</h2>
+        {porNave && <p className="muted panel-jornada-ayuda">Tocá uno para asignarlo, o arrastralo a una nave de la jornada.</p>}</header>
+      <ul className="panel-jornada-incidentes">
+        {sinPropuesta.map((s) => <li key={s.clave} draggable={porNave} data-pendiente={s.clave}
+          onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData(ARRASTRE, s.clave); }}
+          onDragEnd={() => setSobre(null)}>
+          <button type="button" data-area={s.area} onClick={() => abrir(s)} aria-label={`Asignar nave y chofer · ${s.titulo}`}>
+            <span className="panel-jornada-incidente-hora">{s.turnoDeclarado ?? (s.sinHorario ? "s/h" : horaPlan(dia, minutosDelDia(dia, s.desde)))}</span>
+            <span><strong>{s.titulo}</strong>
+              <small className="muted">{[recorrido(s), s.pasajeros ? plural(s.pasajeros, "pasajero", "pasajeros") : "", ETIQUETA_AREA[s.area]].filter(Boolean).join(" · ")}</small></span>
+            <span className="panel-jornada-combo-accion">Asignar</span>
+          </button>
+        </li>)}
+      </ul>
+    </section>}
+
+    <section className="plain-card admin-section panel-jornada-tablero" id="jornada" data-agenda={!lineaDeTiempo || undefined}>
+      <header className="panel-jornada-tablero-cabeza"><h2>{porServicio ? "Jornada por servicio" : porNave ? "Jornada de la flota" : "Jornada de choferes"}{esHoy ? <small className="muted"> · Hoy · {hora(aLas)}</small> : null}</h2>
+        <div className="inline-actions">
+        {avisos.length > 0 && <a className="table-link" href="#regresos">{plural(avisos.length, "regreso para gestionar", "regresos para gestionar")}</a>}
+        <a className="table-link" href={`/admin/naves/en-vivo/planilla?fecha=${dia}`}>Descargar planilla de flota</a>
+        <ChipsDeFiltro etiqueta="Agrupar jornada por" actual={recursos} filtros={[
+          { id: "naves", etiqueta: "Por nave", href: `${hrefPanel(dia, "dia", area, "naves", busqueda)}#jornada` },
+          { id: "choferes", etiqueta: "Por chofer", href: `${hrefPanel(dia, "dia", area, "choferes", busqueda)}#jornada` },
+          { id: "servicios", etiqueta: "Por servicio", href: `${hrefPanel(dia, "dia", area, "servicios", busqueda)}#jornada` }
+        ]} /></div>
+      </header>
+      <FiltrosDeServicio dia={dia} vista={vista} area={area} recursos={recursos} busqueda={busqueda} />
+      <div className="panel-formato"><div className="panel-segmentos" role="group" aria-label="Formato de jornada">
+        <button type="button" aria-pressed={!lineaDeTiempo} onClick={() => setLineaDeTiempo(false)}>Agenda</button>
+        <button type="button" aria-pressed={lineaDeTiempo} onClick={() => setLineaDeTiempo(true)}>Línea de tiempo</button>
+      </div>{!porServicio && area.length > 0 && <label className="panel-incluir-libres"><input type="checkbox" checked={incluirSinServicios}
+        onChange={(e) => setIncluirSinServicios(e.target.checked)}/> Incluir {porNave ? "naves" : "choferes"} sin servicio seleccionado</label>}</div>
+      {!busqueda && area.length > 0 && !listado.total && <p className="muted">Sin {etiquetaFilas} para esta selección.</p>}
+      {busqueda && <p className="muted" role="status">{listado.total
+        ? `${plural(listado.total, porServicio ? "servicio" : porNave ? "nave" : "chofer", etiquetaFilas)} para «${busqueda}».`
+        : `Sin resultados para «${busqueda}» en esta vista.`}</p>}
+      {!lineaDeTiempo && listado.total > 0 && <div className="panel-agenda-cabecera"><span>{porServicio ? "Servicio y equipo" : porNave ? "Nave y disponibilidad" : "Chofer y disponibilidad"}</span><span>Servicios de la jornada</span></div>}
+      {lineaDeTiempo && !!listado.items.length && <div className="panel-jornada-regla" style={estiloRegla}><strong>{porServicio ? "Servicio" : porNave ? "Nave" : "Chofer"}</strong>
+        <span>{marcas.map((t) => <small key={t} data-borde={t === inicio ? "inicio" : t === fin ? "fin" : undefined} style={{ "--en": pos(t) } as CSSProperties}>{hora(t)}</small>)}
+          {esHoy && aLas >= inicio && aLas <= fin && <b className="panel-jornada-ahora" aria-label={`Ahora, ${hora(aLas)}`}>{hora(aLas)}</b>}</span>
+      </div>}
+      <div className="panel-jornada-lineas" data-hoy={esHoy || undefined} style={estiloRegla}>
+        {listado.items.map((fila, indice) => {
+          const porTipo = porServicio ? servicioPorClave.get(fila.id) : undefined;
+          const cabeceraArea = porTipo && (indice === 0 || servicioPorClave.get(listado.items[indice - 1].id)?.area !== porTipo.area);
+          const equipo = porTipo?.unidades.map((u) => [nombreNave.get(u.vehicleId), nombreChofer(u.driverId)].filter(Boolean).join(" · ")).join(" / ");
+          const nave = porNave ? flota.find((d) => d.nave.id === fila.id) : undefined;
+          const ausencia = porNave ? undefined : ausentesHoy.get(fila.id);
+          const turno = porNave ? undefined : plan.find((t) => t.desde <= aLas && aLas < t.hasta && t.unidades.some((u) => u.driverId === fila.id));
+          const tarjetas = deLaFila(fila.id);
+          const conHorario = tarjetas.filter((s) => !s.sinHorario);
+          const sinHorario = tarjetas.filter((s) => s.sinHorario);
+          const propuestas = porNave ? propuestasDe(fila.id) : [];
+          const fines: number[] = [];
+          const pisos = new Map<string, number>();
+          for (const s of [...conHorario, ...propuestas.map((p) => p.turno.servicio)].sort((a, b) => a.desde - b.desde)) {
+            const libre = fines.findIndex((fin) => fin <= s.desde);
+            const piso = libre < 0 ? fines.length : libre;
+            pisos.set(s.clave, piso);
+            fines[piso] = s.hasta;
+          }
+          const estado = ausencia ? `${absenceLabel(ausencia.motivo)}${ausencia.aprobada ? "" : " (pendiente)"}`
+            : nave ? nave.destino ? `${nave.activo ? `Libera ${horaPlan(dia, nave.desde)}` : "Libre"} en ${nave.destino}` : "Lugar de liberación a confirmar"
+            : turno ? turno.servicio.turnoDeclarado ? `Turno · ${turno.servicio.turnoDeclarado}` : `En servicio hasta ${horaPlan(dia, turno.hasta)}` : esHoy ? `Sin servicio a las ${hora(aLas)}` : plural(conHorario.length, "servicio", "servicios");
+          return <Fragment key={fila.id}>{cabeceraArea && <h3 className="panel-grupo-area" data-area={porTipo.area}>{ETIQUETA_AREA[porTipo.area]}</h3>}
+          <div className="panel-jornada-linea" data-sobre={sobre === fila.id || undefined} data-ausente={ausencia?.aprobada || undefined}
+            onDragOver={(e) => { if (porNave && e.dataTransfer.types.includes(ARRASTRE)) { e.preventDefault(); setSobre(fila.id); } }}
+            onDragLeave={(e) => { if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setSobre(null); }}
+            onDrop={(e) => {
+              if (!porNave) return;
+              const clave = e.dataTransfer.getData(ARRASTRE);
+              const servicio = pendientes.find((s) => s.clave === clave);
+              setSobre(null);
+              if (!servicio) return;
+              e.preventDefault();
+              abrir(servicio, fila.id);
+            }}>
+            <div className="panel-jornada-recurso">
+              {porTipo ? <><Link href={porTipo.href}><strong>{porTipo.corto}</strong></Link><small className="muted">{equipo || "Sin nave asignada"}</small></> : <>
+              <Link href={porNave ? `/admin/naves/${fila.id}` : `/admin/choferes/${fila.id}`}><strong>{fila.label}</strong>{fila.seats ? <small> · {fila.seats} lug.</small> : null}</Link>
+              <small className="muted" data-estado={ausencia ? "ausente" : undefined}>{estado}{nave && nave.proximo !== null ? ` · próximo ${horaPlan(dia, nave.proximo)}` : ""}</small>
+              <AlertarRecurso tipo={porNave ? "naves" : "choferes"} id={fila.id} nombre={fila.label}/></>}
+              {sinHorario.map((s) => <button key={s.clave} type="button" className="panel-jornada-sinhora" onClick={() => abrir(s)}>{s.titulo} · sin horario</button>)}</div>
+            <div className="panel-jornada-pista" style={{ "--pisos": Math.max(1, fines.length) } as CSSProperties}>
+              {conHorario.map((s) => {
+                const desde = minutosDelDia(dia, s.desde), hasta = minutosDelDia(dia, s.hasta);
+                const etiqueta = franja(s);
+                const otras = porTipo ? 0 : s.unidades.filter((u) => u[campo] !== fila.id).length;
+                const avance = esHoy ? Math.min(1, Math.max(0, (aLas - desde) / Math.max(1, hasta - desde))) : 0;
+                const conQuien = porTipo ? equipo : porNave ? nombreChofer(s.unidades.find((u) => u.vehicleId === fila.id)?.driverId)
+                  : nombreNave.get(s.unidades.find((u) => u.driverId === fila.id)?.vehicleId ?? "") ?? "";
+                return <button key={s.clave} type="button" className="panel-jornada-bloque" data-area={s.area}
+                  data-turno={s.turnoDeclarado ? true : undefined} data-estado={esHoy && !s.turnoDeclarado ? (avance >= 1 ? "hecho" : avance > 0 ? "curso" : undefined) : undefined}
+                  onClick={() => abrir(s)} title={`${ETIQUETA_AREA[s.area]} · ${s.titulo} · ${etiqueta}${recorrido(s) ? ` · ${recorrido(s)}` : ""} · ${conQuien}${otras ? ` · +${otras} ${porNave ? "naves" : "choferes"}` : ""}`}
+                  style={{ "--piso": pisos.get(s.clave), "--desde": `${pos(desde)}%`, "--duracion": `${pos(hasta) - pos(desde)}%`, "--avance": avance } as CSSProperties}>
+                  {!lineaDeTiempo && <span className="panel-agenda-area">{ETIQUETA_AREA[s.area]}</span>}
+                  <strong>{s.corto}</strong><small>{etiqueta}{s.destino && s.destino !== s.origen ? ` · → ${s.destino}` : ""}{!lineaDeTiempo && conQuien ? ` · ${conQuien}` : ""}</small>
+                </button>;
+              })}
+              {/* La combinación posible, dibujada en la línea de la nave: la espera donde quedó y el servicio sin nave, punteado. */}
+              {propuestas.map(({ turno, disponibilidad }) => <Fragment key={turno.servicio.clave}>
+                <span className="panel-jornada-puente" aria-hidden="true"
+                  style={{ "--desde": `${pos(disponibilidad.libera!)}%`, "--duracion": `${pos(turno.desde) - pos(disponibilidad.libera!)}%` } as CSSProperties}>
+                  {pos(turno.desde) - pos(disponibilidad.libera!) > 7 && <small>{disponibilidad.destino}</small>}</span>
+                <button type="button" className="panel-jornada-bloque" data-area={turno.servicio.area} data-propuesta
+                  onClick={() => abrir(turno.servicio, fila.id)} title={`Se puede combinar: ${turno.servicio.titulo} · ${recorrido(turno.servicio)}`}
+                  style={{ "--piso": pisos.get(turno.servicio.clave), "--desde": `${pos(turno.desde)}%`, "--duracion": `${pos(turno.hasta) - pos(turno.desde)}%` } as CSSProperties}>
+                  <strong>+ {turno.servicio.corto}</strong><small>{recorrido(turno.servicio)} · {horaPlan(dia, turno.desde)}</small>
+                </button>
+              </Fragment>)}
+              {!conHorario.length && !propuestas.length && <small className="panel-jornada-vacio muted">{ausencia?.aprobada ? estado : area.length ? "Sin servicios seleccionados" : "Sin servicios"}</small>}
+            </div>
+          </div></Fragment>;
+        })}
+      </div>
+      {!porServicio && lineaDeTiempo && <p className="muted panel-jornada-nota">{porNave
+        ? <>Punteado: un servicio sin nave que esa nave puede hacer después de su viaje. Una nave sin servicios antes cuenta en San Martín; los traslados salen de la duración de las rutas cargadas.</>
+        : <>Las ausencias se cargan en Choferes.</>}</p>}
+      <Paginador page={listado.page} totalPages={listado.totalPages} total={listado.total} desde={listado.desde} hasta={listado.hasta}
+        etiqueta={etiquetaFilas} hrefPagina={(numero) => `${hrefPanel(dia, "dia", area, recursos, busqueda, numero)}#jornada`} />
+    </section>
+
     {(avisos.length > 0 || revisar.length > 0) && <section className="plain-card admin-section panel-jornada-regresos" id="regresos" aria-labelledby="titulo-liberaciones">
       <header><h2 id="titulo-liberaciones">Regresos para gestionar</h2>
         {avisos.length > 0 && <p className="muted">Naves que terminan fuera de San Martín, según la agenda. Confirmá la llegada con el chofer antes de ofrecer lugares.</p>}</header>
@@ -333,115 +483,6 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
         })}
       </ul>
     </section>}
-
-    {sinPropuesta.length > 0 && <section className="plain-card admin-section panel-jornada-pendientes" id="pendientes">
-      <header><h2>Sin nave</h2>
-        {porNave && <p className="muted panel-jornada-ayuda">Tocá uno para asignarlo, o arrastralo a una nave de la jornada.</p>}</header>
-      <ul className="panel-jornada-incidentes">
-        {sinPropuesta.map((s) => <li key={s.clave} draggable={porNave} data-pendiente={s.clave}
-          onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData(ARRASTRE, s.clave); }}
-          onDragEnd={() => setSobre(null)}>
-          <button type="button" data-area={s.area} onClick={() => abrir(s)} aria-label={`Asignar nave y chofer · ${s.titulo}`}>
-            <span className="panel-jornada-incidente-hora">{s.turnoDeclarado ?? (s.sinHorario ? "s/h" : horaPlan(dia, minutosDelDia(dia, s.desde)))}</span>
-            <span><strong>{s.titulo}</strong>
-              <small className="muted">{[recorrido(s), s.pasajeros ? plural(s.pasajeros, "pasajero", "pasajeros") : "", ETIQUETA_AREA[s.area]].filter(Boolean).join(" · ")}</small></span>
-            <span className="panel-jornada-combo-accion">Asignar</span>
-          </button>
-        </li>)}
-      </ul>
-    </section>}
-
-    <section className="plain-card admin-section panel-jornada-tablero" id="jornada" data-agenda={!lineaDeTiempo || undefined}>
-      <header className="panel-jornada-tablero-cabeza"><h2>{porNave ? "Jornada de la flota" : "Jornada de choferes"}{esHoy ? <small className="muted"> · Hoy · {hora(aLas)}</small> : null}</h2>
-        <div className="inline-actions">
-        {avisos.length > 0 && <a className="table-link" href="#regresos">{plural(avisos.length, "regreso para gestionar", "regresos para gestionar")}</a>}
-        <a className="table-link" href={`/admin/naves/en-vivo/planilla?fecha=${dia}`}>Descargar planilla de flota</a>
-        <ChipsDeFiltro etiqueta="Agrupar jornada por" actual={recursos} filtros={[
-          { id: "naves", etiqueta: "Por nave", href: `${hrefPanel(dia, "dia", area, "naves", busqueda)}#jornada` },
-          { id: "choferes", etiqueta: "Por chofer", href: `${hrefPanel(dia, "dia", area, "choferes", busqueda)}#jornada` }
-        ]} /></div>
-      </header>
-      <div className="panel-formato"><div className="panel-segmentos" role="group" aria-label="Formato de jornada">
-        <button type="button" aria-pressed={!lineaDeTiempo} onClick={() => setLineaDeTiempo(false)}>Agenda</button>
-        <button type="button" aria-pressed={lineaDeTiempo} onClick={() => setLineaDeTiempo(true)}>Línea de tiempo</button>
-      </div>{area.length > 0 && <label className="panel-incluir-libres"><input type="checkbox" checked={incluirSinServicios}
-        onChange={(e) => setIncluirSinServicios(e.target.checked)}/> Incluir {porNave ? "naves" : "choferes"} sin servicio seleccionado</label>}</div>
-      {!busqueda && area.length > 0 && !listado.total && <p className="muted">Sin {porNave ? "naves" : "choferes"} asignados a los servicios seleccionados.</p>}
-      {busqueda && <p className="muted" role="status">{listado.total
-        ? `${plural(listado.total, porNave ? "nave" : "chofer", porNave ? "naves" : "choferes")} para «${busqueda}».`
-        : `Sin resultados para «${busqueda}» en esta vista.`}</p>}
-      {!lineaDeTiempo && listado.total > 0 && <div className="panel-agenda-cabecera"><span>{porNave ? "Nave y disponibilidad" : "Chofer y disponibilidad"}</span><span>Servicios de la jornada</span></div>}
-      {lineaDeTiempo && !!listado.items.length && <div className="panel-jornada-regla" style={estiloRegla}><strong>{porNave ? "Nave" : "Chofer"}</strong>
-        <span>{marcas.map((t) => <small key={t} data-borde={t === inicio ? "inicio" : t === fin ? "fin" : undefined} style={{ "--en": pos(t) } as CSSProperties}>{hora(t)}</small>)}
-          {esHoy && aLas >= inicio && aLas <= fin && <b className="panel-jornada-ahora" aria-label={`Ahora, ${hora(aLas)}`}>{hora(aLas)}</b>}</span>
-      </div>}
-      <div className="panel-jornada-lineas" data-hoy={esHoy || undefined} style={estiloRegla}>
-        {listado.items.map((fila) => {
-          const nave = porNave ? flota.find((d) => d.nave.id === fila.id) : undefined;
-          const ausencia = porNave ? undefined : ausentesHoy.get(fila.id);
-          const turno = porNave ? undefined : plan.find((t) => t.desde <= aLas && aLas < t.hasta && t.unidades.some((u) => u.driverId === fila.id));
-          const tarjetas = deLaFila(fila.id);
-          const conHorario = tarjetas.filter((s) => !s.sinHorario);
-          const sinHorario = tarjetas.filter((s) => s.sinHorario);
-          const propuestas = porNave ? propuestasDe(fila.id) : [];
-          const estado = ausencia ? `${absenceLabel(ausencia.motivo)}${ausencia.aprobada ? "" : " (pendiente)"}`
-            : nave ? nave.destino ? `${nave.activo ? `Libera ${horaPlan(dia, nave.desde)}` : "Libre"} en ${nave.destino}` : "Lugar de liberación a confirmar"
-            : turno ? turno.servicio.turnoDeclarado ? `Turno · ${turno.servicio.turnoDeclarado}` : `En servicio hasta ${horaPlan(dia, turno.hasta)}` : esHoy ? `Sin servicio a las ${hora(aLas)}` : plural(conHorario.length, "servicio", "servicios");
-          return <div key={fila.id} className="panel-jornada-linea" data-sobre={sobre === fila.id || undefined} data-ausente={ausencia?.aprobada || undefined}
-            onDragOver={(e) => { if (porNave && e.dataTransfer.types.includes(ARRASTRE)) { e.preventDefault(); setSobre(fila.id); } }}
-            onDragLeave={(e) => { if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setSobre(null); }}
-            onDrop={(e) => {
-              if (!porNave) return;
-              const clave = e.dataTransfer.getData(ARRASTRE);
-              const servicio = pendientes.find((s) => s.clave === clave);
-              setSobre(null);
-              if (!servicio) return;
-              e.preventDefault();
-              abrir(servicio, fila.id);
-            }}>
-            <div className="panel-jornada-recurso">
-              <Link href={porNave ? `/admin/naves/${fila.id}` : `/admin/choferes/${fila.id}`}><strong>{fila.label}</strong>{fila.seats ? <small> · {fila.seats} lug.</small> : null}</Link>
-              <small className="muted" data-estado={ausencia ? "ausente" : undefined}>{estado}{nave && nave.proximo !== null ? ` · próximo ${horaPlan(dia, nave.proximo)}` : ""}</small>
-              <AlertarRecurso tipo={recursos} id={fila.id} nombre={fila.label}/>
-              {sinHorario.map((s) => <button key={s.clave} type="button" className="panel-jornada-sinhora" onClick={() => abrir(s)}>{s.titulo} · sin horario</button>)}</div>
-            <div className="panel-jornada-pista">
-              {conHorario.map((s) => {
-                const desde = minutosDelDia(dia, s.desde), hasta = minutosDelDia(dia, s.hasta);
-                const etiqueta = franja(s);
-                const otras = s.unidades.filter((u) => u[campo] !== fila.id).length;
-                const avance = esHoy ? Math.min(1, Math.max(0, (aLas - desde) / Math.max(1, hasta - desde))) : 0;
-                const conQuien = porNave ? nombreChofer(s.unidades.find((u) => u.vehicleId === fila.id)?.driverId)
-                  : nombreNave.get(s.unidades.find((u) => u.driverId === fila.id)?.vehicleId ?? "") ?? "";
-                return <button key={s.clave} type="button" className="panel-jornada-bloque" data-area={s.area}
-                  data-turno={s.turnoDeclarado ? true : undefined} data-estado={esHoy && !s.turnoDeclarado ? (avance >= 1 ? "hecho" : avance > 0 ? "curso" : undefined) : undefined}
-                  onClick={() => abrir(s)} title={`${s.titulo} · ${etiqueta}${recorrido(s) ? ` · ${recorrido(s)}` : ""} · ${conQuien}${otras ? ` · +${otras} ${porNave ? "naves" : "choferes"}` : ""}`}
-                  style={{ "--desde": `${pos(desde)}%`, "--duracion": `${pos(hasta) - pos(desde)}%`, "--avance": avance } as CSSProperties}>
-                  {!lineaDeTiempo && <span className="panel-agenda-area">{ETIQUETA_AREA[s.area]}</span>}
-                  <strong>{s.corto}</strong><small>{s.destino && s.destino !== s.origen ? `→ ${s.destino} · ` : ""}{etiqueta}{!lineaDeTiempo && conQuien ? ` · ${conQuien}` : ""}</small>
-                </button>;
-              })}
-              {/* La combinación posible, dibujada en la línea de la nave: la espera donde quedó y el servicio sin nave, punteado. */}
-              {propuestas.map(({ turno, disponibilidad }) => <Fragment key={turno.servicio.clave}>
-                <span className="panel-jornada-puente" aria-hidden="true"
-                  style={{ "--desde": `${pos(disponibilidad.libera!)}%`, "--duracion": `${pos(turno.desde) - pos(disponibilidad.libera!)}%` } as CSSProperties}>
-                  {pos(turno.desde) - pos(disponibilidad.libera!) > 7 && <small>{disponibilidad.destino}</small>}</span>
-                <button type="button" className="panel-jornada-bloque" data-area={turno.servicio.area} data-propuesta
-                  onClick={() => abrir(turno.servicio, fila.id)} title={`Se puede combinar: ${turno.servicio.titulo} · ${recorrido(turno.servicio)}`}
-                  style={{ "--desde": `${pos(turno.desde)}%`, "--duracion": `${pos(turno.hasta) - pos(turno.desde)}%` } as CSSProperties}>
-                  <strong>+ {turno.servicio.corto}</strong><small>{recorrido(turno.servicio)} · {horaPlan(dia, turno.desde)}</small>
-                </button>
-              </Fragment>)}
-              {!conHorario.length && !propuestas.length && <small className="panel-jornada-vacio muted">{ausencia?.aprobada ? estado : area.length ? "Sin servicios seleccionados" : "Sin servicios"}</small>}
-            </div>
-          </div>;
-        })}
-      </div>
-      {lineaDeTiempo && <p className="muted panel-jornada-nota">{porNave
-        ? <>Punteado: un servicio sin nave que esa nave puede hacer después de su viaje. Una nave sin servicios antes cuenta en San Martín; los traslados salen de la duración de las rutas cargadas.</>
-        : <>Las ausencias se cargan en Choferes.</>}</p>}
-      <Paginador page={listado.page} totalPages={listado.totalPages} total={listado.total} desde={listado.desde} hasta={listado.hasta}
-        etiqueta={porNave ? "naves" : "choferes"} hrefPagina={(numero) => `${hrefPanel(dia, "dia", area, recursos, busqueda, numero)}#jornada`} />
-    </section>
 
     {vencenHoy.length > 0 && <p className="flights-note">{vencenHoy.map((v) => <Fragment key={`${v.vehicleId}:${v.que}`}>
       <Link href={`/admin/naves/${v.vehicleId}`}>Vence {v.que} · {v.nave}</Link>{" "}</Fragment>)}</p>}

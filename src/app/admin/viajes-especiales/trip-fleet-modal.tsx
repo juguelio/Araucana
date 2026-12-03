@@ -170,7 +170,7 @@ export function TripFleetModal({ id, version, client, assignments, vehicles, dri
               <SelectorNaveYChofer allowUnchanged servicio={client || "Viaje especial"} naveActual={current?.vehicleId} choferActual={current?.driverId}
                 initialNave={inicial?.vehicleId} initialChofer={inicial?.driverId}
                 naves={vehicles.map(v => ({ ...v, internalNumber: v.internalNumber ?? null, licensePlate: v.licensePlate ?? null }))}
-                choferes={drivers.map(d => ({ id: d.id, label: d.name, email: d.email ?? d.name }))}
+                choferes={drivers.map(d => ({ ...d, label: d.name, email: d.email ?? d.name }))}
                 boton={editing !== null ? "Guardar cambios de la nave" : assignments.length ? "Sumar y guardar nave" : "Guardar nave"} />
               {editing !== null && <button className="ghost-button" type="button" onClick={() => edit(null)}>Cancelar cambio</button>}
               <button className="ghost-button" type="button" onClick={() => changeOpen(false)}>Listo</button>

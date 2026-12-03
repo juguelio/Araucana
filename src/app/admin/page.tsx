@@ -9,9 +9,11 @@ import { cargarJornada } from "@/lib/operations/cargar-jornada";
 import { lugarDeJornada } from "@/lib/operations/jornada";
 import { etiquetaDeSemana, leerSemana, lunesDe, sumarDias } from "@/lib/school-runs/week";
 import { LogoutButton } from "./logout-button";
-import { AREAS_DEL_PANEL, ETIQUETA_AREA, ahoraEnArgentina, diasDelMes, leerAreas, alternarArea, hrefPanel, mesVecino, type Recursos, type Vista } from "./panel-datos";
+import { ahoraEnArgentina, diasDelMes, leerAreas, hrefPanel, mesVecino, type Agrupacion, type Vista } from "./panel-datos";
+import { alertaDeChofer } from "@/lib/vehicles/alerta-de-chofer";
+import { alertaDeNave } from "@/lib/vehicles/alerta-de-nave";
 import { claveDeTramo } from "./panel-disponibilidad";
-import { BuscadorDeRecursos, PanelJornada, type Ausencia, type Vencimiento } from "./panel-jornada";
+import { BuscadorDeRecursos, FiltrosDeServicio, PanelJornada, type Ausencia, type Vencimiento } from "./panel-jornada";
 import { AlertasDelPanel, AlertasDeLaJornada } from "./alertas-del-panel";
 import "./panel.css";
 import "./panel-jornada.css";
@@ -62,7 +64,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   const hoy = ahoraEnArgentina(ahora).dia;
   const vista: Vista = params.vista === "semana" || params.vista === "mes" ? params.vista : "dia";
   const area = leerAreas(params.area);
-  const recursos: Recursos = params.recursos === "choferes" ? "choferes" : "naves";
+  const recursos: Agrupacion = params.recursos === "choferes" || params.recursos === "servicios" ? params.recursos : "naves";
   const fecha = vista === "semana" ? leerSemana(params.semana) : vista === "mes" ? leerSemana(`${params.month}-01`) : leerSemana(params.date);
   const dia = fecha ?? hoy;
   const diaElegido = leerSemana(params.date);
@@ -85,7 +87,18 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   ]);
 
   const href = (en: string, tipo = vista, rubro = area) => hrefPanel(en, tipo, rubro, recursos, busqueda);
-  const ocultos = { vista, area: area.join(",") || undefined, recursos: recursos === "choferes" ? recursos : undefined, q: busqueda };
+  const ocultos = { vista, area: area.join(",") || undefined, recursos: recursos === "naves" ? undefined : recursos, q: busqueda };
+  const fechaDeControl = new Date(foco + "T00:00:00Z");
+  const papeles = [
+    ...naves.flatMap((n) => {
+      const papel = alertaDeNave(n, fechaDeControl);
+      return papel ? [{ recurso: n.id, tipo: "naves" as const, nombre: n.name, ...papel }] : [];
+    }),
+    ...choferes.flatMap((c) => {
+      const papel = alertaDeChofer(c, fechaDeControl);
+      return papel ? [{ recurso: c.id, tipo: "choferes" as const, nombre: c.label, ...papel }] : [];
+    })
+  ];
   const buscador = <BuscadorDeRecursos dia={foco} vista={vista} area={area} recursos={recursos} busqueda={busqueda} />;
 
   return <AdminShell role={user.role} title="Panel" eyebrow="Operaciones" action={<LogoutButton />} notice={params.notice}>
@@ -107,24 +120,17 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
       anterior={href(sumarDias(lunes, -7))} siguiente={href(sumarDias(lunes, 7))} ocultos={ocultos}>{buscador}</BarraDeSemana>}
     {vista === "mes" && <BarraDelMes key={dia} accion="/admin" mes={dia.slice(0, 7)}
       anterior={href(mesVecino(dia, -1))} siguiente={href(mesVecino(dia, 1))} ocultos={ocultos}>{buscador}</BarraDelMes>}
-    <nav aria-label="Tipos de servicio" className="panel-servicios">
-      <span>Servicios</span>
-      <Link scroll={false} aria-current={!area.length ? "true" : undefined} href={hrefPanel(foco, vista, [], recursos, busqueda)}>Todos</Link>
-      {AREAS_DEL_PANEL.map((id) => <Link key={id} scroll={false} aria-label={`${area.includes(id) ? "Quitar" : "Ver"} ${ETIQUETA_AREA[id]}`}
-        aria-current={area.includes(id) ? "true" : undefined} href={href(foco, vista, alternarArea(area, id))}>
-        <span aria-hidden="true">{area.includes(id) ? "✓" : "+"}</span> {ETIQUETA_AREA[id]}</Link>)}
-    </nav>
-    <AlertasDeLaJornada key={foco + recursos} recursos={recursos}>
-    <AlertasDelPanel dia={foco} naves={naves} choferes={choferes}
-      busqueda={busqueda} desde={vista === "dia" ? dia : desde} hasta={vista === "dia" ? dia : hasta}
-      vencimientos={vencimientos} ausencias={ausencias}
-      alertas={alertas.map((a) => ({ id: a.id, mensaje: a.message, fecha: a.fromDay.toISOString().slice(0, 10),
-        tipo: a.vehicle ? "naves" : "choferes", recurso: a.vehicle?.id ?? a.driver!.id, nombre: a.vehicle?.name ?? a.driver?.name ?? a.driver!.email }))} />
-
+    {vista !== "dia" && <FiltrosDeServicio dia={foco} vista={vista} area={area} recursos={recursos} busqueda={busqueda}/>}
+    <AlertasDeLaJornada key={foco + recursos} recursos={recursos === "choferes" ? recursos : "naves"}>
     <PanelJornada vista={vista} dia={dia} area={area} recursos={recursos} busqueda={busqueda} pagina={pagina}
       servicios={servicios} naves={naves} choferes={choferes.map(({ id, label }) => ({ id, label }))} traslados={traslados}
       vencimientos={vencimientos} ausencias={ausencias} ahora={ahora} />
 
+    <AlertasDelPanel dia={foco} naves={naves} choferes={choferes}
+      busqueda={busqueda} desde={vista === "dia" ? dia : desde} hasta={vista === "dia" ? dia : hasta}
+      papeles={papeles} ausencias={ausencias}
+      alertas={alertas.map((a) => ({ id: a.id, mensaje: a.message, fecha: a.fromDay.toISOString().slice(0, 10),
+        tipo: a.vehicle ? "naves" : "choferes", recurso: a.vehicle?.id ?? a.driver!.id, nombre: a.vehicle?.name ?? a.driver?.name ?? a.driver!.email }))} />
     </AlertasDeLaJornada>
   </AdminShell>;
 }

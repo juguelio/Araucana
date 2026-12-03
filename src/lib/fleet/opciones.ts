@@ -1,3 +1,4 @@
+import { papelesDeChofer } from "./papeles";
 import { prisma } from "@/lib/db/prisma";
 
 /** Naves de pasajeros activas (sin utilitarios) y choferes activos, igual que el modal del aeropuerto. */
@@ -17,7 +18,7 @@ export async function opcionesParaAsignar() {
     prisma.user.findMany({
       where: { role: "DRIVER", isActive: true },
       orderBy: [{ name: "asc" }, { email: "asc" }],
-      select: { id: true, name: true, email: true }
+      select: { id: true, name: true, email: true, driverProfile: { select: { licenseCategory: true, licenseExpiresAt: true, criminalRecordExpiresAt: true } } }
     })
   ]);
 
@@ -32,6 +33,6 @@ export async function opcionesParaAsignar() {
       technicalInspectionDueAt: nave.technicalInspectionDueAt,
       policyDueAt: nave.policyDueAt
     })),
-    choferes: choferes.map((chofer) => ({ id: chofer.id, label: chofer.name?.trim() || chofer.email, email: chofer.email }))
+    choferes: choferes.map((chofer) => ({ id: chofer.id, label: chofer.name?.trim() || chofer.email, email: chofer.email, ...papelesDeChofer(chofer) }))
   };
 }

@@ -4,13 +4,13 @@ import Link from "next/link";
 import { createContext, useContext, useState, useTransition, type ReactNode } from "react";
 import { absenceLabel } from "@/lib/driver/absences";
 import { buscarRecursos, type NaveBuscable, type Recursos } from "./panel-datos";
-import type { Ausencia, Vencimiento } from "./panel-jornada";
+import type { Ausencia } from "./panel-jornada";
 import { crearAlerta, resolverAlerta } from "./panel-alertas-actions";
 
 type Aviso = { id: string; tipo: Recursos; recurso: string; nombre: string; mensaje: string; fecha: string; automatico?: boolean };
 type Props = {
   dia: string; desde: string; hasta: string; busqueda: string;
-  alertas: Aviso[]; vencimientos: Vencimiento[]; ausencias: Ausencia[];
+  alertas: Aviso[]; papeles: { recurso: string; nombre: string; tipo: Recursos; label: string; level: "vencido" | "proximo" }[]; ausencias: Ausencia[];
   naves: NaveBuscable[]; choferes: { id: string; label: string }[];
 };
 const fechaCorta = (iso: string) => iso.slice(5).split("-").reverse().join("/");
@@ -31,7 +31,7 @@ export function AlertarRecurso({ tipo, id, nombre }: { tipo: Recursos; id: strin
     onClick={() => editor?.seleccionar({ tipo, recursoInicial: id, formulario: crypto.randomUUID() })}>Crear alerta</a>;
 }
 
-export function AlertasDelPanel({ dia, desde, hasta, busqueda, alertas, vencimientos, ausencias, naves, choferes }: Props) {
+export function AlertasDelPanel({ dia, desde, hasta, busqueda, alertas, papeles, ausencias, naves, choferes }: Props) {
   const { seleccion, seleccionar } = useContext(EditorDeAlerta)!;
   const { tipo, formulario, recursoInicial } = seleccion;
   const setFormulario = (id: string) => seleccionar({ tipo, formulario: id, recursoInicial: "" });
@@ -40,9 +40,10 @@ export function AlertasDelPanel({ dia, desde, hasta, busqueda, alertas, vencimie
   const [ocupado, iniciar] = useTransition();
   const coincidencias = buscarRecursos(busqueda, naves, choferes);
   const avisos: Aviso[] = [...alertas];
-  for (const v of vencimientos.filter((v) => v.dia >= desde && v.dia <= hasta)) {
-    avisos.push({ id: v.vehicleId + v.que, tipo: "naves", recurso: v.vehicleId, nombre: v.nave, fecha: v.dia,
-      mensaje: "Vencimiento de " + v.que, automatico: true });
+  for (const p of papeles) {
+    const aviso = { id: "papel-" + p.recurso, tipo: p.tipo, recurso: p.recurso, nombre: p.nombre, fecha: "", mensaje: p.label, automatico: true };
+    if (p.level === "vencido") avisos.unshift(aviso);
+    else avisos.push(aviso);
   }
   for (const a of ausencias.filter((a) => a.aprobada && a.desde <= hasta && a.hasta >= desde)) {
     avisos.push({ id: [a.driverId, a.desde, a.hasta, a.motivo].join("/"), tipo: "choferes", recurso: a.driverId,

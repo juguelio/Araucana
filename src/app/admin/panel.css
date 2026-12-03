@@ -4,8 +4,8 @@
 .panel-herramientas .inline-actions { gap: 16px; }
 .panel-servicios { gap: 6px; margin: 12px 0; }
 .panel-servicios > span { margin-right: 4px; color: var(--ink-muted); font-size: .85rem; }
-.panel-servicios a, .panel-segmentos button { border: 1px solid var(--line); border-radius: 20px; padding: 6px 11px; background: var(--surface); color: var(--ink); font: inherit; font-size: .85rem; text-decoration: none; cursor: pointer; }
-.panel-servicios a[aria-current], .panel-segmentos button[aria-pressed=true] { color: white; background: var(--primary); border-color: var(--primary); }
+.panel-servicios button, .panel-segmentos button { border: 1px solid var(--line); border-radius: 20px; padding: 6px 11px; background: var(--surface); color: var(--ink); font: inherit; font-size: .85rem; text-decoration: none; cursor: pointer; }
+.panel-servicios button[aria-pressed=true], .panel-segmentos button[aria-pressed=true] { color: white; background: var(--primary); border-color: var(--primary); }
 .panel-alertas { border: 1px solid var(--line); border-radius: 14px; padding: 10px 16px; background: var(--surface); scroll-margin-top: 6rem; }
 .panel-alertas header { gap: 10px; }
 .panel-alertas h2 { margin: 0; font-size: 18px; }

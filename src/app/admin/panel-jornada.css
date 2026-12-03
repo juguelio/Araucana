@@ -206,3 +206,30 @@
 .panel-formato { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .panel-incluir-libres { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-muted); }
 .panel-incluir-libres input { width: auto; min-height: auto; }
+
+/* La misma clave de color en el filtro, el servicio pendiente y su lugar en la jornada. */
+:is(.panel-servicios, .panel-jornada-dia) [data-area="aeropuerto"] { --color-servicio: #4a7a9a; }
+:is(.panel-servicios, .panel-jornada-dia) [data-area="rutas"] { --color-servicio: var(--primary); }
+:is(.panel-servicios, .panel-jornada-dia) [data-area="especiales"] { --color-servicio: var(--accent); }
+:is(.panel-servicios, .panel-jornada-dia) [data-area="chapelco"] { --color-servicio: #687e58; }
+:is(.panel-servicios, .panel-jornada-dia) [data-area="concesiones"] { --color-servicio: #a07a38; }
+.panel-servicios button[data-area]::before { content: ""; display: inline-block; margin-right: 3px; width: 9px; height: 9px; border-radius: 50%; background: var(--color-servicio); }
+.panel-servicios button[data-area][aria-pressed=true] { background: color-mix(in srgb, var(--color-servicio) 18%, var(--surface)); color: var(--ink); border-color: var(--color-servicio); font-weight: 700; }
+.panel-jornada-dia .panel-jornada-bloque[data-area], .panel-jornada-dia .panel-jornada-combo-tramo[data-area] {
+  border-left: 3px solid var(--color-servicio); background: color-mix(in srgb, var(--color-servicio) 19%, var(--surface)); color: var(--ink);
+}
+.panel-jornada-dia .panel-jornada-bloque[data-propuesta] { border: 2px dashed var(--color-servicio); background: var(--surface); }
+.panel-jornada-incidentes button[data-area] { border-left-color: var(--color-servicio); }
+.panel-grupo-area { margin: 0; padding: 7px 10px; border-left: 4px solid var(--color-servicio); background: color-mix(in srgb, var(--color-servicio) 12%, var(--surface)); font-size: 14px; }
+.panel-jornada-tablero { scroll-margin-top: 100px; }
+@media(min-width:621px) {
+  .panel-jornada-tablero { --recurso: clamp(160px, 17%, 225px); }
+  .panel-jornada-linea { min-height: 62px; }
+  .panel-jornada-recurso { gap: 2px; }
+  .panel-jornada-recurso small { white-space: normal; }
+  .panel-jornada-tablero:not([data-agenda]) .panel-jornada-pista { min-height: calc(var(--pisos, 1) * 48px + 8px); }
+  .panel-jornada-tablero:not([data-agenda]) .panel-jornada-bloque { top: calc(5px + var(--piso, 0) * 48px); bottom: auto; height: 43px; padding: 4px 8px; }
+  .panel-jornada-tablero:not([data-agenda]) .panel-jornada-bloque strong { font-size: 13px; }
+  .panel-jornada-tablero:not([data-agenda]) .panel-jornada-bloque small { font-size: 12px; }
+  .panel-jornada-lineas[data-hoy] .panel-jornada-pista::before { background: transparent; border-right: 1px dashed var(--ink-muted); z-index: 1; }
+}
