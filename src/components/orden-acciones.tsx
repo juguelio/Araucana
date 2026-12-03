@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { aplicarRecorridoHabitualAction, restablecerRecorridoAction } from "@/app/admin/aeropuerto/orden-de-servicio/ver/actions";
+import { restablecerRecorridoAction } from "@/app/admin/aeropuerto/orden-de-servicio/ver/actions";
 
 type OrdenAccionesProps = {
   /** `id` del `<section>` de la orden: es lo único que se imprime. */
@@ -10,7 +10,6 @@ type OrdenAccionesProps = {
   link: string | null;
   /** Para volver al orden sugerido; sólo cuando la orden tiene algo ordenado a mano. */
   restablecer?: { date: string; flightId: string; codes: string[] } | null;
-  habitual?: { date: string; flightId: string; assignmentId: string | null; paradas: { code: string; lugar: string }[] } | null;
 };
 
 /**
@@ -20,7 +19,7 @@ type OrdenAccionesProps = {
  * —Safari vuelve de `print()` antes de cerrar el diálogo—; si el evento no llegara, la marca sólo
  * afecta al papel y la próxima impresión la reemplaza.
  */
-export function OrdenAcciones({ ordenId, excelHref, link, restablecer, habitual }: OrdenAccionesProps) {
+export function OrdenAcciones({ ordenId, excelHref, link, restablecer }: OrdenAccionesProps) {
   const [copiado, setCopiado] = useState<"no" | "si" | "error">("no");
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [pendiente, startTransition] = useTransition();
@@ -57,15 +56,6 @@ export function OrdenAcciones({ ordenId, excelHref, link, restablecer, habitual 
     });
   }
 
-  function aplicarHabitual() {
-    if (!habitual) return;
-    const { date, flightId, assignmentId, paradas } = habitual;
-    startTransition(async () => {
-      const resultado = await aplicarRecorridoHabitualAction({ date, flightId, assignmentId, codes: paradas.map(p => p.code) });
-      setMensaje(resultado.error ?? null);
-    });
-  }
-
   return (
     <div className="orden-bloque-acciones no-print">
       <button className="ghost-button" type="button" onClick={imprimir}>Imprimir</button>
@@ -79,16 +69,6 @@ export function OrdenAcciones({ ordenId, excelHref, link, restablecer, habitual 
         <button className="ghost-button" type="button" onClick={volverAlSugerido} disabled={pendiente}>
           {pendiente ? "Restableciendo…" : "Orden sugerido"}
         </button>
-      ) : null}
-      {habitual ? (
-        <details className="orden-propuesta">
-          <summary className="ghost-button">Recorrido de Quique</summary>
-          <p>Las paradas que no figuran en el recorrido habitual conservan su posición.</p>
-          <ol>{habitual.paradas.map(p => <li key={p.code}>{p.lugar}</li>)}</ol>
-          <button className="ghost-button" type="button" disabled={pendiente} onClick={aplicarHabitual}>
-            {pendiente ? "Guardando…" : "Aplicar recorrido"}
-          </button>
-        </details>
       ) : null}
       {mensaje ? <span className="orden-recorrida-error" role="alert">{mensaje}</span> : null}
     </div>

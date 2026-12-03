@@ -8,7 +8,6 @@ import { recordEntityAuditAfterCommit } from "@/lib/audit/entity";
 import { formatAuditDate } from "@/lib/audit/labels";
 import { rangoDelDia } from "@/lib/airport/booking";
 import { getAirportServiceOrder } from "@/lib/airport/service-order-data";
-import { sugerirRecorridoHabitual } from "@/lib/airport/recorrido-habitual";
 
 /**
  * Edición de la recorrida desde la orden de servicio: el operador arrastra a los pasajeros para fijar
@@ -135,21 +134,6 @@ export async function guardarRecorridoAction(input: z.input<typeof guardarSchema
   const parsed = guardarSchema.safeParse(input);
   if (!parsed.success || new Set(parsed.data.codes).size !== parsed.data.codes.length) {
     return { error: "No se pudo leer el orden de la recorrida." };
-  }
-  return guardar(actor, parsed.data);
-}
-
-/** Aplica sólo la propuesta vista por el operador y sólo dentro de su orden. */
-export async function aplicarRecorridoHabitualAction(input: z.input<typeof guardarSchema>): Promise<RecorridoState> {
-  const actor = await getCurrentReservationsUserOrRedirect();
-  const parsed = guardarSchema.safeParse(input);
-  if (!parsed.success) return { error: "No se pudo leer la propuesta de recorrido." };
-  const { date, flightId, assignmentId, codes } = parsed.data;
-  const { blocks } = await getAirportServiceOrder(date, flightId, { incluirVacias: true });
-  const block = blocks.find(b => b.flightId === flightId && !b.privateOrderId && (b.vehicle?.assignmentId ?? null) === assignmentId);
-  const actual = block && sugerirRecorridoHabitual(block);
-  if (!actual || actual.length !== codes.length || actual.some((p, i) => p.code !== codes[i])) {
-    return { error: "La orden cambió. Recargá la página para revisar el recorrido actual." };
   }
   return guardar(actor, parsed.data);
 }

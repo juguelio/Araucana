@@ -10,7 +10,6 @@ import { OrdenAcciones } from "@/components/orden-acciones";
 import { RecorridoEditable } from "@/components/recorrido-editable";
 import { ServiceOrderMap } from "@/components/service-order-map";
 import { getAirportServiceOrder } from "@/lib/airport/service-order-data";
-import { sugerirRecorridoHabitual } from "@/lib/airport/recorrido-habitual";
 import {
   bloqueSinNaveAsignada,
   esOrdenElegida,
@@ -119,7 +118,6 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
       ? new URLSearchParams({ date, flight: ref.flight, ...(ref.vehicle ? { vehicle: ref.vehicle } : {}) })
       : null;
     const codes = block.passengers.map((pasajero) => pasajero.code);
-    const habitual = sugerirRecorridoHabitual(block);
     // Una orden puede unir varios vuelos (una recorrida): un solo botón con la nave y el chofer de ESTA
     // orden, que abre las combis de toda la recorrida. Cada orden es una camioneta, no un vuelo.
     const vuelosDeLaOrden = block.flightIds.flatMap((id) => vueloPorId.get(id) ?? []);
@@ -162,10 +160,6 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
         ordenId={idDeLaOrden(block)}
         excelHref={query && codes.length ? `/admin/aeropuerto/orden-de-servicio?${query}` : null}
         link={ref.flight && codes.length ? linkDeLaOrden(origen, date, ref.flight, ref.vehicle) : null}
-        habitual={habitual && block.flightId ? {
-          date, flightId: block.flightId, assignmentId: block.vehicle?.assignmentId ?? null,
-          paradas: habitual.map(p => ({ code: p.code, lugar: p.lodging === "—" ? p.name : p.lodging }))
-        } : null}
         restablecer={block.manualOrder && block.flightId ? { date, flightId: block.flightId, codes } : null}
       />
       </>

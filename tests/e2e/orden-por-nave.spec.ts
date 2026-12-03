@@ -131,28 +131,13 @@ test("las flechas reordenan la recorrida y queda guardada para el chofer", async
   await expect.poll(() => nombres(page, naves.b.name)).toEqual(["Ceci", "Beto"]);
 });
 
-test("el recorrido de Quique se revisa y al aplicarlo pasa a la orden y al Excel", async ({ page }) => {
+test("la orden exporta al Excel el recorrido editado a mano", async ({ page }) => {
   await abrir(page);
   const bloque = orden(page, naves.b.name);
-  const alojamientos = bloque.locator('tr[data-codigo] td[data-columna="Alojamiento"]');
-  const anterior = [pasajeros.ceci.pickupName, pasajeros.beto.pickupName];
-  const propuesta = [pasajeros.beto.pickupName, pasajeros.ceci.pickupName];
-  await expect(alojamientos).toHaveText(anterior);
-  await bloque.getByText("Recorrido de Quique", { exact: true }).click();
-  await expect(bloque.getByRole("listitem")).toContainText(propuesta);
-  await expect(alojamientos).toHaveText(anterior);
-  await bloque.getByRole("button", { name: "Aplicar recorrido" }).click();
-
-  await expect.poll(async () => {
-    const guardadas = await db.airportReservationDetails.findMany({
-      where: { flightId, assignmentId: naves.b.assignment },
-      orderBy: { routePosition: "asc" }, select: { pickupName: true }
-    });
-    return guardadas.map(parada => parada.pickupName);
-  }).toEqual(propuesta);
-  await page.reload();
-  await expect(alojamientos).toHaveText(propuesta);
-  await expect(orden(page, naves.a.name).locator("tr[data-codigo]")).toHaveCount(1);
+  await expect(bloque.getByText("Recorrido de Quique", { exact: true })).toHaveCount(0);
+  await bloque.getByRole("button", { name: `Bajar Ceci ${suffix}` }).click();
+  await expect(bloque.getByText("Recorrida guardada.")).toBeVisible();
+  const paradas = [pasajeros.beto.pickupName, pasajeros.ceci.pickupName];
 
   const enlace = await bloque.getByRole("link", { name: "Descargar Excel" }).getAttribute("href");
   const respuesta = await page.request.get(enlace!);
@@ -162,9 +147,9 @@ test("el recorrido de Quique se revisa y al aplicarlo pasa a la orden y al Excel
   await libro.xlsx.load(await respuesta.body() as unknown as Parameters<typeof libro.xlsx.load>[0]);
   const exportadas: string[] = [];
   libro.getWorksheet("Orden de servicio")!.eachRow(fila => {
-    if (propuesta.includes(fila.getCell(4).text)) exportadas.push(fila.getCell(4).text);
+    if (paradas.includes(fila.getCell(4).text)) exportadas.push(fila.getCell(4).text);
   });
-  expect(exportadas).toEqual(propuesta);
+  expect(exportadas).toEqual(paradas);
 });
 
 test("arrastrar una fila cambia el orden, y soltarla en la otra nave la pasa a esa nave", async ({ page }) => {
