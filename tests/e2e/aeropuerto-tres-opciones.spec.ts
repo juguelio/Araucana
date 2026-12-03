@@ -52,3 +52,24 @@ test("el panel ubica el destino de llegada y permite volver o invertir el sentid
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
   await checkAirportChoices(page, `/admin/aeropuerto/reservar?date=${day}&sentido=ARRIVAL&vuelo=${arrivalId}`, /tramos=ida-y-vuelta/);
 });
+
+test("al elegir una salida muestra la recorrida antes de elegir el lugar y respeta la coordinación", async ({ page }) => {
+  const vuelo = await db.flight.create({ data: { number: "JA" + suffix, direction: "DEPARTURE", origin: "AEP",
+    scheduledAt: new Date(day + "T09:57:00-03:00"), source: "MANUAL" } });
+  try {
+    expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
+    await page.goto(`/admin/aeropuerto/reservar?date=${day}&sentido=DEPARTURE&vuelo=${vuelo.id}`);
+    const summary = page.locator(".checkout-summary");
+    await expect(summary).toContainText(/Horario del vuelo:.*09:57/);
+    await expect(summary).toContainText(/Inicio estimado de recorrida:.*07:27/);
+    await expect(page.locator(".trip-search-hint").filter({ hasText: "07:27" })).toBeVisible();
+    await expect(summary.getByRole("button", { name: "Falta elegir el lugar" })).toBeVisible();
+    await db.flight.update({ where: { id: vuelo.id }, data: { pickupStartOverrideAt: new Date(day + "T07:10:00-03:00") } });
+    await page.reload();
+    await expect(summary).toContainText(/Inicio de recorrida:.*07:10/);
+    await page.goto(`/admin/aeropuerto/reservar?date=${day}&sentido=ARRIVAL&vuelo=${arrivalId}`);
+    await expect(summary).not.toContainText(/recorrida/i);
+  } finally {
+    await db.flight.delete({ where: { id: vuelo.id } });
+  }
+});
