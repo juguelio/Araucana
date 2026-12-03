@@ -11,5 +11,5 @@ export async function getAirportServiceOrder(date: string, flightId?: string | n
   ]);
   const punto = oficina.point ? { latitude: oficina.point[0], longitude: oficina.point[1] } : null;
   const blocks = buildServiceOrderBlocks(reservas, { incluirVacias, oficina: punto });
-  return { oficina, blocks: blocks.map(block => routeServiceOrder(block, punto, retiroPaihuen)) };
+  return { oficina, blocks: blocks.map(block => routeServiceOrder(block, punto, retiroPaihuen, oficina.address)) };
 }
