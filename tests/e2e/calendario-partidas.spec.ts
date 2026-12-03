@@ -25,18 +25,32 @@ test("distingue las llegadas y salidas del mes argentino y vuelve a la fecha edi
   await db.flight.createMany({ data: [
     ...times.map((time, i) => ({ ...flight, airline: "JA", id: prefix + i, number: `JA${i}-${prefix.slice(0, 4)}`, scheduledAt: new Date(`2032-01-31T${time}:00-03:00`) })),
     { ...flight, airline: "AR", id: prefix + "next", number: "AR-next-" + prefix, scheduledAt: new Date("2032-02-01T00:00:00-03:00") },
+    { ...flight, id: prefix + "ja-in", number: "WJ3181", direction: "ARRIVAL", origin: "AEP", destination: "CPC", scheduledAt: new Date("2032-01-31T17:59:00-03:00") },
+    { ...flight, id: prefix + "ja-out", number: "JA3182", scheduledAt: new Date("2032-01-31T18:30:00-03:00") },
+    { ...flight, id: prefix + "ar-out", number: "AR1655", scheduledAt: new Date("2032-01-31T18:31:00-03:00") },
     { ...flight, id: prefix + "arrival", number: "AR1654", direction: "ARRIVAL", origin: "COR", destination: "CPC", scheduledAt: new Date("2032-01-31T18:00:00-03:00") }
   ] });
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password: prefix } })).status()).toBe(200);
   await page.goto(base + "?mes=2032-01");
   const day = page.getByRole("region", { name: "2032-01-31", exact: true });
-  await expect(day.getByRole("link")).toHaveCount(4);
-  const incoming = day.getByRole("link", { name: /IN · Llegada/ });
+  await expect(day.getByRole("link")).toHaveCount(7);
+  const incoming = day.getByRole("link", { name: /Editar AR1654/ });
+  await expect(incoming).toHaveAccessibleName(/Conexión sugerida con AR1655/);
+  await expect(day.getByRole("link", { name: /Editar JA3182/ })).toHaveAccessibleName(/Conexión sugerida con WJ3181/);
+  const arrows = day.locator(".airport-connection");
+  await expect(arrows).toHaveCount(2);
   await expect(incoming).toContainText("(COR)");
   await expect(incoming.getByText("IN", { exact: true })).toBeVisible();
   await expect(incoming).toHaveAccessibleName(/IN · Llegada.*Córdoba/);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
+    const start = await incoming.boundingBox();
+    const end = await day.getByRole("link", { name: /Editar AR1655/ }).boundingBox();
+    const arrow = await arrows.nth(1).boundingBox();
+    expect(Math.abs(arrow!.y - (start!.y + start!.height / 2))).toBeLessThan(2);
+    expect(Math.abs(arrow!.y + arrow!.height - (end!.y + end!.height / 2))).toBeLessThan(2);
+    expect(arrow!.x + arrow!.width).toBeLessThanOrEqual(start!.x);
+    expect(arrow!.x).toBeGreaterThan((await arrows.first().boundingBox())!.x);
     const fits = await incoming.evaluate(row => {
       const parts = Array.from(row.children, child => child.getBoundingClientRect());
       return parts.every((part, i) => part.top < parts[0].bottom && part.bottom > parts[0].top &&
@@ -46,10 +60,11 @@ test("distingue las llegadas y salidas del mes argentino y vuelve a la fecha edi
     expect(fits).toBe(true);
   }
   await page.setViewportSize({ width: 1280, height: 844 });
-  await expect(day.getByRole("link", { name: /OUT · Salida/ })).toHaveCount(3);
+  await expect(day.getByRole("link", { name: /OUT · Salida/ })).toHaveCount(5);
   await expect(day.getByRole("link").first()).toContainText("(AEP)");
   await incoming.click();
   const editor = page.getByRole("dialog");
+  await expect(editor.getByText(/Conexión sugerida con AR1655/)).toBeVisible();
   await expect(editor.getByText("IN · Llegada", { exact: true })).toBeVisible();
   await editor.getByRole("button", { name: "Cancelar" }).click();
   await expect(incoming).toBeFocused();
