@@ -1,5 +1,5 @@
 /**
- * Documentación de una unidad: póliza, revisión técnica, RTO y cédula.
+ * Documentación de una unidad: póliza, revisión técnica, RTO, cédula y certificado internacional.
  *
  * Cada subida es una fila y **el vigente de cada tipo es la última**: reemplazar un papel no borra
  * el anterior, así que el historial queda y el chofer siempre ve el que la empresa cargó al final.
@@ -7,7 +7,7 @@
  * declarar además su propio vencimiento, que es el que está impreso en el documento.
  */
 
-export const TIPOS_DE_DOCUMENTO = ["POLIZA", "TECNICA", "RTO", "CEDULA"] as const;
+export const TIPOS_DE_DOCUMENTO = ["POLIZA", "TECNICA", "RTO", "CEDULA", "INTERNACIONAL"] as const;
 
 export type TipoDeDocumento = (typeof TIPOS_DE_DOCUMENTO)[number];
 
@@ -15,7 +15,9 @@ export const TIPO_DE_DOCUMENTO_LABEL: Record<TipoDeDocumento, string> = {
   POLIZA: "Póliza de seguro",
   TECNICA: "Revisión técnica (VTV)",
   RTO: "RTO nacional",
-  CEDULA: "Cédula verde o azul"
+  CEDULA: "Cédula verde o azul",
+  // El que pide la frontera para cruzar a Chile: no reemplaza a la póliza, se suma (3-dic).
+  INTERNACIONAL: "Certificado de seguro internacional"
 };
 
 /** El papel que respalda cada vencimiento de la ficha, para enlazarlos. */

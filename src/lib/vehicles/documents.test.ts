@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   DOCUMENTO_MAX_BYTES,
+  TIPOS_DE_DOCUMENTO,
+  TIPO_DE_DOCUMENTO_LABEL,
   documentosPorTipo,
   documentosVigentes,
   errorDeDocumento,
@@ -63,5 +65,12 @@ describe("documentación de la flota", () => {
     expect(fechaDeVencimientoDelPapel("2027-03-31")?.toISOString()).toBe("2027-03-31T00:00:00.000Z");
     expect(fechaDeVencimientoDelPapel("2027-02-31")).toBeNull();
     expect(fechaDeVencimientoDelPapel("")).toBeNull();
+  });
+});
+
+describe("tipos de documento", () => {
+  it("todo tipo tiene su etiqueta visible, incluido el certificado internacional", () => {
+    for (const tipo of TIPOS_DE_DOCUMENTO) expect(TIPO_DE_DOCUMENTO_LABEL[tipo]).toBeTruthy();
+    expect(TIPO_DE_DOCUMENTO_LABEL.INTERNACIONAL).toBe("Certificado de seguro internacional");
   });
 });
