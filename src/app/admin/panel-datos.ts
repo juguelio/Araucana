@@ -18,6 +18,8 @@ export const esArea = (valor: unknown): valor is AreaJornada => typeof valor ===
 /** Una URL sin áreas muestra toda la operación. También admite los enlaces históricos de una sola área. */
 export function leerAreas(raw: string | string[] | undefined): AreaJornada[] {
   const valores = (Array.isArray(raw) ? raw : [raw ?? ""]).flatMap((valor) => valor.split(","));
+  // `todos` es «sin filtro» dicho en voz alta, que es lo que escribe el botón «Todos».
+  if (valores.some((valor) => valor === "todos" || valor === "todas")) return [];
   const areas = AREAS_DEL_PANEL.filter((area) => valores.includes(area));
   return areas.length === AREAS_DEL_PANEL.length ? [] : areas;
 }
@@ -40,7 +42,9 @@ export function parametrosPanel(dia: string, vista: Vista, area?: AreaJornada[] 
   const params = new URLSearchParams({ vista, [clave]: vista === "mes" ? dia.slice(0, 7) : dia });
   if (vista === "mes" && !dia.endsWith("-01")) params.set("date", dia);
   const filtro = Array.isArray(area) ? area.join(",") : area;
-  if (filtro) params.set("area", filtro);
+  // Sin esto «Todos» no funcionaba: al no mandar `area` en la URL, el servidor aplicaba el
+  // default (Aeropuerto) y el botón parecía muerto. `area=todos` es explícito y compartible.
+  if (area !== undefined) params.set("area", filtro || "todos");
   if (recursos && recursos !== "naves") params.set("recursos", recursos);
   if (busqueda) params.set("q", busqueda);
   if (vista === "dia" && pagina > 1) params.set("page", String(pagina));

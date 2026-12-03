@@ -66,7 +66,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   const ahora = Date.now();
   const hoy = ahoraEnArgentina(ahora).dia;
   const vista: Vista = params.vista === "semana" || params.vista === "mes" ? params.vista : "dia";
-  const area = params.area ? leerAreas(params.area) : areasPorDefecto();
+  const area = params.area === undefined ? areasPorDefecto() : leerAreas(params.area);
   const recursos: Agrupacion = params.recursos === "choferes" || params.recursos === "servicios" ? params.recursos : "naves";
   const fecha = vista === "semana" ? leerSemana(params.semana) : vista === "mes" ? leerSemana(`${params.month}-01`) : leerSemana(params.date);
   const dia = fecha ?? hoy;

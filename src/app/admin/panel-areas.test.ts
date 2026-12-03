@@ -28,5 +28,13 @@ describe("área con la que abre el Panel", () => {
 
   it("«todas las áreas» sigue siendo lo que devuelve leerAreas sin filtro", () => {
     expect(leerAreas("")).toEqual([]);
+    expect(leerAreas("todos")).toEqual([]);
+    expect(leerAreas("todas")).toEqual([]);
+  });
+
+  it("el botón «Todos» viaja en la URL, si no el default lo pisa (regresión 3-dic)", () => {
+    expect(parametrosPanel("2026-12-03", "dia", []).get("area")).toBe("todos");
+    expect(parametrosPanel("2026-12-03", "dia", ["aeropuerto"]).get("area")).toBe("aeropuerto");
+    expect(parametrosPanel("2026-12-03", "dia", undefined).get("area")).toBeNull();
   });
 });
