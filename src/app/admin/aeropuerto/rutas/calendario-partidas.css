@@ -9,6 +9,9 @@
 .airport-month-day > small, .airport-month-flight small, .airport-month-alert { font-size: .75rem; }
 .airport-month-flight { display: grid; gap: 1px; padding: 5px 4px; border-top: 1px solid var(--line); color: var(--ink); font-size: .82rem; text-decoration: none; overflow-wrap: anywhere; }
 .airport-month-flight-heading { display: flex; align-items: center; gap: 6px; }
+.airport-direction-badge { justify-self: start; margin-block: 2px; padding: 2px 6px; border-radius: 4px; font-size: .75rem; font-weight: 700; line-height: 1.25; }
+.airport-direction-badge[data-direction="ARRIVAL"] { color: #16553d; background: #dff4e9; }
+.airport-direction-badge[data-direction="DEPARTURE"] { color: #184d7a; background: #e1effb; }
 .airport-month-flight b { color: var(--primary); font-variant-numeric: tabular-nums; }
 .airport-month-flight:hover, .airport-month-flight:focus-visible { background: var(--primary-soft); text-decoration: underline; }
 .airport-month-alert { color: #84350d; }
