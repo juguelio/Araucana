@@ -91,7 +91,11 @@ export function proyectarDisponibilidad(plan: readonly Turno[], dia: string, aLa
     const ultimo = posicion?.moving ?? posicion?.arrival;
     const turno = plan.find((t) => t.servicio.clave === ultimo?.serviceKey);
     const activo = posicion?.busyUntil != null;
-    const destino = posicion?.uncertain ? null : posicion?.releasePlace?.name ?? (ultimo || activo ? null : BASE);
+    const ida = turno?.servicio;
+    const llegaConNave = !ida?.turnosDeNave || ida.turnosDeNave.some((u) =>
+      u.vehicleId === nave.id && ida.llegadaItinerario != null && u.desde < ida.llegadaItinerario &&
+      ida.llegadaItinerario <= u.hasta && u.hasta === ida.hasta);
+    const destino = !llegaConNave || posicion?.uncertain ? null : posicion?.releasePlace?.name ?? (ultimo || activo ? null : BASE);
     return {
       nave, activo, destino,
       desde: activo ? minutosDe(posicion!.busyUntil!) : aLas,

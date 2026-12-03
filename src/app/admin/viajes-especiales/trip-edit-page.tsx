@@ -8,7 +8,8 @@ import { emptyLeg, legSchema, localInput, paymentSchema } from "@/lib/special-tr
 import { prepareLegMapForEdit } from "@/lib/special-trips/map-coordinates";
 import { TripForm } from "./trip-form";
 
-export async function TripEditPage({ id, initialDate }: { id?: string; initialDate?: string | null }) {
+type Regreso = { origen: string; destino: string; salida: string; nave: string; chofer: string };
+export async function TripEditPage({ id, initialDate, regreso }: { id?: string; initialDate?: string | null; regreso?: Regreso }) {
   const user = await getCurrentReservationsUserOrRedirect();
   const trip = id ? await prisma.specialTrip.findUnique({
     where: { id }, include: { assignments: { orderBy: { startsAt: "asc" } } }
@@ -27,9 +28,12 @@ export async function TripEditPage({ id, initialDate }: { id?: string; initialDa
       orderBy: { name: "asc" }, select: { name: true, legalName: true, cuit: true, contactName: true, phone: true }
     })
   ]);
+  const nave = vehicles.find((v) => v.id === regreso?.nave);
+  const sugerencia = regreso && nave ? { vehicleId: nave.id, driverId: drivers.find((d) => d.id === regreso.chofer)?.id ?? "" } : undefined;
   return <AdminShell title={trip ? "Editar viaje especial" : "Nuevo viaje especial"} eyebrow={trip?.client} role={user.role}
     action={<Link className="ghost-button" href={trip ? `/admin/viajes-especiales/${trip.id}` : "/admin/viajes-especiales"}>{trip ? "Volver al detalle" : "Volver a Viajes especiales"}</Link>}>
-    <TripForm key={trip?.id ?? "new"} vehicles={vehicles} drivers={drivers.map((d) => ({ id: d.id, name: d.name ?? d.email, email: d.email }))} clients={clients}
+    {regreso && <p className="flights-note">Regreso desde {regreso.origen}{nave && ` · Nave sugerida: ${nave.name}`}. Revisá el horario de salida y confirmá la asignación en «Naves y choferes».</p>}
+    <TripForm sugerencia={sugerencia} key={trip?.id ?? (regreso ? JSON.stringify(regreso) : "new")} vehicles={vehicles} drivers={drivers.map((d) => ({ id: d.id, name: d.name ?? d.email, email: d.email }))} clients={clients}
       draft={{
         id: trip?.id ?? null, version: trip?.updatedAt.toISOString() ?? null, client: trip?.client ?? "",
         serviceDate: trip?.serviceDate.toISOString().slice(0, 10) ?? initialDate ?? "",
@@ -37,7 +41,7 @@ export async function TripEditPage({ id, initialDate }: { id?: string; initialDa
         status: trip?.status ?? "PENDING", contact: trip?.contact, contactName: trip?.contactName,
         cancellationReason: trip?.cancellationReason,
         contactPhone: trip?.contactPhone, passengers: trip?.passengers, notes: trip?.notes,
-        legs: trip ? z.array(legSchema).parse(trip.legs).map(prepareLegMapForEdit) : [emptyLeg],
+        legs: trip ? z.array(legSchema).parse(trip.legs).map(prepareLegMapForEdit) : [regreso ? { ...emptyLeg, origin: regreso.origen, destination: regreso.destino, departure: regreso.salida } : emptyLeg],
         assignments: trip?.assignments.map((a) => ({ vehicleId: a.vehicleId, driverId: a.driverId ?? "", start: localInput(a.startsAt), end: localInput(a.endsAt) })) ?? [],
         billingMode: trip?.billingMode ?? "UNKNOWN", currency: trip?.currency ?? "ARS",
         total: trip?.totalCents == null ? "" : (trip.totalCents / 100).toFixed(2),

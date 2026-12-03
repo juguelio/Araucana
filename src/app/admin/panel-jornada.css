@@ -179,3 +179,14 @@
   .panel-jornada-mes-total, .panel-jornada-mes-aviso { display: none; }
   .panel-jornada-mes-num { display: block; font-size: 11px; }
 }
+
+.panel-liberacion { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 8px 12px; border-left: 3px solid var(--line); background: var(--surface-2); }
+.panel-liberacion[data-libre] { border-color: var(--primary); background: var(--primary-soft); }
+.panel-liberacion > div:first-child { display: grid; gap: 2px; }
+.panel-liberacion span, .panel-revisar-llegada { font-size: 13px; }
+.panel-revisar-llegada { margin-top: 8px; }
+.panel-revisar-llegada summary { cursor: pointer; }
+
+.panel-liberacion-aviso { position: fixed; z-index: 20; inset: auto 1rem 1rem auto; max-width: min(400px, calc(100vw - 2rem)); display: flex; flex-wrap: wrap; gap: 8px 16px; border: 1px solid var(--primary); border-radius: 12px; padding: 12px 16px; background: var(--surface); box-shadow: 0 4px 18px #0002; }
+.panel-liberacion-aviso strong { width: 100%; }
+.panel-liberacion-aviso button { border: 0; background: none; cursor: pointer; padding: 0; font: inherit; }

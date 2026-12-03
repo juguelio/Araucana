@@ -18,6 +18,7 @@ type Props = {
   assignments: AssignmentInput[];
   vehicles: VehicleOption[];
   drivers: DriverOption[];
+  sugerencia?: Pick<AssignmentInput, "vehicleId" | "driverId">;
   range: Pick<AssignmentInput, "start" | "end">;
   onSaved: (assignments: AssignmentInput[], version: string) => void;
   disabled?: boolean;
@@ -31,7 +32,7 @@ function labelForTime(time: string) {
   return local ? display.format(local) : time;
 }
 
-export function TripFleetModal({ id, version, client, assignments, vehicles, drivers, range, onSaved, disabled, onSavingChange, extend }: Props) {
+export function TripFleetModal({ id, version, client, assignments, vehicles, drivers, range, sugerencia, onSaved, disabled, onSavingChange, extend }: Props) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -50,6 +51,8 @@ export function TripFleetModal({ id, version, client, assignments, vehicles, dri
       setProposal(null);
     }
   }, []);
+
+  const inicial = assignments.length ? undefined : sugerencia;
 
   function edit(index: number | null) {
     setEditing(index);
@@ -165,6 +168,7 @@ export function TripFleetModal({ id, version, client, assignments, vehicles, dri
             {result.error && <p className="form-alert error" role="alert">{result.error}</p>}
             <div className="inline-actions">
               <SelectorNaveYChofer allowUnchanged servicio={client || "Viaje especial"} naveActual={current?.vehicleId} choferActual={current?.driverId}
+                initialNave={inicial?.vehicleId} initialChofer={inicial?.driverId}
                 naves={vehicles.map(v => ({ ...v, internalNumber: v.internalNumber ?? null, licensePlate: v.licensePlate ?? null }))}
                 choferes={drivers.map(d => ({ id: d.id, label: d.name, email: d.email ?? d.name }))}
                 boton={editing !== null ? "Guardar cambios de la nave" : assignments.length ? "Sumar y guardar nave" : "Guardar nave"} />

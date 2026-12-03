@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useState } from "react";
 import Link from "next/link";
 import {
-  billingModes, emptyLeg, localInput, MAX_TRIP_PAYMENTS, parseMoney, paymentKinds, statuses,
+  billingModes, emptyLeg, localInput, localDateTime, MAX_TRIP_PAYMENTS, parseMoney, paymentKinds, statuses,
   tripPaymentTotals, type AssignmentInput, type PaymentInput, type Leg
 } from "@/lib/special-trips/data";
 import { matchClientByName, type ClientOption } from "@/lib/clients/referral-clients";
@@ -25,7 +25,7 @@ type Draft = {
   supplier?: string | null; invoice?: string | null; invoiceDate?: string; paymentStatus?: string | null;
 };
 
-export function TripForm({ draft, vehicles, drivers, clients = [] }: { draft: Draft; vehicles: Option[]; drivers: Option[]; clients?: ClientOption[] }) {
+export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }: { sugerencia?: Pick<AssignmentInput, "vehicleId" | "driverId">; draft: Draft; vehicles: Option[]; drivers: Option[]; clients?: ClientOption[] }) {
   const [legs, setLegs] = useState(draft.legs.length ? draft.legs : [emptyLeg]);
   const [assignments, setAssignments] = useState(draft.assignments);
   const [savingAssignments, setSavingAssignments] = useState(false);
@@ -66,6 +66,15 @@ export function TripForm({ draft, vehicles, drivers, clients = [] }: { draft: Dr
   const money = (value: number) => formatter.format(value / 100);
   const origin = legs[0]?.origin.trim();
   const destination = legs.at(-1)?.destination.trim();
+  const extremoLocal = (raw: string, zone: string) => {
+    const instante = localDateTime(raw, zone);
+    return instante ? localInput(instante) : "";
+  };
+  const ultimoTramo = legs[legs.length - 1];
+  const rangoSugerido = sugerencia && {
+    start: extremoLocal(legs[0].departure, legs[0].zone),
+    end: extremoLocal(ultimoTramo.arrival, ultimoTramo.arrivalZone ?? ultimoTramo.zone)
+  };
   const showDescriptions = Boolean(draft.id && draft.legs.some((leg) => leg.description && (!leg.origin || !leg.destination)));
 
   function addPayment(kind: NonNullable<PaymentInput["kind"]>) {
@@ -132,7 +141,8 @@ export function TripForm({ draft, vehicles, drivers, clients = [] }: { draft: Dr
                 {!draft.id && <button type="button" className="ghost-button" onClick={() => setAssignments(assignments.map((a) => sinCubrir.includes(a) ? { ...a, ...bloque } : a))}>Ocupar los {dias} días</button>}
               </div>}
                 <TripFleetModal id={draft.id} version={version} client={client} assignments={assignments}
-                  vehicles={vehicles} drivers={drivers} range={bloque} disabled={pending} onSavingChange={setSavingAssignments}
+                  vehicles={vehicles} drivers={drivers} sugerencia={sugerencia}
+                  range={rangoSugerido ?? bloque} disabled={pending} onSavingChange={setSavingAssignments}
                   extend={sinCubrir.length ? { days: dias, assignments: assignments.map((a) => sinCubrir.includes(a) ? { ...a, ...bloque } : a) } : undefined}
                   onSaved={(next, savedVersion) => { if (savedVersion) setVersion(savedVersion); setAssignments(next); }} />
             </section>
