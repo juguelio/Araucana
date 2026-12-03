@@ -42,6 +42,14 @@ describe("Disponibilidad por lugar y hora del Panel", () => {
     expect(porCubrir([{ ...ida, destino: null }])).toEqual([]);
   });
 
+  it("no propone para el aeropuerto: eso se asigna desde Reservas", () => {
+    const regresoAeropuerto = servicio("regreso-aeropuerto", a("15:45"), a("21:30"), "Neuquén", "San Martín", 10, [], "aeropuerto");
+    expect(porCubrir([ida], regresoAeropuerto)).toEqual([]);
+    // El mismo servicio con area especiales sí se propone: el filtro es por área, no por otra cosa.
+    expect(porCubrir([ida], { ...regresoAeropuerto, area: "especiales" })).toHaveLength(1);
+    expect(porCubrir([ida], regreso)).toHaveLength(1);
+  });
+
   it("respeta los otros compromisos de la nave y del chofer, aunque sean de otra área", () => {
     const otro = servicio("concesion", a("17:30"), a("18:30"), "San Martín", "San Martín", 0, [{ vehicleId: "243", driverId: "clara" }], "concesiones");
     expect(porCubrir([ida, otro])).toEqual([]);
