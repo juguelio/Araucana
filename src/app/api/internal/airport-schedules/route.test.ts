@@ -7,7 +7,7 @@ vi.mock("../../../../../scripts/airport/apply-schedules.mjs", () => ({
   applySchedules: async () => ({ runId: "test", counts: {}, warnings: [] })
 }));
 
-it("incluye todo enero y el día 60, y rechaza el día 61 en vuelos y cobertura", async () => {
+it("incluye todo enero y el día 90, y rechaza el día 91 en vuelos y cobertura", async () => {
   vi.useFakeTimers();
   try {
     // En Argentina todavía es el 3 de diciembre.
@@ -17,9 +17,9 @@ it("incluye todo enero y el día 60, y rechaza el día 61 en vuelos y cobertura"
       body: JSON.stringify({ asOf: "2026-12-03", flights: [{ date }], coverage: [{ date: coverageDate }] })
     }));
     expect((await send("2027-01-21")).status).toBe(200);
-    expect((await send("2027-02-01")).status).toBe(200);
-    expect((await send("2027-02-02")).status).toBe(400);
-    expect((await send("2027-02-01", "2027-02-02")).status).toBe(400);
+    expect((await send("2027-03-03")).status).toBe(200);
+    expect((await send("2027-03-04")).status).toBe(400);
+    expect((await send("2027-03-03", "2027-03-04")).status).toBe(400);
   } finally {
     vi.useRealTimers();
   }
