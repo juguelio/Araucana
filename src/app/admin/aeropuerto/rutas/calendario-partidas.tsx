@@ -6,6 +6,10 @@ import { airportLocalDay, reliableEstimate } from "@/lib/airport/data-quality";
 import { statusLabel } from "@/lib/airport/flights";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
 import { prisma } from "@/lib/db/prisma";
+import { localInput } from "@/lib/special-trips/data";
+import { FlightEditFields } from "../flight-edit-fields";
+import { updateFlightAction } from "../actions";
+import { EditarPartidaModal } from "./editar-partida-modal";
 import "./calendario-partidas.css";
 
 const path = "/admin/aeropuerto/rutas";
@@ -13,7 +17,7 @@ const weekdays = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const hour = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Salta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const shortDay = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Salta", day: "2-digit", month: "2-digit" });
 
-export async function CalendarioPartidas({ mes }: { mes?: string }) {
+export async function CalendarioPartidas({ mes, editar, notice }: { mes?: string; editar?: string; notice?: string }) {
   const today = airportLocalDay(new Date());
   const month = calendarMonth(mes, today);
   // Las reservas y el tablero identifican cada vuelo por su día programado en Argentina.
@@ -22,9 +26,10 @@ export async function CalendarioPartidas({ mes }: { mes?: string }) {
       direction: "DEPARTURE", source: { notIn: ["RETIRADO", "ESTIMADO"] }, number: { notIn: [...VUELOS_QUE_NO_SE_OFRECEN] },
       scheduledAt: { gte: new Date(`${month.key}-01T00:00:00-03:00`), lt: new Date(`${month.next}-01T00:00:00-03:00`) }
     },
-    select: { id: true, number: true, direction: true, origin: true, destination: true, scheduledAt: true, estimatedAt: true, source: true, status: true },
+    select: { id: true, number: true, direction: true, origin: true, destination: true, scheduledAt: true, estimatedAt: true, source: true, status: true, updatedAt: true },
     orderBy: [{ scheduledAt: "asc" }, { number: "asc" }]
   });
+  const selected = flights.find(flight => flight.id === editar);
   const byDay = new Map<string, typeof flights>();
   for (const flight of flights) {
     const date = airportLocalDay(flight.scheduledAt);
@@ -51,7 +56,7 @@ export async function CalendarioPartidas({ mes }: { mes?: string }) {
               const revised = estimate && +estimate !== +flight.scheduledAt;
               const remote = aeropuertoLabel(extremoDelVuelo(flight));
               return <Link key={flight.id} id={`partida-${flight.id}`} prefetch={false}
-                href={`/admin/aeropuerto/${flight.id}/editar?origen=calendario`}
+                href={`${path}?mes=${month.key}&editar=${encodeURIComponent(flight.id)}`} replace scroll={false} aria-haspopup="dialog"
                 className="airport-month-flight" aria-label={`Editar ${flight.number}, ${hour.format(flight.scheduledAt)}, ${remote}`}>
                 <span><b>{hour.format(flight.scheduledAt)}</b> {flight.number}</span>
                 <small>{remote}</small>
@@ -65,5 +70,16 @@ export async function CalendarioPartidas({ mes }: { mes?: string }) {
         })}
       </div>
     </MonthCalendarFrame>
+    {editar && !selected && <p role="status">La partida ya no figura en este mes.</p>}
+    {selected && <EditarPartidaModal flightId={selected.id} mes={month.key} number={selected.number}>
+      <p>Programado para {localInput(selected.scheduledAt).replace("T", " ")} · {aeropuertoLabel(extremoDelVuelo(selected))}</p>
+      {notice && <p role="alert">{notice}</p>}
+      <form id="airport-edit-form" action={updateFlightAction} key={selected.updatedAt.toISOString()} className="admin-form-grid">
+        <input type="hidden" name="origen" value="modal-calendario" />
+        <input type="hidden" name="mes" value={month.key} />
+        <FlightEditFields flight={selected} />
+      </form>
+      <Link href={`/admin/aeropuerto/${selected.id}/editar?origen=calendario`}>Ver ficha completa</Link>
+    </EditarPartidaModal>}
   </section>;
 }

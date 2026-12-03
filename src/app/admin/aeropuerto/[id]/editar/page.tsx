@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
-import { FLIGHT_STATUSES, statusLabel } from "@/lib/airport/flights";
+import { FlightEditFields } from "../../flight-edit-fields";
 import { fechaLocal } from "@/lib/airport/projection";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -28,17 +28,8 @@ export default async function EditAirportFlightPage({ params, searchParams }: {
         <p>Programado para {localInput(flight.scheduledAt).replace("T", " ")}.</p>
         {flight.estimatedAt ? <p>Horario estimado actual {localInput(flight.estimatedAt).replace("T", " ")}.</p> : null}
         <form key={flight.updatedAt.toISOString()} className="admin-form-grid" action={updateFlightAction}>
-          <input type="hidden" name="id" value={id} />
           {calendar && <input type="hidden" name="origen" value="calendario" />}
-          <input type="hidden" name="version" value={flight.updatedAt.toISOString()} />
-          <label>Estado
-            <select name="status" defaultValue={flight.status}>
-              {!FLIGHT_STATUSES.some((status) => status.code === flight.status)
-                ? <option value={flight.status}>{statusLabel(flight.status)}</option> : null}
-              {FLIGHT_STATUSES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
-            </select>
-          </label>
-          <label>Fecha y hora estimada (opcional)<input type="datetime-local" name="estimatedAt" defaultValue={flight.estimatedAt ? localInput(flight.estimatedAt) : ""} /></label>
+          <FlightEditFields flight={flight} />
           <div className="form-actions"><button className="button" type="submit">Guardar cambios</button></div>
         </form>
       </section>

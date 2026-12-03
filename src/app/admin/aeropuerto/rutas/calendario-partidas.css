@@ -18,3 +18,11 @@
   .airport-month-day h3 span { display: inline; }
   .airport-month-flight { padding: 8px 4px; }
 }
+.airport-edit-dialog { margin: auto; padding: 0; width: min(460px, calc(100% - 28px)); max-height: 90dvh; overflow: auto; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.airport-edit-dialog::backdrop { background: rgb(15 40 34 / 62%); }
+.airport-edit-content { display: grid; gap: 16px; padding: clamp(16px, 4vw, 26px); }
+.airport-edit-content header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.airport-edit-content h2, .airport-edit-content p { margin: 0; }
+.airport-edit-content header button { font-size: 1.35rem; }
+.airport-edit-content .admin-form-grid { grid-template-columns: 1fr; }
+.airport-edit-content footer { display: flex; flex-wrap: wrap; gap: 8px; }

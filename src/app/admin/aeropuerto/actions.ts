@@ -208,12 +208,18 @@ export async function updateFlightAction(formData: FormData) {
   const estimatedAt = value(formData, "estimatedAt");
 
   const prev = await prisma.flight.findUnique({ where: { id } });
-  if (!prev) notice("El vuelo ya no existe.");
+  const modal = value(formData, "origen") === "modal-calendario";
+  const calendar = modal || value(formData, "origen") === "calendario";
+  if (!prev) {
+    if (modal) redirect(`/admin/aeropuerto/rutas?${new URLSearchParams({ mes: value(formData, "mes"), notice: "El vuelo ya no existe." })}`);
+    notice("El vuelo ya no existe.");
+  }
+  const mes = fechaLocal(prev.scheduledAt).slice(0, 7);
 
-  const calendar = value(formData, "origen") === "calendario";
   const version = value(formData, "version");
   function feedback(message: string): never {
     const query = new URLSearchParams({ notice: message });
+    if (modal) redirect(`/admin/aeropuerto/rutas?${new URLSearchParams({ mes, editar: id, notice: message })}`);
     if (calendar) query.set("origen", "calendario");
     redirect(`/admin/aeropuerto/${id}/editar?${query}`);
   }
@@ -260,7 +266,7 @@ export async function updateFlightAction(formData: FormData) {
   const message = cambio ? `Cambio registrado: ${cambio.kind} (${next.status}).` : "Vuelo actualizado.";
   revalidatePath("/admin/aeropuerto/rutas");
   if (calendar) {
-    const query = new URLSearchParams({ mes: fechaLocal(prev.scheduledAt).slice(0, 7), notice: "Vuelo actualizado." });
+    const query = new URLSearchParams({ mes, notice: "Vuelo actualizado." });
     redirect(`/admin/aeropuerto/rutas?${query}#partida-${id}`);
   }
   redirect(`/admin/aeropuerto?${new URLSearchParams({ date: fechaLocal(prev.scheduledAt), notice: message })}#vuelo-${id}`);
