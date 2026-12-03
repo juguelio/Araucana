@@ -255,12 +255,19 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
 
   const privadoListo = privadoNumero.trim().length >= 3 && /^\d{2}:\d{2}$/.test(privadoHora);
   const sentidoDelVuelo = esPrivado ? sentido : selected?.direction ?? sentido;
-  const normalPickupStart = esPrivado && privadoListo
-    ? airportPickupStart({ direction: sentidoDelVuelo, scheduledAt: new Date(`${date}T${privadoHora}:00-03:00`) })
+  const normalPickupStart = esPrivado
+    ? privadoListo ? airportPickupStart({ direction: sentidoDelVuelo, scheduledAt: new Date(`${date}T${privadoHora}:00-03:00`) }) : null
     : selected?.pickupStartAt ? new Date(selected.pickupStartAt) : null;
   const esPaihuen = isPaihuen(pickupName, pickupAddress, pickupPoint);
   const pickupStart = paihuenPickupTime(normalPickupStart, esPaihuen && sentidoDelVuelo === "DEPARTURE");
   const pickupStartLabel = !esPrivado && selected?.pickupStartCoordinated ? "Inicio de recorrida" : "Inicio estimado de recorrida";
+  const mostrarRecorrida = sentidoDelVuelo === "DEPARTURE" && (esPrivado ? privadoListo : Boolean(selected));
+  const horaDeRecorrida = normalPickupStart && Number.isFinite(normalPickupStart.getTime())
+    ? airportPickupDateTime.format(normalPickupStart)
+    : null;
+  const resumenRecorrida = mostrarRecorrida && (
+    <span>{horaDeRecorrida ? pickupStartLabel : "Inicio de recorrida"}: <strong>{horaDeRecorrida ?? "A confirmar"}</strong></span>
+  );
   // La tarifa es la de la ruta canónica de ese sentido: la misma que graba la reserva.
   const tarifa = fares[sentidoDelVuelo] ?? null;
   const precioPorPersona = tarifa?.priceCents ?? route.priceCents;
@@ -575,6 +582,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
             setPickupAddress("");
             setEsPrivado(false);
           }, () => setEsPrivado(false))}
+          {resumenRecorrida && <p className="trip-search-hint" aria-live="polite">{resumenRecorrida}</p>}
           {fieldErrors.flight ? <p className="field-error" role="alert">{fieldErrors.flight}</p> : null}
 
 
@@ -773,7 +781,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
 
               {pickupStart && Number.isFinite(pickupStart.getTime()) ? (
                 <div className="plain-card ticket-summary">
-                  <strong>{pickupStartLabel}: {airportPickupDateTime.format(pickupStart)}</strong>
+                  <strong>{esPaihuen ? "Retiro en Paihuén" : pickupStartLabel}: {airportPickupDateTime.format(pickupStart)}</strong>
                   <p className="muted">{esPaihuen ? "Te buscamos en Paihuén, la primera parada del recorrido." : AIRPORT_PICKUP_COPY}</p>
                 </div>
               ) : null}
@@ -859,7 +867,8 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
           <span>Día: <strong>{fechaCorta(date)}</strong></span>
           <span>{sentidoDelVuelo === "ARRIVAL" ? "Origen" : "Destino"}: <strong>{esPrivado ? privadoOrigen.trim() || "—" : selected ? aeropuertoLabel(selected.origin) ?? "—" : "—"}</strong></span>
           <span>Vuelo: <strong>{esPrivado ? privadoNumero.trim().toUpperCase() || "—" : selected ? selected.number : "—"}</strong></span>
-          <span>Horario: <strong>{esPrivado ? privadoHora || "—" : selected ? hhmm(selected.estimatedAt ?? selected.scheduledAt) : "—"}</strong></span>
+          <span>Horario del vuelo: <strong>{esPrivado ? privadoHora || "—" : selected ? hhmm(selected.estimatedAt ?? selected.scheduledAt) : "—"}</strong></span>
+          {resumenRecorrida}
           <span>Estado: <strong>{esPrivado ? "Privado" : selected ? estadoDe(selected) : "—"}</strong></span>
           <span>Lugares: <strong>{passengerCount}</strong></span>
           {halfFareCount > 0 ? <span>Menores con media tarifa: <strong>{halfFareCount}{overrideTotalCents == null ? ` · ${formatPrice(halfFareCents(precioPorPersona), moneda)} cada uno` : ""}</strong></span> : null}
