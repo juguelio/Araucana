@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { groupAirportPair, idDeLaOrden, ServiceOrderSheet } from "@/components/service-order-sheet";
+import { CompartirOrdenChofer } from "@/components/compartir-orden-chofer";
 import { OrdenAcciones } from "@/components/orden-acciones";
 import { RecorridoEditable } from "@/components/recorrido-editable";
 import { ServiceOrderMap } from "@/components/service-order-map";
@@ -87,13 +88,16 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
   // Cada orden tiene su botón «Asignar nave y chofer», que abre el mismo modal que la tarjeta del
   // vuelo en Aeropuerto y, al guardar, vuelve a esta misma orden.
   const flightIds = [...new Set(blocks.flatMap((block) => block.flightIds))];
-  const [vuelos, { naves, choferes }, ocupacion, marcas] = await Promise.all([
+  const driverIds = [...new Set(blocks.flatMap(block => block.vehicle?.driverId ? [block.vehicle.driverId] : []))];
+  const [vuelos, { naves, choferes }, contactos, ocupacion, marcas] = await Promise.all([
     prisma.flight.findMany({ where: { id: { in: flightIds } }, include: INCLUDE_COMBIS_DEL_VUELO }),
     opcionesDeCombi(),
+    prisma.driverProfile.findMany({ where: { userId: { in: driverIds } }, select: { userId: true, phone: true } }),
     // Qué naves y choferes están en otro servicio ese día, para marcarlos en el modal.
     cargarOcupacionDelDia(date),
     prisma.driverServiceMark.findMany({ where: { servicioId: { in: blocks.map(b => "orden-" + b.key) } } })
   ]);
+  const telefonos = new Map(contactos.map(contacto => [contacto.userId, contacto.phone]));
   const vueloPorId = new Map(vuelos.map((vuelo) => [vuelo.id, vuelo]));
   const volverAOrden = new URLSearchParams({
     date,
@@ -118,6 +122,9 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
       ? new URLSearchParams({ date, flight: ref.flight, ...(ref.vehicle ? { vehicle: ref.vehicle } : {}) })
       : null;
     const codes = block.passengers.map((pasajero) => pasajero.code);
+    const link = ref.flight && codes.length ? linkDeLaOrden(origen, date, ref.flight, ref.vehicle) : null;
+    const driverId = block.vehicle?.driverId;
+    const phone = driverId ? telefonos.get(driverId) : null;
     // Una orden puede unir varios vuelos (una recorrida): un solo botón con la nave y el chofer de ESTA
     // orden, que abre las combis de toda la recorrida. Cada orden es una camioneta, no un vuelo.
     const vuelosDeLaOrden = block.flightIds.flatMap((id) => vueloPorId.get(id) ?? []);
@@ -159,9 +166,11 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
       <OrdenAcciones
         ordenId={idDeLaOrden(block)}
         excelHref={query && codes.length ? `/admin/aeropuerto/orden-de-servicio?${query}` : null}
-        link={ref.flight && codes.length ? linkDeLaOrden(origen, date, ref.flight, ref.vehicle) : null}
+        link={phone ? null : link}
         restablecer={block.manualOrder && block.flightId ? { date, flightId: block.flightId, codes } : null}
-      />
+      >
+        {link && driverId && <CompartirOrdenChofer url={link} driverId={driverId} name={block.vehicle?.driver ?? "chofer"} phone={phone} />}
+      </OrdenAcciones>
       </>
     );
   }

@@ -188,6 +188,7 @@ const fieldLabels: Record<string, string> = {
   brand: "Marca",
   templateKey: "Plantilla de asientos",
   extraUnits: "Otras naves de la salida",
+  "driver.phone": "Chofer · WhatsApp",
   "driver.documentNumber": "Chofer · DNI",
   "driver.cuil": "Chofer · CUIL",
   "driver.licenseCategory": "Chofer · categoría de licencia",

@@ -52,7 +52,7 @@ export async function EditManagedUserPage({ id, driversOnly = false, notice }: {
     where: { id },
     select: {
       id: true, email: true, name: true, role: true, isActive: true, monthlySalaryCents: true,
-      driverProfile: { select: { documentNumber: true, cuil: true, licenseCategory: true, licenseScope: true, licenseExpiresAt: true, criminalRecordExpiresAt: true } }
+      driverProfile: { select: { phone: true, documentNumber: true, cuil: true, licenseCategory: true, licenseScope: true, licenseExpiresAt: true, criminalRecordExpiresAt: true } }
     }
   });
   if (!user || (driversOnly && user.role !== "DRIVER")) notFound();
@@ -79,6 +79,7 @@ export async function EditManagedUserPage({ id, driversOnly = false, notice }: {
           user={{ id: user.id, email: user.email, name: user.name, isActive: user.isActive, monthlySalaryCents: user.monthlySalaryCents, role: toPublicRole(user.role) }}
           driverDocuments={user.driverProfile ? {
             documentNumber: user.driverProfile.documentNumber,
+            phone: user.driverProfile.phone ?? "",
             cuil: user.driverProfile.cuil ?? "",
             licenseCategory: user.driverProfile.licenseCategory,
             licenseScope: user.driverProfile.licenseScope,

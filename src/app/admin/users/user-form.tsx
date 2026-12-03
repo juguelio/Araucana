@@ -21,6 +21,7 @@ type ManagedUserFormData = {
 
 /** DNI, licencia y antecedentes ya cargados, con las fechas como "AAAA-MM-DD". */
 export type DriverDocumentsFormData = {
+  phone: string;
   documentNumber: string;
   cuil: string;
   licenseCategory: string;
@@ -135,6 +136,9 @@ export function ManagedUserForm({ action, user, canAssignSuperAdmin = false, fix
           <option value="true">Activo</option>
         </select>
       </label>}
+      {esChofer && (
+        <DocField label="WhatsApp del chofer (opcional)" name="phone" type="tel" defaultValue={driverDocuments?.phone} error={errors.phone} placeholder="Ej. 2972 12-3456" />
+      )}
       {showSalary && (
         <label>
           Sueldo mensual (solo Secretaría o Chofer)

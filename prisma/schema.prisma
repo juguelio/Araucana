@@ -54,6 +54,7 @@ model DriverProfile {
   id                      String    @id @default(cuid())
   userId                  String    @unique
   user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phone                   String?
   /// DNI, sólo dígitos.
   documentNumber          String
   /// CUIL con guiones (20-12345678-9). Opcional: la planilla lo tiene, el alta no lo exige.

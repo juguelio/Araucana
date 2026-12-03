@@ -6,6 +6,8 @@
  * Todo acá es puro para poder probarlo sin pantalla ni base.
  */
 
+import { normalizePassengerPhone, phoneFormatError } from "@/lib/booking/passenger-contact";
+
 export const LICENSE_SCOPES = { COMPLETA: "Completa", JURISDICCIONAL: "Jurisdiccional" } as const;
 export type LicenseScope = keyof typeof LICENSE_SCOPES;
 
@@ -13,6 +15,7 @@ export type LicenseScope = keyof typeof LICENSE_SCOPES;
 export const EXPIRY_WARNING_DAYS = 30;
 
 export type DriverDocuments = {
+  phone?: string | null;
   documentNumber: string;
   cuil: string | null;
   licenseCategory: string;
@@ -22,6 +25,7 @@ export type DriverDocuments = {
 };
 
 export type DriverDocumentsInput = {
+  phone?: string;
   documentNumber: string;
   cuil: string;
   licenseCategory: string;
@@ -53,6 +57,11 @@ export function validateDriverDocuments(input: DriverDocumentsInput):
   { ok: true; documents: DriverDocuments } | { ok: false; errors: DriverDocumentErrors } {
   const errors: DriverDocumentErrors = {};
 
+  const inputPhone = input.phone?.trim().replace(/[() .-]/g, "");
+  const international = inputPhone && /^54(?:9)?[123]\d{9}$/.test(inputPhone) ? `+${inputPhone}` : inputPhone;
+  const phone = international ? normalizePassengerPhone(international)?.replace(/^\+54(?=[123])/, "+549") : null;
+  if (input.phone?.trim() && !phone) errors.phone = phoneFormatError;
+
   const documentNumber = input.documentNumber.replace(/[.\s-]/g, "");
   if (!documentNumber) errors.documentNumber = "Ingresá el DNI del chofer.";
   else if (!/^\d{7,8}$/.test(documentNumber)) errors.documentNumber = "El DNI tiene 7 u 8 números.";
@@ -83,6 +92,7 @@ export function validateDriverDocuments(input: DriverDocumentsInput):
   return {
     ok: true,
     documents: {
+      ...(input.phone !== undefined ? { phone } : {}),
       documentNumber,
       cuil,
       licenseCategory,
@@ -153,6 +163,7 @@ export function driverDocumentsAudit(documents: DriverDocuments | null) {
   if (!documents) return {};
   return {
     "driver.documentNumber": documents.documentNumber,
+    "driver.phone": documents.phone ?? null,
     "driver.cuil": documents.cuil,
     "driver.licenseCategory": documents.licenseCategory,
     "driver.licenseScope": LICENSE_SCOPES[documents.licenseScope] ?? documents.licenseScope,

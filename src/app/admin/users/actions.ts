@@ -28,6 +28,7 @@ function value(formData: FormData, key: string) {
 /** DNI, licencia y antecedentes del formulario. Se piden siempre que la cuenta sea de chofer. */
 function readDriverDocuments(formData: FormData) {
   return validateDriverDocuments({
+    phone: formData.has("phone") ? value(formData, "phone") : undefined,
     documentNumber: value(formData, "documentNumber"),
     cuil: value(formData, "cuil"),
     licenseCategory: value(formData, "licenseCategory"),
@@ -38,7 +39,7 @@ function readDriverDocuments(formData: FormData) {
 }
 
 const driverDocumentFields = {
-  documentNumber: true, cuil: true, licenseCategory: true, licenseScope: true, licenseExpiresAt: true, criminalRecordExpiresAt: true
+  phone: true, documentNumber: true, cuil: true, licenseCategory: true, licenseScope: true, licenseExpiresAt: true, criminalRecordExpiresAt: true
 } as const;
 
 function reportError(error: unknown) {
@@ -202,7 +203,7 @@ export async function updateManagedUserAction(_state: AdminFormState, formData: 
       const changes = {
         ...diffRecords(
           { ...before, ...driverDocumentsAudit(profileBefore as DriverDocuments | null) },
-          { ...after, ...driverDocumentsAudit(profile ?? (profileBefore as DriverDocuments | null)) }
+          { ...after, ...driverDocumentsAudit(profile ? { ...profileBefore, ...profile } : (profileBefore as DriverDocuments | null)) }
         ),
         ...(password ? { password: { before: HIDDEN_VALUE, after: HIDDEN_VALUE } } : {})
       };

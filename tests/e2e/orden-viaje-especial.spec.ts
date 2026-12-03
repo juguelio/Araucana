@@ -38,6 +38,32 @@ test.afterAll(async () => {
   await db.$disconnect();
 });
 
+test("WhatsApp dirige la orden del viaje al chofer y conserva su enlace público", async ({ page, browser }) => {
+  const driver = await db.user.create({ data: {
+    email: `chofer-especial-${suffix}@example.com`, role: "DRIVER", name: "Chofer de prueba",
+    driverProfile: { create: { phone: "+5492972123456", documentNumber: "11111111", licenseCategory: "D3",
+      licenseExpiresAt: new Date("2032-01-01"), criminalRecordExpiresAt: new Date("2032-01-01") } }
+  } });
+  try {
+    await db.specialTripAssignment.updateMany({ where: { tripId }, data: { driverId: driver.id } });
+    expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
+    await page.goto(`/admin/viajes-especiales/${tripId}/orden-de-servicio`);
+    const send = page.getByRole("link", { name: "Enviar por WhatsApp a Chofer de prueba" });
+    const href = new URL((await send.getAttribute("href"))!);
+    expect(href.origin + href.pathname).toBe("https://wa.me/5492972123456");
+    const publicPage = await browser.newPage();
+    try {
+      await publicPage.goto(href.searchParams.get("text")!.split("\n").at(-1)!);
+      await expect(publicPage.locator("article.orden")).toContainText("Grupo de prueba");
+    } finally {
+      await publicPage.close();
+    }
+  } finally {
+    await db.specialTripAssignment.updateMany({ where: { tripId }, data: { driverId: null } });
+    await db.user.delete({ where: { id: driver.id } });
+  }
+});
+
 test("secretaría imprime la orden del viaje y el chofer abre la misma hoja en el celular", async ({ page, browser }) => {
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
   await page.goto(`/admin/viajes-especiales/${tripId}`);

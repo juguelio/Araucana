@@ -179,6 +179,38 @@ test("el selector de vehículo pasa al pasajero al final de la otra recorrida", 
   await expect(orden(page, naves.a.name)).toContainText("Sin pasajeros en este vehículo");
 });
 
+test("WhatsApp abre sólo la orden de la nave asignada al chofer", async ({ page, browser }) => {
+  const driver = await db.user.findUniqueOrThrow({ where: { email: `chofer-${suffix}@example.com` } });
+  await db.airportVehicleAssignment.update({ where: { id: naves.b.assignment }, data: { driverId: driver.id } });
+  try {
+    await abrir(page);
+    const b = orden(page, naves.b.name);
+    await b.getByRole("link", { name: `Cargar WhatsApp de ${chofer}` }).click();
+    await page.getByLabel("WhatsApp del chofer").fill("2972 12-3456");
+    await page.getByLabel("DNI", { exact: true }).fill("11111111");
+    await page.getByLabel("Categoría de la licencia").fill("D3");
+    await page.getByLabel("Vencimiento de la licencia").fill("2032-01-01");
+    await page.getByLabel("Vencimiento del certificado").fill("2032-01-01");
+    await page.getByRole("button", { name: "Guardar cuenta" }).click();
+    await expect(page).toHaveURL(/notice=/);
+    await abrir(page);
+    const send = b.getByRole("link", { name: `Enviar por WhatsApp a ${chofer}` });
+    const href = new URL((await send.getAttribute("href"))!);
+    expect(href.origin + href.pathname).toBe("https://wa.me/5492972123456");
+    await expect(orden(page, naves.a.name).getByRole("link", { name: /Enviar por WhatsApp/ })).toHaveCount(0);
+    const publicPage = await browser.newPage();
+    try {
+      await publicPage.goto(href.searchParams.get("text")!.split("\n").at(-1)!);
+      await expect(publicPage.locator("section.orden-bloque")).toHaveCount(1);
+      await expect(publicPage.locator("section.orden-bloque")).toContainText(naves.b.name);
+    } finally {
+      await publicPage.close();
+    }
+  } finally {
+    await db.airportVehicleAssignment.update({ where: { id: naves.b.assignment }, data: { driverId: null } });
+  }
+});
+
 test("el link copiado abre sólo la orden de esa nave, sin usuario", async ({ page, context, browser }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await abrir(page);

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { type ReactNode, useState, useTransition } from "react";
 import { restablecerRecorridoAction } from "@/app/admin/aeropuerto/orden-de-servicio/ver/actions";
 
 type OrdenAccionesProps = {
   /** `id` del `<section>` de la orden: es lo único que se imprime. */
   ordenId: string;
+  children?: ReactNode;
   excelHref: string | null;
   link: string | null;
   /** Para volver al orden sugerido; sólo cuando la orden tiene algo ordenado a mano. */
@@ -19,7 +20,7 @@ type OrdenAccionesProps = {
  * —Safari vuelve de `print()` antes de cerrar el diálogo—; si el evento no llegara, la marca sólo
  * afecta al papel y la próxima impresión la reemplaza.
  */
-export function OrdenAcciones({ ordenId, excelHref, link, restablecer }: OrdenAccionesProps) {
+export function OrdenAcciones({ ordenId, excelHref, link, restablecer, children }: OrdenAccionesProps) {
   const [copiado, setCopiado] = useState<"no" | "si" | "error">("no");
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [pendiente, startTransition] = useTransition();
@@ -60,6 +61,7 @@ export function OrdenAcciones({ ordenId, excelHref, link, restablecer }: OrdenAc
     <div className="orden-bloque-acciones no-print">
       <button className="ghost-button" type="button" onClick={imprimir}>Imprimir</button>
       {excelHref ? <a className="ghost-button" href={excelHref}>Descargar Excel</a> : null}
+      {children}
       {link ? (
         <button className="ghost-button" type="button" onClick={copiar} title="Se abre sin usuario y vence al día siguiente del servicio.">
           {copiado === "si" ? "Link copiado" : copiado === "error" ? "Copiá el link" : "Copiar link de la orden"}

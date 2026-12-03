@@ -26,6 +26,15 @@ describe("documentación del chofer", () => {
     });
   });
 
+  it("normaliza el celular para WhatsApp y permite borrar el contacto", () => {
+    for (const phone of ["2972 12-3456", "+54 2972 123456", "5492972123456"]) {
+      expect(validateDriverDocuments({ ...completo, phone })).toMatchObject({ ok: true, documents: { phone: "+5492972123456" } });
+    }
+    expect(validateDriverDocuments({ ...completo, phone: "+56 9 1234 5678" })).toMatchObject({ ok: true, documents: { phone: "+56912345678" } });
+    expect(validateDriverDocuments({ ...completo, phone: "" })).toMatchObject({ ok: true, documents: { phone: null } });
+    expect(validateDriverDocuments({ ...completo, phone: "123" })).toMatchObject({ ok: false, errors: { phone: expect.any(String) } });
+  });
+
   it("pide DNI, categoría y los dos vencimientos; el CUIL es opcional", () => {
     const result = validateDriverDocuments({ documentNumber: "", cuil: "", licenseCategory: "", licenseScope: "", licenseExpiresAt: "", criminalRecordExpiresAt: "" });
     expect(result.ok).toBe(false);
