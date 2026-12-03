@@ -1,5 +1,6 @@
 import { listAdminRoutes } from "@/lib/booking/repository";
 import { prisma } from "@/lib/db/prisma";
+import { papelesDeChofer } from "@/lib/fleet/papeles";
 
 export async function getScheduleFormData() {
   const [routes, vehicles, drivers] = await Promise.all([
@@ -14,8 +15,8 @@ export async function getScheduleFormData() {
         }
       }
     }),
-    prisma.user.findMany({ where: { isActive: true, role: "DRIVER" }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true } })
+    prisma.user.findMany({ where: { isActive: true, role: "DRIVER" }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true, driverProfile: { select: { licenseCategory: true, licenseExpiresAt: true, criminalRecordExpiresAt: true } } } })
   ]);
 
-  return { routes, vehicles, drivers: drivers.map(d => ({ id: d.id, label: d.name || d.email, email: d.email })) };
+  return { routes, vehicles, drivers: drivers.map(d => ({ id: d.id, label: d.name || d.email, email: d.email, ...papelesDeChofer(d) })) };
 }

@@ -28,6 +28,7 @@ import { enlaceAlMapa } from "@/lib/vehicles/enlace-mapa";
 import { cargarSenalesDeChoferes, cargarServiciosDeLaFlota, type SenalDelChofer } from "./servicios-de-la-flota";
 import "../salidas-del-dia/route-map-view.css";
 import "./naves.css";
+import { papelesDeChofer } from "@/lib/fleet/papeles";
 
 type AdminVehiclesPageProps = {
   searchParams?: Promise<{ notice?: string; ok?: string; q?: string; vista?: string; tipo?: string; papel?: string; edad?: string; uso?: string; orden?: string; dir?: string; page?: string; porPagina?: string; fecha?: string; asignar?: string }>;
@@ -118,7 +119,7 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
     cargarSenalesDeChoferes(ahora),
     cargarMapaDeRecorridos(fechaAsignar, true),
     cargarOcupacionDelDia(primerDiaAsignar, ultimoDiaAsignar),
-    prisma.user.findMany({ where: { isActive: true, role: "DRIVER" }, orderBy: [{ name: "asc" }, { email: "asc" }], select: { id: true, name: true, email: true } })
+    prisma.user.findMany({ where: { isActive: true, role: "DRIVER" }, orderBy: [{ name: "asc" }, { email: "asc" }], select: { id: true, name: true, email: true, driverProfile: { select: { licenseCategory: true, licenseExpiresAt: true, criminalRecordExpiresAt: true } } } })
   ]);
 
   const serviciosSinNave = mapa.movements
@@ -132,7 +133,7 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
     vehicles: flota
       .filter((vehicle) => vehicle.isActive && vehicle.kind !== "UTILITARIO")
       .map((vehicle) => ({ id: vehicle.id, name: vehicle.name, internalNumber: vehicle.internalNumber, licensePlate: vehicle.licensePlate, seats: vehicle._count.seats })),
-    drivers: choferes.map((driver) => ({ id: driver.id, label: driver.name || driver.email, email: driver.email }))
+    drivers: choferes.map((driver) => ({ id: driver.id, label: driver.name || driver.email, email: driver.email, ...papelesDeChofer(driver) }))
   };
   const horaAsignar = fechaAsignar === hoyDia ? horaArgentina.format(ahora) : "08:00";
   const crewPara = (vehicleId: string): CrewOptions => ({

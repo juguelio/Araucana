@@ -133,3 +133,8 @@
 .flota-alerta { width: fit-content; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 800; }
 .flota-alerta-vencido { background: #fde8e6; color: #9b1c1c; }
 .flota-alerta-proximo { background: #fdf1d8; color: #8a5a00; }
+/* Es un link a la ficha de la nave (#505): tiene que verse tocable y no disparar la selección. */
+a.flota-alerta { text-decoration: none; cursor: pointer; border: 1px solid transparent; }
+a.flota-alerta:hover { border-color: currentColor; }
+a.flota-alerta:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+a.flota-alerta::after { content: " ›"; font-weight: 800; }

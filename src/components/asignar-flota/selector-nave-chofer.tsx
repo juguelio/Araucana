@@ -1,9 +1,11 @@
 "use client";
 
 import { useId, useState } from "react";
+import Link from "next/link";
 import { ordenDeOpcion, type EstadoDeOpcion } from "@/lib/fleet/ocupacion";
 import { tituloDeNave } from "@/lib/fleet/titulo-de-nave";
-import { alertaDeNave, type AlertaDeNave } from "@/lib/vehicles/alerta-de-nave";
+import { alertaDeNave } from "@/lib/vehicles/alerta-de-nave";
+import { alertaDeChofer } from "@/lib/vehicles/alerta-de-chofer";
 import "./selector-nave-chofer.css";
 
 export type NaveOpcion = {
@@ -24,7 +26,18 @@ export type ChoferOpcion = {
   /** Nombre, o el email si no tiene nombre cargado. */
   label: string;
   email: string;
+  /** Papeles del chofer: licencia profesional (con categoría) y antecedentes (#505). */
+  licenseCategory?: string | null;
+  licenseExpiresAt?: Date | string | null;
+  criminalRecordExpiresAt?: Date | string | null;
 };
+
+/** Advertencia ya resuelta para pintar en la fila: qué dice, con qué tono y a qué ficha lleva. */
+type Aviso = { label: string; level: "vencido" | "proximo"; href: string };
+
+function conFicha(alerta: { label: string; level: "vencido" | "proximo" } | null, href: string): Aviso | null {
+  return alerta ? { ...alerta, href } : null;
+}
 
 const normalizar = (texto: string) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
@@ -66,7 +79,8 @@ function Lista<T extends { id: string }>({
   actual,
   ocupacion,
   sinElegir,
-  servicio
+  servicio,
+  aviso
 }: {
   titulo: string;
   placeholder: string;
@@ -80,6 +94,8 @@ function Lista<T extends { id: string }>({
   /** «Sin chofer»: opción vacía siempre arriba (null = no se ofrece). */
   sinElegir: { nombre: string; detalle: string } | null;
   servicio: string;
+  /** Papel vencido o por vencer de esa opción, con la ficha a la que lleva (#505). */
+  aviso?: (opcion: T) => Aviso | null;
 }) {
   const grupo = useId();
   const [busqueda, setBusqueda] = useState("");
@@ -95,14 +111,26 @@ function Lista<T extends { id: string }>({
   const visibles = plegar ? ordenadas.filter((opcion) => !esOcupada(opcion)) : ordenadas;
   const ocultas = ordenadas.length - visibles.length;
 
-  const fila = (id: string, nombre: string, detalle: string, chip: Chip | null, alerta?: AlertaDeNave | null) => (
+  const fila = (id: string, nombre: string, detalle: string, chip: Chip | null, aviso?: Aviso | null) => (
     <label key={id || "ninguna"} className="flota-opcion" data-tono={chip?.tono}>
       <input type="radio" name={grupo} checked={seleccion === id} onChange={() => onElegir(id)} />
       <span className="flota-opcion-texto">
         <strong>{nombre}</strong>
         {detalle ? <small>{detalle}</small> : null}
-        {/* El papel vencido se ve al elegir la nave, sin ir a mirar otra pantalla. */}
-        {alerta ? <small className={`flota-alerta flota-alerta-${alerta.level}`}>{alerta.label}</small> : null}
+        {/* Papel vencido o por vencer: se ve al asignar y lleva a la ficha donde se carga la fecha nueva. */}
+        {aviso ? (
+          <Link
+            className={`flota-alerta flota-alerta-${aviso.level}`}
+            href={aviso.href}
+            target="_blank"
+            rel="noreferrer"
+            title="Abrir la ficha para actualizar el vencimiento"
+            // La fila entera es un <label>: sin frenar el evento, el click elegiría esa opción.
+            onClick={(evento) => evento.stopPropagation()}
+          >
+            {aviso.label}
+          </Link>
+        ) : null}
       </span>
       {chip ? <span className="flota-chip" data-tono={chip.tono}>{chip.texto}</span> : null}
     </label>
@@ -119,9 +147,7 @@ function Lista<T extends { id: string }>({
         {visibles.length === 0 && termino ? <p className="flota-vacio">Nada coincide con «{busqueda}».</p> : null}
         {visibles.map((opcion) => {
           const { nombre, detalle, chip } = render(opcion);
-          // Sólo las naves traen fechas de papeles; para un chofer no hay nada que avisar.
-          const alerta = alertaDeNave(opcion as { technicalInspectionDueAt?: Date | string | null; rtoDueAt?: Date | string | null; policyDueAt?: Date | string | null });
-          return fila(opcion.id, nombre, detalle, chip, alerta);
+          return fila(opcion.id, nombre, detalle, chip, aviso?.(opcion) ?? null);
         })}
         {ocultas > 0 ? (
           <button type="button" className="flota-ver-ocupadas" onClick={() => setVerOcupadas(true)}>
@@ -214,6 +240,7 @@ export function SelectorNaveYChofer({
           ocupacion={ocupacionNaves ?? {}}
           sinElegir={null}
           servicio={servicio}
+          aviso={(opcion) => conFicha(alertaDeNave(opcion), `/admin/naves/${opcion.id}`)}
         />
         {conChofer ? (
           <Lista
@@ -232,6 +259,7 @@ export function SelectorNaveYChofer({
             ocupacion={ocupacionChoferes ?? {}}
             sinElegir={requireDriver ? null : { nombre: "Sin chofer", detalle: "Se puede asignar después" }}
             servicio={servicio}
+            aviso={(opcion) => conFicha(alertaDeChofer(opcion), `/admin/choferes/${opcion.id}`)}
           />
         ) : null}
       </div>
