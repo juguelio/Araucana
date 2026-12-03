@@ -1,4 +1,3 @@
-import { whatsappLink } from "@/lib/airport/route-order";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { dayRange, localDateKey, shiftDateKey } from "@/lib/operations/day-board";
@@ -87,7 +86,6 @@ async function serviciosEspeciales(driverId: string, desde: Date, hasta: Date, c
       nave: naveApp(a.vehicle), paradas: paradas.length ? paradas : textos([t.destinationSearch]),
       indicaciones: textos([t.passengers === null ? null : t.passengers + " pasajeros previstos",
         conHoja ? tripContactLabel(t) : null, t.notes, ...tramos.map(l => l.description)]),
-      whatsappGrupo: conHoja ? whatsappLink(t.contactPhone ?? t.contact) : null,
       filas: [...manifiesto.values()], compartida: t._count.assignments > 1
     };
   });
@@ -174,10 +172,7 @@ async function serviciosAsignados(driverId: string, fecha: string, dias: number,
 }
 
 export async function cargarJornadaApp(driverId: string, fecha = localDateKey(new Date()), dias = 7): Promise<JornadaApp> {
-  const servicios = await serviciosAsignados(driverId, fecha, dias, true);
-  return { fecha, servicios: servicios.map(s => ({
-    ...s, filas: s.filas.map(fila => ({ ...fila, whatsappLlegada: whatsappLink(fila.telefono) }))
-  })) };
+  return { fecha, servicios: await serviciosAsignados(driverId, fecha, dias, true) };
 }
 
 export async function cargarVentanasGpsApp(driverId: string, fecha = localDateKey(new Date()), dias = 1): Promise<VentanaApp[]> {

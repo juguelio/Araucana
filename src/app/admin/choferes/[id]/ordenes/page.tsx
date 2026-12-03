@@ -1,3 +1,4 @@
+import { AvisoLlegadaOrden } from "@/components/aviso-llegada-orden";
 import { MarcasDelServicio } from "@/components/marcas-del-servicio";
 import { cargarJornadaApp } from "@/lib/driver/jornada-app";
 import Link from "next/link";
@@ -47,7 +48,7 @@ function SpecialOrderSheet({ order, driver, date }: { order: SpecialOrder; drive
         <div><dt>Inicio de la asignación</dt><dd>{formatDateTime(startsAt)}</dd></div>
         <div><dt>Fin de la asignación</dt><dd>{formatDateTime(endsAt)}</dd></div>
         <div><dt>Pasajeros del viaje</dt><dd>{trip.passengers ?? "Sin cargar"}</dd></div>
-        <div><dt>Contacto</dt><dd>{contact || "Sin cargar"}</dd></div>
+        <div><dt>Contacto</dt><dd>{contact || "Sin cargar"}<AvisoLlegadaOrden telefono={trip.contactPhone ?? trip.contact} /></dd></div>
       </dl>
       <h3>Itinerario</h3>
       {legs.length ? (
@@ -130,7 +131,7 @@ export default async function DriverOrdersPage({ params, searchParams }: {
         <h2>{servicio.titulo}</h2><p>{[servicio.nave?.nombre, ...servicio.indicaciones].filter(Boolean).join(" · ")}</p>
         {servicio.salida && <p>Salida · {horaEnSalta(new Date(servicio.salida))}</p>}
         {servicio.paradas.length > 0 && <ol>{servicio.paradas.map((p, i) => <li key={i}>{p}</li>)}</ol>}
-        {servicio.filas.length > 0 && <ul>{servicio.filas.map(f => <li key={f.id}>{f.nombre} · {f.cantidad} · {f.detalle}</li>)}</ul>}
+        {servicio.filas.length > 0 && <ul>{servicio.filas.map(f => <li key={f.id}>{f.nombre} · {f.cantidad} · {f.detalle}<AvisoLlegadaOrden telefono={f.telefono} /></li>)}</ul>}
       </article>
     });
   }

@@ -6,7 +6,7 @@ import {
   type ExcursionSheetBlock
 } from "@/lib/excursions/sheet";
 import { fechaDeLaOrden, plata } from "@/lib/airport/service-order";
-import { CeldaDeLaOrden, CeldaPieDeLaOrden } from "./service-order-cells";
+import { CeldaPieDeLaOrden, PagoDeLaOrden } from "./service-order-cells";
 import "./service-order-sheet.css";
 
 type ExcursionSheetProps = {
@@ -61,7 +61,9 @@ export function ExcursionSheet({ date, blocks, variante = "panel" }: ExcursionSh
                   <tr key={pasajero.code}>
                     {excursionSheetRow(pasajero).map((celda, indice) => (
                       <td key={`${pasajero.code}-${indice}`} data-columna={EXCURSION_SHEET_COLUMNS[indice]}>
-                        <CeldaDeLaOrden columna={EXCURSION_SHEET_COLUMNS[indice]} celda={celda} />
+                        {EXCURSION_SHEET_COLUMNS[indice] === "Pago"
+                          ? <PagoDeLaOrden estado={celda} />
+                          : celda || <span className="orden-vacio">—</span>}
                         {indice === 0 && (["origin", "destination"] as const).map((field) => {
                           const place = pasajero.locations?.[field];
                           return place && <div key={field}><small>{field === "origin" ? "Sube" : "Baja"} · <a

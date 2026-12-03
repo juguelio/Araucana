@@ -55,6 +55,11 @@ test("WhatsApp dirige la orden del viaje al chofer y conserva su enlace público
     try {
       await publicPage.goto(href.searchParams.get("text")!.split("\n").at(-1)!);
       await expect(publicPage.locator("article.orden")).toContainText("Grupo de prueba");
+      const contacto = publicPage.getByRole("link", { name: "Avisar llegada por WhatsApp" });
+      await expect(contacto).toBeVisible();
+      const aviso = new URL((await contacto.getAttribute("href"))!);
+      expect(aviso.origin + aviso.pathname).toBe("https://wa.me/5492944000000");
+      expect(aviso.searchParams.get("text")).toBe("¡Hola! Somos de Araucana. Ya estamos afuera 😊");
     } finally {
       await publicPage.close();
     }

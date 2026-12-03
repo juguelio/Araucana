@@ -203,6 +203,11 @@ test("WhatsApp abre sólo la orden de la nave asignada al chofer", async ({ page
       await publicPage.goto(href.searchParams.get("text")!.split("\n").at(-1)!);
       await expect(publicPage.locator("section.orden-bloque")).toHaveCount(1);
       await expect(publicPage.locator("section.orden-bloque")).toContainText(naves.b.name);
+      const contacto = publicPage.getByRole("link", { name: "Enviar WhatsApp a +5492944000000" }).first();
+      await expect(contacto).toBeVisible();
+      const aviso = new URL((await contacto.getAttribute("href"))!);
+      expect(aviso.origin + aviso.pathname).toBe("https://wa.me/5492944000000");
+      expect(aviso.searchParams.get("text")).toBe("¡Hola! Somos de Araucana. Ya estamos afuera 😊");
     } finally {
       await publicPage.close();
     }

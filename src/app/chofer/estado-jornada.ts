@@ -49,7 +49,7 @@ export function copiaParaGuardar(copia: Copia, anterior?: Copia): Copia {
     .filter(s => s.comprobante).map(s => [claveServicio(s), s]));
   const servicios = vigente.jornada.servicios.map(s => {
     if (abiertas.has(claveServicio(s))) return s.comprobante ? s : completas.get(claveServicio(s)) ?? s;
-    return { ...s, filas: [], indicaciones: [], paradas: [], whatsappGrupo: undefined, comprobante: undefined };
+    return { ...s, filas: [], indicaciones: [], paradas: [], comprobante: undefined };
   });
   return { ...vigente, hojas, jornada: { ...vigente.jornada, servicios } };
 }

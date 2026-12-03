@@ -145,9 +145,6 @@ private struct HojaServicio: View {
 
     @ViewBuilder private func contenido(_ servicio: Servicio) -> some View {
         let hoy = servicio.fecha == JornadaFecha.dia(session.ahora)
-        if let whatsapp = servicio.whatsappGrupo {
-            Section { Link("Avisar llegada al grupo por WhatsApp", destination: whatsapp) }
-        }
         if !servicio.indicaciones.isEmpty {
             Section("Indicaciones") {
                 ForEach(Array(servicio.indicaciones.enumerated()), id: \.offset) { Text($0.element) }
@@ -213,9 +210,6 @@ private struct FilaEmbarque: View {
             if !fila.detalle.isEmpty { Text(fila.detalle) }
             if let telefono = fila.telefono, let url = URL(string: "tel:" + telefono.filter { $0.isNumber || $0 == "+" }) {
                 Link(telefono, destination: url)
-            }
-            if let whatsapp = fila.whatsappLlegada {
-                Link("Avisar llegada por WhatsApp", destination: whatsapp)
             }
             if let n = marca?.cantidad {
                 Text((n == 0 ? "Ausente" : "Subieron \(n) de \(fila.cantidad)") + (marca?.estado == nil ? " · pendiente de envío" : ""))
