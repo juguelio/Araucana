@@ -6,7 +6,13 @@ export async function opcionesParaAsignar() {
     prisma.vehicle.findMany({
       where: { isActive: true, kind: { not: "UTILITARIO" } },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, internalNumber: true, licensePlate: true, _count: { select: { seats: true } } }
+      // Los papeles de la unidad viajan con ella: el selector avisa al asignar (#505) y desde ese aviso
+      // se abre la ficha de la nave.
+      select: {
+        id: true, name: true, internalNumber: true, licensePlate: true,
+        rtoDueAt: true, technicalInspectionDueAt: true, policyDueAt: true,
+        _count: { select: { seats: true } }
+      }
     }),
     prisma.user.findMany({
       where: { role: "DRIVER", isActive: true },
@@ -21,7 +27,10 @@ export async function opcionesParaAsignar() {
       name: nave.name,
       internalNumber: nave.internalNumber,
       licensePlate: nave.licensePlate,
-      seats: nave._count.seats
+      seats: nave._count.seats,
+      rtoDueAt: nave.rtoDueAt,
+      technicalInspectionDueAt: nave.technicalInspectionDueAt,
+      policyDueAt: nave.policyDueAt
     })),
     choferes: choferes.map((chofer) => ({ id: chofer.id, label: chofer.name?.trim() || chofer.email, email: chofer.email }))
   };

@@ -5,6 +5,7 @@ import type { ChoferOpcion } from "@/components/asignar-flota/selector-nave-chof
 import type { NaveElegible } from "./nave-buscador";
 
 import { nombreDeChofer } from "./combi-fields";
+import { papelesDeChofer } from "@/lib/fleet/papeles";
 export { CombiDelVueloModal, nombreDeChofer } from "./combi-fields";
 
 type ChoferElegible = ChoferOpcion;
@@ -33,10 +34,10 @@ export async function opcionesDeCombi(): Promise<{ naves: NaveElegible[]; chofer
     prisma.user.findMany({
       where: { role: "DRIVER", isActive: true },
       orderBy: [{ name: "asc" }, { email: "asc" }],
-      select: { id: true, name: true, email: true }
+      select: { id: true, name: true, email: true, driverProfile: { select: { licenseCategory: true, licenseExpiresAt: true, criminalRecordExpiresAt: true } } }
     })
   ]);
-  return { naves, choferes: choferes.map(chofer => ({ id: chofer.id, label: nombreDeChofer(chofer), email: chofer.email })) };
+  return { naves, choferes: choferes.map(chofer => ({ id: chofer.id, label: nombreDeChofer(chofer), email: chofer.email, ...papelesDeChofer(chofer) })) };
 }
 
 /** «Sprinter 1 (15) · Ramón Paz»: las combis del vuelo con su chofer, como se ven en el botón. */

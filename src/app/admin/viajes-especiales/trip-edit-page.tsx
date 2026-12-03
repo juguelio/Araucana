@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db/prisma";
 import { emptyLeg, legSchema, localInput, paymentSchema } from "@/lib/special-trips/data";
 import { prepareLegMapForEdit } from "@/lib/special-trips/map-coordinates";
 import { TripForm } from "./trip-form";
+import { papelesDeChofer } from "@/lib/fleet/papeles";
 
 export async function TripEditPage({ id, initialDate }: { id?: string; initialDate?: string | null }) {
   const user = await getCurrentReservationsUserOrRedirect();
@@ -17,11 +18,11 @@ export async function TripEditPage({ id, initialDate }: { id?: string; initialDa
   const [vehicles, drivers, clients] = await Promise.all([
     prisma.vehicle.findMany({
       where: { OR: [{ isActive: true, kind: { not: "UTILITARIO" } }, { id: { in: trip?.assignments.map((a) => a.vehicleId) ?? [] } }] },
-      orderBy: { name: "asc" }, select: { id: true, name: true, internalNumber: true, licensePlate: true }
+      orderBy: { name: "asc" }, select: { id: true, name: true, internalNumber: true, licensePlate: true, rtoDueAt: true, technicalInspectionDueAt: true, policyDueAt: true }
     }),
     prisma.user.findMany({
       where: { OR: [{ role: "DRIVER", isActive: true }, { id: { in: trip?.assignments.flatMap((a) => a.driverId ?? []) ?? [] } }] },
-      orderBy: { name: "asc" }, select: { id: true, name: true, email: true }
+      orderBy: { name: "asc" }, select: { id: true, name: true, email: true, driverProfile: { select: { licenseCategory: true, licenseExpiresAt: true, criminalRecordExpiresAt: true } } }
     }),
     prisma.referralAgency.findMany({
       orderBy: { name: "asc" }, select: { name: true, legalName: true, cuit: true, contactName: true, phone: true }
@@ -29,7 +30,7 @@ export async function TripEditPage({ id, initialDate }: { id?: string; initialDa
   ]);
   return <AdminShell title={trip ? "Editar viaje especial" : "Nuevo viaje especial"} eyebrow={trip?.client} role={user.role}
     action={<Link className="ghost-button" href={trip ? `/admin/viajes-especiales/${trip.id}` : "/admin/viajes-especiales"}>{trip ? "Volver al detalle" : "Volver a Viajes especiales"}</Link>}>
-    <TripForm key={trip?.id ?? "new"} vehicles={vehicles} drivers={drivers.map((d) => ({ id: d.id, name: d.name ?? d.email, email: d.email }))} clients={clients}
+    <TripForm key={trip?.id ?? "new"} vehicles={vehicles} drivers={drivers.map((d) => ({ id: d.id, name: d.name ?? d.email, email: d.email, ...papelesDeChofer(d) }))} clients={clients}
       draft={{
         id: trip?.id ?? null, version: trip?.updatedAt.toISOString() ?? null, client: trip?.client ?? "",
         serviceDate: trip?.serviceDate.toISOString().slice(0, 10) ?? initialDate ?? "",
