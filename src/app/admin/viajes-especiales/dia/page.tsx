@@ -14,6 +14,7 @@ import { TripCancellation } from "../trip-cancellation";
 import { specialTripsPath as base } from "../view";
 import { SpecialTripsViewTabs } from "../view-tabs";
 import "../listado.css";
+import { papelesDeChofer } from "@/lib/fleet/papeles";
 
 export const metadata = { title: "Viajes especiales · Día · La Araucana" };
 
@@ -40,8 +41,8 @@ export default async function SpecialTripDayPage({ searchParams }: {
     }
   });
   const [vehiculos, choferes] = await Promise.all([
-    prisma.vehicle.findMany({ where: { isActive: true, kind: { not: "UTILITARIO" } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    prisma.user.findMany({ where: { role: "DRIVER", isActive: true }, orderBy: [{ name: "asc" }, { email: "asc" }], select: { id: true, name: true, email: true } })
+    prisma.vehicle.findMany({ where: { isActive: true, kind: { not: "UTILITARIO" } }, orderBy: { name: "asc" }, select: { id: true, name: true, rtoDueAt: true, technicalInspectionDueAt: true, policyDueAt: true } }),
+    prisma.user.findMany({ where: { role: "DRIVER", isActive: true }, orderBy: [{ name: "asc" }, { email: "asc" }], select: { id: true, name: true, email: true, driverProfile: { select: { licenseCategory: true, licenseExpiresAt: true, criminalRecordExpiresAt: true } } } })
   ]);
 
   // Activos en el día: los cancelados no cuentan como pendientes.
@@ -98,7 +99,7 @@ export default async function SpecialTripDayPage({ searchParams }: {
                     ? <ServiceCrewButton kind="ESPECIAL" id={trip.id} className="ghost-button modulo-asignar" title={trip.client} trigger={textoDeAsignar(!sinChofer)} />
                     : <NavesPendientes id={trip.id} version={trip.updatedAt.toISOString()} client={trip.client}
                         start={trip.serviceDate.toISOString().slice(0, 10)} end={(trip.endDate ?? trip.serviceDate).toISOString().slice(0, 10)}
-                        label={textoDeAsignar(false)} tone="atencion" boton vehicles={vehiculos} drivers={choferes.map((chofer) => ({ id: chofer.id, name: chofer.name?.trim() || chofer.email }))} />}
+                        label={textoDeAsignar(false)} tone="atencion" boton vehicles={vehiculos} drivers={choferes.map((chofer) => ({ id: chofer.id, name: chofer.name?.trim() || chofer.email, ...papelesDeChofer(chofer) }))} />}
                     {trip.status !== "CANCELLED" && <TripCancellation tripId={trip.id} version={trip.updatedAt.toISOString()} client={trip.client} className="ghost-button modulo-asignar" />}
                   </div></td>
                 </tr>;

@@ -1,38 +1,12 @@
 import Link from "next/link";
-import { formatCurrency } from "@/lib/admin/salary";
-import type { AdminReceiptRow, getAdminOperationsSummary } from "@/lib/booking/operations";
+import type { getAdminOperationsSummary } from "@/lib/booking/operations";
 
 /**
- * Lo comercial del Panel de siempre (accesos, cifras y cobros). «Próximas salidas» se sacó el 2-dic:
- * repetía Salidas del día y la Jornada de arriba.
+ * Lo comercial del Panel, recortado a lo que Jugue pidió el 3-dic: los accesos rápidos y las cifras
+ * se quedan; **Cobros se va** (la cola de comprobantes por validar y rechazados ya vive en
+ * `/admin/reservas?payment=receipt-pending`, no hace falta repetirla abajo del calendario).
  */
 type Operaciones = Awaited<ReturnType<typeof getAdminOperationsSummary>>;
-
-const cuando = new Intl.DateTimeFormat("es-AR", {
-  weekday: "short",
-  day: "2-digit",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-  timeZone: "America/Argentina/Salta"
-});
-
-function FilaComprobante({ item }: { item: AdminReceiptRow }) {
-  return (
-    <li>
-      {/* Cada fila abre la reserva: antes había que ir a la lista y buscarla por el código. */}
-      <Link className="panel-item-main" href={`/admin/reservas/${item.code}`}>
-        {item.passenger}
-        <span className="panel-item-code">{item.code}</span>
-      </Link>
-      <span className="panel-item-meta">
-        {formatCurrency(item.amountCents, item.currency)}
-        {item.uploadedAt ? ` · subido ${cuando.format(item.uploadedAt)}` : ""}
-      </span>
-    </li>
-  );
-}
 
 /** Lo que se abre todos los días, a un toque. Son enlaces a pantallas que ya existen. */
 export function AccesosRapidos({ operaciones }: { operaciones: Operaciones }) {
@@ -56,74 +30,23 @@ export function AccesosRapidos({ operaciones }: { operaciones: Operaciones }) {
   );
 }
 
-export function ResumenComercial({ operaciones, rutas, reservas }: { operaciones: Operaciones; rutas: number; reservas: number }) {
-  const { receiptsPending, receiptsRejected, flightsWithoutVehicle } = operaciones;
-  const pendientes = receiptsPending.count + receiptsRejected.count;
-
+/** Las tres cifras de siempre. Sin la cola de cobros al lado. */
+export function CifrasDelPanel({ operaciones, rutas, reservas }: { operaciones: Operaciones; rutas: number; reservas: number }) {
+  const { flightsWithoutVehicle } = operaciones;
   return (
-    <div className="panel-comercial">
-      <section className="admin-grid panel-stats" aria-label="Cifras comerciales">
-        <Link className="admin-card panel-stat" href="/admin/rutas">
-          <span className="muted">Rutas publicadas</span>
-          <strong>{rutas}</strong>
-        </Link>
-        <Link className="admin-card panel-stat" href="/admin/reservas">
-          <span className="muted">Reservas registradas</span>
-          <strong>{reservas}</strong>
-        </Link>
-        <Link className="admin-card panel-stat" href="/admin/aeropuerto" data-alerta={flightsWithoutVehicle > 0 || undefined}>
-          <span className="muted">Vuelos sin unidad</span>
-          <strong>{flightsWithoutVehicle}</strong>
-        </Link>
-      </section>
-
-      <section className="panel-section" id="cobros">
-        <div className="panel-section-head">
-          <h2>Cobros</h2>
-          <p>{pendientes === 0 ? "Nada pendiente en este momento." : `${pendientes} ${pendientes === 1 ? "reserva espera" : "reservas esperan"} una respuesta.`}</p>
-        </div>
-
-        <div className="panel-queues">
-          <article className="admin-card panel-queue">
-            <header className="panel-queue-head">
-              <span className="muted">Comprobantes por validar</span>
-              <strong className={receiptsPending.count > 0 ? "panel-count is-pending" : "panel-count"}>{receiptsPending.count}</strong>
-            </header>
-            {receiptsPending.items.length ? (
-              <ul className="panel-list">
-                {receiptsPending.items.map((item) => (
-                  <FilaComprobante item={item} key={item.code} />
-                ))}
-              </ul>
-            ) : (
-              <p className="panel-empty">Sin comprobantes esperando validación.</p>
-            )}
-            <Link className="panel-link" href="/admin/reservas?payment=receipt-pending">
-              Ver la lista{receiptsPending.count > receiptsPending.items.length ? ` (${receiptsPending.count})` : ""} →
-            </Link>
-          </article>
-
-          <article className="admin-card panel-queue">
-            <header className="panel-queue-head">
-              <span className="muted">Comprobantes rechazados</span>
-              <strong className={receiptsRejected.count > 0 ? "panel-count is-rejected" : "panel-count"}>{receiptsRejected.count}</strong>
-            </header>
-            {receiptsRejected.items.length ? (
-              <ul className="panel-list">
-                {receiptsRejected.items.map((item) => (
-                  <FilaComprobante item={item} key={item.code} />
-                ))}
-              </ul>
-            ) : (
-              <p className="panel-empty">Ningún comprobante rechazado.</p>
-            )}
-            <Link className="panel-link" href="/admin/reservas?payment=rejected">
-              Ver la lista{receiptsRejected.count > receiptsRejected.items.length ? ` (${receiptsRejected.count})` : ""} →
-            </Link>
-          </article>
-        </div>
-      </section>
-
-    </div>
+    <section className="admin-grid panel-stats" aria-label="Cifras comerciales">
+      <Link className="admin-card panel-stat" href="/admin/rutas">
+        <span className="muted">Rutas publicadas</span>
+        <strong>{rutas}</strong>
+      </Link>
+      <Link className="admin-card panel-stat" href="/admin/reservas">
+        <span className="muted">Reservas registradas</span>
+        <strong>{reservas}</strong>
+      </Link>
+      <Link className="admin-card panel-stat" href="/admin/aeropuerto" data-alerta={flightsWithoutVehicle > 0 || undefined}>
+        <span className="muted">Vuelos sin unidad</span>
+        <strong>{flightsWithoutVehicle}</strong>
+      </Link>
+    </section>
   );
 }

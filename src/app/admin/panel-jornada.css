@@ -139,15 +139,6 @@
 .panel-jornada-agenda .panel-jornada-titulo-calendario { margin: 0 0 12px; }
 .panel-jornada-titulo-calendario::first-letter { text-transform: uppercase; }
 
-/* Lo comercial del Panel de siempre, debajo de la jornada, también más compacto. */
-.panel-comercial { margin-top: 20px; }
-.panel-comercial .admin-card { padding: 12px 14px; border-radius: 14px; }
-.panel-comercial .panel-stats { gap: 8px; margin-bottom: 0; }
-.panel-comercial .panel-stat strong { font-size: 24px; }
-.panel-comercial .panel-section { margin-top: 16px; gap: 8px; }
-.panel-quick { gap: 8px; margin-bottom: 12px; }
-.panel-quick-link { padding: 9px 12px; border-radius: 12px; }
-
 @media (max-width: 800px) {
   .panel-jornada-tablero { --recurso: 120px; }
   .panel-jornada-incidentes { grid-template-columns: minmax(0, 1fr); }
@@ -190,3 +181,55 @@
 .panel-liberacion-aviso { position: fixed; z-index: 20; inset: auto 1rem 1rem auto; max-width: min(400px, calc(100vw - 2rem)); display: flex; flex-wrap: wrap; gap: 8px 16px; border: 1px solid var(--primary); border-radius: 12px; padding: 12px 16px; background: var(--surface); box-shadow: 0 4px 18px #0002; }
 .panel-liberacion-aviso strong { width: 100%; }
 .panel-liberacion-aviso button { border: 0; background: none; cursor: pointer; padding: 0; font: inherit; }
+
+.panel-formato { margin: 3px 0 10px; }
+.panel-agenda-cabecera { display: grid; grid-template-columns: var(--recurso, 180px) 1fr; gap: 12px; padding: 6px 8px; border-radius: 6px; background: var(--primary-soft); color: var(--primary-deep); font-size: 12px; font-weight: 700; }
+.panel-jornada-tablero[data-agenda] .panel-jornada-linea { min-height: 52px; }
+.panel-jornada-tablero[data-agenda] .panel-jornada-pista { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: none; padding: 5px 0; }
+.panel-jornada-tablero[data-agenda] .panel-jornada-pista::before,
+.panel-jornada-tablero[data-agenda] .panel-jornada-puente,
+.panel-jornada-tablero[data-agenda] .panel-jornada-bloque::after { display: none; }
+.panel-jornada-tablero[data-agenda] .panel-jornada-bloque { position: static; width: auto; max-width: 100%; min-height: 38px; padding: 5px 9px; display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 8px; }
+.panel-jornada-tablero[data-agenda] .panel-jornada-bloque small { grid-column: 1 / -1; font-size: 12px; }
+.panel-jornada-tablero[data-agenda] .panel-jornada-bloque strong { font-size: 13px; }
+.panel-agenda-area { font-size: 10px; }
+.panel-jornada-tablero[data-agenda] .panel-jornada-recurso small { white-space: normal; }
+.panel-jornada-tablero[data-agenda] .panel-jornada-vacio { display: block; }
+.panel-jornada-tablero:not([data-agenda]) .panel-jornada-bloque[data-turno] { border-style: dashed; }
+.panel-jornada-incidente-hora { overflow-wrap: anywhere; }
+@media (max-width: 620px) {
+  .panel-agenda-cabecera { display: none; }
+  .panel-jornada-tablero[data-agenda] .panel-jornada-pista { padding: 3px 8px 9px; }
+}
+.panel-jornada-recurso .panel-alertar-fila { font-size: 11px; color: var(--primary); text-decoration: underline; justify-self: start; }
+.panel-jornada-incidentes button { grid-template-columns: minmax(52px, auto) minmax(0, 1fr) auto; }
+.panel-formato { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.panel-incluir-libres { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-muted); }
+.panel-incluir-libres input { width: auto; min-height: auto; }
+
+/* La misma clave de color en el filtro, el servicio pendiente y su lugar en la jornada. */
+:is(.panel-servicios, .panel-jornada-dia) [data-area="aeropuerto"] { --color-servicio: #4a7a9a; }
+:is(.panel-servicios, .panel-jornada-dia) [data-area="rutas"] { --color-servicio: var(--primary); }
+:is(.panel-servicios, .panel-jornada-dia) [data-area="especiales"] { --color-servicio: var(--accent); }
+:is(.panel-servicios, .panel-jornada-dia) [data-area="chapelco"] { --color-servicio: #687e58; }
+:is(.panel-servicios, .panel-jornada-dia) [data-area="concesiones"] { --color-servicio: #a07a38; }
+.panel-servicios button[data-area]::before { content: ""; display: inline-block; margin-right: 3px; width: 9px; height: 9px; border-radius: 50%; background: var(--color-servicio); }
+.panel-servicios button[data-area][aria-pressed=true] { background: color-mix(in srgb, var(--color-servicio) 18%, var(--surface)); color: var(--ink); border-color: var(--color-servicio); font-weight: 700; }
+.panel-jornada-dia .panel-jornada-bloque[data-area], .panel-jornada-dia .panel-jornada-combo-tramo[data-area] {
+  border-left: 3px solid var(--color-servicio); background: color-mix(in srgb, var(--color-servicio) 19%, var(--surface)); color: var(--ink);
+}
+.panel-jornada-dia .panel-jornada-bloque[data-propuesta] { border: 2px dashed var(--color-servicio); background: var(--surface); }
+.panel-jornada-incidentes button[data-area] { border-left-color: var(--color-servicio); }
+.panel-grupo-area { margin: 0; padding: 7px 10px; border-left: 4px solid var(--color-servicio); background: color-mix(in srgb, var(--color-servicio) 12%, var(--surface)); font-size: 14px; }
+.panel-jornada-tablero { scroll-margin-top: 100px; }
+@media(min-width:621px) {
+  .panel-jornada-tablero { --recurso: clamp(160px, 17%, 225px); }
+  .panel-jornada-linea { min-height: 62px; }
+  .panel-jornada-recurso { gap: 2px; }
+  .panel-jornada-recurso small { white-space: normal; }
+  .panel-jornada-tablero:not([data-agenda]) .panel-jornada-pista { min-height: calc(var(--pisos, 1) * 48px + 8px); }
+  .panel-jornada-tablero:not([data-agenda]) .panel-jornada-bloque { top: calc(5px + var(--piso, 0) * 48px); bottom: auto; height: 43px; padding: 4px 8px; }
+  .panel-jornada-tablero:not([data-agenda]) .panel-jornada-bloque strong { font-size: 13px; }
+  .panel-jornada-tablero:not([data-agenda]) .panel-jornada-bloque small { font-size: 12px; }
+  .panel-jornada-lineas[data-hoy] .panel-jornada-pista::before { background: transparent; border-right: 1px dashed var(--ink-muted); z-index: 1; }
+}

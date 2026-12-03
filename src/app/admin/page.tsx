@@ -1,23 +1,27 @@
+import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
-import { BarraDelDia, BarraDelMes, BarraDeSemana, ChipsDeFiltro, SelectorDeVista } from "@/components/modulo/modulo";
+import { BarraDelDia, BarraDelMes, BarraDeSemana, SelectorDeVista } from "@/components/modulo/modulo";
 import { leerPagina } from "@/lib/admin/list-order";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
-import { countAdminReservations, listPublicRoutes } from "@/lib/booking/repository";
-import { getAdminOperationsSummary } from "@/lib/booking/operations";
 import { prisma } from "@/lib/db/prisma";
 import { opcionesParaAsignar } from "@/lib/fleet/opciones";
 import { cargarJornada } from "@/lib/operations/cargar-jornada";
 import { lugarDeJornada } from "@/lib/operations/jornada";
 import { etiquetaDeSemana, leerSemana, lunesDe, sumarDias } from "@/lib/school-runs/week";
 import { LogoutButton } from "./logout-button";
-import { AREAS_DEL_PANEL, ETIQUETA_AREA, ahoraEnArgentina, diasDelMes, esArea, hrefPanel, mesVecino, type Recursos, type Vista } from "./panel-datos";
+import { ahoraEnArgentina, diasDelMes, leerAreas, hrefPanel, mesVecino, type Agrupacion, type Vista } from "./panel-datos";
+import { alertaDeChofer } from "@/lib/vehicles/alerta-de-chofer";
+import { alertaDeNave } from "@/lib/vehicles/alerta-de-nave";
 import { claveDeTramo } from "./panel-disponibilidad";
-import { BuscadorDeRecursos, PanelJornada, type Ausencia, type Vencimiento } from "./panel-jornada";
-import { AccesosRapidos, ResumenComercial } from "./resumen-comercial";
+import { BuscadorDeRecursos, FiltrosDeServicio, PanelJornada, type Ausencia, type Vencimiento } from "./panel-jornada";
+import { AlertasDelPanel, AlertasDeLaJornada } from "./alertas-del-panel";
+import { AccesosRapidos, CifrasDelPanel } from "./resumen-comercial";
+import { countAdminReservations, listPublicRoutes } from "@/lib/booking/repository";
+import { getAdminOperationsSummary } from "@/lib/booking/operations";
 import "./panel.css";
 import "./panel-jornada.css";
 
-type Query = { vista?: string; date?: string; semana?: string; month?: string; area?: string; recursos?: string; q?: string; page?: string; notice?: string };
+type Query = { vista?: string; date?: string; semana?: string; month?: string; area?: string | string[]; recursos?: string; q?: string; page?: string; notice?: string };
 
 const VENCIMIENTOS = [["rtoDueAt", "RTO"], ["technicalInspectionDueAt", "técnica"], ["policyDueAt", "póliza"]] as const;
 
@@ -62,8 +66,8 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   const ahora = Date.now();
   const hoy = ahoraEnArgentina(ahora).dia;
   const vista: Vista = params.vista === "semana" || params.vista === "mes" ? params.vista : "dia";
-  const area = esArea(params.area) ? params.area : undefined;
-  const recursos: Recursos = params.recursos === "choferes" ? "choferes" : "naves";
+  const area = leerAreas(params.area);
+  const recursos: Agrupacion = params.recursos === "choferes" || params.recursos === "servicios" ? params.recursos : "naves";
   const fecha = vista === "semana" ? leerSemana(params.semana) : vista === "mes" ? leerSemana(`${params.month}-01`) : leerSemana(params.date);
   const dia = fecha ?? hoy;
   const diaElegido = leerSemana(params.date);
@@ -76,39 +80,62 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   const [desde, hasta] = vista === "dia" ? [sumarDias(dia, -1), sumarDias(dia, 1)]
     : vista === "semana" ? [lunes, sumarDias(lunes, 6)] : [diasDelMes(dia)[0], diasDelMes(dia).at(-1)!];
 
-  const [servicios, { naves, choferes }, traslados, vencimientos, ausencias, rutas, reservas, operaciones] = await Promise.all([
+  const [servicios, { naves, choferes }, traslados, vencimientos, ausencias, alertas, rutas, reservas, operaciones] = await Promise.all([
     cargarJornada(desde, hasta), opcionesParaAsignar(), vista === "dia" ? cargarTraslados() : {}, cargarVencimientos(desde, hasta),
-    cargarAusencias(desde, hasta), listPublicRoutes(), countAdminReservations(), getAdminOperationsSummary()
+    cargarAusencias(desde, hasta), prisma.panelAlert.findMany({
+      where: { resolvedAt: null, fromDay: { lte: new Date((vista === "dia" ? dia : hasta) + "T00:00:00Z") } },
+      select: { id: true, message: true, fromDay: true, vehicle: { select: { id: true, name: true } }, driver: { select: { id: true, name: true, email: true } } },
+      orderBy: [{ fromDay: "desc" }, { createdAt: "desc" }, { id: "asc" }]
+    }),
+    listPublicRoutes(), countAdminReservations(), getAdminOperationsSummary()
   ]);
 
   const href = (en: string, tipo = vista, rubro = area) => hrefPanel(en, tipo, rubro, recursos, busqueda);
-  const ocultos = { vista, area, recursos: recursos === "choferes" ? recursos : undefined, q: busqueda };
+  const ocultos = { vista, area: area.join(",") || undefined, recursos: recursos === "naves" ? undefined : recursos, q: busqueda };
+  const fechaDeControl = new Date(foco + "T00:00:00Z");
+  const papeles = [
+    ...naves.flatMap((n) => {
+      const papel = alertaDeNave(n, fechaDeControl);
+      return papel ? [{ recurso: n.id, tipo: "naves" as const, nombre: n.name, ...papel }] : [];
+    }),
+    ...choferes.flatMap((c) => {
+      const papel = alertaDeChofer(c, fechaDeControl);
+      return papel ? [{ recurso: c.id, tipo: "choferes" as const, nombre: c.label, ...papel }] : [];
+    })
+  ];
   const buscador = <BuscadorDeRecursos dia={foco} vista={vista} area={area} recursos={recursos} busqueda={busqueda} />;
 
-  return <AdminShell role={user.role} title="Panel" eyebrow="Gestión comercial y operativa" action={<LogoutButton />} notice={params.notice}>
-    <p className="panel-session muted">Sesión de {user.email}</p>
+  return <AdminShell role={user.role} title="Panel" eyebrow="Operaciones" action={<LogoutButton />} notice={params.notice}>
+    <div className="panel-herramientas">
+      <SelectorDeVista actual={vista} opciones={[
+        { id: "dia", etiqueta: "Día", href: href(foco, "dia") },
+        { id: "semana", etiqueta: "Semana", href: href(foco, "semana") },
+        { id: "mes", etiqueta: "Mes", href: href(foco, "mes") }
+      ]} />
+      {/* Ver vuelos y Nueva reserva viven en los accesos rápidos de abajo: acá no se repiten (3-dic). */}
+      <nav className="inline-actions" aria-label="Alertas de la jornada">
+        <a className="table-link" href="#alertas">Alertas</a>
+      </nav>
+    </div>
     <AccesosRapidos operaciones={operaciones} />
-
-    <SelectorDeVista actual={vista} opciones={[
-      { id: "dia", etiqueta: "Día", href: href(foco, "dia") },
-      { id: "semana", etiqueta: "Semana", href: href(foco, "semana") },
-      { id: "mes", etiqueta: "Mes", href: href(foco, "mes") }
-    ]} />
     {vista === "dia" && <BarraDelDia key={dia} accion="/admin" fecha={dia} anterior={href(sumarDias(dia, -1))}
       siguiente={href(sumarDias(dia, 1))} ocultos={ocultos}>{buscador}</BarraDelDia>}
     {vista === "semana" && <BarraDeSemana key={lunes} accion="/admin" lunes={lunes} rango={etiquetaDeSemana(lunes)}
       anterior={href(sumarDias(lunes, -7))} siguiente={href(sumarDias(lunes, 7))} ocultos={ocultos}>{buscador}</BarraDeSemana>}
     {vista === "mes" && <BarraDelMes key={dia} accion="/admin" mes={dia.slice(0, 7)}
       anterior={href(mesVecino(dia, -1))} siguiente={href(mesVecino(dia, 1))} ocultos={ocultos}>{buscador}</BarraDelMes>}
-    <ChipsDeFiltro etiqueta="Área de servicio" actual={area ?? "todas"} filtros={[
-      { id: "todas", etiqueta: "Todas las áreas", href: hrefPanel(foco, vista, undefined, recursos, busqueda) },
-      ...AREAS_DEL_PANEL.map((id) => ({ id, etiqueta: ETIQUETA_AREA[id], href: href(foco, vista, id) }))
-    ]} />
-
+    {vista !== "dia" && <FiltrosDeServicio dia={foco} vista={vista} area={area} recursos={recursos} busqueda={busqueda}/>}
+    <AlertasDeLaJornada key={foco + recursos} recursos={recursos === "choferes" ? recursos : "naves"}>
     <PanelJornada vista={vista} dia={dia} area={area} recursos={recursos} busqueda={busqueda} pagina={pagina}
       servicios={servicios} naves={naves} choferes={choferes.map(({ id, label }) => ({ id, label }))} traslados={traslados}
       vencimientos={vencimientos} ausencias={ausencias} ahora={ahora} />
 
-    <ResumenComercial operaciones={operaciones} rutas={rutas.length} reservas={reservas} />
+    <AlertasDelPanel dia={foco} naves={naves} choferes={choferes}
+      busqueda={busqueda} desde={vista === "dia" ? dia : desde} hasta={vista === "dia" ? dia : hasta}
+      papeles={papeles} ausencias={ausencias}
+      alertas={alertas.map((a) => ({ id: a.id, mensaje: a.message, fecha: a.fromDay.toISOString().slice(0, 10),
+        tipo: a.vehicle ? "naves" : "choferes", recurso: a.vehicle?.id ?? a.driver!.id, nombre: a.vehicle?.name ?? a.driver?.name ?? a.driver!.email }))} />
+    </AlertasDeLaJornada>
+    <CifrasDelPanel operaciones={operaciones} rutas={rutas.length} reservas={reservas} />
   </AdminShell>;
 }

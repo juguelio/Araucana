@@ -11,6 +11,7 @@ import { CrewDraft } from "@/components/asignar-flota/crew-draft";
 
 import { saveSchoolRun } from "./actions";
 import "./escolares.css";
+import { papelesDeChofer } from "@/lib/fleet/papeles";
 
 export async function SchoolEditPage({ id, fecha, tipo, aviso }: { id?: string; fecha?: string; tipo?: string; aviso?: string }) {
   const user = await getCurrentReservationsUserOrRedirect();
@@ -19,7 +20,7 @@ export async function SchoolEditPage({ id, fecha, tipo, aviso }: { id?: string; 
   const date = run?.serviceDate.toISOString().slice(0, 10) ?? (fecha && dateOnly(fecha) ? fecha : localInput(new Date()).slice(0, 10));
   const kind = normalizarTipoDeConcesion(run?.kind ?? tipo);
   const [drivers, vehicles] = await Promise.all([
-    prisma.user.findMany({ where: { OR: [{ role: "DRIVER", isActive: true }, { id: { in: [run?.driverId, ...(run?.extraUnits.map(u => u.driverId) ?? [])].filter((id): id is string => !!id) } }] }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true } }),
+    prisma.user.findMany({ where: { OR: [{ role: "DRIVER", isActive: true }, { id: { in: [run?.driverId, ...(run?.extraUnits.map(u => u.driverId) ?? [])].filter((id): id is string => !!id) } }] }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true, driverProfile: { select: { licenseCategory: true, licenseExpiresAt: true, criminalRecordExpiresAt: true } } } }),
     prisma.vehicle.findMany({ where: { OR: [{ isActive: true }, { id: { in: [run?.vehicleId, ...(run?.extraUnits.map(u => u.vehicleId) ?? [])].filter((id): id is string => !!id) } }] }, orderBy: { name: "asc" }, select: { id: true, name: true, internalNumber: true, licensePlate: true } })
   ]);
   // La asignación actual queda a la vista al abrir ambos buscadores.
@@ -39,7 +40,7 @@ export async function SchoolEditPage({ id, fecha, tipo, aviso }: { id?: string; 
       </div></section>
       <section className="plain-card admin-section"><h2>Chofer y nave</h2><div className="school-pickers">
         <CrewDraft title={run?.routeName ?? "Nuevo servicio"} naves={vehicles}
-          choferes={drivers.map(d => ({ id: d.id, label: d.name ?? d.email, email: d.email }))}
+          choferes={drivers.map(d => ({ id: d.id, label: d.name ?? d.email, email: d.email, ...papelesDeChofer(d) }))}
           initial={[...(run?.vehicleId || run?.driverId ? [{ vehicleId: run.vehicleId ?? "", driverId: run.driverId ?? "" }] : []),
             ...(run?.extraUnits.map(u => ({ vehicleId: u.vehicleId, driverId: u.driverId ?? "" })) ?? [])]} />
 
