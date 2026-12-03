@@ -15,6 +15,9 @@ import { alertaDeNave } from "@/lib/vehicles/alerta-de-nave";
 import { claveDeTramo } from "./panel-disponibilidad";
 import { BuscadorDeRecursos, FiltrosDeServicio, PanelJornada, type Ausencia, type Vencimiento } from "./panel-jornada";
 import { AlertasDelPanel, AlertasDeLaJornada } from "./alertas-del-panel";
+import { AccesosRapidos, CifrasDelPanel } from "./resumen-comercial";
+import { countAdminReservations, listPublicRoutes } from "@/lib/booking/repository";
+import { getAdminOperationsSummary } from "@/lib/booking/operations";
 import "./panel.css";
 import "./panel-jornada.css";
 
@@ -77,13 +80,14 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   const [desde, hasta] = vista === "dia" ? [sumarDias(dia, -1), sumarDias(dia, 1)]
     : vista === "semana" ? [lunes, sumarDias(lunes, 6)] : [diasDelMes(dia)[0], diasDelMes(dia).at(-1)!];
 
-  const [servicios, { naves, choferes }, traslados, vencimientos, ausencias, alertas] = await Promise.all([
+  const [servicios, { naves, choferes }, traslados, vencimientos, ausencias, alertas, rutas, reservas, operaciones] = await Promise.all([
     cargarJornada(desde, hasta), opcionesParaAsignar(), vista === "dia" ? cargarTraslados() : {}, cargarVencimientos(desde, hasta),
     cargarAusencias(desde, hasta), prisma.panelAlert.findMany({
       where: { resolvedAt: null, fromDay: { lte: new Date((vista === "dia" ? dia : hasta) + "T00:00:00Z") } },
       select: { id: true, message: true, fromDay: true, vehicle: { select: { id: true, name: true } }, driver: { select: { id: true, name: true, email: true } } },
       orderBy: [{ fromDay: "desc" }, { createdAt: "desc" }, { id: "asc" }]
-    })
+    }),
+    listPublicRoutes(), countAdminReservations(), getAdminOperationsSummary()
   ]);
 
   const href = (en: string, tipo = vista, rubro = area) => hrefPanel(en, tipo, rubro, recursos, busqueda);
@@ -108,12 +112,12 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
         { id: "semana", etiqueta: "Semana", href: href(foco, "semana") },
         { id: "mes", etiqueta: "Mes", href: href(foco, "mes") }
       ]} />
-      <nav className="inline-actions" aria-label="Accesos rápidos">
+      {/* Ver vuelos y Nueva reserva viven en los accesos rápidos de abajo: acá no se repiten (3-dic). */}
+      <nav className="inline-actions" aria-label="Alertas de la jornada">
         <a className="table-link" href="#alertas">Alertas</a>
-        <Link className="table-link" href={`/admin/aeropuerto?date=${foco}`}>Ver vuelos</Link>
-        <Link className="ghost-button" href="/admin/reservas/nueva">Nueva reserva</Link>
       </nav>
     </div>
+    <AccesosRapidos operaciones={operaciones} />
     {vista === "dia" && <BarraDelDia key={dia} accion="/admin" fecha={dia} anterior={href(sumarDias(dia, -1))}
       siguiente={href(sumarDias(dia, 1))} ocultos={ocultos}>{buscador}</BarraDelDia>}
     {vista === "semana" && <BarraDeSemana key={lunes} accion="/admin" lunes={lunes} rango={etiquetaDeSemana(lunes)}
@@ -132,5 +136,6 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
       alertas={alertas.map((a) => ({ id: a.id, mensaje: a.message, fecha: a.fromDay.toISOString().slice(0, 10),
         tipo: a.vehicle ? "naves" : "choferes", recurso: a.vehicle?.id ?? a.driver!.id, nombre: a.vehicle?.name ?? a.driver?.name ?? a.driver!.email }))} />
     </AlertasDeLaJornada>
+    <CifrasDelPanel operaciones={operaciones} rutas={rutas.length} reservas={reservas} />
   </AdminShell>;
 }
