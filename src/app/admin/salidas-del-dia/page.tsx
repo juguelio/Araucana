@@ -7,31 +7,29 @@ import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { isAdminRole } from "@/lib/auth/roles";
 import { prisma } from "@/lib/db/prisma";
-import { butacasParaAeropuerto, pasajerosOcupados } from "@/lib/airport/booking";
-import { airportPickupStart } from "@/lib/airport/pickup-start";
-import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
-import { CHAPELCO_BOOKING_MODE, chapelcoActiveReservationStatuses } from "@/lib/chapelco/constants";
-import { buildDayBoard, dayRange, isDateKey, localDateKey, shiftDateKey, type BoardArea, type BoardRow } from "@/lib/operations/day-board";
+import { CHAPELCO_BOOKING_MODE } from "@/lib/chapelco/constants";
+import { leerSemana } from "@/lib/school-runs/week";
+import { localDateKey, shiftDateKey, type BoardArea, type BoardRow } from "@/lib/operations/day-board";
 import { cargarOcupacionDelDia } from "@/lib/fleet/cargar-ocupacion";
 import { readMapWindow } from "./map-window";
 import { FleetAssignmentForm } from "../fleet-assignment-form";
 import { removeAssignmentAction } from "../aeropuerto/actions";
 import { releaseChapelcoVehicle } from "../chapelco/actions";
-import { diaDelViaje, etiquetaRango, ultimoDia, whereVigenteEn } from "@/lib/special-trips/rango";
-import { salidaProgramada } from "@/lib/special-trips/dia";
 import { createBoardScheduleAction, removeBoardScheduleAction, removeSpecialVehicleAction } from "./actions";
 
 import { BOARD_RETURN_FIELD, BOARD_RETURN_VALUE } from "./return-to";
+import { boardForDate, loadBoardRange, VEHICLE_SELECT, DRIVER_SELECT } from "./board-data";
+import { BoardCalendar } from "./board-calendar";
+import { boardFilter, matchesBoardFilter } from "./board-filter";
 import { BoardViews } from "./board-views";
 import { RouteMapView } from "./route-map-view";
 import "./salidas-del-dia.css";
 
 type PageProps = {
-  searchParams?: Promise<{ date?: string; falta?: string; notice?: string; vista?: string; hora?: string; salida?: string }>;
+  searchParams?: Promise<{ date?: string; falta?: string; notice?: string; vista?: string; semana?: string; mes?: string; hora?: string; salida?: string }>;
 };
 
 const AREA_LABEL: Record<BoardArea, string> = { RUTA: "Ruta", AEROPUERTO: "Aeropuerto", CHAPELCO: "Chapelco", ESPECIAL: "Viaje especial" };
-const ACTIVE_RESERVATION = { notIn: ["CANCELLED"] };
 
 const hourFormat = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Argentina/Salta" });
 const dayFormat = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -42,17 +40,18 @@ function dayTitle(dateKey: string, today: string) {
   return prefix ? `${prefix}, ${label}` : label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-const seatsOf = (vehicle: { _count: { seats: number } }) => vehicle._count.seats;
-const VEHICLE_SELECT = { id: true, name: true, _count: { select: { seats: true } } } as const;
-const DRIVER_SELECT = { id: true, name: true, email: true } as const;
-
 export default async function DayBoardPage({ searchParams }: PageProps) {
   const user = await getCurrentReservationsUserOrRedirect();
   const canEditRoutes = isAdminRole(user.role);
   const params = await searchParams;
   const now = new Date();
   const today = localDateKey(now);
-  const dateKey = isDateKey(params?.date) ? params.date : today;
+  const dateKey = leerSemana(params?.date) ?? today;
+  if (params?.vista === "semana" || params?.vista === "mes") {
+    return <AdminShell title="Salidas del día" eyebrow="Operación" role={user.role}>
+      <BoardCalendar view={params.vista} date={dateKey} today={today} week={params.semana} month={params.mes} filter={boardFilter(params.falta)} />
+    </AdminShell>;
+  }
   if (params?.vista === "mapa") {
     const [{ data, occupations, firstDay, lastDay }, fleet, drivers] = await Promise.all([
       readMapWindow(dateKey, canEditRoutes),
@@ -67,62 +66,15 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
     };
     return (
       <AdminShell title="Salidas del día" eyebrow="Operación" role={user.role}>
-        <BoardViews dateKey={dateKey} map />
+        <BoardViews dateKey={dateKey} active="mapa" />
         {params.notice && <p className="admin-notice" role="status">{params.notice}</p>}
         <RouteMapView crew={crew} data={data} dateKey={dateKey} now={now.getTime()} initialTime={params.hora} />
       </AdminShell>
     );
   }
-  const requestedFilter =
-    params?.falta === "nave" || params?.falta === "chofer" || params?.falta === "sobrecupo"
-      ? params.falta
-      : params?.falta === "1" || params?.falta === "todo"
-        ? "todo"
-        : null;
-  const { from, to } = dayRange(dateKey);
-  const serviceDate = new Date(`${dateKey}T00:00:00.000Z`);
-
-  const [schedules, flights, chapelcoRoutes, specialTrips, vehicles, drivers, routes, occupations] = await Promise.all([
-    prisma.schedule.findMany({
-      where: { departureAt: { gte: from, lt: to } },
-      orderBy: { departureAt: "asc" },
-      include: {
-        route: { select: { from: true, to: true } },
-        vehicle: { select: VEHICLE_SELECT },
-        driver: { select: DRIVER_SELECT },
-        extraUnits: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], include: { vehicle: { select: VEHICLE_SELECT }, driver: { select: DRIVER_SELECT } } },
-        reservations: { where: { status: ACTIVE_RESERVATION }, select: { passengerCount: true } },
-        _count: { select: { reservations: true } }
-      }
-    }),
-    prisma.flight.findMany({
-      where: { scheduledAt: { gte: from, lt: to }, source: { not: "RETIRADO" }, number: { notIn: [...VUELOS_QUE_NO_SE_OFRECEN] } },
-      orderBy: { scheduledAt: "asc" },
-      include: {
-        reservations: { include: { reservation: { select: { passengerCount: true, status: true } } } },
-        assignments: { orderBy: { createdAt: "asc" }, include: { vehicle: { select: VEHICLE_SELECT }, driver: { select: DRIVER_SELECT } } }
-      }
-    }),
-    prisma.travelRoute.findMany({
-      where: { bookingMode: CHAPELCO_BOOKING_MODE, specialType: "CHAPELCO" },
-      select: {
-        id: true,
-        chapelcoOperationDays: {
-          where: { serviceDate },
-          include: { vehicleDuties: { where: { status: "ACTIVE" }, include: { vehicle: { select: { id: true, name: true } }, driver: { select: DRIVER_SELECT } } } }
-        },
-        directReservations: {
-          where: { bookingMode: CHAPELCO_BOOKING_MODE, status: { in: [...chapelcoActiveReservationStatuses] }, chapelcoDetails: { serviceDate } },
-          select: { passengerCount: true, chapelcoDetails: { select: { ascentSlot: true } } }
-        }
-      }
-    }),
-    // Viajes especiales del día: los que salen, los que están afuera (varios días) y los que tienen una
-    // nave ocupada este día aunque se hayan cargado con una sola fecha.
-    prisma.specialTrip.findMany({
-      where: { AND: [{ status: { not: "CANCELLED" } }, { OR: [whereVigenteEn(serviceDate), { assignments: { some: { startsAt: { lt: to }, endsAt: { gt: from } } } }] }] },
-      include: { assignments: { orderBy: { startsAt: "asc" }, include: { vehicle: { select: VEHICLE_SELECT }, driver: { select: DRIVER_SELECT } } } }
-    }),
+  const requestedFilter = boardFilter(params?.falta);
+  const [data, vehicles, drivers, routes, occupations] = await Promise.all([
+    loadBoardRange(dateKey, dateKey),
     prisma.vehicle.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { ...VEHICLE_SELECT, internalNumber: true, licensePlate: true } }),
     prisma.user.findMany({ where: { role: "DRIVER", isActive: true }, orderBy: [{ name: "asc" }, { email: "asc" }], select: DRIVER_SELECT }),
     // Rutas con salidas propias, para crear una desde el tablero (aeropuerto y Chapelco tienen su lógica).
@@ -133,85 +85,14 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
     }), cargarOcupacionDelDia(dateKey)
   ]);
 
-  const board = buildDayBoard({
-    dateKey,
-    schedules: schedules.map((schedule) => ({
-      id: schedule.id,
-      routeId: schedule.routeId,
-      from: schedule.route.from,
-      to: schedule.route.to,
-      departureAt: schedule.departureAt,
-      status: schedule.status,
-      passengers: schedule.reservations.reduce((sum, reservation) => sum + reservation.passengerCount, 0),
-      reservations: schedule._count.reservations,
-      vehicle: schedule.vehicle && { id: schedule.vehicle.id, name: schedule.vehicle.name, seats: seatsOf(schedule.vehicle) },
-      driver: schedule.driver,
-      extraUnits: schedule.extraUnits.map((unit) => ({
-        id: unit.id,
-        vehicle: { id: unit.vehicle.id, name: unit.vehicle.name, seats: seatsOf(unit.vehicle) },
-        driver: unit.driver
-      }))
-    })),
-    flights: flights.map((flight) => ({
-      id: flight.id,
-      number: flight.number,
-      direction: flight.direction,
-      scheduledAt: flight.scheduledAt,
-      estimatedAt: flight.estimatedAt,
-      pickupStart: airportPickupStart(flight),
-      source: flight.source,
-      status: flight.status,
-      passengers: pasajerosOcupados(flight.reservations.map((detail) => detail.reservation)),
-      units: flight.assignments.map((assignment) => ({
-        id: assignment.id,
-        // Aeropuerto: las unidades de menos de 26 butacas venden 4 menos (equipaje).
-        vehicle: { id: assignment.vehicle.id, name: assignment.vehicle.name, seats: butacasParaAeropuerto(seatsOf(assignment.vehicle)) },
-        driver: assignment.driver
-      }))
-    })),
-    chapelco: chapelcoRoutes.map((route) => {
-      const day = route.chapelcoOperationDays[0] ?? null;
-      const slots = route.directReservations.map((reservation) => reservation.chapelcoDetails?.ascentSlot).filter((slot): slot is string => !!slot).sort();
-      return {
-        operationDayId: day?.id ?? null,
-        routeId: route.id,
-        dateKey,
-        status: day?.status ?? "OPEN",
-        passengers: route.directReservations.reduce((sum, reservation) => sum + reservation.passengerCount, 0),
-        firstAscent: slots[0] ? new Date(`${dateKey}T${slots[0]}:00-03:00`) : null,
-        units: (day?.vehicleDuties ?? []).map((duty) => ({ id: duty.id, capacity: duty.capacity, vehicle: duty.vehicle, driver: duty.driver }))
-      };
-    }),
-    specialTrips: specialTrips.map((trip) => {
-      const day = diaDelViaje(trip, serviceDate);
-      return {
-      id: trip.id,
-      client: trip.client,
-      passengers: trip.passengers,
-      status: trip.status,
-      firstLegAt: salidaProgramada(trip.legs, dateKey),
-      day: day ? { number: day.numero, total: day.total, returnLabel: etiquetaRango({ serviceDate: ultimoDia(trip) }, serviceDate) } : null,
-      continuing: day ? !day.primero : trip.serviceDate.toISOString().slice(0, 10) !== dateKey,
-      units: trip.assignments.map((assignment) => ({
-        id: assignment.id,
-        startsAt: assignment.startsAt,
-        endsAt: assignment.endsAt,
-        vehicle: { id: assignment.vehicle.id, name: assignment.vehicle.name, seats: seatsOf(assignment.vehicle) },
-        driver: assignment.driver
-      }))
-      };
-    })
-  });
-
+  const { schedules, specialTrips } = data;
+  const board = boardForDate(data, dateKey);
   const firstProgrammed = board.rows.find(row => row.programmed);
   const focusedRow = params?.salida ? board.rows.find((row) => row.area === "RUTA" &&
     (row.serviceId === params.salida || row.units.some((unit) => unit.scheduleId === params.salida))) : undefined;
-  const matchesFilter = (row: BoardRow) => requestedFilter === "nave" ? row.missingVehicle
-    : requestedFilter === "chofer" ? row.missingDriver
-    : requestedFilter === "sobrecupo" ? row.overbooked
-    : row.missingVehicle || row.missingDriver || row.overbooked;
+  const matchesFilter = (row: BoardRow) => matchesBoardFilter(row, requestedFilter);
   const falta = focusedRow && (focusedRow.programmed || !matchesFilter(focusedRow)) ? null : requestedFilter;
-  const rows = falta ? board.rows.filter(row => !row.programmed && matchesFilter(row)) : board.rows;
+  const rows = falta ? board.rows.filter(matchesFilter) : board.rows;
   const emptyMessage = falta && board.rows.length
     ? "No hay servicios con ese faltante para este día."
     : "No hay servicios cargados para este día.";
@@ -311,7 +192,7 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
         </nav>
       }
     >
-      <BoardViews dateKey={dateKey} map={false} />
+      <BoardViews dateKey={dateKey} active="listado" />
       {params?.notice ? <p className="admin-notice" role="status">{params.notice}</p> : null}
 
       <section className="sd-head">

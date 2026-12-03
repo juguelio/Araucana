@@ -434,3 +434,32 @@ test("la rueda lateral recorre horas y carga más días con sus salidas", async 
   await expect(date).toHaveValue("2032-04-27");
   await expect(slider).toHaveAttribute("aria-valuetext", /11:27/);
 });
+
+test("Salidas del día abre en Listado y permite recorrer la semana y el mes", async ({ page }) => {
+  const path = "/admin/salidas-del-dia";
+  const dataPath = path + "/semana/datos?semana=2032-04-19";
+  expect((await page.request.get(dataPath, { maxRedirects: 0 })).ok()).toBe(false);
+  expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
+  await page.goto(path + "?date=2032-04-24");
+  const tabs = page.getByRole("navigation", { name: "Vistas de Salidas del día" });
+  await expect(tabs.getByRole("link", { name: "Listado" })).toHaveAttribute("aria-current", "page");
+  await tabs.getByRole("link", { name: "Semana" }).click();
+  const saturday = page.locator('.weekly-calendar-day[data-date="2032-04-24"]');
+  await expect(saturday).toContainText("Especial nocturno");
+  await expect(saturday).toContainText("Salida hacia San Martín");
+  await page.getByRole("button", { name: "Semana siguiente" }).click();
+  await expect(page).toHaveURL(/semana=2032-04-26/);
+  await page.getByRole("button", { name: "Semana anterior" }).click();
+  await expect(page).toHaveURL(/semana=2032-04-19/);
+  await tabs.getByRole("link", { name: "Mes", exact: true }).click();
+  await expect(page.locator(".monthly-day")).toHaveCount(30);
+  await expect(page.locator('.monthly-day[href$="2032-04-24"]')).toContainText("Especial nocturno");
+  await page.getByRole("link", { name: "Mes siguiente" }).click();
+  const departureDay = page.locator('.monthly-day[href$="2032-05-04"]');
+  await expect(departureDay).toContainText("Neuquén");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await departureDay.click();
+  await expect(tabs.getByRole("link", { name: "Listado" })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("#salidas")).toContainText("Neuquén");
+  await expect(tabs.getByRole("link", { name: "Mapa de recorridos" })).toHaveAttribute("href", /date=2032-05-04/);
+});
