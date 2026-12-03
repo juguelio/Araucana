@@ -9,7 +9,7 @@ import { cargarJornada } from "@/lib/operations/cargar-jornada";
 import { lugarDeJornada } from "@/lib/operations/jornada";
 import { etiquetaDeSemana, leerSemana, lunesDe, sumarDias } from "@/lib/school-runs/week";
 import { LogoutButton } from "./logout-button";
-import { ahoraEnArgentina, diasDelMes, leerAreas, hrefPanel, mesVecino, type Agrupacion, type Vista } from "./panel-datos";
+import { ahoraEnArgentina, areasPorDefecto, diasDelMes, leerAreas, hrefPanel, mesVecino, type Agrupacion, type Vista } from "./panel-datos";
 import { alertaDeChofer } from "@/lib/vehicles/alerta-de-chofer";
 import { alertaDeNave } from "@/lib/vehicles/alerta-de-nave";
 import { claveDeTramo } from "./panel-disponibilidad";
@@ -66,7 +66,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   const ahora = Date.now();
   const hoy = ahoraEnArgentina(ahora).dia;
   const vista: Vista = params.vista === "semana" || params.vista === "mes" ? params.vista : "dia";
-  const area = leerAreas(params.area);
+  const area = params.area ? leerAreas(params.area) : areasPorDefecto();
   const recursos: Agrupacion = params.recursos === "choferes" || params.recursos === "servicios" ? params.recursos : "naves";
   const fecha = vista === "semana" ? leerSemana(params.semana) : vista === "mes" ? leerSemana(`${params.month}-01`) : leerSemana(params.date);
   const dia = fecha ?? hoy;

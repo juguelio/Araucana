@@ -107,6 +107,7 @@ export async function cargarJornada(desde: string, hasta = desde): Promise<Servi
       const activas = vuelo.reservations.filter((detalle) => detalle.reservation.status !== "CANCELLED");
       return [{
         id: vuelo.id, number: vuelo.number, direction: vuelo.direction, ventana,
+        scheduledAt: vuelo.scheduledAt, estimatedAt: vuelo.estimatedAt,
         pasajeros: pasajerosOcupados(activas.filter((detalle) => !detalle.isPrivate).map((detalle) => detalle.reservation)),
         unidades: vuelo.assignments.filter((a) => !a.privateReservationId).map(({ vehicleId, driverId }) => ({ vehicleId, driverId })),
         privados: activas.filter((detalle) => detalle.isPrivate).map((detalle) => {

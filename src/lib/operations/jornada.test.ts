@@ -30,7 +30,7 @@ describe("serviciosDeJornada", () => {
 
   it("el privado de aeropuerto es su propio servicio y termina en su última parada", () => {
     const servicios = serviciosDeJornada({ ...vacia, vuelos: [{
-      id: "f1", number: "AR1656", direction: "ARRIVAL", ventana: { startsAt: a("12:30"), endsAt: a("15:00") }, pasajeros: 11,
+      id: "f1", number: "AR1656", direction: "ARRIVAL", scheduledAt: new Date("2026-12-03T12:15:00Z"), estimatedAt: null, ventana: { startsAt: a("12:30"), endsAt: a("15:00") }, pasajeros: 11,
       unidades: [{ vehicleId: "v1", driverId: "c1" }],
       privados: [{ reservationId: "r9", cliente: "Pérez", pasajeros: 8, paradas: ["Hotel Centro", "Piedra del Águila"],
         unidades: [{ vehicleId: "v3", driverId: "c3" }] }]
@@ -43,6 +43,7 @@ describe("serviciosDeJornada", () => {
 
   it("un vuelo sin pasajeros ni combis no es un servicio", () => {
     expect(serviciosDeJornada({ ...vacia, vuelos: [{ id: "f2", number: "AR1", direction: "DEPARTURE",
+      scheduledAt: a("07:00"), estimatedAt: null,
       ventana: { startsAt: a("05:00"), endsAt: a("07:00") }, pasajeros: 0, unidades: [], privados: [] }] })).toEqual([]);
   });
 
@@ -82,5 +83,33 @@ describe("diasDelServicio", () => {
     expect(diasDelServicio({ desde: +a("23:00"), hasta: +a("02:00", "2026-12-02") })).toEqual(["2026-12-01", "2026-12-02"]);
     expect(diasDelServicio({ desde: +a("08:00"), hasta: +a("10:00", "2026-12-03") })).toEqual(["2026-12-01", "2026-12-02", "2026-12-03"]);
     expect(diasDelServicio({ desde: +a("08:00"), hasta: +a("00:00", "2026-12-02") })).toEqual(["2026-12-01"]);
+  });
+});
+
+describe("demora del vuelo (3-dic: «si algún vuelo viene atrasado se tiene que ver ahí»)", () => {
+  const dia = (hhmm: string) => new Date(`2026-12-03T${hhmm}:00Z`);
+
+  it("un arribo atrasado lleva la hora que informó la aerolínea y los minutos", () => {
+    const [servicio] = serviciosDeJornada({ ...vacia, vuelos: [{ id: "f1", number: "JA3181", direction: "ARRIVAL",
+      scheduledAt: dia("12:48"), estimatedAt: dia("13:25"),
+      ventana: { startsAt: dia("12:18"), endsAt: dia("15:25") }, pasajeros: 8, unidades: [], privados: [] }] });
+    expect(servicio.demora?.minutos).toBe(37);
+    expect(servicio.demora && new Date(servicio.demora.estimado).toISOString()).toBe("2026-12-03T13:25:00.000Z");
+  });
+
+  it("un adelanto también se informa, con signo", () => {
+    const [servicio] = serviciosDeJornada({ ...vacia, vuelos: [{ id: "f1", number: "AR1652", direction: "ARRIVAL",
+      scheduledAt: dia("18:15"), estimatedAt: dia("17:45"),
+      ventana: { startsAt: dia("17:45"), endsAt: dia("20:45") }, pasajeros: 2, unidades: [], privados: [] }] });
+    expect(servicio.demora?.minutos).toBe(-30);
+  });
+
+  it("sin hora informada, o con la misma, no hay demora (no se inventa un 0)", () => {
+    for (const estimatedAt of [null, dia("12:15")]) {
+      const [servicio] = serviciosDeJornada({ ...vacia, vuelos: [{ id: "f1", number: "AR1", direction: "ARRIVAL",
+        scheduledAt: dia("12:15"), estimatedAt,
+        ventana: { startsAt: dia("11:45"), endsAt: dia("14:15") }, pasajeros: 1, unidades: [], privados: [] }] });
+      expect(servicio.demora).toBeUndefined();
+    }
   });
 });

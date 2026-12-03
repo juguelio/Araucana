@@ -44,6 +44,11 @@ export type ServicioDeJornada = {
   llegadaItinerario?: number | null;
   turnosDeNave?: Array<UnidadJornada & { desde: number; hasta: number }>;
   unidades: UnidadJornada[];
+  /**
+   * Vuelo que se corrió respecto de lo programado (la aerolínea informó otra hora). El Panel lo
+   * muestra tal cual: si el vuelo viene atrasado, se ve con la hora nueva y cuánto se corrió.
+   */
+  demora?: { programado: number; estimado: number; minutos: number };
   /** Dónde se asigna: el mismo selector y los mismos chequeos que en su pantalla. */
   asignar: { kind: FleetKind; id: string; privateId?: string; day?: string };
   href: string;
@@ -72,7 +77,8 @@ type Persona = string | null;
 export type EntradaJornada = {
   salidas: Array<{ id: string; from: string; to: string; departureAt: Date; arrivalAt: Date; pasajeros: number;
     vehicleId: string | null; driverId: Persona; extra: UnidadJornada[] }>;
-  vuelos: Array<{ id: string; number: string; direction: string; ventana: { startsAt: Date; endsAt: Date }; pasajeros: number;
+  vuelos: Array<{ id: string; number: string; direction: string; ventana: { startsAt: Date; endsAt: Date };
+    scheduledAt: Date; estimatedAt: Date | null; pasajeros: number;
     unidades: UnidadJornada[];
     privados: Array<{ reservationId: string; cliente: string; pasajeros: number; paradas: string[]; unidades: UnidadJornada[] }> }>;
   viajes: Array<{ id: string; cliente: string; pasajeros: number; origen: string | null; destino: string | null;
@@ -85,6 +91,17 @@ export type EntradaJornada = {
 const ms = (fecha: Date) => fecha.getTime();
 const inicioDelDia = (dia: string) => Date.parse(`${dia}T00:00:00-03:00`);
 const sinRepetir = (unidades: UnidadJornada[]) => [...new Map(unidades.map((u) => [u.vehicleId, u])).values()];
+
+/**
+ * Cuánto se corrió el vuelo respecto de lo programado. `null` si no hay hora informada o si coincide:
+ * no se inventa una demora de 0 minutos, que ensuciaría todas las filas.
+ */
+export function demoraDelVuelo(programado: Date, estimado: Date | null | undefined): { programado: number; estimado: number; minutos: number } | null {
+  if (!estimado) return null;
+  const minutos = Math.round((estimado.getTime() - programado.getTime()) / 60_000);
+  if (minutos === 0) return null;
+  return { programado: programado.getTime(), estimado: estimado.getTime(), minutos };
+}
 
 export function serviciosDeJornada(entrada: EntradaJornada): ServicioDeJornada[] {
   const servicios: ServicioDeJornada[] = [];
@@ -109,7 +126,8 @@ export function serviciosDeJornada(entrada: EntradaJornada): ServicioDeJornada[]
         clave: `vuelo:${vuelo.id}`, area: "aeropuerto", titulo: `${llega ? "Arribo" : "Partida"} · ${vuelo.number}`, corto: vuelo.number,
         desde: ms(vuelo.ventana.startsAt), hasta: ms(vuelo.ventana.endsAt),
         origen: llega ? AEROPUERTO : SAN_MARTIN, destino: llega ? SAN_MARTIN : AEROPUERTO,
-        pasajeros: vuelo.pasajeros, unidades: sinRepetir(vuelo.unidades), asignar: { kind: "AEROPUERTO", id: vuelo.id }, href
+        pasajeros: vuelo.pasajeros, unidades: sinRepetir(vuelo.unidades), asignar: { kind: "AEROPUERTO", id: vuelo.id }, href,
+        demora: demoraDelVuelo(vuelo.scheduledAt, vuelo.estimatedAt) ?? undefined
       });
     }
     for (const privado of vuelo.privados) {

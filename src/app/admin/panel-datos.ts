@@ -22,6 +22,15 @@ export function leerAreas(raw: string | string[] | undefined): AreaJornada[] {
   return areas.length === AREAS_DEL_PANEL.length ? [] : areas;
 }
 
+/**
+ * Con qué área abre el Panel si la URL no dice nada (3-dic): **Aeropuerto**, que es la que se mueve
+ * sola —el vuelo se atrasa y la ventana de la combi cambia— y la que mira Valen a la mañana.
+ * «Todas» sigue estando a un click.
+ */
+export function areasPorDefecto(): AreaJornada[] {
+  return ["aeropuerto"];
+}
+
 export function alternarArea(areas: AreaJornada[], area: AreaJornada) {
   return leerAreas(areas.includes(area) ? areas.filter((a) => a !== area) : [...areas, area]);
 }

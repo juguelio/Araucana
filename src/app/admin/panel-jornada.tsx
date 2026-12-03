@@ -125,7 +125,8 @@ function Agenda({ dia, area, vista, recursos, busqueda, serviciosDe, vencimiento
           <strong>Vence {v.que} · {v.nave}</strong>
         </Link>)}
         {!faltan.length && visibles.slice(0, 2).map((s) => <Link key={s.clave} href={href} className="weekly-calendar-card">
-          <span>{s.turnoDeclarado ?? (s.sinHorario ? "Sin horario" : horaPlan(fecha, minutosDelDia(fecha, s.desde)))} · {ETIQUETA_AREA[s.area]}</span><strong>{s.titulo}</strong>
+          <span>{s.turnoDeclarado ?? (s.sinHorario ? "Sin horario" : horaPlan(fecha, minutosDelDia(fecha, s.desde)))} · {ETIQUETA_AREA[s.area]}</span><strong>{s.titulo}{s.demora
+            ? <span className="panel-demora" data-tono={s.demora.minutos > 0 ? "atrasado" : "adelantado"}>{s.demora.minutos > 0 ? `+${s.demora.minutos}′` : `${s.demora.minutos}′`}</span> : null}</strong>
         </Link>)}
       </div>
       <Link className="weekly-calendar-day-link" href={href}>Ver el día →</Link>
@@ -400,7 +401,10 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
                   onClick={() => abrir(s)} title={`${ETIQUETA_AREA[s.area]} · ${s.titulo} · ${etiqueta}${recorrido(s) ? ` · ${recorrido(s)}` : ""} · ${conQuien}${otras ? ` · +${otras} ${porNave ? "naves" : "choferes"}` : ""}`}
                   style={{ "--piso": pisos.get(s.clave), "--desde": `${pos(desde)}%`, "--duracion": `${pos(hasta) - pos(desde)}%`, "--avance": avance } as CSSProperties}>
                   {!lineaDeTiempo && <span className="panel-agenda-area">{ETIQUETA_AREA[s.area]}</span>}
-                  <strong>{s.corto}</strong><small>{etiqueta}{s.destino && s.destino !== s.origen ? ` · → ${s.destino}` : ""}{!lineaDeTiempo && conQuien ? ` · ${conQuien}` : ""}</small>
+                  <strong>{s.corto}{s.demora ? <span className="panel-demora" data-tono={s.demora.minutos > 0 ? "atrasado" : "adelantado"}
+                    title={`La aerolínea informó ${horaPlan(dia, minutosDelDia(dia, s.demora.estimado))} en vez de ${horaPlan(dia, minutosDelDia(dia, s.demora.programado))}`}>
+                    {s.demora.minutos > 0 ? `+${s.demora.minutos}′` : `${s.demora.minutos}′`}
+                  </span> : null}</strong><small>{etiqueta}{s.destino && s.destino !== s.origen ? ` · → ${s.destino}` : ""}{!lineaDeTiempo && conQuien ? ` · ${conQuien}` : ""}</small>
                 </button>;
               })}
               {/* La combinación posible, dibujada en la línea de la nave: la espera donde quedó y el servicio sin nave, punteado. */}

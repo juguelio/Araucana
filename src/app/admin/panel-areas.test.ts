@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alternarArea, AREAS_DEL_PANEL, leerAreas, parametrosPanel } from "./panel-datos";
+import { alternarArea, AREAS_DEL_PANEL, areasPorDefecto, leerAreas, parametrosPanel } from "./panel-datos";
 
 describe("selección de servicios del Panel", () => {
   it("abre enlaces de una sola área y combina sin duplicados", () => {
@@ -18,5 +18,15 @@ describe("selección de servicios del Panel", () => {
       expect(p.get("q")).toBe("128");
       expect(p.get("recursos")).toBe("choferes");
     }
+  });
+});
+
+describe("área con la que abre el Panel", () => {
+  it("abre en Aeropuerto, que es la que se mueve sola cuando el vuelo se atrasa", () => {
+    expect(areasPorDefecto()).toEqual(["aeropuerto"]);
+  });
+
+  it("«todas las áreas» sigue siendo lo que devuelve leerAreas sin filtro", () => {
+    expect(leerAreas("")).toEqual([]);
   });
 });
