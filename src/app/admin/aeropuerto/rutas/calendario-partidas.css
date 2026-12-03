@@ -8,6 +8,7 @@
 .airport-month-day h3 span { display: none; }
 .airport-month-day > small, .airport-month-flight small, .airport-month-alert { font-size: .75rem; }
 .airport-month-flight { display: grid; gap: 1px; padding: 5px 4px; border-top: 1px solid var(--line); color: var(--ink); font-size: .82rem; text-decoration: none; overflow-wrap: anywhere; }
+.airport-month-flight-heading { display: flex; align-items: center; gap: 6px; }
 .airport-month-flight b { color: var(--primary); font-variant-numeric: tabular-nums; }
 .airport-month-flight:hover, .airport-month-flight:focus-visible { background: var(--primary-soft); text-decoration: underline; }
 .airport-month-alert { color: #84350d; }

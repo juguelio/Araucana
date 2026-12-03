@@ -1,9 +1,16 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { AIRLINE_LOGO_CODES, airlineBadgeLabel, airlineLogo, airlineName } from "./airlines";
+import { AIRLINE_LOGO_CODES, airlineBadgeLabel, airlineLogo, airlineName, flightAirlineCode } from "./airlines";
 
 describe("identidad de aerolínea", () => {
+  it("reconoce el operador o el prefijo del vuelo cuando falta el operador", () => {
+    expect(airlineLogo(flightAirlineCode({ airline: "Aerolineas Argentinas", number: "AR1654" }))).toBe("/airlines/AR.png");
+    expect(airlineLogo(flightAirlineCode({ airline: null, number: "JA 3182" }))).toBe("/airlines/JA.png");
+    expect(flightAirlineCode({ airline: "Fly Patagonia", number: "AR1654" })).toBe("FLY PATAGONIA");
+    expect(flightAirlineCode({ airline: null, number: "LV-ABC" })).toBeNull();
+  });
+
   it("traduce el código a un nombre legible", () => {
     expect(airlineName("AR")).toBe("Aerolíneas Argentinas");
     expect(airlineName("wj")).toBe("JetSMART");

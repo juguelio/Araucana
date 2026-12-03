@@ -23,8 +23,8 @@ test("revisa todas las partidas del mes argentino y vuelve a la fecha editada", 
   const flight = { origin: "CPC", destination: "AEP", direction: "DEPARTURE", source: "ITINERARIO" };
   const times = ["09:57", "13:00", "23:59"];
   await db.flight.createMany({ data: [
-    ...times.map((time, i) => ({ ...flight, id: prefix + i, number: `JA${i}-${prefix.slice(0, 4)}`, scheduledAt: new Date(`2032-01-31T${time}:00-03:00`) })),
-    { ...flight, id: prefix + "next", number: "AR-next-" + prefix, scheduledAt: new Date("2032-02-01T00:00:00-03:00") },
+    ...times.map((time, i) => ({ ...flight, airline: "JA", id: prefix + i, number: `JA${i}-${prefix.slice(0, 4)}`, scheduledAt: new Date(`2032-01-31T${time}:00-03:00`) })),
+    { ...flight, airline: "AR", id: prefix + "next", number: "AR-next-" + prefix, scheduledAt: new Date("2032-02-01T00:00:00-03:00") },
     { ...flight, id: prefix + "arrival", number: "AR-in-" + prefix, direction: "ARRIVAL", scheduledAt: new Date("2032-01-31T18:00:00-03:00") }
   ] });
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password: prefix } })).status()).toBe(200);
@@ -32,9 +32,12 @@ test("revisa todas las partidas del mes argentino y vuelve a la fecha editada", 
   const day = page.getByRole("region", { name: "2032-01-31", exact: true });
   await expect(day.getByRole("link")).toHaveCount(3);
   await expect(page.locator(`#partida-${prefix}next`)).toHaveCount(0);
+  await expect(day.getByRole("link").first().locator("img")).toHaveAttribute("src", "/airlines/JA.png");
   await day.getByRole("link").first().click();
   const modal = page.getByRole("dialog", { name: /Editar vuelo/ });
   await expect(modal).toBeVisible();
+  await expect(modal.getByText("JetSMART", { exact: true })).toBeVisible();
+  await expect.poll(() => modal.locator("img").evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(page).toHaveURL(/aeropuerto\/rutas\?mes=2032-01&editar=/);
   await modal.getByLabel("Fecha y hora estimada").fill("2032-01-31T11:00");
   await modal.getByRole("button", { name: "Cancelar" }).click();
@@ -65,6 +68,7 @@ test("revisa todas las partidas del mes argentino y vuelve a la fecha editada", 
   await expect(page.locator(`#partida-${prefix}next`)).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(`#partida-${prefix}next`)).toBeVisible();
+  await expect(page.locator(`#partida-${prefix}next img`)).toHaveAttribute("src", "/airlines/AR.png");
   await page.locator(`#partida-${prefix}next`).click();
   await expect(modal).toBeInViewport({ ratio: 0.98 });
   await modal.getByRole("button", { name: "Cerrar", exact: true }).click();

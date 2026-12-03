@@ -39,6 +39,19 @@ export function airlineCode(raw: string | null | undefined): string | null {
   return code || null;
 }
 
+/** Las cargas manuales pueden traer el nombre del operador o sólo el número de vuelo. */
+export function flightAirlineCode(flight: { airline: string | null; number: string }): string | null {
+  const operator = airlineCode(flight.airline);
+  if (operator) {
+    if (AIRLINE_NAMES[operator]) return operator;
+    return Object.entries(AIRLINE_NAMES).find(([, name]) =>
+      name.localeCompare(operator, "es", { sensitivity: "base" }) === 0
+    )?.[0] ?? operator;
+  }
+  const prefix = /^([A-Z0-9]{2,3}?)\s*\d{1,4}[A-Z]?$/.exec(flight.number.trim().toUpperCase())?.[1];
+  return prefix && AIRLINE_NAMES[prefix] ? prefix : null;
+}
+
 /**
  * Texto del badge cuando no hay logo. Un operador escrito con nombre ("Fly Patagonia", típico de
  * un vuelo privado) no entra en un cuadrado de 30 px: se usan las iniciales.

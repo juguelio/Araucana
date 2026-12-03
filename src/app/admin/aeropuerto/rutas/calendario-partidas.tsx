@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { AirlineBadge } from "@/components/airline-badge";
+import { airlineName, flightAirlineCode } from "@/lib/airport/airlines";
 import { MonthCalendarFrame } from "@/components/monthly-calendar/monthly-calendar";
 import { calendarMonth } from "@/lib/admin/monthly-calendar";
 import { aeropuertoLabel, extremoDelVuelo } from "@/lib/airport/airports";
@@ -26,10 +28,11 @@ export async function CalendarioPartidas({ mes, editar, notice }: { mes?: string
       direction: "DEPARTURE", source: { notIn: ["RETIRADO", "ESTIMADO"] }, number: { notIn: [...VUELOS_QUE_NO_SE_OFRECEN] },
       scheduledAt: { gte: new Date(`${month.key}-01T00:00:00-03:00`), lt: new Date(`${month.next}-01T00:00:00-03:00`) }
     },
-    select: { id: true, number: true, direction: true, origin: true, destination: true, scheduledAt: true, estimatedAt: true, source: true, status: true, updatedAt: true },
+    select: { id: true, number: true, airline: true, direction: true, origin: true, destination: true, scheduledAt: true, estimatedAt: true, source: true, status: true, updatedAt: true },
     orderBy: [{ scheduledAt: "asc" }, { number: "asc" }]
   });
   const selected = flights.find(flight => flight.id === editar);
+  const selectedAirline = selected && flightAirlineCode(selected);
   const byDay = new Map<string, typeof flights>();
   for (const flight of flights) {
     const date = airportLocalDay(flight.scheduledAt);
@@ -55,10 +58,14 @@ export async function CalendarioPartidas({ mes, editar, notice }: { mes?: string
               const estimate = reliableEstimate(flight);
               const revised = estimate && +estimate !== +flight.scheduledAt;
               const remote = aeropuertoLabel(extremoDelVuelo(flight));
+              const airline = flightAirlineCode(flight);
               return <Link key={flight.id} id={`partida-${flight.id}`} prefetch={false}
                 href={`${path}?mes=${month.key}&editar=${encodeURIComponent(flight.id)}`} replace scroll={false} aria-haspopup="dialog"
-                className="airport-month-flight" aria-label={`Editar ${flight.number}, ${hour.format(flight.scheduledAt)}, ${remote}`}>
-                <span><b>{hour.format(flight.scheduledAt)}</b> {flight.number}</span>
+                className="airport-month-flight" title={airlineName(airline) ?? undefined} aria-label={`Editar ${flight.number}, ${airlineName(airline) ?? "aerolínea sin identificar"}, ${hour.format(flight.scheduledAt)}, ${remote}`}>
+                <span className="airport-month-flight-heading">
+                  <AirlineBadge code={airline} size={26} />
+                  <span><b>{hour.format(flight.scheduledAt)}</b> {flight.number}</span>
+                </span>
                 <small>{remote}</small>
                 {revised && <small>Est. {airportLocalDay(estimate) !== date && shortDay.format(estimate) + " "}{hour.format(estimate)}</small>}
                 {flight.source === "ITINERARIO" && <small>Itinerario</small>}
@@ -72,6 +79,10 @@ export async function CalendarioPartidas({ mes, editar, notice }: { mes?: string
     </MonthCalendarFrame>
     {editar && !selected && <p role="status">La partida ya no figura en este mes.</p>}
     {selected && <EditarPartidaModal flightId={selected.id} mes={month.key} number={selected.number}>
+      <div className="airport-month-flight-heading">
+        <AirlineBadge code={selectedAirline} />
+        <strong>{airlineName(selectedAirline) ?? "Aerolínea sin identificar"}</strong>
+      </div>
       <p>Programado para {localInput(selected.scheduledAt).replace("T", " ")} · {aeropuertoLabel(extremoDelVuelo(selected))}</p>
       {notice && <p role="alert">{notice}</p>}
       <form id="airport-edit-form" action={updateFlightAction} key={selected.updatedAt.toISOString()} className="admin-form-grid">
