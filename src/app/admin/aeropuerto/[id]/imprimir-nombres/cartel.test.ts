@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { NOMBRES_POR_HOJA, PUNTOS, enDosRenglones, hojasDelCartel, medidaDelCartel } from "./cartel";
+
+describe("medidaDelCartel", () => {
+  it("un nombre solo va bien grande (partido en nombre y apellido), sin pasarse del ancho", () => {
+    const { puntos, columnas, renglones } = medidaDelCartel(["Soledad Martinez"]);
+    expect(columnas).toBe(1);
+    expect(renglones).toEqual([["Soledad", "Martinez"]]);
+    expect(puntos).toBeGreaterThanOrEqual(100);
+    // El renglón más largo (8 letras × 0,7 de alto cada una) entra en los 265 mm de la hoja.
+    expect(8 * 0.7 * puntos * 0.3528).toBeLessThanOrEqual(265);
+  });
+
+  it("con más nombres achica; con muchos cortos pasa a dos columnas", () => {
+    const tres = medidaDelCartel(["Norma Leal", "Segundo Muñoz", "Ines Martin"]);
+    const uno = medidaDelCartel(["Norma Leal"]);
+    expect(tres.puntos).toBeLessThan(uno.puntos);
+    expect(medidaDelCartel(["Ana Paz", "Luis Gil", "Eva Sol", "Juan Rey", "Pía Mar", "Tom Luz", "Ema Gil", "Leo Paz"]).columnas).toBe(2);
+  });
+
+  it("un nombre largo se parte en dos renglones para ir más grande", () => {
+    const largo = "María de los Ángeles Fernández Gutiérrez";
+    expect(enDosRenglones(largo)).toEqual(["María de los Ángeles", "Fernández Gutiérrez"]);
+    const medida = medidaDelCartel([largo, "Juan Cruz Fernández"]);
+    // Sólo el largo: el otro queda entero, para que se sepa qué apellido va con qué nombre.
+    expect(medida.renglones).toEqual([["María de los Ángeles", "Fernández Gutiérrez"], ["Juan Cruz Fernández"]]);
+    expect(medida.puntos).toBeGreaterThan(40);
+  });
+
+  it("nunca baja del mínimo legible", () => {
+    expect(medidaDelCartel(["Ma" + "x".repeat(200)]).puntos).toBe(PUNTOS.minimo);
+  });
+});
+
+describe("hojasDelCartel", () => {
+  const grupos = [
+    { nombres: ["Soledad Martinez"], total: 3 },
+    { nombres: ["Norma Leal", "Segundo Muñoz", "Ines Martin"], total: 3 },
+    { nombres: [], total: 2 }
+  ];
+
+  it("por reserva: una hoja por grupo, con los acompañantes sin nombre", () => {
+    const hojas = hojasDelCartel(grupos, true);
+    expect(hojas.map((hoja) => [hoja.nombres.map((n) => n.join(" ")), hoja.sinNombre, hoja.pasajeros])).toEqual([
+      [["Soledad Martinez"], 2, 3],
+      [["Norma Leal", "Segundo Muñoz", "Ines Martin"], 0, 3]
+    ]);
+  });
+
+  it("todos juntos: seguidos, de a varias por hoja", () => {
+    expect(hojasDelCartel(grupos, false).map((hoja) => hoja.nombres.map((n) => n.join(" ")))).toEqual([["Soledad Martinez", "Norma Leal", "Segundo Muñoz", "Ines Martin"]]);
+    const muchos = Array.from({ length: NOMBRES_POR_HOJA + 2 }, (_, i) => `Pasajero ${i + 1}`);
+    expect(hojasDelCartel([{ nombres: muchos, total: muchos.length }], false).map((hoja) => hoja.nombres.length)).toEqual([NOMBRES_POR_HOJA, 2]);
+  });
+});

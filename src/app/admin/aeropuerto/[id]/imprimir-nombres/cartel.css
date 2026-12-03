@@ -1,9 +1,12 @@
+/* Cartel de bienvenida del arribo (3-dic): A4 apaisada, el nombre manda.
+   En pantalla se ve igual que en papel: todo se mide en «mm de la hoja» (--mm), que es 1/297 del ancho
+   del marco; en papel el marco mide 297 mm, así que coincide. */
 body:has(.cartel-aeropuerto) .site-header {
   display: none;
 }
 
 .cartel-aeropuerto {
-  max-width: 210mm;
+  max-width: 297mm;
   margin: 24px auto;
   padding: 0 12px;
 }
@@ -13,7 +16,7 @@ body:has(.cartel-aeropuerto) .site-header {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 }
 
 .cartel-aeropuerto-controles h1 {
@@ -22,77 +25,160 @@ body:has(.cartel-aeropuerto) .site-header {
   font-size: 1.25rem;
 }
 
+.cartel-aeropuerto-modo {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.cartel-aeropuerto-modo a {
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: var(--ink-muted);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.cartel-aeropuerto-modo a[aria-current="page"] {
+  background: var(--primary);
+  color: var(--surface);
+}
+
+.cartel-aeropuerto-resumen {
+  margin: 0 0 12px;
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+
+.cartel-aeropuerto-marco {
+  container-type: inline-size;
+  margin-bottom: 18px;
+}
+
 .cartel-aeropuerto-hoja {
-  margin-bottom: 16px;
-  padding: 20px 12px;
+  --mm: calc(100cqw / 297);
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  aspect-ratio: 297 / 210;
+  padding: calc(10 * var(--mm)) calc(16 * var(--mm)) calc(8 * var(--mm));
+  overflow: hidden;
   background: #fff;
   color: #000;
+  font-family: Arial, Helvetica, sans-serif;
   text-align: center;
-  font-family: Arial, sans-serif;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .18), 0 8px 24px rgba(0, 0, 0, .08);
 }
 
-.cartel-aeropuerto-hoja img {
+/* Arriba, chico: el logo y «Bienvenidos» en un renglón, con una raya que los separa de los nombres. */
+.cartel-aeropuerto-hoja header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(10 * var(--mm));
+  padding-bottom: calc(5 * var(--mm));
+  border-bottom: calc(1.2 * var(--mm)) solid #000;
+}
+
+.cartel-aeropuerto-hoja header img {
   display: block;
-  width: min(140mm, 100%);
-  height: auto;
-  margin: 0 auto;
+  width: auto;
+  height: calc(30 * var(--mm));
 }
 
-.cartel-aeropuerto-hoja h2 {
-  margin: 12px 0 16px;
-  font-size: clamp(1.7rem, 8vw, 52pt);
-  line-height: 1;
+.cartel-aeropuerto-hoja header p {
+  margin: 0;
+  font-size: calc(42 * .3528 * var(--mm));
+  font-weight: 900;
+  letter-spacing: .04em;
+  text-transform: uppercase;
 }
 
+/* Los nombres: tan grandes como entren (--pt sale de cartel.ts), centrados en lo que queda de hoja. */
 .cartel-aeropuerto-hoja ul {
+  align-self: center;
+  display: grid;
+  justify-content: center;
   margin: 0;
   padding: 0;
   list-style: none;
+  font-size: calc(var(--pt) * .3528 * var(--mm));
+}
+
+.cartel-aeropuerto-hoja ul[data-columnas="2"] {
+  grid-template-columns: repeat(2, auto);
+  column-gap: calc(12 * var(--mm));
+}
+
+.cartel-aeropuerto-hoja li span {
+  display: block;
+}
+
+.cartel-aeropuerto-hoja li + li {
+  margin-top: .25em;
+}
+
+.cartel-aeropuerto-hoja ul[data-columnas="2"] li:nth-child(2) {
+  margin-top: 0;
 }
 
 .cartel-aeropuerto-hoja li {
-  margin: 0 0 3mm;
-  font-size: clamp(1.4rem, 6vw, 44pt);
+  font-weight: 800;
+  line-height: 1.1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.cartel-aeropuerto-acompanantes {
+  margin: 0 0 calc(3 * var(--mm));
+  font-size: calc(26 * .3528 * var(--mm));
   font-weight: 700;
-  line-height: 1.05;
-  overflow-wrap: anywhere;
-  break-inside: avoid;
+}
+
+.cartel-aeropuerto-hoja footer {
+  font-size: calc(11 * .3528 * var(--mm));
+  color: #444;
 }
 
 @media print {
+  /* Sin márgenes de página: así el navegador no agrega la fecha, el título ni la dirección. */
   @page {
-    size: A4 portrait;
-    margin: 10mm;
+    size: A4 landscape;
+    margin: 0;
   }
 
   body:has(.cartel-aeropuerto) {
+    margin: 0;
     background: #fff;
   }
 
-  .cartel-aeropuerto-controles {
+  .cartel-aeropuerto-controles,
+  .cartel-aeropuerto-resumen {
     display: none;
   }
 
-  .cartel-aeropuerto,
-  .cartel-aeropuerto-hoja {
+  .cartel-aeropuerto {
     max-width: none;
     margin: 0;
     padding: 0;
   }
 
-  .cartel-aeropuerto-hoja + .cartel-aeropuerto-hoja {
-    break-before: page;
+  .cartel-aeropuerto-marco {
+    width: 297mm;
+    height: 210mm;
+    margin: 0;
+    break-after: page;
   }
 
-  .cartel-aeropuerto-hoja img {
-    width: 125mm;
+  .cartel-aeropuerto-marco:last-child {
+    break-after: auto;
   }
 
-  .cartel-aeropuerto-hoja h2 {
-    font-size: 52pt;
-  }
-
-  .cartel-aeropuerto-hoja li {
-    font-size: 40pt;
+  .cartel-aeropuerto-hoja {
+    height: 210mm;
+    box-shadow: none;
   }
 }
