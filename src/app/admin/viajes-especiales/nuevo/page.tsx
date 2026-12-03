@@ -9,5 +9,10 @@ export default async function NewTripPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  return <TripEditPage initialDate={fechaInicialDeAlta(params.fecha)} />;
+  const fecha = fechaInicialDeAlta(params.fecha);
+  const texto = (key: string) => typeof params[key] === "string" ? params[key].trim().slice(0, 500) : "";
+  const hora = texto("hora");
+  const regreso = fecha && texto("desde") && texto("hacia") && /^([01]\d|2[0-3]):[0-5]\d$/.test(hora)
+    ? { origen: texto("desde"), destino: texto("hacia"), salida: fecha + "T" + hora, nave: texto("nave"), chofer: texto("chofer") } : undefined;
+  return <TripEditPage initialDate={fecha} regreso={regreso} />;
 }

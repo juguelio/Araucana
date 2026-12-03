@@ -19,6 +19,7 @@ import { paginar } from "@/lib/admin/list-order";
 import { diasDeSemana, fechaUTC, lunesDe } from "@/lib/school-runs/week";
 import { diasDelServicio, sinNave, type AreaJornada, type ServicioDeJornada } from "@/lib/operations/jornada";
 import { absenceLabel } from "@/lib/driver/absences";
+import { avisosDeRegreso, type AvisoRegreso } from "./panel-regresos";
 import { armarPlan, opcionesDeRegreso, proyectarDisponibilidad, type ChoferPanel, type ContextoPanel, type NavePanel, type Propuesta, type Turno } from "./panel-disponibilidad";
 import {
   ETIQUETA_AREA, ahoraEnArgentina, buscarRecursos, diasDelMes, hora, horaPlan, hrefPanel, parametrosPanel,
@@ -121,7 +122,7 @@ function Agenda({ dia, area, vista, recursos, busqueda, serviciosDe, vencimiento
   </section>;
 }
 
-/** El reloj del Panel: corre sólo si se mira hoy, y la página se refresca sola cada 5 minutos. */
+/** La jornada diaria actualiza el reloj y refresca la agenda cada cinco minutos. */
 function useAhora(inicial: number, activo: boolean, pausado: boolean) {
   const router = useRouter();
   const [ahora, setAhora] = useState(inicial);
@@ -138,14 +139,36 @@ function useAhora(inicial: number, activo: boolean, pausado: boolean) {
   return ahora;
 }
 
+/** Avisa una sola vez al llegar la hora mientras se está trabajando en otra parte de la jornada. */
+function AvisoDeLiberacion({ libres }: { libres: AvisoRegreso[] }) {
+  const anteriores = useRef<Set<string> | null>(null);
+  const [nuevas, setNuevas] = useState<string[]>([]);
+  const clave = (a: AvisoRegreso) => a.nave.id + ":" + a.desde;
+  useEffect(() => {
+    const vistas = anteriores.current;
+    const actuales = new Set(libres.map(clave));
+    anteriores.current = actuales;
+    if (!vistas) return;
+    const nuevas = Array.from(actuales).filter((id) => !vistas.has(id));
+    if (nuevas.length) setNuevas((previas) => [...new Set([...previas, ...nuevas])]);
+  }, [libres]);
+  const avisar = libres.filter((a) => nuevas.includes(clave(a)));
+  return <div role="status">{avisar.length > 0 && <aside className="panel-liberacion-aviso">
+    <strong>{avisar.length === 1 ? `${avisar[0].nave.name} se liberó en ${avisar[0].destino} según la agenda`
+      : `${avisar.length} naves se liberaron según la agenda`}</strong>
+    <a className="table-link" href="#regresos" onClick={() => setNuevas([])}>Ver regresos</a>
+    <button type="button" className="table-link" onClick={() => setNuevas([])}>Cerrar aviso</button>
+  </aside>}</div>;
+}
+
 export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, servicios, naves, choferes, traslados, vencimientos, ausencias, ahora: ahoraInicial }: Contexto & {
   pagina: number; servicios: ServicioDeJornada[]; naves: NaveDelPanel[]; choferes: ChoferPanel[]; traslados: Record<string, number>;
   vencimientos: Vencimiento[]; ausencias: Ausencia[]; ahora: number;
 }) {
   const [seleccion, setSeleccion] = useState<Seleccion | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
-  const hoy = ahoraEnArgentina(ahoraInicial).dia;
-  const ahora = useAhora(ahoraInicial, vista === "dia" && dia === hoy, seleccion !== null);
+  const ahora = useAhora(ahoraInicial, vista === "dia", seleccion !== null);
+  const hoy = ahoraEnArgentina(ahora).dia;
 
   // Al guardar, la acción vuelve al Panel con un aviso: la URL cambia y el selector se cierra.
   const query = useSearchParams().toString();
@@ -186,8 +209,16 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
   const pendientes = visibles.filter(sinNave);
   const flota = proyectarDisponibilidad(plan, dia, aLas, ctx);
   const libres = flota.filter((d) => !d.activo && d.destino).length;
-  const opciones = (dia < hoy ? [] : opcionesDeRegreso(armarPlan(pendientes, dia), plan, dia, aLas, ctx)).filter(({ par }) =>
-    !busqueda || coincidencias.naves.has(par.nave) || coincidencias.choferes.has(par.chofer));
+  const avisos = avisosDeRegreso(servicios, dia, ahora, ctx).filter(({ servicio, nave, chofer }) =>
+    (!area || servicio.area === area) && (!busqueda || coincidencias.naves.has(nave.id) || Boolean(chofer && coincidencias.choferes.has(chofer))));
+  const libresParaRegreso = avisos.filter((a) => a.desde <= ahora);
+  const revisar = visibles.filter((s) => dia >= hoy && s.area === "especiales" && s.unidades.length &&
+    (!s.destino || !s.origen || s.llegadaItinerario == null) && s.unidades.some((u) => !busqueda ||
+      coincidencias.naves.has(u.vehicleId) || Boolean(u.driverId && coincidencias.choferes.has(u.driverId))));
+  const opciones = (dia < hoy ? [] : opcionesDeRegreso(armarPlan(pendientes, dia), plan, dia, aLas, ctx)).filter(({ par, turno }) =>
+    (!busqueda || coincidencias.naves.has(par.nave) || coincidencias.choferes.has(par.chofer)) &&
+    !ausencias.some((a) => a.aprobada && a.driverId === par.chofer && a.desde <= ahoraEnArgentina(turno.servicio.hasta - 1).dia && a.hasta >= dia) &&
+    !delDia.some((s) => s.sinHorario && s.unidades.some((u) => u.vehicleId === par.nave || u.driverId === par.chofer)));
   const conPropuesta = new Set(opciones.map(({ turno }) => turno.servicio.clave));
   const sinPropuesta = pendientes.filter((s) => !conPropuesta.has(s.clave));
 
@@ -241,6 +272,37 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
       { rotulo: "Choferes ausentes", valor: ausentes, href: hrefPanel(dia, "dia", area, "choferes", busqueda) + "#jornada" }
     ]} />
 
+    {esHoy && <AvisoDeLiberacion key={[dia, area, busqueda].join("|")} libres={libresParaRegreso} />}
+    {(avisos.length > 0 || revisar.length > 0) && <section className="plain-card admin-section panel-jornada-regresos" id="regresos" aria-labelledby="titulo-liberaciones">
+      <header><h2 id="titulo-liberaciones">Regresos para gestionar</h2>
+        {avisos.length > 0 && <p className="muted">Naves que terminan fuera de San Martín, según la agenda. Confirmá la llegada con el chofer antes de ofrecer lugares.</p>}</header>
+      {avisos.length > 0 && <ul>{avisos.map((a) => {
+        const minuto = minutosDelDia(dia, a.desde);
+        const yaTermino = minuto <= aLas;
+        const salida = Math.max(aLas, minuto);
+        const retorno = new URLSearchParams({ fecha: dia, desde: a.destino, hacia: a.origen, hora: hora(salida), nave: a.nave.id });
+        const choferOcupado = a.chofer && (ausentesDe(dia).some((ausencia) => ausencia.aprobada && ausencia.driverId === a.chofer) ||
+          servicios.some((s) => s.clave !== a.servicio.clave && s.unidades.some((u) => u.driverId === a.chofer) &&
+            (s.sinHorario ? serviciosDe(dia).includes(s) : minutosDelDia(dia, s.desde) <= salida && minutosDelDia(dia, s.hasta) > salida)));
+        if (a.chofer && !choferOcupado) retorno.set("chofer", a.chofer);
+        return <li className="panel-liberacion" data-libre={yaTermino || undefined} key={a.nave.id + ":" + a.desde}>
+          <div><strong>{a.nave.name} · {a.destino}</strong>
+            <span>{yaTermino ? "Libre según agenda desde" : "Liberación prevista"} {horaPlan(dia, minuto)}
+              {a.nave.seats > 0 && ` · ${a.nave.seats} asientos`}</span>
+            <small className="muted">{a.chofer ? `Chofer de ida: ${nombreChofer(a.chofer)}` : "Chofer a definir"}
+              {choferOcupado ? " · requiere otro chofer" : ""}
+              {a.proximo ? ` · Próximo servicio: ${horaPlan(dia, minutosDelDia(dia, a.proximo.desde))} en ${a.proximo.servicio.origen}` : " · Sin otro servicio en la agenda consultada"}</small>
+          </div>
+          <div className="inline-actions"><Link className="table-link" href={a.servicio.href}>Ver ida</Link>
+            <Link className="ghost-button" href={`/admin/viajes-especiales/nuevo?${retorno}`}>Preparar regreso</Link></div>
+        </li>;
+      })}</ul>}
+      {revisar.length > 0 && <details className="panel-revisar-llegada"><summary>Completar itinerario · {revisar.length}</summary>
+        <ul>{revisar.map((s) => <li key={s.clave}><Link className="table-link" href={s.href + "/editar"}>{s.titulo}</Link>
+          {" · Falta "}{[!s.origen && "el origen", !s.destino && "el destino", s.llegadaItinerario == null && "la hora de llegada"].filter(Boolean).join(", ")}.</li>)}</ul>
+      </details>}
+    </section>}
+
     {opciones.length > 0 && <section className="plain-card admin-section panel-jornada-regresos" id="vuelta" aria-labelledby="panel-regresos-titulo">
       <header><h2 id="panel-regresos-titulo">Aprovechar la vuelta</h2>
         <p className="muted">La nave termina un viaje donde sale un servicio sin nave. Tocá la combinación para asignarla; al guardar se revisan los cruces.</p></header>
@@ -288,10 +350,13 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
 
     <section className="plain-card admin-section panel-jornada-tablero" id="jornada">
       <header className="panel-jornada-tablero-cabeza"><h2>{porNave ? "Jornada de la flota" : "Jornada de choferes"}{esHoy ? <small className="muted"> · Hoy · {hora(aLas)}</small> : null}</h2>
+        <div className="inline-actions">
+        {avisos.length > 0 && <a className="table-link" href="#regresos">{plural(avisos.length, "regreso para gestionar", "regresos para gestionar")}</a>}
+        <a className="table-link" href={`/admin/naves/en-vivo/planilla?fecha=${dia}`}>Descargar planilla de flota</a>
         <ChipsDeFiltro etiqueta="Agrupar jornada por" actual={recursos} filtros={[
           { id: "naves", etiqueta: "Por nave", href: `${hrefPanel(dia, "dia", area, "naves", busqueda)}#jornada` },
           { id: "choferes", etiqueta: "Por chofer", href: `${hrefPanel(dia, "dia", area, "choferes", busqueda)}#jornada` }
-        ]} />
+        ]} /></div>
       </header>
       {busqueda && <p className="muted" role="status">{listado.total
         ? `${plural(listado.total, porNave ? "nave" : "chofer", porNave ? "naves" : "choferes")} para «${busqueda}».`

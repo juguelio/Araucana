@@ -149,6 +149,7 @@ export function SelectorNaveYChofer({
   naveActual = "",
   choferActual = "",
   initialNave = "",
+  initialChofer = "",
   lugaresQueFaltan = null,
   seatsLabel = "lugares",
   boton,
@@ -168,6 +169,7 @@ export function SelectorNaveYChofer({
   choferActual?: string;
   /** Nave preseleccionada cuando todavía no hay una asignada (asignación desde una nave). */
   initialNave?: string;
+  initialChofer?: string;
   /** Pasajeros que todavía no tienen lugar: una nave más chica se marca «no alcanza». */
   lugaresQueFaltan?: number | null;
   seatsLabel?: string;
@@ -179,7 +181,7 @@ export function SelectorNaveYChofer({
   onSelectionChange?: (vehicleId: string, driverId: string) => void;
 }) {
   const [nave, setNave] = useState(naveActual || initialNave);
-  const [chofer, setChofer] = useState(choferActual);
+  const [chofer, setChofer] = useState(choferActual || initialChofer);
   const naveElegida = naves.find((opcion) => opcion.id === nave);
   const choferElegido = choferes.find((opcion) => opcion.id === chofer);
   const sinCambios = Boolean(naveActual) && (!conChofer || Boolean(choferActual)) && nave === naveActual && (!conChofer || chofer === choferActual);

@@ -176,9 +176,7 @@ export function adminReservationWhere(input: AdminReservationFilters, passengerI
 }
 
 /** Texto sin tildes ni mayúsculas, para comparar "Perez" con "Pérez". */
-export function normalizarBusqueda(texto: string): string {
-  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-}
+export { normalizarBusqueda } from "./normalizar-busqueda";
 
 // Argentina no tiene horario de verano: el día del viaje arranca siempre a las 00:00 -03:00.
 export function argentinaDateKey(now = new Date()): string {

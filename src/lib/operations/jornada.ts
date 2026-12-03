@@ -38,6 +38,9 @@ export type ServicioDeJornada = {
   origen: string | null;
   destino: string | null;
   pasajeros: number;
+  /** En especiales, la llegada del itinerario y los turnos individuales evitan atribuir el destino final a una nave de relevo. */
+  llegadaItinerario?: number | null;
+  turnosDeNave?: Array<UnidadJornada & { desde: number; hasta: number }>;
   unidades: UnidadJornada[];
   /** Dónde se asigna: el mismo selector y los mismos chequeos que en su pantalla. */
   asignar: { kind: FleetKind; id: string; privateId?: string; day?: string };
@@ -55,7 +58,7 @@ export function lugarDeJornada(texto: string | null | undefined): string | null 
   if (!limpio) return null;
   const clave = sinTildes(limpio);
   if (clave.startsWith("san martin")) return SAN_MARTIN;
-  if (clave.includes("aeropuerto") || clave.includes("chapelco (cpc)") || clave === "cpc") return AEROPUERTO;
+  if ((clave.includes("aeropuerto") && (clave.includes("chapelco") || clave.includes("aviador carlos campos"))) || clave === "aeropuerto" || clave.includes("chapelco (cpc)") || clave === "cpc") return AEROPUERTO;
   return limpio.replace(/\s+de\s+los\s+Andes$/i, "");
 }
 
@@ -128,6 +131,8 @@ export function serviciosDeJornada(entrada: EntradaJornada): ServicioDeJornada[]
       : viaje.llegada && ms(viaje.llegada) > desde ? ms(viaje.llegada) : inicioDelDia(viaje.ultimoDia) + 20 * 3_600_000;
     servicios.push({
       clave: `viaje:${viaje.id}`, area: "especiales", titulo: viaje.cliente, corto: viaje.cliente, desde, hasta,
+      llegadaItinerario: viaje.llegada ? ms(viaje.llegada) : null,
+      turnosDeNave: asignadas.map((a) => ({ vehicleId: a.vehicleId, driverId: a.driverId, desde: ms(a.startsAt), hasta: ms(a.endsAt) })),
       origen: lugarDeJornada(viaje.origen), destino: lugarDeJornada(viaje.destino), pasajeros: viaje.pasajeros,
       unidades: sinRepetir(asignadas.map(({ vehicleId, driverId }) => ({ vehicleId, driverId }))),
       asignar: { kind: "ESPECIAL", id: viaje.id }, href: `/admin/viajes-especiales/${viaje.id}`

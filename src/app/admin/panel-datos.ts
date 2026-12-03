@@ -3,7 +3,7 @@
  * Viene de la maqueta del Panel (Codex, 1-dic), sin los datos de prueba.
  */
 import { fechaUTC, sumarDias } from "@/lib/school-runs/week";
-import { normalizarBusqueda } from "@/lib/booking/admin-filters";
+import { normalizarBusqueda } from "@/lib/booking/normalizar-busqueda";
 import { ETIQUETA_AREA_JORNADA, type AreaJornada } from "@/lib/operations/jornada";
 
 export type Vista = "dia" | "semana" | "mes";
