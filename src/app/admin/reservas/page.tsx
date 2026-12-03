@@ -37,6 +37,9 @@ type AdminReservationsPageProps = {
     code?: string;
     date?: string;
     until?: string;
+    cargada?: string;
+    cargadaHasta?: string;
+    flight?: string;
     route?: string;
     scheduleId?: string;
     page?: string;
@@ -445,7 +448,7 @@ export default async function AdminReservationsPage({ searchParams }: AdminReser
   const listQuery = paginaHref(page, filtros).split("?")[1];
   // El voucher se comparte fuera de la app, así que el link del mensaje tiene que ser absoluto (#243).
   const origen = await siteOrigin();
-  const masFiltrosActivos = ["date", "until", "route", "scheduleId", "code"].some((clave) => Boolean(filtros[clave])) || filtros.payment === "rejected";
+  const masFiltrosActivos = ["date", "until", "cargada", "cargadaHasta", "flight", "route", "scheduleId", "code"].some((clave) => Boolean(filtros[clave])) || filtros.payment === "rejected";
 
   const pestanas: Array<{ id: Pestana; etiqueta: string; cuenta: number | null; alerta?: boolean }> = [
     { id: "pending-payment", etiqueta: "Por cobrar", cuenta: porCobrar },
@@ -495,6 +498,9 @@ export default async function AdminReservationsPage({ searchParams }: AdminReser
           {params?.code ? <input type="hidden" name="code" value={params.code} /> : null}
           <label>Viaja desde el<input type="date" name="date" defaultValue={params?.date} /></label>
           <label>Hasta el<input type="date" name="until" defaultValue={params?.until} /></label>
+          <label>Cargada desde el<input type="date" name="cargada" defaultValue={params?.cargada} /></label>
+          <label>Cargada hasta el<input type="date" name="cargadaHasta" defaultValue={params?.cargadaHasta} /></label>
+          <label>Vuelo<input name="flight" defaultValue={params?.flight} maxLength={20} placeholder="AR-3184" /></label>
           <label>Ruta o lugar<input name="route" defaultValue={params?.route} maxLength={100} placeholder="Traful, Hua Hum, Aeropuerto…" /></label>
           <label>
             Pago

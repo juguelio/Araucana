@@ -268,3 +268,32 @@ describe("colas de cobro del listado", () => {
     expect(() => adminScheduleFiltersSchema.parse({ routeId: "" })).toThrow();
   });
 });
+
+describe("filtros del audio del 3-dic: fecha de carga y vuelo", () => {
+  it("filtra por fecha de carga (createdAt), no por la fecha del viaje", () => {
+    const where = adminReservationWhere({ cargada: "2026-12-03" }) as { AND: Array<{ createdAt?: { gte: Date; lt: Date } }> };
+    expect(where.AND[0].createdAt?.gte.toISOString()).toBe("2026-12-03T03:00:00.000Z");
+    expect(where.AND[0].createdAt?.lt.toISOString()).toBe("2026-12-04T03:00:00.000Z");
+  });
+
+  it("el día «hasta» del rango de carga entra completo", () => {
+    const where = adminReservationWhere({ cargada: "2026-12-01", cargadaHasta: "2026-12-03" }) as { AND: Array<{ createdAt?: { gte: Date; lt: Date } }> };
+    expect(where.AND[0].createdAt?.gte.toISOString()).toBe("2026-12-01T03:00:00.000Z");
+    expect(where.AND[0].createdAt?.lt.toISOString()).toBe("2026-12-04T03:00:00.000Z");
+  });
+
+  it("un rango de carga invertido usa el día más chico en vez de romper", () => {
+    const where = adminReservationWhere({ cargada: "2026-12-05", cargadaHasta: "2026-12-01" }) as { AND: Array<{ createdAt?: { gte: Date } }> };
+    expect(where.AND[0].createdAt?.gte.toISOString()).toBe("2026-12-05T03:00:00.000Z");
+  });
+
+  it("filtra por número de vuelo sin distinguir mayúsculas", () => {
+    const where = adminReservationWhere({ flight: "3184" }) as { AND: Array<{ airportDetails: { is: { flightNumber: { contains: string; mode: string } } } }> };
+    expect(where.AND[0].airportDetails.is.flightNumber).toEqual({ contains: "3184", mode: "insensitive" });
+  });
+
+  it("carga, vuelo y fecha del viaje se combinan sin pisarse", () => {
+    const where = adminReservationWhere({ date: "2026-12-05", cargada: "2026-12-03", flight: "AR-3184" }) as { AND: unknown[] };
+    expect(where.AND).toHaveLength(3);
+  });
+});

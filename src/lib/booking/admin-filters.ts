@@ -33,6 +33,12 @@ export const adminReservationFiltersSchema = z.object({
   // Hasta qué día buscar: sin esto, el filtro de fecha mostraba un solo día y para ver una
   // semana había que cambiar la URL a mano.
   until: z.union([z.literal(""), z.iso.date()]).optional(),
+  // Fecha de CARGA (cuándo se tomó la reserva), no la del viaje: secretaría carga hoy una reserva
+  // para dentro de tres días y después no la encuentra por fecha del viaje (audio del 3-dic).
+  cargada: z.union([z.literal(""), z.iso.date()]).optional(),
+  cargadaHasta: z.union([z.literal(""), z.iso.date()]).optional(),
+  // Número de vuelo del tramo de aeropuerto ("AR-3184" o "3184").
+  flight: z.string().trim().max(20).optional(),
   // `?page=abc` o `?page=0` no pueden romper la búsqueda: caen en la primera página.
   page: z.coerce.number().int().min(1).catch(1).default(1),
   // Cuántas filas por página. Un valor raro no rompe nada: vuelve al tamaño por defecto.
@@ -152,6 +158,19 @@ export function adminReservationWhere(input: AdminReservationFilters, passengerI
       { airportDetails: { is: { serviceDate: { gte, lt } } } },
       { chapelcoDetails: { is: { serviceDate: { gte: calendarFrom, lt: calendarTo } } } }
     ] });
+  }
+  if (filters.cargada || filters.cargadaHasta) {
+    // Rango sobre `createdAt` (cuándo se cargó), en días argentinos. Es un eje distinto del viaje:
+    // se combinan sin pisarse.
+    const desde = filters.cargada || filters.cargadaHasta!;
+    const hasta = filters.cargadaHasta && filters.cargadaHasta >= desde ? filters.cargadaHasta : desde;
+    const gte = argentinaDayStart(desde);
+    const lt = new Date(argentinaDayStart(hasta).getTime() + 86400000);
+    AND.push({ createdAt: { gte, lt } });
+  }
+  if (filters.flight) {
+    // El vuelo vive en el detalle de aeropuerto; "3184" encuentra "AR-3184".
+    AND.push({ airportDetails: { is: { flightNumber: { contains: filters.flight, mode: "insensitive" } } } });
   }
   return AND.length ? { AND } : {};
 }
