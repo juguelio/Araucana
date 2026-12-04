@@ -17,14 +17,19 @@ export function AccesosRapidos({ operaciones, flota }: {
   /** Naves con papeles vencidos y choferes ausentes o con papeles vencidos, al día que se mira. */
   flota?: { navesRestringidas: number; choferesNoDisponibles: number };
 }) {
-  const { receiptsPending, flightsWithoutVehicle } = operaciones;
+  const { receiptsPending, flightsWithoutVehicle, flightsWithoutVehicleProximos } = operaciones;
   const navesRestringidas = flota?.navesRestringidas ?? 0;
   const choferesNoDisponibles = flota?.choferesNoDisponibles ?? 0;
   return (
     <nav className="panel-quick" aria-label="Accesos rápidos">
       <Link className="panel-quick-link" href="/admin/aeropuerto" data-alerta={flightsWithoutVehicle > 0 || undefined}>
         <strong>Vuelos de hoy</strong>
-        <span>{flightsWithoutVehicle === 0 ? "Todos con unidad" : `${flightsWithoutVehicle} sin unidad`}</span>
+        <span>
+          {flightsWithoutVehicle === 0 ? "Hoy todos con unidad" : `${flightsWithoutVehicle} sin unidad hoy`}
+          {flightsWithoutVehicleProximos.count > 0
+            ? ` · ${flightsWithoutVehicleProximos.count} desde el ${flightsWithoutVehicleProximos.desde}`
+            : ""}
+        </span>
       </Link>
       {/* Una sola pantalla para reservar (19-nov): aeropuerto primero, después las rutas. */}
       <Link className="panel-quick-link" href="/admin/reservas/nueva">
@@ -65,7 +70,7 @@ export function CifrasDelPanel({ operaciones, rutas, reservas }: { operaciones: 
         <strong>{reservas}</strong>
       </Link>
       <Link className="admin-card panel-stat" href="/admin/aeropuerto" data-alerta={flightsWithoutVehicle > 0 || undefined}>
-        <span className="muted">Vuelos sin unidad</span>
+        <span className="muted">Vuelos sin unidad · hoy</span>
         <strong>{flightsWithoutVehicle}</strong>
       </Link>
     </section>

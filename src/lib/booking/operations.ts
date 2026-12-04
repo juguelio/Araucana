@@ -34,7 +34,10 @@ export type AdminOperationsSummary = {
   receiptsPending: { count: number; items: AdminReceiptRow[] };
   receiptsRejected: { count: number; items: AdminReceiptRow[] };
   upcomingDepartures: AdminUpcomingDeparture[];
+  /** Vuelos que quedan hoy (día argentino) con pasajeros y sin unidad. */
   flightsWithoutVehicle: number;
+  /** Los mismos vuelos después de hoy: cuántos son y desde qué día (dd/mm). */
+  flightsWithoutVehicleProximos: { count: number; desde: string | null };
 };
 
 /** Cuántos items trae cada cola en el panel; el resto se ve entrando a la lista filtrada. */
@@ -47,6 +50,31 @@ const receiptSelect = {
   currency: true,
   payment: { select: { receiptUploadedAt: true, updatedAt: true } }
 } satisfies Prisma.ReservationSelect;
+
+const DESFASE_AR = 3 * 3600 * 1000;
+
+/**
+ * Mañana a las 00:00 en Argentina, expresado como instante UTC.
+ * La tarjeta dice «Vuelos de hoy» y contaba todo el futuro: 20 vuelos repartidos en 13 días, con 0
+ * hoy. El día se corta con el huso de la operación, no con el del servidor.
+ */
+function finDelDiaArgentino(now: Date): Date {
+  const enArgentina = new Date(now.getTime() - DESFASE_AR);
+  const mananaUtc = Date.UTC(
+    enArgentina.getUTCFullYear(),
+    enArgentina.getUTCMonth(),
+    enArgentina.getUTCDate() + 1
+  );
+  return new Date(mananaUtc + DESFASE_AR);
+}
+
+/** dd/mm del día argentino, para decir desde cuándo hay vuelos sin unidad. */
+function formatoDiaCorto(fecha: Date): string {
+  const dia = new Date(fecha.getTime() - DESFASE_AR);
+  const dd = String(dia.getUTCDate()).padStart(2, "0");
+  const mm = String(dia.getUTCMonth() + 1).padStart(2, "0");
+  return `${dd}/${mm}`;
+}
 
 function receiptQueueWhere(queue: AdminPaymentQueue): Prisma.ReservationWhereInput {
   // Se reusa el mismo `where` que el listado para que el número de la tarjeta coincida con la
@@ -76,7 +104,18 @@ export async function getAdminOperationsSummary(now = new Date()): Promise<Admin
   const pending: AdminPaymentQueue = "receipt-pending";
   const rejected: AdminPaymentQueue = "rejected";
 
-  const [pendingCount, pendingRows, rejectedCount, rejectedRows, departures, flightsWithoutVehicle] = await Promise.all([
+  // Vuelos con pasajeros y sin unidad: el `where` se comparte entre «hoy» y «los que vienen» para que
+  // las dos cifras del Panel no puedan contar cosas distintas.
+  const vueloSinUnidad = {
+    // Neuquén está fuera de la oferta (pedido del cliente, 14-nov): que una reserva vieja sobre un AJ
+    // no siga generando una alerta de «vuelo sin unidad».
+    number: { notIn: [...VUELOS_QUE_NO_SE_OFRECEN] },
+    assignments: { none: {} },
+    reservations: { some: { reservation: { status: { not: "CANCELLED" as const } } } }
+  } satisfies Prisma.FlightWhereInput;
+  const finDeHoy = finDelDiaArgentino(now);
+
+  const [pendingCount, pendingRows, rejectedCount, rejectedRows, departures, flightsWithoutVehicle, flightsProximos, proximoVuelo] = await Promise.all([
     prisma.reservation.count({ where: receiptQueueWhere(pending) }),
     prisma.reservation.findMany({
       where: receiptQueueWhere(pending),
@@ -105,16 +144,9 @@ export async function getAdminOperationsSummary(now = new Date()): Promise<Admin
         reservations: { select: { passengerCount: true, status: true } }
       }
     }),
-    prisma.flight.count({
-      where: {
-        scheduledAt: { gte: now },
-        // Neuquén está fuera de la oferta (pedido del cliente, 14-nov): que una reserva vieja
-        // sobre un AJ no siga generando una alerta de «vuelo sin unidad».
-        number: { notIn: [...VUELOS_QUE_NO_SE_OFRECEN] },
-        assignments: { none: {} },
-        reservations: { some: { reservation: { status: { not: "CANCELLED" } } } }
-      }
-    })
+    prisma.flight.count({ where: { ...vueloSinUnidad, scheduledAt: { gte: now, lt: finDeHoy } } }),
+    prisma.flight.count({ where: { ...vueloSinUnidad, scheduledAt: { gte: finDeHoy } } }),
+    prisma.flight.findFirst({ where: { ...vueloSinUnidad, scheduledAt: { gte: finDeHoy } }, orderBy: { scheduledAt: "asc" }, select: { scheduledAt: true } })
   ]);
 
   return {
@@ -133,6 +165,10 @@ export async function getAdminOperationsSummary(now = new Date()): Promise<Admin
         vehicle: scheduleVehicles(departure).map((vehicle) => vehicle.name).join(" + ") || "Sin nave asignada"
       };
     }),
-    flightsWithoutVehicle
+    flightsWithoutVehicle,
+    flightsWithoutVehicleProximos: {
+      count: flightsProximos,
+      desde: proximoVuelo ? formatoDiaCorto(proximoVuelo.scheduledAt) : null
+    }
   };
 }

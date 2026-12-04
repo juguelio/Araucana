@@ -11,7 +11,8 @@ const mocks = {
   countReservations: vi.fn(),
   findManyReservations: vi.fn(),
   findManySchedules: vi.fn(),
-  countFlights: vi.fn()
+  countFlights: vi.fn(),
+  findFirstFlight: vi.fn()
 };
 
 vi.mock("@/lib/db/prisma", () => ({
@@ -21,7 +22,10 @@ vi.mock("@/lib/db/prisma", () => ({
       findMany: (...a: unknown[]) => mocks.findManyReservations(...a)
     },
     schedule: { findMany: (...a: unknown[]) => mocks.findManySchedules(...a) },
-    flight: { count: (...a: unknown[]) => mocks.countFlights(...a) }
+    flight: {
+      count: (...a: unknown[]) => mocks.countFlights(...a),
+      findFirst: (...a: unknown[]) => mocks.findFirstFlight(...a)
+    }
   }
 }));
 
@@ -41,6 +45,7 @@ beforeEach(() => {
   mocks.findManyReservations.mockResolvedValue([]);
   mocks.findManySchedules.mockResolvedValue([]);
   mocks.countFlights.mockResolvedValue(0);
+  mocks.findFirstFlight.mockResolvedValue(null);
 });
 
 describe("resumen operativo del panel", () => {
@@ -106,22 +111,39 @@ describe("resumen operativo del panel", () => {
   });
 
   it("cuenta vuelos con reservas y sin unidad, y salidas sólo del futuro", async () => {
-    mocks.countFlights.mockResolvedValueOnce(2);
+    mocks.countFlights.mockResolvedValueOnce(2).mockResolvedValueOnce(5);
+    mocks.findFirstFlight.mockResolvedValueOnce({ scheduledAt: new Date("2026-11-07T12:00:00Z") });
     const ahora = new Date("2026-11-06T12:00:00Z");
 
     const resumen = await getAdminOperationsSummary(ahora);
 
     expect(resumen.flightsWithoutVehicle).toBe(2);
+    expect(resumen.flightsWithoutVehicleProximos).toEqual({ count: 5, desde: "07/11" });
     expect(resumen.receiptsPending.items).toEqual([]);
     expect(mocks.findManySchedules.mock.calls[0][0].where).toEqual({
       departureAt: { gte: ahora },
       status: { in: ["OPEN", "DOCUMENTATION"] }
     });
     expect(mocks.countFlights.mock.calls[0][0].where).toEqual({
-      scheduledAt: { gte: ahora },
+      scheduledAt: { gte: ahora, lt: new Date("2026-11-07T03:00:00Z") },
       number: { notIn: ["AJ324", "AJ325", "AJ328", "AJ329"] },
       assignments: { none: {} },
       reservations: { some: { reservation: { status: { not: "CANCELLED" } } } }
     });
+    // Los de después de hoy se cuentan aparte: mismo filtro, otro tramo de fechas.
+    expect(mocks.countFlights.mock.calls[1][0].where.scheduledAt).toEqual({ gte: new Date("2026-11-07T03:00:00Z") });
+  });
+
+  it("el día del panel termina a medianoche argentina, no a medianoche UTC", async () => {
+    // 23:30 del 6/11 en Argentina = 02:30Z del 7/11: todavía es «hoy», y hoy cierra a las 03:00Z.
+    const ahora = new Date("2026-11-07T02:30:00Z");
+
+    await getAdminOperationsSummary(ahora);
+
+    expect(mocks.countFlights.mock.calls[0][0].where.scheduledAt).toEqual({
+      gte: ahora,
+      lt: new Date("2026-11-07T03:00:00Z")
+    });
+    expect(mocks.countFlights.mock.calls[1][0].where.scheduledAt).toEqual({ gte: new Date("2026-11-07T03:00:00Z") });
   });
 });
