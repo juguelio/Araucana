@@ -32,7 +32,7 @@ export default async function EditReservationPage({ params }: { params: Promise<
     ? [pickup.pickupLatitude, pickup.pickupLongitude] : null;
   const coverage = airport && pickup ? await getAirportCoverage() : initialAirportCoverage;
   // Recargo vigente: si el operador mueve el punto a la zona con recargo, se cobra este monto.
-  const zoneExtraConfigCents = airport ? (await getAirportExtras()).zoneExtraCents : 0;
+  const extras = airport ? await getAirportExtras() : null;
   const service = await serviceMoveFor(reservation);
 
   // Mismas reglas que el listado: el comprobante se sube mientras el pago está pendiente o
@@ -69,6 +69,7 @@ export default async function EditReservationPage({ params }: { params: Promise<
     passengerCount: reservation.passengerCount,
     halfFareCount: reservation.halfFareCount ?? 0,
     freeFareCount: reservation.freeFareCount ?? 0,
+    paihuenFareCents: airport?.paihuenFareCents ?? 0,
     paihuenUnitCents: airport?.paihuenUnitCents ?? 0,
     zoneExtraCents: airport?.zoneExtraCents ?? 0,
     sportsLuggageCount: airport?.sportsLuggageCount ?? 0,
@@ -118,7 +119,7 @@ export default async function EditReservationPage({ params }: { params: Promise<
             route: reservation.route,
             boardingStop: reservation.boardingStop ?? "",
             dropoffStop: reservation.dropoffStop ?? "",
-            zoneExtraConfigCents,
+            extras: { zoneExtraCents: extras?.zoneExtraCents ?? 0, sportsLuggageCents: extras?.sportsLuggageCents ?? 0 },
             paymentApproved: reservation.payment?.status === "APPROVED" && reservation.payment.provider !== DISABILITY_DOCUMENT_PROVIDER,
             paymentReceiptPending: reservation.payment?.status === "PENDING" && Boolean(reservation.payment.receiptBlobPathname)
               && reservation.payment.provider !== DISABILITY_DOCUMENT_PROVIDER

@@ -4,25 +4,25 @@ import { privateDestination, type PrivateTransfer } from "./private-transfer";
 import { lockFleet, driverConflicts } from "@/lib/special-trips/conflicts";
 import { airportServiceWindow } from "./service-window";
 import { assignPrivateVehicle } from "./private-vehicle";
-import { isPaihuen, PAIHUEN_UNIT_CENTS } from "@/lib/airport/paihuen";
+import { airportLegQuote } from "./leg-quote";
 import { flightEvidenceWarning, reliableEstimate, fuentesSinOferta, fuentesRetiradas } from "./data-quality";
 import { extremoDelVuelo } from "./airports";
 import { roundTripOrderValid } from "./round-trip-summary";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { omitReservationCreator, reservationCreatorData, type ReservationCreationContext } from "@/lib/booking/reservation-creator";
-import { fareCounts, reservationTotalCents } from "@/lib/booking/passenger-fares";
+import { fareCounts } from "@/lib/booking/passenger-fares";
 import { createReservationCode, createReservationShortCode } from "@/lib/booking/codes";
 import { manualPaymentProvider } from "@/lib/payments/manual-provider";
 import { BookingError } from "@/lib/booking/repository";
 import { prisma } from "@/lib/db/prisma";
 import { recordReservationCreated } from "@/lib/audit/reservation";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "./offered-flights";
-import { airportExtrasBreakdown, type AirportExtras } from "./extras";
+import type { AirportExtras } from "./extras";
 import { getAirportExtras } from "./extras-settings";
 import { airportPickupStart } from "./pickup-start";
 import { horaEfectivaDelVuelo } from "./effective-time";
-import { chargesZoneExtra, type AirportCoverage } from "./pickup-zone";
+import type { AirportCoverage } from "./pickup-zone";
 import { getAirportCoverage } from "./pickup-zone-settings";
 import { jetSmartCanonicalNumber } from "./flights";
 import type { FlightDirection } from "./provider";
@@ -413,12 +413,6 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
     params.reglas.extras.arrivalCutoffMinutes,
     params.reglas.extras.departureCutoffMinutes
   );
-  // El recargo de zona lo decide el servidor con el punto marcado: no se toma del cliente.
-  const adicionales = airportExtrasBreakdown(
-    { zoneExtra: !tramo.privateTransfer && chargesZoneExtra(tramo.pickupPoint ?? null, params.reglas.coverage), sportsLuggageCount: params.reglas.sportsLuggageCount },
-    params.reglas.extras
-  );
-
   if (!tramo.privateTransfer && passengerCount > disponible) {
     throw new BookingError("CAPACITY_FULL", "No hay suficientes lugares en ese vuelo");
   }
@@ -434,7 +428,11 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
     throw new BookingError("ROUTE_NOT_FOUND", "No hay tarifa activa para ese sentido del traslado al aeropuerto.");
   }
 
-  const paihuenUnitCents = !tramo.privateTransfer && rutaDelSentido.currency === "ARS" && isPaihuen(tramo.pickupName, tramo.pickupAddress, tramo.pickupPoint) ? PAIHUEN_UNIT_CENTS : 0;
+  const quote = airportLegQuote({
+    ...rutaDelSentido, name: tramo.pickupName, label: tramo.pickupAddress, point: tramo.pickupPoint,
+    privateTransfer: Boolean(tramo.privateTransfer), overrideTotalCents: tramo.privateTransfer?.totalCents ?? params.overrideTotalCents
+  }, { ...params.reglas, passengerCount, halfFareCount, freeFareCount });
+  const adicionales = quote.extras;
   const fares = fareCounts(passengerCount, halfFareCount, freeFareCount);
   const reservation = await tx.reservation.create({
     data: {
@@ -448,7 +446,7 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
       passengerCount,
       bookingMode: "AIRPORT",
       status: "PENDING_PAYMENT",
-      totalCents: tramo.privateTransfer?.totalCents ?? params.overrideTotalCents ?? reservationTotalCents(rutaDelSentido.priceCents, fareCounts(passengerCount, halfFareCount, freeFareCount)) + adicionales.totalCents + paihuenUnitCents * passengerCount,
+      totalCents: quote.totalCents,
       halfFareCount: fares.half,
       freeFareCount: fares.free,
       currency: rutaDelSentido.currency,
@@ -468,7 +466,7 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
           pickupNotes: tramo.pickupNotes ?? null,
           sportsLuggageCount: adicionales.sportsLuggageCount,
           sportsLuggageUnitCents: adicionales.sportsLuggageUnitCents,
-          paihuenUnitCents,
+          paihuenFareCents: quote.paihuenFareCents,
           zoneExtraCents: adicionales.zoneExtraCents
         }
       }

@@ -840,9 +840,10 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
                 <div>
                   <QuantityPicker label="Equipaje deportivo (esquí, snowboard, bici)" value={sportsLuggageCount} min={0} max={24} onChange={setSportsLuggageCount} />
                   <span className="muted">
-                    {extras.sportsLuggageCents > 0
-                      ? `${formatPrice(extras.sportsLuggageCents, moneda)} por bulto, en cada tramo`
-                      : "Sin cargo"}
+                    {resumenTramos.map(({ label, value }) => {
+                      const unit = value.quote.extras.sportsLuggageUnitCents;
+                      return unit ? `${label} · ${formatPrice(unit, value.quote.currency)} por bulto` : `${label} · incluido`;
+                    }).join(" / ")}
                   </span>
                 </div>
               </div>
@@ -933,11 +934,11 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
           </div>
           <div>
             <span>Tarifa</span>
-            <strong>{formatPrice(precioLlegada, moneda)} la llegada · {formatPrice(precioVuelta, monedaVuelta)} la salida, por persona</strong>
+            <strong>{formatPrice(quote.arrival.priceCents, moneda)} la llegada · {formatPrice(quote.departure.priceCents, monedaVuelta)} la salida, por persona</strong>
           </div>
         </div>
-        {resumenTramos.filter(({ value }) => value.override == null && value.quote.paihuenCents > 0).map(({ label, value }) => (
-          <p className="muted" key={label}>{label} · Adicional Paihuén ({passengerCount} × $13.000): {formatPrice(value.quote.paihuenCents, value.quote.currency)}</p>
+        {resumenTramos.filter(({ value }) => value.override == null && value.quote.paihuenFareCents > 0).map(({ label, value }) => (
+          <p className="muted" key={label}>{label} · Tarifa final Paihuén de {formatPrice(value.quote.paihuenFareCents, value.quote.currency)} por persona</p>
         ))}
         {resumenTramos.filter(({ value }) => value.override == null && value.quote.extras.zoneExtraCents > 0).map(({ label, value }) => (
           <p className="muted" key={label}>{label}: incluye recargo de zona {formatPrice(value.quote.extras.zoneExtraCents, value.quote.currency)}</p>

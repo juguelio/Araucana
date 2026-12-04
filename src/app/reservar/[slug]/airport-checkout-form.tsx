@@ -17,18 +17,18 @@ import type { LugarDeOtroServicio } from "./ida-y-vuelta/trip-search-bar";
 import { reservationPriceOverride, reservationPriceError } from "@/lib/booking/admin-price";
 import { nuevaClaveDeIdempotencia } from "@/lib/booking/idempotency";
 import { halfFareCents } from "@/lib/booking/passenger-fares";
-import { fareCounts, reservationTotalCents } from "@/lib/booking/passenger-fares";
+import { airportLegQuote } from "@/lib/airport/leg-quote";
 import { MapPointAddress } from "@/components/map-point-address";
-import { isPaihuen, paihuenPickupTime, PAIHUEN_UNIT_CENTS } from "@/lib/airport/paihuen";
+import { isPaihuen, paihuenPickupTime } from "@/lib/airport/paihuen";
 import { AirportDraggableMap } from "@/components/airport-draggable-map";
 import { nombreDelLugarSugerido, pickupNameParaElChofer } from "./pickup-name";
 import type { PickupPrecision } from "@/lib/airport/place-suggestions";
 import { AirportPlaceSearch, type AirportSelectedPlace } from "@/components/airport-place-search";
 import { AirportGooglePickup } from "@/components/airport-google-pickup";
 import { googlePickupConfigured } from "@/lib/airport/google-maps";
-import { chargesZoneExtra, isInsideAirportPickupZone, OUTSIDE_PICKUP_ZONE, type AirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
+import { isInsideAirportPickupZone, OUTSIDE_PICKUP_ZONE, type AirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
 import type { AirportOfficePickup } from "@/lib/airport/office-pickup";
-import { airportExtrasBreakdown, MAX_SPORTS_LUGGAGE, type AirportExtras } from "@/lib/airport/extras";
+import { MAX_SPORTS_LUGGAGE, type AirportExtras } from "@/lib/airport/extras";
 import { FormErrorSummary, useFocusFirstError } from "@/components/form-errors";
 import {
   buildPassengerPayload,
@@ -270,18 +270,15 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
   );
   // La tarifa es la de la ruta canónica de ese sentido: la misma que graba la reserva.
   const tarifa = fares[sentidoDelVuelo] ?? null;
-  const precioPorPersona = tarifa?.priceCents ?? route.priceCents;
   const moneda = tarifa?.currency ?? route.currency;
   const passengerCount = fullFareCount + halfFareCount + freeFareCount;
   const maxSeats = Math.min(selected?.available ?? 24, 24);
   const overrideTotalCents = fromAdmin ? reservationPriceOverride(customPrice, referredBy) : undefined;
   const ofreceEquipaje = extras.sportsLuggageCents > 0;
-  const adicionales = airportExtrasBreakdown(
-    { zoneExtra: chargesZoneExtra(pickupPoint, coverage), sportsLuggageCount: ofreceEquipaje ? sportsLuggageCount : 0 },
-    extras
-  );
-  const paihuenCents = esPaihuen && moneda === "ARS" ? passengerCount * PAIHUEN_UNIT_CENTS : 0;
-  const total = overrideTotalCents ?? reservationTotalCents(precioPorPersona, fareCounts(passengerCount, halfFareCount, freeFareCount)) + adicionales.totalCents + paihuenCents;
+  const { extras: adicionales, totalCents: total, priceCents: precioPorPersona, paihuenFareCents } = airportLegQuote({
+    priceCents: tarifa?.priceCents ?? route.priceCents, currency: moneda, name: pickupName,
+    label: pickupAddress, point: pickupPoint, overrideTotalCents
+  }, { passengerCount, halfFareCount, freeFareCount, sportsLuggageCount: ofreceEquipaje ? sportsLuggageCount : 0, coverage, extras });
   const puedeSeguir = Boolean(tarifa) && (esPrivado ? privadoListo : Boolean(selected && selected.bookable));
 
   const outsideCoverage = Boolean(coverage.enabled && pickupPoint && !isInsideAirportPickupZone(pickupPoint, coverage));
@@ -826,7 +823,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                 {ofreceEquipaje ? (
                   <>
                     <QuantityPicker
-                      label={`Equipaje deportivo · ${formatPrice(extras.sportsLuggageCents, moneda)} por bulto`}
+                      label={paihuenFareCents ? "Equipaje deportivo incluido (bultos)" : `Equipaje deportivo · ${formatPrice(extras.sportsLuggageCents, moneda)} por bulto`}
                       value={sportsLuggageCount}
                       min={0}
                       max={MAX_SPORTS_LUGGAGE}
@@ -873,9 +870,8 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
           <span>Lugares: <strong>{passengerCount}</strong></span>
           {halfFareCount > 0 ? <span>Menores con media tarifa: <strong>{halfFareCount}{overrideTotalCents == null ? ` · ${formatPrice(halfFareCents(precioPorPersona), moneda)} cada uno` : ""}</strong></span> : null}
           {freeFareCount > 0 ? <span>Menores de 4 sin cargo: <strong>{freeFareCount}</strong></span> : null}
-          {overrideTotalCents == null ? <span>Tarifa: <strong>{formatPrice(precioPorPersona, moneda)} por persona</strong></span> : <span>Precio total ajustado por administración</span>}
+          {overrideTotalCents == null ? <span>{paihuenFareCents ? "Tarifa final Paihuén" : "Tarifa"}: <strong>{formatPrice(precioPorPersona, moneda)} por persona</strong></span> : <span>Precio total ajustado por administración</span>}
           {adicionales.sportsLuggageCount > 0 ? <span>Equipaje deportivo: <strong>{adicionales.sportsLuggageCount}{overrideTotalCents == null ? ` · ${formatPrice(adicionales.sportsLuggageTotalCents, moneda)}` : ""}</strong></span> : null}
-          {paihuenCents > 0 && overrideTotalCents == null ? <span>Adicional Paihuén ({passengerCount} × $13.000): <strong>{formatPrice(paihuenCents, moneda)}</strong></span> : null}
           {adicionales.zoneExtraCents > 0 && overrideTotalCents == null ? <span>Recargo por zona: <strong>{formatPrice(adicionales.zoneExtraCents, moneda)}</strong></span> : null}
         </div>
         <strong className="price">{formatPrice(total, moneda)}</strong>

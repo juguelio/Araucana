@@ -200,6 +200,7 @@ export type ReservationDetailDto = {
     sportsLuggageUnitCents?: number;
     zoneExtraCents?: number;
     paihuenUnitCents?: number;
+    paihuenFareCents?: number;
     /** Vuelo de la reserva (puede faltar en reservas viejas o si el vuelo se borró). */
     flightId?: string | null;
     flightNumber: string;

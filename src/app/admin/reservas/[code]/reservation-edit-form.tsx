@@ -2,13 +2,13 @@
 
 import { ReferralAgencyField } from "@/components/referral-agency-field";
 
-import { isPaihuen, PAIHUEN_UNIT_CENTS } from "@/lib/airport/paihuen";
+import { editedAirportCharges, type AirportQuoteOptions } from "@/lib/airport/leg-quote";
 import { SegmentStopFields } from "@/components/segment-stop-fields";
 import { segmentPrice } from "@/lib/booking/segment-fares";
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { MAX_SPORTS_LUGGAGE } from "@/lib/airport/extras";
-import { chargesZoneExtra, isInsideAirportPickupZone, type AirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
+import { isInsideAirportPickupZone, type AirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
 import { parseReservationPrice, reservationPriceCents, reservationPriceError } from "@/lib/booking/admin-price";
 import { MAX_PASSENGERS, errorDeMenores, totalAlEditar, type ReservationPriceBasis } from "@/lib/booking/reservation-edit";
 import type { PassengerDto, PublicRouteDto } from "@/lib/booking/types";
@@ -45,7 +45,7 @@ type ReservationEditFormProps = {
     boardingStop: string;
     dropoffStop: string;
     /** Recargo por zona vigente hoy, para mostrar cuánto se suma si el punto entra en la zona. */
-    zoneExtraConfigCents: number;
+    extras: AirportQuoteOptions["extras"];
     /** El pago ya está cobrado: la diferencia del total se muestra y se confirma antes de guardar. */
     paymentApproved: boolean;
     /** Hay un comprobante por revisar: la plata no se mueve hasta resolverlo. */
@@ -133,12 +133,12 @@ export function ReservationEditForm({ action, code, passenger, privateAirport, t
   const countsLocked = Boolean(counts?.paymentReceiptPending);
   // Recargo por zona: el servidor lo cobra o lo descuenta si el punto cambia de zona, igual que el alta.
   const zoneNow = counts?.price.zoneExtraCents ?? 0;
-  const zoneNext = counts?.airport && transfer && addressChanged && pickup.point
-    ? (chargesZoneExtra(pickup.point, transfer.coverage) ? (zoneNow || counts.zoneExtraConfigCents) : 0)
-    : zoneNow;
-  const unidadActual = counts?.price.paihuenUnitCents ?? 0;
-  const unidadFinal = counts?.airport && counts.currency === "ARS" && (addressChanged || pickupNameChanged)
-    ? (isPaihuen(pickupName, pickup.address, pickup.point) ? PAIHUEN_UNIT_CENTS : 0) : unidadActual;
+  const editsFare = addressChanged || pickupNameChanged || countChanged || minorsChanged || luggageChanged || Boolean(move);
+  const charges = counts?.airport && transfer && editsFare ? editedAirportCharges(counts.price, {
+    currency: counts.currency, name: pickupNameChanged || !addressChanged || pickup.point ? pickupName : null,
+    label: pickup.address, point: pickup.point
+  }, { address: addressChanged, name: pickupNameChanged }, transfer.coverage, counts.extras) : counts?.price;
+  const zoneNext = charges?.zoneExtraCents ?? 0;
   const zoneChanged = zoneNext !== zoneNow;
   const stopPrice = counts && segmentPrice(counts.route, boarding, dropoffFinal);
   // Tarifa por persona después del cambio de servicio: la de la ruta nueva o la del otro sentido.
@@ -154,13 +154,15 @@ export function ReservationEditForm({ action, code, passenger, privateAirport, t
     halfFareCount: countValid ? parsedHalf : counts.price.halfFareCount,
     freeFareCount: countValid ? parsedFree : counts.price.freeFareCount,
     sportsLuggageCount: counts.airport && luggageValid ? parsedLuggage : counts.price.sportsLuggageCount,
-    paihuenUnitCents: unidadFinal,
+    paihuenUnitCents: charges?.paihuenUnitCents,
+    paihuenFareCents: charges?.paihuenFareCents,
+    sportsLuggageUnitCents: charges?.sportsLuggageUnitCents,
     zoneExtraCents: zoneNext,
     priceCents: movedPrice ?? stopPrice
   }) : null;
   const totalChanged = Boolean(proposal?.seRecalcula && proposal.totalCents !== counts?.totalCents);
   const moved = move !== null;
-  const movesTotal = countChanged || minorsChanged || luggageChanged || boardingChanged || dropoffChanged || zoneChanged || unidadFinal !== unidadActual || moved;
+  const movesTotal = countChanged || minorsChanged || luggageChanged || boardingChanged || dropoffChanged || zoneChanged || charges?.paihuenFareCents !== counts?.price.paihuenFareCents || moved;
   // Un precio escrito a mano manda sobre la cuenta automática: ahí no hay diferencia que confirmar.
   const needsAcknowledgement = Boolean(counts?.paymentApproved && totalChanged && !priceChanged);
   const hasChanges = changedPassenger.length > 0 || addressChanged || notesChanged || pickupNameChanged || referredByChanged
@@ -332,9 +334,9 @@ export function ReservationEditForm({ action, code, passenger, privateAirport, t
                 aria-describedby={luggageError ? "reservation-luggage-error" : undefined}
                 onChange={(event) => { setSportsLuggage(event.target.value); setAcknowledged(false); }} />
               <small>
-                {counts.price.sportsLuggageUnitCents > 0
-                  ? `${money(counts.price.sportsLuggageUnitCents)} por bulto: el total se recalcula con ese precio.`
-                  : "Esta reserva se vendió sin precio por bulto: el total no cambia."}
+                {charges?.sportsLuggageUnitCents
+                  ? `${money(charges.sportsLuggageUnitCents)} por bulto: el total se recalcula con ese precio.`
+                  : "Equipaje deportivo incluido."}
               </small>
               <FieldError id="reservation-luggage-error" message={luggageError} />
             </label>

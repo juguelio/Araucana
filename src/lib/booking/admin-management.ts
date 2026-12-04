@@ -1,10 +1,10 @@
-import { isPaihuen, PAIHUEN_UNIT_CENTS } from "@/lib/airport/paihuen";
+import { editedAirportCharges } from "@/lib/airport/leg-quote";
 import { getAirportExtras } from "@/lib/airport/extras-settings";
 import { MAX_SPORTS_LUGGAGE } from "@/lib/airport/extras";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { getAirportCoverage } from "@/lib/airport/pickup-zone-settings";
-import { chargesZoneExtra, isInsideAirportPickupZone, OUTSIDE_PICKUP_ZONE } from "@/lib/airport/pickup-zone";
+import { isInsideAirportPickupZone, OUTSIDE_PICKUP_ZONE } from "@/lib/airport/pickup-zone";
 import { airportPickupPointSchema } from "@/lib/airport/validation";
 import { DISABILITY_DOCUMENT_PROVIDER } from "./disability-fare";
 import { canCorrectManualPayment, canEditReservationTotal, canRegisterManualPayment, reservationPriceCents } from "./admin-price";
@@ -601,29 +601,26 @@ export async function manageReservation(code: string, command: ReservationOperat
             } });
           }
 
-          // Recargo por zona: si el punto del traslado se mueve, se cobra o se descuenta igual que
-          // en el alta. Si ya lo tenía y sigue en la zona, queda el monto congelado al vender.
-          const zonaAhora = reservation.airportDetails?.zoneExtraCents ?? 0;
-          let zonaFinal = zonaAhora;
-          if (reservation.bookingMode === "AIRPORT" && pickup?.point && status !== "CANCELLED") {
-            const cobraZona = chargesZoneExtra(pickup.point, await getAirportCoverage(tx));
-            if (!cobraZona) zonaFinal = 0;
-            else if (zonaAhora === 0) zonaFinal = (await getAirportExtras(tx)).zoneExtraCents ?? 0;
-          }
           const detalle = reservation.airportDetails;
-          const unidadActual = detalle?.paihuenUnitCents ?? 0;
-          let unidadFinal = unidadActual;
-          if (detalle && reservation.currency === "ARS" && (pickup || pickupName !== undefined)) {
-            const punto = pickup ? pickup.point : detalle.pickupLatitude != null && detalle.pickupLongitude != null
+          const editaLugar = Boolean(pickup || pickupName !== undefined);
+          const editaPrecioAutomatico = editaLugar || cambiaCantidad || cambiaEquipaje || cambiaMenores || cambiaSubida || cambiaBajada || movida;
+          const previousCharges = {
+            paihuenUnitCents: detalle?.paihuenUnitCents ?? 0,
+            paihuenFareCents: detalle?.paihuenFareCents ?? 0,
+            zoneExtraCents: detalle?.zoneExtraCents ?? 0,
+            sportsLuggageUnitCents: detalle?.sportsLuggageUnitCents ?? 0
+          };
+          let charges = previousCharges;
+          if (!privada && detalle && editaPrecioAutomatico) {
+            const point = pickup ? pickup.point : detalle.pickupLatitude != null && detalle.pickupLongitude != null
               ? [detalle.pickupLatitude, detalle.pickupLongitude] as [number, number] : null;
-            const nombre = pickupName ?? (pickup && !pickup.point ? null : detalle.pickupName);
-            unidadFinal = isPaihuen(nombre, pickup ? pickup.address : detalle.pickupAddress, punto) ? PAIHUEN_UNIT_CENTS : 0;
-          }
-          const cambiaPaihuen = unidadFinal !== unidadActual;
-          if (cambiaPaihuen) await tx.airportReservationDetails.update({ where: { reservationId: id }, data: { paihuenUnitCents: unidadFinal } });
-          const cambiaZona = zonaFinal !== zonaAhora;
-          if (cambiaZona) {
-            await tx.airportReservationDetails.update({ where: { reservationId: id }, data: { zoneExtraCents: zonaFinal } });
+            charges = editedAirportCharges(previousCharges, {
+              currency: reservation.currency,
+              name: pickupName ?? (pickup && !pickup.point ? null : detalle.pickupName),
+              label: pickup ? pickup.address : detalle.pickupAddress, point
+            }, { address: Boolean(pickup), name: pickupName !== undefined }, await getAirportCoverage(tx), await getAirportExtras(tx));
+            const changed = Object.fromEntries(Object.entries(charges).filter(([key, value]) => previousCharges[key as keyof typeof charges] !== value));
+            if (Object.keys(changed).length) await tx.airportReservationDetails.update({ where: { reservationId: id }, data: changed });
           }
 
           // Total de la reserva (#267): se recalcula con la tarifa y los adicionales que ya tiene la
@@ -632,25 +629,22 @@ export async function manageReservation(code: string, command: ReservationOperat
           const precioEscrito = financial !== undefined && (
             financial.operation === "price" || (financial.operation === "correctPayment" && financial.totalCents !== undefined)
           );
-          if (!privada && !precioEscrito && (cambiaCantidad || cambiaEquipaje || cambiaMenores || cambiaSubida || cambiaBajada || cambiaZona || cambiaPaihuen || movida) && rutaDeLaReserva && rutaFinal) {
+          if (!privada && !precioEscrito && editaPrecioAutomatico && rutaDeLaReserva && rutaFinal) {
             const total = totalAlEditar({
               basis: {
                 priceCents: tarifaPorPersona(rutaDeLaReserva, reservation.dropoffStop, reservation.boardingStop),
                 passengerCount: reservation.passengerCount,
                 halfFareCount: mediasAhora,
                 freeFareCount: sinCargoAhora,
-                paihuenUnitCents: unidadActual,
-                zoneExtraCents: zonaAhora,
-                sportsLuggageCount: reservation.airportDetails?.sportsLuggageCount ?? 0,
-                sportsLuggageUnitCents: reservation.airportDetails?.sportsLuggageUnitCents ?? 0
+                ...previousCharges,
+                sportsLuggageCount: reservation.airportDetails?.sportsLuggageCount ?? 0
               },
               totalCents: reservation.totalCents,
               passengerCount,
               sportsLuggageCount,
               halfFareCount: mediasFinal,
               freeFareCount: sinCargoFinal,
-              paihuenUnitCents: unidadFinal,
-              zoneExtraCents: zonaFinal,
+              ...charges,
               priceCents: tarifaPorPersona(rutaFinal, bajadaFinal, subidaFinal)
             });
             if (total.seRecalcula && total.totalCents !== reservation.totalCents) {

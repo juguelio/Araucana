@@ -29,6 +29,7 @@ export type ReservationPriceBasis = {
   /** Adicionales del aeropuerto guardados hoy (0 en las reservas que no son del aeropuerto). */
   zoneExtraCents: number;
   paihuenUnitCents?: number;
+  paihuenFareCents?: number;
   sportsLuggageCount: number;
   sportsLuggageUnitCents: number;
 };
@@ -36,6 +37,7 @@ export type ReservationPriceBasis = {
 /** El total que sale de los datos de la reserva: tarifa por pasajero con menores más adicionales. */
 export function totalDerivadoCents(basis: ReservationPriceBasis) {
   const tarifas = fareCounts(basis.passengerCount, basis.halfFareCount, basis.freeFareCount);
+  if (basis.paihuenFareCents) return reservationTotalCents(basis.paihuenFareCents, tarifas);
   return reservationTotalCents(basis.priceCents, tarifas)
     + (basis.paihuenUnitCents ?? 0) * basis.passengerCount
     + basis.zoneExtraCents
@@ -63,12 +65,14 @@ export function totalAlEditar(input: {
   totalCents: number;
   passengerCount?: number;
   sportsLuggageCount?: number;
+  sportsLuggageUnitCents?: number;
   /** Menores (media tarifa y sin cargo): van dentro de `passengerCount`. */
   halfFareCount?: number;
   freeFareCount?: number;
   /** Recargo por zona después de mover el punto del traslado. */
   zoneExtraCents?: number;
   paihuenUnitCents?: number;
+  paihuenFareCents?: number;
   /** Tarifa por persona después de cambiar la bajada (parada intermedia o destino final). */
   priceCents?: number;
 }): TotalAlEditar {
@@ -82,6 +86,8 @@ export function totalAlEditar(input: {
     passengerCount: input.passengerCount ?? basis.passengerCount,
     halfFareCount: input.halfFareCount ?? basis.halfFareCount,
     freeFareCount: input.freeFareCount ?? basis.freeFareCount,
+    paihuenFareCents: input.paihuenFareCents ?? basis.paihuenFareCents,
+    sportsLuggageUnitCents: input.sportsLuggageUnitCents ?? basis.sportsLuggageUnitCents,
     paihuenUnitCents: input.paihuenUnitCents ?? basis.paihuenUnitCents,
     zoneExtraCents: input.zoneExtraCents ?? basis.zoneExtraCents,
     sportsLuggageCount: input.sportsLuggageCount ?? basis.sportsLuggageCount

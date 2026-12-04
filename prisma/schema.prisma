@@ -441,7 +441,10 @@ model AirportReservationDetails {
   sportsLuggageUnitCents Int @default(0)
   /// Recargo por zona (segundo límite del mapa) cobrado al reservar.
   zoneExtraCents         Int @default(0)
+  /// Adicional por persona de las ventas anteriores a la tarifa final de Paihuén.
   paihuenUnitCents       Int @default(0)
+  /// Tarifa final por persona, con zona y equipaje incluidos.
+  paihuenFareCents       Int @default(0)
   /// Nave en la que va el pasajero cuando el vuelo tiene más de una (orden de servicio por nave).
   /// `null` = la reparte la orden según la capacidad. Se ignora si la asignación es de otro vuelo.
   assignmentId  String?

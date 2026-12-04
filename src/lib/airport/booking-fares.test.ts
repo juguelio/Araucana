@@ -224,14 +224,18 @@ describe("reserva de aeropuerto: extras", () => {
   });
 });
 
-it.each(["ARRIVAL", "DEPARTURE"])("cobra y registra el adicional de Paihuén por pasajero en %s", async direction => {
+it.each(["ARRIVAL", "DEPARTURE"])("guarda $13.000 finales por un pasajero de Paihuén en %s", async direction => {
+  settings.extras = { zoneExtraCents: 150_000, sportsLuggageCents: 300_000, arrivalCutoffMinutes: 0 };
+  settings.coverage = { enabled: true, boundary: [], exclusions: [], extraBoundary: [[-41, -72], [-41, -71], [-40, -71], [-40, -72]] };
   const flights = await mocks.findManyFlights();
   mocks.findManyFlights.mockResolvedValue(flights.map((flight: { direction: string }) => ({ ...flight, direction })));
-  await reserva({ direction, pickupAddress: "Paihuén, Ruta Nacional 40", halfFareCount: 1 });
+  await reserva({ direction, passengerCount: 1, sportsLuggageCount: 1, pickupPoint: [-40.17545, -71.39509] });
   expect(mocks.createReservation.mock.calls[0][0].data).toMatchObject({
-    totalCents: 8_600_000, airportDetails: { create: { paihuenUnitCents: 1_300_000 } }
+    totalCents: 1_300_000, airportDetails: { create: {
+      paihuenFareCents: 1_300_000, sportsLuggageCount: 1, sportsLuggageUnitCents: 0, zoneExtraCents: 0
+    } }
   });
-  expect(mocks.createPayment.mock.calls[0][0].data.amountCents).toBe(8_600_000);
+  expect(mocks.createPayment.mock.calls[0][0].data.amountCents).toBe(1_300_000);
 });
 
 describe("cupo de dos vuelos que comparten recorrida", () => {

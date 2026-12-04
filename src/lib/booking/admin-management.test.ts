@@ -19,7 +19,7 @@ vi.mock("@/lib/db/prisma", () => ({
   prisma: { $transaction: (run: (client: typeof tx) => unknown) => run(tx) }
 }));
 
-vi.mock("@/lib/airport/extras-settings", () => ({ getAirportExtras: async () => ({ arrivalCutoffMinutes: 20, departureCutoffMinutes: 0 }) }));
+vi.mock("@/lib/airport/extras-settings", () => ({ getAirportExtras: async () => ({ arrivalCutoffMinutes: 20, departureCutoffMinutes: 0, zoneExtraCents: 150000, sportsLuggageCents: 10000 }) }));
 
 vi.mock("@/lib/airport/pickup-zone-settings", () => ({ getAirportCoverage: vi.fn() }));
 
@@ -633,6 +633,33 @@ describe("cantidad de pasajeros y adicionales en la edición (#267)", () => {
     // 2 pasajeros × 55.000 + 20.000 de zona + 2 bultos × 10.000 = 150.000.
     expect(tx.reservation.update).toHaveBeenCalledWith({ where: { id: pending.id }, data: { totalCents: 150000 } });
     expect(tx.payment.update).toHaveBeenCalledWith({ where: { reservationId: pending.id }, data: { amountCents: 150000 } });
+  });
+
+  it("reemplaza el adicional histórico de Paihuén al recalcular y respeta la media tarifa", async () => {
+    tx.reservation.findUnique.mockResolvedValue({
+      ...airport, totalCents: airport.totalCents + 2_600_000,
+      airportDetails: { ...airport.airportDetails, paihuenUnitCents: 1_300_000 }
+    });
+    tx.travelRoute.findUnique.mockResolvedValue({ priceCents: 55000 });
+    await manageReservation(code, { operation: "edit", passenger: {}, halfFareCount: 1 });
+    expect(tx.airportReservationDetails.update).toHaveBeenCalledWith({
+      where: { reservationId: pending.id },
+      data: { paihuenUnitCents: 0, paihuenFareCents: 1_300_000, zoneExtraCents: 0, sportsLuggageUnitCents: 0 }
+    });
+    expect(tx.payment.update).toHaveBeenCalledWith({ where: { reservationId: pending.id }, data: { amountCents: 1_950_000 } });
+  });
+
+  it("vuelve a cobrar la tarifa habitual y sus extras cuando el traslado sale de Paihuén", async () => {
+    tx.reservation.findUnique.mockResolvedValue({
+      ...airport, totalCents: 2_600_000,
+      airportDetails: { ...airport.airportDetails, paihuenFareCents: 1_300_000, zoneExtraCents: 0, sportsLuggageUnitCents: 0 }
+    });
+    vi.mocked(getAirportCoverage).mockResolvedValue({
+      enabled: true, boundary: [], exclusions: [], extraBoundary: [[-41, -72], [-41, -71], [-40, -71], [-40, -72]]
+    });
+    tx.travelRoute.findUnique.mockResolvedValue({ priceCents: 55000 });
+    await manageReservation(code, { operation: "edit", passenger: {}, pickup: { address: "Otro hotel", point: [-40.15, -71.35] } });
+    expect(tx.payment.update).toHaveBeenCalledWith({ where: { reservationId: pending.id }, data: { amountCents: 270000 } });
   });
 
   it("no pisa una corrección manual del precio al cambiar el equipaje", async () => {

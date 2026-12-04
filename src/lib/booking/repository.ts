@@ -192,6 +192,7 @@ type ReservationRecord = {
     sportsLuggageUnitCents?: number;
     zoneExtraCents?: number;
     paihuenUnitCents?: number;
+    paihuenFareCents?: number;
     flightId?: string | null;
     flightNumber: string;
     direction: string;
@@ -548,6 +549,7 @@ function mapReservation(reservation: ReservationRecord): ReservationDetailDto {
           sportsLuggageCount: reservation.airportDetails.sportsLuggageCount ?? 0,
           sportsLuggageUnitCents: reservation.airportDetails.sportsLuggageUnitCents ?? 0,
           paihuenUnitCents: reservation.airportDetails.paihuenUnitCents ?? 0,
+          paihuenFareCents: reservation.airportDetails.paihuenFareCents ?? 0,
           zoneExtraCents: reservation.airportDetails.zoneExtraCents ?? 0,
           flightId: reservation.airportDetails.flightId ?? null,
           flightNumber: reservation.airportDetails.flightNumber,

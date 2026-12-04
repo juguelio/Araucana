@@ -49,11 +49,14 @@ describe("orden del viaje", () => {
   });
 });
 
-it("cotiza $13.000 por cada pasajero y por cada tramo con Paihuén", () => {
-  const llegada = { ...input.arrival, label: "Paihuen Resort de Montaña" };
+it("aplica la tarifa final de Paihuén y las tarifas por edad sólo en los tramos que corresponden", () => {
+  const llegada = { ...input.arrival, point: extra, label: "Paihuen Resort de Montaña" };
   const salida = { ...input.departure, label: "Paihuén, Ruta Nacional 40" };
   const ambos = roundTripQuote({ ...input, arrival: llegada, departure: salida });
-  expect(ambos.arrival.paihuenCents + ambos.departure.paihuenCents).toBe(7_800_000);
-  const soloLlegada = roundTripQuote({ ...input, arrival: llegada });
-  expect(soloLlegada.departure.paihuenCents).toBe(0);
+  // Un adulto, un menor de media tarifa y un menor sin cargo en cada tramo.
+  expect(ambos.arrival).toMatchObject({ totalCents: 1_950_000, extras: { totalCents: 0, sportsLuggageCount: 2 } });
+  expect(ambos.totals).toEqual([{ currency: "ARS", amountCents: 3_900_000 }]);
+  const mixto = roundTripQuote({ ...input, arrival: llegada, departure: { ...input.departure, point: extra } });
+  expect(mixto.departure.totalCents).toBe(37_000);
+  expect(mixto.totals[0].amountCents).toBe(1_987_000);
 });
