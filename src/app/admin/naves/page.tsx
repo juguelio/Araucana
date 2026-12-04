@@ -305,6 +305,13 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
           <Link className="ghost-button" href="/admin/naves/en-vivo">
             Naves en vivo
           </Link>
+          {/* Los reportes de la flota (4-dic): antes Consumos sólo se encontraba desde Contabilidad. */}
+          <Link className="ghost-button" href="/admin/naves/consumos">
+            Consumos
+          </Link>
+          <Link className="ghost-button" href="/admin/naves/kilometraje">
+            Kilometraje
+          </Link>
           <Link className="button" href="/admin/naves/nueva">
             Agregar nave
           </Link>

@@ -1,0 +1,43 @@
+/* Kilometraje de la flota (4-dic). Usa la base de consumos.css (tarjetas, tabla, barras) y suma lo propio. */
+.km-intro { max-width: 90ch; margin: 0 0 14px; font-size: 13px; line-height: 1.5; }
+
+.km-tabla td:first-child { white-space: nowrap; }
+.km-tabla .km-fuente { white-space: nowrap; }
+.km-tabla .km-fuente small { white-space: normal; }
+.km-tabla th:nth-child(5), .km-tabla th:nth-child(6) { text-align: left; }
+.km-service { display: grid; gap: 1px; }
+.km-service a { text-decoration: none; }
+.km-service[data-estado="vencido"] strong { color: var(--accent-deep); }
+.km-service[data-estado="proximo"] strong { color: #8a5a00; }
+.km-service[data-estado="sin-dato"] strong { color: var(--ink-muted); font-weight: 600; }
+
+.km-sin-dato { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.km-sin-dato li { display: grid; grid-template-columns: minmax(140px, 0.6fr) minmax(0, 2fr) auto; align-items: center; gap: 6px 16px;
+  padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid #c99a2e; border-radius: 12px; background: var(--surface); }
+.km-sin-dato p { margin: 0; font-size: 13px; }
+.km-sin-dato .ghost-button { min-height: 38px; padding: 6px 14px; white-space: nowrap; }
+
+.km-services { list-style: none; counter-reset: s; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.km-services li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--primary); border-radius: 12px; background: var(--surface); }
+.km-services li[data-estado="vencido"] { border-left-color: var(--accent); }
+.km-services li[data-estado="proximo"] { border-left-color: #c99a2e; }
+.km-services li > a { color: var(--ink); text-decoration: none; }
+.km-services-dato { font-size: 15px; }
+.km-services li[data-estado="vencido"] .km-services-dato strong { color: var(--accent-deep); }
+.km-services li[data-estado="proximo"] .km-services-dato strong { color: #8a5a00; }
+.km-services small { font-size: 12px; }
+.km-sin-intervalo { margin: 12px 0 0; font-size: 13px; }
+
+@media (max-width: 760px) {
+  .km-sin-dato li { grid-template-columns: minmax(0, 1fr); }
+  .km-sin-dato .ghost-button { justify-self: start; }
+}
+@media (max-width: 640px) {
+  .km-tabla tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .km-tabla td:nth-child(-n + 2), .km-tabla td:nth-child(5), .km-tabla td:nth-child(6) { grid-column: 1 / -1; }
+  .km-tabla td:nth-child(n + 3) { display: grid; gap: 1px; text-align: left; white-space: normal; }
+  .km-tabla td:nth-child(n + 3)::before { content: attr(data-l); color: var(--ink-muted); font-size: 11px; font-weight: 700; }
+  .km-tabla .consumos-num { text-align: left; }
+  .km-tabla tfoot tr { grid-template-columns: minmax(0, 1fr) auto; }
+  .km-tabla tfoot td:nth-child(2) { grid-column: auto; }
+}
