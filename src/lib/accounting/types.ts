@@ -88,6 +88,10 @@ export type AccountingExpenseRecord = {
     email: string;
     role: string;
   } | null;
+  /** De dónde salió el egreso: cargado a mano en Contabilidad o derivado del reporte de YPF. */
+  source?: "manual" | "ypf";
+  /** Patente de la carga, cuando el egreso viene del reporte de combustible. */
+  plate?: string | null;
 };
 
 export type AccountingIncomeItem = {

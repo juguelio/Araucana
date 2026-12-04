@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db/prisma";
 import { diffRecords } from "@/lib/audit/diff";
 import { recordAudit, type AuditActor } from "@/lib/audit/record";
+import { cargasAEgresos, instantesEnHusoArgentino } from "./fuel";
 import { createMonthPeriod, createRangePeriod, isWithinPeriod } from "./period";
 import {
   ACCOUNTING_CATEGORIES,
@@ -238,7 +239,9 @@ export async function getAccountingReport(options: {
   period: AccountingPeriod;
   vehicleId?: string;
 }) {
-  const [reservations, expenses] = await Promise.all([
+  // Las cargas de YPF se consultan en hora argentina; los demás conceptos, en el mes UTC.
+  const limiteCombustible = instantesEnHusoArgentino(options.period);
+  const [reservations, expenses, combustible] = await Promise.all([
     prisma.reservation.findMany({
       // Sólo las del período, con la misma fecha que usa reservationToIncome: la aprobación del pago
       // o, si se confirmó sin pago aprobado, la creación. Antes traía todas las reservas confirmadas
@@ -324,12 +327,45 @@ export async function getAccountingReport(options: {
           }
         }
       }
+    }),
+    // El gasoil del reporte de YPF entra como egreso del período: Contabilidad, Reportes y el Excel
+    // salen del mismo informe, así que el total cierra en las tres superficies. No se copia a
+    // `AccountingEntry` (la próxima importación del mismo reporte lo volvería a sumar). El rango se
+    // consulta en hora argentina: la carga de las 22:30 del último día es de ese mes en el calendario
+    // del cliente aunque su instante ya caiga en el siguiente.
+    prisma.fuelLoad.findMany({
+      where: {
+        occurredAt: {
+          gte: limiteCombustible.desde,
+          lt: limiteCombustible.hasta
+        },
+        ...(options.vehicleId ? { vehicleId: options.vehicleId } : {})
+      },
+      orderBy: {
+        occurredAt: "desc"
+      },
+      select: {
+        id: true,
+        vehicleId: true,
+        plate: true,
+        occurredAt: true,
+        station: true,
+        liters: true,
+        amountArs: true,
+        driverName: true,
+        vehicle: {
+          select: {
+            id: true,
+            name: true
+          }
+        }
+      }
     })
   ]);
 
   return buildAccountingReport({
     reservations,
-    expenses,
+    expenses: [...expenses, ...cargasAEgresos(combustible)],
     period: options.period
   });
 }
