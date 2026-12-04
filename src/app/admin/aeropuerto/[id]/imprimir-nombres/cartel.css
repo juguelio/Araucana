@@ -97,11 +97,16 @@ body:has(.cartel-aeropuerto) .site-header {
   text-transform: uppercase;
 }
 
-/* Los nombres: tan grandes como entren (--pt sale de cartel.ts), centrados en lo que queda de hoja. */
+/* Los nombres: tan grandes como entren (--pt sale de cartel.ts), centrados en lo que queda de hoja.
+   En una columna, flex centrado; en dos, grilla de dos columnas con el último nombre impar ocupando
+   las dos (si no, queda solo a la izquierda y el cartel se ve torcido). */
 .cartel-aeropuerto-hoja ul {
   align-self: center;
-  display: grid;
-  justify-content: center;
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .25em;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -109,20 +114,26 @@ body:has(.cartel-aeropuerto) .site-header {
 }
 
 .cartel-aeropuerto-hoja ul[data-columnas="2"] {
-  grid-template-columns: repeat(2, auto);
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
   column-gap: calc(12 * var(--mm));
+  row-gap: .25em;
+  justify-content: center;
+  justify-items: center;
+  align-items: start;
+}
+
+.cartel-aeropuerto-hoja ul[data-columnas="2"] li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
 }
 
 .cartel-aeropuerto-hoja li span {
   display: block;
 }
 
-.cartel-aeropuerto-hoja li + li {
-  margin-top: .25em;
-}
-
-.cartel-aeropuerto-hoja ul[data-columnas="2"] li:nth-child(2) {
-  margin-top: 0;
+.cartel-aeropuerto-hoja ul[data-columnas="2"] li {
+  margin: 0;
 }
 
 .cartel-aeropuerto-hoja li {

@@ -47,6 +47,17 @@ describe("hojasDelCartel", () => {
     ]);
   });
 
+  it("por vuelo: tres reservas de uno van en el mismo cartel, no en tres", () => {
+    const tres = [
+      { nombres: ["Ana Ruiz"], total: 1 },
+      { nombres: ["Beto Sosa"], total: 1 },
+      { nombres: ["Caro Diaz"], total: 1 }
+    ];
+    const hojas = hojasDelCartel(tres, false);
+    expect(hojas).toHaveLength(1);
+    expect(hojas[0].nombres.map((nombre) => nombre.join(" "))).toEqual(["Ana Ruiz", "Beto Sosa", "Caro Diaz"]);
+  });
+
   it("todos juntos: seguidos, de a varias por hoja", () => {
     expect(hojasDelCartel(grupos, false).map((hoja) => hoja.nombres.map((n) => n.join(" ")))).toEqual([["Soledad Martinez", "Norma Leal", "Segundo Muñoz", "Ines Martin"]]);
     const muchos = Array.from({ length: NOMBRES_POR_HOJA + 2 }, (_, i) => `Pasajero ${i + 1}`);

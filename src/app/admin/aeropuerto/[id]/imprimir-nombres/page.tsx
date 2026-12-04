@@ -16,17 +16,19 @@ const diaDelVuelo = new Intl.DateTimeFormat("es-AR", {
 const nombreLimpio = (nombre: string, apellido: string) => `${nombre} ${apellido}`.replace(/\s+/g, " ").trim();
 
 /**
- * Cartel de bienvenida de un arribo (3-dic): una hoja A4 apaisada por reserva, con los nombres lo más
- * grandes que entren (`cartel.ts`). Con «Todos en una hoja», los nombres del vuelo van seguidos.
+ * Cartel de bienvenida de un arribo (3-dic): **una hoja A4 apaisada por vuelo**, con los nombres de
+ * todos los pasajeros lo más grandes que entren (`cartel.ts`). Es lo que se usa en el aeropuerto: un
+ * cartel por vuelo, no uno por persona. Con `?porReserva=1` se vuelve al modo viejo, una hoja por
+ * reserva (útil si viajan varios grupos y se quieren carteles separados).
  * Se imprime sin la fecha ni la dirección que agrega el navegador.
  */
 export default async function ImprimirNombresPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ juntos?: string }>;
+  searchParams?: Promise<{ porReserva?: string }>;
 }) {
   await getCurrentReservationsUserOrRedirect();
   const { id } = await params;
-  const juntos = (await searchParams)?.juntos === "1";
+  const porReserva = (await searchParams)?.porReserva === "1";
   const flight = await prisma.flight.findUnique({
     where: { id, direction: "ARRIVAL" },
     select: {
@@ -53,7 +55,7 @@ export default async function ImprimirNombresPage({ params, searchParams }: {
     const nombres = pasajerosDeReserva(reservation).map(({ firstName, lastName }) => nombreLimpio(firstName, lastName)).filter(Boolean);
     return { nombres, total: Math.max(reservation.passengerCount, nombres.length) };
   });
-  const hojas = hojasDelCartel(grupos, !juntos);
+  const hojas = hojasDelCartel(grupos, porReserva);
   const pie = `Vuelo ${flight.number} · ${diaDelVuelo.format(flight.scheduledAt)}`;
   const reservas = grupos.filter((grupo) => grupo.nombres.length).length;
 
@@ -66,15 +68,15 @@ export default async function ImprimirNombresPage({ params, searchParams }: {
         <h1>Cartel de bienvenida · {flight.number}</h1>
         {hojas.length > 0 && <>
           <nav className="cartel-aeropuerto-modo" aria-label="Cómo armar los carteles">
-            <a href="?" aria-current={!juntos ? "page" : undefined}>Un cartel por reserva</a>
-            <a href="?juntos=1" aria-current={juntos ? "page" : undefined}>Todos en una hoja</a>
+            <a href="?" aria-current={!porReserva ? "page" : undefined}>Un cartel por vuelo</a>
+            <a href="?porReserva=1" aria-current={porReserva ? "page" : undefined}>Uno por reserva</a>
           </nav>
           <PrintButton />
         </>}
       </div>
       {hojas.length > 0
         ? <p className="cartel-aeropuerto-resumen">{hojas.length} {hojas.length === 1 ? "hoja" : "hojas"} A4 apaisadas
-          {!juntos && reservas > 1 ? ` · una por reserva (${reservas})` : ""}. Así se van a imprimir.</p>
+          {porReserva && reservas > 1 ? ` · una por reserva (${reservas})` : " · con todos los pasajeros del vuelo"}. Así se van a imprimir.</p>
         : <p>Este arribo todavía no tiene pasajeros para imprimir.</p>}
       {hojas.map((hoja, index) => (
         <div className="cartel-aeropuerto-marco" key={index}>
@@ -90,7 +92,7 @@ export default async function ImprimirNombresPage({ params, searchParams }: {
             </ul>
             {hoja.sinNombre > 0 && <p className="cartel-aeropuerto-acompanantes">
               y {hoja.sinNombre} {hoja.sinNombre === 1 ? "acompañante" : "acompañantes"}</p>}
-            <footer>{pie}{!juntos ? ` · ${hoja.pasajeros} ${hoja.pasajeros === 1 ? "pasajero" : "pasajeros"}` : ""}</footer>
+            <footer>{pie}{porReserva ? ` · ${hoja.pasajeros} ${hoja.pasajeros === 1 ? "pasajero" : "pasajeros"}` : ""}</footer>
           </section>
         </div>
       ))}
