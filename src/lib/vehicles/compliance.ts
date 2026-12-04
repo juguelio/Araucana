@@ -8,7 +8,13 @@
 
 export type ComplianceLevel = "vencido" | "proximo" | "ok";
 
-export const DIAS_ALERTA = 90;
+/**
+ * Días antes del vencimiento en que el papel pasa a «vence pronto».
+ * Son 30 y no 90: es lo que dice el semáforo de la flota («Amarillo · próximos 30 días»), lo que usa el
+ * tablero de naves (`DIAS_ALERTA_TABLERO`) y lo que pidió Valen («lo que está un mes de vencer en
+ * amarillo»). Con 90, media flota quedaba en amarillo y la lista no se podía leer de un vistazo.
+ */
+export const DIAS_ALERTA = 30;
 
 export type Vencimiento = {
   tipo: "Técnica" | "RTO" | "Póliza";
@@ -40,7 +46,9 @@ export function complianceLevel(fecha: Date | null | undefined, hoy: Date = new 
 /** "Vencido hace 3 días" · "Vence hoy" · "Vence en 21 días" · "Al día". */
 export function complianceLabel(fecha: Date | null | undefined, hoy: Date = new Date(), alerta = DIAS_ALERTA): string {
   const dias = diasHasta(fecha, hoy);
-  if (dias === null) return "Sin dato";
+  // «No posee» es distinto de «sin fecha cargada»: el cliente necesita saber que la unidad no tiene
+  // el papel, no que al sistema le falta un dato.
+  if (dias === null) return "No posee";
   if (dias < 0) return `Vencido hace ${Math.abs(dias)} ${Math.abs(dias) === 1 ? "día" : "días"}`;
   if (dias === 0) return "Vence hoy";
   if (dias <= alerta) return `Vence en ${dias} ${dias === 1 ? "día" : "días"}`;

@@ -3,8 +3,9 @@ import { AdminShell } from "@/components/admin-shell";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { formatCurrency } from "@/lib/admin/salary";
-import { DIAS_ALERTA, complianceLabel, formatoFecha, vencimientosDe } from "@/lib/vehicles/compliance";
+import { DIAS_ALERTA, complianceLabel, complianceLevel, formatoFecha, vencimientosDe } from "@/lib/vehicles/compliance";
 import { historialDePapeles, valorDePapel } from "@/lib/vehicles/ficha";
+import { PAPEL_DE_VENCIMIENTO } from "@/lib/vehicles/documents";
 import { CabeceraDeNave, SinDatos, cargarNave, diaUtc, fechaHora, hrefDeNave, nombreDeNave } from "../ficha-de-nave";
 
 type Props = {
@@ -30,6 +31,7 @@ export default async function VencimientosDeNavePage({ params, searchParams }: P
     prisma.accountingEntry.findMany({ where: { vehicleId: id, category: "INSURANCE" }, orderBy: { occurredAt: "desc" } })
   ]);
   const papeles = vencimientosDe(nave, hoy);
+  const papelSubido = (kind: string) => nave.documents.find((documento) => documento.kind === kind) ?? null;
   const historial = historialDePapeles(auditoria);
   const totalSeguro = pagosDeSeguro.filter((p) => p.currency === "ARS").reduce((t, p) => t + p.amountCents, 0);
 
@@ -38,13 +40,25 @@ export default async function VencimientosDeNavePage({ params, searchParams }: P
       <CabeceraDeNave nave={nave} seccion="vencimientos" hoy={hoy} />
 
       <section className="nave-panel" aria-label="Vencimientos">
-        {papeles.map((p) => (
-          <div key={p.tipo} className="admin-card nave-opcion" data-nivel={p.level ?? undefined}>
+        {papeles.map((p) => {
+          // El papel subido manda: si la nave no tiene fecha pero el PDF declara vencimiento, se muestra
+          // ése. Si hay papel y tampoco declara fecha, se dice «falta la fecha»; «No posee» es otra cosa.
+          const documento = papelSubido(PAPEL_DE_VENCIMIENTO[p.tipo]);
+          const fecha = p.fecha ?? documento?.expiresAt ?? null;
+          const nivel = complianceLevel(fecha, hoy);
+          return (
+          <div key={p.tipo} className="admin-card nave-opcion" data-nivel={nivel ?? undefined}>
             <span className="nave-opcion-titulo">{p.tipo === "Técnica" ? "Revisión técnica (VTV)" : p.tipo === "RTO" ? "RTO nacional" : "Póliza de seguro"}</span>
-            <strong>{formatoFecha(p.fecha)}</strong>
-            <span className="nave-papel" data-nivel={p.level ?? undefined}>{complianceLabel(p.fecha, hoy)}</span>
+            <strong>{formatoFecha(fecha)}</strong>
+            <span className="nave-papel" data-nivel={nivel ?? undefined}>
+              {fecha ? complianceLabel(fecha, hoy) : documento ? "Falta la fecha" : "No posee"}
+            </span>
+            {p.fecha && !documento ? (
+              <small className="nave-papel-sin-archivo">Fecha cargada a mano, sin el papel subido</small>
+            ) : null}
           </div>
-        ))}
+          );
+        })}
         <div className="admin-card nave-opcion">
           <span className="nave-opcion-titulo">Seguro</span>
           <strong>{nave.insurer ?? "Sin aseguradora"}</strong>
@@ -52,7 +66,7 @@ export default async function VencimientosDeNavePage({ params, searchParams }: P
         </div>
       </section>
       <p className="muted nave-nota">
-        Se avisa {DIAS_ALERTA} días antes de cada vencimiento. Las fechas y la aseguradora se cambian desde{" "}
+        Se avisa {DIAS_ALERTA} días antes de cada vencimiento. «No posee» es que la unidad no tiene el papel; si la fecha está cargada pero falta el archivo, la ficha lo dice. Las fechas y la aseguradora se cambian desde{" "}
         <Link href={hrefDeNave(id, "editar")}>Editar</Link>.
       </p>
 

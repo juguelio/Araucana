@@ -9,12 +9,35 @@ import {
   fechaDePapel,
   fechaDeVencimientoDelPapel,
   firmaDeArchivoValida,
-  esTipoDeDocumento
+  esTipoDeDocumento,
+  vencimientoQueMueveElPapel
 } from "./documents";
 
 const doc = (kind: string, dia: number) => ({ kind, createdAt: new Date(Date.UTC(2026, 10, dia)) });
 
 describe("documentación de la flota", () => {
+  it("el papel que declara un vencimiento más nuevo mueve la fecha de la ficha", () => {
+    const rto = new Date(Date.UTC(2027, 4, 10));
+    expect(vencimientoQueMueveElPapel("RTO", rto, { rtoDueAt: new Date(Date.UTC(2026, 11, 19)) })).toEqual({
+      campo: "rtoDueAt",
+      antes: new Date(Date.UTC(2026, 11, 19)),
+      despues: rto
+    });
+    // Sin fecha oficial, el papel la crea.
+    expect(vencimientoQueMueveElPapel("TECNICA", rto, { technicalInspectionDueAt: null })?.campo).toBe("technicalInspectionDueAt");
+  });
+
+  it("un papel viejo no retrocede un vencimiento vigente", () => {
+    const vigente = new Date(Date.UTC(2027, 4, 10));
+    expect(vencimientoQueMueveElPapel("RTO", new Date(Date.UTC(2026, 0, 15)), { rtoDueAt: vigente })).toBeNull();
+    expect(vencimientoQueMueveElPapel("POLIZA", new Date(Date.UTC(2025, 0, 15)), { policyDueAt: vigente })).toBeNull();
+  });
+
+  it("no toca nada sin fecha en el papel ni en los papeles sin vencimiento", () => {
+    expect(vencimientoQueMueveElPapel("RTO", null, { rtoDueAt: null })).toBeNull();
+    expect(vencimientoQueMueveElPapel("CEDULA", new Date(Date.UTC(2030, 0, 1)), { policyDueAt: null })).toBeNull();
+    expect(vencimientoQueMueveElPapel("INTERNACIONAL", new Date(Date.UTC(2030, 0, 1)), { policyDueAt: null })).toBeNull();
+  });
   it("acepta sólo los cuatro papeles de la unidad", () => {
     expect(esTipoDeDocumento("POLIZA")).toBe(true);
     expect(esTipoDeDocumento("CEDULA")).toBe(true);

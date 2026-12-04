@@ -8,7 +8,8 @@ import {
   errorDeDocumento,
   esTipoDeDocumento,
   fechaDeVencimientoDelPapel,
-  firmaDeArchivoValida
+  firmaDeArchivoValida,
+  vencimientoQueMueveElPapel
 } from "@/lib/vehicles/documents";
 import { almacenamientoDeDocumentosDisponible, guardarDocumentoDeNave } from "@/lib/vehicles/document-storage";
 import { errorState, successState, type AdminFormState } from "../../../form-state";
@@ -51,7 +52,13 @@ export async function uploadVehicleDocumentAction(_state: AdminFormState, formDa
     return errorState("Revisá la fecha de vencimiento del papel.", { expiresAt: "La fecha no es válida (dd/mm/aaaa)." });
   }
 
-  const nave = await prisma.vehicle.findUnique({ where: { id: vehicleId }, select: { id: true, name: true, internalNumber: true } });
+  const nave = await prisma.vehicle.findUnique({
+    where: { id: vehicleId },
+    select: {
+      id: true, name: true, internalNumber: true,
+      policyDueAt: true, technicalInspectionDueAt: true, rtoDueAt: true
+    }
+  });
   if (!nave) return errorState("La nave ya no existe.");
 
   try {
@@ -71,6 +78,26 @@ export async function uploadVehicleDocumentAction(_state: AdminFormState, formDa
           uploadedByName: actor.name ?? actor.email ?? null
         }
       });
+      // El papel manda: si declara un vencimiento más nuevo que la ficha, la ficha se mueve con él.
+      // Sólo hacia adelante, para que volver a subir un papel viejo no retroceda nada.
+      const movimiento = vencimientoQueMueveElPapel(kind, expiresAt, nave);
+      if (movimiento) {
+        await tx.vehicle.update({ where: { id: vehicleId }, data: { [movimiento.campo]: movimiento.despues } });
+        await recordAudit(tx, {
+          actor,
+          action: "UPDATE",
+          entity: "VEHICLE",
+          entityId: vehicleId,
+          entityLabel: nave.name,
+          summary: `Documentación: el papel de ${TIPO_DE_DOCUMENTO_LABEL[kind].toLowerCase()} mueve el vencimiento`,
+          changes: {
+            [movimiento.campo]: {
+              before: movimiento.antes ? movimiento.antes.toISOString().slice(0, 10) : null,
+              after: movimiento.despues.toISOString().slice(0, 10)
+            }
+          }
+        });
+      }
       await recordAudit(tx, {
         actor,
         action: "UPDATE",
@@ -91,5 +118,5 @@ export async function uploadVehicleDocumentAction(_state: AdminFormState, formDa
   }
 
   revalidarNaves();
-  return successState(`${TIPO_DE_DOCUMENTO_LABEL[kind]} subida. Queda como el papel vigente de la unidad.`);
+  return successState(`${TIPO_DE_DOCUMENTO_LABEL[kind]} subida. Queda como el papel vigente de la unidad y la fecha de la ficha se actualiza si el papel vence más tarde.`);
 }

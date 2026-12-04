@@ -35,7 +35,12 @@ export function hrefDeNave(id: string, seccion: SeccionDeNave = "resumen") {
 export async function cargarNave(id: string) {
   const nave = await prisma.vehicle.findUnique({
     where: { id },
-    include: { _count: { select: { seats: true } } }
+    include: {
+      _count: { select: { seats: true } },
+      // Qué papeles hay subidos: la ficha no puede mostrar una fecha de vencimiento sin decir si tiene
+      // el archivo detrás (Valen: «me levanta un vencimiento que no sé de dónde lo saca»).
+      documents: { select: { kind: true, expiresAt: true } }
+    }
   });
   if (!nave) notFound();
   return nave;

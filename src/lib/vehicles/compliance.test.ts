@@ -22,12 +22,13 @@ describe("vencimientos de la flota", () => {
     expect(diasHasta(null)).toBeNull();
   });
 
-  it("clasifica vencido / próximo / al día contra el umbral de 90 días", () => {
+  it("clasifica vencido / próximo / al día contra el umbral de 30 días", () => {
     expect(complianceLevel(new Date(2026, 10, 1), hoy)).toBe("vencido");
     expect(complianceLevel(new Date(2026, 10, 4), hoy)).toBe("proximo"); // vence hoy
-    expect(complianceLevel(new Date(2026, 10, 25), hoy)).toBe("proximo");
+    expect(complianceLevel(new Date(2026, 11, 4), hoy)).toBe("proximo"); // 30 días: último día del aviso
+    expect(complianceLevel(new Date(2026, 11, 5), hoy)).toBe("ok"); // 31 días: ya no es «por vencer»
     expect(complianceLevel(new Date(2027, 5, 12), hoy)).toBe("ok");
-    expect(DIAS_ALERTA).toBe(90);
+    expect(DIAS_ALERTA).toBe(30);
   });
 
   it("lo escribe como lo lee la operación", () => {
@@ -36,7 +37,7 @@ describe("vencimientos de la flota", () => {
     expect(complianceLabel(new Date(2026, 10, 25), hoy)).toBe("Vence en 21 días");
     expect(complianceLabel(new Date(2026, 10, 5), hoy)).toBe("Vence en 1 día");
     expect(complianceLabel(new Date(2027, 5, 12), hoy)).toBe("Al día");
-    expect(complianceLabel(null, hoy)).toBe("Sin dato");
+    expect(complianceLabel(null, hoy)).toBe("No posee");
   });
 
   it("formatea la fecha en dd/mm/aaaa", () => {
@@ -79,7 +80,8 @@ describe("vencimientos de la flota", () => {
     const resumen = resumenVencimientos(
       [
         { technicalInspectionDueAt: new Date(2025, 1, 28), policyDueAt: new Date(2026, 10, 22) },
-        { technicalInspectionDueAt: new Date(2027, 2, 17), policyDueAt: new Date(2027, 0, 4) }
+        { technicalInspectionDueAt: new Date(2027, 2, 17), policyDueAt: new Date(2027, 0, 4) },
+        { technicalInspectionDueAt: new Date(2027, 2, 20), policyDueAt: new Date(2026, 10, 20) }
       ],
       hoy
     );

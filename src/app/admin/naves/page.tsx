@@ -12,6 +12,7 @@ import type { CrewOptions } from "@/components/asignar-flota/service-crew-modal"
 import { AsignarNave } from "./asignar-nave";
 import { complianceLabel, formatoFecha } from "@/lib/vehicles/compliance";
 import { leerOrdenDelListado, ordenarNaves, paginarNaves } from "@/lib/vehicles/fleet-table";
+import { PAPEL_DE_VENCIMIENTO } from "@/lib/vehicles/documents";
 import { cadenciaTecnica, edadDeNave, filtrarNaves, gravedadDeVencimientos, leerFiltroFlota, ordenarPorVencimientos, papelesDeNave, resumenFlota } from "@/lib/vehicles/fleet-board";
 import {
   alertasDeNave,
@@ -114,6 +115,8 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
       include: {
         _count: { select: { seats: true } },
         odometerReadings: { orderBy: { readAt: "desc" }, take: 1, select: { km: true, readAt: true } },
+        // El papel subido es la otra mitad del dato: una fecha vacía con el PDF adjunto no es «No posee».
+        documents: { select: { kind: true, expiresAt: true } },
         serviceSheets: { orderBy: { servicedAt: "desc" }, take: 1, select: { servicedAt: true, odometerKm: true } }
       }
     }),
@@ -548,16 +551,27 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
                   </div>
 
                   <div className="naves-fila-docs" aria-label="Vencimientos de la unidad">
-                    {papeles.map((papel) => (
+                    {papeles.map((papel) => {
+                      // Sin fecha en la nave pero con papel subido: se muestra el vencimiento que declara
+                      // el documento; si el papel tampoco trae fecha, «falta la fecha», no «No posee».
+                      const delPapel = vehicle.documents.find((documento) => documento.kind === PAPEL_DE_VENCIMIENTO[papel.tipo]) ?? null;
+                      const fecha = papel.fecha ?? delPapel?.expiresAt ?? null;
+                      const detalle = fecha
+                        ? complianceLabel(fecha, ahora)
+                        : delPapel
+                          ? "Falta la fecha"
+                          : "No posee";
+                      return (
                       <Link key={papel.tipo} className="naves-doc" data-nivel={papel.nivel} href={`${ficha}/vencimientos`}>
                         <span className="naves-doc-tipo">{papel.tipo}</span>
-                        <strong>{formatoFecha(papel.fecha)}</strong>
-                        <small>{papel.dias === null ? "Sin fecha" : complianceLabel(papel.fecha, ahora, 30)}</small>
+                        <strong>{formatoFecha(fecha)}</strong>
+                        <small>{detalle}</small>
                         {papel.tipo !== "Póliza" && cadencia && cadencia !== "sin habilitación" ? (
                           <small className="naves-doc-cadencia">Cada {cadencia}</small>
                         ) : null}
                       </Link>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -587,9 +601,9 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
                     <Dato rotulo="Seguro">{vehicle.insurer ?? "Sin dato"}</Dato>
                     <Dato rotulo="Habilitación">{vehicle.publicTransport ? "Transporte público" : vehicle.kind === "UTILITARIO" ? "Uso interno" : "Solo traslados privados"}</Dato>
                     <Dato rotulo="Técnica / RTO">{textoCadencia(cadencia)}</Dato>
-                    <Dato rotulo="RTO">{formatoFecha(vehicle.rtoDueAt)} · {complianceLabel(vehicle.rtoDueAt, ahora, 30)}</Dato>
-                    <Dato rotulo="Técnica">{formatoFecha(vehicle.technicalInspectionDueAt)} · {complianceLabel(vehicle.technicalInspectionDueAt, ahora, 30)}</Dato>
-                    <Dato rotulo="Póliza">{formatoFecha(vehicle.policyDueAt)} · {complianceLabel(vehicle.policyDueAt, ahora, 30)}</Dato>
+                    <Dato rotulo="RTO">{formatoFecha(vehicle.rtoDueAt)} · {complianceLabel(vehicle.rtoDueAt, ahora)}</Dato>
+                    <Dato rotulo="Técnica">{formatoFecha(vehicle.technicalInspectionDueAt)} · {complianceLabel(vehicle.technicalInspectionDueAt, ahora)}</Dato>
+                    <Dato rotulo="Póliza">{formatoFecha(vehicle.policyDueAt)} · {complianceLabel(vehicle.policyDueAt, ahora)}</Dato>
                     <Dato rotulo="Servicios hoy">
                       {serviciosHoy > 0
                         ? `${serviciosHoy} ${serviciosHoy === 1 ? "servicio" : "servicios"}${vehicle.isActive ? "" : " (fuera de servicio)"}`

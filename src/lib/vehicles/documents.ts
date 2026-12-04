@@ -27,6 +27,37 @@ export const PAPEL_DE_VENCIMIENTO: Record<"Póliza" | "Técnica" | "RTO", TipoDe
   RTO: "RTO"
 };
 
+export type CampoDeVencimiento = "policyDueAt" | "technicalInspectionDueAt" | "rtoDueAt";
+
+/** Qué fecha oficial de la nave mueve cada papel. Cédula e internacional no tienen vencimiento propio. */
+export const CAMPO_DE_VENCIMIENTO: Partial<Record<TipoDeDocumento, CampoDeVencimiento>> = {
+  POLIZA: "policyDueAt",
+  TECNICA: "technicalInspectionDueAt",
+  RTO: "rtoDueAt"
+};
+
+export type FechasDeLaNave = Partial<Record<CampoDeVencimiento, Date | null>>;
+
+/**
+ * Si el papel declara un vencimiento más nuevo que la fecha oficial, la ficha se mueve con él.
+ *
+ * La carga de PDFs dejaba las dos cosas despegadas: el papel con su fecha del documento y la nave con
+ * una fecha tipeada a mano que podía ser anterior, posterior o inexistente (Valen: «me levanta un
+ * vencimiento que no sé de dónde lo saca»). Se corrige **sólo hacia adelante**: subir un papel viejo no
+ * puede retroceder un vencimiento vigente, y sin fecha en el papel no se toca nada.
+ */
+export function vencimientoQueMueveElPapel(
+  kind: TipoDeDocumento,
+  expiresAt: Date | null | undefined,
+  fechas: FechasDeLaNave
+): { campo: CampoDeVencimiento; antes: Date | null; despues: Date } | null {
+  const campo = CAMPO_DE_VENCIMIENTO[kind];
+  if (!campo || !expiresAt) return null;
+  const antes = fechas[campo] ?? null;
+  if (antes && antes.getTime() >= expiresAt.getTime()) return null;
+  return { campo, antes, despues: expiresAt };
+}
+
 export const DOCUMENTO_MAX_BYTES = 10 * 1024 * 1024;
 
 export const DOCUMENTO_TIPOS_ACEPTADOS = ["application/pdf", "image/jpeg", "image/png", "image/webp"] as const;
