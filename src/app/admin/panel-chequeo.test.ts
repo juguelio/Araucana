@@ -13,7 +13,7 @@ const viaje = (id: string, desde: number, hasta: number, asignaciones: Array<[st
 const entrada = (viajes: ReturnType<typeof viaje>[], escolares: EntradaJornada["escolares"] = []): EntradaJornada =>
   ({ salidas: [], vuelos: [], viajes, chapelco: [], escolares });
 const base = {
-  manana: [], restricciones: { naves: {}, choferes: {} }, ausentes: {},
+  dia, manana: [], restricciones: { naves: {}, choferes: {} }, ausentes: {},
   naves: new Map([["n1", "Sprinter 01"], ["n2", "Sprinter 02"]]),
   choferes: new Map([["c1", "Ana Prueba"], ["c2", "Beto Ejemplo"]]),
   telefonos: { c1: "5492972000101", c2: null }
@@ -58,5 +58,29 @@ describe("Chequeo del día", () => {
     expect(texto).toContain("• 06:30–11:30 · Cliente x · San Martín → Neuquén · Sprinter 01 · 10 pas. (Viajes especiales)");
     expect(texto.endsWith("Detalle y pasajeros en la app: https://ejemplo.test/chofer")).toBe(true);
     expect(franjaDeHoja(dia, { ...servicios[0], turnoDeclarado: "Mañana" })).toBe("Mañana");
+  });
+
+  it("en un viaje de varios días usa el turno de ese día, no todos los choferes ni la franja del viaje", () => {
+    const dia2 = "2026-12-05";
+    const inicio2 = inicio + 24 * 3_600_000;
+    // Viaje del 4 al 5 con un turno por nave: Ana el 4, Beto el 5.
+    const varios = { id: "multi", cliente: "Contingente Demo", pasajeros: 12,
+      origen: "San Martín de los Andes", destino: "Bariloche",
+      salida: fecha(8), llegada: new Date(inicio2 + 20 * 3_600_000), primerDia: dia, ultimoDia: dia2,
+      asignaciones: [
+        { vehicleId: "n1", driverId: "c1", startsAt: fecha(8), endsAt: fecha(20) },
+        { vehicleId: "n2", driverId: "c2", startsAt: new Date(inicio2 + 8 * 3_600_000), endsAt: new Date(inicio2 + 20 * 3_600_000) }
+      ] };
+    const servicios = serviciosDeJornada(entrada([varios]));
+    const hoy = chequeoDelDia({ ...base, servicios });
+    const manana = chequeoDelDia({ ...base, dia: dia2, servicios });
+    expect(hoy.hojas.map((h) => h.chofer)).toEqual(["Ana Prueba"]);
+    expect(manana.hojas.map((h) => h.chofer)).toEqual(["Beto Ejemplo"]);
+    expect(hoy.hojas[0].servicios.map((s) => franjaDeHoja(dia, s.servicio, s.turno))).toEqual(["08:00–20:00"]);
+    expect(manana.hojas[0].servicios.map((s) => franjaDeHoja(dia2, s.servicio, s.turno))).toEqual(["08:00–20:00"]);
+    // La ausencia de Beto no bloquea el día 4: ese día no trabaja.
+    const conBetoAusente = chequeoDelDia({ ...base, servicios, ausentes: { c2: "Vacaciones" } });
+    expect(conBetoAusente.choferesNoDisponibles).toHaveLength(0);
+    expect(conBetoAusente.pendientes).toBe(0);
   });
 });

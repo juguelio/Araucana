@@ -304,7 +304,7 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
   // El chequeo de la mañana mira toda la operación del día, no sólo las áreas elegidas.
   const ausentesDelDia: Record<string, string> = Object.fromEntries([...ausentesHoy.values()].filter((a) => a.aprobada)
     .map((a) => [a.driverId, absenceLabel(a.motivo)]));
-  const chequeo = chequeoDelDia({ servicios: delDia, manana: serviciosDe(sumarDias(dia, 1)), restricciones, ausentes: ausentesDelDia,
+  const chequeo = chequeoDelDia({ dia, servicios: delDia, manana: serviciosDe(sumarDias(dia, 1)), restricciones, ausentes: ausentesDelDia,
     naves: nombreNave, choferes: new Map(choferes.map((c) => [c.id, c.label])), telefonos });
   const primerNombre = (nombre: string) => nombre.split(/\s+/)[0];
   /** Algo de esta unidad impide salir: nave con papeles vencidos, sin chofer o chofer no disponible. */

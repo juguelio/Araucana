@@ -23,10 +23,10 @@ function Grupo({ titulo, tono, ayuda, children }: { titulo: string; tono: "bloqu
 }
 
 function Renglon({ dia, problema, accion, abrir }: { dia: string; problema: Problema; accion: string; abrir: Abrir }) {
-  const { servicio, vehicleId, quien, motivo } = problema;
+  const { servicio, vehicleId, turno, quien, motivo } = problema;
   return <li><button type="button" onClick={() => abrir(servicio, vehicleId)} data-area={servicio.area}
     aria-label={`${accion} · ${servicio.titulo} · ${quien}`}>
-    <span className="panel-chequeo-hora">{franjaDeHoja(dia, servicio).split("–")[0]}</span>
+    <span className="panel-chequeo-hora">{franjaDeHoja(dia, servicio, turno).split("–")[0]}</span>
     <span><strong>{quien}</strong><small>{motivo} · {servicio.titulo}</small></span>
     <span className="panel-jornada-combo-accion">{accion}</span>
   </button></li>;
@@ -100,8 +100,8 @@ export function HojasDelDia({ dia, chequeo }: { dia: string; chequeo: Chequeo })
         <header><Link href={`/admin/choferes/${hoja.choferId}`}><strong>{hoja.chofer}</strong></Link>
           <small className="muted">{plural(hoja.servicios.length, "servicio", "servicios")}</small>
           {hoja.ausencia && <span className="panel-restriccion">{hoja.ausencia}</span>}</header>
-        <ol>{[...hoja.servicios].sort((a, b) => a.servicio.desde - b.servicio.desde).map(({ servicio, nave }) =>
-          <li key={servicio.clave} data-area={servicio.area}><span className="panel-chequeo-hora">{franjaDeHoja(dia, servicio)}</span>
+        <ol>{[...hoja.servicios].sort((a, b) => a.turno.desde - b.turno.desde).map(({ servicio, nave, turno }) =>
+          <li key={servicio.clave} data-area={servicio.area}><span className="panel-chequeo-hora">{franjaDeHoja(dia, servicio, turno)}</span>
             <span><strong>{servicio.corto}</strong><small>{[servicio.origen && servicio.destino && servicio.origen !== servicio.destino
               ? `${servicio.origen} → ${servicio.destino}` : "", nave].filter(Boolean).join(" · ")}</small></span></li>)}</ol>
         <div className="inline-actions">

@@ -9,7 +9,7 @@
  * Es puro: recibe los servicios (todas las áreas, sin el filtro de la vista) y lo que el servidor ya
  * sabe de papeles, ausencias y teléfonos. No decide nada: avisa y abre el selector de siempre.
  */
-import { ETIQUETA_AREA_JORNADA, sinNave, type ServicioDeJornada } from "@/lib/operations/jornada";
+import { ETIQUETA_AREA_JORNADA, type ServicioDeJornada } from "@/lib/operations/jornada";
 import { horaPlan } from "./panel-datos";
 
 /** Papeles vencidos, por id: «RTO vencida hace 6 días», «Licencia D2 venció hace 3 días». */
@@ -24,10 +24,30 @@ export type AusentesDelDia = Record<string, string>;
 export const HORAS_VIAJE_LARGO = 10;
 const HORA = 3_600_000;
 
+/** El tramo que una nave trabaja ese día: el turno del viaje, o la ventana del servicio si no tiene turnos. */
+export type Turno = { desde: number; hasta: number };
+const inicioDelDia = (dia: string) => Date.parse(`${dia}T00:00:00-03:00`);
+const finDelDia = (dia: string) => inicioDelDia(dia) + 24 * HORA;
+const diaSiguiente = (dia: string) => new Date(finDelDia(dia)).toISOString().slice(0, 10);
+
+/**
+ * Las naves y choferes que trabajan ese servicio **ese día**. Un viaje de varios días guarda un turno
+ * por nave (`turnosDeNave`): el que viaja el día 2 no entra en la hoja del día 1, y cada uno se lleva
+ * su franja y no la del viaje entero. Es la misma regla que ve el chofer en su app
+ * (`lib/driver/jornada-app.ts` filtra las asignaciones por el rango del día).
+ */
+export function unidadesDelDia(servicio: ServicioDeJornada, dia: string): Array<ServicioDeJornada["unidades"][number] & Turno> {
+  const turnos = servicio.turnosDeNave;
+  if (!turnos?.length) return servicio.unidades.map((unidad) => ({ ...unidad, desde: servicio.desde, hasta: servicio.hasta }));
+  return turnos.filter((turno) => turno.desde < finDelDia(dia) && turno.hasta > inicioDelDia(dia));
+}
+
 export type Problema = {
   servicio: ServicioDeJornada;
   /** La nave del renglón (para abrir el selector con esa nave elegida). */
   vehicleId?: string;
+  /** Lo que trabaja esa nave ese día: el renglón muestra esa franja, no la del viaje entero. */
+  turno: Turno;
   quien: string;
   motivo: string;
 };
@@ -37,7 +57,7 @@ export type HojaDeChofer = {
   chofer: string;
   telefono: string | null;
   ausencia?: string;
-  servicios: Array<{ servicio: ServicioDeJornada; nave: string }>;
+  servicios: Array<{ servicio: ServicioDeJornada; nave: string; turno: Turno }>;
 };
 
 export type Chequeo = {
@@ -54,6 +74,8 @@ export type Chequeo = {
 };
 
 type Entrada = {
+  /** El día que se está mirando (YYYY-MM-DD, Argentina). */
+  dia: string;
   servicios: readonly ServicioDeJornada[];
   manana: readonly ServicioDeJornada[];
   restricciones: Restricciones;
@@ -63,41 +85,44 @@ type Entrada = {
   telefonos: Readonly<Record<string, string | null>>;
 };
 
-export function chequeoDelDia({ servicios, manana, restricciones, ausentes, naves, choferes, telefonos }: Entrada): Chequeo {
+export function chequeoDelDia({ dia, servicios, manana, restricciones, ausentes, naves, choferes, telefonos }: Entrada): Chequeo {
   const nave = (id: string) => naves.get(id) ?? "Nave";
   const chofer = (id: string) => choferes.get(id) ?? "Chofer";
   const sinChofer: Problema[] = [], navesRestringidas: Problema[] = [], choferesNoDisponibles: Problema[] = [], viajesLargos: Problema[] = [];
   const hojas = new Map<string, HojaDeChofer>();
+  const sinNaveDelDia: ServicioDeJornada[] = [];
 
   for (const servicio of servicios) {
-    const horas = (servicio.hasta - servicio.desde) / HORA;
-    const largo = !servicio.sinHorario && !servicio.turnoDeclarado && horas >= HORAS_VIAJE_LARGO && horas < 24;
-    for (const unidad of servicio.unidades) {
+    const unidades = unidadesDelDia(servicio, dia);
+    // Un viaje de varios días puede tener nave sólo para otro día: hoy no tiene, aunque el viaje siga.
+    if (!unidades.length) { sinNaveDelDia.push(servicio); continue; }
+    for (const unidad of unidades) {
+      const horas = (unidad.hasta - unidad.desde) / HORA;
+      const largo = !servicio.sinHorario && !servicio.turnoDeclarado && horas >= HORAS_VIAJE_LARGO && horas < 24;
       if (restricciones.naves[unidad.vehicleId]) {
-        navesRestringidas.push({ servicio, vehicleId: unidad.vehicleId, quien: nave(unidad.vehicleId), motivo: restricciones.naves[unidad.vehicleId] });
+        navesRestringidas.push({ servicio, vehicleId: unidad.vehicleId, turno: unidad, quien: nave(unidad.vehicleId), motivo: restricciones.naves[unidad.vehicleId] });
       }
       if (!unidad.driverId) {
-        sinChofer.push({ servicio, vehicleId: unidad.vehicleId, quien: nave(unidad.vehicleId), motivo: "Sin chofer" });
+        sinChofer.push({ servicio, vehicleId: unidad.vehicleId, turno: unidad, quien: nave(unidad.vehicleId), motivo: "Sin chofer" });
         continue;
       }
       const id = unidad.driverId;
       const motivo = ausentes[id] ?? restricciones.choferes[id];
-      if (motivo) choferesNoDisponibles.push({ servicio, vehicleId: unidad.vehicleId, quien: chofer(id), motivo });
-      if (largo) viajesLargos.push({ servicio, vehicleId: unidad.vehicleId, quien: `${nave(unidad.vehicleId)} · ${chofer(id)}`,
+      if (motivo) choferesNoDisponibles.push({ servicio, vehicleId: unidad.vehicleId, turno: unidad, quien: chofer(id), motivo });
+      if (largo) viajesLargos.push({ servicio, vehicleId: unidad.vehicleId, turno: unidad, quien: `${nave(unidad.vehicleId)} · ${chofer(id)}`,
         motivo: `${Math.round(horas)} h con un solo chofer` });
       const hoja = hojas.get(id) ?? { choferId: id, chofer: chofer(id), telefono: telefonos[id] ?? null, ausencia: ausentes[id], servicios: [] };
-      if (!hoja.servicios.some((s) => s.servicio.clave === servicio.clave)) hoja.servicios.push({ servicio, nave: nave(unidad.vehicleId) });
+      if (!hoja.servicios.some((s) => s.servicio.clave === servicio.clave)) hoja.servicios.push({ servicio, nave: nave(unidad.vehicleId), turno: unidad });
       hojas.set(id, hoja);
     }
   }
 
-  const faltan = servicios.filter(sinNave);
-  const primero = (hoja: HojaDeChofer) => Math.min(...hoja.servicios.map((s) => s.servicio.desde));
+  const primero = (hoja: HojaDeChofer) => Math.min(...hoja.servicios.map((s) => s.turno.desde));
   return {
-    sinNave: faltan, sinChofer, navesRestringidas, choferesNoDisponibles, viajesLargos,
+    sinNave: sinNaveDelDia, sinChofer, navesRestringidas, choferesNoDisponibles, viajesLargos,
     hojas: [...hojas.values()].sort((a, b) => primero(a) - primero(b) || a.chofer.localeCompare(b.chofer, "es")),
-    mananaSinNave: manana.filter(sinNave).length,
-    pendientes: faltan.length + sinChofer.length + navesRestringidas.length + choferesNoDisponibles.length
+    mananaSinNave: manana.filter((servicio) => !unidadesDelDia(servicio, diaSiguiente(dia)).length).length,
+    pendientes: sinNaveDelDia.length + sinChofer.length + navesRestringidas.length + choferesNoDisponibles.length
   };
 }
 
@@ -109,11 +134,18 @@ const diaLargo = (dia: string) => {
 };
 const minutosDelDia = (dia: string, instante: number) => (instante - Date.parse(`${dia}T00:00:00-03:00`)) / 60_000;
 
-/** La franja de un servicio en la hoja: «07:00–12:00», el turno declarado o «sin horario». */
-export function franjaDeHoja(dia: string, servicio: ServicioDeJornada) {
-  if (servicio.turnoDeclarado) return servicio.turnoDeclarado;
-  if (servicio.sinHorario) return "sin horario";
-  return `${horaPlan(dia, minutosDelDia(dia, servicio.desde))}–${horaPlan(dia, minutosDelDia(dia, servicio.hasta))}`;
+/**
+ * La franja de un servicio en la hoja: «07:00–12:00», el turno declarado o «sin horario». Con un
+ * turno (viaje de varios días) muestra lo que esa nave trabaja ese día, recortado al día: «todo el día»
+ * si el turno lo cubre entero.
+ */
+export function franjaDeHoja(dia: string, servicio: ServicioDeJornada, turno?: Turno) {
+  if (!turno && servicio.turnoDeclarado) return servicio.turnoDeclarado;
+  if (!turno && servicio.sinHorario) return "sin horario";
+  const desde = Math.max((turno ?? servicio).desde, inicioDelDia(dia));
+  const hasta = Math.min((turno ?? servicio).hasta, finDelDia(dia));
+  if (hasta - desde >= 24 * HORA - 60_000) return "todo el día";
+  return `${horaPlan(dia, minutosDelDia(dia, desde))}–${horaPlan(dia, minutosDelDia(dia, hasta))}`;
 }
 
 /**
@@ -123,11 +155,11 @@ export function franjaDeHoja(dia: string, servicio: ServicioDeJornada) {
 export function mensajeDeHoja(dia: string, hoja: HojaDeChofer, enlaceApp: string) {
   const nombre = hoja.chofer.split(/\s+/)[0];
   const fecha = diaLargo(dia);
-  const renglones = [...hoja.servicios].sort((a, b) => a.servicio.desde - b.servicio.desde).map(({ servicio, nave }) => {
+  const renglones = [...hoja.servicios].sort((a, b) => a.turno.desde - b.turno.desde).map(({ servicio, nave, turno }) => {
     const recorrido = servicio.origen || servicio.destino ? `${servicio.origen ?? "¿?"} → ${servicio.destino ?? "¿?"}` : "";
     const detalle = [servicio.titulo, recorrido !== servicio.titulo ? recorrido : "", nave,
       servicio.pasajeros ? `${servicio.pasajeros} pas.` : ""].filter(Boolean).join(" · ");
-    return `• ${franjaDeHoja(dia, servicio)} · ${detalle} (${ETIQUETA_AREA_JORNADA[servicio.area]})`;
+    return `• ${franjaDeHoja(dia, servicio, turno)} · ${detalle} (${ETIQUETA_AREA_JORNADA[servicio.area]})`;
   });
   return [`Hola ${nombre}, tu hoja del ${fecha} · La Araucana Viajes`, "", ...renglones, "",
     `Detalle y pasajeros en la app: ${enlaceApp}`].join("\n");
