@@ -43,3 +43,33 @@ export async function importarReporteYpfAction(formData: FormData) {
       `&archivo=${encodeURIComponent(archivo.name)}`
   );
 }
+
+/**
+ * Asignar a una nave una carga que YPF trajo por DNI del chofer, sin patente (4-dic). Sólo si todavía
+ * no tiene nave: así un doble click o una pestaña vieja no pisa una asignación hecha por otro. Desde
+ * ahí cuenta en el consumo de esa nave y en su egreso de Contabilidad, que se arma al leer.
+ */
+export async function asignarCargaAction(formData: FormData) {
+  const actor = await getCurrentAdminOrRedirect();
+  const cargaId = String(formData.get("carga") ?? "");
+  const vehicleId = String(formData.get("nave") ?? "");
+  const mes = String(formData.get("mes") ?? "");
+  const volver = (extra: string) => `/admin/naves/consumos?${mes ? `mes=${encodeURIComponent(mes)}&` : ""}${extra}#sin-unidad`;
+  if (!cargaId || !vehicleId) redirect(volver("asignada=falta-nave"));
+
+  const nave = await prisma.vehicle.findUnique({ where: { id: vehicleId }, select: { id: true, name: true } });
+  if (!nave) redirect(volver("asignada=falta-nave"));
+  const { count } = await prisma.fuelLoad.updateMany({ where: { id: cargaId, vehicleId: null }, data: { vehicleId: nave.id } });
+  if (!count) redirect(volver("asignada=ya-tenia"));
+
+  const carga = await prisma.fuelLoad.findUnique({ where: { id: cargaId }, select: { plate: true, liters: true, occurredAt: true, driverName: true } });
+  await recordAudit(prisma, {
+    actor: { id: actor.id, name: actor.name ?? actor.email ?? "Admin", role: actor.role },
+    action: "UPDATE",
+    entity: "VEHICLE",
+    entityId: nave.id,
+    summary: `Carga de combustible de ${carga?.driverName ?? carga?.plate ?? "un chofer"} asignada a ${nave.name}`,
+    changes: { nave: { before: null, after: nave.name }, litros: { before: null, after: String(carga?.liters ?? "") } }
+  });
+  redirect(volver(`asignada=${encodeURIComponent(nave.name)}`));
+}

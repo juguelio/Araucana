@@ -1,0 +1,99 @@
+/* Consumos de combustible (rediseño del 4-dic). Antes la pantalla no cargaba estilos propios: el
+   formulario, las cifras y la tabla salían con el aspecto crudo del navegador. */
+
+.consumos-importar-tarjeta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;
+  margin-bottom: 16px; padding: 14px 18px; border: 1px solid var(--line); border-left: 4px solid var(--primary); border-radius: 14px; background: var(--surface); }
+.consumos-importar-tarjeta h2 { margin: 0; font-size: 18px; }
+.consumos-importar-tarjeta p { margin: 3px 0 0; max-width: 70ch; font-size: 13px; line-height: 1.45; }
+.consumos-importar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.consumos-archivo { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px 4px 4px;
+  border: 1px dashed var(--primary); border-radius: 12px; background: var(--bg); cursor: pointer; max-width: 100%; }
+.consumos-archivo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.consumos-archivo:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+.consumos-archivo-boton { padding: 8px 12px; border-radius: 9px; background: var(--primary-soft); color: var(--primary-deep); font-weight: 700; font-size: 14px; white-space: nowrap; }
+.consumos-archivo-nombre { font-size: 13px; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.consumos-archivo[data-elegido] { border-style: solid; }
+.consumos-archivo[data-elegido] .consumos-archivo-nombre { color: var(--ink); font-weight: 600; }
+
+.consumos-seccion { margin-top: 16px; }
+.consumos-seccion > header h2 { margin: 0; }
+.consumos-seccion > header p { margin: 3px 0 10px; max-width: 80ch; font-size: 13px; line-height: 1.45; }
+.consumos-vacio { margin-top: 16px; }
+.consumos-vacio h2 { margin: 0 0 4px; }
+
+.consumos-tabla-scroll { overflow-x: auto; }
+.consumos-tabla { width: 100%; }
+.consumos-tabla .consumos-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.consumos-tabla th:not(:first-child) { text-align: right; }
+.consumos-cargas th:nth-child(2), .consumos-cargas th:nth-child(7), .consumos-cargas th:nth-child(8) { text-align: left; }
+.consumos-tabla tfoot td { font-weight: 800; border-top: 2px solid var(--line); }
+.consumos-tabla small { font-weight: 400; }
+
+/* El gasto de cada nave con una barra contra la que más gastó: se ve de un vistazo dónde se va la plata. */
+.consumos-gasto { display: grid; grid-template-columns: minmax(80px, 1fr) auto; align-items: center; gap: 10px; min-width: 220px; }
+.consumos-barra { display: block; height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 10%, transparent); overflow: hidden; }
+.consumos-barra > span { display: block; height: 100%; border-radius: 999px; background: var(--primary); }
+.consumos-naves tbody tr:first-child .consumos-barra > span { background: var(--accent); }
+.consumos-pie { margin: 10px 0 0; font-size: 13px; }
+
+.consumos-pendientes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.consumos-pendientes > li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: center; gap: 8px 16px;
+  padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 12px; background: var(--surface); }
+.consumos-pendientes > li[data-sugerida] { border-left-color: var(--primary); }
+.consumos-pendiente-dato { display: grid; gap: 1px; font-size: 14px; }
+.consumos-pendiente-dato span { font-size: 13px; }
+.consumos-motivo { margin: 0; font-size: 13px; color: var(--ink); }
+.consumos-asignar { display: flex; gap: 8px; align-items: center; }
+.consumos-asignar select, .consumos-filtro select { min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font: inherit; font-size: 14px; max-width: 220px; }
+.consumos-asignar .button { min-height: 40px; padding: 6px 16px; }
+.consumos-sin-nave { color: var(--accent-deep); font-weight: 700; }
+
+.consumos-cargas-cabeza { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px 16px; }
+.consumos-filtro { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.consumos-filtro label { font-size: 13px; font-weight: 700; color: var(--ink-muted); }
+.consumos-filtro .ghost-button { min-height: 40px; padding: 6px 14px; }
+
+@media (max-width: 900px) {
+  .consumos-pendientes > li { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Las cargas del mes son muchas: filas bajas, la nave sin cortar. */
+.consumos-cargas td { padding-top: 7px; padding-bottom: 7px; font-size: 14px; }
+.consumos-cargas td:nth-child(2) { white-space: nowrap; }
+
+/* En el teléfono cada fila es una tarjeta corta. */
+@media (max-width: 640px) {
+  .consumos-cifras .modulo-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .consumos-cifras .modulo-cifras dd:not(.modulo-cifra-detalle) { font-size: 22px; overflow-wrap: anywhere; }
+  .consumos-tabla thead { display: none; }
+  .consumos-tabla, .consumos-tabla tbody, .consumos-tabla tfoot { display: block; }
+  .consumos-tabla td { border: 0; padding: 0; text-align: left; }
+  .consumos-tabla td[aria-hidden] { display: none; }
+
+  /* Por nave: el nombre y la barra arriba; los cinco números en una grilla de rótulo sobre valor. */
+  .consumos-naves tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .consumos-naves td:nth-child(-n + 2) { grid-column: 1 / -1; }
+  .consumos-naves td:first-child { font-size: 15px; }
+  .consumos-naves td:nth-child(n + 3) { display: grid; gap: 1px; font-size: 15px; }
+  .consumos-naves td:nth-child(n + 3)::before { content: attr(data-l); color: var(--ink-muted); font-size: 11px; font-weight: 700; }
+  .consumos-naves .consumos-num { text-align: left; }
+  .consumos-gasto { min-width: 0; grid-template-columns: minmax(0, 1fr) auto; }
+  .consumos-naves tfoot tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .consumos-naves tfoot td:first-child { grid-column: 1 / -1; }
+  .consumos-naves tfoot td:nth-child(2) { grid-column: auto; display: grid; }
+  .consumos-naves tfoot td:nth-child(n + 2)::before { content: attr(data-l); color: var(--ink-muted); font-size: 11px; font-weight: 700; }
+
+  /* Cargas: fecha e importe en la primera línea, nave y litros en la segunda, la estación abajo. */
+  .consumos-cargas tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .consumos-cargas td:nth-child(1), .consumos-cargas td:nth-child(2) { text-align: left; }
+  .consumos-cargas td:nth-child(1) { order: 1; font-weight: 700; }
+  .consumos-cargas td:nth-child(4) { order: 2; text-align: right; font-weight: 700; }
+  .consumos-cargas td:nth-child(2) { order: 3; }
+  .consumos-cargas td:nth-child(3) { order: 4; text-align: right; }
+  .consumos-cargas td:nth-child(3)::after { content: " L"; }
+  .consumos-cargas td:nth-child(7) { order: 5; grid-column: 1 / -1; font-size: 12px; color: var(--ink-muted); }
+  .consumos-cargas td:nth-child(5), .consumos-cargas td:nth-child(6), .consumos-cargas td:nth-child(8) { display: none; }
+
+  .consumos-archivo-nombre { max-width: 150px; }
+  .consumos-filtro { margin-bottom: 0; }
+}
