@@ -28,7 +28,9 @@ describe("jornada del chofer", () => {
       departureAt: { lt: new Date("2026-12-02T03:00:00Z") }, arrivalAt: { gt: new Date("2026-11-25T03:00:00Z") }
     });
     expect(db.flight.findMany.mock.calls[0][0].where.assignments).toEqual({ some: { driverId: "d" } });
-    expect(db.specialTripAssignment.findMany.mock.calls[0][0].where.driverId).toBe("d");
+    expect(db.specialTripAssignment.findMany.mock.calls[0][0].where).toMatchObject({
+      OR: [{ driverId: "d" }, { coDriverId: "d" }]
+    });
     expect(db.chapelcoVehicleDuty.findMany.mock.calls[0][0].where).toMatchObject({ driverId: "d", status: "ACTIVE" });
     expect(db.schoolRun.findMany.mock.calls[0][0].where).toEqual({
       OR: [{ driverId: "d" }, { extraUnits: { some: { driverId: "d" } } }], serviceDate: { gte: new Date(dia), lt: new Date("2026-12-02") }

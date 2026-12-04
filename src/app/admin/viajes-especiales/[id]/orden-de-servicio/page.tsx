@@ -21,8 +21,8 @@ export default async function SpecialTripOrderPage({ params }: { params: Promise
   const legal = await getLegalCompanies();
   const path = trip.status === "CANCELLED" ? null : specialTripOrderPath(trip);
   const url = path ? `${await siteOrigin()}${path}` : null;
-  const drivers = new Map(trip.assignments.flatMap(({ driver }) => driver ? [[driver.id, driver] as const] : []));
-  const needsCopy = !trip.assignments.length || trip.assignments.some(({ driver }) => !driver?.driverProfile?.phone);
+  const drivers = new Map(trip.assignments.flatMap(({ driver, coDriver }) => [driver, coDriver].flatMap((quien) => quien ? [[quien.id, quien] as const] : [])));
+  const needsCopy = !trip.assignments.length || trip.assignments.some(({ driver, coDriver }) => !driver?.driverProfile?.phone || (coDriver && !coDriver.driverProfile?.phone));
   return (
     <AdminShell title="Orden de servicio" eyebrow="Viajes especiales" role={user.role}
       action={<div className="form-actions no-print">

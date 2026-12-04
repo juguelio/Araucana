@@ -23,16 +23,21 @@ async function saveAssignments(id: string, version: string, items: unknown, conf
   const actor = await getCurrentReservationsUserOrRedirect();
   const parsed = z.array(assignmentSchema).min(editing ? 0 : 1).max(50).safeParse(items);
   if (!parsed.success) return { error: "Elegí una nave por fila (hasta 50)." };
-  const assignments: { tripId: string; vehicleId: string; driverId: string | null; startsAt: Date; endsAt: Date }[] = [];
+  const assignments: { tripId: string; vehicleId: string; coDriverId: string | null; driverId: string | null; startsAt: Date; endsAt: Date }[] = [];
   for (const item of parsed.data) {
     const startsAt = localDateTime(item.start, argentina);
     const endsAt = localDateTime(item.end, argentina);
     if (!startsAt || !endsAt || endsAt <= startsAt) return { error: "Revisá los horarios de cada nave." };
-    assignments.push({ tripId: id, vehicleId: item.vehicleId, driverId: item.driverId || null, startsAt, endsAt });
+    const coDriverId = item.coDriverId?.trim() ? item.coDriverId.trim() : null;
+    if (coDriverId && coDriverId === item.driverId) return { error: "El segundo chofer tiene que ser distinto del chofer de la nave." };
+    assignments.push({ tripId: id, vehicleId: item.vehicleId, driverId: item.driverId || null, coDriverId, startsAt, endsAt });
   }
+  /** Los dos choferes de la fila: el de la nave y el segundo, si lo hay. */
+  const choferesDe = (fila: { driverId: string | null; coDriverId: string | null }) =>
+    [fila.driverId, fila.coDriverId].filter((id): id is string => Boolean(id));
   const overlaps = (a: typeof assignments[number], b: typeof assignments[number]) =>
     a.startsAt < b.endsAt && a.endsAt > b.startsAt &&
-    (a.vehicleId === b.vehicleId || (a.driverId !== null && a.driverId === b.driverId));
+    (a.vehicleId === b.vehicleId || choferesDe(a).some((id) => choferesDe(b).includes(id)));
 
   if (!editing && assignments.some((a, index) => assignments.slice(index + 1).some((b) => overlaps(a, b)))) {
     return { error: "Una nave o un chofer se repite en horarios superpuestos." };
@@ -42,7 +47,7 @@ async function saveAssignments(id: string, version: string, items: unknown, conf
     const trip = await tx.specialTrip.findUnique({
       where: { id }, select: {
         client: true, status: true, updatedAt: true,
-        assignments: { select: { id: true, vehicleId: true, driverId: true, startsAt: true, endsAt: true } }
+        assignments: { select: { id: true, vehicleId: true, driverId: true, coDriverId: true, startsAt: true, endsAt: true } }
       }
     });
     if (!trip || trip.updatedAt.toISOString() !== version ||
@@ -53,11 +58,11 @@ async function saveAssignments(id: string, version: string, items: unknown, conf
     }
     const previous = trip.assignments;
     const previousVehicles = new Set(previous.map((a) => a.vehicleId));
-    const previousDrivers = new Set(previous.map((a) => a.driverId));
+    const previousDrivers = new Set(previous.flatMap(choferesDe));
     const vehicles = [...new Set(assignments.map(a => a.vehicleId))].filter((vehicleId) => !previousVehicles.has(vehicleId));
-    const drivers = [...new Set(assignments.flatMap(a => a.driverId ? [a.driverId] : []))].filter((driverId) => !previousDrivers.has(driverId));
+    const drivers = [...new Set(assignments.flatMap(choferesDe))].filter((driverId) => !previousDrivers.has(driverId));
     await lockFleet(tx, [...previous, ...assignments].map((a) => a.vehicleId));
-    const involvedDrivers = [...new Set([...previous, ...assignments].flatMap((a) => a.driverId ? [a.driverId] : []))].sort();
+    const involvedDrivers = [...new Set([...previous, ...assignments].flatMap(choferesDe))].sort();
     for (const driver of involvedDrivers) await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${driver} FOR NO KEY UPDATE`;
     if (await tx.vehicle.count({ where: { id: { in: vehicles }, isActive: true, kind: { not: "UTILITARIO" } } }) !== vehicles.length ||
         await tx.user.count({ where: { id: { in: drivers }, role: "DRIVER", isActive: true } }) !== drivers.length) {
@@ -65,7 +70,8 @@ async function saveAssignments(id: string, version: string, items: unknown, conf
     }
 
     const matching = (a: typeof assignments[number]) => previous.find((p) =>
-      p.vehicleId === a.vehicleId && p.driverId === a.driverId && +p.startsAt === +a.startsAt && +p.endsAt === +a.endsAt
+      p.vehicleId === a.vehicleId && p.driverId === a.driverId && (p.coDriverId ?? null) === a.coDriverId &&
+      +p.startsAt === +a.startsAt && +p.endsAt === +a.endsAt
     );
     if (editing && assignments.some((a, index) => assignments.slice(index + 1).some((b) =>
       overlaps(a, b) && (!matching(a) || !matching(b))
@@ -76,8 +82,8 @@ async function saveAssignments(id: string, version: string, items: unknown, conf
     if (trip.status !== "CANCELLED") {
       for (const a of changed) {
         hits.push(...await fleetConflicts(tx, a, id));
-        if (a.driverId) {
-          const interval = { ...a, driverId: a.driverId };
+        for (const driverId of choferesDe(a)) {
+          const interval = { ...a, driverId };
           const absence = await driverAbsenceProblem(tx, interval);
           if (absence) return { error: absence };
           hits.push(...await driverConflicts(tx, interval, undefined, id));

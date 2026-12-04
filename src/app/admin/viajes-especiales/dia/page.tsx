@@ -36,7 +36,7 @@ export default async function SpecialTripDayPage({ searchParams }: {
     include: {
       assignments: {
         orderBy: { startsAt: "asc" },
-        select: { startsAt: true, endsAt: true, driverId: true, vehicle: { select: { name: true } }, driver: { select: { name: true, email: true } } }
+        select: { startsAt: true, endsAt: true, driverId: true, coDriverId: true, vehicle: { select: { name: true } }, driver: { select: { name: true, email: true } }, coDriver: { select: { name: true, email: true } } }
       }
     }
   });
@@ -81,7 +81,7 @@ export default async function SpecialTripDayPage({ searchParams }: {
               <tbody>{trips.map((trip) => {
                 const delDia = estadoDelDia(trip, fecha);
                 const naves = navesDelDia(trip.assignments, clave);
-                const choferesDelDia = [...new Set(trip.assignments.flatMap(({ driver }) => driver ? [driver.name?.trim() || driver.email] : []))];
+                const choferesDelDia = [...new Set(trip.assignments.flatMap(({ driver, coDriver }) => [driver, coDriver].flatMap((quien) => quien ? [quien.name?.trim() || quien.email] : [])))];
                 const sinChofer = trip.assignments.length > 0 && trip.assignments.some(({ driverId }) => !driverId);
                 const programada = salidaProgramada(trip.legs, clave);
                 const salida = programada ?? salidaDelDia(trip.assignments, clave)?.startsAt;

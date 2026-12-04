@@ -50,11 +50,12 @@ export function SpecialTripOrderSheet({ trip, legal }: { trip: SpecialTripOrder;
 
       <section>
         <h2 className={styles.sectionTitle}>Naves y choferes</h2>
-        {trip.assignments.length ? <ul className={styles.assignments}>{trip.assignments.map(({ id, driver, vehicle, startsAt, endsAt }) => (
+        {trip.assignments.length ? <ul className={styles.assignments}>{trip.assignments.map(({ id, driver, coDriver, vehicle, startsAt, endsAt }) => (
           <li key={id}>
             <div>
-              <small>Chofer</small>
+              <small>{coDriver ? "Choferes" : "Chofer"}</small>
               <strong>{driver ? driver.name || driver.email : "Chofer sin asignar"}</strong>
+              {coDriver && <p>Segundo chofer · {coDriver.name || coDriver.email}</p>}
               <p>{vehicle.name}{vehicle.internalNumber && ` · Interno ${vehicle.internalNumber}`}{vehicle.licensePlate && ` · Patente ${vehicle.licensePlate}`}</p>
               {vehicle.owner && <p>Titular de la nave · {vehicle.owner}</p>}
             </div>

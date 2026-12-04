@@ -19,7 +19,7 @@ export type AusentesDelDia = Record<string, string>;
 
 /**
  * Desde cuántas horas un servicio de un solo día con un chofer por nave se marca para revisar
- * relevo. Es un umbral a confirmar con Araucana: el sistema todavía no guarda un segundo chofer.
+ * relevo. Es un umbral a confirmar con Araucana; un viaje con segundo chofer asignado no se marca.
  */
 export const HORAS_VIAJE_LARGO = 10;
 const HORA = 3_600_000;
@@ -106,14 +106,16 @@ export function chequeoDelDia({ dia, servicios, manana, restricciones, ausentes,
         sinChofer.push({ servicio, vehicleId: unidad.vehicleId, turno: unidad, quien: nave(unidad.vehicleId), motivo: "Sin chofer" });
         continue;
       }
-      const id = unidad.driverId;
-      const motivo = ausentes[id] ?? restricciones.choferes[id];
-      if (motivo) choferesNoDisponibles.push({ servicio, vehicleId: unidad.vehicleId, turno: unidad, quien: chofer(id), motivo });
-      if (largo) viajesLargos.push({ servicio, vehicleId: unidad.vehicleId, turno: unidad, quien: `${nave(unidad.vehicleId)} · ${chofer(id)}`,
-        motivo: `${Math.round(horas)} h con un solo chofer` });
-      const hoja = hojas.get(id) ?? { choferId: id, chofer: chofer(id), telefono: telefonos[id] ?? null, ausencia: ausentes[id], servicios: [] };
-      if (!hoja.servicios.some((s) => s.servicio.clave === servicio.clave)) hoja.servicios.push({ servicio, nave: nave(unidad.vehicleId), turno: unidad });
-      hojas.set(id, hoja);
+      if (largo && !unidad.coDriverId) viajesLargos.push({ servicio, vehicleId: unidad.vehicleId, turno: unidad,
+        quien: `${nave(unidad.vehicleId)} · ${chofer(unidad.driverId)}`, motivo: `${Math.round(horas)} h con un solo chofer` });
+      // Un viaje puede llevar segundo chofer: los dos trabajan ese día y cada uno tiene su hoja.
+      for (const id of [unidad.driverId, unidad.coDriverId].filter((id): id is string => Boolean(id))) {
+        const motivo = ausentes[id] ?? restricciones.choferes[id];
+        if (motivo) choferesNoDisponibles.push({ servicio, vehicleId: unidad.vehicleId, turno: unidad, quien: chofer(id), motivo });
+        const hoja = hojas.get(id) ?? { choferId: id, chofer: chofer(id), telefono: telefonos[id] ?? null, ausencia: ausentes[id], servicios: [] };
+        if (!hoja.servicios.some((s) => s.servicio.clave === servicio.clave)) hoja.servicios.push({ servicio, nave: nave(unidad.vehicleId), turno: unidad });
+        hojas.set(id, hoja);
+      }
     }
   }
 

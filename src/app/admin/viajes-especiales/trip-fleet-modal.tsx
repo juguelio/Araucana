@@ -102,6 +102,7 @@ export function TripFleetModal({ id, version, client, assignments, vehicles, dri
             <li key={index}>
               <strong>{vehicles.find((option) => option.id === assignment.vehicleId)?.name ?? "Nave"}</strong>
               {" · "}{drivers.find((option) => option.id === assignment.driverId)?.name ?? "Sin chofer"}
+              {assignment.coDriverId ? ` · 2.º chofer: ${drivers.find((option) => option.id === assignment.coDriverId)?.name ?? "?"}` : ""}
               {" · "}{labelForTime(assignment.start)} → {labelForTime(assignment.end)}
             </li>
           ))}
@@ -120,6 +121,7 @@ export function TripFleetModal({ id, version, client, assignments, vehicles, dri
                 <span>
                   <strong>{vehicles.find((option) => option.id === assignment.vehicleId)?.name ?? "Nave"}</strong>
                   {" · "}{drivers.find((option) => option.id === assignment.driverId)?.name ?? "Sin chofer"}
+                  {assignment.coDriverId ? ` · 2.º chofer: ${drivers.find((option) => option.id === assignment.coDriverId)?.name ?? "?"}` : ""}
                   {" · "}{labelForTime(assignment.start)} → {labelForTime(assignment.end)}
                 </span>
                 <button className="ghost-button" type="button" disabled={saving} onClick={() => edit(index)}>Cambiar</button>
@@ -154,6 +156,7 @@ export function TripFleetModal({ id, version, client, assignments, vehicles, dri
           const assignment = {
             vehicleId: String(data.get("vehicleId") ?? ""),
             driverId: String(data.get("driverId") ?? ""),
+            coDriverId: String(data.get("coDriverId") ?? ""),
             start: String(data.get("start") ?? ""),
             end: String(data.get("end") ?? "")
           };
@@ -166,6 +169,14 @@ export function TripFleetModal({ id, version, client, assignments, vehicles, dri
               <label>Hasta<input name="end" type="datetime-local" defaultValue={current?.end ?? range.end} required /></label>
             </div>
             {result.error && <p className="form-alert error" role="alert">{result.error}</p>}
+            <div className="admin-form-grid">
+              <label>Segundo chofer (opcional)
+                <select name="coDriverId" defaultValue={current?.coDriverId ?? ""}>
+                  <option value="">Sin segundo chofer</option>
+                  {drivers.map((driver) => <option key={driver.id} value={driver.id}>{driver.name}</option>)}
+                </select>
+              </label>
+            </div>
             <div className="inline-actions">
               <SelectorNaveYChofer allowUnchanged servicio={client || "Viaje especial"} naveActual={current?.vehicleId} choferActual={current?.driverId}
                 initialNave={inicial?.vehicleId} initialChofer={inicial?.driverId}

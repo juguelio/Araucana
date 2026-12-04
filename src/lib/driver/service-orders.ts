@@ -11,13 +11,13 @@ async function assignedServices(driverIds: string[], date: string) {
     getAirportServiceOrder(date, null, { soloVuelosOperativos: true, incluirVacias: true }),
     prisma.specialTripAssignment.findMany({
       where: {
-        driverId,
+        OR: [{ driverId }, { coDriverId: driverId }],
         startsAt: { lt: to },
         endsAt: { gt: from },
         trip: { status: { not: "CANCELLED" } }
       },
       select: {
-        id: true, driverId: true, startsAt: true, endsAt: true, vehicle: { select: { name: true } },
+        id: true, driverId: true, coDriverId: true, startsAt: true, endsAt: true, vehicle: { select: { name: true } },
         trip: { select: {
           client: true, contactName: true, contactPhone: true, contact: true,
           passengers: true, notes: true, legs: true, destinationSearch: true
@@ -56,7 +56,7 @@ export async function driversWithServiceOrders(driverIds: string[], date: string
   const assigned = new Set([
     ...[...guardias, ...concesiones.flatMap(c => [c, ...(c.extraUnits ?? [])]), ...marcas].map(s => s.driverId),
     ...airport.map((block) => block.vehicle?.driverId),
-    ...special.map((assignment) => assignment.driverId),
+    ...special.flatMap((assignment) => [assignment.driverId, assignment.coDriverId].filter((id): id is string => Boolean(id))),
     ...schedules.flatMap((schedule) => [schedule.driverId, ...schedule.extraUnits.map((unit) => unit.driverId)])
   ]);
   return new Set(driverIds.filter((id) => assigned.has(id)));

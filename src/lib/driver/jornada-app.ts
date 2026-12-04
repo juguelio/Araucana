@@ -49,7 +49,7 @@ async function serviciosPublicos(driverId: string, desde: Date, hasta: Date, con
 
 async function serviciosEspeciales(driverId: string, desde: Date, hasta: Date, conHoja: boolean): Promise<ServicioApp[]> {
   const consulta = {
-    where: { driverId, startsAt: { lt: hasta }, endsAt: { gt: desde }, trip: { status: { not: "CANCELLED" } } },
+    where: { OR: [{ driverId }, { coDriverId: driverId }], startsAt: { lt: hasta }, endsAt: { gt: desde }, trip: { status: { not: "CANCELLED" } } },
     select: { id: true, startsAt: true, endsAt: true, vehicle: { select: camposDeNave },
       trip: { select: { client: true, contact: conHoja, contactName: conHoja, contactPhone: conHoja, passengers: true,
         destinationSearch: true, notes: conHoja, legs: conHoja,

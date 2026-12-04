@@ -46,7 +46,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
     include: {
       assignments: {
         orderBy: { startsAt: "asc" },
-        include: { vehicle: { select: { name: true } }, driver: { select: { name: true, email: true } } }
+        include: { vehicle: { select: { name: true } }, driver: { select: { name: true, email: true } }, coDriver: { select: { name: true, email: true } } }
       },
       sources: { orderBy: [{ sheet: "asc" }, { row: "asc" }] }
     }
@@ -223,6 +223,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
               <li key={assignment.id}>
                 <strong>{assignment.vehicle.name}</strong>
                 <span>{assignment.driver?.name ?? assignment.driver?.email ?? "Sin chofer"}</span>
+                {assignment.coDriver && <span className="muted">2.º chofer · {assignment.coDriver.name ?? assignment.coDriver.email}</span>}
                 <span className="muted">{shortDateTime.format(assignment.startsAt)} → {shortDateTime.format(assignment.endsAt)}</span>
               </li>
             ))}</ul> : (

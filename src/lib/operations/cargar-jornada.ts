@@ -51,7 +51,7 @@ export async function cargarJornada(desde: string, hasta = desde): Promise<Servi
         ]
       },
       select: { id: true, client: true, passengers: true, legs: true, serviceDate: true, endDate: true,
-        assignments: { select: { vehicleId: true, driverId: true, startsAt: true, endsAt: true } } }
+        assignments: { select: { vehicleId: true, driverId: true, coDriverId: true, startsAt: true, endsAt: true } } }
     }),
     prisma.chapelcoOperationDay.findMany({
       where: { serviceDate: { gte: primerDia, lte: ultimoDia } },

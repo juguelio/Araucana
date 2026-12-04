@@ -5,10 +5,13 @@ import { chequeoDelDia, franjaDeHoja, mensajeDeHoja } from "./panel-chequeo";
 const dia = "2026-12-04";
 const inicio = Date.parse(`${dia}T00:00:00-03:00`);
 const fecha = (h: number) => new Date(inicio + h * 3_600_000);
-const viaje = (id: string, desde: number, hasta: number, asignaciones: Array<[string, string | null]>) => ({
+type Asignacion = [vehicleId: string, driverId: string | null] | { vehicleId: string; driverId: string | null; coDriverId?: string };
+const viaje = (id: string, desde: number, hasta: number, asignaciones: Asignacion[]) => ({
   id, cliente: `Cliente ${id}`, pasajeros: 10, origen: "San Martín de los Andes", destino: "Neuquén",
   salida: fecha(desde), llegada: fecha(hasta), primerDia: dia, ultimoDia: dia,
-  asignaciones: asignaciones.map(([vehicleId, driverId]) => ({ vehicleId, driverId, startsAt: fecha(desde), endsAt: fecha(hasta) }))
+  asignaciones: asignaciones.map((a) => Array.isArray(a)
+    ? { vehicleId: a[0], driverId: a[1], startsAt: fecha(desde), endsAt: fecha(hasta) }
+    : { ...a, startsAt: fecha(desde), endsAt: fecha(hasta) })
 });
 const entrada = (viajes: ReturnType<typeof viaje>[], escolares: EntradaJornada["escolares"] = []): EntradaJornada =>
   ({ salidas: [], vuelos: [], viajes, chapelco: [], escolares });
@@ -82,5 +85,15 @@ describe("Chequeo del día", () => {
     const conBetoAusente = chequeoDelDia({ ...base, servicios, ausentes: { c2: "Vacaciones" } });
     expect(conBetoAusente.choferesNoDisponibles).toHaveLength(0);
     expect(conBetoAusente.pendientes).toBe(0);
+  });
+
+  it("un viaje con segundo chofer le arma hoja a los dos y no se marca como viaje largo", () => {
+    const conDos = serviciosDeJornada(entrada([viaje("largo2", 5, 21, [{ vehicleId: "n1", driverId: "c1", coDriverId: "c2" }])]));
+    const chequeo = chequeoDelDia({ ...base, servicios: conDos });
+    expect(chequeo.viajesLargos).toHaveLength(0);
+    expect(chequeo.hojas.map((h) => h.chofer)).toEqual(["Ana Prueba", "Beto Ejemplo"]);
+    const sinBeto = chequeoDelDia({ ...base, servicios: conDos, ausentes: { c2: "Vacaciones" } });
+    expect(sinBeto.choferesNoDisponibles).toMatchObject([{ quien: "Beto Ejemplo", motivo: "Vacaciones" }]);
+    expect(sinBeto.pendientes).toBe(1);
   });
 });

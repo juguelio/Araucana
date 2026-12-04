@@ -21,7 +21,9 @@ export const ETIQUETA_AREA_JORNADA: Record<AreaJornada, string> = {
   concesiones: "Concesiones"
 };
 
-export type UnidadJornada = { vehicleId: string; driverId: string | null };
+export type UnidadJornada = { vehicleId: string; driverId: string | null;
+  /** Segundo chofer de la nave en un viaje especial (`SpecialTripAssignment.coDriverId`). */
+  coDriverId?: string | null };
 
 export type ServicioDeJornada = {
   /** `salida:<id>`, `vuelo:<flightId>`, `privado:<reservationId>`, `viaje:<tripId>`, `chapelco:<routeId>:<día>`, `escolar:<runId>`. */
@@ -152,9 +154,9 @@ export function serviciosDeJornada(entrada: EntradaJornada): ServicioDeJornada[]
     servicios.push({
       clave: `viaje:${viaje.id}`, area: "especiales", titulo: viaje.cliente, corto: viaje.cliente, desde, hasta,
       llegadaItinerario: viaje.llegada ? ms(viaje.llegada) : null,
-      turnosDeNave: asignadas.map((a) => ({ vehicleId: a.vehicleId, driverId: a.driverId, desde: ms(a.startsAt), hasta: ms(a.endsAt) })),
+      turnosDeNave: asignadas.map((a) => ({ vehicleId: a.vehicleId, driverId: a.driverId, coDriverId: a.coDriverId, desde: ms(a.startsAt), hasta: ms(a.endsAt) })),
       origen: lugarDeJornada(viaje.origen), destino: lugarDeJornada(viaje.destino), pasajeros: viaje.pasajeros,
-      unidades: sinRepetir(asignadas.map(({ vehicleId, driverId }) => ({ vehicleId, driverId }))),
+      unidades: sinRepetir(asignadas.map(({ vehicleId, driverId, coDriverId }) => ({ vehicleId, driverId, coDriverId }))),
       asignar: { kind: "ESPECIAL", id: viaje.id }, href: `/admin/viajes-especiales/${viaje.id}`
     });
   }

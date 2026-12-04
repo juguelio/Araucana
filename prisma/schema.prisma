@@ -29,6 +29,7 @@ model User {
   chapelcoDuties ChapelcoVehicleDuty[]
   airportDuties AirportVehicleAssignment[]
   specialTripAssignments SpecialTripAssignment[]
+  specialTripCoAssignments SpecialTripAssignment[] @relation("SpecialTripCoDriver")
   scheduleDuties Schedule[]
   scheduleUnitDuties ScheduleUnit[]
   driverProfile DriverProfile?
@@ -889,11 +890,15 @@ model SpecialTripAssignment {
   vehicle   Vehicle     @relation(fields: [vehicleId], references: [id])
   driverId  String?
   driver    User?       @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  /** Segundo chofer del viaje largo: la nave viaja con dos y el papel tiene que nombrar a los dos. */
+  coDriverId String?
+  coDriver   User?      @relation("SpecialTripCoDriver", fields: [coDriverId], references: [id], onDelete: SetNull)
   startsAt  DateTime
   endsAt    DateTime
 
   @@index([vehicleId, startsAt, endsAt])
   @@index([tripId])
+  @@index([coDriverId])
 }
 
 model SpecialTripSource {

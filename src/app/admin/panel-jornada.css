@@ -332,3 +332,6 @@
   .panel-chequeo-resumen > div { flex: 1; min-width: 0; }
   .panel-chequeo-grupo h3 small { display: none; }
 }
+
+/* Segundo chofer: el bloque dice que el viaje lleva dos. */
+.panel-jornada-doble { font-weight: 600; opacity: .85; white-space: nowrap; }

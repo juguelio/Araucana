@@ -12,7 +12,8 @@ export async function getSpecialTripOrder(id: string) {
         select: {
           id: true, startsAt: true, endsAt: true,
           vehicle: { select: { name: true, licensePlate: true, internalNumber: true, owner: true } },
-          driver: { select: { id: true, name: true, email: true, driverProfile: { select: { phone: true, documentNumber: true } } } }
+          driver: { select: { id: true, name: true, email: true, driverProfile: { select: { phone: true, documentNumber: true } } } },
+          coDriver: { select: { id: true, name: true, email: true, driverProfile: { select: { phone: true, documentNumber: true } } } }
         }
       }
     }

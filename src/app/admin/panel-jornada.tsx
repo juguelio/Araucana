@@ -230,6 +230,12 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
   const ctx: ContextoPanel = { naves, choferes, traslados };
   const nombreNave = new Map(naves.map((n) => [n.id, n.name]));
   const nombreChofer = (id: string | null | undefined) => (id && choferes.find((c) => c.id === id)?.label) || "Sin chofer";
+  /** Los dos choferes de la nave, si el viaje lleva segundo: «Ana Prueba y Beto Ejemplo». */
+  const nombresDe = (unidad?: ServicioDeJornada["unidades"][number]) => {
+    if (!unidad) return "Sin chofer";
+    const nombres = [unidad.driverId, unidad.coDriverId].filter((id): id is string => Boolean(id)).map((id) => nombreChofer(id));
+    return nombres.length ? nombres.join(" y ") : "Sin chofer";
+  };
   const esHoy = dia === hoy;
   // Hoy, ahora; otro día, cómo arranca (si viene) o cómo terminó (si ya pasó).
   const aLas = esHoy ? ahoraEnArgentina(ahora).minutos : dia > hoy ? 0 : 1440;
@@ -246,7 +252,8 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
   const libresParaRegreso = avisos.filter((a) => a.desde <= ahora);
   const revisar = visibles.filter((s) => dia >= hoy && s.area === "especiales" && s.unidades.length &&
     (!s.destino || !s.origen || s.llegadaItinerario == null) && s.unidades.some((u) => !busqueda ||
-      coincidencias.naves.has(u.vehicleId) || Boolean(u.driverId && coincidencias.choferes.has(u.driverId))));
+      coincidencias.naves.has(u.vehicleId) ||
+      Boolean([u.driverId, u.coDriverId].some((id) => id && coincidencias.choferes.has(id)))));
   const opciones = (dia < hoy ? [] : opcionesDeRegreso(armarPlan(pendientes, dia), plan, dia, aLas, ctx)).filter(({ par, turno }) =>
     (!busqueda || coincidencias.naves.has(par.nave) || coincidencias.choferes.has(par.chofer)) &&
     !ausencias.some((a) => a.aprobada && a.driverId === par.chofer && a.desde <= ahoraEnArgentina(turno.servicio.hasta - 1).dia && a.hasta >= dia) &&
@@ -257,21 +264,23 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
   const porServicio = recursos === "servicios";
   const etiquetaFilas = porServicio ? "servicios" : recursos;
   const servicioPorClave = new Map(visibles.map((s) => [s.clave, s]));
-  const campo = porNave ? "vehicleId" : "driverId";
-  const deLaFila = (id: string) => porServicio ? [servicioPorClave.get(id)!] : visibles.filter((s) => s.unidades.some((u) => u[campo] === id));
+  /** La unidad involucra al recurso de la fila: en la vista de choferes, también como segundo chofer. */
+  const involucra = (unidad: ServicioDeJornada["unidades"][number], id: string) =>
+    porNave ? unidad.vehicleId === id : (unidad.driverId === id || unidad.coDriverId === id);
+  const deLaFila = (id: string) => porServicio ? [servicioPorClave.get(id)!] : visibles.filter((s) => s.unidades.some((u) => involucra(u, id)));
   const ids = new Set<string>(porNave ? coincidencias.naves : coincidencias.choferes);
   if (busqueda) {
     for (const unidad of visibles.flatMap((s) => s.unidades)) {
-      if (porNave ? unidad.driverId && coincidencias.choferes.has(unidad.driverId) : coincidencias.naves.has(unidad.vehicleId)) {
-        const id = unidad[campo];
-        if (id) ids.add(id);
+      if (porNave ? [unidad.driverId, unidad.coDriverId].some((id) => id && coincidencias.choferes.has(id)) : coincidencias.naves.has(unidad.vehicleId)) {
+        if (porNave) { ids.add(unidad.vehicleId); continue; }
+        for (const id of [unidad.driverId, unidad.coDriverId]) if (id && coincidencias.choferes.has(id)) ids.add(id);
       }
     }
   }
   // Primero las que trabajan (por hora del primer servicio), después las libres.
   const primerServicio = (id: string) => Math.min(...deLaFila(id).filter((s) => !s.sinHorario).map((s) => s.desde), Infinity);
   const filas = porServicio ? visibles.filter((s) => !busqueda || s.unidades.some((u) =>
-    coincidencias.naves.has(u.vehicleId) || Boolean(u.driverId && coincidencias.choferes.has(u.driverId))))
+    coincidencias.naves.has(u.vehicleId) || Boolean([u.driverId, u.coDriverId].some((id) => id && coincidencias.choferes.has(id)))))
     .sort((a, b) => AREAS_DEL_PANEL.indexOf(a.area) - AREAS_DEL_PANEL.indexOf(b.area) || a.desde - b.desde || a.clave.localeCompare(b.clave))
     .map((s) => ({ id: s.clave, label: s.corto, seats: 0 })) : (porNave ? naves.map((n) => ({ id: n.id, label: n.name, seats: n.seats })) : choferes.map((c) => ({ ...c, seats: 0 })))
     .filter((fila) => (!busqueda || ids.has(fila.id)) && (!area.length || incluirSinServicios || deLaFila(fila.id).length > 0))
@@ -392,10 +401,10 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
         {listado.items.map((fila, indice) => {
           const porTipo = porServicio ? servicioPorClave.get(fila.id) : undefined;
           const cabeceraArea = porTipo && (indice === 0 || servicioPorClave.get(listado.items[indice - 1].id)?.area !== porTipo.area);
-          const equipo = porTipo?.unidades.map((u) => [nombreNave.get(u.vehicleId), nombreChofer(u.driverId)].filter(Boolean).join(" · ")).join(" / ");
+          const equipo = porTipo?.unidades.map((u) => [nombreNave.get(u.vehicleId), nombresDe(u)].filter(Boolean).join(" · ")).join(" / ");
           const nave = porNave ? flota.find((d) => d.nave.id === fila.id) : undefined;
           const ausencia = porNave ? undefined : ausentesHoy.get(fila.id);
-          const turno = porNave ? undefined : plan.find((t) => t.desde <= aLas && aLas < t.hasta && t.unidades.some((u) => u.driverId === fila.id));
+          const turno = porNave ? undefined : plan.find((t) => t.desde <= aLas && aLas < t.hasta && t.unidades.some((u) => involucra(u, fila.id)));
           const tarjetas = deLaFila(fila.id);
           const restriccion = porTipo ? undefined : porNave ? restricciones.naves[fila.id] : restricciones.choferes[fila.id];
           const conHorario = tarjetas.filter((s) => !s.sinHorario);
@@ -436,18 +445,20 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
               {conHorario.map((s) => {
                 const desde = minutosDelDia(dia, s.desde), hasta = minutosDelDia(dia, s.hasta);
                 const etiqueta = franja(s);
-                const otras = porTipo ? 0 : s.unidades.filter((u) => u[campo] !== fila.id).length;
+                const otras = porTipo ? 0 : s.unidades.filter((u) => !involucra(u, fila.id)).length;
                 const avance = esHoy ? Math.min(1, Math.max(0, (aLas - desde) / Math.max(1, hasta - desde))) : 0;
-                const conQuien = porTipo ? equipo : porNave ? nombreChofer(s.unidades.find((u) => u.vehicleId === fila.id)?.driverId)
-                  : nombreNave.get(s.unidades.find((u) => u.driverId === fila.id)?.vehicleId ?? "") ?? "";
-                const propia = porTipo ? s.unidades : s.unidades.filter((u) => u[campo] === fila.id);
+                const unidadDeLaFila = s.unidades.find((u) => involucra(u, fila.id));
+                const conQuien = porTipo ? equipo : porNave ? nombresDe(unidadDeLaFila)
+                  : nombreNave.get(unidadDeLaFila?.vehicleId ?? "") ?? "";
+                const doble = Boolean(unidadDeLaFila?.coDriverId);
+                const propia = porTipo ? s.unidades : s.unidades.filter((u) => involucra(u, fila.id));
                 const sinChofer = porNave && propia.some((u) => !u.driverId);
                 return <button key={s.clave} type="button" className="panel-jornada-bloque" data-area={s.area} data-conflicto={conflicto(propia) || undefined}
                   data-turno={s.turnoDeclarado ? true : undefined} data-estado={esHoy && !s.turnoDeclarado ? (avance >= 1 ? "hecho" : avance > 0 ? "curso" : undefined) : undefined}
                   onClick={() => abrir(s)} title={`${ETIQUETA_AREA[s.area]} · ${s.titulo} · ${etiqueta}${recorrido(s) ? ` · ${recorrido(s)}` : ""} · ${conQuien}${otras ? ` · +${otras} ${porNave ? "naves" : "choferes"}` : ""}`}
                   style={{ "--piso": pisos.get(s.clave), "--desde": `${pos(desde)}%`, "--duracion": `${pos(hasta) - pos(desde)}%`, "--avance": avance } as CSSProperties}>
                   {!lineaDeTiempo && <span className="panel-agenda-area">{ETIQUETA_AREA[s.area]}</span>}
-                  <strong>{s.corto}{s.demora ? <span className="panel-demora" data-tono={s.demora.minutos > 0 ? "atrasado" : "adelantado"}
+                  <strong>{s.corto}{doble && <span className="panel-jornada-doble" title="El viaje lleva dos choferes"> · 2 choferes</span>}{s.demora ? <span className="panel-demora" data-tono={s.demora.minutos > 0 ? "atrasado" : "adelantado"}
                     title={`La aerolínea informó ${horaPlan(dia, minutosDelDia(dia, s.demora.estimado))} en vez de ${horaPlan(dia, minutosDelDia(dia, s.demora.programado))}`}>
                     {s.demora.minutos > 0 ? `+${s.demora.minutos}′` : `${s.demora.minutos}′`}
                   </span> : null}</strong><small>{etiqueta}{s.destino && s.destino !== s.origen ? ` · → ${s.destino}` : ""}{sinChofer ? <b className="panel-jornada-falta"> · Sin chofer</b>

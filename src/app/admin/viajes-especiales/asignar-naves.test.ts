@@ -46,3 +46,29 @@ it("edita las naves sin reemplazar las asignaciones que no cambiaron y devuelve 
   expect(db.remove).not.toHaveBeenCalled();
   expect(db.driverConflicts).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ driverId: "d2" }), undefined, "t");
 });
+
+it("guarda el segundo chofer de la nave y lo controla como cualquier chofer", async () => {
+  db.count.mockReset();
+  db.count.mockResolvedValueOnce(1).mockResolvedValueOnce(2);
+  expect(await asignarNavesPendientes("t", version, [{ ...units[0], coDriverId: "d2" }], "")).toEqual({ ok: true });
+  expect(db.insert).toHaveBeenCalledWith({ data: [expect.objectContaining({ vehicleId: "v1", driverId: "d1", coDriverId: "d2" })] });
+  expect(db.driverConflicts).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ driverId: "d1" }), undefined, "t");
+  expect(db.driverConflicts).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ driverId: "d2" }), undefined, "t");
+});
+
+it("no acepta al mismo chofer dos veces en la misma nave", async () => {
+  expect(await asignarNavesPendientes("t", version, [{ ...units[0], coDriverId: "d1" }], "")).toHaveProperty("error");
+  expect(db.insert).not.toHaveBeenCalled();
+});
+
+it("no deja que el segundo chofer de una nave quede en otra nave a la misma hora", async () => {
+  expect(await asignarNavesPendientes("t", version, [{ ...units[0], coDriverId: "d2" }, units[1]], "")).toHaveProperty("error");
+  expect(db.insert).not.toHaveBeenCalled();
+});
+
+it("el segundo chofer se guarda vacío como null cuando no se elige", async () => {
+  db.count.mockReset();
+  db.count.mockResolvedValue(1);
+  expect(await asignarNavesPendientes("t", version, [{ ...units[0], coDriverId: "" }], "")).toEqual({ ok: true });
+  expect(db.insert).toHaveBeenCalledWith({ data: [expect.objectContaining({ coDriverId: null })] });
+});

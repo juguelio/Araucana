@@ -52,7 +52,7 @@ it("ordena juntos el IN y el viaje especial del chofer, conservando el reparto d
   ]);
   vi.mocked(getAirportServiceOrder).mockResolvedValue({ blocks, oficina: office });
   vi.mocked(prisma.specialTripAssignment.findMany).mockResolvedValue([{
-    id: "especial", tripId: "t1", driverId: "c1", vehicleId: "v1",
+    id: "especial", tripId: "t1", driverId: "c1", coDriverId: null, vehicleId: "v1",
     startsAt: new Date("2026-11-24T17:00:00Z"), endsAt: new Date("2026-11-25T23:00:00Z")
   }]);
 
@@ -61,7 +61,8 @@ it("ordena juntos el IN y el viaje especial del chofer, conservando el reparto d
   expect(getAirportServiceOrder).toHaveBeenCalledWith("2026-11-24", null, { soloVuelosOperativos: true, incluirVacias: true });
   expect(prisma.specialTripAssignment.findMany).toHaveBeenCalledWith(expect.objectContaining({
     where: {
-      driverId: { in: ["c1"] }, startsAt: { lt: new Date("2026-11-25T03:00:00Z") },
+      OR: [{ driverId: { in: ["c1"] } }, { coDriverId: { in: ["c1"] } }],
+      startsAt: { lt: new Date("2026-11-25T03:00:00Z") },
       endsAt: { gt: new Date("2026-11-24T03:00:00Z") }, trip: { status: { not: "CANCELLED" } }
     }
   }));
@@ -74,7 +75,7 @@ it("ordena juntos el IN y el viaje especial del chofer, conservando el reparto d
 it("habilita la hoja sólo para asignaciones de hoy, incluida la nave adicional de una ruta", async () => {
   vi.mocked(prisma.schedule.findMany).mockResolvedValue([schedule]);
   vi.mocked(prisma.specialTripAssignment.findMany).mockResolvedValue([{
-    id: "v1", tripId: "t1", driverId: "especial", vehicleId: "n1",
+    id: "v1", tripId: "t1", driverId: "especial", coDriverId: null, vehicleId: "n1",
     startsAt: new Date("2026-11-23T15:00:00Z"), endsAt: new Date("2026-11-25T15:00:00Z")
   }]);
   const drivers = ["principal", "adicional", "especial", "sin-viajes"];
