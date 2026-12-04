@@ -42,6 +42,7 @@ import { argentinaDateKey, argentinaDayStart } from "@/lib/booking/admin-filters
 import { prisma } from "@/lib/db/prisma";
 import { terminalDe } from "@/lib/public-service/board";
 import { formatoHoras, resumenPorChofer } from "@/lib/public-service/workdays";
+import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
 import { createExpenseAction, createSalaryPaymentAction } from "./actions";
 import { NuevoEgreso, PagoDeSueldo } from "./modales";
 import "./contabilidad.css";
@@ -57,6 +58,9 @@ const COLUMNAS = ["fecha", "categoria", "monto", "nave", "persona", "nota"] as c
 type Columna = (typeof COLUMNAS)[number];
 const POR_DEFECTO: OrdenDeListado<Columna> = { columna: "fecha", direccion: "desc" };
 const mesFormatter = new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric", timeZone: "UTC" });
+const formatoLitros = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
+const formatoKm = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
+const formatoPlata = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
 const fechaCortaFormatter = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
 const VISTA_ETIQUETA: Record<VistaDeIngresos, string> = { mes: "Mes", semana: "Semana", dia: "Día", rango: "Desde/hasta" };
 
@@ -128,7 +132,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
     `${BASE}?month=${mesDestino}${destino === "resumen" ? "" : `&seccion=${destino}`}`;
 
   const periodoIngresos = periodoDeIngresos(params);
-  const [report, incomeReport, vehicles, personas, pagos, mesRows] = await Promise.all([
+  const [report, incomeReport, vehicles, personas, pagos, cargasYpfDelMes, mesRows] = await Promise.all([
     getAccountingReport({ period }),
     getAccountingReport({ period: periodoIngresos.period }),
     prisma.vehicle.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -141,6 +145,11 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
     prisma.accountingEntry.findMany({
       where: { category: { in: ["DRIVER_SALARY", "SECRETARY_SALARY"] }, salaryPeriod: mes, userId: { not: null } },
       select: { userId: true, amountCents: true, currency: true }
+    }),
+    // Cargas del reporte de YPF del mes: el dato real de combustible, no lo que se carga a mano.
+    prisma.fuelLoad.findMany({
+      where: { occurredAt: { gte: period.from, lt: period.to } },
+      select: { vehicleId: true, plate: true, liters: true, amountArs: true, odometerKm: true, occurredAt: true, vehicle: { select: { id: true, name: true, internalNumber: true } } }
     }),
     prisma.schedule.findMany({
       where: {
@@ -171,6 +180,27 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       })
   );
   const mesLabel = mesFormatter.format(period.from);
+  // Si el mes elegido no tiene reporte subido, mostramos el último que sí: decir «sin cargas» cuando el
+  // cliente acaba de subir el de noviembre es peor que mostrar el de noviembre y aclararlo.
+  let cargasYpf = cargasYpfDelMes;
+  let periodoYpfLabel = mesLabel;
+  if (cargasYpf.length === 0) {
+    const ultima = await prisma.fuelLoad.findFirst({ orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });
+    if (ultima) {
+      const desde = new Date(Date.UTC(ultima.occurredAt.getUTCFullYear(), ultima.occurredAt.getUTCMonth(), 1));
+      const hasta = new Date(Date.UTC(ultima.occurredAt.getUTCFullYear(), ultima.occurredAt.getUTCMonth() + 1, 1));
+      cargasYpf = await prisma.fuelLoad.findMany({
+        where: { occurredAt: { gte: desde, lt: hasta } },
+        select: { vehicleId: true, plate: true, liters: true, amountArs: true, odometerKm: true, occurredAt: true, vehicle: { select: { id: true, name: true, internalNumber: true } } }
+      });
+      periodoYpfLabel = mesFormatter.format(desde);
+    }
+  }
+  const consumoYpf = consumoPorNave(
+    cargasYpf.map((carga) => ({ ...carga, liters: Number(carga.liters), amountArs: Number(carga.amountArs) }))
+  );
+  const litrosYpf = consumoYpf.reduce((total, fila) => total + fila.litros, 0);
+  const importeYpf = consumoYpf.reduce((total, fila) => total + fila.importeArs, 0);
   const cargas = report.expenses.filter((entry) => entry.category === "FUEL");
   const porNave = new Map<string, { nave: string; moneda: string; centavos: number }>();
   for (const carga of cargas) {
@@ -473,21 +503,34 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                 )}
                 <div className="cont-combustible" id="combustible">
                   <h3>Combustible por nave</h3>
-                  {navesDeCombustible.length ? (
-                    <ul role="list">
-                      {navesDeCombustible.map((grupo, indice) => (
-                        <li key={`${grupo.nave}-${grupo.moneda}-${indice}`}>
-                          <span>{grupo.nave}</span>
-                          <strong className="cont-num">{importeConMoneda(grupo.centavos, grupo.moneda)}</strong>
-                        </li>
-                      ))}
-                    </ul>
+                  {consumoYpf.length ? (
+                    <>
+                      <p className="cont-combustible-periodo">
+                        Reporte de YPF Ruta · {periodoYpfLabel} · {formatoLitros.format(litrosYpf)} L · {formatoPlata.format(importeYpf)}
+                      </p>
+                      <ul role="list">
+                        {consumoYpf.slice(0, 6).map((fila) => (
+                          <li key={fila.clave}>
+                            <span>
+                              {fila.nave}
+                              {fila.interno ? <span className="muted"> · interno {fila.interno}</span> : null}
+                            </span>
+                            <span className="cont-combustible-detalle muted">
+                              {formatoLitros.format(fila.litros)} L
+                              {fila.km ? ` · ${formatoKm.format(fila.km)} km` : ""}
+                              {fila.costoPorKm ? ` · ${formatoPlata.format(fila.costoPorKm)}/km` : ""}
+                            </span>
+                            <strong className="cont-num">{formatoPlata.format(fila.importeArs)}</strong>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
                   ) : (
-                    <p className="muted">Sin cargas de combustible en {mesLabel}.</p>
+                    <p className="muted">Todavía no se subió ningún reporte de combustible.</p>
                   )}
                   <div className="cont-combustible-pie">
-                    {cargas.length ? <Link href={`${BASE}?month=${mes}&seccion=egresos&gasto=combustible`}>Ver las {cargas.length} cargas</Link> : null}
-                    <NuevoEgreso combustible action={createExpenseAction} vehicles={vehicles} mes={mes} fecha={fechaSugerida} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion} />
+                    {consumoYpf.length ? <Link href="/admin/naves/consumos">Ver todas las cargas</Link> : null}
+                    <Link href="/admin/naves/consumos">Subir reporte de YPF</Link>
                   </div>
                 </div>
               </div>

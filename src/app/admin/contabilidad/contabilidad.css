@@ -142,3 +142,8 @@
   .cont-tabla-ingresos .cont-c-estado { order: 5; margin-left: auto; }
   .cont-tabla-ingresos td[colspan], .cont-tabla-egresos td[colspan] { flex-basis: 100%; }
 }
+
+/* Combustible del reporte de YPF: período mostrado y detalle por nave (litros · km · $/km). */
+.cont-combustible-periodo { margin: 0 0 6px; font-size: 12px; color: #55606b; }
+.cont-combustible li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.cont-combustible-detalle { font-size: 12px; font-variant-numeric: tabular-nums; }

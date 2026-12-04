@@ -352,3 +352,10 @@ a.naves-fila-que:hover, a.naves-fila-que:focus-visible { color: var(--primary); 
   .naves-asignar-servicio { align-items: stretch; }
   .naves-asignar-servicio .button { width: 100%; }
 }
+
+/* Kilometraje y preventivo en la fila de la flota: el km sale del odómetro de las cargas de YPF. */
+.naves-fila-km { font-variant-numeric: tabular-nums; font-weight: 600; color: #1f2a37; }
+.naves-fila-service { color: #55606b; }
+.naves-fila-service[data-estado="proximo"] { color: #8a5a00; font-weight: 600; }
+.naves-fila-service[data-estado="vencido"] { color: #a3231b; font-weight: 700; }
+.naves-fila-service[data-estado="sin-dato"] { color: #6b7280; font-style: italic; }

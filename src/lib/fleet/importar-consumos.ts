@@ -52,6 +52,21 @@ export async function importarConsumos(filas: FilaDeReporte[]): Promise<ResumenD
     }
     await prisma.fuelLoad.create({ data: { ...fila, liters: litros, amountArs: new Prisma.Decimal(fila.amountArs.toFixed(2)), vehicleId } });
     creadas += 1;
+
+    // El odómetro que anota el playero es el kilometraje real de la unidad: con esto el service
+    // preventivo se mantiene solo, sin que nadie lo copie a mano. Nunca baja el km ya conocido.
+    if (vehicleId && fila.odometerKm) {
+      const ultima = await prisma.vehicleOdometerReading.findFirst({
+        where: { vehicleId },
+        orderBy: { km: "desc" },
+        select: { km: true }
+      });
+      if (!ultima || fila.odometerKm > ultima.km) {
+        await prisma.vehicleOdometerReading.create({
+          data: { vehicleId, km: fila.odometerKm, readAt: fila.occurredAt, source: "YPF" }
+        });
+      }
+    }
   }
 
   return { leidas: filas.length, creadas, yaEstaban, sinUnidad, patentesSinUnidad: [...patentesSinUnidad] };

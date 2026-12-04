@@ -49,11 +49,18 @@ export default async function ServiceDeNavePage({ params, searchParams }: Props)
     take: 5
   });
   const ultimaLectura = lecturas[0] ?? null;
+  // El odómetro del reporte de YPF es otra fuente de km: vale el más alto de las dos.
+  const cargaYpf = await prisma.fuelLoad.findFirst({
+    where: { vehicleId: id, odometerKm: { not: null } },
+    orderBy: { odometerKm: "desc" },
+    select: { odometerKm: true, occurredAt: true }
+  });
   const ultimoServiceKm = planillas.length ? Math.max(...planillas.map((p) => p.odometerKm)) : null;
+  const kmConocido = Math.max(ultimaLectura?.km ?? 0, cargaYpf?.odometerKm ?? 0) || null;
   const estadoKm = estadoKilometraje({
     intervalo: nave.serviceIntervalKm,
     ultimoServiceKm,
-    ultimaLecturaKm: ultimaLectura?.km ?? null
+    ultimaLecturaKm: kmConocido
   });
 
   const ultima = planillas[0];
@@ -107,9 +114,11 @@ export default async function ServiceDeNavePage({ params, searchParams }: Props)
         </div>
         <p className="svc-km-estado" data-alerta={estadoKm.estado === "vencido" || estadoKm.estado === "proximo" || undefined}>{textoKilometraje(estadoKm)}</p>
         <p className="muted">
-          {ultimaLectura
-            ? `Última lectura: ${km(ultimaLectura.km)} · ${diaUtc(ultimaLectura.readAt)}`
-            : "Todavía no hay lecturas de kilometraje entre services."}
+          {cargaYpf && (cargaYpf.odometerKm ?? 0) >= (ultimaLectura?.km ?? 0)
+            ? `Último odómetro: ${km(cargaYpf.odometerKm ?? 0)} · ${diaUtc(cargaYpf.occurredAt)} (reporte de YPF)`
+            : ultimaLectura
+              ? `Última lectura: ${km(ultimaLectura.km)} · ${diaUtc(ultimaLectura.readAt)}`
+              : "Todavía no hay lecturas de kilometraje entre services."}
         </p>
         <form className="svc-km-form" action={createOdometerReadingAction}>
           <input type="hidden" name="vehicleId" value={id} />

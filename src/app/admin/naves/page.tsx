@@ -22,6 +22,7 @@ import {
   leerPestanaDeFlota,
   type PestanaDeFlota
 } from "@/lib/vehicles/estado-en-flota";
+import { estadoKilometraje, textoKilometraje } from "@/lib/vehicles/odometer";
 import { AREA_LABEL, type Recorrido } from "@/lib/vehicles/ficha";
 import { proximoYHoy, type ServicioDeNave } from "@/lib/vehicles/servicio-en-curso";
 import { enlaceAlMapa } from "@/lib/vehicles/enlace-mapa";
@@ -56,6 +57,7 @@ function lugarCorto(lugar: string) {
   return lugar.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim() === "san martin de los andes" ? "San Martín" : lugar;
 }
 
+const numeroKm = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
 const horaArgentina = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hour12: false });
 const diaCorto = new Intl.DateTimeFormat("es-AR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
 
@@ -106,12 +108,12 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
   const primerDiaAsignar = shiftDateKey(fechaAsignar, -3);
   const ultimoDiaAsignar = shiftDateKey(fechaAsignar, 3);
 
-  const [flota, danios, servicios, senales, mapa, ocupaciones, choferes] = await Promise.all([
+  const [flota, danios, servicios, senales, mapa, ocupaciones, cargas, choferes] = await Promise.all([
     prisma.vehicle.findMany({
       include: {
         _count: { select: { seats: true } },
-        odometerReadings: { orderBy: { readAt: "desc" }, take: 1, select: { readAt: true } },
-        serviceSheets: { orderBy: { servicedAt: "desc" }, take: 1, select: { servicedAt: true } }
+        odometerReadings: { orderBy: { readAt: "desc" }, take: 1, select: { km: true, readAt: true } },
+        serviceSheets: { orderBy: { servicedAt: "desc" }, take: 1, select: { servicedAt: true, odometerKm: true } }
       }
     }),
     prisma.vehicleDamage.findMany({ where: { status: { not: "REPARADO" } }, select: { vehicleId: true, status: true, severity: true } }),
@@ -119,6 +121,9 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
     cargarSenalesDeChoferes(ahora),
     cargarMapaDeRecorridos(fechaAsignar, true),
     cargarOcupacionDelDia(primerDiaAsignar, ultimoDiaAsignar),
+    // El odómetro que anota el playero en YPF: entra solo con el reporte mensual y es la fuente más
+    // barata de kilometraje real de la flota.
+    prisma.fuelLoad.findMany({ where: { vehicleId: { not: null }, odometerKm: { not: null } }, select: { vehicleId: true, odometerKm: true, occurredAt: true } }),
     prisma.user.findMany({ where: { isActive: true, role: "DRIVER" }, orderBy: [{ name: "asc" }, { email: "asc" }], select: { id: true, name: true, email: true, driverProfile: { select: { licenseCategory: true, licenseExpiresAt: true, criminalRecordExpiresAt: true } } } })
   ]);
 
@@ -140,6 +145,13 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
     ...crew,
     vehicles: crew.vehicles.filter((vehicle) => vehicle.id === vehicleId)
   });
+  // Km por nave: la carga de YPF más alta de cada unidad (con su fecha) y la última lectura cargada.
+  const kmPorCarga = new Map<string, { km: number; at: Date }>();
+  for (const carga of cargas) {
+    if (!carga.vehicleId || !carga.odometerKm || carga.odometerKm <= 0) continue;
+    const previo = kmPorCarga.get(carga.vehicleId);
+    if (!previo || carga.odometerKm > previo.km) kmPorCarga.set(carga.vehicleId, { km: carga.odometerKm, at: carga.occurredAt });
+  }
   const ultimaReferenciaKm = new Map<string, Date | null>();
   for (const vehicle of flota) {
     const fechas = [vehicle.odometerReadings[0]?.readAt, vehicle.serviceSheets[0]?.servicedAt].filter(
@@ -166,8 +178,19 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
       ultimaReferenciaKmAt: ultimaReferenciaKm.get(vehicle.id) ?? null
     };
     const estado = estadoDeNave(datos);
+    // Km de la unidad: la lectura más alta entre lo anotado en el panel y el odómetro del playero de
+    // YPF. El reporte puede ser del mes pasado, así que se toma el máximo y no la última fecha.
+    const lectura = vehicle.odometerReadings[0];
+    const carga = kmPorCarga.get(vehicle.id);
+    const kmActual = Math.max(lectura?.km ?? 0, carga?.km ?? 0) || null;
+    const planilla = vehicle.serviceSheets[0] ?? null;
+    const preventivo = estadoKilometraje({
+      intervalo: vehicle.serviceIntervalKm,
+      ultimoServiceKm: planilla?.odometerKm ?? null,
+      ultimaLecturaKm: kmActual
+    });
     const alertas = alertasDeNave(datos, ahora);
-    return { vehicle, estado, alertas, enCurso, senal, proximo, proximoDia: proximo ? diaDe(proximo) : null, serviciosHoy: hoy };
+    return { vehicle, estado, alertas, enCurso, senal, proximo, proximoDia: proximo ? diaDe(proximo) : null, serviciosHoy: hoy, kmActual, preventivo };
   });
 
   const cuentas = Object.fromEntries(
@@ -384,7 +407,7 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
           {pagina.items.map((vehicle) => {
             const fila = porId.get(vehicle.id);
             if (!fila) return null;
-            const { estado, alertas, enCurso, senal, proximo, proximoDia, serviciosHoy } = fila;
+            const { estado, alertas, enCurso, senal, proximo, proximoDia, serviciosHoy, kmActual, preventivo } = fila;
             const ficha = `/admin/naves/${vehicle.id}`;
             const nombre = vehicle.internalNumber ? `Interno ${vehicle.internalNumber}` : vehicle.name;
             const puedeAsignar = vehicle.isActive && vehicle.kind !== "UTILITARIO";
@@ -443,6 +466,22 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
                       <span className={vehicle.publicTransport ? "naves-fila-tp" : undefined}>
                         {vehicle.publicTransport ? "Transporte público" : vehicle.kind === "UTILITARIO" ? "Uso interno" : "Solo privados"}
                       </span>
+                      {kmActual ? (
+                        <span className="naves-fila-km" title="Odómetro que anota el playero en YPF y lecturas del panel">
+                          {numeroKm.format(kmActual)} km
+                        </span>
+                      ) : null}
+                      {preventivo.estado !== "sin-dato" ? (
+                        <span className="naves-fila-service" data-estado={preventivo.estado} title={textoKilometraje(preventivo)}>
+                          {preventivo.estado === "vencido"
+                            ? `service vencido (${numeroKm.format(Math.abs(preventivo.faltan ?? 0))} km)`
+                            : `service en ${numeroKm.format(preventivo.faltan ?? 0)} km`}
+                        </span>
+                      ) : vehicle.serviceIntervalKm ? (
+                        <span className="naves-fila-service" data-estado="sin-dato" title="Falta el km del último service o una lectura de odómetro">
+                          sin km de service
+                        </span>
+                      ) : null}
                     </span>
                     <Link className="naves-fila-mapa" href={enlaceAlMapa(vehicle.id)} title={`Ver ${nombre} en el mapa`}>
                       <span aria-hidden="true" className="naves-fila-mapa-pin" /> Ver en el mapa
