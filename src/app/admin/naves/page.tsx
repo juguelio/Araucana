@@ -146,12 +146,14 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
     ...crew,
     vehicles: crew.vehicles.filter((vehicle) => vehicle.id === vehicleId)
   });
-  // Km por nave: la carga de YPF más alta de cada unidad (con su fecha) y la última lectura cargada.
-  const kmPorCarga = new Map<string, { km: number; at: Date }>();
+  // Odómetros de YPF por nave: van todas las cargas, no el máximo, porque el km creíble sale de la
+  // serie que crece y con un solo valor no se puede distinguir un km bien cargado de uno tipeado mal.
+  const lecturasPorCarga = new Map<string, Array<{ km: number; at: Date }>>();
   for (const carga of cargas) {
-    if (!carga.vehicleId || !carga.odometerKm || carga.odometerKm <= 0) continue;
-    const previo = kmPorCarga.get(carga.vehicleId);
-    if (!previo || carga.odometerKm > previo.km) kmPorCarga.set(carga.vehicleId, { km: carga.odometerKm, at: carga.occurredAt });
+    if (!carga.vehicleId || !carga.odometerKm) continue;
+    const lista = lecturasPorCarga.get(carga.vehicleId) ?? [];
+    lista.push({ km: carga.odometerKm, at: carga.occurredAt });
+    lecturasPorCarga.set(carga.vehicleId, lista);
   }
   const ultimaReferenciaKm = new Map<string, Date | null>();
   for (const vehicle of flota) {
@@ -182,11 +184,10 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
     // Km de la unidad: la lectura más alta entre lo anotado en el panel y el odómetro del playero de
     // YPF. El reporte puede ser del mes pasado, así que se toma el máximo y no la última fecha.
     const lectura = vehicle.odometerReadings[0];
-    const carga = kmPorCarga.get(vehicle.id);
     const kmActual =
       odometroActual([
         ...(lectura ? [{ km: lectura.km, at: lectura.readAt }] : []),
-        ...(carga ? [{ km: carga.km, at: carga.at }] : [])
+        ...(lecturasPorCarga.get(vehicle.id) ?? [])
       ])?.km ?? null;
     const planilla = vehicle.serviceSheets[0] ?? null;
     const preventivo = estadoKilometraje({
