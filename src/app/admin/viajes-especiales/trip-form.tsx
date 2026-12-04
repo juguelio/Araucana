@@ -14,10 +14,11 @@ import { FleetConflictWarning } from "../fleet-assignment-form";
 import { cancelTrip, saveTrip, type TripFormResult } from "./actions";
 import { CancellationReasonField } from "./trip-cancellation";
 import { cantidadDias, navesQueNoCubren, ocupacionDelViaje } from "@/lib/special-trips/rango";
+import { horaDeMinutos } from "@/lib/special-trips/data";
 
 type Option = { id: string; name: string; email?: string; internalNumber?: string | null; licensePlate?: string | null };
 type Draft = {
-  id: string | null; version: string | null; serviceDate: string; endDate: string; client: string; contact?: string | null;
+  id: string | null; version: string | null; serviceDate: string; endDate: string; startMinutes?: number | null; client: string; contact?: string | null;
   contactName?: string | null; contactPhone?: string | null;
   cancellationReason?: string | null;
   passengers?: number | null; status: string; notes?: string | null; legs: Leg[]; assignments: AssignmentInput[];
@@ -127,6 +128,12 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
                   onChange={(event) => setContactName(event.target.value)} /></label>
                 <label>Teléfono de contacto<input name="contactPhone" type="tel" maxLength={32} autoComplete="tel" value={contactPhone}
                   onChange={(event) => setContactPhone(event.target.value)} /></label>
+                <label>Hora de inicio del recorrido
+                  <input name="startTime" type="time" defaultValue={horaDeMinutos(draft.startMinutes)} />
+                  <small className="muted" style={{ display: "block", marginTop: 4 }}>
+                    Es la hora del viaje, no la del turno de la nave. Va impresa en la orden de servicio.
+                  </small>
+                </label>
                 <label>Pasajeros<input name="passengers" type="number" min="1" max="100000" defaultValue={draft.passengers ?? ""} /></label>
                 <label>Estado<select name="status" value={status} onChange={(e) => setStatus(e.target.value)}>{Object.entries(statuses).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
                 {status === "CANCELLED" && <CancellationReasonField initialReason={draft.cancellationReason} />}

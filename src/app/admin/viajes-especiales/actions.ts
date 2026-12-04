@@ -6,7 +6,7 @@ import { z } from "zod";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import {
-  argentina, assignmentSchema, billingModes, dateOnly, legSchema, localDateTime, MAX_CANCELLATION_REASON, MAX_TRIP_PAYMENTS, MAX_TRIP_POINTS, parseMoney,
+  argentina, assignmentSchema, billingModes, dateOnly, legSchema, localDateTime, MAX_CANCELLATION_REASON, MAX_TRIP_PAYMENTS, MAX_TRIP_POINTS, minutosDeHora, parseMoney,
   paymentSchema, statuses, tripPaymentTotals, type Leg
 } from "@/lib/special-trips/data";
 import { conflictKey, fleetConflicts, lockFleet, recordAcceptance, type FleetConflict } from "@/lib/special-trips/conflicts";
@@ -70,6 +70,9 @@ export async function saveTrip(id: string | null, version: string | null, _state
     const currency = value("currency");
     const invoiceDate = dateOnly(value("invoiceDate"));
     const passengers = value("passengers") ? Number(value("passengers")) : null;
+    // Hora de inicio del recorrido: propia del viaje, distinta del turno de la nave (#479).
+    const startMinutes = minutosDeHora(value("startTime"));
+    if (value("startTime") && startMinutes === null) throw new TripError("Revisá la hora de inicio del recorrido.");
     const contactName = value("contactName");
     const contactPhone = value("contactPhone");
     if (!client || client.length > 500 || !Object.hasOwn(statuses, status)) throw new TripError("Revisá el cliente y el estado.");
@@ -165,7 +168,7 @@ export async function saveTrip(id: string | null, version: string | null, _state
       if (unique.length && value("confirmation") !== confirmation) return { conflicts: unique, confirmation };
 
       const data = {
-        client, serviceDate, endDate, passengers, status, cancellationReason, billingMode, currency, totalCents, legs, payments,
+        client, serviceDate, endDate, startMinutes, passengers, status, cancellationReason, billingMode, currency, totalCents, legs, payments,
         destinationSearch: legs.map((leg) => leg.destination || leg.description).join("\n"),
         contact: value("contact").slice(0, 500) || null,
         contactName: contactName || null, contactPhone: contactPhone || null, notes: value("notes").slice(0, 12000) || null,

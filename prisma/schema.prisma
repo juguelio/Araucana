@@ -855,6 +855,12 @@ model SpecialTrip {
    */
   endDate       DateTime? @db.Date
   client        String
+  /**
+   * Hora de inicio del recorrido, en minutos desde medianoche (hora argentina). Es del viaje, no del turno
+   * de la nave: el cliente la pide para saber a qué hora arranca y a qué hora queda libre el vehículo.
+   * Vacío = viaje cargado antes de esta columna, se muestra sin hora.
+   */
+  startMinutes  Int?
   contact       String?
   contactName   String?
   contactPhone  String?

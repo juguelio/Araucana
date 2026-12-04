@@ -39,6 +39,7 @@ export async function TripEditPage({ id, initialDate, regreso }: { id?: string; 
         id: trip?.id ?? null, version: trip?.updatedAt.toISOString() ?? null, client: trip?.client ?? "",
         serviceDate: trip?.serviceDate.toISOString().slice(0, 10) ?? initialDate ?? "",
         endDate: trip?.endDate?.toISOString().slice(0, 10) ?? "",
+        startMinutes: trip?.startMinutes ?? null,
         status: trip?.status ?? "PENDING", contact: trip?.contact, contactName: trip?.contactName,
         cancellationReason: trip?.cancellationReason,
         contactPhone: trip?.contactPhone, passengers: trip?.passengers, notes: trip?.notes,

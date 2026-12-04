@@ -102,3 +102,21 @@ export const emptyLeg: Leg = {
   origin: "", destination: "", country: "AR", stops: "", zone: argentina,
   departure: "", arrival: "", included: false, description: ""
 };
+
+/** «HH:MM» de la hora de inicio del recorrido → minutos desde medianoche. Vacío es válido. */
+export function minutosDeHora(valor: string): number | null {
+  const limpio = valor.trim();
+  if (!limpio) return null;
+  const partes = /^(\d{1,2}):(\d{2})$/.exec(limpio);
+  if (!partes) return null;
+  const horas = Number(partes[1]);
+  const minutos = Number(partes[2]);
+  if (horas > 23 || minutos > 59) return null;
+  return horas * 60 + minutos;
+}
+
+/** Minutos desde medianoche → «HH:MM», para el input y la orden de servicio. */
+export function horaDeMinutos(minutos: number | null | undefined): string {
+  if (minutos == null || !Number.isInteger(minutos) || minutos < 0 || minutos > 1439) return "";
+  return `${String(Math.floor(minutos / 60)).padStart(2, "0")}:${String(minutos % 60).padStart(2, "0")}`;
+}

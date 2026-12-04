@@ -1,6 +1,6 @@
 import { AvisoLlegadaOrden } from "./aviso-llegada-orden";
 import { ORDER_LOGO_PNG_BASE64 } from "@/lib/airport/service-order-logo";
-import { argentina, pointsForLeg, statuses, tripContactLabel, type Leg } from "@/lib/special-trips/data";
+import { argentina, horaDeMinutos, pointsForLeg, statuses, tripContactLabel, type Leg } from "@/lib/special-trips/data";
 import type { LegalCompanies } from "@/lib/special-trips/legal-companies";
 import { ultimoDia } from "@/lib/special-trips/rango";
 import type { SpecialTripOrder } from "@/lib/special-trips/service-order";
@@ -41,6 +41,7 @@ export function SpecialTripOrderSheet({ trip, legal }: { trip: SpecialTripOrder;
       <h2 className={styles.client}>{trip.client}</h2>
       <dl className={styles.summary}>
         <div><dt>Estado del viaje</dt><dd>{status}</dd></div>
+        {trip.startMinutes != null && <div><dt>Hora de inicio del recorrido</dt><dd>{horaDeMinutos(trip.startMinutes)} (hora argentina)</dd></div>}
         <div><dt>Pasajeros del grupo</dt><dd>{trip.passengers ?? "Por confirmar"}</dd></div>
         <div><dt>Contacto del grupo</dt><dd>{trip.contactPhone
           ? <>{trip.contactName && <>{trip.contactName} · </>}<a href={`tel:${trip.contactPhone.replace(/[^+\d]/g, "")}`}>{trip.contactPhone}</a></>

@@ -5,7 +5,7 @@ export async function getSpecialTripOrder(id: string) {
   const trip = await prisma.specialTrip.findUnique({
     where: { id },
     select: {
-      id: true, serviceDate: true, endDate: true, client: true, passengers: true, status: true,
+      id: true, serviceDate: true, endDate: true, startMinutes: true, client: true, passengers: true, status: true,
       contact: true, contactName: true, contactPhone: true, legs: true, destinationSearch: true, notes: true,
       assignments: {
         orderBy: [{ startsAt: "asc" }, { id: "asc" }],
