@@ -137,8 +137,35 @@ model TravelRoute {
   updatedAt   DateTime   @updatedAt
 }
 
+/// Carga de combustible de una unidad, tal como la informa el reporte de YPF Ruta (3-dic).
+/// La patente se guarda tal como vino: una carga puede llegar identificada por DNI del chofer,
+/// sin patente útil, y igual queda el registro para poder asignarla a mano después.
+model FuelLoad {
+  id         String   @id @default(cuid())
+  vehicle    Vehicle? @relation(fields: [vehicleId], references: [id])
+  vehicleId  String?
+  plate      String
+  occurredAt DateTime @db.Timestamptz(3)
+  station    String?
+  locality   String?
+  product    String?
+  liters     Decimal  @db.Decimal(10, 2)
+  amountArs  Decimal  @db.Decimal(12, 2)
+  /// Kilometraje que cargó el playero (puede faltar o venir mal: se usa para el rendimiento).
+  odometerKm Int?
+  driverName String?
+  driverDoc  String?
+  invoice    String?
+  cardNumber String?
+  createdAt  DateTime @default(now())
+
+  @@index([vehicleId, occurredAt])
+  @@index([plate])
+}
+
 model Vehicle {
   panelAlerts PanelAlert[]
+  fuelLoads   FuelLoad[]
   schoolRunUnits SchoolRunUnit[]
   schoolRuns SchoolRun[]
   id           String     @id @default(cuid())

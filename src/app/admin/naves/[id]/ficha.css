@@ -95,3 +95,16 @@ a.nave-opcion:hover { border-color: var(--primary); }
   .nave-tabla .table-actions { flex-wrap: wrap; }
 }
 
+
+/* Consumos de la unidad (reporte de YPF Ruta): los números del período, en una fila. */
+.nave-consumos-totales { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 14px 0 6px; }
+.nave-consumos-totales > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid #e3e0d8;
+  border-radius: 10px; background: #fdfcf8; }
+.nave-consumos-totales strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.nave-consumos-totales span { font-size: 12px; }
+
+/* Subida del reporte de YPF Ruta desde la pantalla de consumos. */
+.consumos-importar { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 14px 0 4px; padding: 14px;
+  border: 1px dashed #d8d3c6; border-radius: 12px; background: #fdfcf8; }
+.consumos-importar label { flex-basis: 100%; font-size: 13px; }
+.consumos-importar input[type="file"] { flex: 1 1 260px; font-size: 13px; }
