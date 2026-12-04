@@ -23,6 +23,7 @@ import {
   type PestanaDeFlota
 } from "@/lib/vehicles/estado-en-flota";
 import { estadoKilometraje, textoKilometraje } from "@/lib/vehicles/odometer";
+import { odometroActual } from "@/lib/fleet/kilometraje";
 import { AREA_LABEL, type Recorrido } from "@/lib/vehicles/ficha";
 import { proximoYHoy, type ServicioDeNave } from "@/lib/vehicles/servicio-en-curso";
 import { enlaceAlMapa } from "@/lib/vehicles/enlace-mapa";
@@ -182,7 +183,11 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
     // YPF. El reporte puede ser del mes pasado, así que se toma el máximo y no la última fecha.
     const lectura = vehicle.odometerReadings[0];
     const carga = kmPorCarga.get(vehicle.id);
-    const kmActual = Math.max(lectura?.km ?? 0, carga?.km ?? 0) || null;
+    const kmActual =
+      odometroActual([
+        ...(lectura ? [{ km: lectura.km, at: lectura.readAt }] : []),
+        ...(carga ? [{ km: carga.km, at: carga.at }] : [])
+      ])?.km ?? null;
     const planilla = vehicle.serviceSheets[0] ?? null;
     const preventivo = estadoKilometraje({
       intervalo: vehicle.serviceIntervalKm,

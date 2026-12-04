@@ -9,6 +9,7 @@ import { CabeceraDeNave, SinDatos, cargarNave, diaUtc, hrefDeNave, nombreDeNave 
 import { createOdometerReadingAction, createServiceSheetAction, saveServiceIntervalAction } from "../ficha-actions";
 import { ServiceCardForm, type UltimoService } from "../service-form";
 import { estadoKilometraje, textoKilometraje } from "@/lib/vehicles/odometer";
+import { odometroActual } from "@/lib/fleet/kilometraje";
 import "./service.css";
 
 type Props = {
@@ -50,13 +51,19 @@ export default async function ServiceDeNavePage({ params, searchParams }: Props)
   });
   const ultimaLectura = lecturas[0] ?? null;
   // El odómetro del reporte de YPF es otra fuente de km: vale el más alto de las dos.
-  const cargaYpf = await prisma.fuelLoad.findFirst({
+  const cargasYpf = await prisma.fuelLoad.findMany({
     where: { vehicleId: id, odometerKm: { not: null } },
-    orderBy: { odometerKm: "desc" },
     select: { odometerKm: true, occurredAt: true }
   });
+  const odometroDeYpf = odometroActual(
+    cargasYpf.map((carga) => ({ km: carga.odometerKm ?? 0, at: carga.occurredAt }))
+  );
   const ultimoServiceKm = planillas.length ? Math.max(...planillas.map((p) => p.odometerKm)) : null;
-  const kmConocido = Math.max(ultimaLectura?.km ?? 0, cargaYpf?.odometerKm ?? 0) || null;
+  const kmConocido =
+    odometroActual([
+      ...lecturas.map((lectura) => ({ km: lectura.km, at: lectura.readAt })),
+      ...(odometroDeYpf ? [odometroDeYpf] : [])
+    ])?.km ?? null;
   const estadoKm = estadoKilometraje({
     intervalo: nave.serviceIntervalKm,
     ultimoServiceKm,
@@ -114,8 +121,8 @@ export default async function ServiceDeNavePage({ params, searchParams }: Props)
         </div>
         <p className="svc-km-estado" data-alerta={estadoKm.estado === "vencido" || estadoKm.estado === "proximo" || undefined}>{textoKilometraje(estadoKm)}</p>
         <p className="muted">
-          {cargaYpf && (cargaYpf.odometerKm ?? 0) >= (ultimaLectura?.km ?? 0)
-            ? `Último odómetro: ${km(cargaYpf.odometerKm ?? 0)} · ${diaUtc(cargaYpf.occurredAt)} (reporte de YPF)`
+          {odometroDeYpf && odometroDeYpf.km >= (ultimaLectura?.km ?? 0)
+            ? `Último odómetro: ${km(odometroDeYpf.km)} · ${diaUtc(odometroDeYpf.at)} (reporte de YPF)`
             : ultimaLectura
               ? `Última lectura: ${km(ultimaLectura.km)} · ${diaUtc(ultimaLectura.readAt)}`
               : "Todavía no hay lecturas de kilometraje entre services."}

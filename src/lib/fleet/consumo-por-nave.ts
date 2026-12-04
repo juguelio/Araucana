@@ -1,3 +1,4 @@
+import { kmDelPeriodo } from "./kilometraje";
 /**
  * Consumo de la flota a partir de las cargas de YPF Ruta.
  *
@@ -32,11 +33,8 @@ export type ConsumoDeNave = {
 const aNumero = (valor: number | { toString(): string }): number =>
   typeof valor === "number" ? valor : Number(valor.toString());
 
-/** Un salto de más de 5.000 km entre dos cargas del mismo mes es un odómetro mal tipeado, no un viaje. */
-const SALTO_MAXIMO_KM = 5_000;
-
 export function consumoPorNave(cargas: CargaParaConsumo[]): ConsumoDeNave[] {
-  const grupos = new Map<string, { consumo: ConsumoDeNave; lecturas: Array<{ km: number; at: number }> }>();
+  const grupos = new Map<string, { consumo: ConsumoDeNave; lecturas: Array<{ km: number; at: Date }> }>();
   for (const carga of cargas) {
     const clave = carga.vehicleId ?? `sin-unidad:${carga.plate}`;
     const actual = grupos.get(clave);
@@ -54,25 +52,20 @@ export function consumoPorNave(cargas: CargaParaConsumo[]): ConsumoDeNave[] {
           km: null,
           costoPorKm: null
         },
-        lecturas: [] as Array<{ km: number; at: number }>
+        lecturas: [] as Array<{ km: number; at: Date }>
       };
     grupo.consumo.litros += aNumero(carga.liters);
     grupo.consumo.importeArs += aNumero(carga.amountArs);
     grupo.consumo.cargas += 1;
-    if (odometroValido !== null) grupo.lecturas.push({ km: odometroValido, at: +new Date(carga.occurredAt) });
+    if (odometroValido !== null) grupo.lecturas.push({ km: odometroValido, at: new Date(carga.occurredAt) });
     grupos.set(clave, grupo);
   }
 
   return [...grupos.values()]
     .map(({ consumo, lecturas }) => {
-      // Tramos entre cargas consecutivas: así una lectura vieja o un odómetro mal tipeado no infla el
-      // mes (con máximo − mínimo, una carga con 1 km daba 240.000 km recorridos).
-      const ordenadas = [...lecturas].sort((a, b) => a.at - b.at);
-      let km: number | null = null;
-      for (let i = 1; i < ordenadas.length; i += 1) {
-        const tramo = ordenadas[i].km - ordenadas[i - 1].km;
-        if (tramo > 0 && tramo <= SALTO_MAXIMO_KM) km = (km ?? 0) + tramo;
-      }
+      // Km del mes según la serie creíble de la unidad: la banda con más lecturas. Con máximo − mínimo a
+      // secas, una carga tipeada como `1` daba 240.000 km recorridos en un mes.
+      const km = kmDelPeriodo(lecturas);
       return {
         ...consumo,
         litros: Number(consumo.litros.toFixed(2)),

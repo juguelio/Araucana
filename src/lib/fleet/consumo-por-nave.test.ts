@@ -15,9 +15,13 @@ const carga = (placa: string, litros: number, importe: number, odometro: number 
 describe("consumo por nave", () => {
   it("suma litros y plata por unidad y saca km y costo por km", () => {
     const nave = { id: "v1", name: "Bus 244", internalNumber: "244" };
-    const [fila] = consumoPorNave([carga("AD895BJ", 100, 500_000, 120_000, nave, 3), carga("AD895BJ", 50, 250_000, 120_600, nave, 20)]);
-    expect(fila).toMatchObject({ nave: "Bus 244", interno: "244", litros: 150, importeArs: 750_000, cargas: 2, km: 600 });
-    expect(fila.costoPorKm).toBe(1_250);
+    const [fila] = consumoPorNave([
+      carga("AD895BJ", 100, 500_000, 120_000, nave, 3),
+      carga("AD895BJ", 50, 250_000, 120_300, nave, 12),
+      carga("AD895BJ", 40, 200_000, 120_600, nave, 20)
+    ]);
+    expect(fila).toMatchObject({ nave: "Bus 244", interno: "244", litros: 190, importeArs: 950_000, cargas: 3, km: 600 });
+    expect(fila.costoPorKm).toBe(1_583.33);
   });
 
   it("las cargas sin unidad no se mezclan entre patentes distintas", () => {
@@ -34,11 +38,22 @@ describe("consumo por nave", () => {
   it("un odómetro mal tipeado no infla los km del mes", () => {
     const nave = { id: "v1", name: "Bus 244", internalNumber: "244" };
     const [fila] = consumoPorNave([
-      carga("AD895BJ", 40, 100_000, 1, nave, 2),
-      carga("AD895BJ", 40, 100_000, 248_000, nave, 5),
+      carga("AD895BJ", 40, 100_000, 248_000, nave, 2),
+      carga("AD895BJ", 40, 100_000, 1, nave, 5),
+      carga("AD895BJ", 40, 100_000, 248_200, nave, 9),
       carga("AD895BJ", 40, 100_000, 248_600, nave, 18)
     ]);
     expect(fila.km).toBe(600);
+  });
+
+  it("con una serie inconsistente no muestra km (y sí litros y plata)", () => {
+    const nave = { id: "v1", name: "Bus 198", internalNumber: "198" };
+    const [fila] = consumoPorNave([
+      carga("AA724ZR", 40, 100_000, 2_000, nave, 2),
+      carga("AA724ZR", 40, 100_000, 248_710, nave, 5),
+      carga("AA724ZR", 40, 100_000, 10_000, nave, 18)
+    ]);
+    expect(fila).toMatchObject({ litros: 120, km: null, costoPorKm: null });
   });
 
   it("ordena de mayor a menor gasto", () => {

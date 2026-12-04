@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { odometroActual } from "./kilometraje";
 import type { FilaDeReporte } from "./reporte-ypf";
 
 /**
@@ -56,12 +57,11 @@ export async function importarConsumos(filas: FilaDeReporte[]): Promise<ResumenD
     // El odómetro que anota el playero es el kilometraje real de la unidad: con esto el service
     // preventivo se mantiene solo, sin que nadie lo copie a mano. Nunca baja el km ya conocido.
     if (vehicleId && fila.odometerKm) {
-      const ultima = await prisma.vehicleOdometerReading.findFirst({
-        where: { vehicleId },
-        orderBy: { km: "desc" },
-        select: { km: true }
-      });
-      if (!ultima || fila.odometerKm > ultima.km) {
+      // Sólo se registra si el km entra en la serie creíble de la unidad: el playero tipea cualquier
+      // cosa (`1234`) y una lectura así rompería el service preventivo.
+      const lecturas = await prisma.vehicleOdometerReading.findMany({ where: { vehicleId }, select: { km: true, readAt: true } });
+      const creible = odometroActual([...lecturas.map((l) => ({ km: l.km, at: l.readAt })), { km: fila.odometerKm, at: fila.occurredAt }]);
+      if (creible?.km === fila.odometerKm) {
         await prisma.vehicleOdometerReading.create({
           data: { vehicleId, km: fila.odometerKm, readAt: fila.occurredAt, source: "YPF" }
         });
