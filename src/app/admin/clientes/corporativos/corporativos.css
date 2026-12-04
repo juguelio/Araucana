@@ -1,0 +1,69 @@
+/* Clientes corporativos (4-dic): ranking y ficha. */
+.cc-intro { max-width: 90ch; margin: 4px 0 12px; font-size: 13px; line-height: 1.5; }
+.cc-anios { display: flex; align-items: center; gap: 10px; margin: 4px 0 14px; }
+.cc-anios strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.cc-anios .ghost-button { min-height: 38px; padding: 6px 12px; }
+.cc-vacio, .cc-seccion { margin-top: 16px; }
+.cc-vacio h2, .cc-seccion > header h2 { margin: 0; }
+.cc-seccion > header p { margin: 3px 0 10px; max-width: 80ch; font-size: 13px; line-height: 1.45; }
+
+.cc-tabla-scroll { overflow-x: auto; }
+.cc-tabla { width: 100%; }
+.cc-tabla th:not(:first-child) { text-align: right; }
+.cc-viajes th:nth-child(2), .cc-viajes th:nth-child(4), .cc-viajes th:nth-child(8) { text-align: left; }
+.cc-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cc-tabla td { vertical-align: middle; }
+.cc-tabla td small { font-weight: 400; }
+.cc-viajes td:nth-child(8) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cc-viajes td:nth-child(4) small { display: block; }
+.cc-tabla [data-debe] { color: var(--accent-deep); font-weight: 700; }
+.cc-tabla tr[data-no-suma] td { color: var(--ink-muted); }
+.cc-tabla tr[data-sin-ficha] td:first-child strong { color: var(--ink); }
+.cc-sin-ficha { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #fdf1d8; color: #8a5a00; font-size: 11px; font-weight: 800; white-space: nowrap; }
+
+.cc-barra-celda { display: grid; grid-template-columns: minmax(80px, 1fr) auto; align-items: center; gap: 10px; min-width: 240px; }
+.cc-tabla:not(.cc-viajes) td:first-child { min-width: 210px; }
+.cc-barra { display: block; height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 10%, transparent); overflow: hidden; }
+.cc-barra > span { display: block; height: 100%; border-radius: 999px; background: var(--primary); }
+
+.cc-sin-ficha-lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+.cc-sin-ficha-lista li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-left: 4px solid #c99a2e; border-radius: 12px; background: var(--surface); }
+.cc-sin-ficha-lista .ghost-button { min-height: 36px; padding: 5px 12px; white-space: nowrap; }
+
+.cc-datos { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 20px; margin: 4px 0 14px; padding: 12px 16px; }
+.cc-datos p { margin: 0; font-size: 14px; }
+
+/* Mes por mes: dos barras por mes (acordado y cobrado), en una tira de 12 columnas. */
+.cc-meses { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; align-items: end; }
+.cc-meses li { display: grid; grid-template-rows: auto 120px auto; gap: 4px; text-align: center; }
+.cc-mes { order: 3; font-size: 12px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; }
+.cc-mes-barras { order: 2; display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 120px; border-bottom: 1px solid var(--line); }
+.cc-mes-barras > span { width: 40%; max-width: 18px; border-radius: 4px 4px 0 0; min-height: 0; }
+.cc-mes-facturado { background: var(--primary); }
+.cc-mes-cobrado { background: color-mix(in srgb, var(--primary) 35%, transparent); }
+.cc-mes-valor { order: 1; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc-meses li[data-vacio] .cc-mes-valor { color: var(--ink-muted); }
+.cc-derivo { margin: 0; padding-left: 18px; font-size: 14px; }
+
+@media (max-width: 700px) {
+  .cc-cifras .modulo-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .cc-cifras .modulo-cifras dd:not(.modulo-cifra-detalle) { font-size: 22px; overflow-wrap: anywhere; }
+  .cc-sin-ficha { justify-self: start; margin: 2px 0 0; }
+  .cc-tabla:not(.cc-viajes) td:nth-child(3) { order: 1; }
+  .cc-tabla:not(.cc-viajes) td:nth-child(4) { order: 2; }
+  .cc-tabla:not(.cc-viajes) td:nth-child(5) { order: 3; }
+  .cc-tabla:not(.cc-viajes) td:nth-child(2) { order: 4; }
+  .cc-tabla:not(.cc-viajes) td:nth-child(6) { order: 5; }
+  .cc-meses { grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: 14px; }
+  .cc-tabla thead { display: none; }
+  .cc-tabla, .cc-tabla tbody { display: block; }
+  .cc-tabla tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .cc-tabla td { display: grid; gap: 1px; padding: 0; border: 0; text-align: left; white-space: normal; }
+  .cc-tabla td::before { content: attr(data-l); color: var(--ink-muted); font-size: 11px; font-weight: 700; }
+  .cc-tabla td:first-child, .cc-tabla .cc-facturado { grid-column: 1 / -1; }
+  .cc-tabla:not(.cc-viajes) td:first-child { min-width: 0; }
+  .cc-tabla td:first-child::before { display: none; }
+  .cc-tabla td:first-child { font-size: 15px; }
+  .cc-barra-celda { min-width: 0; grid-template-columns: minmax(0, 1fr) auto; }
+  .cc-tabla .cc-num { text-align: left; }
+}
