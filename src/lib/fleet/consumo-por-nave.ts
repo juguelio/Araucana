@@ -1,4 +1,4 @@
-import { kmDelPeriodo } from "./kilometraje";
+import { cercaDeLaReferencia, kmDelPeriodo } from "./kilometraje";
 /**
  * Consumo de la flota a partir de las cargas de YPF Ruta.
  *
@@ -37,7 +37,11 @@ export function claveDeNave(carga: { vehicleId: string | null; plate: string }):
   return carga.vehicleId ?? `sin-unidad:${carga.plate}`;
 }
 
-export function consumoPorNave(cargas: CargaParaConsumo[]): ConsumoDeNave[] {
+/**
+ * `referencias`: el km creíble de cada nave al cierre del período, para descartar km mal tipeados que
+ * por casualidad crecen (`1 → 1000 → 2000`). Sin referencias se comporta como antes.
+ */
+export function consumoPorNave(cargas: CargaParaConsumo[], referencias?: ReadonlyMap<string, number>): ConsumoDeNave[] {
   const grupos = new Map<string, { consumo: ConsumoDeNave; lecturas: Array<{ km: number; at: Date }> }>();
   for (const carga of cargas) {
     const clave = claveDeNave(carga);
@@ -69,7 +73,8 @@ export function consumoPorNave(cargas: CargaParaConsumo[]): ConsumoDeNave[] {
     .map(({ consumo, lecturas }) => {
       // Km del mes según la serie creíble de la unidad: la banda con más lecturas. Con máximo − mínimo a
       // secas, una carga tipeada como `1` daba 240.000 km recorridos en un mes.
-      const km = kmDelPeriodo(lecturas);
+      const referencia = referencias?.get(consumo.clave);
+      const km = kmDelPeriodo(lecturas.filter((lectura) => cercaDeLaReferencia(lectura.km, referencia)));
       return {
         ...consumo,
         litros: Number(consumo.litros.toFixed(2)),

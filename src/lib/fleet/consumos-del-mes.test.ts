@@ -73,4 +73,11 @@ describe("Consumos del mes", () => {
     // Sin tres lecturas encadenadas no hay dato: no se inventa un consumo.
     expect(consumosCada100([carga("2026-11-01", 50, 10_000), carga("2026-11-10", 50, 10_500)]).get("v1")).toBeUndefined();
   });
+
+  it("con el km de la nave al cierre del mes, tres km mal tipeados que crecen no dan un consumo", () => {
+    const carga = (dia: string, odometerKm: number) => ({ vehicleId: "v1", plate: "AA1", occurredAt: new Date(`${dia}T15:00:00Z`), liters: 40, odometerKm });
+    const basura = [carga("2026-11-02", 1), carga("2026-11-09", 1_000), carga("2026-11-16", 2_000)];
+    expect(consumosCada100(basura).get("v1")).toBe(4);
+    expect(consumosCada100(basura, new Map([["v1", 158_000]])).get("v1")).toBeUndefined();
+  });
 });

@@ -62,3 +62,12 @@ describe("consumo por nave", () => {
     expect(consumoPorNave([carga("AAA111", 10, 1_000, null, a), carga("BBB222", 10, 5_000, null, b)]).map((f) => f.nave)).toEqual(["B", "A"]);
   });
 });
+
+describe("consumoPorNave con el km de referencia de la nave", () => {
+  it("no cuenta como km del mes tres km mal tipeados que crecen", () => {
+    const carga = (km: number, dia: number) => ({ vehicleId: "n1", plate: "AA1", liters: 40, amountArs: 60_000, odometerKm: km, occurredAt: new Date(Date.UTC(2026, 10, dia, 13)) });
+    const cargas = [carga(1, 2), carga(1000, 6), carga(2000, 10)];
+    expect(consumoPorNave(cargas)[0].km).toBe(1999);
+    expect(consumoPorNave(cargas, new Map([["n1", 158_000]]))[0].km).toBeNull();
+  });
+});
