@@ -204,8 +204,10 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const cargas = report.expenses.filter((entry) => entry.category === "FUEL");
   const porNave = new Map<string, { nave: string; moneda: string; centavos: number }>();
   for (const carga of cargas) {
-    const key = JSON.stringify([carga.vehicle?.id ?? null, carga.currency]);
-    const grupo = porNave.get(key) ?? { nave: carga.vehicle?.name ?? "Sin nave asignada", moneda: carga.currency, centavos: 0 };
+    const key = JSON.stringify([carga.vehicle?.id ?? `sin-unidad:${carga.plate}`, carga.currency]);
+    // Una carga sin unidad no es «una» nave: cada patente (o DNI, si vino así) es su propio renglón.
+    const sinUnidad = carga.plate ? `Sin unidad · ${carga.plate}` : "Sin nave asignada";
+    const grupo = porNave.get(key) ?? { nave: carga.vehicle?.name ?? sinUnidad, moneda: carga.currency, centavos: 0 };
     grupo.centavos += carga.amountCents;
     porNave.set(key, grupo);
   }
@@ -416,7 +418,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
         <>
           <p className="muted flights-note">
             <strong>{mesConMayuscula}</strong> · los ingresos son las reservas pagadas o confirmadas del mes;
-            los egresos, lo que se cargó acá (incluidos los sueldos pagados en el mes).
+            los egresos, lo cargado a mano más el combustible del reporte de YPF (incluidos los sueldos pagados en el mes).
           </p>
           <div className="cont-resumen">
             <section className="plain-card admin-section cont-bloque" aria-labelledby="cont-r-sueldos">
@@ -529,7 +531,8 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                     <p className="muted">Todavía no se subió ningún reporte de combustible.</p>
                   )}
                   <div className="cont-combustible-pie">
-                    {consumoYpf.length ? <Link href="/admin/naves/consumos">Ver todas las cargas</Link> : null}
+                    {consumoYpf.length ? <Link href={`${hrefSeccion("egresos")}&gasto=combustible`}>Ver en egresos</Link> : null}
+                    <Link href="/admin/naves/consumos">Ver todas las cargas</Link>
                     <Link href="/admin/naves/consumos">Subir reporte de YPF</Link>
                   </div>
                 </div>
@@ -818,6 +821,9 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
           <div>
             <h2 id="cont-egresos-titulo">{soloCombustible ? "Combustible" : "Egresos"} de {mesLabel}</h2>
             <p className="muted">{egresos.length} {egresos.length === 1 ? "movimiento" : "movimientos"}</p>
+            <p className="muted">
+              El combustible del reporte de YPF entra solo, con su fecha. Cargá a mano sólo lo que no venga del reporte.
+            </p>
           </div>
           <ChipsDeFiltro
             etiqueta="Tipo de egreso"
@@ -867,9 +873,15 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               {pagina.items.map((entry) => (
                 <tr key={entry.id}>
                   <td data-label="Fecha" className="cont-c-fecha" title={formatDate(entry.occurredAt)}>{fechaCorta(entry.occurredAt)}</td>
-                  <td data-label="Categoría" className="cont-c-categoria">{categoriaLabel(entry.category)}{entry.salaryPeriod ? <small className="muted"> · período {entry.salaryPeriod.split("-").reverse().join("/")}</small> : null}</td>
+                  <td data-label="Categoría" className="cont-c-categoria">
+                    {categoriaLabel(entry.category)}
+                    {entry.source === "ypf" ? <small className="muted"> · reporte YPF</small> : null}
+                    {entry.salaryPeriod ? <small className="muted"> · período {entry.salaryPeriod.split("-").reverse().join("/")}</small> : null}
+                  </td>
                   <td data-label="Monto" className="cont-num cont-c-monto">{entry.category === "FUEL" ? importeConMoneda(entry.amountCents, entry.currency) : formatCurrency(entry.amountCents, entry.currency)}</td>
-                  <td data-label="Nave" className="cont-c-nave">{entry.vehicle?.name ?? <span className="muted">—</span>}</td>
+                  <td data-label="Nave" className="cont-c-nave">
+                    {entry.vehicle?.name ?? (entry.plate ? <span className="muted">Sin unidad · {entry.plate}</span> : <span className="muted">—</span>)}
+                  </td>
                   <td data-label="Persona" className="cont-c-persona">{entry.user?.name ?? entry.user?.email ?? <span className="muted">—</span>}</td>
                   <td data-label="Nota" className="cont-c-nota">{entry.notes ?? <span className="muted">—</span>}</td>
                 </tr>

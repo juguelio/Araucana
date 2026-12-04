@@ -9,6 +9,8 @@ type Props = { searchParams?: Promise<{ creadas?: string; repetidas?: string; si
 const PESOS = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
 const NUMERO = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 });
 const FECHA = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
+/** `YYYY-MM` del mes argentino de la carga, para abrir Contabilidad en ese período. */
+const MES = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
 
 /**
  * Consumos de toda la flota: se sube el reporte mensual de YPF Ruta y queda cargado por unidad.
@@ -71,6 +73,15 @@ export default async function ConsumosDeFlotaPage({ searchParams }: Props) {
           ))}
         </tbody>
       </table>
+
+      {recientes.length ? (
+        <p className="muted nave-nota">
+          Cada carga entra sola como egreso de combustible en Contabilidad, con la fecha y la estación del reporte ·{" "}
+          <Link href={`/admin/contabilidad?month=${MES.format(recientes[0].occurredAt)}&seccion=egresos&gasto=combustible`}>
+            ver en Contabilidad
+          </Link>.
+        </p>
+      ) : null}
 
       {sinUnidad > 0 && (
         <p className="muted nave-nota">
