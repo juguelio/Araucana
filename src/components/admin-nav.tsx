@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type AdminNavLink = { href: string; label: string; activeFor?: string[]; externo?: boolean };
-export type AdminNavGrupo = { titulo: string | null; enlaces: AdminNavLink[] };
+export type AdminNavGrupo = { titulo: string | null; enlaces: AdminNavLink[]; pie?: boolean };
 
 /**
  * Enlaces del panel con la sección actual marcada (`aria-current="page"`), en grupos con su título
@@ -72,7 +72,7 @@ export function AdminNav({ grupos }: { grupos: AdminNavGrupo[] }) {
               key={grupo.titulo ?? `grupo-${indice}`}
               role="group"
               aria-labelledby={grupo.titulo ? `admin-nav-${indice}` : undefined}
-              data-pie={grupo.enlaces.every((link) => link.externo) || undefined}
+              data-pie={grupo.pie || undefined}
             >
               {grupo.titulo ? (
                 <span className="admin-nav-titulo" id={`admin-nav-${indice}`}>{grupo.titulo}</span>

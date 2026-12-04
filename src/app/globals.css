@@ -1158,8 +1158,14 @@ svg {
 .admin-layout {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
-  min-height: calc(100vh - 74px);
+  min-height: 100vh;
 }
+
+/* Dentro del sistema no va el menú de la web pública (Inicio, Traslados, clima, idioma): confundía
+   a quien entraba por primera vez, que no sabía si estaba en la web o en el sistema (4-dic). Se oculta
+   con CSS y no en el layout porque el layout raíz no se vuelve a dibujar al navegar entre la web y el
+   sistema. La cuenta y «Salir» quedan al pie del menú lateral. */
+body:has(.admin-layout) > .site-header { display: none; }
 
 .admin-sidebar {
   padding: 28px 18px;
