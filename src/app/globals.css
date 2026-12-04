@@ -1112,6 +1112,17 @@ svg {
   overflow-wrap: anywhere;
 }
 
+/* Los pasos para pagar (4-dic): monto, referencia y qué subir, numerados y grandes; la cuenta
+   con botón para copiar el alias o el CBU; y, ya subido, qué pasa después. */
+.pago-pasos { list-style: none; counter-reset: paso; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pago-pasos li { counter-increment: paso; display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 12px; align-items: start; }
+.pago-pasos li::before { content: counter(paso); grid-row: span 2; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800; }
+.pago-pasos strong { font-size: 17px; line-height: 1.3; color: var(--primary-deep); }
+.pago-pasos span { font-size: 14px; color: var(--ink-muted); }
+.pago-datos summary { cursor: pointer; font-weight: 700; color: var(--primary-deep); margin-bottom: 10px; }
+.pago-recibido { margin: 6px 0 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--ink); }
+.bank-detail-copy { margin-left: 6px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; background: transparent; font-size: 12px; font-weight: 700; cursor: pointer; }
+
 .receipt-form {
   display: grid;
   gap: 14px;

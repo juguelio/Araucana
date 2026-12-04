@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState, type FormEvent } from "react";
 import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { ManualBankDetails } from "@/lib/payments/manual-bank-details";
+import { DESPUES_DE_SUBIR, pasosDePago } from "@/lib/payments/instrucciones-de-pago";
 import { receiptAccept, receiptFormatsHelp, validateReceiptFile } from "@/lib/payments/receipt-validation";
 import { uploadManualPaymentReceiptAction, type UploadReceiptState } from "./actions";
 
@@ -12,6 +13,11 @@ type ManualPaymentPanelProps = {
   bankDetails: ManualBankDetails | null;
   receiptUploadEnabled: boolean;
   disabilityDocument?: boolean;
+  /** El total ya formateado («$ 45.000») y el código corto de la reserva, para los pasos. */
+  total?: string;
+  shortCode?: string;
+  /** El último comprobante fue rechazado: no se dice «lo recibimos». */
+  rejected?: boolean;
   existingReceipt?: {
     fileName: string | null;
     uploadedAt: Date | string | null;
@@ -28,6 +34,15 @@ function SubmitButton() {
   );
 }
 
+/** Copia el CBU o el alias. Si el navegador no deja, el dato sigue a la vista para copiarlo a mano. */
+function CopiarDato({ valor, rotulo }: { valor: string; rotulo: string }) {
+  const [estado, setEstado] = useState<"" | "ok" | "error">("");
+  return <button type="button" className="table-link bank-detail-copy" aria-label={`Copiar ${rotulo}`}
+    onClick={() => navigator.clipboard?.writeText(valor).then(() => setEstado("ok"), () => setEstado("error")) ?? setEstado("error")}>
+    {estado === "ok" ? "Copiado" : estado === "error" ? "Copialo a mano" : "Copiar"}
+  </button>;
+}
+
 function formatUploadedAt(value: Date | string) {
   return new Intl.DateTimeFormat("es-AR", {
     dateStyle: "medium",
@@ -36,7 +51,9 @@ function formatUploadedAt(value: Date | string) {
   }).format(new Date(value));
 }
 
-export function ManualPaymentPanel({ reservationCode, existingReceipt, bankDetails: manualBankDetails, receiptUploadEnabled, disabilityDocument = false }: ManualPaymentPanelProps) {
+export function ManualPaymentPanel({ reservationCode, existingReceipt, bankDetails: manualBankDetails, receiptUploadEnabled, disabilityDocument = false,
+  total, shortCode, rejected = false }: ManualPaymentPanelProps) {
+  const recibido = Boolean(existingReceipt?.fileName) && !rejected;
   const router = useRouter();
   const [clientError, setClientError] = useState("");
   const initialState: UploadReceiptState = {
@@ -81,14 +98,30 @@ export function ManualPaymentPanel({ reservationCode, existingReceipt, bankDetai
         </div>
       ) : <>
       <div>
-        <p className="eyebrow">Pago manual</p>
-        <h2 className="route-title">Transferencia bancaria</h2>
-        <p className="muted">
-          {manualBankDetails ? "Realizá la transferencia con estos datos y conservá el comprobante para su validación." : "Contactá al equipo de Araucana para coordinar el pago de tu reserva."}
-        </p>
+        <p className="eyebrow">Pago por transferencia</p>
+        <h2 className="route-title">{recibido ? "Recibimos tu comprobante" : "Cómo pagar tu reserva"}</h2>
+        {recibido ? <p className="pago-recibido">
+          <strong>{existingReceipt?.fileName}</strong>{existingReceipt?.uploadedAt ? ` (${formatUploadedAt(existingReceipt.uploadedAt)})` : ""}
+          <br />{DESPUES_DE_SUBIR}
+        </p> : !manualBankDetails ? <p className="muted">Contactá al equipo de Araucana para coordinar el pago de tu reserva.</p> : null}
       </div>
 
-      {manualBankDetails ? <dl className="bank-detail-grid">
+      {manualBankDetails && !recibido ? <ol className="pago-pasos">
+        {pasosDePago({ total: total ?? "el total de la reserva", codigo: shortCode ?? reservationCode, conAlias: Boolean(manualBankDetails.alias) })
+          .map((paso) => <li key={paso.titulo}><strong>{paso.titulo}</strong><span>{paso.detalle}</span></li>)}
+      </ol> : null}
+
+      {manualBankDetails ? <details className="pago-datos" open={!recibido}>
+        <summary>{recibido ? "Ver los datos de la transferencia" : "Datos de la cuenta"}</summary>
+        <dl className="bank-detail-grid">
+        {manualBankDetails.alias ? <div>
+          <dt>Alias</dt>
+          <dd>{manualBankDetails.alias} <CopiarDato valor={manualBankDetails.alias} rotulo="el alias" /></dd>
+        </div> : null}
+        {manualBankDetails.cbu ? <div>
+          <dt>CBU</dt>
+          <dd>{manualBankDetails.cbu} <CopiarDato valor={manualBankDetails.cbu} rotulo="el CBU" /></dd>
+        </div> : null}
         <div>
           <dt>Titular</dt>
           <dd>{manualBankDetails.holder}</dd>
@@ -101,22 +134,15 @@ export function ManualPaymentPanel({ reservationCode, existingReceipt, bankDetai
           <dt>Cuenta</dt>
           <dd>{manualBankDetails.accountType}</dd>
         </div> : null}
-        {manualBankDetails.cbu ? <div>
-          <dt>CBU</dt>
-          <dd>{manualBankDetails.cbu}</dd>
-        </div> : null}
-        {manualBankDetails.alias ? <div>
-          <dt>Alias</dt>
-          <dd>{manualBankDetails.alias}</dd>
-        </div> : null}
         {manualBankDetails.cuit ? <div>
           <dt>CUIT</dt>
           <dd>{manualBankDetails.cuit}</dd>
         </div> : null}
-      </dl> : <a className="ghost-button" href="/soporte">Coordinar el pago</a>}
+        </dl>
+      </details> : <a className="ghost-button" href="/soporte">Coordinar el pago</a>}
       </>}
 
-      {existingReceipt?.fileName ? (
+      {disabilityDocument && existingReceipt?.fileName ? (
         <p className="success">
           Comprobante cargado: {existingReceipt.fileName}
           {existingReceipt.uploadedAt ? ` (${formatUploadedAt(existingReceipt.uploadedAt)})` : ""}
@@ -126,7 +152,7 @@ export function ManualPaymentPanel({ reservationCode, existingReceipt, bankDetai
       {receiptUploadEnabled ? <form className="receipt-form" action={formAction} onSubmit={handleSubmit}>
         <input type="hidden" name="code" value={reservationCode} />
         <label>
-          Comprobante
+          {recibido ? "¿Te equivocaste de archivo? Subí otro" : "Comprobante"}
           <input
             name="receipt"
             type="file"
@@ -135,7 +161,7 @@ export function ManualPaymentPanel({ reservationCode, existingReceipt, bankDetai
             required
           />
         </label>
-        <small className="muted">{receiptFormatsHelp}</small>
+        <small className="muted">{receiptFormatsHelp} Si tu banco no da comprobante, sirve una captura de la pantalla de la transferencia.</small>
         {clientError || state.message ? (
           <p className={clientError || !state.ok ? "error" : "success"} role="status">
             {clientError || state.message}
