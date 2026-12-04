@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { serviciosDeJornada } from "@/lib/operations/jornada";
-import { comparacion, diaArgentino, leerMes, litrosCada100, mesVecino, navesDelChoferEseDia, nombreDelMes, rangoDelMes, resumir } from "./consumos-del-mes";
+import { comparacion, consumosCada100, diaArgentino, leerMes, mesVecino, navesDelChoferEseDia, nombreDelMes, rangoDelMes, resumir } from "./consumos-del-mes";
 
 describe("Consumos del mes", () => {
   it("lee el mes de la URL y calcula sus vecinos y su rango argentino", () => {
@@ -26,8 +26,6 @@ describe("Consumos del mes", () => {
     expect(comparacion(112, 100, "2026-10")).toBe("+12 % vs. octubre");
     expect(comparacion(90, 100, "2026-10")).toBe("−10 % vs. octubre");
     expect(comparacion(100, 0, "2026-10")).toBeNull();
-    expect(litrosCada100(13, 100)).toBe(13);
-    expect(litrosCada100(13, null)).toBeNull();
   });
 
   it("dice qué naves manejó el chofer ese día, y ninguna otro día", () => {
@@ -42,5 +40,37 @@ describe("Consumos del mes", () => {
     expect(navesDelChoferEseDia(servicios, "c2", dia).sort()).toEqual(["n2", "n3"]);
     expect(navesDelChoferEseDia(servicios, "c9", dia)).toEqual([]);
     expect(navesDelChoferEseDia(servicios, "c1", "2026-11-19")).toEqual([]);
+  });
+
+  it("en un viaje de varios días, el chofer sólo maneja la nave de su turno", () => {
+    // Viaje 18–19: la misma persona va con la n1 el primer día y con la n2 el segundo (relevo de nave).
+    const en = (dia: string, h: number) => new Date(Date.parse(`${dia}T00:00:00-03:00`) + h * 3_600_000);
+    const largo = {
+      id: "largo", cliente: "Contingente", pasajeros: 5, origen: "San Martín", destino: "Bariloche",
+      salida: en("2026-11-18", 8), llegada: en("2026-11-19", 18), primerDia: "2026-11-18", ultimoDia: "2026-11-19",
+      asignaciones: [
+        { vehicleId: "n1", driverId: "c1", startsAt: en("2026-11-18", 8), endsAt: en("2026-11-18", 20) },
+        { vehicleId: "n2", driverId: "c1", startsAt: en("2026-11-19", 8), endsAt: en("2026-11-19", 18) }
+      ]
+    };
+    const servicios = serviciosDeJornada({ salidas: [], vuelos: [], chapelco: [], escolares: [], viajes: [largo] });
+    expect(navesDelChoferEseDia(servicios, "c1", "2026-11-18")).toEqual(["n1"]);
+    expect(navesDelChoferEseDia(servicios, "c1", "2026-11-19")).toEqual(["n2"]);
+  });
+
+  it("los litros cada 100 km se miden entre cargas, no con todo el litro del mes", () => {
+    const carga = (dia: string, liters: number, odometerKm: number | null) =>
+      ({ vehicleId: "v1", plate: "AA724ZR", occurredAt: new Date(`${dia}T15:00:00Z`), liters, odometerKm });
+    // Tres cargas de 50 L cada 500 km: se consumen 100 L en 1.000 km = 10 L/100. Con litros del mes ÷ km
+    // daría 15, porque suma la primera carga, que se gastó antes del tramo medido.
+    const cada100 = consumosCada100([carga("2026-11-01", 50, 10_000), carga("2026-11-10", 50, 10_500), carga("2026-11-20", 50, 11_000)]);
+    expect(cada100.get("v1")).toBe(10);
+
+    // Una lectura basura del playero (`1000` en una unidad de 10.000 km) no entra en la serie ni infla el consumo.
+    const conBasura = consumosCada100([carga("2026-11-01", 50, 10_000), carga("2026-11-05", 10, 1_000), carga("2026-11-10", 50, 10_500), carga("2026-11-20", 50, 11_000)]);
+    expect(conBasura.get("v1")).toBe(10);
+
+    // Sin tres lecturas encadenadas no hay dato: no se inventa un consumo.
+    expect(consumosCada100([carga("2026-11-01", 50, 10_000), carga("2026-11-10", 50, 10_500)]).get("v1")).toBeUndefined();
   });
 });

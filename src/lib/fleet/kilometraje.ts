@@ -32,7 +32,7 @@ export type OdometroDeLaUnidad = {
 const valida = (lectura: Lectura) => Number.isFinite(lectura.km) && lectura.km > 0;
 
 /** La cadena creciente más larga (por fecha) con saltos de hasta 5.000 km. */
-function mejorSerie(lecturas: Lectura[]): Lectura[] {
+export function mejorSerie(lecturas: Lectura[]): Lectura[] {
   const ordenadas = [...lecturas].filter(valida).sort((a, b) => +a.at - +b.at);
   let mejor: Lectura[] = [];
   for (let inicio = 0; inicio < ordenadas.length; inicio += 1) {

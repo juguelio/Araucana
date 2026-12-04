@@ -8,6 +8,8 @@
  * Puro: recibe cargas y servicios ya leídos.
  */
 import type { ServicioDeJornada } from "@/lib/operations/jornada";
+import { claveDeNave } from "./consumo-por-nave";
+import { MINIMO_EN_SERIE, mejorSerie } from "./kilometraje";
 
 const DESFASE = "-03:00";
 const aNumero = (valor: number | { toString(): string }) => (typeof valor === "number" ? valor : Number(valor.toString()));
@@ -52,8 +54,52 @@ export function comparacion(actual: number, anterior: number, mesAnterior: strin
   return cambio === 0 ? `igual que ${mes}` : `${cambio > 0 ? "+" : "−"}${Math.abs(cambio)} % vs. ${mes}`;
 }
 
-/** Litros cada 100 km: la medida con la que se compara el consumo de una nave. */
-export const litrosCada100 = (litros: number, km: number | null) => (km && km > 0 ? (litros / km) * 100 : null);
+export type CargaParaConsumo100 = {
+  vehicleId: string | null;
+  plate: string;
+  occurredAt: Date;
+  liters: number | { toString(): string };
+  odometerKm: number | null;
+};
+
+/**
+ * Litros cada 100 km por nave, medidos **entre cargas encadenadas** de la serie creíble del odómetro.
+ *
+ * Dos cosas que la cuenta simple (litros del mes ÷ km del mes) hace mal:
+ * - los litros de la primera carga se gastaron antes del tramo medido: contarlos suma consumo sin km;
+ * - una lectura fuera de la serie (el playero tipea `1000` en una unidad de 300.000 km) mete un salto
+ *   enorme en el km y falsea el consumo de toda la nave.
+ *
+ * Por eso se toman los tramos de `mejorSerie` —la misma regla que usa el km del reporte— y el consumo
+ * es la suma de los litros de cada tramo sobre los km de esos tramos. Sin serie creíble, la nave queda
+ * sin dato (la pantalla muestra «—»), que es más útil que un número inventado.
+ */
+export function consumosCada100(cargas: readonly CargaParaConsumo100[]): Map<string, number> {
+  const grupos = new Map<string, Array<{ km: number; at: Date; liters: number }>>();
+  for (const carga of cargas) {
+    if (typeof carga.odometerKm !== "number" || !Number.isFinite(carga.odometerKm) || carga.odometerKm <= 0) continue;
+    const clave = claveDeNave(carga);
+    const lecturas = grupos.get(clave) ?? [];
+    lecturas.push({ km: carga.odometerKm, at: new Date(carga.occurredAt), liters: aNumero(carga.liters) });
+    grupos.set(clave, lecturas);
+  }
+
+  const salida = new Map<string, number>();
+  for (const [clave, lecturas] of grupos) {
+    const serie = mejorSerie(lecturas) as Array<{ km: number; at: Date; liters: number }>;
+    if (serie.length < MINIMO_EN_SERIE) continue;
+    const km = serie[serie.length - 1].km - serie[0].km;
+    const litrosDeLosTramos = serie.slice(1).reduce((total, lectura) => total + lectura.liters, 0);
+    if (km > 0 && litrosDeLosTramos > 0) salida.set(clave, Number(((litrosDeLosTramos / km) * 100).toFixed(1)));
+  }
+  return salida;
+}
+
+/** Ventana [desde, hasta) del día argentino, en ms. */
+function ventanaDelDia(dia: string): { desde: number; hasta: number } {
+  const desde = Date.parse(`${dia}T00:00:00${DESFASE}`);
+  return { desde, hasta: desde + 24 * 3_600_000 };
+}
 
 /**
  * Qué naves manejó ese chofer ese día, según la Jornada. Sirve para las cargas que YPF identifica por
@@ -62,11 +108,18 @@ export const litrosCada100 = (litros: number, km: number | null) => (km && km > 
  */
 export function navesDelChoferEseDia(servicios: readonly ServicioDeJornada[], choferId: string, dia: string): string[] {
   const naves = new Set<string>();
+  const ventana = ventanaDelDia(dia);
   for (const servicio of servicios) {
     // Un escolar sin horario viene del día que se pidió: cuenta igual.
     const toca = servicio.sinHorario || (diaArgentino(new Date(servicio.desde)) <= dia && dia <= diaArgentino(new Date(servicio.hasta)));
     if (!toca) continue;
-    for (const unidad of servicio.unidades) {
+    // Un viaje de varios días trae TODAS sus asignaciones en `unidades`: el chofer que maneja sólo el
+    // día 2 aparecía manejando el día 1 y se preseleccionaba la nave equivocada. Con `turnosDeNave` se
+    // mira el turno de cada uno, no la ventana del viaje entero.
+    const asignaciones = servicio.turnosDeNave?.length
+      ? servicio.turnosDeNave.filter((turno) => turno.hasta > ventana.desde && turno.desde < ventana.hasta)
+      : servicio.unidades;
+    for (const unidad of asignaciones) {
       if (unidad.driverId === choferId || unidad.coDriverId === choferId) naves.add(unidad.vehicleId);
     }
   }

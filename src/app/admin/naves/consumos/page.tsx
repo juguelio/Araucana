@@ -4,7 +4,7 @@ import { BarraDelMes, Cifras } from "@/components/modulo/modulo";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
-import { comparacion, diaArgentino, leerMes, litrosCada100, mesVecino, navesDelChoferEseDia, nombreDelMes, rangoDelMes, resumir } from "@/lib/fleet/consumos-del-mes";
+import { comparacion, consumosCada100, diaArgentino, leerMes, mesVecino, navesDelChoferEseDia, nombreDelMes, rangoDelMes, resumir } from "@/lib/fleet/consumos-del-mes";
 import { cargarJornada } from "@/lib/operations/cargar-jornada";
 import { asignarCargaAction } from "./actions";
 import { FormularioDeReporte } from "./formulario";
@@ -63,6 +63,9 @@ export default async function ConsumosDeFlotaPage({ searchParams }: Props) {
   const resumen = resumir(cargas);
   const previo = resumir(anteriores);
   const porNave = consumoPorNave(cargas.filter((c) => c.vehicleId));
+  // L/100 km medidos entre cargas encadenadas: no cuentan los litros de la primera carga ni las
+  // lecturas de odómetro fuera de la serie.
+  const cada100 = consumosCada100(cargas.filter((c) => c.vehicleId));
   const mayorGasto = Math.max(1, ...porNave.map((fila) => fila.importeArs));
   const sinUnidad = cargas.filter((c) => !c.vehicleId).sort((a, b) => +a.occurredAt - +b.occurredAt);
 
@@ -144,7 +147,7 @@ export default async function ConsumosDeFlotaPage({ searchParams }: Props) {
                 <thead><tr><th>Nave</th><th>Gasto</th><th>Litros</th><th>Cargas</th><th>Km del mes</th><th>$ por km</th><th>L cada 100 km</th></tr></thead>
                 <tbody>
                   {porNave.map((fila) => {
-                    const consumo = litrosCada100(fila.litros, fila.km);
+                    const consumo = cada100.get(fila.clave) ?? null;
                     return (
                       <tr key={fila.clave}>
                         <td data-l="Nave"><Link href={`/admin/naves/${fila.clave}/consumos`}><strong>{fila.nave}</strong></Link>{fila.interno ? <small className="muted"> · int. {fila.interno}</small> : null}</td>

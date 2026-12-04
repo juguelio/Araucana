@@ -33,10 +33,14 @@ export type ConsumoDeNave = {
 const aNumero = (valor: number | { toString(): string }): number =>
   typeof valor === "number" ? valor : Number(valor.toString());
 
+export function claveDeNave(carga: { vehicleId: string | null; plate: string }): string {
+  return carga.vehicleId ?? `sin-unidad:${carga.plate}`;
+}
+
 export function consumoPorNave(cargas: CargaParaConsumo[]): ConsumoDeNave[] {
   const grupos = new Map<string, { consumo: ConsumoDeNave; lecturas: Array<{ km: number; at: Date }> }>();
   for (const carga of cargas) {
-    const clave = carga.vehicleId ?? `sin-unidad:${carga.plate}`;
+    const clave = claveDeNave(carga);
     const actual = grupos.get(clave);
     const odometroValido = typeof carga.odometerKm === "number" && carga.odometerKm > 0 ? carga.odometerKm : null;
     const grupo =
