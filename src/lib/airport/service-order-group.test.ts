@@ -34,6 +34,18 @@ describe("una sola camioneta para varios vuelos: la hoja los une en una orden", 
     expect(blockTimeLabel(orden, { sinRecorrida: true })).toBe("OUT AR1650 despegue 14:00 + JA3046 despegue 14:40 · Trafic 1 · Rosa");
   });
 
+  it("incluye el vuelo vacío de la vuelta y conserva el enlace previo de cada nave", () => {
+    const lleno = reserva("Ana", { ...ja, vehicles: [nave("ja-1"), nave("ja-2", "refuerzo")] });
+    const vacio = reserva("", { ...ar, vehicles: [nave("ar-1"), nave("ar-2", "refuerzo")] }).flight!;
+    const blocks = buildServiceOrderBlocks([lleno], { incluirVacias: true, vuelosAsignados: [vacio, lleno.flight!] });
+    expect(blocks.map(b => b.flightIds)).toEqual([[ar.id, ja.id], [ar.id, ja.id]]);
+    expect(blocks.flatMap(b => b.passengers.map(p => p.code))).toEqual(["Ana"]);
+    const [refuerzo] = filtrarPorNave(blocks, "ja-2");
+    expect(refuerzo.vehicle?.vehicleId).toBe("refuerzo");
+    expect(refuerzo.passengers).toEqual([]);
+    expect(esOrdenElegida(refuerzo, [{ flight: ja.id, vehicle: "ja-2" }])).toBe(true);
+  });
+
   it("con una única combi llena, la orden pendiente conserva el grupo que no entra", () => {
     const reservas = [
       reserva("Ana", ar, { passengerCount: 12, assignmentId: "asig-f-ar" }),

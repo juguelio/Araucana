@@ -33,11 +33,11 @@ export type JornadaDeCombi = {
   sinIn: boolean;
 };
 
-/** Agrupa las órdenes del día por combi. Las órdenes sin nave o sin pasajeros quedan afuera. */
+/** Agrupa las órdenes del día por combi. Las órdenes sin nave quedan afuera. */
 export function jornadasPorCombi(blocks: ServiceOrderBlock[]): JornadaDeCombi[] {
   const porCombi = new Map<string, JornadaDeCombi>();
   for (const block of blocks) {
-    if (!block.vehicle || !block.flightId || !block.passengers.length) continue;
+    if (!block.vehicle || !block.flightId) continue;
     const tramo: TramoDeLaCombi = {
       direction: block.direction,
       hora: block.direction === "DEPARTURE" ? block.operationAt : block.flightAt,

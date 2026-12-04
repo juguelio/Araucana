@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   blockTimeLabel,
   fechaDeLaOrden,
+  FILAS_PARA_VENTA_MANUAL,
   inicioDeRecorrida,
   lugaresDeLaOrden,
   plata,
@@ -109,6 +110,16 @@ export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarRes
                           <Link href={`/admin/reservas/${pasajero.code}/editar`}>Editar</Link>
                         </td>
                       ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              )}
+              {block.vehicle && !block.passengers.length && (
+                <tbody className="orden-ventas-manuales" aria-label="Ventas para completar a mano">
+                  {Array.from({ length: FILAS_PARA_VENTA_MANUAL }, (_, fila) => (
+                    <tr key={fila}>
+                      {SERVICE_ORDER_COLUMNS.map(columna => <td key={columna} data-columna={columna} />)}
+                      {conAcciones && <td className="no-print" />}
                     </tr>
                   ))}
                 </tbody>

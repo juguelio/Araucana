@@ -19,19 +19,23 @@ const day = "2031-04-09";
 const vuelos: Array<{ id: string; number: string; hour: string }> = [
   { id: "", number: `AR${1000 + Math.floor(Math.random() * 3000)}`, hour: "09:10" },
   { id: "", number: `AR${4000 + Math.floor(Math.random() * 3000)}`, hour: "13:40" },
-  { id: "", number: `AR${7000 + Math.floor(Math.random() * 2999)}`, hour: "18:20" }
+  { id: "", number: `AR${7000 + Math.floor(Math.random() * 2999)}`, hour: "18:20" },
+  { id: "", number: `FO${1000 + Math.floor(Math.random() * 3000)}`, hour: "19:30" }
 ];
 
 test.beforeAll(async () => {
   await db.user.create({ data: { email, name: "Admin hoja", role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(password, 10) } });
+  const driver = await db.user.create({ data: { email: `chofer-hoja-${suffix}@example.com`, name: `Chofer ${suffix}`, role: "DRIVER" } });
   const vehicle = await db.vehicle.create({ data: { name: `Sprinter ${suffix}`, seats: { create: Array.from({ length: 19 }, (_, i) => ({ number: String(i + 1), row: i + 1, column: 1 })) } } });
-  for (const vuelo of vuelos) {
+  for (const [indice, vuelo] of vuelos.entries()) {
+    const direction = indice === 3 ? "ARRIVAL" : "DEPARTURE";
     const flight = await db.flight.create({ data: {
-      number: vuelo.number, airline: "AR", origin: "Aeroparque", direction: "DEPARTURE", source: "MANUAL", status: "SCHEDULED",
+      number: vuelo.number, airline: "AR", origin: "Aeroparque", direction, source: "MANUAL", status: "SCHEDULED",
       scheduledAt: new Date(`${day}T${vuelo.hour}:00-03:00`)
     } });
     vuelo.id = flight.id;
-    await db.airportVehicleAssignment.create({ data: { flightId: flight.id, vehicleId: vehicle.id } });
+    await db.airportVehicleAssignment.create({ data: { flightId: flight.id, vehicleId: vehicle.id, driverId: driver.id } });
+    if (indice === 1 || indice === 3) continue; // Un OUT y un IN para vender en el aeropuerto.
     for (const nombre of ["Ana", "Beto", "Ceci"]) {
       await db.reservation.create({ data: {
         code: `ARA-2604-${randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase()}`, shortCode: createReservationShortCode(),
@@ -99,6 +103,29 @@ test.afterAll(async () => { await db.$disconnect(); });
 test.beforeEach(async ({ page }) => {
   await db.rateLimitHit.deleteMany();
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
+});
+
+test("incluye los cuatro vuelos asignados aunque un OUT y un IN estén vacíos", async ({ page }) => {
+  await page.goto(`/admin/aeropuerto?date=${day}`);
+  const jornada = page.locator("#por-chofer li.aero-jornada").filter({ hasText: `Sprinter ${suffix}` });
+  await expect(jornada).toContainText(`Chofer ${suffix}`);
+  await expect(jornada.locator(".aero-jornada-tramos li")).toHaveCount(4);
+  for (const vuelo of [vuelos[1], vuelos[3]]) {
+    await expect(jornada).toContainText(`${vuelo.number} · 0 pasajeros`);
+    await expect(page.locator(`#vuelo-${vuelo.id}`).getByRole("button", { name: `Hoja del chofer del ${vuelo.number}` })).toBeVisible();
+  }
+  const href = await jornada.getByRole("link", { name: "Hoja IN/OUT" }).getAttribute("href");
+  await page.goto(href!);
+  await page.emulateMedia({ media: "print" });
+  const ordenes = page.locator("section.orden-bloque:visible");
+  await expect(ordenes).toHaveCount(4);
+  for (const vuelo of [vuelos[1], vuelos[3]]) {
+    const orden = ordenes.filter({ has: page.getByRole("heading", { name: new RegExp(vuelo.number) }) });
+    await expect(orden.locator(".orden-ventas-manuales tr:visible")).toHaveCount(4);
+    await expect(orden.locator(".orden-pasajeros:visible")).toContainText(/Pasajeros (IN|OUT) 0/);
+  }
+  const pdf = await page.pdf({ preferCSSPageSize: true });
+  expect((pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(4);
 });
 
 test("«Hoja del chofer» abre las órdenes elegidas y permite decidir cómo imprimirlas", async ({ page, context }) => {

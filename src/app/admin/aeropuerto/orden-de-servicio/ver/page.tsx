@@ -122,7 +122,8 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
       ? new URLSearchParams({ date, flight: ref.flight, ...(ref.vehicle ? { vehicle: ref.vehicle } : {}) })
       : null;
     const codes = block.passengers.map((pasajero) => pasajero.code);
-    const link = ref.flight && codes.length ? linkDeLaOrden(origen, date, ref.flight, ref.vehicle) : null;
+    const naveDelLink = ref.vehicle ?? (!codes.length ? block.vehicle?.assignmentId : null);
+    const link = ref.flight ? linkDeLaOrden(origen, date, ref.flight, naveDelLink) : null;
     const driverId = block.vehicle?.driverId;
     const phone = driverId ? telefonos.get(driverId) : null;
     // Una orden puede unir varios vuelos (una recorrida): un solo botón con la nave y el chofer de ESTA
@@ -165,7 +166,7 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
       ) : null}
       <OrdenAcciones
         ordenId={idDeLaOrden(block)}
-        excelHref={query && codes.length ? `/admin/aeropuerto/orden-de-servicio?${query}` : null}
+        excelHref={query ? `/admin/aeropuerto/orden-de-servicio?${query}` : null}
         link={phone ? null : link}
         restablecer={block.manualOrder && block.flightId ? { date, flightId: block.flightId, codes } : null}
       >

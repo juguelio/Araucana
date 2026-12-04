@@ -1,16 +1,10 @@
 import { privateStopsSchema } from "./private-transfer";
 import { prisma } from "@/lib/db/prisma";
 import { butacasParaAeropuerto, rangoDelDia } from "./booking";
-import type { ServiceOrderReservationInput } from "./service-order";
+import type { Prisma } from "@prisma/client";
+import { VUELOS_QUE_NO_SE_OFRECEN } from "./offered-flights";
+import type { ServiceOrderFlight, ServiceOrderReservationInput } from "./service-order";
 
-/**
- * Reservas de aeropuerto de un día, con lo que necesita la orden de servicio del chofer.
- *
- * El día se busca por `AirportReservationDetails.serviceDate` (la fecha del servicio que eligió el
- * pasajero), no por `createdAt`: la hoja es de las reservas que viajan ese día, sin importar cuándo
- * se cargaron. Las canceladas quedan afuera —no se le entregan al chofer— pero las que están con el
- * pago pendiente sí entran: el chofer cobra contra esa hoja.
- */
 /**
  * El vuelo y los que hace la misma camioneta en la misma vuelta (`pickupGroupId`): pedir la hoja de
  * cualquiera de ellos trae la orden de todos juntos (panel, Excel y link del chofer).
@@ -22,15 +16,51 @@ export async function vuelosDelGrupo(flightId: string): Promise<string[]> {
   return [...new Set([flightId, ...grupo.map((miembro) => miembro.id)])];
 }
 
-export async function getAirportServiceOrderReservations(
+function camposDeVuelo(soloRecorrido: boolean) {
+  return {
+    id: true, number: true, airline: true, direction: true, scheduledAt: true, estimatedAt: true,
+    pickupStartInitialAt: true, pickupStartOverrideAt: true, pickupGroupId: true,
+    assignments: {
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: {
+        id: true, privateReservationId: true,
+        vehicle: { select: { id: true, name: true, internalNumber: true, _count: { select: { seats: true } } } },
+        driver: { select: { id: true, name: !soloRecorrido, email: !soloRecorrido } }
+      }
+    }
+  } satisfies Prisma.FlightSelect;
+}
+
+function vueloDeOrden({ assignments, ...vuelo }: Prisma.FlightGetPayload<{ select: ReturnType<typeof camposDeVuelo> }>,
+  privateReservationId: string | null): ServiceOrderFlight {
+  return {
+    ...vuelo,
+    vehicles: assignments.filter(a => a.privateReservationId === privateReservationId).map(({ id, vehicle, driver }) => ({
+      assignmentId: id, vehicleId: vehicle.id, name: vehicle.name, internalNumber: vehicle.internalNumber,
+      seats: butacasParaAeropuerto(vehicle._count.seats),
+      driver: driver ? (driver.name ?? driver.email) : null, driverId: driver?.id ?? null
+    }))
+  };
+}
+
+/**
+ * Reservas de aeropuerto de un día, con lo que necesita la orden de servicio del chofer.
+ *
+ * El día se busca por `AirportReservationDetails.serviceDate` (la fecha del servicio que eligió el
+ * pasajero), no por `createdAt`: la hoja es de las reservas que viajan ese día, sin importar cuándo
+ * se cargaron. Las canceladas quedan afuera —no se le entregan al chofer— pero las que están con el
+ * pago pendiente sí entran: el chofer cobra contra esa hoja.
+ */
+export async function getAirportServiceOrderInputs(
   date: string,
   flightId?: string | null,
   { soloVuelosOperativos = false, vuelos, soloRecorrido = false }: { soloVuelosOperativos?: boolean; vuelos?: string[]; soloRecorrido?: boolean } = {}
-): Promise<ServiceOrderReservationInput[]> {
+) {
   const { desde, hasta } = rangoDelDia(date);
   const flightIds = vuelos ?? (flightId ? await vuelosDelGrupo(flightId) : null);
 
-  const reservas = await prisma.reservation.findMany({
+  const selectVuelo = camposDeVuelo(soloRecorrido);
+  const consultaReservas = prisma.reservation.findMany({
     where: {
       bookingMode: "AIRPORT",
       status: { not: "CANCELLED" },
@@ -52,35 +82,29 @@ export async function getAirportServiceOrderReservations(
           id: true, isPrivate: true, privateStops: true, direction: true, flightNumber: true,
           pickupName: true, pickupAddress: true, pickupNotes: !soloRecorrido, pickupLatitude: true, pickupLongitude: true,
           assignmentId: true, routePosition: true,
-          flight: {
-            select: {
-              id: true,
-              number: true,
-              airline: true,
-              direction: true,
-              scheduledAt: true,
-              estimatedAt: true,
-              pickupStartInitialAt: true,
-              pickupStartOverrideAt: true,
-              pickupGroupId: true,
-              // Las naves del vuelo: con dos o más, la orden se parte por nave.
-              assignments: {
-                orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-                select: {
-                  id: true,
-                  privateReservationId: true,
-                  vehicle: { select: { id: true, name: true, internalNumber: true, _count: { select: { seats: true } } } },
-                  driver: { select: { id: true, name: !soloRecorrido, email: !soloRecorrido } }
-                }
-              }
-            }
-          }
+          flight: { select: selectVuelo }
         }
       }
     }
   });
 
-  return reservas.flatMap((reserva) => {
+  const [reservas, asignados] = await Promise.all([
+    consultaReservas,
+    prisma.flight.findMany({
+      where: {
+        scheduledAt: { gte: desde, lt: hasta },
+        ...(flightIds ? { id: { in: flightIds } } : {}),
+        assignments: { some: { privateReservationId: null } },
+        status: { notIn: ["CANCELLED", "DIVERTED"] },
+        source: { not: "RETIRADO" },
+        number: { notIn: [...VUELOS_QUE_NO_SE_OFRECEN] }
+      },
+      orderBy: [{ scheduledAt: "asc" }, { id: "asc" }],
+      select: selectVuelo
+    })
+  ]);
+
+  const reservations = reservas.flatMap((reserva): ServiceOrderReservationInput[] => {
     const detalle = reserva.airportDetails;
     if (!detalle) return [];
 
@@ -112,30 +136,9 @@ export async function getAirportServiceOrderReservations(
           documentType: reserva.passenger?.documentType ?? "",
           documentId: reserva.passenger?.documentId ?? ""
         },
-        flight: detalle.flight
-          ? {
-              id: detalle.flight.id,
-              number: detalle.flight.number,
-              airline: detalle.flight.airline,
-              direction: detalle.flight.direction,
-              scheduledAt: detalle.flight.scheduledAt,
-              estimatedAt: detalle.flight.estimatedAt,
-              pickupStartInitialAt: detalle.flight.pickupStartInitialAt,
-              pickupStartOverrideAt: detalle.flight.pickupStartOverrideAt,
-              pickupGroupId: detalle.flight.pickupGroupId,
-              vehicles: detalle.flight.assignments.filter(a => detalle.isPrivate ? a.privateReservationId === reserva.id : !a.privateReservationId).map((asignacion) => ({
-                assignmentId: asignacion.id,
-                vehicleId: asignacion.vehicle.id,
-                name: asignacion.vehicle.name,
-                internalNumber: asignacion.vehicle.internalNumber,
-                // Lo que la nave vende para el aeropuerto: las chicas dejan 4 butacas para el equipaje.
-                seats: butacasParaAeropuerto(asignacion.vehicle._count.seats),
-                driver: asignacion.driver ? (asignacion.driver.name ?? asignacion.driver.email) : null,
-                driverId: asignacion.driver?.id ?? null
-              }))
-            }
-          : null
+        flight: detalle.flight ? vueloDeOrden(detalle.flight, detalle.isPrivate ? reserva.id : null) : null
       }
     ];
   });
+  return { reservations, vuelosAsignados: asignados.map(vuelo => vueloDeOrden(vuelo, null)) };
 }

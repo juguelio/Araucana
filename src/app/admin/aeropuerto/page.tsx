@@ -164,7 +164,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
   const jornadas = jornadasPorCombi(bloquesDelDia);
   const arribosParaElIn = vuelosDelTablero.filter((vuelo) => vuelo.direction === "ARRIVAL" && !["CANCELLED", "DIVERTED"].includes(vuelo.status));
   const ordenesParaLaHoja: OrdenParaLaHoja[] = bloquesDelDia
-    .filter((block) => block.flightId && block.passengers.length)
+    .filter((block) => block.flightId)
     .map((block) => ({
       flight: block.flightId!,
       vehicle: referenciaDeLaOrden(block).vehicle,
@@ -309,7 +309,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
               Imprimir nombres
             </a>
           ) : null}
-          {ocupados > 0 ? (
+          {ordenesParaLaHoja.some(orden => orden.flightIds.includes(v.id)) ? (
             // «Hoja del chofer» abre un modal para elegir qué vuelos del día imprimir juntos, con este (y
             // los de su recorrida) ya marcados.
             <HojaDelChoferModal date={fecha} flightId={v.id} flightNumber={v.number} ordenes={ordenesParaLaHoja} />

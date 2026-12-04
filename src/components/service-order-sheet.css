@@ -748,3 +748,8 @@ td.orden-solo-papel { display: var(--orden-papel-celda, none); }
 @media screen and (max-width: 700px) {
   .orden-cabecera .orden-nombre { align-self: center; }
 }
+
+@media screen and (max-width: 760px) {
+  .orden-tabla .orden-ventas-manuales { display: none; }
+}
+.orden-ventas-manuales td { height: 8mm; border: 1px solid var(--orden-borde); }

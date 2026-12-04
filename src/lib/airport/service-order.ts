@@ -60,26 +60,30 @@ export type ServiceOrderReservationInput = {
     documentType: string;
     documentId: string;
   };
-  flight: {
-    id: string;
-    number: string;
-    airline: string | null;
-    direction: string;
-    scheduledAt: Date;
-    estimatedAt: Date | null;
-    pickupStartInitialAt?: Date | null;
-    pickupStartOverrideAt: Date | null;
-    /** Vuelos que hace la misma camioneta en la misma vuelta: la hoja los une en una orden. */
-    pickupGroupId?: string | null;
-    /** Naves asignadas al vuelo, en el orden en que se asignaron. */
-    vehicles?: ServiceOrderVehicle[];
-  } | null;
+  flight: ServiceOrderFlight | null;
+};
+
+export type ServiceOrderFlight = {
+  id: string;
+  number: string;
+  airline: string | null;
+  direction: string;
+  scheduledAt: Date;
+  estimatedAt: Date | null;
+  pickupStartInitialAt?: Date | null;
+  pickupStartOverrideAt: Date | null;
+  /** Vuelos que hace la misma camioneta en la misma vuelta: la hoja los une en una orden. */
+  pickupGroupId?: string | null;
+  /** Naves asignadas al vuelo, en el orden en que se asignaron. */
+  vehicles?: ServiceOrderVehicle[];
 };
 
 /** Una nave asignada a un vuelo: lo que la orden necesita para repartir y rotular. */
 export type ServiceOrderVehicle = {
   /** Id de la asignación nave↔vuelo: identifica la orden de esa nave. */
   assignmentId: string;
+  /** Otras asignaciones de esta nave en la misma recorrida, para abrir hojas ya compartidas. */
+  otrasAsignaciones?: string[];
   vehicleId: string;
   name: string;
   internalNumber?: string | null;
@@ -334,16 +338,18 @@ function unirVuelosCoordinados(grupos: Map<string, GrupoDeVuelo>) {
     // Las naves y su id salen del horario programado, no del estimado: una demora que da vuelta el orden de
     // los vuelos no puede cambiarle la zona ni el link a ningún chofer.
     const porProgramado = [...miembros].sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime() || (a.flightId ?? "").localeCompare(b.flightId ?? ""));
-    const vehicles: ServiceOrderVehicle[] = [];
+    const porVehiculo = new Map<string, ServiceOrderVehicle>();
+    const asignacionUnida = new Map<string, string>();
     for (const nave of porProgramado.flatMap((miembro) => miembro.vehicles)) {
-      if (!vehicles.some((unida) => unida.vehicleId === nave.vehicleId)) vehicles.push(nave);
+      const primera = porVehiculo.get(nave.vehicleId);
+      if (primera) {
+        (primera.otrasAsignaciones ??= []).push(nave.assignmentId);
+      } else {
+        porVehiculo.set(nave.vehicleId, { ...nave });
+      }
+      asignacionUnida.set(nave.assignmentId, primera?.assignmentId ?? nave.assignmentId);
     }
-    const asignacionUnida = new Map(
-      porProgramado.flatMap((miembro) => miembro.vehicles).map((nave) => [
-        nave.assignmentId,
-        vehicles.find((unida) => unida.vehicleId === nave.vehicleId)?.assignmentId ?? null
-      ])
-    );
+    const vehicles = [...porVehiculo.values()];
     const unido: GrupoDeVuelo = {
       ...primero,
       flightKey: `grupo:${pickupGroupId}`,
@@ -501,36 +507,57 @@ function repartirParadasPrivadas(paradas: ServiceOrderPassenger[], naves: Servic
   return { porNave, sinNave };
 }
 
-/**
- * Agrupa las reservas del día en una orden por vuelo —o por nave, si el vuelo sale con más de una—, en
- * el orden en que los atiende la camioneta: primero la recorrida de las partidas y después los arribos.
- *
- * `incluirVacias` deja las naves que quedaron sin pasajeros: el panel las muestra para poder arrastrar
- * gente hacia ellas; el Excel y el link del chofer no.
- */
+function grupoDeVuelo(flightKey: string, flight: ServiceOrderFlight | null, flightNumber: string, sentido: string, privateOrderId?: string | null): GrupoDeVuelo {
+  const direction = direccionDelVuelo(flight?.direction ?? sentido);
+  const scheduledAt = flight?.scheduledAt ?? null;
+  const estimatedAt = flight?.estimatedAt ?? null;
+  // La hora del vuelo sale de la misma función que el corte de venta (issue #140).
+  const vueloAt = scheduledAt ? horaEfectivaDelVuelo({ scheduledAt, estimatedAt }) : null;
+  const operationAt =
+    direction === "DEPARTURE"
+      ? (airportPickupStart({
+          direction,
+          scheduledAt: scheduledAt ?? new Date(0),
+          pickupStartInitialAt: flight?.pickupStartInitialAt,
+          pickupStartOverrideAt: flight?.pickupStartOverrideAt ?? null
+        }) ?? vueloAt ?? new Date(0))
+      : (vueloAt ?? new Date(0));
+
+  const vehicles = flight?.vehicles ?? [];
+  return {
+    flightKey,
+    flightId: flight?.id ?? null,
+    flightIds: flight ? [flight.id] : [],
+    flights: flight
+      ? [{ id: flight.id, number: flight.number, flightAt: vueloAt ?? operationAt, scheduledAt: scheduledAt ?? operationAt }]
+      : [],
+    privateOrderId,
+    pickupGroupId: privateOrderId ? null : flight?.pickupGroupId ?? null,
+    vehicles,
+    vehicleCount: vehicles.length,
+    direction,
+    flightNumber: flight?.number ?? flightNumber,
+    airline: flight?.airline ?? null,
+    heading: direction === "DEPARTURE" ? "OUT" : "Llega",
+    operationAt,
+    scheduledAt: scheduledAt ?? operationAt,
+    flightAt: vueloAt ?? operationAt,
+    estimatedAt,
+    passengers: [],
+    totalCents: 0
+  };
+}
+
+/** Una orden por vuelo o nave, incluso antes de la primera venta si ya tiene asignación. */
 export function buildServiceOrderBlocks(
   reservations: ServiceOrderReservationInput[],
-  { incluirVacias = false, oficina = null }: { incluirVacias?: boolean; oficina?: PickupCoords | null } = {}
+  { incluirVacias = false, oficina = null, vuelosAsignados = [] }: {
+    incluirVacias?: boolean; oficina?: PickupCoords | null; vuelosAsignados?: ServiceOrderFlight[];
+  } = {}
 ): ServiceOrderBlock[] {
   const grupos = new Map<string, GrupoDeVuelo>();
 
   for (const reserva of reservations) {
-    const direction = direccionDelVuelo(reserva.flight?.direction ?? reserva.direction);
-    const flightKey = reserva.privateOrderId ? `privada:${reserva.privateOrderId}` : reserva.flight?.id ?? `sin-vuelo:${direction}:${reserva.flightNumber}`;
-    const scheduledAt = reserva.flight?.scheduledAt ?? null;
-    const estimatedAt = reserva.flight?.estimatedAt ?? null;
-    // La hora del vuelo sale de la misma función que el corte de venta (issue #140).
-    const vueloAt = scheduledAt ? horaEfectivaDelVuelo({ scheduledAt, estimatedAt }) : null;
-    const operationAt =
-      direction === "DEPARTURE"
-        ? (airportPickupStart({
-            direction,
-            scheduledAt: scheduledAt ?? new Date(0),
-            pickupStartInitialAt: reserva.flight?.pickupStartInitialAt,
-            pickupStartOverrideAt: reserva.flight?.pickupStartOverrideAt ?? null
-          }) ?? vueloAt ?? new Date(0))
-        : (vueloAt ?? new Date(0));
-
     const { lodging, lodgingDetail } = alojamientoDelPasajero(reserva.pickupName, reserva.pickupAddress);
 
     const pasajero: ServiceOrderPassenger = {
@@ -555,43 +582,28 @@ export function buildServiceOrderBlocks(
       assignmentId: reserva.assignmentId ?? null
     };
 
-    const existente = grupos.get(flightKey);
-    if (existente) {
-      existente.passengers.push(pasajero);
-      continue;
-    }
-
-    const vehicles = reserva.flight?.vehicles ?? [];
-    grupos.set(flightKey, {
-      flightKey,
-      flightId: reserva.flight?.id ?? null,
-      flightIds: reserva.flight ? [reserva.flight.id] : [],
-      flights: reserva.flight
-        ? [{ id: reserva.flight.id, number: reserva.flight.number, flightAt: vueloAt ?? operationAt, scheduledAt: scheduledAt ?? operationAt }]
-        : [],
-      privateOrderId: reserva.privateOrderId,
-      pickupGroupId: reserva.privateOrderId ? null : reserva.flight?.pickupGroupId ?? null,
-      vehicles,
-      vehicleCount: vehicles.length,
-      direction,
-      flightNumber: reserva.flight?.number ?? reserva.flightNumber,
-      airline: reserva.flight?.airline ?? null,
-      heading: direction === "DEPARTURE" ? "OUT" : "Llega",
-      operationAt,
-      scheduledAt: scheduledAt ?? operationAt,
-      flightAt: vueloAt ?? operationAt,
-      estimatedAt,
-      passengers: reserva.privateStops?.length ? reserva.privateStops.map((stop, index) => ({
+    const key = reserva.privateOrderId ? `privada:${reserva.privateOrderId}` : reserva.flight?.id ??
+      `sin-vuelo:${direccionDelVuelo(reserva.direction)}:${reserva.flightNumber}`;
+    const grupo = grupos.get(key) ?? grupoDeVuelo(key, reserva.flight, reserva.flightNumber, reserva.direction, reserva.privateOrderId);
+    if (reserva.privateStops?.length) {
+      grupo.passengers.push(...reserva.privateStops.map((stop, index): ServiceOrderPassenger => ({
         ...pasajero, seats: stop.passengers, lodging: stop.destination, lodgingDetail: null,
         pickup: stop.point ? { latitude: stop.point[0], longitude: stop.point[1] } : null,
         amountCents: index === 0 ? pasajero.amountCents : 0,
         payment: index === 0 ? pasajero.payment : "Incluido",
         paymentMethod: index === 0 ? pasajero.paymentMethod : null
-      })) : [pasajero],
-      totalCents: 0
-    });
+      })));
+    } else {
+      grupo.passengers.push(pasajero);
+    }
+    grupos.set(key, grupo);
   }
 
+  for (const flight of vuelosAsignados) {
+    if (flight.vehicles?.length && !grupos.has(flight.id)) {
+      grupos.set(flight.id, grupoDeVuelo(flight.id, flight, flight.number, flight.direction));
+    }
+  }
   unirVuelosCoordinados(grupos);
 
   const ordenes: ServiceOrderBlock[] = [];
@@ -638,6 +650,8 @@ export function buildServiceOrderBlocks(
   return ordenes.sort((a, b) => a.operationAt.getTime() - b.operationAt.getTime());
 }
 
+export const FILAS_PARA_VENTA_MANUAL = 4;
+
 /** Lugares ocupados en una orden. */
 export const lugaresDeLaOrden = (block: ServiceOrderBlock) => lugaresDe(block.passengers);
 
@@ -666,7 +680,7 @@ export function ordenesDelVuelo(blocks: ServiceOrderBlock[], flightId: string | 
 /** Deja sólo la orden de esa nave; sin nave pedida devuelve todas. */
 export function filtrarPorNave(blocks: ServiceOrderBlock[], vehicle: string | null) {
   if (!vehicle) return blocks;
-  return blocks.filter(block => (block.privateOrderId && vehicle === `privada-${block.privateOrderId}`) || referenciaDeLaOrden(block).vehicle === vehicle || block.vehicle?.vehicleId === vehicle || block.vehicle?.assignmentId === vehicle);
+  return blocks.filter(block => (block.privateOrderId && vehicle === `privada-${block.privateOrderId}`) || referenciaDeLaOrden(block).vehicle === vehicle || block.vehicle?.vehicleId === vehicle || block.vehicle?.assignmentId === vehicle || block.vehicle?.otrasAsignaciones?.includes(vehicle));
 }
 
 /** Orden con pasajeros pendientes de ubicar en un servicio que ya tiene alguna nave. */
@@ -1111,6 +1125,14 @@ export async function buildServiceOrderWorkbook(
       fila += 1;
     });
 
+    if (!block.passengers.length && block.vehicle) {
+      for (let i = 0; i < FILAS_PARA_VENTA_MANUAL; i++) {
+        const renglon = sheet.getRow(fila++);
+        renglon.height = 24;
+        SERVICE_ORDER_COLUMNS.forEach((_, columna) => { renglon.getCell(columna + 1).border = BORDE_FINO; });
+      }
+    }
+
     const subtotal = sheet.getRow(fila);
     sheet.mergeCells(`A${fila}:E${fila}`);
     const etiquetaSubtotal = subtotal.getCell(1);
@@ -1178,5 +1200,5 @@ export async function buildServiceOrderWorkbook(
 /** ¿Esta orden es una de las elegidas en la hoja del chofer? (`vehicle` null = la única del vuelo, o todas). */
 export function esOrdenElegida(block: ServiceOrderBlock, ordenes: Array<{ flight: string; vehicle: string | null }>) {
   const ref = referenciaDeLaOrden(block);
-  return ordenes.some((orden) => block.flightIds.includes(orden.flight) && (orden.vehicle === null || ref.vehicle === orden.vehicle || (block.privateOrderId && orden.vehicle === `privada-${block.privateOrderId}`)));
+  return ordenes.some((orden) => block.flightIds.includes(orden.flight) && (orden.vehicle === null || ref.vehicle === orden.vehicle || block.vehicle?.otrasAsignaciones?.includes(orden.vehicle) || (block.privateOrderId && orden.vehicle === `privada-${block.privateOrderId}`)));
 }
