@@ -52,6 +52,7 @@ export function ChequeoDelDia({ dia, chequeo, abrir, sinNave, resumen, hrefManan
       <div>
         <h2 id="chequeo-titulo">Chequeo del día</h2>
         <p className="panel-chequeo-estado">{pendientes ? `${plural(pendientes, "cosa", "cosas")} para resolver antes de salir` : "Todo asignado: listo para salir"}</p>
+        <p className="panel-ayuda">Mira todas las áreas del día, no sólo las elegidas abajo. Tocá un renglón para asignar o cambiar; lo que ya está bien aparece al pie con ✓.</p>
       </div>
       <dl className="panel-chequeo-resumen">{resumen.map((cifra) => <div key={cifra.rotulo}>
         <dt><a href={cifra.href}>{cifra.rotulo}</a></dt><dd>{cifra.valor}</dd></div>)}</dl>
@@ -92,7 +93,7 @@ export function HojasDelDia({ dia, chequeo }: { dia: string; chequeo: Chequeo })
   if (!chequeo.hojas.length) return null;
   return <section className="plain-card admin-section panel-hojas" id="hojas" aria-labelledby="hojas-titulo">
     <header><h2 id="hojas-titulo">Hojas del día</h2>
-      <p className="muted">Lo que hace cada chofer, en orden. El WhatsApp sale escrito con sus servicios y el enlace a su app, donde ve pasajeros y paradas.</p></header>
+      <p className="panel-ayuda">Lo que hace cada chofer, en orden. «Mandar por WhatsApp» abre el mensaje ya escrito con sus servicios y el enlace a su app; el envío lo hacés vos.</p></header>
     <ul className="panel-hojas-lista">{chequeo.hojas.map((hoja) => {
       const mensaje = mensajeDeHoja(dia, hoja, `${origen}/chofer`);
       const enlace = hoja.telefono ? whatsappShareUrl(whatsappDigitos(hoja.telefono) ?? hoja.telefono, mensaje) : null;
