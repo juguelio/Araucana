@@ -233,3 +233,102 @@
   .panel-jornada-tablero:not([data-agenda]) .panel-jornada-bloque small { font-size: 12px; }
   .panel-jornada-lineas[data-hoy] .panel-jornada-pista::before { background: transparent; border-right: 1px dashed var(--ink-muted); z-index: 1; }
 }
+
+/* === El arranque del día (3-dic): chequeo + alertas, arriba de todo ===
+   «Primera cosa que hacés en el día es chequear el Panel»: lo que bloquea la salida primero, cada cosa
+   con su botón; al lado, las alertas operativas (antes quedaban al final y no se veían). */
+.panel-arranque { display: grid; gap: 14px; margin-bottom: 14px; align-items: start; }
+.panel-arranque[data-con-alertas] { grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr); }
+.panel-arranque > .admin-section, .panel-arranque > .panel-alertas { margin: 0; }
+.panel-arranque .panel-alertas { padding: 12px 14px; border-radius: 16px; }
+.panel-alertas li { padding-left: 10px; border-left: 4px solid transparent; }
+.panel-alertas li[data-nivel="vencido"] { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.panel-alertas li[data-nivel="proximo"] { border-left-color: #c99a2e; }
+.panel-alertas li[data-nivel="ausencia"] { border-left-color: var(--ink-muted); }
+.panel-alertas li[data-nivel="manual"] { border-left-color: #4a7a9a; }
+.panel-alertas li[data-nivel="vencido"] span { color: var(--accent-deep); font-weight: 700; }
+.panel-segmentos button[data-alerta] b { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--surface); text-align: center; }
+
+.panel-chequeo { border-top: 4px solid var(--accent); }
+.panel-chequeo[data-listo] { border-top-color: var(--primary); }
+.panel-chequeo-cabeza { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px 16px; }
+.panel-chequeo-cabeza h2 { margin: 0; }
+.panel-chequeo-estado { margin: 2px 0 0; font-size: 15px; font-weight: 800; color: var(--accent-deep); }
+.panel-chequeo[data-listo] .panel-chequeo-estado { color: var(--primary); }
+.panel-chequeo-resumen { display: flex; gap: 6px; margin: 0; }
+.panel-chequeo-resumen > div { position: relative; display: grid; padding: 4px 10px; border: 1px solid var(--line); border-radius: 10px; min-width: 76px; }
+.panel-chequeo-resumen > div:hover { border-color: var(--primary); background: var(--primary-soft); }
+.panel-chequeo-resumen dt { order: 2; font-size: 11px; line-height: 1.2; }
+.panel-chequeo-resumen dt a { color: var(--ink-muted); text-decoration: none; }
+.panel-chequeo-resumen dt a::after { content: ""; position: absolute; inset: 0; }
+.panel-chequeo-resumen dd { order: 1; margin: 0; font-size: 20px; font-weight: 800; line-height: 1.1; }
+
+.panel-chequeo-lista { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+.panel-chequeo-lista:empty { display: none; }
+.panel-chequeo-grupo h3 { margin: 0 0 5px; font-size: 13px; text-transform: uppercase; letter-spacing: .03em; color: var(--accent-deep); }
+.panel-chequeo-grupo[data-tono="aviso"] h3 { color: #8a5a00; }
+.panel-chequeo-grupo h3 small { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.panel-chequeo-grupo > ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 6px; }
+.panel-chequeo-grupo li[draggable="true"] { cursor: grab; }
+.panel-chequeo-grupo button {
+  width: 100%; display: grid; grid-template-columns: minmax(46px, auto) minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 6px 8px; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px;
+  background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.panel-chequeo-grupo[data-tono="aviso"] button { border-left-color: #c99a2e; }
+.panel-chequeo-grupo button:hover, .panel-chequeo-grupo button:focus-visible { border-color: var(--primary); background: var(--primary-soft); outline: none; }
+.panel-chequeo-grupo button :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-chequeo-grupo button strong { font-size: 13px; }
+.panel-chequeo-grupo button small { font-size: 11px; color: var(--ink-muted); }
+.panel-chequeo-hora { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.panel-chequeo-grupo[data-tono="aviso"] .panel-jornada-combo-accion { background: var(--surface-2); color: var(--ink); }
+
+.panel-chequeo-pie { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.panel-chequeo-ok, .panel-chequeo-enlace { padding: 3px 9px; border-radius: 999px; font-size: 12px; }
+.panel-chequeo-ok { background: var(--primary-soft); color: var(--primary-deep); }
+.panel-chequeo-enlace { border: 1px solid var(--primary); color: var(--primary-deep); text-decoration: none; font-weight: 700; }
+.panel-chequeo-enlace[data-tono="aviso"] { border-color: #c99a2e; background: #fdf1d8; color: #8a5a00; }
+.panel-chequeo-enlace:hover { background: var(--primary-soft); }
+
+/* Restringida: papeles vencidos. En la fila de la jornada y en la hoja del chofer. */
+.panel-restriccion { justify-self: start; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--surface); font-size: 10px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.panel-jornada-linea[data-restringida] .panel-jornada-recurso { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+/* Un servicio que no puede salir así: nave restringida, sin chofer o chofer no disponible. */
+.panel-jornada-dia .panel-jornada-bloque[data-conflicto] { box-shadow: inset 0 0 0 2px var(--accent); }
+.panel-jornada-bloque[data-conflicto] strong::before { content: "! "; color: var(--accent-deep); }
+.panel-jornada-falta { color: var(--accent-deep); }
+
+/* Hojas del día: una tarjeta por chofer con su WhatsApp. */
+.panel-hojas header h2 { margin: 0; }
+.panel-hojas header p { margin: 3px 0 0; font-size: 13px; }
+.panel-hojas-lista { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
+.panel-hoja { display: grid; gap: 6px; align-content: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.panel-hoja[data-ausente] { border-color: var(--accent); }
+.panel-hoja > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.panel-hoja > header a { color: var(--ink); text-decoration: none; font-size: 14px; }
+.panel-hoja > header small { font-size: 11px; }
+.panel-hoja ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.panel-hoja ol li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; padding: 3px 0 3px 8px; border-left: 3px solid var(--color-servicio, var(--line)); font-size: 12px; }
+.panel-hoja ol li .panel-chequeo-hora { font-size: 12px; }
+.panel-hoja ol li :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-hoja ol li small { font-size: 11px; color: var(--ink-muted); }
+.panel-hoja .inline-actions { gap: 10px; align-items: center; }
+.panel-hoja .button, .panel-hoja .ghost-button { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+.panel-hoja-whatsapp { background: #1f7a4d; border-color: #1f7a4d; }
+.panel-hoja button.table-link { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; cursor: pointer; }
+
+/* Regresos para gestionar, más compactos: una línea por nave. */
+.panel-jornada-regresos .panel-liberacion { padding: 6px 10px; border-radius: 8px; }
+.panel-jornada-regresos .panel-liberacion strong { font-size: 13px; }
+.panel-jornada-regresos .panel-liberacion :is(span, small) { font-size: 12px; }
+.panel-jornada-regresos .panel-liberacion .ghost-button { min-height: 32px; padding: 4px 12px; font-size: 13px; }
+
+@media (max-width: 1000px) {
+  .panel-arranque[data-con-alertas] { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 620px) {
+  .panel-chequeo-grupo button small { white-space: normal; }
+  .panel-chequeo-resumen { width: 100%; }
+  .panel-chequeo-resumen > div { flex: 1; min-width: 0; }
+  .panel-chequeo-grupo h3 small { display: none; }
+}
