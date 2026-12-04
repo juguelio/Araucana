@@ -18,7 +18,7 @@ export async function opcionesParaAsignar() {
     prisma.user.findMany({
       where: { role: "DRIVER", isActive: true },
       orderBy: [{ name: "asc" }, { email: "asc" }],
-      select: { id: true, name: true, email: true, driverProfile: { select: { licenseCategory: true, licenseExpiresAt: true, criminalRecordExpiresAt: true } } }
+      select: { id: true, name: true, email: true, driverProfile: { select: { licenseCategory: true, licenseExpiresAt: true, criminalRecordExpiresAt: true, phone: true } } }
     })
   ]);
 
@@ -33,6 +33,8 @@ export async function opcionesParaAsignar() {
       technicalInspectionDueAt: nave.technicalInspectionDueAt,
       policyDueAt: nave.policyDueAt
     })),
-    choferes: choferes.map((chofer) => ({ id: chofer.id, label: chofer.name?.trim() || chofer.email, email: chofer.email, ...papelesDeChofer(chofer) }))
+    // El WhatsApp de la ficha: el Panel le manda al chofer su hoja del día.
+    choferes: choferes.map((chofer) => ({ id: chofer.id, label: chofer.name?.trim() || chofer.email, email: chofer.email,
+      telefono: chofer.driverProfile?.phone?.trim() || null, ...papelesDeChofer(chofer) }))
   };
 }

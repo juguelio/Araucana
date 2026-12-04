@@ -7,7 +7,9 @@ import { buscarRecursos, type NaveBuscable, type Recursos } from "./panel-datos"
 import type { Ausencia } from "./panel-jornada";
 import { crearAlerta, resolverAlerta } from "./panel-alertas-actions";
 
-type Aviso = { id: string; tipo: Recursos; recurso: string; nombre: string; mensaje: string; fecha: string; automatico?: boolean };
+type Aviso = { id: string; tipo: Recursos; recurso: string; nombre: string; mensaje: string; fecha: string; automatico?: boolean;
+  /** Para el color: papel vencido (rojo), por vencer (ámbar), ausencia (gris) o alerta cargada a mano (azul). */
+  nivel?: "vencido" | "proximo" | "ausencia" };
 type Props = {
   dia: string; desde: string; hasta: string; busqueda: string;
   alertas: Aviso[]; papeles: { recurso: string; nombre: string; tipo: Recursos; label: string; level: "vencido" | "proximo" }[]; ausencias: Ausencia[];
@@ -27,8 +29,8 @@ export function AlertasDeLaJornada({ recursos, children }: { recursos: Recursos;
 
 export function AlertarRecurso({ tipo, id, nombre }: { tipo: Recursos; id: string; nombre: string }) {
   const editor = useContext(EditorDeAlerta);
-  return <a className="panel-alertar-fila" href="#alertas" aria-label={`Crear alerta para ${tipo === "naves" ? "la nave" : "el chofer"} ${nombre}`}
-    onClick={() => editor?.seleccionar({ tipo, recursoInicial: id, formulario: crypto.randomUUID() })}>Crear alerta</a>;
+  return <a className="panel-alertar-fila" href="#alertas" aria-label={`Crear alerta para ${tipo === "naves" ? "la nave" : "el chofer"} ${nombre}`} title="Crear alerta"
+    onClick={() => editor?.seleccionar({ tipo, recursoInicial: id, formulario: crypto.randomUUID() })}>⚑ Alerta</a>;
 }
 
 export function AlertasDelPanel({ dia, desde, hasta, busqueda, alertas, papeles, ausencias, naves, choferes }: Props) {
@@ -41,14 +43,14 @@ export function AlertasDelPanel({ dia, desde, hasta, busqueda, alertas, papeles,
   const coincidencias = buscarRecursos(busqueda, naves, choferes);
   const avisos: Aviso[] = [...alertas];
   for (const p of papeles) {
-    const aviso = { id: "papel-" + p.recurso, tipo: p.tipo, recurso: p.recurso, nombre: p.nombre, fecha: "", mensaje: p.label, automatico: true };
+    const aviso = { id: "papel-" + p.recurso, tipo: p.tipo, recurso: p.recurso, nombre: p.nombre, fecha: "", mensaje: p.label, automatico: true, nivel: p.level };
     if (p.level === "vencido") avisos.unshift(aviso);
     else avisos.push(aviso);
   }
   for (const a of ausencias.filter((a) => a.aprobada && a.desde <= hasta && a.hasta >= desde)) {
     avisos.push({ id: [a.driverId, a.desde, a.hasta, a.motivo].join("/"), tipo: "choferes", recurso: a.driverId,
       nombre: choferes.find((c) => c.id === a.driverId)?.label ?? "Chofer", fecha: a.desde,
-      mensaje: absenceLabel(a.motivo) + " hasta el " + fechaCorta(a.hasta), automatico: true });
+      mensaje: absenceLabel(a.motivo) + " hasta el " + fechaCorta(a.hasta), automatico: true, nivel: "ausencia" });
   }
   const filtrados = avisos.filter((a) => !busqueda || coincidencias[a.tipo].has(a.recurso));
   const filas = filtrados.filter((a) => a.tipo === tipo);
@@ -70,7 +72,8 @@ export function AlertasDelPanel({ dia, desde, hasta, busqueda, alertas, papeles,
     <header><h2 id="alertas-titulo">Alertas operativas</h2>
       <div className="panel-segmentos" role="group" aria-label="Alertas por recurso">
         {(["naves", "choferes"] as const).map((t) => <button key={t} disabled={ocupado} type="button" aria-pressed={tipo === t}
-          onClick={() => elegir(t)}>{t === "naves" ? "Naves" : "Choferes"} <b>{filtrados.filter((a) => a.tipo === t).length}</b></button>)}
+          onClick={() => elegir(t)} data-alerta={filtrados.some((a) => a.tipo === t && a.nivel === "vencido") || undefined}>
+          {t === "naves" ? "Naves" : "Choferes"} <b>{filtrados.filter((a) => a.tipo === t).length}</b></button>)}
       </div>
       <button type="button" className="table-link" disabled={ocupado} aria-expanded={Boolean(formulario)}
         onClick={() => { setFormulario(formulario ? "" : crypto.randomUUID()); setMensaje(""); }}>{formulario ? "Cancelar" : "+ Nueva alerta"}</button>
@@ -84,13 +87,13 @@ export function AlertasDelPanel({ dia, desde, hasta, busqueda, alertas, papeles,
     </form>}
     {mensaje && <p role="status">{mensaje}</p>}
     {!filas.length ? <p className="muted">Sin alertas de {tipo} {busqueda ? "para la búsqueda" : "en este período"}.</p> :
-      <ul>{(verTodas ? filas : filas.slice(0, 3)).map((a) => <li key={a.id}>
+      <ul>{(verTodas ? filas : filas.slice(0, 4)).map((a) => <li key={a.id} data-nivel={a.nivel ?? "manual"}>
         <div><Link className="table-link" href={`/admin/${a.tipo}/${a.recurso}`}>{a.nombre}</Link>
           <span>{a.mensaje}</span></div><small>{fechaCorta(a.fecha)}</small>
         {!a.automatico && <button className="ghost-button" disabled={ocupado} onClick={() => iniciar(async () => {
           try { await resolverAlerta(a.id); setMensaje("Alerta resuelta."); }
           catch { setMensaje("No se pudo resolver. Volvé a intentar."); }
         })}>Resolver</button>}</li>)}</ul>}
-    {filas.length > 3 && <button className="table-link" onClick={() => setVerTodas(!verTodas)}>{verTodas ? "Ver menos" : `Ver las ${filas.length} alertas`}</button>}
+    {filas.length > 4 && <button className="table-link" onClick={() => setVerTodas(!verTodas)}>{verTodas ? "Ver menos" : `Ver las ${filas.length} alertas`}</button>}
   </section>;
 }

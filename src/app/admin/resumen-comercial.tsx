@@ -8,12 +8,21 @@ import type { getAdminOperationsSummary } from "@/lib/booking/operations";
  */
 type Operaciones = Awaited<ReturnType<typeof getAdminOperationsSummary>>;
 
-/** Lo que se abre todos los días, a un toque. Son enlaces a pantallas que ya existen. */
-export function AccesosRapidos({ operaciones }: { operaciones: Operaciones }) {
+/**
+ * Lo que se abre todos los días, a un toque (3-dic: «que el Panel sea un atajo a todo el sistema»).
+ * Son enlaces a pantallas que ya existen; los que tienen algo para atender se marcan.
+ */
+export function AccesosRapidos({ operaciones, flota }: {
+  operaciones: Operaciones;
+  /** Naves con papeles vencidos y choferes ausentes o con papeles vencidos, al día que se mira. */
+  flota?: { navesRestringidas: number; choferesNoDisponibles: number };
+}) {
   const { receiptsPending, flightsWithoutVehicle } = operaciones;
+  const navesRestringidas = flota?.navesRestringidas ?? 0;
+  const choferesNoDisponibles = flota?.choferesNoDisponibles ?? 0;
   return (
     <nav className="panel-quick" aria-label="Accesos rápidos">
-      <Link className="panel-quick-link" href="/admin/aeropuerto">
+      <Link className="panel-quick-link" href="/admin/aeropuerto" data-alerta={flightsWithoutVehicle > 0 || undefined}>
         <strong>Vuelos de hoy</strong>
         <span>{flightsWithoutVehicle === 0 ? "Todos con unidad" : `${flightsWithoutVehicle} sin unidad`}</span>
       </Link>
@@ -22,9 +31,21 @@ export function AccesosRapidos({ operaciones }: { operaciones: Operaciones }) {
         <strong>Reservar</strong>
         <span>Aeropuerto, Traful y demás rutas</span>
       </Link>
+      <Link className="panel-quick-link" href="/admin/viajes-especiales/nuevo">
+        <strong>Nuevo viaje especial</strong>
+        <span>Presupuesto, recorrido y naves</span>
+      </Link>
       <Link className="panel-quick-link" href="/admin/reservas?payment=receipt-pending" data-alerta={receiptsPending.count > 0 || undefined}>
-        <strong>Comprobantes por validar</strong>
-        <span>{receiptsPending.count === 0 ? "Nada pendiente" : `${receiptsPending.count} esperando`}</span>
+        <strong>Comprobantes</strong>
+        <span>{receiptsPending.count === 0 ? "Nada por validar" : `${receiptsPending.count} por validar`}</span>
+      </Link>
+      <Link className="panel-quick-link" href="/admin/naves/en-vivo" data-alerta={navesRestringidas > 0 || undefined}>
+        <strong>Naves</strong>
+        <span>{navesRestringidas ? `${navesRestringidas} con papeles vencidos` : "Papeles al día"}</span>
+      </Link>
+      <Link className="panel-quick-link" href="/admin/choferes" data-alerta={choferesNoDisponibles > 0 || undefined}>
+        <strong>Choferes</strong>
+        <span>{choferesNoDisponibles ? `${choferesNoDisponibles} no disponibles` : "Todos disponibles"}</span>
       </Link>
     </nav>
   );

@@ -103,6 +103,16 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
       return papel ? [{ recurso: c.id, tipo: "choferes" as const, nombre: c.label, ...papel }] : [];
     })
   ];
+  // Lo que no puede salir el día que se mira: naves y choferes con papeles vencidos (#505). Lo próximo a vencer queda en las alertas.
+  const restricciones = {
+    naves: Object.fromEntries(papeles.filter((p) => p.tipo === "naves" && p.level === "vencido").map((p) => [p.recurso, p.label])),
+    choferes: Object.fromEntries(papeles.filter((p) => p.tipo === "choferes" && p.level === "vencido").map((p) => [p.recurso, p.label]))
+  };
+  const alertasDelPanel = <AlertasDelPanel dia={foco} naves={naves} choferes={choferes}
+    busqueda={busqueda} desde={vista === "dia" ? dia : desde} hasta={vista === "dia" ? dia : hasta}
+    papeles={papeles} ausencias={ausencias}
+    alertas={alertas.map((a) => ({ id: a.id, mensaje: a.message, fecha: a.fromDay.toISOString().slice(0, 10),
+      tipo: a.vehicle ? "naves" : "choferes", recurso: a.vehicle?.id ?? a.driver!.id, nombre: a.vehicle?.name ?? a.driver?.name ?? a.driver!.email }))} />;
   const buscador = <BuscadorDeRecursos dia={foco} vista={vista} area={area} recursos={recursos} busqueda={busqueda} />;
 
   return <AdminShell role={user.role} title="Panel" eyebrow="Operaciones" action={<LogoutButton />} notice={params.notice}>
@@ -117,7 +127,11 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
         <a className="table-link" href="#alertas">Alertas</a>
       </nav>
     </div>
-    <AccesosRapidos operaciones={operaciones} />
+    <AccesosRapidos operaciones={operaciones} flota={{
+      navesRestringidas: Object.keys(restricciones.naves).length,
+      choferesNoDisponibles: new Set([...Object.keys(restricciones.choferes),
+        ...ausencias.filter((a) => a.aprobada && a.desde <= foco && foco <= a.hasta).map((a) => a.driverId)]).size
+    }} />
     {vista === "dia" && <BarraDelDia key={dia} accion="/admin" fecha={dia} anterior={href(sumarDias(dia, -1))}
       siguiente={href(sumarDias(dia, 1))} ocultos={ocultos}>{buscador}</BarraDelDia>}
     {vista === "semana" && <BarraDeSemana key={lunes} accion="/admin" lunes={lunes} rango={etiquetaDeSemana(lunes)}
@@ -128,13 +142,10 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
     <AlertasDeLaJornada key={foco + recursos} recursos={recursos === "choferes" ? recursos : "naves"}>
     <PanelJornada vista={vista} dia={dia} area={area} recursos={recursos} busqueda={busqueda} pagina={pagina}
       servicios={servicios} naves={naves} choferes={choferes.map(({ id, label }) => ({ id, label }))} traslados={traslados}
-      vencimientos={vencimientos} ausencias={ausencias} ahora={ahora} />
-
-    <AlertasDelPanel dia={foco} naves={naves} choferes={choferes}
-      busqueda={busqueda} desde={vista === "dia" ? dia : desde} hasta={vista === "dia" ? dia : hasta}
-      papeles={papeles} ausencias={ausencias}
-      alertas={alertas.map((a) => ({ id: a.id, mensaje: a.message, fecha: a.fromDay.toISOString().slice(0, 10),
-        tipo: a.vehicle ? "naves" : "choferes", recurso: a.vehicle?.id ?? a.driver!.id, nombre: a.vehicle?.name ?? a.driver?.name ?? a.driver!.email }))} />
+      vencimientos={vencimientos} ausencias={ausencias} ahora={ahora}
+      restricciones={restricciones} telefonos={Object.fromEntries(choferes.map((c) => [c.id, c.telefono]))}
+      alertas={vista === "dia" ? alertasDelPanel : undefined} />
+    {vista !== "dia" && alertasDelPanel}
     </AlertasDeLaJornada>
     <CifrasDelPanel operaciones={operaciones} rutas={rutas.length} reservas={reservas} />
   </AdminShell>;
