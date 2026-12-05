@@ -58,6 +58,17 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
       }
     >
       <CrmNavigation current="clientes" role={session.role} />
+      {/* Con un cliente abierto se ve la ficha, no la lista: antes el link de Contabilidad dejaba la
+          tabla de fichas arriba y parecía que no había pasado nada (5-dic). */}
+      {abierto ? (
+        <nav className="crm-volver" aria-label="Volver">
+          <Link className="ghost-button" href={anio ? `/admin/clientes?anio=${anio}` : "/admin/clientes"} prefetch={false}>
+            ‹ Todos los corporativos
+          </Link>
+          <h2 className="crm-ficha-titulo">{abierto}</h2>
+        </nav>
+      ) : (
+      <>
       <p className="muted">
         Agencias, empresas, gremios y organismos que piden servicios. Guardá acá sus datos fiscales
         para no volver a buscarlos cuando piden factura.
@@ -136,7 +147,6 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
         </table>
       </div>
 
-      {creating || editing || missing ? <ClientForm client={editing} nombreSugerido={creating ? text(params.nombre)?.slice(0, 120) : missing ? abierto : undefined} /> : null}
 
       {soloEnViajes.length ? (
         <section className="plain-card admin-section cc-seccion" aria-labelledby="cli-sin-ficha">
@@ -180,6 +190,11 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
           </div>
         </section>
       ) : null}
+      </>
+      )}
+
+      {/* El alta o la edición de los datos fiscales: aparece en la lista y también en la ficha sola. */}
+      {creating || editing || missing ? <ClientForm client={editing} nombreSugerido={creating ? text(params.nombre)?.slice(0, 120) : missing ? abierto : undefined} /> : null}
 
       {abierto ? (
         <section className="plain-card admin-section cc-seccion" aria-label="Reserva para este cliente">

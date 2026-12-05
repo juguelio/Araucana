@@ -26,3 +26,19 @@
 .crm-match th small { display: block; font-weight: normal; }
 .crm-match input { accent-color: #1f5b4f; }
 .crm-match button:disabled { opacity: .55; cursor: default; }
+
+/* Ficha de un corporativo: con un cliente abierto no se muestra la lista, así que el encabezado tiene
+   que decir dónde estás y cómo volver (5-dic). */
+.crm-volver {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.crm-ficha-titulo {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
