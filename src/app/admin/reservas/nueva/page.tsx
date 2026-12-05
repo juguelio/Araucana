@@ -12,6 +12,8 @@ type NewReservationPageProps = {
     notice?: string; servicio?: string; desde?: string; hacia?: string; date?: string; tramos?: string; sentido?: string; vuelo?: string;
     /** `abrir=vuelta`: al pasar a ida y vuelta, la vuelta abre sus días sin un segundo toque. */
     abrir?: string;
+    /** El corporativo desde el que se abrió: prellena «Derivada por» (5-dic). */
+    agencia?: string;
   }>;
 };
 
@@ -82,22 +84,25 @@ export default async function NewReservationPage({ searchParams }: NewReservatio
 
   // Los lugares de las rutas para la barra del aeropuerto: «Desde» todos los orígenes menos San Martín
   // (que ya está), y «Hacia» —saliendo de San Martín— los destinos de sus rutas.
+  // Si la reserva se abrió desde un corporativo (`agencia=`), el nombre viaja en cada opción para no
+  // perderse cuando se elige el viaje: al montarse el formulario queda en «Derivada por» (5-dic).
+  const agenciaQS = typeof params.agencia === "string" && params.agencia.trim() ? `&agencia=${encodeURIComponent(params.agencia.trim().slice(0, 120))}` : "";
   const lugaresExtra = {
     desde: origenes(salidas, rutas)
       .filter((item) => claveDeLugar(item.nombre) !== SAN_MARTIN)
-      .map((item) => ({ nombre: item.nombre, point: item.point, detalle: salidasDe(item.salidas), href: `${NUEVA}?desde=${encodeURIComponent(item.nombre)}` })),
+      .map((item) => ({ nombre: item.nombre, point: item.point, detalle: salidasDe(item.salidas), href: `${NUEVA}?desde=${encodeURIComponent(item.nombre)}${agenciaQS}` })),
     hacia: destinosDesde(salidas, sanMartin, rutas)
       .map((item) => ({
         nombre: item.nombre, point: item.point,
         detalle: salidasDe(item.salidas),
-        href: `${NUEVA}?desde=${encodeURIComponent(sanMartin)}&hacia=${encodeURIComponent(item.nombre)}`
+        href: `${NUEVA}?desde=${encodeURIComponent(sanMartin)}&hacia=${encodeURIComponent(item.nombre)}${agenciaQS}`
       }))
   };
   // Y el aeropuerto para la barra de rutas.
   const aeropuerto = {
     saleDe: sanMartin,
-    desde: { href: `${ALTA_AEROPUERTO}&sentido=ARRIVAL`, detalle: "Llegadas: lo buscamos en el aeropuerto" },
-    hacia: { href: `${ALTA_AEROPUERTO}&sentido=DEPARTURE`, detalle: "Salidas: lo llevamos al aeropuerto" }
+    desde: { href: `${ALTA_AEROPUERTO}&sentido=ARRIVAL${agenciaQS}`, detalle: "Llegadas: lo buscamos en el aeropuerto" },
+    hacia: { href: `${ALTA_AEROPUERTO}&sentido=DEPARTURE${agenciaQS}`, detalle: "Salidas: lo llevamos al aeropuerto" }
   };
 
   return (
@@ -112,6 +117,7 @@ export default async function NewReservationPage({ searchParams }: NewReservatio
               rutas={rutas}
               inicio={recorrido}
               aeropuerto={aeropuerto}
+              agencia={(params.agencia ?? "").slice(0, 120)}
             />
           ) : <p className="muted">No hay salidas futuras con lugares disponibles.</p>
         ) : (

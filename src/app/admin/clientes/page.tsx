@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
+import { isAdminRole } from "@/lib/auth/roles";
 import { prisma } from "@/lib/db/prisma";
 import { clientFiscalText, getClient, listClients } from "@/lib/clients/referral-clients";
 import { CrmNavigation } from "../crm-navigation";
 import { ClientForm } from "./client-form";
 import { PlataDeViajes } from "./corporativos/plata-de-viajes";
+import { ViajesDelCliente } from "./corporativos/viajes-del-cliente";
 import { leerAnio } from "./corporativos/datos";
 import { CopyFiscalButton } from "./copy-fiscal-button";
 
@@ -29,7 +31,11 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
     editName ? getClient(prisma, editName) : Promise.resolve(null)
   ]);
   const missing = editName && !editing;
-  const notice = text(params.guardado) === "1" ? "Corporativo guardado." : missing ? "No encontramos ese corporativo." : undefined;
+  // Un cliente de viajes especiales puede no tener ficha todavía: se muestra igual, con sus viajes y
+  // el botón para crear la ficha. Antes caía en «no encontramos» y no se veía nada (5-dic).
+  const abierto = editName || editing?.name || "";
+  const verPlata = isAdminRole(session.role);
+  const notice = text(params.guardado) === "1" ? "Corporativo guardado." : undefined;
 
   return (
     <AdminShell
@@ -39,9 +45,11 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
       notice={notice}
       action={
         <>
-          <Link className="ghost-button" href={`/admin/clientes/corporativos${anio ? `?anio=${anio}` : ""}`} prefetch={false}>
-            Viajes especiales por cliente
-          </Link>
+          {verPlata ? (
+            <Link className="ghost-button" href="/admin/contabilidad?seccion=viajes" prefetch={false}>
+              Viajes especiales por cliente
+            </Link>
+          ) : null}
           <Link className="button" href="/admin/clientes?nuevo=1" prefetch={false}>Nuevo corporativo</Link>
         </>
       }
@@ -122,10 +130,27 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
         </table>
       </div>
 
-      {creating || editing ? <ClientForm client={editing} nombreSugerido={creating ? text(params.nombre)?.slice(0, 120) : undefined} /> : null}
+      {creating || editing || missing ? <ClientForm client={editing} nombreSugerido={creating ? text(params.nombre)?.slice(0, 120) : missing ? abierto : undefined} /> : null}
 
-      {/* Lo que este cliente genera en viajes especiales: antes era una ficha aparte, con los mismos datos. */}
-      {editing ? <PlataDeViajes nombre={editing.name} anio={anio} /> : null}
+      {abierto ? (
+        <section className="plain-card admin-section cc-seccion" aria-label="Reserva para este cliente">
+          <header>
+            <h2>Reserva para {abierto}</h2>
+            <p className="muted">
+              {missing ? "Todavía no tiene ficha con datos fiscales. Podés cargar la reserva igual y crear la ficha después." : "Cargá una reserva y queda «derivada por» este cliente."}
+            </p>
+          </header>
+          <p className="form-actions">
+            <Link className="button" href={`/admin/reservas/nueva?agencia=${encodeURIComponent(abierto)}`} prefetch={false}>
+              Cargar reserva
+            </Link>
+          </p>
+        </section>
+      ) : null}
+
+      {/* Los viajes se ven siempre; los números de la empresa, sólo con permiso de administración. */}
+      {abierto ? <ViajesDelCliente nombre={abierto} verPlata={verPlata} anio={anio} /> : null}
+      {abierto && verPlata ? <PlataDeViajes nombre={abierto} anio={anio} /> : null}
     </AdminShell>
   );
 }

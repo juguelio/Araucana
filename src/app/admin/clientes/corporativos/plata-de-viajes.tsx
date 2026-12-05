@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { Cifras } from "@/components/modulo/modulo";
-import { claveDeCliente, plataDelViaje, plataPorMes, plataPorMoneda } from "@/lib/clients/clientes-corporativos";
+import { claveDeCliente, plataPorMes, plataPorMoneda } from "@/lib/clients/clientes-corporativos";
 import { prisma } from "@/lib/db/prisma";
 import { anioActual, viajesDelCliente } from "./datos";
-import { ESTADOS, FECHA, MESES, enPesos, otrasMonedas, plata } from "./formato";
+import { MESES, enPesos, otrasMonedas, plata } from "./formato";
 import "./corporativos.css";
 
 /** El link que vuelve a la ficha del cliente en Clientes, opcionalmente en otro año. */
@@ -11,12 +11,10 @@ export const hrefCliente = (nombre: string, anio?: number) =>
   `/admin/clientes?${new URLSearchParams({ cliente: nombre, ...(anio ? { anio: String(anio) } : {}) })}`;
 
 /**
- * Lo que un cliente de Clientes genera en viajes especiales: el año mes por mes, cada viaje con su
- * plata y su factura, lo que debe de todos los años y, si es una agencia, lo que derivó en reservas
- * y excursiones.
- *
- * Vive dentro de la ficha de Clientes (5-dic) en vez de tener ficha propia: son los mismos datos
- * fiscales y el mismo cliente, y tenerlo aparte obligaba a mantener dos pantallas iguales.
+ * Los números de un cliente en viajes especiales: el año mes por mes, lo que debe de todos los años y,
+ * si es una agencia, lo que derivó en reservas y excursiones. Es plata de la empresa: la ficha sólo lo
+ * muestra a administración y super administración (5-dic). La tabla de viajes la pone la ficha, con o
+ * sin importes según el rol.
  */
 export async function PlataDeViajes({ nombre, anio }: { nombre: string; anio: number }) {
   const clave = claveDeCliente(nombre);
@@ -84,37 +82,6 @@ export async function PlataDeViajes({ nombre, anio }: { nombre: string; anio: nu
         </ol>
       </section>
 
-      <section className="plain-card admin-section cc-seccion" aria-labelledby="cc-viajes">
-        <header>
-          <h2 id="cc-viajes">Viajes de {anio} · {delAnio.length}</h2>
-          <p className="muted">Del más nuevo al más viejo. Tocá uno para ver el detalle, cargar un pago o la factura.</p>
-        </header>
-        {delAnio.length ? (
-          <div className="cc-tabla-scroll">
-            <table className="data-table cc-tabla cc-viajes">
-              <thead><tr><th>Fecha</th><th>Destino</th><th>Pas.</th><th>Estado</th><th>Acordado</th><th>Cobrado</th><th>Falta</th><th>Factura</th></tr></thead>
-              <tbody>
-                {delAnio.map((v) => {
-                  const p = plataDelViaje(v);
-                  return (
-                    <tr key={v.id} data-no-suma={p.noSuma || undefined}>
-                      <td data-l="Fecha" className="cc-num"><Link href={`/admin/viajes-especiales/${v.id}`}>{FECHA.format(v.serviceDate)}</Link></td>
-                      <td data-l="Destino">{v.destino}</td>
-                      <td data-l="Pasajeros" className="cc-num">{v.pasajeros ?? "—"}</td>
-                      <td data-l="Estado">{ESTADOS[v.status] ?? v.status}{v.billingMode === "ACCOUNT" ? <small className="muted"> · cuenta corriente</small> : null}</td>
-                      <td data-l="Acordado" className="cc-num">{p.noSuma ? "—" : p.facturado == null ? <span className="muted">por confirmar</span> : plata(p.facturado, v.currency)}</td>
-                      <td data-l="Cobrado" className="cc-num">{p.noSuma ? "—" : plata(p.cobrado, v.currency)}</td>
-                      <td data-l="Falta" className="cc-num" data-debe={(p.saldo ?? 0) > 0 || undefined}>{p.noSuma || p.saldo == null ? "—" : plata(p.saldo, v.currency)}</td>
-                      <td data-l="Factura">{v.invoice ?? <span className="muted">sin factura</span>}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : <p className="muted">Sin viajes en {anio}.</p>}
-      </section>
-
       {reservas.length || excursiones.length ? (
         <section className="plain-card admin-section cc-seccion" aria-labelledby="cc-derivo">
           <header>
@@ -134,3 +101,4 @@ export async function PlataDeViajes({ nombre, anio }: { nombre: string; anio: nu
     </>
   );
 }
+

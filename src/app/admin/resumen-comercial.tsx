@@ -56,8 +56,16 @@ export function AccesosRapidos({ operaciones, flota }: {
   );
 }
 
-/** Las tres cifras de siempre. Sin la cola de cobros al lado. */
-export function CifrasDelPanel({ operaciones, rutas, reservas }: { operaciones: Operaciones; rutas: number; reservas: number }) {
+/** Los pesos del panel, sin centavos: «$ 1.234.567». */
+const pesosDelPanel = (cents: number) =>
+  new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(cents / 100);
+
+/** Las cifras de siempre, más viajes especiales del mes. Sin la cola de cobros al lado. */
+export function CifrasDelPanel({ operaciones, rutas, reservas, viajesEspeciales }: {
+  operaciones: Operaciones; rutas: number; reservas: number;
+  /** Viajes especiales del mes: lo acordado y lo que falta cobrar (5-dic). */
+  viajesEspeciales?: { facturado: number; saldo: number; viajes: number };
+}) {
   const { flightsWithoutVehicle } = operaciones;
   return (
     <section className="admin-grid panel-stats" aria-label="Cifras comerciales">
@@ -73,6 +81,13 @@ export function CifrasDelPanel({ operaciones, rutas, reservas }: { operaciones: 
         <span className="muted">Vuelos sin unidad · hoy</span>
         <strong>{flightsWithoutVehicle}</strong>
       </Link>
+      {viajesEspeciales ? (
+        <Link className="admin-card panel-stat" href="/admin/contabilidad?seccion=viajes" data-alerta={viajesEspeciales.saldo > 0 || undefined}>
+          <span className="muted">Viajes especiales · mes</span>
+          <strong>{pesosDelPanel(viajesEspeciales.facturado)}</strong>
+          <small className="muted">{viajesEspeciales.viajes} {viajesEspeciales.viajes === 1 ? "viaje" : "viajes"} · falta {pesosDelPanel(viajesEspeciales.saldo)}</small>
+        </Link>
+      ) : null}
     </section>
   );
 }

@@ -46,6 +46,7 @@ import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
 import { instantesEnHusoArgentino } from "@/lib/accounting/fuel";
 import { createExpenseAction, createSalaryPaymentAction } from "./actions";
 import { NuevoEgreso, PagoDeSueldo } from "./modales";
+import { ViajesEspecialesEnContabilidad } from "./viajes-especiales";
 import "./contabilidad.css";
 
 type AccountingPageProps = {
@@ -421,6 +422,14 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       <div className="cont-cifras">
         {monedas.map((moneda) => <Cifras key={moneda} etiqueta={`Resumen de ${mesLabel}${varias ? ` en ${moneda}` : ""}`} cifras={cifrasDe(moneda)} />)}
       </div>
+
+      {seccion === "viajes" ? (
+        <ViajesEspecialesEnContabilidad
+          anio={typeof params.anio === "string" ? params.anio : undefined}
+          q={typeof params.q === "string" ? params.q : undefined}
+          orden={typeof params.orden === "string" ? params.orden : undefined}
+        />
+      ) : null}
 
       {seccion === "resumen" ? (
         <>

@@ -18,6 +18,8 @@ import { AlertasDelPanel, AlertasDeLaJornada } from "./alertas-del-panel";
 import { AccesosRapidos, CifrasDelPanel } from "./resumen-comercial";
 import { countAdminReservations, listPublicRoutes } from "@/lib/booking/repository";
 import { getAdminOperationsSummary } from "@/lib/booking/operations";
+import { plataPorMoneda } from "@/lib/clients/clientes-corporativos";
+import { enPesos } from "@/app/admin/clientes/corporativos/formato";
 import "./panel.css";
 import "./panel-jornada.css";
 
@@ -80,14 +82,20 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   const [desde, hasta] = vista === "dia" ? [sumarDias(dia, -1), sumarDias(dia, 1)]
     : vista === "semana" ? [lunes, sumarDias(lunes, 6)] : [diasDelMes(dia)[0], diasDelMes(dia).at(-1)!];
 
-  const [servicios, { naves, choferes }, traslados, vencimientos, ausencias, alertas, rutas, reservas, operaciones] = await Promise.all([
+  const [servicios, { naves, choferes }, traslados, vencimientos, ausencias, alertas, rutas, reservas, operaciones, viajesEspeciales] = await Promise.all([
     cargarJornada(desde, hasta), opcionesParaAsignar(), vista === "dia" ? cargarTraslados() : {}, cargarVencimientos(desde, hasta),
     cargarAusencias(desde, hasta), prisma.panelAlert.findMany({
       where: { resolvedAt: null, fromDay: { lte: new Date((vista === "dia" ? dia : hasta) + "T00:00:00Z") } },
       select: { id: true, message: true, fromDay: true, vehicle: { select: { id: true, name: true } }, driver: { select: { id: true, name: true, email: true } } },
       orderBy: [{ fromDay: "desc" }, { createdAt: "desc" }, { id: "asc" }]
     }),
-    listPublicRoutes(), countAdminReservations(), getAdminOperationsSummary()
+    listPublicRoutes(), countAdminReservations(), getAdminOperationsSummary(),
+    // Lo que facturan los viajes especiales del mes, para los números del panel (5-dic).
+    prisma.specialTrip.findMany({
+      where: { serviceDate: { gte: new Date(Date.UTC(Number(dia.slice(0, 4)), Number(dia.slice(5, 7)) - 1, 1)),
+                              lt: new Date(Date.UTC(Number(dia.slice(0, 4)), Number(dia.slice(5, 7)), 1)) } },
+      select: { id: true, status: true, billingMode: true, currency: true, totalCents: true, payments: true, serviceDate: true, client: true, invoice: true }
+    })
   ]);
 
   const href = (en: string, tipo = vista, rubro = area) => hrefPanel(en, tipo, rubro, recursos, busqueda);
@@ -147,6 +155,9 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
       alertas={vista === "dia" ? alertasDelPanel : undefined} />
     {vista !== "dia" && alertasDelPanel}
     </AlertasDeLaJornada>
-    <CifrasDelPanel operaciones={operaciones} rutas={rutas.length} reservas={reservas} />
+    <CifrasDelPanel operaciones={operaciones} rutas={rutas.length} reservas={reservas} viajesEspeciales={(() => {
+      const pesos = enPesos(plataPorMoneda(viajesEspeciales));
+      return { facturado: pesos?.facturado ?? 0, saldo: pesos?.saldo ?? 0, viajes: pesos?.viajes ?? 0 };
+    })()} />
   </AdminShell>;
 }

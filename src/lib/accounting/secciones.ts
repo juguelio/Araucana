@@ -7,21 +7,25 @@
  * (por ejemplo `?gasto=combustible` o `?pageSueldos=2`), se abre esa sección.
  */
 
-export const SECCIONES = ["resumen", "ingresos", "sueldos", "egresos"] as const;
+export const SECCIONES = ["resumen", "ingresos", "sueldos", "egresos", "viajes"] as const;
 export type Seccion = (typeof SECCIONES)[number];
 
 export const ETIQUETA_SECCION: Record<Seccion, string> = {
   resumen: "Resumen",
   ingresos: "Ingresos",
   sueldos: "Sueldos",
-  egresos: "Egresos"
+  egresos: "Egresos",
+  // Lo que factura y debe cada cliente corporativo en viajes especiales (5-dic): es plata de la
+  // empresa, así que vive acá y no en Clientes, donde entra la secretaría.
+  viajes: "Viajes especiales"
 };
 
 /** Los parámetros propios de cada tabla (los que agregó #461 y los de egresos de #192). */
 const PARAMETROS: Record<Exclude<Seccion, "resumen">, readonly string[]> = {
   ingresos: ["vista", "semana", "dia", "desde", "hasta", "qIngresos", "driverId", "pageIngresos", "ordenIngresos", "dirIngresos", "colsIngresos"],
   sueldos: ["qSueldos", "rolSueldo", "estadoSueldo", "pageSueldos", "ordenSueldos", "dirSueldos", "colsSueldos"],
-  egresos: ["gasto", "orden", "dir", "page"]
+  egresos: ["gasto", "orden", "dir", "page"],
+  viajes: ["anio", "q", "orden"]
 };
 
 type Params = Record<string, string | string[] | undefined>;
@@ -29,7 +33,7 @@ type Params = Record<string, string | string[] | undefined>;
 export function seccionDeContabilidad(params: Params): Seccion {
   const pedida = typeof params.seccion === "string" ? params.seccion : undefined;
   if (pedida && (SECCIONES as readonly string[]).includes(pedida)) return pedida as Seccion;
-  for (const seccion of ["ingresos", "sueldos", "egresos"] as const) {
+  for (const seccion of ["ingresos", "sueldos", "egresos", "viajes"] as const) {
     if (PARAMETROS[seccion].some((clave) => params[clave])) return seccion;
   }
   return "resumen";

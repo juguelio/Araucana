@@ -58,19 +58,21 @@ function formatPrice(cents: number, currency = "ARS") {
   return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
 }
 
-export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas = [], inicio = null, aeropuerto = null }: {
+export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas = [], inicio = null, aeropuerto = null, agencia = "" }: {
   schedules: SalidaOption[];
   rutas?: RutaDelPanel[];
   /** El recorrido del servicio elegido arriba (pantalla única de «Reservar», 19-nov). */
   inicio?: { origen: string; destino: string } | null;
   /** El aeropuerto en Desde/Hacia (pantalla única de «Reservar», 19-nov). */
   aeropuerto?: React.ComponentProps<typeof ViajeSearchBar>["aeropuerto"];
+  /** El corporativo desde el que se abrió la reserva: viene escrito en «Derivada por» (5-dic). */
+  agencia?: string;
 }) {
   // Un nombre por lugar (con o sin tilde es el mismo) y todas las rutas activas, aunque no tengan
   // salidas cargadas (19-nov: «te están faltando rutas»).
   const { salidas: schedules, rutas } = useMemo(() => unificarLugares(salidasCrudas, rutasCrudas), [salidasCrudas, rutasCrudas]);
   const [state, formAction, pending] = useActionState(createAdminReservationAction, initialAdminFormState);
-  const [draft, setDraft] = useState<Draft>(VACIOS);
+  const [draft, setDraft] = useState<Draft>({ ...VACIOS, referredBy: agencia });
   const [pasajero, setPasajero] = useState<PassengerForm>(initialPassenger);
   const formRef = useRef<HTMLFormElement>(null);
   // Los errores vienen del servidor o de revisar el pasajero antes de mandar (como el aeropuerto); cada
