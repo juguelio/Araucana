@@ -128,6 +128,8 @@ export function clientFiscalText(client: Pick<ClientRow, "name" | "legalName" | 
 }
 
 type ClientPrisma = Pick<PrismaClient, "referralAgency">;
+/** Suma los viajes especiales para poder listar clientes que todavía no tienen ficha. */
+type ClientesYViajesPrisma = ClientPrisma & Pick<PrismaClient, "specialTrip">;
 
 export async function listClients(prisma: ClientPrisma, query = ""): Promise<ClientRow[]> {
   const q = query.trim();
@@ -219,4 +221,32 @@ export async function updateClient(prisma: ClientPrisma, originalName: string, i
       notes: parsed.value.notes
     }
   });
+}
+
+/** Un cliente que existe sólo en los viajes especiales: tiene viajes, pero no ficha fiscal. */
+export type ClienteDeViajes = { nombre: string; viajes: number; ultimo: Date | null };
+
+/**
+ * Los nombres que se usan en Viajes especiales y todavía no tienen ficha en Clientes (5-dic). Sirve
+ * para que la lista de corporativos no esté casi vacía: la secretaría ve el cliente que ya existe en
+ * los viajes, entra a su ficha y carga la reserva con el nombre puesto.
+ */
+export async function clientesSoloEnViajes(
+  prisma: ClientesYViajesPrisma,
+  fichas: readonly string[],
+  query = ""
+): Promise<ClienteDeViajes[]> {
+  const conFicha = new Set(fichas.map((n) => n.trim().toLowerCase()));
+  const grupos = await prisma.specialTrip.groupBy({
+    by: ["client"],
+    where: { client: { not: "" }, status: { not: "CANCELLED" } },
+    _count: { _all: true },
+    _max: { serviceDate: true }
+  });
+  const q = query.trim().toLowerCase();
+  return grupos
+    .filter((g) => g.client && !conFicha.has(g.client.trim().toLowerCase()))
+    .filter((g) => !q || g.client.toLowerCase().includes(q))
+    .map((g) => ({ nombre: g.client, viajes: g._count._all, ultimo: g._max.serviceDate ?? null }))
+    .sort((a, b) => b.viajes - a.viajes || a.nombre.localeCompare(b.nombre, "es"));
 }

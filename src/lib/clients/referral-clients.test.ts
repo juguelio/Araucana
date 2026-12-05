@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clientFiscalText, cuitCheckDigitIsValid, matchClientByName, normalizeCuit, validateClientInput } from "./referral-clients";
+import { clientesSoloEnViajes, clientFiscalText, cuitCheckDigitIsValid, matchClientByName, normalizeCuit, validateClientInput } from "./referral-clients";
 
 describe("clientes con datos fiscales (#474)", () => {
   it("normaliza el CUIT con guiones y valida el dígito verificador", () => {
@@ -65,5 +65,39 @@ describe("clientes con datos fiscales (#474)", () => {
     expect(matchClientByName(clients, "CUMBRES")?.name).toBe("Cumbres");
     expect(matchClientByName(clients, "Grupo nuevo")).toBeUndefined();
     expect(matchClientByName(clients, "   ")).toBeUndefined();
+  });
+});
+
+describe("clientes que sólo están en viajes especiales (5-dic)", () => {
+  const prismaFalso = (grupos: Array<{ client: string; _count: { _all: number }; _max: { serviceDate: Date | null } }>) =>
+    ({ specialTrip: { groupBy: async () => grupos } }) as never;
+
+  it("trae los que no tienen ficha, del que más viajes tiene al que menos", async () => {
+    const grupos = [
+      { client: "TRASLADO DE PRUEBA", _count: { _all: 3 }, _max: { serviceDate: new Date("2026-03-10") } },
+      { client: "ATEN ARGENTINA", _count: { _all: 9 }, _max: { serviceDate: new Date("2026-11-02") } },
+      { client: "Minera Ejemplo SA", _count: { _all: 1 }, _max: { serviceDate: new Date("2026-05-01") } }
+    ];
+    const filas = await clientesSoloEnViajes(prismaFalso(grupos), ["Minera Ejemplo SA"]);
+    expect(filas.map((f) => f.nombre)).toEqual(["ATEN ARGENTINA", "TRASLADO DE PRUEBA"]);
+    expect(filas[0]).toMatchObject({ viajes: 9 });
+  });
+
+  it("no compara mayúsculas ni espacios de más: «aten argentina» ya tiene ficha", async () => {
+    const filas = await clientesSoloEnViajes(prismaFalso([
+      { client: "ATEN ARGENTINA", _count: { _all: 2 }, _max: { serviceDate: null } }
+    ]), ["  aten argentina  "]);
+    expect(filas).toHaveLength(0);
+  });
+
+  it("busca por nombre y no rompe si el viaje no tiene cliente", async () => {
+    const grupos = [
+      { client: "", _count: { _all: 4 }, _max: { serviceDate: null } },
+      { client: "Ruca Che", _count: { _all: 2 }, _max: { serviceDate: new Date("2026-01-09") } }
+    ];
+    const filas = await clientesSoloEnViajes(prismaFalso(grupos), [], "ruca");
+    expect(filas).toHaveLength(1);
+    expect(filas[0].nombre).toBe("Ruca Che");
+    expect((await clientesSoloEnViajes(prismaFalso(grupos), [], "zzz"))).toHaveLength(0);
   });
 });

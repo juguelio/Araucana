@@ -14,5 +14,6 @@ export default async function NewTripPage({ searchParams }: {
   const hora = texto("hora");
   const regreso = fecha && texto("desde") && texto("hacia") && /^([01]\d|2[0-3]):[0-5]\d$/.test(hora)
     ? { origen: texto("desde"), destino: texto("hacia"), salida: fecha + "T" + hora, nave: texto("nave"), chofer: texto("chofer") } : undefined;
-  return <TripEditPage initialDate={fecha} regreso={regreso} />;
+  // `?cliente=` viene de la ficha del corporativo: el alta abre con el cliente ya cargado (5-dic).
+  return <TripEditPage initialDate={fecha} regreso={regreso} clienteInicial={texto("cliente")} />;
 }

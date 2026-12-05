@@ -10,7 +10,7 @@ import { TripForm } from "./trip-form";
 import { papelesDeChofer } from "@/lib/fleet/papeles";
 
 type Regreso = { origen: string; destino: string; salida: string; nave: string; chofer: string };
-export async function TripEditPage({ id, initialDate, regreso }: { id?: string; initialDate?: string | null; regreso?: Regreso }) {
+export async function TripEditPage({ id, initialDate, regreso, clienteInicial }: { id?: string; initialDate?: string | null; regreso?: Regreso; clienteInicial?: string }) {
   const user = await getCurrentReservationsUserOrRedirect();
   const trip = id ? await prisma.specialTrip.findUnique({
     where: { id }, include: { assignments: { orderBy: { startsAt: "asc" } } }
@@ -36,7 +36,7 @@ export async function TripEditPage({ id, initialDate, regreso }: { id?: string; 
     {regreso && <p className="flights-note">Regreso desde {regreso.origen}{nave && ` · Nave sugerida: ${nave.name}`}. Revisá el horario de salida y confirmá la asignación en «Naves y choferes».</p>}
     <TripForm sugerencia={sugerencia} key={trip?.id ?? (regreso ? JSON.stringify(regreso) : "new")} vehicles={vehicles} drivers={drivers.map((d) => ({ id: d.id, name: d.name ?? d.email, email: d.email, ...papelesDeChofer(d) }))} clients={clients}
       draft={{
-        id: trip?.id ?? null, version: trip?.updatedAt.toISOString() ?? null, client: trip?.client ?? "",
+        id: trip?.id ?? null, version: trip?.updatedAt.toISOString() ?? null, client: trip?.client ?? clienteInicial ?? "",
         serviceDate: trip?.serviceDate.toISOString().slice(0, 10) ?? initialDate ?? "",
         endDate: trip?.endDate?.toISOString().slice(0, 10) ?? "",
         startMinutes: trip?.startMinutes ?? null,
