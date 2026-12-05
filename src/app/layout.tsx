@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Poppins } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { MobileNav } from "@/components/mobile-nav";
 import { WeatherChip } from "@/components/weather-chip";
@@ -80,6 +81,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         {children}
         <SearchableSelects />
         <WebVitals />
+        <Analytics />
       </body>
     </html>
   );
