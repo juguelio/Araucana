@@ -70,6 +70,7 @@ export function AlertasDelPanel({ dia, desde, hasta, busqueda, alertas, papeles,
   }
   return <section className="panel-alertas" id="alertas" aria-labelledby="alertas-titulo">
     <header><h2 id="alertas-titulo">Alertas operativas</h2>
+      <p className="panel-ayuda">Papeles vencidos (rojo) o por vencer (ámbar), ausencias y avisos cargados a mano. Tocá el nombre para ir a la ficha.</p>
       <div className="panel-segmentos" role="group" aria-label="Alertas por recurso">
         {(["naves", "choferes"] as const).map((t) => <button key={t} disabled={ocupado} type="button" aria-pressed={tipo === t}
           onClick={() => elegir(t)} data-alerta={filtrados.some((a) => a.tipo === t && a.nivel === "vencido") || undefined}>

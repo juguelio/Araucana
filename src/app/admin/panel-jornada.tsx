@@ -137,6 +137,7 @@ function Agenda({ dia, area, vista, recursos, busqueda, serviciosDe, vencimiento
 
   return <section className="admin-section panel-jornada-agenda" aria-label={titulo}>
     <h2 className="panel-jornada-titulo-calendario">{titulo}</h2>
+    <p className="panel-ayuda">Cada día con sus servicios y los vencimientos de papeles. Para asignar, entrá al día con «Ver el día».</p>
     {mensual ? <div className="panel-jornada-mes" aria-label="Calendario mensual">
       {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => <span key={d} className="muted panel-jornada-dia-semana">{d}</span>)}
       {Array.from({ length: (fechaUTC(dias[0])!.getUTCDay() + 6) % 7 }, (_, index) => <div key={`vacio-${index}`} aria-hidden="true" />)}
@@ -345,7 +346,7 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
     {esHoy && <AvisoDeLiberacion key={[dia, area, busqueda].join("|")} libres={libresParaRegreso} />}
     {opciones.length > 0 && <section className="plain-card admin-section panel-jornada-regresos" id="vuelta" aria-labelledby="panel-regresos-titulo">
       <header><h2 id="panel-regresos-titulo">Aprovechar la vuelta</h2>
-        <p className="muted">La nave termina un viaje donde sale un servicio sin nave. Tocá la combinación para asignarla; al guardar se revisan los cruces.</p></header>
+        <p className="panel-ayuda">La nave termina un viaje donde sale un servicio sin nave. Tocá la combinación para asignarla; al guardar se revisan los cruces.</p></header>
       <ul>
         {opciones.map((propuesta) => {
           const { turno, par, disponibilidad } = propuesta;
@@ -382,6 +383,10 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
           { id: "servicios", etiqueta: "Por servicio", href: `${hrefPanel(dia, "dia", area, "servicios", busqueda)}#jornada` }
         ]} /></div>
       </header>
+      <p className="panel-ayuda">{porServicio ? "Cada servicio del día con su nave y su chofer. Tocá uno para asignar o cambiar."
+        : porNave ? "Cada fila es una nave y cada bloque, un servicio. Tocá un bloque para cambiar nave o chofer; los marcados con «!» no pueden salir así."
+        : "Cada fila es un chofer con sus servicios; la franja rayada es una ausencia. Tocá un bloque para cambiar nave o chofer."}
+        {" "}Muestra sólo las áreas elegidas en los filtros.</p>
       <FiltrosDeServicio dia={dia} vista={vista} area={area} recursos={recursos} busqueda={busqueda} />
       <div className="panel-formato"><div className="panel-segmentos" role="group" aria-label="Formato de jornada">
         <button type="button" aria-pressed={!lineaDeTiempo} onClick={() => setLineaDeTiempo(false)}>Agenda</button>
@@ -492,7 +497,7 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
 
     {(avisos.length > 0 || revisar.length > 0) && <section className="plain-card admin-section panel-jornada-regresos" id="regresos" aria-labelledby="titulo-liberaciones">
       <header><h2 id="titulo-liberaciones">Regresos para gestionar</h2>
-        {avisos.length > 0 && <p className="muted">Naves que terminan fuera de San Martín, según la agenda. Confirmá la llegada con el chofer antes de ofrecer lugares.</p>}</header>
+        {avisos.length > 0 && <p className="panel-ayuda">Naves que terminan fuera de San Martín, según la agenda. Confirmá la llegada con el chofer antes de ofrecer lugares.</p>}</header>
       {avisos.length > 0 && <ul>{avisos.map((a) => {
         const minuto = minutosDelDia(dia, a.desde);
         const yaTermino = minuto <= aLas;

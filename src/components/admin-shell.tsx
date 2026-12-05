@@ -23,7 +23,7 @@ type EnlaceDelPanel = { href: string; label: string; roles: AppRole[]; activeFor
  * - Administración: plata, números y auditoría.
  * Un grupo sin enlaces para el rol (la secretaría no ve Administración) no se muestra.
  */
-const grupos: Array<{ titulo: string | null; enlaces: EnlaceDelPanel[] }> = [
+const grupos: Array<{ titulo: string | null; enlaces: EnlaceDelPanel[]; pie?: boolean }> = [
   {
     titulo: null,
     enlaces: [{ href: "/admin", label: "Panel", roles: ["ADMIN"] }]
@@ -70,9 +70,15 @@ const grupos: Array<{ titulo: string | null; enlaces: EnlaceDelPanel[] }> = [
     ]
   },
   {
-    // La web pública no es una sección del panel: va aparte, al pie, y se abre en otra pestaña.
+    // Al pie, lo que no es una sección del panel: la cuenta (con «Salir») y la web pública, que se abre
+    // en otra pestaña. «Mi cuenta» está acá porque el sistema ya no muestra el encabezado de la web
+    // (4-dic), que era por donde se llegaba al perfil y a salir.
     titulo: null,
-    enlaces: [{ href: "/", label: "Ver la web pública", roles: ["ADMIN", "SECRETARY"], externo: true }]
+    pie: true,
+    enlaces: [
+      { href: "/perfil", label: "Mi cuenta · Salir", roles: ["ADMIN", "SECRETARY"] },
+      { href: "/", label: "Ver la web pública", roles: ["ADMIN", "SECRETARY"], externo: true }
+    ]
   }
 ];
 
@@ -81,6 +87,7 @@ export function AdminShell({ children, title, eyebrow = "Operacion", action, not
   const visibles = grupos
     .map((grupo) => ({
       titulo: grupo.titulo,
+      pie: grupo.pie,
       enlaces: grupo.enlaces
         .filter((enlace) => roleCanAccess(role, enlace.roles))
         .map(({ href, label, activeFor, externo }) => ({ href, label, activeFor, externo }))
