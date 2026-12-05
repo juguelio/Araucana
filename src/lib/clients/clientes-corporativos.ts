@@ -95,7 +95,9 @@ export function agruparPorCliente(viajes: readonly ViajeContable[], fichas: read
     grupos.set(clave, grupo);
   }
   return [...grupos].map(([clave, grupo]) => {
-    const masUsado = [...grupo.escrituras].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "es"))[0][0];
+    // Entre dos escrituras igual de usadas gana la que empieza con mayúscula: «Distrito» antes que «distrito».
+    const masUsado = [...grupo.escrituras].sort((a, b) =>
+      b[1] - a[1] || Number(!/^[A-ZÁÉÍÓÚÑ]/.test(a[0])) - Number(!/^[A-ZÁÉÍÓÚÑ]/.test(b[0])) || a[0].localeCompare(b[0], "es"))[0][0];
     const ordenados = [...grupo.viajes].sort((a, b) => +b.serviceDate - +a.serviceDate);
     return {
       clave, nombre: fichaDe.get(clave) ?? masUsado, enLista: fichaDe.has(clave), viajes: ordenados,
@@ -108,6 +110,46 @@ export function agruparPorCliente(viajes: readonly ViajeContable[], fichas: read
 export function rankingDeClientes(clientes: readonly ClienteConViajes[]): ClienteConViajes[] {
   const pesos = (c: ClienteConViajes) => c.plata.find((p) => p.moneda === "ARS")?.facturado ?? -1;
   return [...clientes].sort((a, b) => pesos(b) - pesos(a) || b.viajes.length - a.viajes.length || a.nombre.localeCompare(b.nombre, "es"));
+}
+
+/** Cómo se puede ordenar la lista de clientes. La primera es la vista de siempre: el que más plata deja. */
+export type OrdenDeClientes = "plata" | "alfabetico" | "viajes" | "deuda";
+
+export const ORDENES: ReadonlyArray<{ id: OrdenDeClientes; rotulo: string; ayuda: string }> = [
+  { id: "plata", rotulo: "Mayor facturación", ayuda: "del que más generó al que menos, en pesos" },
+  { id: "alfabetico", rotulo: "A–Z", ayuda: "por nombre del cliente" },
+  { id: "viajes", rotulo: "Más viajes", ayuda: "el que más viajes hizo" },
+  { id: "deuda", rotulo: "Más debe", ayuda: "el que más plata tiene sin cobrar" }
+];
+
+/** El orden pedido por la URL; cualquier cosa rara cae en el de siempre. */
+export const leerOrden = (valor: string | undefined): OrdenDeClientes =>
+  ORDENES.some((o) => o.id === valor) ? (valor as OrdenDeClientes) : "plata";
+
+/**
+ * Busca por nombre tal como se escribe en la caja: sin acentos ni mayúsculas, y por cualquier parte
+ * del nombre. Vacío devuelve todo.
+ */
+export function filtrarClientes(clientes: readonly ClienteConViajes[], busqueda: string | undefined): ClienteConViajes[] {
+  const buscado = claveDeCliente(busqueda ?? "");
+  if (!buscado) return [...clientes];
+  return clientes.filter((c) => c.clave.includes(buscado));
+}
+
+/** Aplica el orden elegido; a igualdad de criterio desempata por nombre para que la lista no baile. */
+export function ordenarClientes(clientes: readonly ClienteConViajes[], orden: OrdenDeClientes): ClienteConViajes[] {
+  const pesos = (c: ClienteConViajes) => c.plata.find((p) => p.moneda === "ARS");
+  const porNombre = (a: ClienteConViajes, b: ClienteConViajes) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" });
+  switch (orden) {
+    case "alfabetico":
+      return [...clientes].sort((a, b) => porNombre(a, b) || (pesos(b)?.facturado ?? -1) - (pesos(a)?.facturado ?? -1));
+    case "viajes":
+      return [...clientes].sort((a, b) => b.viajes.length - a.viajes.length || porNombre(a, b));
+    case "deuda":
+      return [...clientes].sort((a, b) => (pesos(b)?.saldo ?? 0) - (pesos(a)?.saldo ?? 0) || porNombre(a, b));
+    default:
+      return rankingDeClientes(clientes);
+  }
 }
 
 export type Mes = { mes: number; facturado: number; cobrado: number; viajes: number };

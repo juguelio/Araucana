@@ -5,11 +5,13 @@ import { prisma } from "@/lib/db/prisma";
 import { clientFiscalText, getClient, listClients } from "@/lib/clients/referral-clients";
 import { CrmNavigation } from "../crm-navigation";
 import { ClientForm } from "./client-form";
+import { PlataDeViajes } from "./corporativos/plata-de-viajes";
+import { leerAnio } from "./corporativos/datos";
 import { CopyFiscalButton } from "./copy-fiscal-button";
 
 export const dynamic = "force-dynamic";
 
-type Params = Promise<{ q?: string | string[]; cliente?: string | string[]; nuevo?: string | string[]; nombre?: string | string[]; guardado?: string | string[] }>;
+type Params = Promise<{ q?: string | string[]; cliente?: string | string[]; nuevo?: string | string[]; nombre?: string | string[]; guardado?: string | string[]; anio?: string | string[] }>;
 
 function text(value: string | string[] | undefined) {
   return typeof value === "string" ? value.trim() : "";
@@ -20,6 +22,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
   const params = await searchParams;
   const query = text(params.q).slice(0, 120);
   const editName = text(params.cliente);
+  const anio = leerAnio(text(params.anio) || undefined);
   const creating = text(params.nuevo) === "1";
   const [clients, editing] = await Promise.all([
     listClients(prisma, query),
@@ -34,7 +37,14 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
       title="CRM · Clientes"
       eyebrow="Panel de administración"
       notice={notice}
-      action={<Link className="button" href="/admin/clientes?nuevo=1" prefetch={false}>Nuevo cliente</Link>}
+      action={
+        <>
+          <Link className="ghost-button" href={`/admin/clientes/corporativos${anio ? `?anio=${anio}` : ""}`} prefetch={false}>
+            Viajes especiales por cliente
+          </Link>
+          <Link className="button" href="/admin/clientes?nuevo=1" prefetch={false}>Nuevo cliente</Link>
+        </>
+      }
     >
       <CrmNavigation current="clientes" role={session.role} />
       <p className="muted">
@@ -113,6 +123,9 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
       </div>
 
       {creating || editing ? <ClientForm client={editing} nombreSugerido={creating ? text(params.nombre)?.slice(0, 120) : undefined} /> : null}
+
+      {/* Lo que este cliente genera en viajes especiales: antes era una ficha aparte, con los mismos datos. */}
+      {editing ? <PlataDeViajes nombre={editing.name} anio={anio} /> : null}
     </AdminShell>
   );
 }

@@ -20,6 +20,6 @@ export const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "s
 
 export const ESTADOS: Record<string, string> = { PENDING: "Pendiente", CONFIRMED: "Confirmado", COMPLETED: "Realizado", CANCELLED: "Cancelado" };
 
-/** El link a la ficha de un cliente corporativo. */
+/** El link a la ficha del cliente: una sola, en Clientes, con su plata de viajes especiales. */
 export const hrefFicha = (nombre: string, anio?: number) =>
-  `/admin/clientes/corporativos/ficha?${new URLSearchParams({ cliente: nombre, ...(anio ? { anio: String(anio) } : {}) })}`;
+  `/admin/clientes?${new URLSearchParams({ cliente: nombre, ...(anio ? { anio: String(anio) } : {}) })}`;

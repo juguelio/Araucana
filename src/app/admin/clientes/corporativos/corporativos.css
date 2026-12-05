@@ -67,3 +67,15 @@
   .cc-barra-celda { min-width: 0; grid-template-columns: minmax(0, 1fr) auto; }
   .cc-tabla .cc-num { text-align: left; }
 }
+
+/* Buscador y orden (5-dic): la vista por defecto sigue siendo el que más plata deja. */
+.cc-buscador { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 8px; }
+.cc-buscador .input { flex: 1 1 220px; min-height: 38px; }
+.cc-buscador .button { min-height: 38px; }
+.cc-ordenes { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 4px; }
+.cc-ordenes .ghost-button { min-height: 34px; padding: 4px 10px; font-size: 12px; }
+.cc-ordenes [data-activo] { border-color: currentColor; font-weight: 600; }
+.cc-sin-resultados { padding: 12px 0 4px; }
+@media (max-width: 640px) {
+  .cc-buscador .input, .cc-buscador .button { flex: 1 1 100%; }
+}

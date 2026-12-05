@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparPorCliente, claveDeCliente, plataDelViaje, plataPorMes, plataPorMoneda, rankingDeClientes, type ViajeContable } from "./clientes-corporativos";
+import { ORDENES, agruparPorCliente, claveDeCliente, filtrarClientes, leerOrden, ordenarClientes, plataDelViaje, plataPorMes, plataPorMoneda, rankingDeClientes, type ViajeContable } from "./clientes-corporativos";
 
 let n = 0;
 const viaje = (client: string, fecha: string, total: number | null, pagos: string[] = [], extra: Partial<ViajeContable> = {}): ViajeContable => ({
@@ -43,5 +43,50 @@ describe("Clientes corporativos", () => {
     const meses = plataPorMes([viaje("A", "2026-03-10", 100_00, ["100"]), viaje("A", "2026-03-20", 50_00), viaje("A", "2025-03-01", 999_00)], 2026, "ARS");
     expect(meses[2]).toEqual({ mes: 3, facturado: 150_00, cobrado: 100_00, viajes: 2 });
     expect(meses.reduce((t, m) => t + m.facturado, 0)).toBe(150_00);
+  });
+});
+
+describe("Buscar y ordenar clientes", () => {
+  // «Distrito» y «distrito» ya se agrupan en un solo cliente: la clave no distingue mayúsculas.
+  const clientes = () => agruparPorCliente([
+    viaje("Distrito", "2026-03-01", 100_000_00),
+    viaje("distrito", "2026-04-01", 20_000_00),
+    viaje("Ruca Che Neuquen Vive", "2026-05-01", 50_000_00),
+    viaje("ATÉN", "2026-06-01", 10_000_00, ["10.000"])
+  ], []);
+
+  it("busca sin acentos ni mayúsculas, por cualquier parte del nombre", () => {
+    expect(filtrarClientes(clientes(), "aten").map((c) => c.nombre)).toEqual(["ATÉN"]);
+    expect(filtrarClientes(clientes(), "NEUQUEN").map((c) => c.nombre)).toEqual(["Ruca Che Neuquen Vive"]);
+    expect(filtrarClientes(clientes(), "distr")).toHaveLength(1);
+  });
+
+  it("sin búsqueda devuelve todo y con algo que no existe, nada", () => {
+    expect(filtrarClientes(clientes(), "  ")).toHaveLength(3);
+    expect(filtrarClientes(clientes(), "zzz")).toEqual([]);
+  });
+
+  it("por defecto ordena por plata: el que más deja arriba", () => {
+    const orden = ordenarClientes(clientes(), "plata");
+    expect(orden.map((c) => c.nombre)).toEqual(["Distrito", "Ruca Che Neuquen Vive", "ATÉN"]);
+    const c = clientes();
+    expect(ordenarClientes(c, "plata").map((x) => x.clave)).toEqual(rankingDeClientes(c).map((x) => x.clave));
+  });
+
+  it("alfabético ordena por nombre sin importar mayúsculas ni acentos", () => {
+    expect(ordenarClientes(clientes(), "alfabetico").map((c) => c.nombre))
+      .toEqual(["ATÉN", "Distrito", "Ruca Che Neuquen Vive"]);
+  });
+
+  it("por viajes y por deuda ordenan por su criterio", () => {
+    expect(ordenarClientes(clientes(), "viajes")[0].nombre).toBe("Distrito"); // 2 viajes
+    expect(ordenarClientes(clientes(), "deuda")[0].nombre).toBe("Distrito");
+  });
+
+  it("un orden inventado en la URL cae en el de siempre", () => {
+    expect(leerOrden("alfabetico")).toBe("alfabetico");
+    expect(leerOrden("cualquiera")).toBe("plata");
+    expect(leerOrden(undefined)).toBe("plata");
+    expect(ORDENES[0].id).toBe("plata");
   });
 });
