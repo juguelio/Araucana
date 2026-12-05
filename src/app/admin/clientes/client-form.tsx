@@ -6,7 +6,8 @@ import { TAX_CONDITIONS, type ClientRow } from "@/lib/clients/referral-clients";
 import { saveClientAction, type SaveClientState } from "./actions";
 
 /** Ficha fiscal editable. El nombre se bloquea al editar porque es la clave de las reservas. */
-export function ClientForm({ client }: { client?: ClientRow | null }) {
+/** `nombreSugerido`: al crear la ficha desde un viaje especial, el nombre que ya usa el viaje. */
+export function ClientForm({ client, nombreSugerido }: { client?: ClientRow | null; nombreSugerido?: string }) {
   const [state, formAction, pending] = useActionState(saveClientAction, {} as SaveClientState);
   const editing = Boolean(client);
 
@@ -23,7 +24,7 @@ export function ClientForm({ client }: { client?: ClientRow | null }) {
           Nombre en el panel
           <input
             name="name"
-            defaultValue={client?.name ?? ""}
+            defaultValue={client?.name ?? nombreSugerido ?? ""}
             readOnly={editing}
             required
             minLength={2}

@@ -5,7 +5,9 @@ import "./crm.css";
 const sections = [
   { id: "usuarios", href: "/admin/usuarios", label: "Usuarios y roles" },
   { id: "pasajeros", href: "/admin/pasajeros", label: "Pasajeros" },
-  { id: "clientes", href: "/admin/clientes", label: "Clientes" }
+  { id: "clientes", href: "/admin/clientes", label: "Clientes" },
+  // Lo que genera cada cliente de viajes especiales (4-dic). Muestra plata: sólo Admin.
+  { id: "corporativos", href: "/admin/clientes/corporativos", label: "Clientes corporativos" }
 ] as const;
 
 export function CrmNavigation({ current, role }: { current: typeof sections[number]["id"]; role: AppRole }) {

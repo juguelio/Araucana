@@ -9,7 +9,7 @@ import { CopyFiscalButton } from "./copy-fiscal-button";
 
 export const dynamic = "force-dynamic";
 
-type Params = Promise<{ q?: string | string[]; cliente?: string | string[]; nuevo?: string | string[]; guardado?: string | string[] }>;
+type Params = Promise<{ q?: string | string[]; cliente?: string | string[]; nuevo?: string | string[]; nombre?: string | string[]; guardado?: string | string[] }>;
 
 function text(value: string | string[] | undefined) {
   return typeof value === "string" ? value.trim() : "";
@@ -112,7 +112,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
         </table>
       </div>
 
-      {creating || editing ? <ClientForm client={editing} /> : null}
+      {creating || editing ? <ClientForm client={editing} nombreSugerido={creating ? text(params.nombre)?.slice(0, 120) : undefined} /> : null}
     </AdminShell>
   );
 }
