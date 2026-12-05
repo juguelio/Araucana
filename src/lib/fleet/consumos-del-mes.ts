@@ -9,7 +9,7 @@
  */
 import type { ServicioDeJornada } from "@/lib/operations/jornada";
 import { claveDeNave } from "./consumo-por-nave";
-import { MINIMO_EN_SERIE, mejorSerie } from "./kilometraje";
+import { MINIMO_EN_SERIE, cercaDeLaReferencia, mejorSerie } from "./kilometraje";
 
 const DESFASE = "-03:00";
 const aNumero = (valor: number | { toString(): string }) => (typeof valor === "number" ? valor : Number(valor.toString()));
@@ -74,11 +74,13 @@ export type CargaParaConsumo100 = {
  * es la suma de los litros de cada tramo sobre los km de esos tramos. Sin serie creíble, la nave queda
  * sin dato (la pantalla muestra «—»), que es más útil que un número inventado.
  */
-export function consumosCada100(cargas: readonly CargaParaConsumo100[]): Map<string, number> {
+export function consumosCada100(cargas: readonly CargaParaConsumo100[], referencias?: ReadonlyMap<string, number>): Map<string, number> {
   const grupos = new Map<string, Array<{ km: number; at: Date; liters: number }>>();
   for (const carga of cargas) {
     if (typeof carga.odometerKm !== "number" || !Number.isFinite(carga.odometerKm) || carga.odometerKm <= 0) continue;
     const clave = claveDeNave(carga);
+    // Lejos del km creíble de la nave al cierre del mes es un km mal tipeado (ver `cercaDeLaReferencia`).
+    if (!cercaDeLaReferencia(carga.odometerKm, referencias?.get(clave))) continue;
     const lecturas = grupos.get(clave) ?? [];
     lecturas.push({ km: carga.odometerKm, at: new Date(carga.occurredAt), liters: aNumero(carga.liters) });
     grupos.set(clave, lecturas);

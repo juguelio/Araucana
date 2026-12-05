@@ -4,6 +4,7 @@ import { BarraDelMes, Cifras } from "@/components/modulo/modulo";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
+import { odometroActual } from "@/lib/fleet/kilometraje";
 import { comparacion, consumosCada100, diaArgentino, leerMes, mesVecino, navesDelChoferEseDia, nombreDelMes, rangoDelMes, resumir } from "@/lib/fleet/consumos-del-mes";
 import { cargarJornada } from "@/lib/operations/cargar-jornada";
 import { asignarCargaAction } from "./actions";
@@ -62,10 +63,25 @@ export default async function ConsumosDeFlotaPage({ searchParams }: Props) {
 
   const resumen = resumir(cargas);
   const previo = resumir(anteriores);
-  const porNave = consumoPorNave(cargas.filter((c) => c.vehicleId));
+  // El km creíble de cada nave al cierre del mes, para que tres km mal tipeados que crecen
+  // (`1 → 1000 → 2000`) no se cuenten como «1.999 km en el mes».
+  const historico = await prisma.fuelLoad.findMany({
+    where: { vehicleId: { in: [...new Set(cargas.map((c) => c.vehicleId).filter((id): id is string => Boolean(id)))] }, odometerKm: { not: null }, occurredAt: { lt: rango.hasta } },
+    select: { vehicleId: true, odometerKm: true, occurredAt: true }
+  });
+  const lecturasHasta = new Map<string, { km: number; at: Date }[]>();
+  for (const c of historico) {
+    if (!c.vehicleId || !c.odometerKm) continue;
+    lecturasHasta.set(c.vehicleId, [...(lecturasHasta.get(c.vehicleId) ?? []), { km: c.odometerKm, at: c.occurredAt }]);
+  }
+  const referencias = new Map([...lecturasHasta].flatMap(([id, lecturas]) => {
+    const km = odometroActual(lecturas)?.km;
+    return km ? [[id, km] as const] : [];
+  }));
+  const porNave = consumoPorNave(cargas.filter((c) => c.vehicleId), referencias);
   // L/100 km medidos entre cargas encadenadas: no cuentan los litros de la primera carga ni las
   // lecturas de odómetro fuera de la serie.
-  const cada100 = consumosCada100(cargas.filter((c) => c.vehicleId));
+  const cada100 = consumosCada100(cargas.filter((c) => c.vehicleId), referencias);
   const mayorGasto = Math.max(1, ...porNave.map((fila) => fila.importeArs));
   const sinUnidad = cargas.filter((c) => !c.vehicleId).sort((a, b) => +a.occurredAt - +b.occurredAt);
 

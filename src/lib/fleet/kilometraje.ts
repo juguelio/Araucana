@@ -19,6 +19,18 @@ export const SALTO_MAXIMO_KM = 5_000;
 /// Tres lecturas encadenadas como mínimo para creerle al reporte.
 export const MINIMO_EN_SERIE = 3;
 
+/**
+ * Cuánto por debajo del km creíble de la nave puede estar una lectura de un mes (4-dic). La serie sola
+ * acepta `1 → 1000 → 2000` (tres km mal tipeados que crecen) y da «1.999 km en el mes». Con el km de
+ * la nave al cierre del mes como referencia, esa basura queda afuera: una nave no hace 40.000 km en
+ * un mes.
+ */
+export const VENTANA_BAJO_REFERENCIA_KM = 40_000;
+
+export function cercaDeLaReferencia(km: number, referenciaKm: number | null | undefined): boolean {
+  return referenciaKm == null || (km >= referenciaKm - VENTANA_BAJO_REFERENCIA_KM && km <= referenciaKm + SALTO_MAXIMO_KM);
+}
+
 export type Lectura = { km: number; at: Date };
 
 export type OdometroDeLaUnidad = {
