@@ -196,15 +196,14 @@ export function plata(cents: number, currency = "ARS") {
  * «Voucher · El Claro» —, que es de donde secretaría saca después la cuenta corriente.
  */
 export function paymentLabel(status: string | null, cents: number, currency = "ARS", referredBy?: string | null) {
-  if (cents === 0) {
-    const agencia = referredBy?.trim();
-    return agencia ? `Voucher · ${agencia}` : "Voucher";
-  }
+  const agencia = referredBy?.trim();
+  const voucher = agencia ? `Voucher · ${agencia}` : "Voucher";
+  if (cents === 0) return voucher;
   const monto = plata(cents, currency);
 
   if (status === "APPROVED") return `Pagado ${monto}`;
-  if (status === "REJECTED") return `Rechazado ${monto}`;
-  return `Cobrar ${monto}`;
+  const cobro = `${status === "REJECTED" ? "Rechazado" : "Cobrar"} ${monto}`;
+  return agencia ? `${cobro}\n${voucher}` : cobro;
 }
 
 /** El DNI se imprime solo; pasaporte o cédula se aclaran para que no se confundan con un DNI. */
@@ -1108,7 +1107,7 @@ export async function buildServiceOrderWorkbook(
       for (let columna = 1; columna <= SERVICE_ORDER_COLUMNS.length; columna += 1) {
         const celda = renglon.getCell(columna);
         celda.border = BORDE_FINO;
-        celda.alignment = { ...celda.alignment, vertical: "middle", wrapText: columna === 1 || columna === 4 || columna === 8 };
+        celda.alignment = { ...celda.alignment, vertical: "middle", wrapText: columna === 1 || columna === 4 || columna === 6 || columna === 8 };
       }
       if (indice % 2 === 1) pintarFila(sheet, { fila, desde: 1, hasta: SERVICE_ORDER_COLUMNS.length }, ZEBRA);
 
@@ -1119,9 +1118,11 @@ export async function buildServiceOrderWorkbook(
         9.5
       );
       const lineasPasajero = lineasDeTexto(pasajero.name, ANCHOS[0], 10);
+      const lineasPago = pasajero.payment.split("\n")
+        .reduce((total, linea) => total + lineasDeTexto(linea, ANCHOS[5], 9.5), 0);
       const lineasMetodo = String(celdaMetodo.value).split("\n")
         .reduce((total, linea) => total + lineasDeTexto(linea, ANCHOS[7], 9.5), 0);
-      renglon.height = Math.max(lineasAlojamiento, lineasPasajero, lineasMetodo) * 12 + 6;
+      renglon.height = Math.max(lineasAlojamiento, lineasPasajero, lineasPago, lineasMetodo) * 12 + 6;
       fila += 1;
     });
 

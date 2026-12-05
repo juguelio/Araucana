@@ -143,6 +143,7 @@ td.orden-solo-papel { display: var(--orden-papel-celda, none); }
 .orden-tabla th[data-columna="Parada"] { width: var(--orden-ancho-lugar, auto); }
 .orden-tabla th[data-columna="Cant"] { width: var(--orden-ancho-cantidad, auto); }
 .orden-tabla th[data-columna="Pago"] { width: var(--orden-ancho-pago, auto); }
+.orden-tabla td[data-columna="Pago"] { white-space: pre-line; }
 .orden-tabla th[data-columna="Contacto"] { width: var(--orden-ancho-contacto, auto); }
 .orden-tabla th[data-columna="Forma de pago"] { width: var(--orden-ancho-metodo, auto); }
 

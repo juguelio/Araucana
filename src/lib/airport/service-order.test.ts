@@ -15,6 +15,7 @@ import {
   documentoDelPasajero,
   fechaDeLaOrden,
   paymentLabel,
+  plata,
   recortarDireccion,
   SERVICE_ORDER_COLUMNS,
   serviceOrderRow,
@@ -192,8 +193,10 @@ describe("orden de servicio del aeropuerto", () => {
     expect(paymentLabel("APPROVED", 0, "ARS", "  Destino  ")).toBe("Voucher · Destino");
     expect(paymentLabel("PENDING", 0, "ARS", "   ")).toBe("Voucher");
     expect(paymentLabel("PENDING", 0, "ARS", null)).toBe("Voucher");
-    // El importe manda: una reserva con monto nunca se rotula voucher, aunque tenga origen.
-    expect(paymentLabel("PENDING", 475000, "ARS", "El Claro")).toMatch(/^Cobrar/);
+    const monto = plata(475000);
+    expect(paymentLabel("PENDING", 475000, "ARS", " El Claro ")).toBe(`Cobrar ${monto}\nVoucher · El Claro`);
+    expect(paymentLabel("REJECTED", 475000, "ARS", "El Claro")).toBe(`Rechazado ${monto}\nVoucher · El Claro`);
+    expect(paymentLabel(null, 475000, "ARS", "  ")).toBe(`Cobrar ${monto}`);
   });
 
   it("la planilla impresa lleva «Voucher · agencia» y el origen en Derivado por", async () => {
@@ -211,6 +214,23 @@ describe("orden de servicio del aeropuerto", () => {
     expect(textos).toContain("Voucher · El Claro");
     expect(textos).toContain("El Claro");
     expect(textos.some((t) => t.startsWith("Cobrar"))).toBe(false);
+  });
+
+  it("muestra el voucher debajo del saldo en la hoja y en la celda de pago de Excel", async () => {
+    const agencia = "Agencia de Viajes El Claro";
+    const blocks = buildServiceOrderBlocks([reserva({ totalCents: 475000, paymentStatus: "PENDING", referredBy: agencia })]);
+    const pago = `Cobrar ${plata(475000)}\nVoucher · ${agencia}`;
+    expect(serviceOrderRow(blocks[0].passengers[0])[SERVICE_ORDER_COLUMNS.indexOf("Pago")]).toBe(pago);
+    expect(blocks[0].totalCents).toBe(475000);
+
+    const buffer = await buildServiceOrderWorkbook({ date: "2026-12-05", generatedAt: new Date() }, blocks);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+    const fila = workbook.worksheets[0].getRows(1, workbook.worksheets[0].rowCount)!
+      .find(row => row.getCell(5).value === agencia)!;
+    expect(fila.getCell(6).value).toBe(pago);
+    expect(fila.getCell(6).alignment.wrapText).toBe(true);
+    expect(fila.height).toBeGreaterThan(30);
   });
 
   it("el DNI va solo y el pasaporte se aclara", () => {
