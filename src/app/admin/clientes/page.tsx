@@ -29,12 +29,12 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
     editName ? getClient(prisma, editName) : Promise.resolve(null)
   ]);
   const missing = editName && !editing;
-  const notice = text(params.guardado) === "1" ? "Cliente guardado." : missing ? "No encontramos ese cliente." : undefined;
+  const notice = text(params.guardado) === "1" ? "Corporativo guardado." : missing ? "No encontramos ese corporativo." : undefined;
 
   return (
     <AdminShell
       role={session.role}
-      title="CRM · Clientes"
+      title="CRM · Corporativos"
       eyebrow="Panel de administración"
       notice={notice}
       action={
@@ -42,7 +42,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
           <Link className="ghost-button" href={`/admin/clientes/corporativos${anio ? `?anio=${anio}` : ""}`} prefetch={false}>
             Viajes especiales por cliente
           </Link>
-          <Link className="button" href="/admin/clientes?nuevo=1" prefetch={false}>Nuevo cliente</Link>
+          <Link className="button" href="/admin/clientes?nuevo=1" prefetch={false}>Nuevo corporativo</Link>
         </>
       }
     >
@@ -54,7 +54,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
 
       <form method="get" action="/admin/clientes" className="admin-form-grid crm-search">
         <label>
-          Buscar clientes
+          Buscar corporativos
           <input
             type="search"
             name="q"
@@ -71,7 +71,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
 
       <p role="status">{clients.length === 1 ? "1 cliente" : `${clients.length} clientes`}</p>
       <div className="table-scroll">
-        <table className="data-table" aria-label="Clientes con datos fiscales">
+        <table className="data-table" aria-label="Corporativos con datos fiscales">
           <thead>
             <tr>
               <th>Cliente</th>

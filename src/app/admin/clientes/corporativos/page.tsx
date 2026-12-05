@@ -45,11 +45,11 @@ export default async function ClientesCorporativosPage({ searchParams }: Props) 
   const extra = otras.map((p) => plata(p.facturado, p.moneda)).join(" · ");
 
   return (
-    <AdminShell role={session.role} title="CRM · Clientes" eyebrow="Panel de administración"
-      action={<Link className="ghost-button" href="/admin/clientes" prefetch={false}>Volver a Clientes</Link>}>
+    <AdminShell role={session.role} title="CRM · Corporativos" eyebrow="Panel de administración"
+      action={<Link className="ghost-button" href="/admin/clientes" prefetch={false}>Volver a Corporativos</Link>}>
       <CrmNavigation current="clientes" role={session.role} />
       <p className="muted cc-intro">
-        La misma lista de Clientes, ordenada por lo que cada uno generó en viajes especiales: lo acordado, lo cobrado y lo que falta cobrar,
+        Los mismos corporativos, ordenados por lo que cada uno generó en viajes especiales: lo acordado, lo cobrado y lo que falta cobrar,
         por fecha del viaje. Tocá un cliente para ver su ficha, que trae estos mismos números. Es la primera pantalla donde se ve esta plata:
         Contabilidad todavía no toma los viajes especiales.
       </p>
@@ -65,11 +65,11 @@ export default async function ClientesCorporativosPage({ searchParams }: Props) 
         <section className="plain-card cc-vacio"><h2>Sin viajes especiales en {anio}</h2><p className="muted">Cuando se carguen viajes con su cliente, aparecen acá.</p></section>
       ) : (
         <>
-          <div className="cc-cifras"><Cifras etiqueta={`Clientes corporativos ${anio}`} cifras={[
+          <div className="cc-cifras"><Cifras etiqueta={`Corporativos ${anio}`} cifras={[
             { rotulo: "Facturado", valor: plata(pesos?.facturado ?? 0), detalle: extra ? `+ ${extra}` : `${pesos?.viajes ?? 0} viajes con importe` },
             { rotulo: "Cobrado", valor: plata(pesos?.cobrado ?? 0) },
             { rotulo: "Falta cobrar", valor: plata(pesos?.saldo ?? 0), alerta: (pesos?.saldo ?? 0) > 0 },
-            { rotulo: "Clientes con viajes", valor: clientes.length, detalle: sinFicha.length ? `${sinFicha.length} sin ficha en Clientes` : "todos con ficha",
+            { rotulo: "Corporativos con viajes", valor: clientes.length, detalle: sinFicha.length ? `${sinFicha.length} sin ficha` : "todos con ficha",
               alerta: sinFicha.length > 0, href: sinFicha.length ? "#sin-ficha" : undefined },
             { rotulo: "Importe por confirmar", valor: total.reduce((t, p) => t + p.porConfirmar, 0), detalle: "viajes sin importe acordado" }
           ]} /></div>
@@ -77,7 +77,7 @@ export default async function ClientesCorporativosPage({ searchParams }: Props) 
           <section className="plain-card admin-section cc-seccion" aria-labelledby="cc-ranking">
             <header>
               <h2 id="cc-ranking">
-                {busqueda ? `${clientes.length} de ${todos.length} clientes con «${busqueda}»` : `Clientes · ${todos.length}`}
+                {busqueda ? `${clientes.length} de ${todos.length} corporativos con «${busqueda}»` : `Corporativos · ${todos.length}`}
               </h2>
               <p className="muted">Ordenado por {ordenActual.ayuda.toLowerCase()}. Los cancelados y los incluidos en otro servicio se listan en la ficha pero no suman.</p>
               <form className="cc-buscador" action="/admin/clientes/corporativos" method="get" role="search">
@@ -126,7 +126,7 @@ export default async function ClientesCorporativosPage({ searchParams }: Props) 
               </table>
             </div>
             {clientes.length === 0 ? (
-              <p className="muted cc-sin-resultados">Ningún cliente de {anio} coincide con «{busqueda}». <Link className="table-link" href={conParametros({ q: undefined })}>Ver todos</Link></p>
+              <p className="muted cc-sin-resultados">Ningún corporativo de {anio} coincide con «{busqueda}». <Link className="table-link" href={conParametros({ q: undefined })}>Ver todos</Link></p>
             ) : null}
           </section>
 
@@ -135,7 +135,7 @@ export default async function ClientesCorporativosPage({ searchParams }: Props) 
               <header>
                 <h2 id="cc-sin-ficha">Sin ficha en Clientes · {sinFicha.length}</h2>
                 <p className="muted">
-                  Viajes con un cliente que no está en la lista de Clientes (o está escrito distinto). Crear la ficha guarda sus datos fiscales para facturar,
+                  Viajes con un corporativo que no está en la lista (o está escrito distinto). Crear la ficha guarda sus datos fiscales para facturar,
                   y es lo que después va a permitir unir cada viaje con su cliente de forma firme.
                 </p>
               </header>
