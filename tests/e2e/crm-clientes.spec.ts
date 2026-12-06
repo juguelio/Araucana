@@ -40,6 +40,36 @@ for (const role of ["ADMIN", "SECRETARY"] as const) {
   });
 }
 
+test("incluye clientes de viajes especiales en el mismo directorio al buscarlos", async ({ page }) => {
+  const token = randomUUID();
+  const email = `directorio-${token}@example.test`;
+  const agencia = `Agencia ${token}`;
+  const cliente = `Grupo ${token}`;
+  const user = await db.user.create({ data: { role: "SECRETARY", email, isActive: true, passwordHash: await bcrypt.hash(token, 4) } });
+  try {
+    await db.referralAgency.create({ data: { name: agencia, nameKey: agencia.toLowerCase() } });
+    const viaje = { serviceDate: new Date("2026-12-01"), status: "CONFIRMED", legs: [], payments: [], currency: "ARS", billingMode: "ACCOUNT", destinationSearch: "Traful" };
+    await db.specialTrip.createMany({ data: [agencia.toUpperCase(), cliente, ` ${cliente.toUpperCase()} `].map(client => ({ ...viaje, client })) });
+    expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
+    await page.goto(`/admin/clientes?q=${token}`);
+    const tabla = page.getByRole("table", { name: "Directorio de agencias" });
+    await expect(tabla.getByRole("row")).toHaveCount(2);
+    await expect(tabla.getByRole("rowheader")).toHaveText(agencia);
+    await page.getByRole("checkbox", { name: /Incluir clientes de viajes especiales/ }).check();
+    await page.getByRole("button", { name: "Buscar" }).click();
+    await expect(page.getByRole("table")).toHaveCount(1);
+    await expect(tabla.getByRole("row")).toHaveCount(3);
+    const grupo = tabla.getByRole("row").filter({ hasText: "2 viajes" });
+    await grupo.getByRole("link", { name: "Ver cliente" }).click();
+    await expect(page.getByRole("link", { name: "Nuevo viaje especial" })).toBeVisible();
+    await expect(page.getByLabel("Nombre en el panel")).toHaveValue(new RegExp(token, "i"));
+  } finally {
+    await db.specialTrip.deleteMany({ where: { client: { contains: token, mode: "insensitive" } } });
+    await db.referralAgency.deleteMany({ where: { name: agencia } });
+    await db.user.delete({ where: { id: user.id } });
+  }
+});
+
 test("liquida traslados netos, excursiones con comisión y pagos de la agencia", async ({ page }) => {
   page.setDefaultTimeout(12000);
   const token = randomUUID();

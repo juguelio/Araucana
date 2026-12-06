@@ -14,7 +14,7 @@ import { CopyFiscalButton } from "./copy-fiscal-button";
 
 export const dynamic = "force-dynamic";
 
-type Params = Promise<{ month?: string | string[]; q?: string | string[]; cliente?: string | string[]; nuevo?: string | string[]; nombre?: string | string[]; guardado?: string | string[]; anio?: string | string[] }>;
+type Params = Promise<{ month?: string | string[]; viajes?: string | string[]; q?: string | string[]; cliente?: string | string[]; nuevo?: string | string[]; nombre?: string | string[]; guardado?: string | string[]; anio?: string | string[] }>;
 
 function text(value: string | string[] | undefined) {
   return typeof value === "string" ? value.trim() : "";
@@ -24,6 +24,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
   const session = await getCurrentReservationsUserOrRedirect();
   const params = await searchParams;
   const query = text(params.q).slice(0, 120);
+  const incluirSinFicha = text(params.viajes) === "1";
   const editName = text(params.cliente);
   const anio = leerAnio(text(params.anio) || undefined);
   const mesDeCuenta = text(params.month);
@@ -33,14 +34,16 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
     editName || creating ? Promise.resolve([]) : listClients(prisma, query),
     editName ? getClient(prisma, editName) : Promise.resolve(null)
   ]);
-  // Los que existen en Viajes especiales pero no tienen ficha: sin esto la lista parecía vacía y no
-  // había forma de llegar al cliente para cargarle una reserva (5-dic).
   const verPlata = isAdminRole(session.role);
   const names = clients.map(c => c.name);
   const [soloEnViajes, balances] = await Promise.all([
-    editName || creating ? [] : clientesSoloEnViajes(prisma, names, query),
+    !incluirSinFicha || editName || creating ? [] : clientesSoloEnViajes(prisma, names, query),
     verPlata && names.length ? listAgencyBalances(names) : undefined
   ]);
+  const directorio = [
+    ...clients.map(ficha => ({ nombre: ficha.name, ficha, viajes: null })),
+    ...soloEnViajes.map(viajes => ({ nombre: viajes.nombre, ficha: null, viajes }))
+  ].sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { numeric: true }));
   const missing = editName && !editing;
   // Un cliente de viajes especiales puede no tener ficha todavía: se muestra igual, con sus viajes y
   // el botón para crear la ficha. Antes caía en «no encontramos» y no se veía nada (5-dic).
@@ -92,21 +95,24 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
             placeholder="Nombre, razón social, CUIT, email o contacto"
           />
         </label>
+        <label className="checkbox-row">
+          <input type="checkbox" name="viajes" value="1" defaultChecked={incluirSinFicha} />
+          Incluir clientes de viajes especiales sin ficha de agencia
+        </label>
         <div className="form-actions">
           <button className="button" type="submit">Buscar</button>
-          {query ? <Link className="ghost-button" href="/admin/clientes">Limpiar búsqueda</Link> : null}
+          {query || incluirSinFicha ? <Link className="ghost-button" href="/admin/clientes">Limpiar búsqueda</Link> : null}
         </div>
       </form>
 
       <p role="status">
-        {clients.length === 1 ? "1 agencia con ficha" : `${clients.length} agencias con ficha`}
-        {soloEnViajes.length ? ` · ${soloEnViajes.length} ${soloEnViajes.length === 1 ? "agencia" : "agencias"} sólo en viajes especiales` : ""}
+        {directorio.length} {incluirSinFicha ? (directorio.length === 1 ? "resultado" : "resultados") : (directorio.length === 1 ? "agencia" : "agencias")}
       </p>
       <div className="table-scroll">
-        <table className="data-table" aria-label="Agencias con datos fiscales">
+        <table className="data-table" aria-label="Directorio de agencias">
           <thead>
             <tr>
-              <th>Agencia</th>
+              <th>Nombre</th>
               <th>CUIT</th>
               <th>Condición fiscal</th>
               <th>Contacto</th>
@@ -116,16 +122,19 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
             </tr>
           </thead>
           <tbody>
-            {clients.map((client) => (
-              <tr key={client.name}>
+            {directorio.map(({ nombre, ficha: client, viajes }) => (
+              <tr key={nombre}>
                 <th scope="row">
-                  {client.name}
-                  {client.legalName ? <small className="muted">{client.legalName}</small> : null}
+                  {nombre}
+                  {viajes && <small className="muted">Cliente de viajes especiales · sin ficha de agencia</small>}
+                  {viajes && <small>{viajes.viajes} {viajes.viajes === 1 ? "viaje" : "viajes"}
+                    {viajes.ultimo && ` · Último el ${viajes.ultimo.toISOString().slice(0, 10).split("-").reverse().join("/")}`}</small>}
+                  {client?.legalName ? <small className="muted">{client.legalName}</small> : null}
                 </th>
-                <td>{client.cuit || "—"}</td>
-                <td>{client.taxCondition || "—"}</td>
+                <td>{client?.cuit || "—"}</td>
+                <td>{client?.taxCondition || "—"}</td>
                 <td>
-                  {client.contactName || client.email || client.phone ? (
+                  {client && (client.contactName || client.email || client.phone) ? (
                     <>
                       {client.contactName ? <strong>{client.contactName}</strong> : null}
                       {client.email ? <span>{client.email}</span> : null}
@@ -133,73 +142,30 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
                     </>
                   ) : "—"}
                 </td>
-                <td><Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(client.name)}#reservas-derivadas`}
-                  aria-label={`Ver reservas derivadas de ${client.name}`} prefetch={false}>{client.reservations}</Link></td>
-                {verPlata && <td><BalanceSummary account={balances?.get(client.name)} /></td>}
+                <td>{client ? <Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(client.name)}#reservas-derivadas`}
+                  aria-label={`Ver reservas derivadas de ${client.name}`} prefetch={false}>{client.reservations}</Link> : "—"}</td>
+                {verPlata && <td>{client ? <BalanceSummary account={balances?.get(nombre)} /> : "—"}</td>}
                 <td>
                   <div className="form-actions">
-                    <Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(client.name)}`} prefetch={false}>
-                      Abrir ficha
+                    <Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(nombre)}&anio=${anio}`} prefetch={false}>
+                      {client ? "Abrir ficha" : "Ver cliente"}
                     </Link>
-                    <CopyFiscalButton text={clientFiscalText(client)} />
+                    {client ? <CopyFiscalButton text={clientFiscalText(client)} /> :
+                      <Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(nombre)}&nuevo=1&anio=${anio}`} prefetch={false}>Crear ficha</Link>}
                   </div>
                 </td>
               </tr>
             ))}
-            {clients.length === 0 ? (
+            {directorio.length === 0 ? (
               <tr>
                 <td colSpan={verPlata ? 7 : 6}>
-                  {query ? "No hay agencias que coincidan con la búsqueda." : "Todavía no hay agencias cargadas."}
+                  {query ? "No hay coincidencias para esta búsqueda." : "Todavía no hay agencias cargadas."}
                 </td>
               </tr>
             ) : null}
           </tbody>
         </table>
       </div>
-
-
-      {soloEnViajes.length ? (
-        <section className="plain-card admin-section cc-seccion" aria-labelledby="cli-sin-ficha">
-          <header>
-            <h2 id="cli-sin-ficha">Sólo en viajes especiales · {soloEnViajes.length}</h2>
-            <p className="muted">
-              Estas agencias figuran en viajes especiales y todavía les falta la ficha fiscal.
-              Entrá para ver sus viajes y cargarles una reserva o crear la ficha.
-            </p>
-          </header>
-          <div className="table-scroll">
-            <table className="data-table" aria-label="Agencias sólo en viajes especiales">
-              <thead>
-                <tr><th>Agencia</th><th>Viajes</th><th>Último viaje</th><th>Acciones</th></tr>
-              </thead>
-              <tbody>
-                {soloEnViajes.map((c) => (
-                  <tr key={c.nombre}>
-                    <th scope="row">
-                      <Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(c.nombre)}${anio ? `&anio=${anio}` : ""}`} prefetch={false}>
-                        {c.nombre}
-                      </Link>
-                      <small className="muted">sin ficha</small>
-                    </th>
-                    <td>{c.viajes}</td>
-                    <td>{c.ultimo ? c.ultimo.toISOString().slice(0, 10).split("-").reverse().join("/") : "—"}</td>
-                    <td>
-                      <div className="form-actions">
-                        <Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(c.nombre)}&nuevo=1${anio ? `&anio=${anio}` : ""}`} prefetch={false}>
-                          Crear ficha
-                        </Link>
-                        <Link className="table-link" href={`/admin/viajes-especiales/nuevo?cliente=${encodeURIComponent(c.nombre)}`} prefetch={false}>
-                          Nuevo viaje especial
-                        </Link>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : null}
       </>
       )}
 

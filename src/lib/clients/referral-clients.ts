@@ -247,9 +247,19 @@ export async function clientesSoloEnViajes(
     _max: { serviceDate: true }
   });
   const q = query.trim().toLowerCase();
-  return grupos
-    .filter((g) => g.client && !conFicha.has(g.client.trim().toLowerCase()))
-    .filter((g) => !q || g.client.toLowerCase().includes(q))
-    .map((g) => ({ nombre: g.client, viajes: g._count._all, ultimo: g._max.serviceDate ?? null }))
-    .sort((a, b) => b.viajes - a.viajes || a.nombre.localeCompare(b.nombre, "es"));
+  const clientes = new Map<string, ClienteDeViajes>();
+  for (const grupo of grupos) {
+    const nombre = grupo.client.trim();
+    const clave = nombre.toLowerCase();
+    if (!clave || conFicha.has(clave) || !clave.includes(q)) continue;
+    const fila = clientes.get(clave);
+    const fecha = grupo._max.serviceDate;
+    if (fila) {
+      fila.viajes += grupo._count._all;
+      if (fecha && (!fila.ultimo || fecha > fila.ultimo)) fila.ultimo = fecha;
+    } else {
+      clientes.set(clave, { nombre, viajes: grupo._count._all, ultimo: fecha });
+    }
+  }
+  return Array.from(clientes.values()).sort((a, b) => b.viajes - a.viajes || a.nombre.localeCompare(b.nombre, "es"));
 }
