@@ -57,3 +57,10 @@ export function accountTotals(rows: readonly (MovementAmounts & { currency: stri
   }
   return totals;
 }
+
+/** Saldo histórico aplicable en ARS. Las hojas antiguas aprobadas usan la suma de movimientos. */
+export function historicalBalance(sheet: { status: string; calculatedCents: number | null; agreedCents: number | null }) {
+  if (sheet.status === "PROVISIONAL") return sheet.agreedCents;
+  if (sheet.status === "CONFIRMED" || sheet.status === "RECONCILED") return sheet.agreedCents ?? sheet.calculatedCents;
+  return null;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountTotals, checkCollections, hundredths, movementAmounts } from "./agency-account";
+import { accountTotals, checkCollections, historicalBalance, hundredths, movementAmounts } from "./agency-account";
 
 const excursion = {
   kind: "AGENCY_SERVICE", totalCents: 10_000_00, currency: "ARS", commissionBps: 2000,
@@ -40,5 +40,19 @@ describe("cuenta corriente por agencia", () => {
     for (const bad of ["1.555", "-1", "1e2", "", "100.01"]) expect(() => hundredths(bad, "comisión", 10000)).toThrow();
     expect(() => checkCollections(100, 60, 41)).toThrow();
     expect(movementAmounts({ ...excursion, totalCents: 101, commissionBps: 5000 }).commission).toBe(51);
+  });
+});
+
+describe("saldo histórico de apertura", () => {
+  it.each([
+    ["CONFIRMED", 100, 95, 95],
+    ["CONFIRMED", 100, null, 100],
+    ["RECONCILED", 100, null, 100],
+    ["PROVISIONAL", 100, 0, 0],
+    ["PROVISIONAL", 100, null, null],
+    ["REVIEW", 100, null, null],
+    ["EMPTY", null, null, null]
+  ] as const)("aplica %s con suma %s e importe acordado %s", (status, calculatedCents, agreedCents, expected) => {
+    expect(historicalBalance({ status, calculatedCents, agreedCents })).toBe(expected);
   });
 });

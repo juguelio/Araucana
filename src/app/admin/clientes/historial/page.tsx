@@ -2,11 +2,12 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
+import { historicalBalance } from "@/lib/clients/agency-account";
 import { plata } from "../corporativos/formato";
 
 const href = (hoja: string, page = 1, all = false) =>
   `/admin/clientes/historial?${new URLSearchParams({ hoja, pagina: String(page), ...(all ? { todas: "1" } : {}) })}`;
-const statusName = (s: string) => ({ CONFIRMED: "Saldo confirmado", REVIEW: "Por revisar", RECONCILED: "Conciliada", EMPTY: "Sin movimientos" })[s] ?? s;
+const statusName = (s: string) => ({ CONFIRMED: "Saldo confirmado", PROVISIONAL: "Saldo provisorio", REVIEW: "Por revisar", RECONCILED: "Conciliada", EMPTY: "Sin movimientos" })[s] ?? s;
 const amount = (value: number | null) => value === null ? "—" : plata(value);
 type Params = Promise<{ hoja?: string; pagina?: string; todas?: string }>;
 
@@ -28,6 +29,8 @@ export default async function Historial({ searchParams }: { searchParams: Params
       <h2>{statusName(sheet.status)}</h2>
       <p>{sheet.sourceFile} · {sheet.sourceSheet} {sheet.agencyName && <>· <Link href={`/admin/clientes?cliente=${encodeURIComponent(sheet.agencyName)}`}>{sheet.agencyName}</Link></>}</p>
       {sheet.calculatedCents !== null && <p>Suma de movimientos · {amount(sheet.calculatedCents)} &nbsp; Saldo guardado en Excel · {amount(sheet.savedCents)}</p>}
+      {sheet.agreedCents !== null && <p>{statusName(sheet.status)} · {amount(sheet.agreedCents)} ARS
+        {!sheet.agencyName && " · Falta vincular la ficha para incorporar este saldo."}</p>}
       {sheet.confirmation && <p><strong>Confirmación de la cuenta</strong> · {sheet.confirmation}</p>}
       {Object.entries(sheet.issues as Record<string, number[]>).map(([reason, indices]) => <p key={reason}>{reason} Filas {indices.join(", ")}.</p>)}
       <p><Link href={href(sheet.sourceSheet, 1, !all)}>{all ? "Ver actividad" : "Ver todas las filas de origen"}</Link></p>
@@ -41,9 +44,9 @@ export default async function Historial({ searchParams }: { searchParams: Params
       </tr>)}</tbody></table></div>
       <nav className="form-actions" aria-label="Páginas del historial">{page > 1 && <Link href={href(sheet.sourceSheet, page-1, all)}>Anterior</Link>}
         <span>Página {page} de {pages}</span>{page < pages && <Link href={href(sheet.sourceSheet, page+1, all)}>Siguiente</Link>}</nav>
-    </> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Hoja</th><th>Agencia</th><th>Estado</th><th>Saldo según movimientos</th><th>Saldo del Excel</th></tr></thead>
+    </> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Hoja</th><th>Agencia</th><th>Estado</th><th>Saldo según movimientos</th><th>Saldo del Excel</th><th>Saldo histórico aplicado</th></tr></thead>
       <tbody>{sheets.map(s => <tr key={s.sourceSheet}><th><Link href={href(s.sourceSheet)}>{s.sourceSheet}</Link></th>
-        <td>{s.agencyName ?? "Por identificar"}</td><td>{statusName(s.status)}</td><td>{amount(s.calculatedCents)}</td><td>{amount(s.savedCents)}</td></tr>)}</tbody>
+        <td>{s.agencyName ?? "Por identificar"}</td><td>{statusName(s.status)}</td><td>{amount(s.calculatedCents)}</td><td>{amount(s.savedCents)}</td><td>{s.agencyName ? amount(historicalBalance(s)) : "—"}</td></tr>)}</tbody>
     </table>{!sheets.length && <p>Todavía no se precargaron liquidaciones.</p>}</div>}
   </AdminShell>;
 }

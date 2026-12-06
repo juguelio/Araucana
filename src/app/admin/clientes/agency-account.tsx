@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
-import { accountTotals, movementAmounts } from "@/lib/clients/agency-account";
+import { accountTotals, historicalBalance, movementAmounts } from "@/lib/clients/agency-account";
 import { estadoDelVoucher } from "@/lib/booking/voucher";
 import { horaConocida, ordenarPorViaje } from "@/lib/booking/admin-travel-order";
 import { argentinaDateKey, formatTravelDay, travelDayKey } from "@/lib/booking/admin-filters";
@@ -14,16 +14,17 @@ function balanceLabel(balance: number, currency: string) {
   return `${balance > 0 ? "Nos deben" : "Les debemos"} ${plata(Math.abs(balance), currency)}`;
 }
 
-type HistoryBalance = { status: string; calculatedCents: number | null };
-const historySelect = { sourceSheet: true, status: true, calculatedCents: true, agencyName: true } as const;
+type HistoryBalance = Parameters<typeof historicalBalance>[0];
+const historySelect = { sourceSheet: true, status: true, agreedCents: true, calculatedCents: true, agencyName: true } as const;
 
 function combinedBalance(totals: ReturnType<typeof accountTotals>, history: HistoryBalance[]) {
   for (const sheet of history) {
-    if (!["CONFIRMED", "RECONCILED"].includes(sheet.status) || sheet.calculatedCents === null) continue;
+    const balance = historicalBalance(sheet);
+    if (balance === null) continue;
     const ars = totals.get("ARS") ?? { balance: 0, pending: 0 };
-    totals.set("ARS", { ...ars, balance: ars.balance + sheet.calculatedCents });
+    totals.set("ARS", { ...ars, balance: ars.balance + balance });
   }
-  return { totals, partial: history.some(s => s.status === "REVIEW") };
+  return { totals, provisional: history.some(s => s.status === "PROVISIONAL"), partial: history.some(s => s.status === "REVIEW") };
 }
 
 export function BalanceSummary({ account, currency }: { account?: ReturnType<typeof combinedBalance>; currency?: string }) {
@@ -31,7 +32,7 @@ export function BalanceSummary({ account, currency }: { account?: ReturnType<typ
   const entries = Array.from(totals ?? []).filter(([unit]) => !currency || unit === currency);
   const partial = account?.partial && (!currency || currency === "ARS");
   if (!entries.length) return <span>{partial ? "Historial por conciliar" : "Sin movimientos"}</span>;
-  return <div>{partial && <small>Saldo parcial · historial por conciliar</small>}{entries.map(([currency, total]) =>
+  return <div>{account?.provisional && (!currency || currency === "ARS") && <small>Saldo histórico provisorio</small>}{partial && <small>Saldo parcial · historial por conciliar</small>}{entries.map(([currency, total]) =>
     <div key={currency}><strong>{balanceLabel(total.balance, currency)}</strong> <small>{currency}</small></div>
   )}</div>;
 }
@@ -92,8 +93,11 @@ export async function AgencyAccount({ agency, bps, showMoney }: { agency: string
     {showMoney && <section className="plain-card admin-section cc-seccion" aria-label="Cuenta corriente">
       <h2>Cuenta corriente</h2>
       <BalanceSummary account={account} />
-      {history.map(s => <p key={s.sourceSheet}><Link href={`/admin/clientes/historial?${new URLSearchParams({ hoja: s.sourceSheet })}`}>Ver historial · {s.sourceSheet}</Link>
-        {["CONFIRMED", "RECONCILED"].includes(s.status) && ` · Saldo incorporado ${plata(s.calculatedCents ?? 0)}`}</p>)}
+      {history.map(s => {
+        const balance = historicalBalance(s);
+        return <p key={s.sourceSheet}><Link href={`/admin/clientes/historial?${new URLSearchParams({ hoja: s.sourceSheet })}`}>Ver historial · {s.sourceSheet}</Link>
+          {balance !== null && ` · Saldo incorporado ${plata(balance)}`}</p>;
+      })}
       {Array.from(account.totals, ([currency, total]) => total.pending > 0 && <p key={currency} className="muted">
         Por cobrar a pasajeros · {plata(total.pending, currency)}
       </p>)}

@@ -609,6 +609,7 @@ model AgencyHistorySheet {
   agency ReferralAgency? @relation(fields: [agencyName], references: [name], onDelete: Restrict, onUpdate: Cascade)
   calculatedCents Int?
   savedCents Int?
+  agreedCents Int?
   issues Json
   entryCount Int
   rows AgencyHistoryRow[]
