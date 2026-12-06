@@ -13,6 +13,7 @@ import { ClientForm } from "./client-form";
 import "./corporativos/corporativos.css";
 import { ViajesDelCliente } from "./corporativos/viajes-del-cliente";
 import { contactoDeViajes, leerAnio } from "./corporativos/datos";
+import { hrefReservasAgencia } from "./corporativos/formato";
 import { CopyFiscalButton } from "./copy-fiscal-button";
 
 export const dynamic = "force-dynamic";
@@ -146,7 +147,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
                   </Link>
                   {client.legalName ? <small className="muted">{client.legalName}</small> : null}
                 </th>
-                <td><span>{client.cuit || "—"}</span><CopyFiscalButton text={clientFiscalText(client)} /></td>
+                <td>{client.cuit || "—"}</td>
                 <td>{client.taxCondition || "—"}</td>
                 <td>
                   {client.contactName || client.email || client.phone ? (
@@ -157,7 +158,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
                     </>
                   ) : "—"}
                 </td>
-                <td><Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(client.name)}#reservas-derivadas`}
+                <td><Link className="table-link" href={hrefReservasAgencia(client.name)}
                   aria-label={`Ver reservas derivadas de ${client.name}`} prefetch={false}>{client.reservations}</Link></td>
                 {verPlata && <td><BalanceSummary account={balances?.get(client.name)} currency="ARS" /></td>}
                 {conDolares && <td><BalanceSummary account={balances?.get(client.name)} currency="USD" /></td>}
@@ -176,7 +177,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
       </>
       )}
 
-      {editing && <AgencyAccount agency={editing.name} bps={editing.commissionBps} showMoney={verPlata} />}
+      {editing && <AgencyAccount agency={editing.name} bps={editing.commissionBps} showMoney={verPlata} reservationCount={editing.reservations} />}
       {editing && <section className="plain-card admin-section cc-seccion" aria-label="Datos de la agencia">
         <h2>Contacto y datos fiscales</h2>
         <dl className="cc-ficha-datos">

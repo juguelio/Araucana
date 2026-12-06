@@ -47,3 +47,5 @@
 .agencia-movimientos td { vertical-align: top; }
 .agencia-movimientos td > strong, .agencia-movimientos small { display: block; }
 .agencia-movimientos details { margin-block-start: .5rem; }
+
+.agencia-saldo strong { font-size: clamp(1.35rem, 3vw, 2rem); }

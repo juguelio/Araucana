@@ -23,3 +23,6 @@ export const ESTADOS: Record<string, string> = { PENDING: "Pendiente", CONFIRMED
 /** El link a la ficha del cliente: en el CRM operativo. */
 export const hrefFicha = (nombre: string, anio?: number) =>
   `/admin/clientes?${new URLSearchParams({ cliente: nombre, ...(anio ? { anio: String(anio) } : {}) })}`;
+
+export const hrefReservasAgencia = (nombre: string) =>
+  `/admin/clientes/reservas?${new URLSearchParams({ cliente: nombre })}`;

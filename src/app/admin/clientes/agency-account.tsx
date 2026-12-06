@@ -2,12 +2,10 @@ import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
 import { accountTotals, historicalBalance, movementAmounts } from "@/lib/clients/agency-account";
-import { estadoDelVoucher } from "@/lib/booking/voucher";
-import { horaConocida, ordenarPorViaje } from "@/lib/booking/admin-travel-order";
-import { argentinaDateKey, formatTravelDay, travelDayKey } from "@/lib/booking/admin-filters";
+import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { addAgencyMovement, addAgencyService, changeAgencyRate, updateAgencyCollections } from "./agency-actions";
 import { AccountForm, Collections, CommissionInput, MovementForm } from "./agency-forms";
-import { FECHA, plata } from "./corporativos/formato";
+import { FECHA, hrefReservasAgencia, plata } from "./corporativos/formato";
 
 function balanceLabel(balance: number, currency: string) {
   if (balance === 0) return "Saldada";
@@ -51,48 +49,26 @@ export async function listAgencyBalances(names: string[]) {
   return new Map(names.map(name => [name, combinedBalance(accountTotals(groups.get(name) ?? []), history.filter(s => s.agencyName === name))]));
 }
 
-export async function AgencyAccount({ agency, bps, showMoney }: { agency: string; bps: number; showMoney: boolean }) {
-  const [catalog, movements, referrals, history] = await Promise.all([
+export async function AgencyAccount({ agency, bps, showMoney, reservationCount }: { agency: string; bps: number; showMoney: boolean; reservationCount: number }) {
+  const [catalog, movements, bookings, history] = await Promise.all([
     prisma.agencyService.findMany({ where: { agencyName: agency }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     showMoney ? prisma.agencyMovement.findMany({ where: { agencyName: agency }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] }) : [],
-    prisma.reservation.findMany({
-      where: { referredBy: agency },
-      select: {
-        id: true, code: true, shortCode: true, bookingMode: true, passengerCount: true, createdAt: true,
-        status: true, cancelledAt: true, currency: true, totalCents: true,
-        agencyMovement: { select: { id: true } },
-        passenger: { select: { firstName: true, lastName: true } },
-        schedule: { select: { departureAt: true } },
-        airportDetails: { select: { serviceDate: true, flight: { select: { scheduledAt: true } } } },
-        chapelcoDetails: { select: { serviceDate: true } }
-      },
+    showMoney ? prisma.reservation.findMany({
+      where: { referredBy: agency, agencyMovement: null, cancelledAt: null, status: { not: "CANCELLED" } },
+      select: { id: true, shortCode: true, bookingMode: true, passengerCount: true, totalCents: true, currency: true },
       orderBy: { createdAt: "desc" }
-    }),
+    }) : [],
     showMoney ? prisma.agencyHistorySheet.findMany({ where: { agencyName: agency }, select: historySelect }) : []
   ]);
   const account = combinedBalance(accountTotals(movements), history);
-  const bookings = referrals.filter(r => !r.agencyMovement && !r.cancelledAt && r.status !== "CANCELLED")
-    .map(({ id, shortCode, bookingMode, passengerCount, totalCents, currency }) =>
-      ({ id, shortCode, bookingMode, passengerCount, totalCents, currency }));
+  const verReservas = <p id="reservas-derivadas">
+    <Link className="ghost-button" href={hrefReservasAgencia(agency)} prefetch={false}>Ver reservas ({reservationCount})</Link>
+  </p>;
   return <>
-    <section id="reservas-derivadas" className="plain-card admin-section cc-seccion" aria-labelledby="titulo-derivadas">
-      <h2 id="titulo-derivadas">Reservas derivadas · {referrals.length}</h2>
-      {referrals.length ? <div className="table-scroll"><table className="data-table" aria-label="Reservas derivadas">
-        <thead><tr><th>Reserva</th><th>Fecha del viaje</th><th>Titular</th><th>Pasajeros</th><th>Estado</th></tr></thead>
-        <tbody>{ordenarPorViaje(referrals, "desc").map(r => {
-          const day = travelDayKey(r.chapelcoDetails?.serviceDate, horaConocida(r) ?? r.airportDetails?.serviceDate);
-          return <tr key={r.id}>
-            <th scope="row"><Link className="table-link" href={`/admin/reservas/${encodeURIComponent(r.code)}`} prefetch={false}>{r.shortCode}</Link></th>
-            <td>{formatTravelDay(day)}</td><td>{r.passenger.firstName} {r.passenger.lastName}</td>
-            <td>{r.passengerCount}</td><td>{estadoDelVoucher(r.status)}</td>
-          </tr>;
-        })}</tbody>
-      </table></div> : <p className="muted">Todavía no hay reservas cargadas con esta agencia en «Derivado por».</p>}
-      {history.map(s => <p key={s.sourceSheet}><Link href={`/admin/clientes/historial?${new URLSearchParams({ hoja: s.sourceSheet })}`}>Ver liquidación histórica · {s.sourceSheet}</Link></p>)}
-    </section>
     {showMoney && <section className="plain-card admin-section cc-seccion" aria-label="Cuenta corriente">
       <h2>Cuenta corriente</h2>
-      <BalanceSummary account={account} />
+      <div className="agencia-saldo"><BalanceSummary account={account} /></div>
+      {verReservas}
       {history.map(s => {
         const balance = historicalBalance(s);
         return <p key={s.sourceSheet}><Link href={`/admin/clientes/historial?${new URLSearchParams({ hoja: s.sourceSheet })}`}>Ver historial · {s.sourceSheet}</Link>
@@ -105,6 +81,7 @@ export async function AgencyAccount({ agency, bps, showMoney }: { agency: string
         <AccountForm action={changeAgencyRate.bind(null, agency)} submit="Guardar comisión"><CommissionInput bps={bps} /></AccountForm>
       </details>
     </section>}
+    {!showMoney && verReservas}
     <section className="plain-card admin-section cc-seccion" aria-label="Servicios de la agencia">
       <h2>Servicios de {agency}</h2>
       {catalog.length ? <ul>{catalog.map(s => <li key={s.id}>{s.name}</li>)}</ul> : <p>Todavía no hay servicios en el catálogo.</p>}
