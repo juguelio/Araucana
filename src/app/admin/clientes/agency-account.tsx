@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
-import { accountTotals, historicalBalance, movementAmounts } from "@/lib/clients/agency-account";
+import { accountTotals, airportNetUnitCents, historicalBalance, movementAmounts } from "@/lib/clients/agency-account";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { addAgencyMovement, addAgencyService, changeAgencyRate, updateAgencyCollections } from "./agency-actions";
-import { AccountForm, Collections, CommissionInput, MovementForm } from "./agency-forms";
-import { FECHA, hrefReservasAgencia, plata } from "./corporativos/formato";
+import { AccountForm, Collections, CommissionInput, MovementForm, SettlementForm } from "./agency-forms";
+import { AgencyModal } from "./agency-modal";
+import { FECHA, plata } from "./corporativos/formato";
 
 function balanceLabel(balance: number, currency: string) {
-  if (balance === 0) return "Saldada";
+  if (balance === 0) return "Cuenta al día";
   return `${balance > 0 ? "Nos deben" : "Les debemos"} ${plata(Math.abs(balance), currency)}`;
 }
 
@@ -49,55 +50,81 @@ export async function listAgencyBalances(names: string[]) {
   return new Map(names.map(name => [name, combinedBalance(accountTotals(groups.get(name) ?? []), history.filter(s => s.agencyName === name))]));
 }
 
-export async function AgencyAccount({ agency, bps, showMoney, reservationCount }: { agency: string; bps: number; showMoney: boolean; reservationCount: number }) {
+const catalogQuery = (agencyName: string) => prisma.agencyService.findMany({
+  where: { agencyName }, select: { id: true, name: true }, orderBy: { name: "asc" }
+});
+
+export async function AgencyServices({ agency, bps, showMoney }: { agency: string; bps: number; showMoney: boolean }) {
+  const catalog = await catalogQuery(agency);
+  return <>
+    <section className="plain-card admin-section cc-seccion" aria-label="Servicios de la agencia">
+      <header className="agencia-cabecera"><h2>Catálogo de servicios</h2>
+        <AgencyModal label="Agregar servicio al catálogo" agency={agency} primary>
+          <AccountForm action={addAgencyService.bind(null, agency)} submit="Agregar servicio">
+            <label>Nombre del servicio<input name="name" required maxLength={120} placeholder="Ej. Excursión de los Siete Lagos" /></label>
+          </AccountForm>
+        </AgencyModal>
+      </header>
+      {catalog.length ? <ul className="agencia-catalogo">{catalog.map(s => <li key={s.id}>{s.name}</li>)}</ul> : <p className="muted">Todavía no hay servicios en el catálogo.</p>}
+    </section>
+    {showMoney && <section className="plain-card admin-section cc-seccion">
+      <header className="agencia-cabecera"><h2>Tarifas y comisión</h2>
+        <AgencyModal label="Editar comisión" agency={agency}>
+          <AccountForm action={changeAgencyRate.bind(null, agency)} submit="Guardar comisión"><CommissionInput bps={bps} /></AccountForm>
+        </AgencyModal>
+      </header>
+      <dl className="cc-ficha-datos"><dt>Traslado al aeropuerto</dt><dd>{plata(airportNetUnitCents)} netos por pasajero</dd>
+        <dt>Servicios con comisión</dt><dd>{bps / 100} % por derivación</dd></dl>
+    </section>}
+  </>;
+}
+
+export async function AgencyAccount({ agency, bps }: { agency: string; bps: number }) {
   const [catalog, movements, bookings, history] = await Promise.all([
-    prisma.agencyService.findMany({ where: { agencyName: agency }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    showMoney ? prisma.agencyMovement.findMany({ where: { agencyName: agency }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] }) : [],
-    showMoney ? prisma.reservation.findMany({
+    catalogQuery(agency),
+    prisma.agencyMovement.findMany({ where: { agencyName: agency }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] }),
+    prisma.reservation.findMany({
       where: { referredBy: agency, agencyMovement: null, cancelledAt: null, status: { not: "CANCELLED" } },
       select: { id: true, shortCode: true, bookingMode: true, passengerCount: true, totalCents: true, currency: true },
       orderBy: { createdAt: "desc" }
-    }) : [],
-    showMoney ? prisma.agencyHistorySheet.findMany({ where: { agencyName: agency }, select: historySelect }) : []
+    }),
+    prisma.agencyHistorySheet.findMany({ where: { agencyName: agency }, select: historySelect })
   ]);
   const account = combinedBalance(accountTotals(movements), history);
-  const verReservas = <p id="reservas-derivadas">
-    <Link className="ghost-button" href={hrefReservasAgencia(agency)} prefetch={false}>Ver reservas ({reservationCount})</Link>
-  </p>;
+  const balances = Object.fromEntries(Array.from(account.totals, ([unit, total]) => [unit, total.balance]));
+  const today = argentinaDateKey();
   return <>
-    {showMoney && <section className="plain-card admin-section cc-seccion" aria-label="Cuenta corriente">
-      <h2>Cuenta corriente</h2>
-      <div className="agencia-saldo"><BalanceSummary account={account} /></div>
-      {verReservas}
+    <section className="plain-card admin-section cc-seccion agencia-resumen" aria-label="Cuenta corriente">
+      <header className="agencia-cabecera"><div>
+        <h2>Cuenta corriente</h2>
+        <div className="agencia-saldo"><BalanceSummary account={account} /></div>
+      </div><div className="form-actions">
+        {(["RECEIVED_FROM_AGENCY", "PAID_TO_AGENCY"] as const).map(kind => {
+          const receipt = kind === "RECEIVED_FROM_AGENCY";
+          return <AgencyModal key={kind} agency={agency} label={receipt ? "Registrar cobro" : "Registrar pago"} primary={receipt}>
+            <SettlementForm action={addAgencyMovement.bind(null, agency, randomUUID())} kind={kind} balances={balances}
+              partial={account.partial} provisional={account.provisional} today={today} />
+          </AgencyModal>;
+        })}
+      </div></header>
       {history.map(s => {
         const balance = historicalBalance(s);
-        return <p key={s.sourceSheet}><Link href={`/admin/clientes/historial?${new URLSearchParams({ hoja: s.sourceSheet })}`}>Ver historial · {s.sourceSheet}</Link>
+        return <p key={s.sourceSheet}><Link href={`/admin/clientes/historial?${new URLSearchParams({ hoja: s.sourceSheet })}`}>{history.length === 1 ? "Ver historial" : `Ver historial · ${s.sourceSheet}`}</Link>
           {balance !== null && ` · Saldo incorporado ${plata(balance)}`}</p>;
       })}
       {Array.from(account.totals, ([currency, total]) => total.pending > 0 && <p key={currency} className="muted">
         Por cobrar a pasajeros · {plata(total.pending, currency)}
       </p>)}
-      <details><summary>Comisión habitual · {bps / 100} %</summary>
-        <AccountForm action={changeAgencyRate.bind(null, agency)} submit="Guardar comisión"><CommissionInput bps={bps} /></AccountForm>
-      </details>
-    </section>}
-    {!showMoney && verReservas}
-    <section className="plain-card admin-section cc-seccion" aria-label="Servicios de la agencia">
-      <h2>Servicios de {agency}</h2>
-      {catalog.length ? <ul>{catalog.map(s => <li key={s.id}>{s.name}</li>)}</ul> : <p>Todavía no hay servicios en el catálogo.</p>}
-      <details><summary>Agregar servicio al catálogo</summary>
-        <AccountForm action={addAgencyService.bind(null, agency)} submit="Agregar servicio">
-          <label>Nombre del servicio<input name="name" required maxLength={120} placeholder="Ej. Excursión de los Siete Lagos" /></label>
-        </AccountForm>
-      </details>
     </section>
-    {showMoney && <section className="plain-card admin-section cc-seccion" aria-label="Movimientos de la agencia">
-      <h2>Movimientos</h2>
+    <section className="plain-card admin-section cc-seccion" aria-label="Movimientos de la agencia">
+      <header className="agencia-cabecera"><h2>Movimientos</h2>
+        <AgencyModal label="Registrar servicio" agency={agency}>
+          <MovementForm action={addAgencyMovement.bind(null, agency, randomUUID())}
+            agency={agency} bps={bps} catalog={catalog} bookings={bookings} today={today} />
+        </AgencyModal>
+      </header>
       {bookings.length > 0 && <p className="muted">{bookings.length === 1 ? "Hay una reserva derivada sin vincular." : `Hay ${bookings.length} reservas derivadas sin vincular.`} Elegí la reserva al registrar el servicio.{history.length > 0 && " Consultá el historial para evitar cargarla dos veces."}</p>}
-      <details><summary>Registrar servicio o pago</summary>
-        <MovementForm key={movements.length} action={addAgencyMovement.bind(null, agency, randomUUID())}
-          agency={agency} bps={bps} catalog={catalog} bookings={bookings} today={argentinaDateKey()} />
-      </details>
+      {!movements.length && <p className="muted">Todavía no hay movimientos nuevos en esta cuenta.</p>}
       {movements.length > 0 && <div className="table-scroll"><table className="data-table agencia-movimientos" aria-label="Servicios, cobros y pagos entre agencias">
         <thead><tr><th>Fecha y concepto</th><th>Importe</th><th>Comisión o neto</th><th>Cobros al pasajero</th><th>Efecto en la cuenta</th></tr></thead>
         <tbody>{movements.map(m => {
@@ -119,16 +146,16 @@ export async function AgencyAccount({ agency, bps, showMoney, reservationCount }
             <td>{service ? <>
               <small>Araucana · {money(m.collectedHereCents)}</small><small>{agency} · {money(m.collectedThereCents)}</small>
               {pending > 0 && <small>Pendiente · {money(pending)} a cobrar por {m.pendingWithAgency ? agency : "Araucana"}</small>}
-              <details><summary>Actualizar cobros</summary>
+              <AgencyModal label="Actualizar cobros" agency={agency}>
                 <AccountForm key={m.version} action={updateAgencyCollections.bind(null, agency, m.id, m.version)} submit="Guardar cobros acumulados">
                   <Collections agency={agency} here={m.collectedHereCents} there={m.collectedThereCents} pendingWithAgency={m.pendingWithAgency} />
                 </AccountForm>
-              </details>
+              </AgencyModal>
             </> : "—"}</td>
             <td>{balance === 0 ? "Sin diferencia" : `${balance > 0 ? "+" : "−"}${money(Math.abs(balance))}`}</td>
           </tr>;
         })}</tbody>
       </table></div>}
-    </section>}
+    </section>
   </>;
 }

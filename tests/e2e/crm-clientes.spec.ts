@@ -117,7 +117,8 @@ test("liquida traslados netos, excursiones con comisión y pagos de la agencia",
     const account = page.getByRole("region", { name: "Cuenta corriente", exact: true });
     await expect(account).toBeVisible();
     await expect(page.getByRole("table", { name: "Reservas derivadas" })).toHaveCount(0);
-    await account.getByRole("link", { name: "Ver reservas (2)" }).click();
+    const tabs = page.getByRole("navigation", { name: "Ficha de agencia" });
+    await tabs.getByRole("link", { name: "Reservas (2)" }).click();
     const referrals = page.getByRole("table", { name: "Reservas derivadas" });
     const bookingLink = referrals.getByRole("link", { name: token.slice(0, 8), exact: true });
     await expect(bookingLink).toHaveAttribute("href", `/admin/reservas/${token.toUpperCase()}`);
@@ -125,40 +126,44 @@ test("liquida traslados netos, excursiones con comisión y pagos de la agencia",
     await bookingLink.click();
     await expect(page.getByRole("heading", { name: "Pasajero Prueba", exact: true })).toBeVisible();
     await page.goBack();
-    await page.getByRole("link", { name: "Volver a la ficha" }).click();
+    await tabs.getByRole("link", { name: "Servicios y tarifas" }).click();
     const moves = page.getByRole("region", { name: "Movimientos de la agencia" });
     await page.getByText("Agregar servicio al catálogo", { exact: true }).click();
     await page.getByLabel("Nombre del servicio").fill("Excursión de prueba");
     await page.getByRole("button", { name: "Agregar servicio", exact: true }).click();
     await expect(page.getByRole("listitem").filter({ hasText: "Excursión de prueba" })).toBeVisible();
-    await moves.getByText("Registrar servicio o pago").click();
-    await moves.getByLabel("Reserva derivada").selectOption({ index: 1 });
-    await expect(moves.getByLabel("Pasajeros", { exact: true })).toHaveValue("2");
-    await moves.getByLabel("Adicional total de la agencia").fill("6000");
-    await moves.getByLabel("Cobrado por Araucana").fill("31000");
-    await moves.getByRole("button", { name: "Registrar movimiento" }).click();
-    await expect(moves.getByRole("alert")).toContainText("supera el precio");
-    await expect(moves.getByLabel("Adicional total de la agencia")).toHaveValue("6000");
-    await moves.getByLabel("Cobrado por Araucana").fill("5000");
-    await moves.getByRole("button", { name: "Registrar movimiento" }).click();
+    await tabs.getByRole("link", { name: "Cuenta corriente" }).click();
+    await moves.getByRole("button", { name: "Registrar servicio" }).click();
+    const modal = page.getByRole("dialog");
+    await modal.getByLabel("Reserva derivada").selectOption({ index: 1 });
+    await expect(modal.getByLabel("Pasajeros", { exact: true })).toHaveValue("2");
+    await modal.getByLabel("Adicional total de la agencia").fill("6000");
+    await modal.getByLabel("Cobrado por Araucana").fill("31000");
+    await modal.getByRole("button", { name: "Registrar movimiento" }).click();
+    await expect(modal.getByRole("alert")).toContainText("supera el precio");
+    await expect(modal.getByLabel("Adicional total de la agencia")).toHaveValue("6000");
+    await modal.getByLabel("Cobrado por Araucana").fill("5000");
+    await modal.getByRole("button", { name: "Registrar movimiento" }).click();
     await expect(account).toContainText(/Nos deben.*19.000/);
-    await expect(account.getByRole("link", { name: "Ver reservas (2)" })).toBeVisible();
+    await expect(tabs.getByRole("link", { name: "Reservas (2)" })).toBeVisible();
     await expect(moves).toContainText(/Adicional de la agencia.*6.000/);
-    await moves.getByLabel("Movimiento", { exact: true }).selectOption("AGENCY_SERVICE");
-    await moves.getByLabel("Servicio de la agencia").selectOption({ label: "Excursión de prueba" });
-    await moves.getByLabel("Precio total del servicio").fill("10000");
-    await moves.getByLabel("Cobrado por Araucana", { exact: true }).first().fill("10000");
-    await moves.getByRole("button", { name: "Registrar movimiento" }).click();
+    await moves.getByRole("button", { name: "Registrar servicio" }).click();
+    await modal.getByLabel("Movimiento", { exact: true }).selectOption("AGENCY_SERVICE");
+    await modal.getByLabel("Servicio de la agencia").selectOption({ label: "Excursión de prueba" });
+    await modal.getByLabel("Precio total del servicio").fill("10000");
+    await modal.getByLabel("Cobrado por Araucana", { exact: true }).first().fill("10000");
+    await modal.getByRole("button", { name: "Registrar movimiento" }).click();
     await expect(account).toContainText(/Nos deben.*11.000/);
-    await moves.getByLabel("Movimiento", { exact: true }).selectOption("RECEIVED_FROM_AGENCY");
-    await moves.getByLabel("Concepto del pago").fill("Liquidación");
-    await moves.getByLabel("Importe del pago").fill("11000");
-    await moves.getByRole("button", { name: "Registrar movimiento" }).click();
-    await expect(account).toContainText("Saldada");
+    await account.getByRole("button", { name: "Registrar cobro" }).click();
+    await modal.getByLabel("Concepto", { exact: true }).fill("Liquidación");
+    await modal.getByLabel("Importe", { exact: true }).fill("11000");
+    await expect(modal.getByRole("status")).toContainText("Cuenta al día");
+    await modal.getByRole("button", { name: "Guardar cobro" }).click();
+    await expect(account).toContainText("Cuenta al día");
     const transferRow = moves.getByRole("row").filter({ hasText: "Traslado al aeropuerto" });
     await transferRow.getByText("Actualizar cobros").click();
-    await transferRow.getByLabel("Cobrado por Araucana").fill("7000");
-    await transferRow.getByRole("button", { name: "Guardar cobros acumulados" }).click();
+    await modal.getByLabel("Cobrado por Araucana").fill("7000");
+    await modal.getByRole("button", { name: "Guardar cobros acumulados" }).click();
     await expect(account).toContainText(/Les debemos.*2.000/);
     await page.goto("/admin/clientes");
     await expect(page.getByRole("row").filter({ hasText: agency })).toContainText(/Les debemos.*2.000/);
@@ -185,8 +190,8 @@ test("ordena todas las columnas del directorio y conserva la búsqueda", async (
   const actor = await db.user.create({ data: { role: "ADMIN", email, isActive: true, passwordHash: await bcrypt.hash(token, 4) } });
   try {
     await db.referralAgency.createMany({ data: [
-      { name: a, nameKey: a.toLowerCase(), cuit: "30-00000000-0", contactName: "Zulu", taxCondition: "Exento" },
-      { name: b, nameKey: b.toLowerCase(), cuit: "20-00000000-0", email: "alfa@example.test", taxCondition: "Monotributo" },
+      { name: a, nameKey: a.toLowerCase(), cuit: "30-00000000-7", contactName: "Zulu", taxCondition: "Exento" },
+      { name: b, nameKey: b.toLowerCase(), cuit: "20-00000000-1", email: "alfa@example.test", taxCondition: "Monotributo" },
       { name: c, nameKey: c.toLowerCase() }
     ] });
     await db.passenger.create({ data: { id: token, firstName: "Prueba", lastName: "Orden", documentId: token, phone: "", email, documentType: "DNI" } });
@@ -223,7 +228,25 @@ test("ordena todas las columnas del directorio y conserva la búsqueda", async (
     await page.getByRole("button", { name: "Buscar", exact: true }).click();
     await expect(rows).toHaveText([b, a, c]);
     await table.getByRole("link", { name: a, exact: true }).click();
-    await expect(page.getByRole("region", { name: "Datos de la agencia" })).toBeVisible();
+    const tabs = page.getByRole("navigation", { name: "Ficha de agencia" });
+    const account = page.getByRole("region", { name: "Cuenta corriente", exact: true });
+    await expect(account).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await account.getByRole("button", { name: "Registrar pago" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("combobox", { name: /Moneda/ }).selectOption("USD");
+    await dialog.getByLabel("Importe", { exact: true }).fill("1");
+    await expect(dialog.getByRole("status")).toContainText("Cuenta al día");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await tabs.getByRole("link", { name: "Datos de agencia" }).click();
+    const details = page.getByRole("region", { name: "Datos de la agencia" });
+    await details.getByRole("button", { name: "Editar datos de la agencia" }).click();
+    await dialog.getByLabel("Contacto", { exact: true }).fill("Oficina de reservas");
+    await dialog.getByRole("button", { name: "Guardar agencia" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(details).toContainText("Oficina de reservas");
   } finally {
     await db.$transaction([
       db.agencyMovement.deleteMany({ where: { agencyName: { in: names } } }),

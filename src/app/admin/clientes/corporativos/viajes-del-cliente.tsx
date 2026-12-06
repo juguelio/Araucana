@@ -7,8 +7,8 @@ export async function ViajesDelCliente({ nombre, anio }: { nombre: string; anio:
   return <section className="plain-card admin-section cc-seccion" aria-labelledby="crm-actividad">
     <header><h2 id="crm-actividad">Actividad de viajes · {anio}</h2>
       <nav className="form-actions" aria-label="Año de actividad">
-        {anio > 2000 && <Link className="table-link" href={hrefFicha(nombre, anio - 1)}>‹ {anio - 1}</Link>}
-        {anio < 2100 && <Link className="table-link" href={hrefFicha(nombre, anio + 1)}>{anio + 1} ›</Link>}
+        {anio > 2000 && <Link className="table-link" href={hrefFicha(nombre, anio - 1, "reservas")}>‹ {anio - 1}</Link>}
+        {anio < 2100 && <Link className="table-link" href={hrefFicha(nombre, anio + 1, "reservas")}>{anio + 1} ›</Link>}
       </nav>
     </header>
     {viajes.length ? <div className="cc-tabla-scroll"><table className="data-table cc-tabla" aria-label="Actividad de viajes">

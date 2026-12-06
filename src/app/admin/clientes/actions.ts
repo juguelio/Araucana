@@ -7,7 +7,7 @@ import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { createClient, updateClient } from "@/lib/clients/referral-clients";
 
-export type SaveClientState = { error?: string };
+export type SaveClientState = { error?: string; saved?: boolean };
 
 function value(formData: FormData, key: string) {
   const raw = formData.get(key);
@@ -50,5 +50,6 @@ export async function saveClientAction(_previous: SaveClientState, formData: For
 
   revalidatePath("/admin/clientes");
   revalidatePath("/admin/contabilidad");
+  if (originalName) return { saved: true };
   redirect(`/admin/clientes?${new URLSearchParams({ guardado: "1", cliente: input.name.trim() })}`);
 }

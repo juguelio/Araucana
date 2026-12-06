@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { TAX_CONDITIONS, type ClientRow } from "@/lib/clients/referral-clients";
+import { useCloseAgencyModal } from "./agency-modal";
 import { saveClientAction, type SaveClientState } from "./actions";
 
 /** Ficha fiscal editable. El nombre se bloquea al editar porque es la clave de las reservas. */
@@ -13,13 +14,18 @@ export function ClientForm({ client, nombreSugerido, contactoSugerido, desdeClie
   desdeCliente?: boolean;
   contactoSugerido?: { contactName: string | null; contactPhone: string | null } | null;
 }) {
-  const [state, formAction, pending] = useActionState(saveClientAction, {} as SaveClientState);
+  const close = useCloseAgencyModal();
+  const [state, formAction, pending] = useActionState(async (previous: SaveClientState, data: FormData) => {
+    const result = await saveClientAction(previous, data);
+    if (result.saved) close?.();
+    return result;
+  }, {});
   const editing = Boolean(client);
 
   return (
-    <form action={formAction} className="plain-card admin-section">
+    <form action={formAction} className={close ? "agencia-fiscal" : "plain-card admin-section"}>
       <input type="hidden" name="originalName" value={client?.name ?? ""} />
-      <h2>{editing ? `Datos fiscales de ${client?.name}` : "Nueva agencia"}</h2>
+      {!close && <h2>{editing ? `Datos fiscales de ${client?.name}` : "Nueva agencia"}</h2>}
       <p className="muted">
         Se usan para facturar. El nombre es el que ya figura en las reservas y en «Derivado por».
       </p>
@@ -99,7 +105,7 @@ export function ClientForm({ client, nombreSugerido, contactoSugerido, desdeClie
 
       <div className="form-actions">
         <button className="button" type="submit" disabled={pending}>{pending ? "Guardando…" : "Guardar agencia"}</button>
-        <Link className="ghost-button" href="/admin/clientes">Cancelar</Link>
+        {close ? <button type="button" className="ghost-button" onClick={close} disabled={pending}>Cancelar</button> : <Link className="ghost-button" href="/admin/clientes">Cancelar</Link>}
       </div>
     </form>
   );

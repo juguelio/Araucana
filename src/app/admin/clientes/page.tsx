@@ -7,7 +7,10 @@ import { isAdminRole } from "@/lib/auth/roles";
 import { prisma } from "@/lib/db/prisma";
 import { clientFiscalText, getClient, listClients } from "@/lib/clients/referral-clients";
 import { CrmNavigation } from "../crm-navigation";
-import { AgencyAccount, BalanceSummary, listAgencyBalances } from "./agency-account";
+import { AgencyAccount, AgencyServices, BalanceSummary, listAgencyBalances } from "./agency-account";
+import { AgencyModal } from "./agency-modal";
+import { AgencyReservations } from "./agency-reservations";
+import "@/components/concesiones-nav.css";
 import { BuscarClienteExistente } from "./buscar-cliente-existente";
 import { ClientForm } from "./client-form";
 import "./corporativos/corporativos.css";
@@ -22,7 +25,7 @@ const base = "/admin/clientes";
 const columnas = ["nombre", "cuit", "fiscal", "contacto", "reservas"] as const;
 type Columna = typeof columnas[number] | "saldo" | "saldoUSD";
 
-type Params = Promise<{ orden?: string | string[]; dir?: string | string[]; month?: string | string[]; buscar?: string | string[]; q?: string | string[]; cliente?: string | string[]; nuevo?: string | string[]; nombre?: string | string[]; guardado?: string | string[]; anio?: string | string[] }>;
+type Params = Promise<{ vista?: string | string[]; orden?: string | string[]; dir?: string | string[]; month?: string | string[]; buscar?: string | string[]; q?: string | string[]; cliente?: string | string[]; nuevo?: string | string[]; nombre?: string | string[]; guardado?: string | string[]; anio?: string | string[] }>;
 
 function text(value: string | string[] | undefined) {
   return typeof value === "string" ? value.trim() : "";
@@ -68,30 +71,39 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
   // Un cliente de viajes especiales puede no tener ficha todavía: se muestra igual, con sus viajes y
   // el botón para crear la ficha. Antes caía en «no encontramos» y no se veía nada (5-dic).
   const abierto = editing?.name || editName;
+  const tabs = [
+    ...(verPlata ? [{ id: "cuenta", label: "Cuenta corriente" }] : []),
+    { id: "reservas", label: `Reservas (${editing?.reservations ?? 0})` },
+    { id: "servicios", label: verPlata ? "Servicios y tarifas" : "Servicios" },
+    { id: "datos", label: "Datos de agencia" }
+  ];
+  const vista = tabs.find(tab => tab.id === text(params.vista))?.id ?? (verPlata ? "cuenta" : "datos");
   const notice = text(params.guardado) === "1" ? "Agencia guardada." : undefined;
 
   return (
     <AdminShell
       role={session.role}
-      title="CRM · Agencias"
-      eyebrow="Panel de administración"
+      title={editing?.name || "CRM · Agencias"}
+      eyebrow={editing ? "CRM · Agencias" : "Panel de administración"}
       notice={notice}
-      action={
+      action={editing ? <Link className="ghost-button" href={`/admin/clientes?anio=${anio}`} prefetch={false}>‹ Todas las agencias</Link> : (
         <>
           {verPlata ? (
             <Link className="ghost-button" href={abierto ? `/admin/contabilidad?${new URLSearchParams({ seccion: "viajes", cliente: abierto, ...periodoDeCuenta })}` : "/admin/contabilidad?seccion=viajes"} prefetch={false}>
               {abierto ? "Ver contabilidad de viajes especiales" : "Contabilidad de viajes especiales"}
             </Link>
           ) : null}
-          {verPlata && <Link className="ghost-button" href="/admin/clientes/historial">Historial de liquidaciones</Link>}
+          {verPlata && <Link className="ghost-button" href="/admin/clientes/historial">Historial</Link>}
           <Link className="button" href="/admin/clientes?nuevo=1" prefetch={false}>Nueva agencia</Link>
         </>
-      }
+      )}
     >
-      <CrmNavigation current="clientes" role={session.role} />
+      {!editing && <CrmNavigation current="clientes" role={session.role} />}
       {/* Con un cliente abierto se ve la ficha, no la lista: antes el link de Contabilidad dejaba la
           tabla de fichas arriba y parecía que no había pasado nada (5-dic). */}
-      {abierto ? (
+      {editing ? <nav className="cn-modulo-nav" aria-label="Ficha de agencia">{tabs.map(tab =>
+        <Link key={tab.id} href={`${base}?${new URLSearchParams({ cliente: editing.name, anio: String(anio), ...periodoDeCuenta, vista: tab.id })}`}
+          scroll={false} prefetch={false} aria-current={vista === tab.id ? "page" : undefined}>{tab.label}</Link>)}</nav> : abierto ? (
         <nav className="crm-volver" aria-label="Volver">
           <Link className="ghost-button" href={anio ? `/admin/clientes?anio=${anio}` : "/admin/clientes"} prefetch={false}>
             ‹ Todas las agencias
@@ -177,9 +189,13 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
       </>
       )}
 
-      {editing && <AgencyAccount agency={editing.name} bps={editing.commissionBps} showMoney={verPlata} reservationCount={editing.reservations} />}
-      {editing && <section className="plain-card admin-section cc-seccion" aria-label="Datos de la agencia">
-        <h2>Contacto y datos fiscales</h2>
+      {editing && verPlata && vista === "cuenta" && <AgencyAccount agency={editing.name} bps={editing.commissionBps} />}
+      {editing && vista === "servicios" && <AgencyServices agency={editing.name} bps={editing.commissionBps} showMoney={verPlata} />}
+      {editing && vista === "reservas" && <AgencyReservations agencyName={editing.name} />}
+      {editing && vista === "datos" && <section className="plain-card admin-section cc-seccion" aria-label="Datos de la agencia">
+        <header className="agencia-cabecera"><h2>Contacto y datos fiscales</h2>
+          <AgencyModal label="Editar datos de la agencia" agency={editing.name}><ClientForm client={editing} /></AgencyModal>
+        </header>
         <dl className="cc-ficha-datos">
           <dt>Contacto</dt><dd>{editing.contactName || "Sin cargar"}</dd>
           <dt>Teléfono</dt><dd>{editing.phone ? <a href={`tel:${editing.phone}`}>{editing.phone}</a> : "Sin cargar"}</dd>
@@ -191,17 +207,16 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
           {editing.notes && <><dt>Notas</dt><dd>{editing.notes}</dd></>}
         </dl>
         <CopyFiscalButton text={clientFiscalText(editing)} />
-        <details><summary>Editar datos de la agencia</summary><ClientForm client={editing} /></details>
       </section>}
       {creating && !abierto && <BuscarClienteExistente query={text(params.buscar).slice(0, 120)} />}
       {!editing && (creating || missing) && <ClientForm key={abierto || "nueva"} nombreSugerido={abierto || text(params.nombre).slice(0, 120)} contactoSugerido={contacto} desdeCliente={Boolean(creating && editName)} />}
 
-      {abierto && !(creating && missing) ? (
+      {missing && !creating ? (
         <section className="plain-card admin-section cc-seccion" aria-label="Reserva para esta agencia">
           <header>
             <h2>Reserva para {abierto}</h2>
             <p className="muted">
-              {missing ? "Todavía no tiene ficha con datos fiscales. Podés cargar la reserva igual y crear la ficha después." : "Cargá una reserva y queda «derivada por» esta agencia."}
+              Todavía no tiene ficha con datos fiscales. Podés cargar la reserva y crear la ficha después.
             </p>
           </header>
           <p className="form-actions">
@@ -215,7 +230,11 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
         </section>
       ) : null}
 
-      {abierto && <ViajesDelCliente nombre={abierto} anio={anio} />}
+      {editing && vista === "reservas" && <div className="form-actions cc-seccion">
+        <Link className="ghost-button" href={`/admin/viajes-especiales/nuevo?cliente=${encodeURIComponent(abierto)}`}>Nuevo viaje especial</Link>
+        {verPlata && <Link className="ghost-button" href={`/admin/contabilidad?${new URLSearchParams({ seccion: "viajes", cliente: abierto, ...periodoDeCuenta })}`}>Contabilidad de viajes especiales</Link>}
+      </div>}
+      {abierto && (!editing || vista === "reservas") && <ViajesDelCliente nombre={abierto} anio={anio} />}
     </AdminShell>
   );
 }
