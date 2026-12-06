@@ -178,6 +178,9 @@ test("desde la base de San Martín muestra salidas antes de confirmar la termina
   const terminalSma = "Terminal de Ómnibus de San Martín de los Andes";
   const confirmacion = page.getByRole("checkbox", { name: `Confirmo la subida en la ${terminalSma}` });
   await expect(page.locator(".trip-search-flight").first()).toBeVisible();
+  await expect(page.getByRole("list", { name: "Pasos de la reserva" })).toHaveCount(0);
+  await expect(page.getByText("El viaje", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Sólo ida", exact: true })).toHaveCount(0);
   await expect(confirmacion).toHaveCount(0);
   await page.locator(".trip-search-flight").first().click();
   await expect(confirmacion).not.toBeChecked();

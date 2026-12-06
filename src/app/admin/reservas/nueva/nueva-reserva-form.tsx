@@ -193,12 +193,6 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
 
   // El documento no entra acá: el alta se puede guardar sin DNI (19-nov) y la reserva queda marcada.
   const datosListos = Boolean(pasajero.firstName.trim() && pasajero.lastName.trim() && pasajero.phone.trim());
-  const etapas = [
-    { titulo: "El viaje", hecha: viajeListo && !faltaTerminal },
-    { titulo: "Pasajeros", hecha: viajeListo },
-    { titulo: "Datos del titular", hecha: viajeListo && datosListos }
-  ];
-  const activa = etapas.findIndex((etapa) => !etapa.hecha);
 
   /** El botón del resumen dice qué falta; si falta una salida, abre ese casillero de la barra. */
   function abrirCasillero(clave: ClaveTramo) {
@@ -218,15 +212,6 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
       <input type="hidden" name="submissionKey" value={claveDeAlta} />
       <div className="checkout-main">
         <section className="form-panel checkout-panel">
-          <ol className="wizard-steps checkout-progress" aria-label="Pasos de la reserva">
-            {etapas.map((etapa, i) => (
-              <li key={etapa.titulo} data-active={activa === i} data-done={etapa.hecha} aria-current={activa === i ? "step" : undefined}>
-                <span>{etapa.hecha ? "✓" : i + 1}</span>
-                {etapa.titulo}
-              </li>
-            ))}
-          </ol>
-
           {mensaje && (
             <div className="form-alert error" role="alert" id="alta-resumen">
               <p>{mensaje}</p>
@@ -246,11 +231,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
             </div>
           )}
 
-          <div className="alta-viaje-head">
-            <p className="eyebrow">El viaje</p>
-            <h2 className="route-title">{vuelta.activa ? "Ida y vuelta" : "Sólo ida"}</h2>
-            {!unified && <p className="muted">Tocá cada recuadro: desde dónde sale, adónde va, y el día y la salida. La vuelta se suma con «Agregar vuelta».</p>}
-          </div>
+          {!unified && <p className="muted">Tocá cada recuadro: desde dónde sale, adónde va, y el día y la salida. La vuelta se suma con «Agregar vuelta».</p>}
 
           <ViajeSearchBar {...barra} aeropuerto={aeropuerto} rutaSinSalidas={rutaSinSalidas} recorridoElegido={unified}
             onDia={(tramo, dia) => {

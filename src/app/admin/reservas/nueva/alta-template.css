@@ -9,10 +9,7 @@
 .alta-aeropuerto { margin: 0; font-size: 15px; }
 
 .alta-template .checkout-panel { display: grid; gap: 14px; }
-.alta-template .wizard-steps { margin-bottom: 0; }
 .alta-template .trip-search-dates:only-child { grid-column: 1 / -1; }
-.alta-viaje-head { display: grid; gap: 2px; }
-.alta-viaje-head .eyebrow, .alta-viaje-head .route-title, .alta-viaje-head .muted { margin: 0; }
 
 /* Ícono de la combi: en el casillero elegido (chico) y en las tarjetas de salida (como el logo de la aerolínea). */
 .viaje-combi { display: grid; place-items: center; flex: 0 0 auto; width: 28px; height: 28px; border-radius: 8px; background: var(--primary-soft, #e8efeb); color: var(--primary); }
