@@ -40,7 +40,7 @@ for (const role of ["ADMIN", "SECRETARY"] as const) {
   });
 }
 
-test("incluye clientes de viajes especiales en el mismo directorio al buscarlos", async ({ page }) => {
+test("sólo muestra agencias y permite dar de alta a un cliente desde Nueva agencia", async ({ page }) => {
   const token = randomUUID();
   const email = `directorio-${token}@example.test`;
   const agencia = `Agencia ${token}`;
@@ -48,24 +48,39 @@ test("incluye clientes de viajes especiales en el mismo directorio al buscarlos"
   const user = await db.user.create({ data: { role: "SECRETARY", email, isActive: true, passwordHash: await bcrypt.hash(token, 4) } });
   try {
     await db.referralAgency.create({ data: { name: agencia, nameKey: agencia.toLowerCase() } });
-    const viaje = { serviceDate: new Date("2026-12-01"), status: "CONFIRMED", legs: [], payments: [], currency: "ARS", billingMode: "ACCOUNT", destinationSearch: "Traful" };
+    const viaje = { contactName: "Contacto del viaje", contactPhone: "2995550101", serviceDate: new Date("2026-12-01"), status: "CONFIRMED", legs: [], payments: [], currency: "ARS", billingMode: "ACCOUNT", destinationSearch: "Traful" };
     await db.specialTrip.createMany({ data: [agencia.toUpperCase(), cliente, ` ${cliente.toUpperCase()} `].map(client => ({ ...viaje, client })) });
     expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
     await page.goto(`/admin/clientes?q=${token}`);
     const tabla = page.getByRole("table", { name: "Directorio de agencias" });
     await expect(tabla.getByRole("row")).toHaveCount(2);
     await expect(tabla.getByRole("rowheader")).toHaveText(agencia);
-    await page.getByRole("checkbox", { name: /Incluir clientes de viajes especiales/ }).check();
-    await page.getByRole("button", { name: "Buscar" }).click();
-    await expect(page.getByRole("table")).toHaveCount(1);
+    await page.goto(`/admin/clientes?viajes=1&q=${token}`);
+    await expect(tabla.getByRole("row")).toHaveCount(2);
+    await expect(page.getByRole("checkbox", { name: /Incluir clientes/ })).toHaveCount(0);
+    await page.getByRole("link", { name: "Nueva agencia" }).click();
+    await page.getByLabel("Nombre del cliente de viajes especiales").fill(token);
+    await page.getByRole("button", { name: "Buscar cliente" }).click();
+    const candidatos = page.getByRole("region", { name: "Usar un cliente existente" });
+    await expect(candidatos.getByRole("link")).toHaveCount(1);
+    await candidatos.getByRole("link").click();
+    const nombre = await page.getByLabel("Nombre en el panel").inputValue();
+    expect(nombre.toLowerCase()).toBe(cliente.toLowerCase());
+    await expect(page.getByLabel("Contacto", { exact: true })).toHaveValue("Contacto del viaje");
+    await expect(page.getByLabel("Teléfono", { exact: true })).toHaveValue("2995550101");
+    expect(await db.referralAgency.count({ where: { nameKey: cliente.toLowerCase() } })).toBe(0);
+    await page.getByRole("button", { name: "Guardar agencia" }).click();
+    await expect(page.getByRole("region", { name: "Datos de la agencia" })).toContainText("Contacto del viaje");
+    await page.goto(`/admin/clientes?q=${token}`);
     await expect(tabla.getByRole("row")).toHaveCount(3);
-    const grupo = tabla.getByRole("row").filter({ hasText: "2 viajes" });
-    await grupo.getByRole("link", { name: "Ver cliente" }).click();
-    await expect(page.getByRole("link", { name: "Nuevo viaje especial" })).toBeVisible();
-    await expect(page.getByLabel("Nombre en el panel")).toHaveValue(new RegExp(token, "i"));
+    await page.goto(`/admin/clientes?nuevo=1&buscar=${token}`);
+    await expect(candidatos).toContainText("No hay clientes pendientes de alta");
+    await page.getByLabel("Nombre en el panel").fill(`Manual ${token}`);
+    await page.getByRole("button", { name: "Guardar agencia" }).click();
+    await expect(page.getByRole("heading", { name: `Manual ${token}`, exact: true })).toBeVisible();
   } finally {
     await db.specialTrip.deleteMany({ where: { client: { contains: token, mode: "insensitive" } } });
-    await db.referralAgency.deleteMany({ where: { name: agencia } });
+    await db.referralAgency.deleteMany({ where: { nameKey: { in: [agencia.toLowerCase(), cliente.toLowerCase(), `manual ${token}`] } } });
     await db.user.delete({ where: { id: user.id } });
   }
 });

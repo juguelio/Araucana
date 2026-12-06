@@ -3,18 +3,19 @@ import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { isAdminRole } from "@/lib/auth/roles";
 import { prisma } from "@/lib/db/prisma";
-import { clientFiscalText, clientesSoloEnViajes, getClient, listClients } from "@/lib/clients/referral-clients";
+import { clientFiscalText, getClient, listClients } from "@/lib/clients/referral-clients";
 import { CrmNavigation } from "../crm-navigation";
 import { AgencyAccount, BalanceSummary, listAgencyBalances } from "./agency-account";
+import { BuscarClienteExistente } from "./buscar-cliente-existente";
 import { ClientForm } from "./client-form";
 import "./corporativos/corporativos.css";
 import { ViajesDelCliente } from "./corporativos/viajes-del-cliente";
-import { leerAnio } from "./corporativos/datos";
+import { contactoDeViajes, leerAnio } from "./corporativos/datos";
 import { CopyFiscalButton } from "./copy-fiscal-button";
 
 export const dynamic = "force-dynamic";
 
-type Params = Promise<{ month?: string | string[]; viajes?: string | string[]; q?: string | string[]; cliente?: string | string[]; nuevo?: string | string[]; nombre?: string | string[]; guardado?: string | string[]; anio?: string | string[] }>;
+type Params = Promise<{ month?: string | string[]; buscar?: string | string[]; q?: string | string[]; cliente?: string | string[]; nuevo?: string | string[]; nombre?: string | string[]; guardado?: string | string[]; anio?: string | string[] }>;
 
 function text(value: string | string[] | undefined) {
   return typeof value === "string" ? value.trim() : "";
@@ -24,7 +25,6 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
   const session = await getCurrentReservationsUserOrRedirect();
   const params = await searchParams;
   const query = text(params.q).slice(0, 120);
-  const incluirSinFicha = text(params.viajes) === "1";
   const editName = text(params.cliente);
   const anio = leerAnio(text(params.anio) || undefined);
   const mesDeCuenta = text(params.month);
@@ -35,15 +35,12 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
     editName ? getClient(prisma, editName) : Promise.resolve(null)
   ]);
   const verPlata = isAdminRole(session.role);
+  clients.sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true }));
   const names = clients.map(c => c.name);
-  const [soloEnViajes, balances] = await Promise.all([
-    !incluirSinFicha || editName || creating ? [] : clientesSoloEnViajes(prisma, names, query),
-    verPlata && names.length ? listAgencyBalances(names) : undefined
+  const [balances, contacto] = await Promise.all([
+    verPlata && names.length ? listAgencyBalances(names) : undefined,
+    editName && !editing ? contactoDeViajes(editName) : null
   ]);
-  const directorio = [
-    ...clients.map(ficha => ({ nombre: ficha.name, ficha, viajes: null })),
-    ...soloEnViajes.map(viajes => ({ nombre: viajes.nombre, ficha: null, viajes }))
-  ].sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { numeric: true }));
   const missing = editName && !editing;
   // Un cliente de viajes especiales puede no tener ficha todavía: se muestra igual, con sus viajes y
   // el botón para crear la ficha. Antes caía en «no encontramos» y no se veía nada (5-dic).
@@ -95,18 +92,14 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
             placeholder="Nombre, razón social, CUIT, email o contacto"
           />
         </label>
-        <label className="checkbox-row">
-          <input type="checkbox" name="viajes" value="1" defaultChecked={incluirSinFicha} />
-          Incluir clientes de viajes especiales sin ficha de agencia
-        </label>
         <div className="form-actions">
           <button className="button" type="submit">Buscar</button>
-          {query || incluirSinFicha ? <Link className="ghost-button" href="/admin/clientes">Limpiar búsqueda</Link> : null}
+          {query ? <Link className="ghost-button" href="/admin/clientes">Limpiar búsqueda</Link> : null}
         </div>
       </form>
 
       <p role="status">
-        {directorio.length} {incluirSinFicha ? (directorio.length === 1 ? "resultado" : "resultados") : (directorio.length === 1 ? "agencia" : "agencias")}
+        {clients.length} {clients.length === 1 ? "agencia" : "agencias"}
       </p>
       <div className="table-scroll">
         <table className="data-table" aria-label="Directorio de agencias">
@@ -122,19 +115,16 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
             </tr>
           </thead>
           <tbody>
-            {directorio.map(({ nombre, ficha: client, viajes }) => (
-              <tr key={nombre}>
+            {clients.map((client) => (
+              <tr key={client.name}>
                 <th scope="row">
-                  {nombre}
-                  {viajes && <small className="muted">Cliente de viajes especiales · sin ficha de agencia</small>}
-                  {viajes && <small>{viajes.viajes} {viajes.viajes === 1 ? "viaje" : "viajes"}
-                    {viajes.ultimo && ` · Último el ${viajes.ultimo.toISOString().slice(0, 10).split("-").reverse().join("/")}`}</small>}
-                  {client?.legalName ? <small className="muted">{client.legalName}</small> : null}
+                  {client.name}
+                  {client.legalName ? <small className="muted">{client.legalName}</small> : null}
                 </th>
-                <td>{client?.cuit || "—"}</td>
-                <td>{client?.taxCondition || "—"}</td>
+                <td>{client.cuit || "—"}</td>
+                <td>{client.taxCondition || "—"}</td>
                 <td>
-                  {client && (client.contactName || client.email || client.phone) ? (
+                  {client.contactName || client.email || client.phone ? (
                     <>
                       {client.contactName ? <strong>{client.contactName}</strong> : null}
                       {client.email ? <span>{client.email}</span> : null}
@@ -142,21 +132,20 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
                     </>
                   ) : "—"}
                 </td>
-                <td>{client ? <Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(client.name)}#reservas-derivadas`}
-                  aria-label={`Ver reservas derivadas de ${client.name}`} prefetch={false}>{client.reservations}</Link> : "—"}</td>
-                {verPlata && <td>{client ? <BalanceSummary account={balances?.get(nombre)} /> : "—"}</td>}
+                <td><Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(client.name)}#reservas-derivadas`}
+                  aria-label={`Ver reservas derivadas de ${client.name}`} prefetch={false}>{client.reservations}</Link></td>
+                {verPlata && <td><BalanceSummary account={balances?.get(client.name)} /></td>}
                 <td>
                   <div className="form-actions">
-                    <Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(nombre)}&anio=${anio}`} prefetch={false}>
-                      {client ? "Abrir ficha" : "Ver cliente"}
+                    <Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(client.name)}&anio=${anio}`} prefetch={false}>
+                      Abrir ficha
                     </Link>
-                    {client ? <CopyFiscalButton text={clientFiscalText(client)} /> :
-                      <Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(nombre)}&nuevo=1&anio=${anio}`} prefetch={false}>Crear ficha</Link>}
+                    <CopyFiscalButton text={clientFiscalText(client)} />
                   </div>
                 </td>
               </tr>
             ))}
-            {directorio.length === 0 ? (
+            {clients.length === 0 ? (
               <tr>
                 <td colSpan={verPlata ? 7 : 6}>
                   {query ? "No hay coincidencias para esta búsqueda." : "Todavía no hay agencias cargadas."}
@@ -185,9 +174,10 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
         <CopyFiscalButton text={clientFiscalText(editing)} />
         <details><summary>Editar datos de la agencia</summary><ClientForm client={editing} /></details>
       </section>}
-      {!editing && (creating || missing) && <ClientForm nombreSugerido={abierto || text(params.nombre).slice(0, 120)} />}
+      {creating && !abierto && <BuscarClienteExistente query={text(params.buscar).slice(0, 120)} />}
+      {!editing && (creating || missing) && <ClientForm key={abierto || "nueva"} nombreSugerido={abierto || text(params.nombre).slice(0, 120)} contactoSugerido={contacto} desdeCliente={Boolean(creating && editName)} />}
 
-      {abierto ? (
+      {abierto && !(creating && missing) ? (
         <section className="plain-card admin-section cc-seccion" aria-label="Reserva para esta agencia">
           <header>
             <h2>Reserva para {abierto}</h2>

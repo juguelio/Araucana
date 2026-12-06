@@ -1,5 +1,6 @@
 "use server";
 
+import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
@@ -41,6 +42,9 @@ export async function saveClientAction(_previous: SaveClientState, formData: For
       await createClient(prisma, input);
     }
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return { error: "Ya hay una agencia con ese nombre. Podés abrir su ficha desde Agencias." };
+    }
     return { error: error instanceof Error ? error.message : "No se pudo guardar el cliente." };
   }
 

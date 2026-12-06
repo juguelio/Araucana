@@ -44,6 +44,19 @@ async function nombresDelCliente(nombre: string, periodo?: { gte: Date; lt: Date
   return filas.filter((v) => claveDeCliente(v.client) === clave).map((v) => v.client);
 }
 
+export async function contactoDeViajes(nombre: string) {
+  const variantes = await nombresDelCliente(nombre);
+  if (!variantes.length) return null;
+  return prisma.specialTrip.findFirst({
+    where: {
+      client: { in: variantes }, status: { not: "CANCELLED" },
+      OR: [{ contactName: { not: "" } }, { contactPhone: { not: "" } }]
+    },
+    orderBy: [{ serviceDate: "desc" }, { id: "asc" }],
+    select: { contactName: true, contactPhone: true }
+  });
+}
+
 export async function viajesDelCliente(nombre: string): Promise<ViajeDeCliente[]> {
   const variantes = await nombresDelCliente(nombre);
   if (!variantes.length) return [];

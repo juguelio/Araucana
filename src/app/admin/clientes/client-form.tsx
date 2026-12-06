@@ -7,7 +7,12 @@ import { saveClientAction, type SaveClientState } from "./actions";
 
 /** Ficha fiscal editable. El nombre se bloquea al editar porque es la clave de las reservas. */
 /** `nombreSugerido`: al crear la ficha desde un viaje especial, el nombre que ya usa el viaje. */
-export function ClientForm({ client, nombreSugerido }: { client?: ClientRow | null; nombreSugerido?: string }) {
+export function ClientForm({ client, nombreSugerido, contactoSugerido, desdeCliente }: {
+  client?: ClientRow | null;
+  nombreSugerido?: string;
+  desdeCliente?: boolean;
+  contactoSugerido?: { contactName: string | null; contactPhone: string | null } | null;
+}) {
   const [state, formAction, pending] = useActionState(saveClientAction, {} as SaveClientState);
   const editing = Boolean(client);
 
@@ -19,13 +24,15 @@ export function ClientForm({ client, nombreSugerido }: { client?: ClientRow | nu
         Se usan para facturar. El nombre es el que ya figura en las reservas y en «Derivado por».
       </p>
 
+      {desdeCliente && <p>Cliente de viajes especiales seleccionado. <Link href="/admin/clientes?nuevo=1">Elegir otro cliente</Link></p>}
+
       <div className="admin-form-grid">
         <label>
           Nombre en el panel
           <input
             name="name"
             defaultValue={client?.name ?? nombreSugerido ?? ""}
-            readOnly={editing}
+            readOnly={editing || Boolean(desdeCliente && nombreSugerido && nombreSugerido.length >= 2 && nombreSugerido.length <= 120)}
             required
             minLength={2}
             maxLength={120}
@@ -76,11 +83,11 @@ export function ClientForm({ client, nombreSugerido }: { client?: ClientRow | nu
         </label>
         <label>
           Teléfono
-          <input name="phone" type="tel" defaultValue={client?.phone ?? ""} maxLength={60} />
+          <input name="phone" type="tel" defaultValue={client?.phone ?? contactoSugerido?.contactPhone ?? ""} maxLength={60} />
         </label>
         <label>
           Contacto
-          <input name="contactName" defaultValue={client?.contactName ?? ""} maxLength={120} placeholder="Persona de contacto" />
+          <input name="contactName" defaultValue={client?.contactName ?? contactoSugerido?.contactName ?? ""} maxLength={120} placeholder="Persona de contacto" />
         </label>
         <label className="span-2">
           Notas
