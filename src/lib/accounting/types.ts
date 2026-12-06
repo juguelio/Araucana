@@ -110,6 +110,9 @@ export type AccountingExpenseRecord = {
     email: string;
     role: string;
   } | null;
+  /** Cuándo se anuló y por qué. Anulado no suma en ningún total, pero sigue en la lista para auditarlo. */
+  voidedAt?: Date | null;
+  voidedReason?: string | null;
   /** De dónde salió el egreso: cargado a mano en Contabilidad o derivado del reporte de YPF. */
   source?: "manual" | "ypf";
   /** Patente de la carga, cuando el egreso viene del reporte de combustible. */

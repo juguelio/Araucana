@@ -2,7 +2,7 @@
 
 import { RowModal } from "@/app/admin/reservas/row-modal";
 import type { AdminFormState } from "../form-state";
-import { ExpenseForm } from "./expense-form";
+import { ExpenseForm, type EgresoEditable } from "./expense-form";
 import { SalaryPaymentForm } from "./salary-payment-form";
 
 type Accion = (state: AdminFormState, formData: FormData) => Promise<AdminFormState>;
@@ -24,6 +24,57 @@ export function NuevoEgreso({ combustible = false, action, vehicles, mes, fecha,
     <RowModal trigger={trigger} triggerLabel={trigger} triggerClassName="ghost-button" modalClassName="cont-modal" closeKey={closeKey}
       eyebrow="Contabilidad" title={combustible ? "Gasto de combustible" : "Nuevo egreso"} subtitle={`Se suma a ${mesLabel} si la fecha cae en ese mes.`}>
       <ExpenseForm combustible={combustible} action={action} vehicles={vehicles} mes={mes} fecha={fecha} seccion={seccion} />
+    </RowModal>
+  );
+}
+
+/**
+ * «Corregir» un egreso cargado: el mismo formulario del alta, con lo que ya tiene. Sin esto, un cero de
+ * más en el importe sólo se arreglaba borrando la fila a mano en la base.
+ */
+export function EditarEgreso({ action, vehicles, mes, mesLabel, closeKey, seccion, egreso }: {
+  action: Accion;
+  vehicles: { id: string; name: string }[];
+  mes: string;
+  mesLabel: string;
+  closeKey?: string;
+  seccion?: string;
+  egreso: EgresoEditable;
+}) {
+  return (
+    <RowModal trigger="Corregir" triggerLabel={`Corregir el egreso de ${mesLabel}`} triggerClassName="ghost-button"
+      modalClassName="cont-modal" closeKey={closeKey} eyebrow="Contabilidad" title="Corregir egreso"
+      subtitle="Queda registrado en la auditoría quién lo cambió y qué cambió.">
+      <ExpenseForm action={action} vehicles={vehicles} mes={mes} seccion={seccion} inicial={egreso} etiquetaGuardar="Guardar cambios" />
+    </RowModal>
+  );
+}
+
+/** «Anular»: el egreso deja de sumar y queda con el motivo. No se borra (el contador tiene que poder explicarlo). */
+export function AnularEgreso({ action, egreso, mes, seccion, closeKey }: {
+  action: (formData: FormData) => Promise<void>;
+  egreso: EgresoEditable;
+  mes: string;
+  seccion?: string;
+  closeKey?: string;
+}) {
+  const comoSeLlama = egreso.vendor?.trim() || egreso.category;
+  return (
+    <RowModal trigger="Anular" triggerLabel={`Anular ${comoSeLlama}`} triggerClassName="ghost-button"
+      modalClassName="cont-modal" closeKey={closeKey} eyebrow="Contabilidad" title="Anular egreso"
+      subtitle="Deja de sumar en los totales y queda en la lista con el motivo. Se puede ver, pero no se borra.">
+      <form className="admin-form-grid" action={action}>
+        <input type="hidden" name="id" value={egreso.id} />
+        <input type="hidden" name="volverA" value={mes} />
+        {seccion ? <input type="hidden" name="volverSeccion" value={seccion} /> : null}
+        <label className="span-2">
+          Por qué se anula
+          <input name="motivo" required minLength={3} maxLength={120} placeholder="Ej: cargado dos veces, era de otro mes" />
+        </label>
+        <div className="form-actions span-2">
+          <button className="button" type="submit">Anular el egreso</button>
+        </div>
+      </form>
     </RowModal>
   );
 }

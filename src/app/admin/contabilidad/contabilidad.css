@@ -16,6 +16,16 @@
 .cont-ingresos { margin-bottom: 16px; }
 .cont-ingresos-total { display: grid; gap: 4px; text-align: right; font-size: 18px; font-variant-numeric: tabular-nums; }
 .cont-ingresos-total strong { font-size: 20px; }
+/* Acciones de cada egreso (corregir / anular) y los anulados del mes, que no suman. */
+.cont-tabla-egresos .cont-c-acciones .inline-actions { flex-wrap: nowrap; gap: 4px; }
+.cont-tabla-egresos .cont-c-acciones .ghost-button { padding: 2px 8px; font-size: 12px; }
+.cont-anulados { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--line-strong); border-radius: 10px; }
+.cont-anulados summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--ink-muted); }
+.cont-anulados ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.cont-anulados li { display: flex; align-items: baseline; gap: 10px; font-size: 13px; color: var(--ink-muted); }
+.cont-anulados li strong { color: var(--ink-muted); text-decoration: line-through; }
+.cont-anulados li small { display: block; font-size: 12px; }
+
 /* Período Mes · Día pegado a la barra: es la misma pantalla mirada por mes o por día (6-dic). */
 .cont-periodo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .cont-periodo .cont-vistas { margin: 0 0 14px; }

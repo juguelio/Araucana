@@ -33,7 +33,7 @@ import {
   ETIQUETA_ESTADO_SUELDO, fechaPorDefecto, mesVecino, sueldosDelMes, totalesDeSueldos, type PersonaConSueldo
 } from "@/lib/accounting/sueldos";
 import { ETIQUETA_SECCION, SECCIONES, codigoCorto, rutaCorta, seccionDeContabilidad, type Seccion } from "@/lib/accounting/secciones";
-import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_METHOD_LABELS } from "@/lib/accounting/types";
+import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_METHOD_LABELS, type AccountingExpenseRecord } from "@/lib/accounting/types";
 import {
   hrefDePagina, leerOrden, leerPagina, ordenarEnMemoria, paginar, type OrdenDeListado
 } from "@/lib/admin/list-order";
@@ -45,9 +45,9 @@ import { terminalDe } from "@/lib/public-service/board";
 import { formatoHoras, resumenPorChofer } from "@/lib/public-service/workdays";
 import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
 import { instantesEnHusoArgentino } from "@/lib/accounting/fuel";
-import { createExpenseAction, createSalaryPaymentAction, importarReporteYpfAction } from "./actions";
+import { createExpenseAction, createSalaryPaymentAction, importarReporteYpfAction, updateExpenseAction, voidExpenseAction } from "./actions";
 import { DiaDeContabilidad } from "./dia-de-contabilidad";
-import { NuevoEgreso, PagoDeSueldo } from "./modales";
+import { AnularEgreso, EditarEgreso, NuevoEgreso, PagoDeSueldo } from "./modales";
 import { PendientesPorServicio } from "./pendientes-por-servicio";
 import { ViajesEspecialesEnContabilidad } from "./viajes-especiales";
 import "./contabilidad.css";
@@ -165,7 +165,18 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const periodoIngresos = periodoDeIngresos(params);
   const informeDelMes = getAccountingReport({ period });
   const mismoPeriodo = +period.from === +periodoIngresos.period.from && +period.to === +periodoIngresos.period.to;
-  const [report, incomeReport, vehicles, personas, pagos, cargasYpfDelMes, mesRows] = await Promise.all([
+  // Los anulados no suman, pero se muestran abajo de la tabla: si desaparecen sin rastro, el que cargó
+  // el egreso no sabe si lo anuló él, otro, o si nunca se guardó.
+  const anuladosDelMes = prisma.accountingEntry.findMany({
+    where: { occurredAt: { gte: period.from, lt: period.to }, voidedAt: { not: null } },
+    orderBy: { voidedAt: "desc" },
+    select: {
+      id: true, category: true, amountCents: true, currency: true, occurredAt: true,
+      vendor: true, voidedAt: true, voidedReason: true,
+      vehicle: { select: { name: true } }
+    }
+  });
+  const [report, incomeReport, vehicles, personas, pagos, cargasYpfDelMes, mesRows, anulados] = await Promise.all([
     informeDelMes,
     mismoPeriodo ? informeDelMes : getAccountingReport({ period: periodoIngresos.period }),
     prisma.vehicle.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -176,7 +187,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
     }),
     // Los pagos del período del sueldo, no de la fecha de pago: el de noviembre se paga en diciembre.
     prisma.accountingEntry.findMany({
-      where: { category: { in: ["DRIVER_SALARY", "SECRETARY_SALARY"] }, salaryPeriod: mes, userId: { not: null } },
+      where: { category: { in: ["DRIVER_SALARY", "SECRETARY_SALARY"] }, salaryPeriod: mes, userId: { not: null }, voidedAt: null },
       select: { userId: true, amountCents: true, currency: true }
     }),
     // Cargas del reporte de YPF del mes: el dato real de combustible, no lo que se carga a mano.
@@ -196,11 +207,24 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
         departureAt: true, arrivalAt: true, driver: { select: { id: true, name: true, email: true } },
         extraUnits: { select: { driver: { select: { id: true, name: true, email: true } } } }, route: { select: { from: true } }
       }
-    })
+    }),
+    anuladosDelMes
   ]);
 
   // La vista diaria consulta sólo su día; el resto de las secciones sigue con el mes.
   const reporteDelDia = seccion === "dia" ? await getAccountingDay(fechaDelDia) : null;
+
+  /** Lo que necesita el formulario para corregir un egreso de la tabla. */
+  const egresoEditable = (entry: AccountingExpenseRecord) => ({
+    id: entry.id,
+    category: entry.category,
+    amountCents: entry.amountCents,
+    occurredAt: entry.occurredAt,
+    vehicleId: entry.vehicle?.id ?? null,
+    vendor: entry.vendor,
+    method: entry.method,
+    notes: entry.notes
+  });
 
   const resumenMes = resumenPorChofer(
     mesRows
@@ -997,6 +1021,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                 {encabezado("Nave", "nave")}
                 {encabezado("Persona", "persona")}
                 {encabezado("Nota", "nota")}
+                <th scope="col">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -1016,17 +1041,50 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                   </td>
                   <td data-label="Persona" className="cont-c-persona">{entry.user?.name ?? entry.user?.email ?? <span className="muted">—</span>}</td>
                   <td data-label="Nota" className="cont-c-nota">{entry.notes ?? <span className="muted">—</span>}</td>
+                  <td data-label="Acciones" className="cont-c-acciones">
+                    {entry.source === "ypf" ? (
+                      <span className="muted" title="El combustible sale del reporte de YPF: se corrige volviendo a subirlo">—</span>
+                    ) : (
+                      <div className="inline-actions">
+                        <EditarEgreso action={updateExpenseAction} vehicles={vehicles} mes={mes} mesLabel={mesLabel}
+                          closeKey={modalKey} seccion={seccion} egreso={egresoEditable(entry)} />
+                        <AnularEgreso action={voidExpenseAction} egreso={egresoEditable(entry)} mes={mes}
+                          seccion={seccion} closeKey={modalKey} />
+                      </div>
+                    )}
+                  </td>
                 </tr>
               ))}
               {egresos.length === 0 ? (
                 <tr>
-                  <td colSpan={8}>Todavía no hay {soloCombustible ? "gastos de combustible" : "egresos"} cargados en {mesLabel}.</td>
+                  <td colSpan={9}>Todavía no hay {soloCombustible ? "gastos de combustible" : "egresos"} cargados en {mesLabel}.</td>
                 </tr>
               ) : null}
             </tbody>
           </table>
         </div>
         <Paginador {...pagina} hrefPagina={(n) => hrefDePagina(BASE, params, n)} etiqueta="egresos" />
+        {anulados.length ? (
+          <details className="cont-anulados">
+            <summary>{anulados.length} {anulados.length === 1 ? "egreso anulado" : "egresos anulados"} en {mesLabel} · no suman en los totales</summary>
+            <ul role="list">
+              {anulados.map((entry) => (
+                <li key={entry.id}>
+                  <span className="cont-lista-fecha">{fechaCorta(entry.occurredAt)}</span>
+                  <span className="cont-lista-quien">
+                    <strong>{entry.vendor?.trim() || categoriaLabel(entry.category)}</strong>
+                    <small>
+                      {categoriaLabel(entry.category)}
+                      {entry.vehicle?.name ? ` · ${entry.vehicle.name}` : ""}
+                      {entry.voidedReason ? ` · anulado: ${entry.voidedReason}` : ""}
+                    </small>
+                  </span>
+                  <strong className="cont-num">{formatCurrency(entry.amountCents, entry.currency)}</strong>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
       </section>
       ) : null}
     </AdminShell>

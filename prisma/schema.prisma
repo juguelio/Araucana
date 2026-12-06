@@ -236,6 +236,11 @@ model AccountingEntry {
   /// Con qué se pagó (CASH / TRANSFER / CARD / OTHER). Sin esto no se puede cuadrar la caja.
   method       String?
   notes        String?
+  /// Anulado (6-dic): el movimiento sigue en la base con su motivo, pero no suma en ningún total.
+  /// En contabilidad un gasto mal cargado se anula, no se borra: hay que poder verlo después.
+  voidedAt     DateTime?
+  /// Por qué se anuló, en palabras del que lo anuló («era de otro mes», «cargado dos veces»).
+  voidedReason String?
   /// Daños que se dieron por reparados con este arreglo (ficha de la nave → Reparaciones).
   repairedDamages VehicleDamage[]
   createdAt    DateTime @default(now())

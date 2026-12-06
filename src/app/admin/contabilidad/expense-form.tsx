@@ -7,6 +7,28 @@ import { initialAdminFormState, type AdminFormState } from "../form-state";
 
 type ExpenseFormAction = (state: AdminFormState, formData: FormData) => Promise<AdminFormState>;
 
+/**
+ * El monto tal como lo espera `parseCurrencyToCents`: los puntos son miles y la coma, decimales. Con
+ * «45000.00» el parser leería cuatro millones y medio, así que el valor que se precarga va en es-AR.
+ */
+function montoEditable(cents: number) {
+  const entero = Math.trunc(Math.abs(cents) / 100);
+  const decimales = Math.abs(cents) % 100;
+  const miles = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 }).format(entero);
+  return decimales === 0 ? miles : `${miles},${String(decimales).padStart(2, "0")}`;
+}
+
+export type EgresoEditable = {
+  id: string;
+  category: string;
+  amountCents: number;
+  occurredAt: Date;
+  vehicleId: string | null;
+  vendor: string | null;
+  method: string | null;
+  notes: string | null;
+};
+
 type ExpenseFormProps = {
   combustible?: boolean;
   action: ExpenseFormAction;
@@ -20,9 +42,13 @@ type ExpenseFormProps = {
   fecha?: string;
   /** La sección de Contabilidad desde la que se abrió: al guardar se vuelve a ella. */
   seccion?: string;
+  /** Para corregir un egreso: el que ya está cargado, con su id. */
+  inicial?: EgresoEditable;
+  /** Texto del botón (por defecto, «Guardar egreso»). */
+  etiquetaGuardar?: string;
 };
 
-export function ExpenseForm({ combustible, action, vehicles, mes, fecha, seccion }: ExpenseFormProps) {
+export function ExpenseForm({ combustible, action, vehicles, mes, fecha, seccion, inicial, etiquetaGuardar }: ExpenseFormProps) {
   const [state, formAction] = useActionState(action, initialAdminFormState);
   const today = fecha ?? new Date().toISOString().slice(0, 10);
 
@@ -31,9 +57,10 @@ export function ExpenseForm({ combustible, action, vehicles, mes, fecha, seccion
       <AdminFormAlert state={state} />
       {mes ? <input type="hidden" name="volverA" value={mes} /> : null}
       {seccion ? <input type="hidden" name="volverSeccion" value={seccion} /> : null}
+      {inicial ? <input type="hidden" name="id" value={inicial.id} /> : null}
       {combustible ? <input type="hidden" name="category" value="FUEL" /> : <label>
         Categoría
-        <select name="category" required>
+        <select name="category" required defaultValue={inicial?.category}>
           {EXPENSE_CATEGORIES.map((category) => (
             <option key={category} value={category}>
               {ACCOUNTING_CATEGORY_LABELS[category]}
@@ -43,19 +70,22 @@ export function ExpenseForm({ combustible, action, vehicles, mes, fecha, seccion
       </label>}
       <label>
         Monto
-        <input name="amount" inputMode="decimal" placeholder="Ej: 85000" required />
+        <input name="amount" inputMode="decimal" placeholder="Ej: 85000" required
+          defaultValue={inicial ? montoEditable(inicial.amountCents) : undefined} />
       </label>
       <label>
         Fecha
-        <input name="occurredAt" type="date" defaultValue={today} required />
+        <input name="occurredAt" type="date" required
+          defaultValue={inicial ? inicial.occurredAt.toISOString().slice(0, 10) : today} />
       </label>
       <label>
         Proveedor
-        <input name="vendor" maxLength={120} placeholder="Taller, aseguradora, proveedor" />
+        <input name="vendor" maxLength={120} placeholder="Taller, aseguradora, proveedor"
+          defaultValue={inicial?.vendor ?? undefined} />
       </label>
       <label>
         Con qué se pagó
-        <select name="method" required defaultValue="">
+        <select name="method" required defaultValue={inicial?.method ?? ""}>
           <option value="" disabled>Elegí una opción</option>
           {EXPENSE_METHODS.map((method) => (
             <option key={method} value={method}>
@@ -66,7 +96,7 @@ export function ExpenseForm({ combustible, action, vehicles, mes, fecha, seccion
       </label>
       <label>
         Nave
-        <select name="vehicleId">
+        <select name="vehicleId" defaultValue={inicial?.vehicleId ?? ""}>
           <option value="">Sin nave</option>
           {vehicles.map((vehicle) => (
             <option key={vehicle.id} value={vehicle.id}>
@@ -77,10 +107,10 @@ export function ExpenseForm({ combustible, action, vehicles, mes, fecha, seccion
       </label>
       <label className="span-2">
         Nota
-        <input name="notes" placeholder="Detalle opcional" />
+        <input name="notes" placeholder="Detalle opcional" defaultValue={inicial?.notes ?? undefined} />
       </label>
       <div className="form-actions span-2">
-        <AdminSubmitButton>Guardar egreso</AdminSubmitButton>
+        <AdminSubmitButton>{etiquetaGuardar ?? "Guardar egreso"}</AdminSubmitButton>
       </div>
     </form>
   );

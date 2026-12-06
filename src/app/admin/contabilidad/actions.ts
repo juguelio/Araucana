@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { SECCIONES } from "@/lib/accounting/secciones";
-import { createAccountingEntry, parseAccountingEntryInput } from "@/lib/accounting/service";
+import { createAccountingEntry, parseAccountingEntryInput, updateAccountingEntry, voidAccountingEntry } from "@/lib/accounting/service";
 import { mesDelReporteYpf } from "@/lib/accounting/fuel";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -57,6 +57,51 @@ export async function createExpenseAction(_state: AdminFormState, formData: Form
 
   revalidateAccountingPaths();
   noticeRedirect("/admin/contabilidad", "Egreso guardado.", value(formData, "volverA"), value(formData, "volverSeccion"));
+}
+
+/** Corregir un egreso ya cargado: importe, fecha, taller, medio o nave. */
+export async function updateExpenseAction(_state: AdminFormState, formData: FormData): Promise<AdminFormState> {
+  const actor = await getCurrentAdminOrRedirect();
+
+  try {
+    const id = value(formData, "id");
+    if (!id) throw new Error("No sabemos qué egreso corregir: recargá la página.");
+
+    const input = parseAccountingEntryInput({
+      category: value(formData, "category"),
+      amount: value(formData, "amount"),
+      occurredAt: value(formData, "occurredAt"),
+      vehicleId: value(formData, "vehicleId"),
+      vendor: value(formData, "vendor"),
+      method: value(formData, "method"),
+      notes: value(formData, "notes")
+    });
+
+    await updateAccountingEntry(id, input, actor);
+  } catch (error) {
+    return errorState(error instanceof Error ? error.message : "No pudimos corregir el egreso.");
+  }
+
+  revalidateAccountingPaths();
+  noticeRedirect("/admin/contabilidad", "Egreso corregido.", value(formData, "volverA"), value(formData, "volverSeccion"));
+}
+
+/**
+ * Anular: el gasto deja de sumar pero la fila queda con su motivo. No se borra porque el contador
+ * tiene que poder explicar por qué no está.
+ */
+export async function voidExpenseAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  let notice = "Egreso anulado: dejó de sumar en los totales.";
+
+  try {
+    await voidAccountingEntry(value(formData, "id"), value(formData, "motivo"), actor);
+  } catch (error) {
+    notice = error instanceof Error ? error.message : "No pudimos anular el egreso.";
+  }
+
+  revalidateAccountingPaths();
+  noticeRedirect("/admin/contabilidad", notice, value(formData, "volverA"), value(formData, "volverSeccion"));
 }
 
 export async function createSalaryPaymentAction(_state: AdminFormState, formData: FormData): Promise<AdminFormState> {

@@ -222,3 +222,31 @@ describe("accounting service", () => {
     })).toThrow("Ingresa una fecha valida.");
   });
 });
+
+describe("egresos anulados", () => {
+  it("un egreso anulado no suma ni aparece en el informe, aunque venga en la lista", () => {
+    const report = buildAccountingReport({
+      reservations: [],
+      expenses: [
+        expense({ id: "vigente", amountCents: 40_000 }),
+        expense({ id: "anulado", amountCents: 99_000, voidedAt: new Date("2026-05-05T10:00:00.000Z"), voidedReason: "cargado dos veces" })
+      ]
+    });
+
+    expect(report.expenses.map((entry) => entry.id)).toEqual(["vigente"]);
+    expect(report.totals.expenseCents).toBe(40_000);
+    expect(report.expensesByCategory).toEqual([
+      { id: "FUEL", label: "Combustible", amountCents: 40_000, currency: "ARS" }
+    ]);
+  });
+
+  it("si el mes tiene sólo anulados, el total queda en cero", () => {
+    const report = buildAccountingReport({
+      reservations: [],
+      expenses: [expense({ id: "anulado", voidedAt: new Date("2026-05-05T10:00:00.000Z") })]
+    });
+
+    expect(report.expenses).toEqual([]);
+    expect(report.totals.expenseCents).toBe(0);
+  });
+});

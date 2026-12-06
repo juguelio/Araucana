@@ -136,9 +136,12 @@ export function buildAccountingReport(input: {
     if (!period || isWithinPeriod(payment.occurredAt, period)) incomes.push(payment);
   }
 
+  // Un egreso anulado no suma nunca, aunque venga en la lista: la consulta ya los excluye, pero el
+  // armador es el que hace las cuentas y no puede depender de que el que llama se acuerde.
+  const vigentes = input.expenses.filter((entry) => !entry.voidedAt);
   const expenses = period
-    ? input.expenses.filter((entry) => isWithinPeriod(entry.occurredAt, period))
-    : input.expenses;
+    ? vigentes.filter((entry) => isWithinPeriod(entry.occurredAt, period))
+    : vigentes;
 
   const incomeByVehicle = new Map<string, AccountingGroup>();
   const expensesByVehicle = new Map<string, AccountingGroup>();
@@ -233,30 +236,96 @@ export function parseAccountingEntryInput(input: {
   return parsed;
 }
 
+/** Los campos del egreso que se auditan: los mismos que muestra y edita el formulario. */
+function camposDelEgreso(entry: {
+  category: string;
+  amountCents: number;
+  currency: string;
+  occurredAt: Date;
+  vehicleId: string | null;
+  userId: string | null;
+  salaryPeriod: string | null;
+  vendor: string | null;
+  method: string | null;
+  notes: string | null;
+}) {
+  return {
+    category: entry.category,
+    amountCents: entry.amountCents,
+    currency: entry.currency,
+    occurredAt: entry.occurredAt,
+    vehicleId: entry.vehicleId,
+    userId: entry.userId,
+    salaryPeriod: entry.salaryPeriod,
+    vendor: entry.vendor,
+    method: entry.method,
+    notes: entry.notes
+  };
+}
+
+const etiquetaDeCategoria = (category: string) =>
+  ACCOUNTING_CATEGORY_LABELS[category as AccountingCategory] ?? category;
+
 export async function createAccountingEntry(input: AccountingEntryInput, actor?: AuditActor | null) {
   // El movimiento y su auditoría van juntos: no queda un egreso sin saber quién lo cargó.
   return prisma.$transaction(async (tx) => {
     const entry = await tx.accountingEntry.create({ data: input });
-    const label = ACCOUNTING_CATEGORY_LABELS[entry.category as AccountingCategory] ?? entry.category;
     await recordAudit(tx, {
       actor,
       action: "CREATE",
       entity: "ACCOUNTING_ENTRY",
       entityId: entry.id,
-      entityLabel: label,
+      entityLabel: etiquetaDeCategoria(entry.category),
       summary: SALARY_CATEGORIES.has(entry.category as AccountingCategory) ? "Pago de sueldo registrado." : "Egreso registrado.",
-      changes: diffRecords(null, {
-        category: entry.category,
-        amountCents: entry.amountCents,
-        currency: entry.currency,
-        occurredAt: entry.occurredAt,
-        vehicleId: entry.vehicleId,
-        userId: entry.userId,
-        salaryPeriod: entry.salaryPeriod,
-        vendor: entry.vendor,
-        method: entry.method,
-        notes: entry.notes
-      })
+      changes: diffRecords(null, camposDelEgreso(entry))
+    });
+    return entry;
+  });
+}
+
+/**
+ * Corregir un egreso cargado (6-dic): el importe mal tipeado, la fecha, el taller o el medio de pago.
+ * Se audita con el antes y el después, y un egreso anulado no se puede editar: primero se restaura.
+ */
+export async function updateAccountingEntry(id: string, input: AccountingEntryInput, actor?: AuditActor | null) {
+  return prisma.$transaction(async (tx) => {
+    const antes = await tx.accountingEntry.findUnique({ where: { id } });
+    if (!antes) throw new Error("Ese egreso ya no existe.");
+    if (antes.voidedAt) throw new Error("Ese egreso está anulado: no se puede editar.");
+    const entry = await tx.accountingEntry.update({ where: { id }, data: input });
+    await recordAudit(tx, {
+      actor,
+      action: "UPDATE",
+      entity: "ACCOUNTING_ENTRY",
+      entityId: id,
+      entityLabel: etiquetaDeCategoria(entry.category),
+      summary: "Egreso corregido.",
+      changes: diffRecords(camposDelEgreso(antes), camposDelEgreso(entry))
+    });
+    return entry;
+  });
+}
+
+/**
+ * Anular: el gasto sale de los totales pero queda la fila con su motivo. Borrarla perdería el rastro
+ * de una plata que sí salió de la cuenta, y el contador no podría explicar el hueco.
+ */
+export async function voidAccountingEntry(id: string, razon: string, actor?: AuditActor | null) {
+  const motivo = razon.trim().slice(0, 120);
+  if (motivo.length < 3) throw new Error("Contá por qué se anula (al menos 3 letras).");
+  return prisma.$transaction(async (tx) => {
+    const antes = await tx.accountingEntry.findUnique({ where: { id } });
+    if (!antes) throw new Error("Ese egreso ya no existe.");
+    if (antes.voidedAt) throw new Error("Ese egreso ya estaba anulado.");
+    const entry = await tx.accountingEntry.update({ where: { id }, data: { voidedAt: new Date(), voidedReason: motivo } });
+    await recordAudit(tx, {
+      actor,
+      action: "CANCEL",
+      entity: "ACCOUNTING_ENTRY",
+      entityId: id,
+      entityLabel: etiquetaDeCategoria(entry.category),
+      summary: `Egreso anulado: ${motivo}`,
+      changes: diffRecords(camposDelEgreso(antes), camposDelEgreso(entry))
     });
     return entry;
   });
@@ -340,6 +409,8 @@ export async function getAccountingReport(options: {
           gte: options.period.from,
           lt: options.period.to
         },
+        // Los anulados quedan en la base pero no son parte de la plata del período.
+        voidedAt: null,
         ...(options.vehicleId ? { vehicleId: options.vehicleId } : {})
       },
       orderBy: {
