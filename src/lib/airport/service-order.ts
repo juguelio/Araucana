@@ -950,7 +950,8 @@ export async function buildServiceOrderWorkbook(
   });
   sheet.addImage(logoId, {
     tl: { col: 0.12, row: 0.1 },
-    ext: { width: 122, height: 62 }
+    // El logo de marca es 320 × 159: se dibuja en 122 px de ancho para no deformarlo.
+    ext: { width: 122, height: 61 }
   });
 
   sheet.mergeCells("C1:E1");
