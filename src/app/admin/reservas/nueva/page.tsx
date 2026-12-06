@@ -10,7 +10,7 @@ import { AirportSwapGuard } from "../../aeropuerto/reservar/airport-swap-guard";
 import { AeropuertoAlta } from "../../aeropuerto/reservar/aeropuerto-alta";
 import { NuevaReservaForm } from "./nueva-reserva-form";
 import { CreatorSearch } from "./creator-search";
-import { airport, airportDirection, baseChoices, creatorHref, farePlace, readCreatorPlace, sanMartin, serviceKey, sma } from "./creator-places";
+import { airport, airportDirection, airportEndpoints, baseChoices, creatorHref, farePlace, readCreatorPlace, serviceKey, sma } from "./creator-places";
 import { OtherServiceForm } from "./other-service-form";
 import { destinosDesde, origenes, serviciosDeRutas, unificarLugares } from "./viaje-utils";
 
@@ -63,10 +63,8 @@ export default async function NewReservationPage({ searchParams }: {
       to = readCreatorPlace(legacy.destino, allPlaces);
     }
   }
-  if (!from && !to && explicit === "aeropuerto") {
-    const arrival = params.sentido === "ARRIVAL";
-    from = arrival ? airport : sanMartin;
-    to = arrival ? sanMartin : airport;
+  if (explicit === "aeropuerto" && ((!from && !to) || (from && to))) {
+    ({ from, to } = airportEndpoints(from, to, params.sentido));
   }
   const origin = farePlace(from, origins);
   const allowed = origin ? destinosDesde(salidas, origin, rutas) : [];

@@ -99,6 +99,7 @@ type AirportCheckoutFormProps = {
   roundTripHref?: string;
   /** El sentido ya viene elegido (tarjeta «Llegada» o «Salida» de otra pantalla): se baja a la barra. */
   startAtFlights?: boolean;
+  openFirstFlight?: boolean;
   /** Vuelo ya elegido al venir del ida y vuelta (destildar «¿Ida y vuelta?»): se conserva. */
   initialFlightId?: string;
 };
@@ -183,7 +184,7 @@ function formatPrice(cents: number, currency: string) {
   return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
 }
 
-export function AirportCheckoutForm({ route, fares, initialDirection, initialDate, initialFlights, coverage, extras, officePickup = null, fromAdmin = false, roundTripHref, startAtFlights = false, initialFlightId, lugaresExtra, locale, unified = false, initialAgency = "" }: AirportCheckoutFormProps) {
+export function AirportCheckoutForm({ route, fares, initialDirection, initialDate, initialFlights, coverage, extras, officePickup = null, fromAdmin = false, roundTripHref, startAtFlights = false, openFirstFlight, initialFlightId, lugaresExtra, locale, unified = false, initialAgency = "" }: AirportCheckoutFormProps) {
   const privateCheckout = useContext(PrivateAirportContext);
   const router = useRouter();
   const [fullFareCount, setFullFareCount] = useState(1);
@@ -227,7 +228,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
   useFocusFirstError(fieldErrors, AIRPORT_FIELD_ORDER, formRef);
   const [error, setError] = useState("");
   const { date, sentido, selectedId, selected, setSelectedId, searchBar } = useAirportSearch({
-    slug: route.slug, fares, initialDirection, initialDate, initialFlights, initialFlightId, fromAdmin, lugaresExtra, unified,
+    slug: route.slug, fares, initialDirection, initialDate, initialFlights, initialFlightId, fromAdmin, lugaresExtra, unified, openFirstFlight,
     roundTripHref: roundTripHref ?? `/reservar/${route.slug}/ida-y-vuelta`, locale
   }, setError);
   const [isSubmitting, setIsSubmitting] = useState(false);

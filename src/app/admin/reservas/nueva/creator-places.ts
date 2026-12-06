@@ -97,10 +97,21 @@ export function airportDirection(from?: CreatorPlace, to?: CreatorPlace) {
   if (to?.kind === "airport" && from?.kind !== "airport") return "DEPARTURE";
 }
 
-export type FlightField = "tramos" | "vuelo" | "abrir";
+export function airportEndpoints(from?: CreatorPlace, to?: CreatorPlace, previousDirection?: string | null) {
+  if (from?.kind === "airport") return { from, to: to?.kind === "airport" ? sanMartin : to };
+  if (to?.kind === "airport") return { from, to };
+  if (from && !to) return { from, to: airport };
+  if (to && !from) return { from: airport, to };
+
+  const arrival = previousDirection === "ARRIVAL" ||
+    (previousDirection !== "DEPARTURE" && to?.name === sma && from?.name !== sma);
+  return arrival ? { from: airport, to: to ?? sanMartin } : { from: from ?? sanMartin, to: airport };
+}
+
+export type CreatorNavigation = { keep?: ("tramos" | "vuelo" | "abrir")[]; swap?: boolean; openFirstFlight?: boolean };
 
 export function creatorHref(params: URLSearchParams, places: { from?: CreatorPlace; to?: CreatorPlace },
-  service?: CreatorService, keep: FlightField[] = []) {
+  service?: CreatorService, { keep = [], swap = false, openFirstFlight = false }: CreatorNavigation = {}) {
   const query = new URLSearchParams(params);
   // Estos campos pertenecen a un recorrido o vuelo anterior.
   for (const key of ["desde", "hacia", "origenLugar", "destinoLugar", "servicio", "sentido", "tramos", "vuelo", "abrir", "notice"]) query.delete(key);
@@ -108,6 +119,16 @@ export function creatorHref(params: URLSearchParams, places: { from?: CreatorPla
     const value = params.get(key);
     if (value) query.set(key, value);
   }
+  // El regular recuerda en qué extremo iba Chapelco para volver al traslado después de editar o recargar.
+  if (service === "regular") {
+    const previous = params.get("sentido");
+    let direction = airportDirection(places.from, places.to);
+    if (!direction && (previous === "ARRIVAL" || previous === "DEPARTURE")) {
+      direction = swap ? (previous === "ARRIVAL" ? "DEPARTURE" : "ARRIVAL") : previous;
+    }
+    if (direction) query.set("sentido", direction);
+  }
+  if (service === "aeropuerto" && openFirstFlight) query.set("abrir", "ida");
   if (service) query.set("servicio", service);
   for (const [key, place] of [["origenLugar", places.from], ["destinoLugar", places.to]] as const) {
     if (place && !(service === "regular" && place.kind === "airport")) query.set(key, place.name);

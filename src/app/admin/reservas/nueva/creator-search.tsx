@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, useTransition, type Ke
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAirportSwapGuard } from "../../aeropuerto/reservar/airport-swap-guard";
 import { RoutePlacePicker } from "@/components/route-place-picker";
-import { airport, airportDirection, creatorHref, creatorServices, matchingBases, routePlace, sanMartin, type CreatorPlace, type CreatorService, type FlightField } from "./creator-places";
+import { airport, airportDirection, airportEndpoints, creatorHref, creatorServices, matchingBases, routePlace, type CreatorNavigation, type CreatorPlace, type CreatorService } from "./creator-places";
 import type { Lugar } from "./viaje-utils";
 import styles from "./creator-search.module.css";
 
@@ -122,21 +122,16 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
     observer.observe(bar);
     return () => observer.disconnect();
   }, []);
-  function go(a?: CreatorPlace, b?: CreatorPlace, selected?: CreatorService, keep: FlightField[] = []) {
-    const href = creatorHref(new URLSearchParams(params), { from: a, to: b }, selected, keep);
+  function go(a?: CreatorPlace, b?: CreatorPlace, selected?: CreatorService, options?: CreatorNavigation) {
+    const href = creatorHref(new URLSearchParams(params), { from: a, to: b }, selected, options);
     start(() => router.push(href, { scroll: false }));
   }
   function chooseService(next: CreatorService) {
-    if (next === service) return;
-    let a = from;
-    let b = to;
-    if (next === "aeropuerto" && a?.kind !== "airport" && b?.kind !== "airport") {
-      if (!b) { a ??= sanMartin; b = airport; }
-      else if (!a) a = airport;
-    }
-    const airportSide = a?.kind === "airport" ? "from" : b?.kind === "airport" ? "to" : null;
+    if (next === service && (next !== "aeropuerto" || airportDirection(from, to))) return;
+    const places = next === "aeropuerto" ? airportEndpoints(from, to, params.get("sentido")) : { from, to };
+    const airportSide = from?.kind === "airport" ? "from" : to?.kind === "airport" ? "to" : null;
     setOpenSide(next === "regular" ? airportSide : null);
-    go(a, b, next);
+    go(places.from, places.to, next, { openFirstFlight: next === "aeropuerto" && service === "regular" });
   }
   function chooseEndpoint(a?: CreatorPlace, b?: CreatorPlace) {
     const hasAirport = a?.kind === "airport" || b?.kind === "airport";
@@ -145,10 +140,10 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
     const direction = airportDirection(a, b);
     const sameAirportLeg = service === "aeropuerto" && direction && direction === airportDirection(from, to);
     const clearService = changedService || (explicit === "aeropuerto" && !a && !b);
-    go(a, b, clearService ? undefined : explicit, sameAirportLeg ? ["tramos", "vuelo", "abrir"] : []);
+    go(a, b, clearService ? undefined : explicit, sameAirportLeg ? { keep: ["tramos", "vuelo", "abrir"] } : undefined);
   }
   function swap() {
-    requestSwap(() => go(to, from, explicit, service === "aeropuerto" ? ["tramos"] : []));
+    requestSwap(() => go(to, from, explicit, { swap: true, keep: service === "aeropuerto" ? ["tramos"] : [] }));
   }
   return <>
     <div ref={servicesRef} className={styles.services} role="group" aria-label="Servicios" aria-busy={pending}>

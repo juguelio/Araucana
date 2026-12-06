@@ -84,6 +84,7 @@ export async function AeropuertoAlta({ date, tramos, sentido, vuelo, abrir, luga
           fares={fares}
           initialDirection={initialDirection}
           startAtFlights={Boolean(sentidoPedido)}
+          openFirstFlight={abrir === "ida"}
           initialFlightId={vueloElegido}
           // «Agregar vuelta» lleva al alta de ida y vuelta, con el día, el sentido y el vuelo.
           roundTripHref={`${creatorHref}&date=${initialDate}&tramos=ida-y-vuelta`}

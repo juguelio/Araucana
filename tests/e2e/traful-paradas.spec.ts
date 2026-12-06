@@ -146,9 +146,10 @@ for (const lado of ["origen", "destino"] as const) {
     await entrarAlMostrador(page);
     const esOrigen = lado === "origen";
     const aeropuerto = "Aeropuerto Chapelco";
+    const baseTerrestre = esOrigen ? "Río Hermoso" : origin;
     const query = new URLSearchParams({
-      origenLugar: esOrigen ? aeropuerto : origin,
-      destinoLugar: esOrigen ? origin : aeropuerto
+      origenLugar: esOrigen ? aeropuerto : baseTerrestre,
+      destinoLugar: esOrigen ? baseTerrestre : aeropuerto
     });
     if (!esOrigen) query.set("servicio", "aeropuerto");
     await page.goto(`/admin/reservas/nueva?${query}`);
@@ -162,7 +163,8 @@ for (const lado of ["origen", "destino"] as const) {
     const campo = esOrigen ? "desde" : "hacia";
     const recorrido = page.getByRole("region", { name: "Recorrido y servicio" });
     await expect(recorrido.locator(`[data-campo="${campo}"]`)).toContainText(`Elegir ${lado}`);
-    await expect(recorrido.locator(`[data-campo="${esOrigen ? "hacia" : "desde"}"]`)).toContainText(origin);
+    const baseConservada = recorrido.locator(`[data-campo="${esOrigen ? "hacia" : "desde"}"]`);
+    await expect(baseConservada).toContainText(baseTerrestre);
     await expect(recorrido.getByRole("combobox", { name: `Buscar ${lado}` })).toBeFocused();
     await expect(page.getByText(/No hay un recorrido regular que cubra este tramo/)).toHaveCount(0);
     const params = new URL(page.url()).searchParams;
@@ -172,8 +174,33 @@ for (const lado of ["origen", "destino"] as const) {
     await elegirLugar(page, campo, terminal, /Villa Traful/);
     await expect(page.locator(".trip-search-flight").first()).toBeVisible();
     await expect(regular).toHaveAttribute("aria-pressed", "true");
+    await page.reload();
+    await vuelos.click();
+    await expect(vuelos).toHaveAttribute("aria-pressed", "true");
+    await expect(recorrido.locator(`[data-campo="${campo}"]`)).toContainText(aeropuerto);
+    await expect(baseConservada).toContainText(baseTerrestre);
+    await expect(page.locator(`[data-campo="${esOrigen ? "ARRIVAL" : "DEPARTURE"}"]`)).toHaveAttribute("aria-expanded", "true");
+
+    await regular.click();
+    await expect(recorrido.getByRole("combobox", { name: `Buscar ${lado}` })).toBeFocused();
     await elegirLugar(page, campo, aeropuerto, /Aeropuerto Chapelco/);
     await expect(vuelos).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test(`elegir aeropuerto desde un tramo regular con San Martín en ${lado} conserva esa base`, async ({ page }) => {
+    await entrarAlMostrador(page);
+    const saleDeSanMartin = lado === "origen";
+    const query = new URLSearchParams({
+      servicio: "regular",
+      origenLugar: saleDeSanMartin ? origin : terminal,
+      destinoLugar: saleDeSanMartin ? terminal : origin
+    });
+    await page.goto(`/admin/reservas/nueva?${query}`);
+    await page.getByRole("button", { name: "Aeropuerto", exact: true }).click();
+    const recorrido = page.getByRole("region", { name: "Recorrido y servicio" });
+    await expect(recorrido.locator('[data-campo="desde"]')).toContainText(saleDeSanMartin ? origin : "Aeropuerto Chapelco");
+    await expect(recorrido.locator('[data-campo="hacia"]')).toContainText(saleDeSanMartin ? "Aeropuerto Chapelco" : origin);
+    await expect(page.locator(`[data-campo="${saleDeSanMartin ? "DEPARTURE" : "ARRIVAL"}"]`)).toHaveAttribute("aria-expanded", "true");
   });
 }
 

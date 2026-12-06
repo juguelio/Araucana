@@ -153,7 +153,7 @@ export type LugarDeOtroServicio = { nombre: string; detalle: string; href: strin
 export function TripSearchBar({
   orden, tramos, routeSlug, confirmarCambio = false,
   onPedirOrden, onConfirmarCambio, onCancelarCambio, onFecha, onVuelo, agregarVuelta, quitarVueltaHref, lugaresExtra,
-  onAbrirVuelos, locale = "es", abrirLaVuelta = false, unified = false
+  onAbrirVuelos, locale = "es", abrirLaVuelta = false, openFirstFlight = false, unified = false
 }: {
   unified?: boolean;
   /** El sentido del viaje: define Desde/Hacia. Sin esto (un solo tramo) sale del único tramo. */
@@ -190,13 +190,15 @@ export function TripSearchBar({
    * (pedido de Jugue, 20-nov).
    */
   abrirLaVuelta?: boolean;
+  openFirstFlight?: boolean;
 }) {
   const t = (es: string, en: string, pt: string) => locale === "en" ? en : locale === "pt" ? pt : es;
   const id = useId();
   const privateCheckout = useContext(PrivateAirportContext);
   const privateChoice = useContext(PrivateAirportChoiceContext);
   const raiz = useRef<HTMLDivElement>(null);
-  const [abierto, setAbierto] = useState<Campo | null>(abrirLaVuelta && tramos.length > 1 ? tramos[1].sentido : null);
+  const initialLeg = abrirLaVuelta ? tramos[1] : openFirstFlight ? tramos[0] : undefined;
+  const [abierto, setAbierto] = useState<Campo | null>(initialLeg?.sentido ?? null);
   /** El primer día de la tira de cada tramo: se corre de a una semana con las flechas. */
   const [inicioTira, setInicioTira] = useState<Partial<Record<Sentido, string>>>({});
   /**

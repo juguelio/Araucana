@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { airport, baseChoices, creatorHref, farePlace, matchingBases, readCreatorPlace, routePlace, sanMartin, serviceKey } from "./creator-places";
+import { airport, airportEndpoints, baseChoices, creatorHref, farePlace, matchingBases, readCreatorPlace, routePlace, sanMartin, serviceKey } from "./creator-places";
 
 const bases = baseChoices([
   { nombre: airport.name, salidas: 0 },
@@ -38,6 +38,30 @@ describe("bases del creador de reservas", () => {
     expect(readCreatorPlace(JSON.stringify({ kind: "stop", name: "Hotel Paraíso" }), bases)).toBeUndefined();
     expect(readCreatorPlace(JSON.stringify({ kind: "stop", name: "Río Hermoso", point: [1, 2] }), bases)?.point).toEqual([-40.316, -71.382]);
     expect(readCreatorPlace("{", bases)).toBeUndefined();
+  });
+
+  it("al volver a Aeropuerto completa el extremo libre y usa el sentido anterior si ambos están ocupados", () => {
+    const rio = routePlace("Río Hermoso");
+    const traful = routePlace("Villa Traful");
+    expect(airportEndpoints(rio, undefined, "ARRIVAL")).toEqual({ from: rio, to: airport });
+    expect(airportEndpoints(undefined, rio, "DEPARTURE")).toEqual({ from: airport, to: rio });
+    expect(airportEndpoints(rio, traful, "ARRIVAL")).toEqual({ from: airport, to: traful });
+    expect(airportEndpoints(rio, traful, "DEPARTURE")).toEqual({ from: rio, to: airport });
+    expect(airportEndpoints(rio, traful)).toEqual({ from: rio, to: airport });
+    expect(airportEndpoints(undefined, undefined, "ARRIVAL")).toEqual({ from: airport, to: sanMartin });
+  });
+
+  it("invierte el sentido recordado con el recorrido regular y descarta los datos del vuelo anterior", () => {
+    const params = new URLSearchParams({ vuelo: "vuelo-anterior", tramos: "ida-y-vuelta", abrir: "vuelta", date: "2026-12-10" });
+    const regular = new URL(creatorHref(params, { from: airport, to: sanMartin }, "regular"), "http://localhost").searchParams;
+    const traful = routePlace("Villa Traful");
+    const swapped = new URL(creatorHref(regular, { from: sanMartin, to: traful }, "regular", { swap: true }), "http://localhost").searchParams;
+    expect(swapped.get("sentido")).toBe("DEPARTURE");
+    const places = airportEndpoints(sanMartin, traful, swapped.get("sentido"));
+    const restored = new URL(creatorHref(swapped, places, "aeropuerto"), "http://localhost").searchParams;
+    expect(Object.fromEntries(restored)).toEqual({
+      servicio: "aeropuerto", origenLugar: sanMartin.name, destinoLugar: airport.name, date: "2026-12-10"
+    });
   });
 
   it("cambia de servicio conservando las bases, el día y la agencia", () => {
