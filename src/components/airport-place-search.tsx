@@ -8,7 +8,7 @@ import {
 } from "@/lib/airport/place-search-area";
 import type { AirportPlaceSuggestion, PickupPrecision } from "@/lib/airport/place-suggestions";
 import type { StreetOption } from "@/lib/airport/street-address";
-import { catalogueLodgings, municipalLodgingsSource, suggestMunicipalLodgings, withMunicipalLodgings } from "@/lib/airport/lodging-catalogue";
+import { catalogueLodgings, lodgingDisplayName, municipalLodgingsSource, suggestMunicipalLodgings, withMunicipalLodgings } from "@/lib/airport/lodging-catalogue";
 import styles from "./airport-address-map.module.css";
 
 type Suggestion = AirportPlaceSuggestion | GoogleSuggestion;
@@ -88,7 +88,7 @@ function SearchAttribution({ sources }: { sources: AttributionSource[] }) {
 
 function SuggestionLabel({ suggestion }: { suggestion: Suggestion }) {
   const lodging = "lodgingId" in suggestion && catalogueLodgings.find((entry) => entry.id === suggestion.lodgingId);
-  return lodging ? <><strong>{lodging.name}</strong><small>{lodging.address}</small><small>{lodging.type} · {lodging.zone}</small></> : <>{suggestion.label}</>;
+  return lodging ? <><strong>{lodgingDisplayName(lodging)}</strong><small>{lodging.address}</small><small>{lodging.type} · {lodging.zone}</small></> : <>{suggestion.label}</>;
 }
 
 type AirportPlaceSearchProps = {
@@ -288,7 +288,7 @@ export function AirportPlaceSearch({ coverage, useGoogle, disabled, onChange, on
           : "Ubicamos la dirección. Confirmá en el mapa que el punto corresponde a la entrada del alojamiento."
         : "Conservamos el alojamiento y su dirección. Marcá en el mapa dónde está la entrada.");
       const lodging = catalogueLodgings.find((entry) => entry.id === suggestion.lodgingId);
-      onSelect({ ...selected, lodgingName: lodging?.name });
+      onSelect({ ...selected, lodgingName: lodging && lodgingDisplayName(lodging) });
       return;
     }
     if (suggestion.source !== "google") {

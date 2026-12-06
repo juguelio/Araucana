@@ -26,7 +26,7 @@ export type CatalogueLodging = { id: string; name: string; type: string; zone: s
 
 export function municipalLodgingSuggestion(lodging: CatalogueLodging): AirportPlaceSuggestion {
   const location = getVerifiedLodgingLocation(lodging);
-  const label = `${lodging.name}, ${[lodging.address, lodging.zone, lodging.type].filter(Boolean).join(" · ")}`;
+  const label = `${lodgingDisplayName(lodging)}, ${[lodging.address, lodging.zone, lodging.type].filter(Boolean).join(" · ")}`;
   if (lodging.id.startsWith("osm-") && lodging.point) {
     const [lat, lng] = lodging.point;
     return { label, lodgingId: lodging.id, source: "osm", point: [lat, lng], approximate: true,
@@ -98,14 +98,22 @@ function oneLetterAway(a: string, b: string) {
 }
 
 // Nombre comercial corroborado en la ficha del establecimiento; Turismo conserva el nombre abreviado.
-const commercialNames: Record<string, { municipalName: string; aliases: string[] }> = {
-  "183": { municipalName: "Turismo", aliases: ["Hotel Turismo Patagonia", "Turismo Patagonia"] }
+const commercialNames: Record<string, { municipalName: string; displayName?: string; aliases?: string[] }> = {
+  "183": { municipalName: "Turismo", aliases: ["Hotel Turismo Patagonia", "Turismo Patagonia"] },
+  "188": { municipalName: "Paraiso", displayName: "Hotel Paraíso Casa de Montaña" }
 };
+function commercialNameFor(lodging: CatalogueLodging) {
+  const entry = commercialNames[lodging.id];
+  return entry?.municipalName === lodging.name ? entry : undefined;
+}
+export function lodgingDisplayName(lodging: CatalogueLodging) {
+  return commercialNameFor(lodging)?.displayName ?? lodging.name;
+}
 const importedAliases: Record<string, string[]> = imported.aliases;
 const indexed = catalogueLodgings.map((lodging) => ({
   lodging,
-  names: [lodging.name, ...(importedAliases[lodging.id] ?? []), ...(commercialNames[lodging.id]?.municipalName === lodging.name
-    ? commercialNames[lodging.id].aliases : [])].map((name) => ({ name: normalizePlaceText(name), words: lodgingNameWords(name) })),
+  names: [...new Set([lodging.name, lodgingDisplayName(lodging), ...(importedAliases[lodging.id] ?? []),
+    ...(commercialNameFor(lodging)?.aliases ?? [])])].map((name) => ({ name: normalizePlaceText(name), words: lodgingNameWords(name) })),
   address: normalizePlaceText(lodging.address),
   zone: normalizePlaceText(lodging.zone)
 }));

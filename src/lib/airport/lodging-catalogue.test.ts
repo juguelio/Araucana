@@ -124,6 +124,18 @@ it("no prioriza una calle homónima como si fuera un alojamiento", () => {
 });
 
 
+it("encuentra Hotel Paraíso Casa de Montaña con su marcador y conserva las fichas de Paraíso I, II y III", () => {
+  for (const query of ["Hotel Paraíso Casa de Montaña", "paraiso casa de montana", "Hotel Paraíso", "Paraiso"]) {
+    expect(suggestMunicipalLodgings(query)[0]).toMatchObject({
+      lodgingId: "188", label: expect.stringContaining("Hotel Paraíso Casa de Montaña, PJE. DEL PARAISO 180"),
+      point: [-40.1509743, -71.3353727]
+    });
+  }
+  for (const name of ["Paraíso I", "Paraíso II", "Paraíso III"]) {
+    expect(findMunicipalLodgings(name)[0].name).toBe(name);
+  }
+});
+
 it("reconoce el nombre comercial Turismo Patagonia sin confundirlo con Patagonia Plaza", () => {
   for (const query of ["Hotel Turismo Patagonia", "Turismo Patagonia", "Hotel Turismo Pat", "hotel turismo patagnia"]) {
     const [result] = suggestMunicipalLodgings(query);
