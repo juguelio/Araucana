@@ -24,9 +24,10 @@ export { CabeceraOrden };
 type ServiceOrderSheetProps = {
   date: string;
   blocks: ServiceOrderBlock[];
-  /** `panel` agrega la columna «Acción» con el link a la ficha; `chofer` es de sólo lectura. */
+  /** `panel` agrega la columna «Acción» con el link a la ficha; un enlace con chofer asignado también permite registrar cobros. */
   variante?: "panel" | "chofer";
   mostrarResumen?: boolean;
+  enlaceDeCobro?: { token: string; assignmentId: string; driverId: string };
   /** Botones de cada orden (imprimir, Excel, link): sólo el panel. */
   accionesDeOrden?: (block: ServiceOrderBlock) => ReactNode;
   /** Reemplaza las filas de una orden, para la recorrida editable del panel. Devuelve un `<tbody>`, o nada para usar las filas de sólo lectura. */
@@ -49,7 +50,7 @@ export function groupAirportPair(blocks: readonly ServiceOrderBlock[]) {
  * (issue #118). Sale de los mismos `blocks` que arma el .xlsx: una sola fuente para pantalla, papel y
  * Excel. Cada bloque es una orden: un vuelo, o una nave del vuelo cuando sale con más de una.
  */
-export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarResumen = true, accionesDeOrden, filasDeOrden, pieDeOrden }: ServiceOrderSheetProps) {
+export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarResumen = true, enlaceDeCobro, accionesDeOrden, filasDeOrden, pieDeOrden }: ServiceOrderSheetProps) {
   const currency = blocks.find((bloque) => bloque.passengers.length)?.passengers[0]?.currency ?? "ARS";
   const conAcciones = variante === "panel";
   const fecha = fechaDeLaOrden(date);
@@ -64,6 +65,8 @@ export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarRes
         <p className="orden-vacia">No hay reservas de aeropuerto para ese día.</p>
       ) : (
         blocks.map((block) => {
+          const token = enlaceDeCobro && block.vehicle?.assignmentId === enlaceDeCobro.assignmentId &&
+            block.vehicle?.driverId === enlaceDeCobro.driverId ? enlaceDeCobro.token : null;
           const filasPropias = filasDeOrden?.(block);
           const inicio = inicioDeRecorrida(block);
           const pasajeros = lugaresDeLaOrden(block);
@@ -100,9 +103,12 @@ export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarRes
                         <td key={`${pasajero.code}-${indice}`} data-columna={SERVICE_ORDER_COLUMNS[indice]}>
                           {indice === 0 ? <span className="orden-parada-numero">{parada + 1}.</span> : null}
                           {indice === 0 ? " " : null}
-                          {conAcciones && SERVICE_ORDER_COLUMNS[indice] === "Forma de pago" ? (
-                            <FormaDePagoEditable date={date} code={pasajero.code} nombre={pasajero.name} metodo={celda} />
-                          ) : <CeldaDeLaOrden celda={celda} columna={SERVICE_ORDER_COLUMNS[indice]} />}
+                          {SERVICE_ORDER_COLUMNS[indice] === "Forma de pago" && pasajero.amountCents > 0 && pasajero.paymentOperation &&
+                            (conAcciones || (token && pasajero.reservationId && pasajero.paymentOperation === "register")) ? (
+                            <FormaDePagoEditable destino={conAcciones ? { date, code: pasajero.code } : { token: token!, reservationId: pasajero.reservationId! }}
+                              operation={pasajero.paymentOperation} nombre={pasajero.name} metodo={celda}
+                              amountCents={pasajero.amountCents} currency={pasajero.currency} />
+                          ) : <CeldaDeLaOrden celda={celda} columna={SERVICE_ORDER_COLUMNS[indice]} copyName={pasajero.copyName} />}
                         </td>
                       ))}
                       {conAcciones ? (
@@ -153,8 +159,8 @@ export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarRes
 
       {mostrarResumen ? <p className="orden-pie no-print">
         «Derivado por» es el origen que se cargó en la reserva (agencia o voucher); si la venta fue directa, va vacío.
-        Cobrar / Pagado es el estado del pago. La forma de pago se puede cargar desde la orden o marcar a mano
-        en los casilleros al imprimir. Elegirla no confirma el cobro. Las filas siguen el orden de la recorrida. En «Visualizar recorrido» se indica si se pudo calcular el camino por calles. Si el vuelo usa varios vehículos, hay una orden por vehículo. El
+        Para guardar un pago en el sistema, elegí efectivo o transferencia y pulsá «Registrar cobro».
+        En la hoja impresa podés marcar el método a mano. Las filas siguen el orden de la recorrida. En «Visualizar recorrido» se indica si se pudo calcular el camino por calles. Si el vuelo usa varios vehículos, hay una orden por vehículo. El
         botón verde «W» al lado del contacto abre el WhatsApp.
       </p> : null}
     </article>

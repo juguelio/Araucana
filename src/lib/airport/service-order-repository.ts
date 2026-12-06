@@ -1,3 +1,4 @@
+import { canRegisterManualPayment, canCorrectManualPayment } from "@/lib/booking/admin-price";
 import { privateStopsSchema } from "./private-transfer";
 import { prisma } from "@/lib/db/prisma";
 import { butacasParaAeropuerto, rangoDelDia } from "./booking";
@@ -9,10 +10,10 @@ import type { ServiceOrderFlight, ServiceOrderReservationInput } from "./service
  * El vuelo y los que hace la misma camioneta en la misma vuelta (`pickupGroupId`): pedir la hoja de
  * cualquiera de ellos trae la orden de todos juntos (panel, Excel y link del chofer).
  */
-export async function vuelosDelGrupo(flightId: string): Promise<string[]> {
-  const vuelo = await prisma.flight.findUnique({ where: { id: flightId }, select: { pickupGroupId: true } });
+export async function vuelosDelGrupo(flightId: string, db: Pick<Prisma.TransactionClient, "flight"> = prisma): Promise<string[]> {
+  const vuelo = await db.flight.findUnique({ where: { id: flightId }, select: { pickupGroupId: true } });
   if (!vuelo?.pickupGroupId) return [flightId];
-  const grupo = await prisma.flight.findMany({ where: { pickupGroupId: vuelo.pickupGroupId }, select: { id: true } });
+  const grupo = await db.flight.findMany({ where: { pickupGroupId: vuelo.pickupGroupId }, select: { id: true } });
   return [...new Set([flightId, ...grupo.map((miembro) => miembro.id)])];
 }
 
@@ -54,13 +55,14 @@ function vueloDeOrden({ assignments, ...vuelo }: Prisma.FlightGetPayload<{ selec
 export async function getAirportServiceOrderInputs(
   date: string,
   flightId?: string | null,
-  { soloVuelosOperativos = false, vuelos, soloRecorrido = false }: { soloVuelosOperativos?: boolean; vuelos?: string[]; soloRecorrido?: boolean } = {}
+  { soloVuelosOperativos = false, vuelos, soloRecorrido = false }: { soloVuelosOperativos?: boolean; vuelos?: string[]; soloRecorrido?: boolean } = {},
+  db: Pick<Prisma.TransactionClient, "flight" | "reservation"> = prisma
 ) {
   const { desde, hasta } = rangoDelDia(date);
-  const flightIds = vuelos ?? (flightId ? await vuelosDelGrupo(flightId) : null);
+  const flightIds = vuelos ?? (flightId ? await vuelosDelGrupo(flightId, db) : null);
 
   const selectVuelo = camposDeVuelo(soloRecorrido);
-  const consultaReservas = prisma.reservation.findMany({
+  const consultaReservas = db.reservation.findMany({
     where: {
       bookingMode: "AIRPORT",
       status: { not: "CANCELLED" },
@@ -74,9 +76,9 @@ export async function getAirportServiceOrderInputs(
     },
     orderBy: [{ createdAt: "asc" }],
     select: {
-      id: true, code: true, referredBy: !soloRecorrido, totalCents: true, currency: true, passengerCount: true,
+      id: true, code: true, status: true, referredBy: !soloRecorrido, totalCents: true, currency: true, passengerCount: true,
       passenger: soloRecorrido ? false : { select: { firstName: true, lastName: true, phone: true, documentType: true, documentId: true } },
-      payment: soloRecorrido ? false : { select: { status: true, method: true } },
+      payment: soloRecorrido ? false : { select: { status: true, method: true, provider: true } },
       airportDetails: {
         select: {
           id: true, isPrivate: true, privateStops: true, direction: true, flightNumber: true,
@@ -90,7 +92,7 @@ export async function getAirportServiceOrderInputs(
 
   const [reservas, asignados] = await Promise.all([
     consultaReservas,
-    prisma.flight.findMany({
+    db.flight.findMany({
       where: {
         scheduledAt: { gte: desde, lt: hasta },
         ...(flightIds ? { id: { in: flightIds } } : {}),
@@ -111,6 +113,9 @@ export async function getAirportServiceOrderInputs(
     return [
       {
         code: reserva.code,
+        reservationId: reserva.id,
+        paymentOperation: canRegisterManualPayment(reserva.status, reserva.totalCents, reserva.payment) ? "register"
+          : reserva.totalCents > 0 && canCorrectManualPayment(reserva.status, reserva.payment) ? "edit" : undefined,
         privateOrderId: detalle.isPrivate ? detalle.id : null,
         privateStops: detalle.isPrivate ? privateStopsSchema.parse(detalle.privateStops) : undefined,
         // Quién derivó la venta (#109): lo carga el panel y el chofer lo lee en su hoja.

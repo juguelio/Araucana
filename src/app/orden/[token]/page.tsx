@@ -45,6 +45,7 @@ export default async function OrdenPublicaPage({ params }: PageProps) {
     <main className="page-shell section orden-publica">
       <ServicePrintSelection documents={airportPrintDocuments(payload.date, blocks)} defaultGrouped={groupAirportPair(blocks)}>
         <ServiceOrderSheet date={payload.date} blocks={blocks} variante="chofer"
+          enlaceDeCobro={payload.collectionDriver && payload.vehicle ? { token, assignmentId: payload.vehicle, driverId: payload.collectionDriver } : undefined}
           pieDeOrden={(block) => <ServiceOrderMap block={block} oficina={oficina} />} />
       </ServicePrintSelection>
       <p className="orden-pie orden-publica-pie no-print">La Araucana Viajes S.R.L. · San Martín de los Andes</p>

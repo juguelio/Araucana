@@ -344,11 +344,12 @@ test("la forma de pago se guarda desde la orden y se imprime en los casilleros",
   await page.emulateMedia({ media: "screen" });
 
   await selector.selectOption("Efectivo");
-  await expect(a.getByRole("status")).toHaveText("Forma de pago guardada.");
+  await a.getByRole("button", { name: "Registrar cobro" }).click();
+  await expect(a.getByRole("status")).toHaveText("Cobro registrado.");
   await expect(selector).toHaveValue("Efectivo");
   const reserva = await db.reservation.findUniqueOrThrow({ where: { code: pasajeros.ana.code }, include: { payment: true } });
   expect(reserva.status).toBe("CONFIRMED");
-  expect(reserva.payment).toMatchObject({ method: "Efectivo", status: "PENDING", amountCents: reserva.totalCents });
+  expect(reserva.payment).toMatchObject({ method: "Efectivo", status: "APPROVED", amountCents: reserva.totalCents });
 
   await page.reload();
   await expect(selector).toHaveValue("Efectivo");
@@ -384,9 +385,41 @@ test("la forma de pago se guarda desde la orden y se imprime en los casilleros",
   }
 
   await selector.selectOption("");
+  await a.getByRole("button", { name: "Guardar método" }).click();
   await expect(selector).toHaveValue("");
   await expect.poll(async () => (await db.payment.findUnique({ where: { reservationId: reserva.id } }))?.method).toBeNull();
   await expect(casilleros).toHaveText(["", ""]);
+});
+
+test("el chofer registra la transferencia y administración copia los datos del pasajero", async ({ page, context, browser }) => {
+  const driver = await db.user.create({ data: { email: `cobro-${suffix}@example.com`, role: "DRIVER", name: "Chofer de cobro" } });
+  await db.airportVehicleAssignment.update({ where: { id: naves.a.assignment }, data: { driverId: driver.id } });
+  const anonimo = await browser.newContext();
+  try {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await abrir(page);
+    const a = orden(page, naves.a.name);
+    for (const [campo, valor] of [["nombre", `Ana ${suffix}`], ["teléfono", "+5492944000000"]]) {
+      await a.getByRole("button", { name: `Copiar ${campo} de pasajero: ${valor}` }).click();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(valor);
+    }
+    await a.getByRole("button", { name: /Copiar link/ }).click();
+    await expect(a.getByRole("button", { name: "Link copiado" })).toBeVisible();
+    const url = await page.evaluate(() => navigator.clipboard.readText());
+    const hoja = await anonimo.newPage();
+    await hoja.goto(url);
+    await hoja.getByRole("combobox", { name: `Forma de pago de Ana ${suffix}` }).selectOption("Transferencia");
+    await hoja.getByRole("button", { name: "Registrar cobro" }).click();
+    await expect(hoja.locator('.orden-bloque tbody [data-columna="Pago"]')).toContainText("Pagado");
+    await expect(hoja.getByRole("button", { name: "Registrar cobro" })).toHaveCount(0);
+    await page.reload();
+    await expect(a.locator('tbody [data-columna="Pago"]')).toContainText("Pagado");
+    expect((await db.reservation.findUniqueOrThrow({ where: { code: pasajeros.ana.code }, include: { payment: true } })).payment)
+      .toMatchObject({ provider: "MANUAL", method: "Transferencia", status: "APPROVED", amountCents: 3000000 });
+  } finally {
+    await anonimo.close();
+    await db.airportVehicleAssignment.update({ where: { id: naves.a.assignment }, data: { driverId: null } });
+  }
 });
 
 test("cargar transferencia conserva el pago aprobado y sus datos", async ({ page }) => {
@@ -398,6 +431,8 @@ test("cargar transferencia conserva el pago aprobado y sus datos", async ({ page
   await abrir(page);
   const selector = orden(page, naves.a.name).getByRole("combobox", { name: `Forma de pago de Ana ${suffix}` });
   await selector.selectOption("Transferencia");
+  await orden(page, naves.a.name).getByRole("button", { name: "Guardar método" }).click();
+  await expect(orden(page, naves.a.name).getByRole("status")).toHaveText("Forma de pago guardada.");
   await expect(selector).toHaveValue("Transferencia");
   expect(await db.payment.findUniqueOrThrow({ where: { reservationId: reserva.id } })).toMatchObject({
     method: "Transferencia", status: "APPROVED", amountCents: reserva.totalCents,

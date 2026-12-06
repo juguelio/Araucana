@@ -6,7 +6,7 @@ import { guardarRecorridoAction, moverANaveAction } from "@/app/admin/aeropuerto
 import { CeldaDeLaOrden } from "./service-order-cells";
 import { FormaDePagoEditable } from "./forma-de-pago-editable";
 
-export type FilaDeLaOrden = { code: string; celdas: string[] };
+export type FilaDeLaOrden = { code: string; celdas: string[]; copyName?: string; operation?: "register" | "edit"; amountCents: number; currency: string };
 
 type RecorridoEditableProps = {
   date: string;
@@ -161,16 +161,16 @@ export function RecorridoEditable({ date, flightId, assignmentId, editable, nave
           >
             {fila.celdas.map((celda, columna) => (
               <td key={`${code}-${columna}`} data-columna={columnas[columna]}>
-                {columnas[columna] === "Forma de pago" ? (
-                  <FormaDePagoEditable date={date} code={code} nombre={fila.celdas[0]} metodo={celda} />
+                {columnas[columna] === "Forma de pago" && fila.operation ? (
+                  <FormaDePagoEditable destino={{ date, code }} operation={fila.operation} amountCents={fila.amountCents} currency={fila.currency} nombre={fila.celdas[0]} metodo={celda} />
                 ) : columna === 0 ? (
                   <span className="orden-parada">
                     <span className="orden-arrastre no-print" aria-hidden="true">⠿</span>
                     <span className="orden-parada-numero">{indice + 1}.</span>{" "}
-                    <CeldaDeLaOrden celda={celda} columna={columnas[columna]} />
+                    <CeldaDeLaOrden celda={celda} columna={columnas[columna]} copyName={fila.copyName} />
                   </span>
                 ) : (
-                  <CeldaDeLaOrden celda={celda} columna={columnas[columna]} />
+                  <CeldaDeLaOrden celda={celda} columna={columnas[columna]} copyName={fila.copyName} />
                 )}
               </td>
             ))}

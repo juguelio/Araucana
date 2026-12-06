@@ -122,9 +122,9 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
       ? new URLSearchParams({ date, flight: ref.flight, ...(ref.vehicle ? { vehicle: ref.vehicle } : {}) })
       : null;
     const codes = block.passengers.map((pasajero) => pasajero.code);
-    const naveDelLink = ref.vehicle ?? (!codes.length ? block.vehicle?.assignmentId : null);
-    const link = ref.flight ? linkDeLaOrden(origen, date, ref.flight, naveDelLink) : null;
     const driverId = block.vehicle?.driverId;
+    const naveDelLink = ref.vehicle ?? (driverId || !codes.length ? block.vehicle?.assignmentId : null);
+    const link = ref.flight ? linkDeLaOrden(origen, date, ref.flight, naveDelLink, driverId) : null;
     const phone = driverId ? telefonos.get(driverId) : null;
     // Una orden puede unir varios vuelos (una recorrida): un solo botón con la nave y el chofer de ESTA
     // orden, que abre las combis de toda la recorrida. Cada orden es una camioneta, no un vuelo.
@@ -193,7 +193,8 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
         editable={!bloqueSinNaveAsignada(block)}
         naves={navesPorVuelo.get(block.flightId) ?? []}
         columnas={SERVICE_ORDER_COLUMNS}
-        filas={block.passengers.map((pasajero) => ({ code: pasajero.code, celdas: serviceOrderRow(pasajero) }))}
+        filas={block.passengers.map((pasajero) => ({ code: pasajero.code, copyName: pasajero.copyName,
+          operation: pasajero.amountCents > 0 ? pasajero.paymentOperation : undefined, amountCents: pasajero.amountCents, currency: pasajero.currency, celdas: serviceOrderRow(pasajero) }))}
       />
     );
   }

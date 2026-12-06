@@ -1,3 +1,4 @@
+import { CopiarDatoOrden } from "./copiar-dato-orden";
 import type { ReactNode } from "react";
 import { whatsappLink } from "@/lib/airport/route-order";
 import { FormaDePagoOrden } from "./forma-de-pago-orden";
@@ -26,14 +27,8 @@ function alojamientoParaImprimir(lugar: string) {
     .join(" · ");
 }
 
-/**
- * Contenido de una celda de la orden de servicio. Lo comparten la hoja de sólo lectura y la recorrida
- * editable del panel, así que no lleva `"use client"`.
- *
- * El contacto lleva al lado el botón de WhatsApp del listado de reservas para que el chofer lo abra con
- * un toque (pedido del cliente); el resto de las celdas es texto. El número se muestra igual que se cargó, sin normalizar a la vista.
- */
-export function CeldaDeLaOrden({ celda, columna }: { celda: string; columna: string }) {
+/** Celdas compartidas por la orden del chofer y la recorrida editable del panel. */
+export function CeldaDeLaOrden({ celda, columna, copyName }: { celda: string; columna: string; copyName?: string }) {
   if (columna === "Pago") return <PagoDeLaOrden estado={celda} />;
   if (columna === "Forma de pago") return <FormaDePagoOrden metodo={celda} />;
   if (!celda) return <span className="orden-vacio">—</span>;
@@ -43,14 +38,16 @@ export function CeldaDeLaOrden({ celda, columna }: { celda: string; columna: str
       return <><span className="no-print">{celda}</span><span className="orden-solo-papel">{corto || "—"}</span></>;
     }
   }
+  if (columna === "Pasajero") return <>{celda} <CopiarDatoOrden dato={copyName ?? celda} tipo="nombre" /></>;
   if (columna !== "Contacto") return <>{celda}</>;
   const whatsapp = whatsappLink(celda);
-  if (!whatsapp) return <>{celda}</>;
+
   // El mismo botón verde «W» que el listado de reservas: un solo criterio visual para abrir WhatsApp.
   return (
     <span className="orden-contacto">
       {celda}
-      <a
+      <CopiarDatoOrden dato={celda} tipo="teléfono" />
+      {whatsapp && <a
         className="whatsapp-link orden-whatsapp-boton"
         href={whatsapp}
         target="_blank"
@@ -59,7 +56,7 @@ export function CeldaDeLaOrden({ celda, columna }: { celda: string; columna: str
         title="Enviar WhatsApp"
       >
         W
-      </a>
+      </a>}
     </span>
   );
 }

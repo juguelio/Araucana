@@ -34,6 +34,8 @@ export type ServiceOrderReservationInput = {
   privateOrderId?: string | null;
   privateStops?: PrivateStop[];
   code: string;
+  reservationId?: string;
+  paymentOperation?: "register" | "edit";
   /** Quién derivó la venta (agencia, voucher). `null` cuando se vendió directo. */
   referredBy?: string | null;
   totalCents: number;
@@ -99,6 +101,9 @@ export const SIN_NAVE = "sin-nave";
 
 export type ServiceOrderPassenger = {
   code: string;
+  reservationId?: string;
+  paymentOperation?: "register" | "edit";
+  copyName?: string;
   name: string;
   seats: number;
   document: string;
@@ -361,6 +366,7 @@ function unirVuelosCoordinados(grupos: Map<string, GrupoDeVuelo>) {
       passengers: ordenados.flatMap((miembro) =>
         miembro.passengers.map((pasajero) => ({
           ...pasajero,
+          copyName: pasajero.name,
           name: `${pasajero.name} · ${miembro.flightNumber}`,
           assignmentId: pasajero.assignmentId ? asignacionUnida.get(pasajero.assignmentId) ?? null : null
         }))
@@ -561,6 +567,8 @@ export function buildServiceOrderBlocks(
 
     const pasajero: ServiceOrderPassenger = {
       code: reserva.code,
+      reservationId: reserva.reservationId,
+      paymentOperation: reserva.paymentOperation,
       name: `${reserva.passenger.firstName} ${reserva.passenger.lastName}`.trim(),
       seats: reserva.passengerCount,
       document: documentoDelPasajero(reserva.passenger.documentType, reserva.passenger.documentId),
@@ -1183,7 +1191,7 @@ export async function buildServiceOrderWorkbook(
     sheet.mergeCells(`A${fila + 2}:H${fila + 2}`);
     nota.getCell(1).value =
       "Derivado por es el origen que se cargó en la reserva (agencia o voucher); si la venta fue directa, va vacío. " +
-      "La forma de pago se carga desde la orden o se marca a mano en los casilleros. Elegirla no confirma el cobro. Cobrar / Pagado es el estado del pago de la reserva.";
+      "Para registrar el pago en el sistema, elegí el método y pulsá «Registrar cobro» en la orden digital. Cobrar / Pagado es el estado del pago de la reserva.";
     nota.getCell(1).font = { size: 8, italic: true, color: { argb: GRIS } };
     nota.getCell(1).alignment = { wrapText: true };
     const anchoTotal = ANCHOS.reduce((total, ancho) => total + ancho, 0);

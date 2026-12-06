@@ -6,60 +6,90 @@ import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { recordAudit } from "@/lib/audit/record";
 import { rangoDelDia } from "@/lib/airport/booking";
-import { DISABILITY_DOCUMENT_PROVIDER } from "@/lib/booking/disability-fare";
+import { getAirportServiceOrderBlocks } from "@/lib/airport/service-order-data";
+import { leerTokenDeOrden } from "@/lib/airport/service-order-link";
+import { canCorrectManualPayment, canRegisterManualPayment } from "@/lib/booking/admin-price";
 
+const destino = z.union([
+  z.object({ token: z.string().min(1).max(2048), reservationId: z.string().min(1).max(128) }),
+  z.object({ date: z.iso.date(), code: z.string().min(1).max(64) })
+]);
 const schema = z.object({
-  date: z.iso.date(),
-  code: z.string().min(1).max(64),
-  method: z.enum(["", "Efectivo", "Transferencia"])
+  destino, operation: z.enum(["register", "edit"]), method: z.enum(["", "Efectivo", "Transferencia"]),
+  amountCents: z.number().int().positive(), currency: z.string().min(1).max(8)
 });
 
-/** Anota la forma de pago sin modificar importes ni dar el pago por aprobado. */
 export async function guardarFormaDePagoAction(input: z.input<typeof schema>): Promise<{ error?: string; ok?: string }> {
-  const actor = await getCurrentReservationsUserOrRedirect();
   const parsed = schema.safeParse(input);
-  if (!parsed.success) return { error: "Elegí efectivo, transferencia o sin indicar." };
-  const { date, code, method } = parsed.data;
+  if (!parsed.success) return { error: "Revisá los datos del cobro." };
+  const { destino, operation, method, amountCents, currency } = parsed.data;
+  const link = "token" in destino ? leerTokenDeOrden(destino.token) : null;
+  const noAutorizado = { error: "Esta orden ya no permite registrar el cobro de ese pasajero." };
+  if ("token" in destino && (!link?.collectionDriver || !link.flight || !link.vehicle || operation !== "register")) return noAutorizado;
+  const actor = "code" in destino ? await getCurrentReservationsUserOrRedirect() : { id: link!.collectionDriver, role: "DRIVER" };
+  if (operation === "register" && !method) return { error: "Elegí cómo se pagó." };
+  const date = "date" in destino ? destino.date : link!.date;
   const { desde, hasta } = rangoDelDia(date);
   try {
     const result = await prisma.$transaction(async (tx) => {
+      if ("token" in destino && link) {
+        const { blocks } = await getAirportServiceOrderBlocks(date, link.flight, {}, tx);
+        const autorizado = blocks.some(block => block.flightIds.includes(link.flight!) &&
+          block.vehicle?.assignmentId === link.vehicle && block.vehicle?.driverId === link.collectionDriver &&
+          block.passengers.some(p => p.reservationId === destino.reservationId && p.amountCents > 0));
+        if (!autorizado) return noAutorizado;
+      }
       const reserva = await tx.reservation.findFirst({
         where: {
-          code, bookingMode: "AIRPORT", status: { not: "CANCELLED" },
+          ...("code" in destino ? { code: destino.code } : { id: destino.reservationId }),
+          bookingMode: "AIRPORT", status: { not: "CANCELLED" },
           airportDetails: { is: { serviceDate: { gte: desde, lt: hasta } } }
         },
-        select: { id: true, totalCents: true, currency: true, payment: { select: { method: true, provider: true } } }
+        select: { id: true, code: true, status: true, totalCents: true, currency: true,
+          payment: { select: { method: true, provider: true, status: true, amountCents: true } } }
       });
-      if (!reserva) return { error: "La reserva cambió de día o se canceló. Recargá la orden." };
-      if (reserva.payment?.provider === DISABILITY_DOCUMENT_PROVIDER || reserva.totalCents === 0) {
-        return { error: "Esta reserva es sin cargo: no corresponde una forma de pago." };
+      if (!reserva || reserva.totalCents !== amountCents || reserva.currency !== currency) {
+        return { error: "Los datos de la reserva cambiaron. Recargá la orden antes de registrar el cobro." };
       }
+      const { payment } = reserva;
       const metodo = method || null;
-      if ((reserva.payment?.method ?? null) !== metodo) {
+      const corregible = canCorrectManualPayment(reserva.status, payment);
+      const success = { code: reserva.code, ok: operation === "edit" ? "Forma de pago guardada." : "Cobro registrado." };
+      if (corregible && payment?.method === metodo && (operation === "edit" || payment.amountCents === amountCents)) return success;
+      if (operation === "register") {
+        if (!canRegisterManualPayment(reserva.status, reserva.totalCents, payment)) {
+          return { error: "La reserva ya no admite un cobro. Recargá la orden para ver el pago actual." };
+        }
+        const data = { amountCents: reserva.totalCents, currency: reserva.currency, method: metodo, status: "APPROVED" };
         await tx.payment.upsert({
-          where: { reservationId: reserva.id },
-          update: { method: metodo },
-          create: {
-            reservationId: reserva.id, provider: "MANUAL", status: "PENDING",
-            amountCents: reserva.totalCents, currency: reserva.currency, method: metodo
-          }
+          where: { reservationId: reserva.id }, update: data,
+          create: { reservationId: reserva.id, provider: "MANUAL", ...data }
         });
-        await recordAudit(tx, {
-          actor, entity: "RESERVATION", entityId: reserva.id, entityLabel: code, action: "UPDATE",
-          summary: "Forma de pago anotada en la orden de servicio.",
-          changes: { "payment.method": { before: reserva.payment?.method ?? null, after: metodo } }
-        });
+      } else {
+        if (!corregible) return { error: "La reserva no tiene un pago manual que se pueda modificar." };
+        await tx.payment.update({ where: { reservationId: reserva.id }, data: { method: metodo } });
       }
-      return { ok: "Forma de pago guardada." };
-    });
-    if (result.ok) {
-      revalidatePath("/admin/aeropuerto/orden-de-servicio/ver");
-      revalidatePath("/admin/reservas");
-      revalidatePath(`/admin/reservas/${code}`);
-      revalidatePath(`/admin/reservas/${code}/editar`);
+      await recordAudit(tx, {
+        actor, entity: "RESERVATION", entityId: reserva.id, entityLabel: reserva.code,
+        action: operation === "register" ? "PAYMENT_REGISTERED" : "UPDATE",
+        summary: operation === "edit" ? "Forma de pago corregida en la orden de servicio."
+          : link ? "Cobro registrado desde el enlace de la orden del chofer." : "Cobro registrado desde la orden de servicio.",
+        changes: { "payment.method": { before: payment?.method ?? null, after: metodo },
+          ...(operation === "register" ? { "payment.status": { before: payment?.status ?? null, after: "APPROVED" },
+            "payment.amountCents": { before: payment?.amountCents ?? null, after: reserva.totalCents } } : {}) }
+      });
+      return success;
+    }, { isolationLevel: "Serializable" });
+
+    if ("error" in result) return { error: result.error };
+    const { code } = result;
+    for (const path of ["/admin/aeropuerto/orden-de-servicio/ver", "/admin/reservas", `/admin/reservas/${code}`,
+      `/admin/reservas/${code}/editar`, `/admin/reservas/${code}/pago`, `/reservas/${code}`, "/admin/contabilidad", "/admin/reportes", "/chofer"]) {
+      revalidatePath(path);
     }
-    return result;
+    revalidatePath("/orden/[token]", "page");
+    return { ok: result.ok };
   } catch {
-    return { error: "No se pudo guardar la forma de pago. Volvé a intentar." };
+    return { error: "No se pudo guardar el cobro. Recargá la orden y volvé a intentar." };
   }
 }

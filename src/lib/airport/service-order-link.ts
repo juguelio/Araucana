@@ -30,6 +30,8 @@ export type ServiceOrderLinkPayload = {
    * ya se mandaron no lo traen y siguen abriendo el vuelo entero.
    */
   vehicle?: string | null;
+  /** Autoriza cobros sólo mientras siga asignado este chofer a esta orden. */
+  collectionDriver?: string;
 };
 
 function secreto() {
@@ -91,7 +93,8 @@ export function leerTokenDeOrden(
   if (payload.exp <= Math.floor(ahora.getTime() / 1000)) return null;
   if (payload.vehicle !== undefined && payload.vehicle !== null && typeof payload.vehicle !== "string") return null;
 
-  return { date: payload.date, flight: payload.flight, exp: payload.exp, vehicle: payload.vehicle ?? null };
+  return { date: payload.date, flight: payload.flight, exp: payload.exp, vehicle: payload.vehicle ?? null,
+    ...(typeof payload.collectionDriver === "string" && payload.flight && payload.vehicle ? { collectionDriver: payload.collectionDriver } : {}) };
 }
 
 /**
@@ -101,17 +104,17 @@ export function leerTokenDeOrden(
  * fecha y el vuelo del token son exactamente los que el operador está mirando: no se puede cambiar
  * uno sin que la firma deje de cerrar.
  */
-export function rutaDeLaOrden(date: string, flight: string | null, vehicle: string | null = null) {
+export function rutaDeLaOrden(date: string, flight: string | null, vehicle: string | null = null, collectionDriver?: string | null) {
   // Sin nave el cuerpo queda igual que antes: el token del vuelo entero no cambia de forma.
   const payload: ServiceOrderLinkPayload = vehicle
-    ? { date, flight, exp: vencimientoDelLink(date), vehicle }
+    ? { date, flight, exp: vencimientoDelLink(date), vehicle, ...(flight && collectionDriver ? { collectionDriver } : {}) }
     : { date, flight, exp: vencimientoDelLink(date) };
   return `/orden/${crearTokenDeOrden(payload)}`;
 }
 
 /** El link completo para el chofer, a partir del origen del request. */
-export function linkDeLaOrden(origen: string, date: string, flight: string | null, vehicle: string | null = null) {
-  return `${origen.replace(/\/$/, "")}${rutaDeLaOrden(date, flight, vehicle)}`;
+export function linkDeLaOrden(origen: string, date: string, flight: string | null, vehicle: string | null = null, collectionDriver?: string | null) {
+  return `${origen.replace(/\/$/, "")}${rutaDeLaOrden(date, flight, vehicle, collectionDriver)}`;
 }
 
 /**
