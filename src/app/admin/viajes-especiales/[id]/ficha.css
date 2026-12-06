@@ -58,3 +58,9 @@
   padding-left: 20px;
   color: var(--ink-soft);
 }
+
+/* Cobro cargado por error: se elimina desde la lista de cobros (antes había que editar el viaje entero). */
+.viaje-cobros li .viaje-cobro-eliminar { grid-column: 3; justify-self: end; }
+.viaje-cobros li .viaje-cobro-eliminar button { font-size: 12px; padding: .1rem .5rem; }
+.viaje-marcar-pagado { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: end; margin-top: .75rem; }
+.viaje-marcar-pagado label { display: grid; gap: .25rem; font-size: 12px; }

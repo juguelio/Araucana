@@ -31,6 +31,21 @@ export const EXPENSE_CATEGORIES = [
   "OTHER"
 ] as const satisfies AccountingCategory[];
 
+/**
+ * Con qué se pagó un egreso cargado a mano. Es un dato contable, no una nota: sin esto no se puede
+ * decir cuánta plata salió en efectivo (la que después se rinde a la caja) ni cruzarla con el banco.
+ */
+export const EXPENSE_METHODS = ["CASH", "TRANSFER", "CARD", "OTHER"] as const;
+
+export type ExpenseMethod = (typeof EXPENSE_METHODS)[number];
+
+export const EXPENSE_METHOD_LABELS: Record<ExpenseMethod, string> = {
+  CASH: "Efectivo",
+  TRANSFER: "Transferencia",
+  CARD: "Tarjeta",
+  OTHER: "Otro"
+};
+
 export type AccountingPeriod = {
   from: Date;
   to: Date;
@@ -77,6 +92,10 @@ export type AccountingExpenseRecord = {
   currency: string;
   occurredAt: Date;
   salaryPeriod: string | null;
+  /** A quién se le pagó (taller, aseguradora, proveedor). Nulo en el gasoil del reporte de YPF. */
+  vendor: string | null;
+  /** `EXPENSE_METHODS`; nulo en egresos que no pasan por el formulario (YPF) o cargados antes. */
+  method: string | null;
   notes: string | null;
   vehicle: {
     id: string;
@@ -146,5 +165,7 @@ export type AccountingEntryInput = {
   vehicleId?: string;
   userId?: string;
   salaryPeriod?: string;
+  vendor?: string;
+  method?: ExpenseMethod;
   notes?: string;
 };

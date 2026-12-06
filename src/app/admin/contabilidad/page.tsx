@@ -32,7 +32,7 @@ import {
   ETIQUETA_ESTADO_SUELDO, fechaPorDefecto, mesVecino, sueldosDelMes, totalesDeSueldos, type PersonaConSueldo
 } from "@/lib/accounting/sueldos";
 import { ETIQUETA_SECCION, SECCIONES, codigoCorto, rutaCorta, seccionDeContabilidad, type Seccion } from "@/lib/accounting/secciones";
-import { ACCOUNTING_CATEGORY_LABELS } from "@/lib/accounting/types";
+import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_METHOD_LABELS } from "@/lib/accounting/types";
 import {
   hrefDePagina, leerOrden, leerPagina, ordenarEnMemoria, paginar, type OrdenDeListado
 } from "@/lib/admin/list-order";
@@ -44,7 +44,7 @@ import { terminalDe } from "@/lib/public-service/board";
 import { formatoHoras, resumenPorChofer } from "@/lib/public-service/workdays";
 import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
 import { instantesEnHusoArgentino } from "@/lib/accounting/fuel";
-import { createExpenseAction, createSalaryPaymentAction } from "./actions";
+import { createExpenseAction, createSalaryPaymentAction, importarReporteYpfAction } from "./actions";
 import { NuevoEgreso, PagoDeSueldo } from "./modales";
 import { PendientesPorServicio } from "./pendientes-por-servicio";
 import { ViajesEspecialesEnContabilidad } from "./viajes-especiales";
@@ -57,7 +57,7 @@ type AccountingPageProps = {
 const BASE = "/admin/contabilidad";
 const POR_PAGINA = 25;
 /** Columnas ordenables de los egresos (issue #192). Por defecto, el más reciente arriba. */
-const COLUMNAS = ["fecha", "categoria", "monto", "nave", "persona", "nota"] as const;
+const COLUMNAS = ["fecha", "categoria", "proveedor", "monto", "medio", "nave", "persona", "nota"] as const;
 type Columna = (typeof COLUMNAS)[number];
 const POR_DEFECTO: OrdenDeListado<Columna> = { columna: "fecha", direccion: "desc" };
 const mesFormatter = new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -93,6 +93,11 @@ function CamposOcultos({ params, omitir = [] }: { params: Record<string, string 
 
 function categoriaLabel(category: string) {
   return ACCOUNTING_CATEGORY_LABELS[category as keyof typeof ACCOUNTING_CATEGORY_LABELS] ?? category;
+}
+
+/** «CASH» → «Efectivo». Un egreso cargado antes de este campo no tiene método: se muestra «—». */
+function metodoLabel(method: string | null) {
+  return method ? EXPENSE_METHOD_LABELS[method as keyof typeof EXPENSE_METHOD_LABELS] ?? method : null;
 }
 
 function formatDate(date: Date) {
@@ -350,13 +355,35 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const egresos = ordenarEnMemoria(soloCombustible ? cargas : report.expenses, orden, {
     fecha: (entry) => entry.occurredAt,
     categoria: (entry) => categoriaLabel(entry.category),
+    proveedor: (entry) => entry.vendor,
     // Montos de monedas distintas no se comparan: primero la moneda, después el importe.
     monto: (entry) => `${entry.currency} ${String(entry.amountCents).padStart(15, "0")}`,
+    medio: (entry) => metodoLabel(entry.method),
     nave: (entry) => entry.vehicle?.name,
     persona: (entry) => entry.user?.name ?? entry.user?.email,
     nota: (entry) => entry.notes
   });
   const pagina = paginar(egresos, leerPagina(params.page), POR_PAGINA);
+  // Cuánto salió con cada medio: es lo que se cruza contra la caja y el banco. Lo que no tiene medio
+  // (gasoil del reporte de YPF, sueldos, filas cargadas antes de este campo) va como «Sin especificar»
+  // para que la suma de los medios cierre con el total de Egresos del mes.
+  const egresosPorMedio = (() => {
+    const totales = new Map<string, { label: string; cents: number; currency: string }>();
+    for (const entry of report.expenses) {
+      const clave = `${entry.method ?? "SIN_DATO"}|${entry.currency}`;
+      const actual = totales.get(clave);
+      if (actual) {
+        actual.cents += entry.amountCents;
+        continue;
+      }
+      totales.set(clave, {
+        label: metodoLabel(entry.method) ?? "Sin especificar",
+        cents: entry.amountCents,
+        currency: entry.currency
+      });
+    }
+    return [...totales.values()].sort((left, right) => right.cents - left.cents);
+  })();
   const encabezado = (etiqueta: string, columna: Columna) => (
     <EncabezadoOrdenable etiqueta={etiqueta} columna={columna} orden={orden} base={BASE} params={params} />
   );
@@ -856,6 +883,26 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
             <p className="muted">
               El combustible del reporte de YPF entra solo, con su fecha. Cargá a mano sólo lo que no venga del reporte.
             </p>
+            <form action={importarReporteYpfAction} className="cont-importar-ypf">
+              <label>
+                Reporte de YPF (.xlsx)
+                <input
+                  name="archivo"
+                  type="file"
+                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  required
+                />
+              </label>
+              <button type="submit" className="ghost-button">Importar reporte</button>
+              <small className="muted">
+                El mismo archivo que en Naves → Consumos. Si ya se subió, no se duplica.
+              </small>
+            </form>
+            {egresosPorMedio.length ? (
+              <p className="muted cont-por-medio">
+                {egresosPorMedio.map((total) => `${total.label}: ${formatCurrency(total.cents, total.currency)}`).join(" · ")}
+              </p>
+            ) : null}
           </div>
           <ChipsDeFiltro
             etiqueta="Tipo de egreso"
@@ -895,7 +942,9 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               <tr>
                 {encabezado("Fecha", "fecha")}
                 {encabezado("Categoría", "categoria")}
+                {encabezado("Proveedor", "proveedor")}
                 {encabezado("Monto", "monto")}
+                {encabezado("Medio", "medio")}
                 {encabezado("Nave", "nave")}
                 {encabezado("Persona", "persona")}
                 {encabezado("Nota", "nota")}
@@ -910,7 +959,9 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                     {entry.source === "ypf" ? <small className="muted"> · reporte YPF</small> : null}
                     {entry.salaryPeriod ? <small className="muted"> · período {entry.salaryPeriod.split("-").reverse().join("/")}</small> : null}
                   </td>
+                  <td data-label="Proveedor" className="cont-c-proveedor">{entry.vendor ?? <span className="muted">—</span>}</td>
                   <td data-label="Monto" className="cont-num cont-c-monto">{entry.category === "FUEL" ? importeConMoneda(entry.amountCents, entry.currency) : formatCurrency(entry.amountCents, entry.currency)}</td>
+                  <td data-label="Medio" className="cont-c-medio">{metodoLabel(entry.method) ?? <span className="muted">—</span>}</td>
                   <td data-label="Nave" className="cont-c-nave">
                     {entry.vehicle?.name ?? (entry.plate ? <span className="muted">Sin unidad · {entry.plate}</span> : <span className="muted">—</span>)}
                   </td>
@@ -920,7 +971,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               ))}
               {egresos.length === 0 ? (
                 <tr>
-                  <td colSpan={6}>Todavía no hay {soloCombustible ? "gastos de combustible" : "egresos"} cargados en {mesLabel}.</td>
+                  <td colSpan={8}>Todavía no hay {soloCombustible ? "gastos de combustible" : "egresos"} cargados en {mesLabel}.</td>
                 </tr>
               ) : null}
             </tbody>

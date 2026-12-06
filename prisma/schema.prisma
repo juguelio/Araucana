@@ -231,6 +231,10 @@ model AccountingEntry {
   userId       String?
   user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   salaryPeriod String?
+  /// A quién se le pagó: taller, proveedor, aseguradora. Antes iba a mano en `notes`.
+  vendor       String?
+  /// Con qué se pagó (CASH / TRANSFER / CARD / OTHER). Sin esto no se puede cuadrar la caja.
+  method       String?
   notes        String?
   /// Daños que se dieron por reparados con este arreglo (ficha de la nave → Reparaciones).
   repairedDamages VehicleDamage[]

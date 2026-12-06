@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_CATEGORIES } from "@/lib/accounting/types";
+import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_CATEGORIES, EXPENSE_METHODS, EXPENSE_METHOD_LABELS } from "@/lib/accounting/types";
 import { AdminFormAlert, AdminSubmitButton } from "../form-ui";
 import { initialAdminFormState, type AdminFormState } from "../form-state";
 
@@ -48,6 +48,21 @@ export function ExpenseForm({ combustible, action, vehicles, mes, fecha, seccion
       <label>
         Fecha
         <input name="occurredAt" type="date" defaultValue={today} required />
+      </label>
+      <label>
+        Proveedor
+        <input name="vendor" maxLength={120} placeholder="Taller, aseguradora, proveedor" />
+      </label>
+      <label>
+        Con qué se pagó
+        <select name="method" required defaultValue="">
+          <option value="" disabled>Elegí una opción</option>
+          {EXPENSE_METHODS.map((method) => (
+            <option key={method} value={method}>
+              {EXPENSE_METHOD_LABELS[method]}
+            </option>
+          ))}
+        </select>
       </label>
       <label>
         Nave

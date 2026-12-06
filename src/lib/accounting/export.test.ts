@@ -34,6 +34,8 @@ function report(): AccountingReport {
         currency: "ARS",
         occurredAt: new Date("2026-11-04T10:00:00.000Z"),
         salaryPeriod: null,
+        vendor: null,
+        method: null,
         // Una nota que arranca con "=" no debe salir como fórmula.
         notes: "=1+1 total",
         vehicle: { id: "v1", name: "Araucana 24" },
@@ -101,7 +103,7 @@ describe("workbook contable", () => {
   it("una nota que empieza con = sale como texto, no como fórmula", async () => {
     const { workbook } = await cargar();
     const gastos = workbook.getWorksheet("Gastos");
-    const celda = gastos?.getRow(2).getCell(8);
+    const celda = gastos?.getRow(2).getCell(10);
 
     expect(celda?.value).toBe("=1+1 total");
     expect(celda?.formula).toBeUndefined();

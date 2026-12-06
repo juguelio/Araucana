@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cargasAEgresos, diaCalendarioArgentino, instantesEnHusoArgentino, notaDeCarga, type CargaDeCombustible } from "./fuel";
+import { cargasAEgresos, diaCalendarioArgentino, instantesEnHusoArgentino, mesDelReporteYpf, notaDeCarga, type CargaDeCombustible } from "./fuel";
 import { buildAccountingReport, createMonthPeriod } from "./service";
 
 const nave = { id: "veh-1", name: "Araucana 24" };
@@ -100,5 +100,16 @@ describe("combustible como egreso", () => {
 
     expect(desde.toISOString()).toBe("2026-11-01T03:00:00.000Z");
     expect(hasta.toISOString()).toBe("2026-12-01T03:00:00.000Z");
+  });
+
+  it("después de importar YPF se abre el mes del reporte, no el que se estaba mirando", () => {
+    // El reporte de noviembre trae la carga del 30 a las 22:30 (ya es 1/12 en UTC): sigue siendo noviembre.
+    const filas = [
+      { occurredAt: new Date("2026-11-05T12:00:00.000Z") },
+      { occurredAt: new Date("2026-12-01T01:30:00.000Z") }
+    ];
+
+    expect(mesDelReporteYpf(filas)).toBe("2026-11");
+    expect(mesDelReporteYpf([])).toBeNull();
   });
 });

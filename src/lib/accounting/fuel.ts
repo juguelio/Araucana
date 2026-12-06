@@ -54,6 +54,17 @@ export function instantesEnHusoArgentino(period: { from: Date; to: Date }): { de
   };
 }
 
+/**
+ * El mes (AAAA-MM, calendario argentino) de la última carga del reporte. Después de importarlo se
+ * abre ESE mes en Contabilidad: el reporte suele ser del mes anterior y, si se vuelve al mes que se
+ * estaba mirando, la pantalla queda sin las cargas recién subidas.
+ */
+export function mesDelReporteYpf(filas: readonly { occurredAt: Date }[]): string | null {
+  if (!filas.length) return null;
+  const ultima = filas.reduce((masNueva, fila) => (fila.occurredAt > masNueva.occurredAt ? fila : masNueva));
+  return argentinaDateKey(ultima.occurredAt).slice(0, 7);
+}
+
 /** Lo que el operador necesita para reconocer la carga sin abrirla: estación, litros, patente y chofer. */
 export function notaDeCarga(carga: CargaDeCombustible): string {
   return [
@@ -75,6 +86,9 @@ export function cargasAEgresos(cargas: readonly CargaDeCombustible[]): Accountin
     currency: "ARS",
     occurredAt: diaCalendarioArgentino(carga.occurredAt),
     salaryPeriod: null,
+    // El reporte de YPF no dice con qué se pagó ni a quién: la carga viene de la tarjeta del cliente.
+    vendor: null,
+    method: null,
     notes: notaDeCarga(carga),
     vehicle: carga.vehicle ? { id: carga.vehicle.id, name: carga.vehicle.name } : null,
     user: null,

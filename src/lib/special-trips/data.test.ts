@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyLeg, legSchema, ventanaDelRecorrido } from "./data";
+import { emptyLeg, legSchema, sinElPago, tripPaymentTotals, ventanaDelRecorrido } from "./data";
 
 /**
  * #459: el cliente cargó coordenadas del mapa (`mapPoints`) directo en el JSON de los tramos, un
@@ -63,5 +63,25 @@ describe("ventanaDelRecorrido", () => {
     expect(ventanaDelRecorrido([leg("2026-12-01T08:00", "")])).toBeNull();
     expect(ventanaDelRecorrido([leg("", "2026-12-01T14:00")])).toBeNull();
     expect(ventanaDelRecorrido([leg("2026-12-01T14:00", "2026-12-01T08:00")])).toBeNull();
+  });
+});
+
+describe("cobros del viaje especial", () => {
+  const pago = (id: string, amount: string) => ({ id, date: "2026-12-03", amount, note: "", kind: "PAYMENT" as const });
+
+  it("elimina un cobro por su id y deja el resto en el mismo orden", () => {
+    const pagos = [pago("a", "50000.00"), pago("b", "25000.00"), pago("c", "15000.00")];
+
+    expect(sinElPago(pagos, "b").map((p) => p.id)).toEqual(["a", "c"]);
+    // Un id que no está devuelve la misma lista: el server action lo detecta por el largo.
+    expect(sinElPago(pagos, "z")).toHaveLength(3);
+  });
+
+  it("el saldo vuelve a subir cuando se saca un cobro mal cargado", () => {
+    const pagos = [pago("a", "50000.00"), pago("b", "20000.00")];
+
+    // Los importes del JSON se guardan en pesos con decimales; los totales se comparan en centavos.
+    expect(tripPaymentTotals(10_000_000, pagos)).toEqual({ paid: 7_000_000, balance: 3_000_000 });
+    expect(tripPaymentTotals(10_000_000, sinElPago(pagos, "b"))).toEqual({ paid: 5_000_000, balance: 5_000_000 });
   });
 });

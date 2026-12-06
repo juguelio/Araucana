@@ -113,6 +113,8 @@ export async function createRepairAction(_state: AdminFormState, formData: FormD
       amount: value(formData, "amount"),
       occurredAt: value(formData, "occurredAt"),
       vehicleId,
+      vendor: value(formData, "vendor"),
+      method: value(formData, "method"),
       notes: value(formData, "notes")
     });
 
