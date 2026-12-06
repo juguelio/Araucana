@@ -26,10 +26,12 @@ function combinedBalance(totals: ReturnType<typeof accountTotals>, history: Hist
   return { totals, partial: history.some(s => s.status === "REVIEW") };
 }
 
-export function BalanceSummary({ account }: { account?: ReturnType<typeof combinedBalance> }) {
+export function BalanceSummary({ account, currency }: { account?: ReturnType<typeof combinedBalance>; currency?: string }) {
   const totals = account?.totals;
-  if (!totals?.size) return <span>{account?.partial ? "Historial por conciliar" : "Sin movimientos"}</span>;
-  return <div>{account?.partial && <small>Saldo parcial · historial por conciliar</small>}{Array.from(totals, ([currency, total]) =>
+  const entries = Array.from(totals ?? []).filter(([unit]) => !currency || unit === currency);
+  const partial = account?.partial && (!currency || currency === "ARS");
+  if (!entries.length) return <span>{partial ? "Historial por conciliar" : "Sin movimientos"}</span>;
+  return <div>{partial && <small>Saldo parcial · historial por conciliar</small>}{entries.map(([currency, total]) =>
     <div key={currency}><strong>{balanceLabel(total.balance, currency)}</strong> <small>{currency}</small></div>
   )}</div>;
 }

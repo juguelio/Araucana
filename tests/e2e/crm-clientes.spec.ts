@@ -160,3 +160,61 @@ test("liquida traslados netos, excursiones con comisión y pagos de la agencia",
     ]);
   }
 });
+
+test("ordena todas las columnas del directorio y conserva la búsqueda", async ({ page }) => {
+  const token = randomUUID();
+  const email = `orden-${token}@example.test`;
+  const [a, b, c] = ["Agencia 2", "Agencia 10", "Agencia 20"].map(n => `${n} ${token}`);
+  const names = [a, b, c];
+  const actor = await db.user.create({ data: { role: "ADMIN", email, isActive: true, passwordHash: await bcrypt.hash(token, 4) } });
+  try {
+    await db.referralAgency.createMany({ data: [
+      { name: a, nameKey: a.toLowerCase(), cuit: "30-00000000-0", contactName: "Zulu", taxCondition: "Exento" },
+      { name: b, nameKey: b.toLowerCase(), cuit: "20-00000000-0", email: "alfa@example.test", taxCondition: "Monotributo" },
+      { name: c, nameKey: c.toLowerCase() }
+    ] });
+    await db.passenger.create({ data: { id: token, firstName: "Prueba", lastName: "Orden", documentId: token, phone: "", email, documentType: "DNI" } });
+    await db.reservation.createMany({ data: Array.from({ length: 12 }, (_, i) => ({
+      referredBy: i < 10 ? a : b, code: `${token}-${i}`, shortCode: `${token.slice(0, 8)}-${i}`, passengerId: token, totalCents: 0
+    })) });
+    const movimiento = { date: new Date("2026-12-01"), description: "Prueba", totalCents: 100, commissionBps: 0, collectedHereCents: 0, collectedThereCents: 0 };
+    for (const currency of ["ARS", "USD"]) {
+      await db.agencyMovement.createMany({ data: [a, b].map((agencyName, i) => ({
+        ...movimiento, id: randomUUID(), currency, agencyName,
+        kind: (currency === "ARS") === (i === 0) ? "PAID_TO_AGENCY" : "RECEIVED_FROM_AGENCY"
+      })) });
+    }
+    expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
+    await page.goto(`/admin/clientes?q=${token}`);
+    const table = page.getByRole("table", { name: "Directorio de agencias" });
+    const rows = table.getByRole("rowheader");
+    const cases: [string, string[], string[]][] = [
+      ["Nombre", [a, b, c], [c, b, a]], ["CUIT", [b, a, c], [a, b, c]],
+      ["Condición fiscal", [a, b, c], [b, a, c]], ["Contacto", [b, a, c], [a, b, c]],
+      ["Reservas", [c, b, a], [a, b, c]], ["Cuenta corriente (ARS)", [b, a, c], [a, b, c]],
+      ["Cuenta corriente (USD)", [a, b, c], [b, a, c]]
+    ];
+    await expect(table.getByRole("columnheader")).toHaveCount(cases.length);
+    for (const [label, asc, desc] of cases) {
+      const header = table.getByRole("columnheader", { name: label, exact: true });
+      if (label !== "Nombre") await header.getByRole("link").click();
+      await expect(header).toHaveAttribute("aria-sort", "ascending");
+      await expect(rows).toHaveText(asc);
+      await header.getByRole("link").click();
+      await expect(header).toHaveAttribute("aria-sort", "descending");
+      await expect(rows).toHaveText(desc);
+    }
+    await page.getByRole("button", { name: "Buscar", exact: true }).click();
+    await expect(rows).toHaveText([b, a, c]);
+    await table.getByRole("link", { name: a, exact: true }).click();
+    await expect(page.getByRole("region", { name: "Datos de la agencia" })).toBeVisible();
+  } finally {
+    await db.$transaction([
+      db.agencyMovement.deleteMany({ where: { agencyName: { in: names } } }),
+      db.reservation.deleteMany({ where: { passengerId: token } }),
+      db.passenger.deleteMany({ where: { id: token } }),
+      db.referralAgency.deleteMany({ where: { name: { in: names } } }),
+      db.user.delete({ where: { id: actor.id } })
+    ]);
+  }
+});
