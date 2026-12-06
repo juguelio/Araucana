@@ -9,7 +9,7 @@ const db = new PrismaClient({ datasourceUrl: url });
 test.afterAll(() => db.$disconnect());
 
 for (const role of ["ADMIN", "SECRETARY"] as const) {
-  test(`Clientes se abre desde el CRM con las pestañas de ${role}`, async ({ page }) => {
+  test(`Agencias se abre desde el CRM con las pestañas de ${role}`, async ({ page }) => {
     const password = randomUUID();
     const email = `crm-${password}@example.test`;
     const user = await db.user.create({ data: { role, email, isActive: true, passwordHash: await bcrypt.hash(password, 4) } });
@@ -19,7 +19,7 @@ for (const role of ["ADMIN", "SECRETARY"] as const) {
       const menu = page.getByRole("navigation", { name: "Administración", exact: true });
       const crm = menu.getByRole("link", { name: "CRM", exact: true });
       const tabs = page.getByRole("navigation", { name: "Secciones del CRM" });
-      await expect(menu.getByRole("link", { name: "Clientes" })).toHaveCount(0);
+      await expect(menu.getByRole("link", { name: "Agencias" })).toHaveCount(0);
       await expect(crm).toHaveAttribute("aria-current", "page");
       await crm.click();
       if (role === "ADMIN") {
@@ -27,15 +27,81 @@ for (const role of ["ADMIN", "SECRETARY"] as const) {
         await tabs.getByRole("link", { name: "Pasajeros" }).click();
         await expect(tabs.getByRole("link", { name: "Pasajeros" })).toHaveAttribute("aria-current", "page");
         await expect(crm).toHaveAttribute("aria-current", "page");
-        await tabs.getByRole("link", { name: "Clientes" }).click();
+        await tabs.getByRole("link", { name: "Agencias" }).click();
       } else {
         await expect(tabs.getByRole("link")).toHaveCount(1);
       }
-      await expect(tabs.getByRole("link", { name: "Clientes" })).toHaveAttribute("aria-current", "page");
-      await page.getByRole("link", { name: "Nuevo cliente" }).click();
+      await expect(tabs.getByRole("link", { name: "Agencias" })).toHaveAttribute("aria-current", "page");
+      await page.getByRole("link", { name: "Nueva agencia" }).click();
       await expect(page.getByLabel("Nombre en el panel")).toBeVisible();
     } finally {
       await db.user.delete({ where: { id: user.id } });
     }
   });
 }
+
+test("liquida traslados netos, excursiones con comisión y pagos de la agencia", async ({ page }) => {
+  page.setDefaultTimeout(12000);
+  const token = randomUUID();
+  const agency = `7 Lagos ${token.slice(0, 8)}`;
+  const email = `agencias-${token}@example.test`;
+  const actor = await db.user.create({ data: { email, role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(token, 4) } });
+  try {
+    await db.referralAgency.create({ data: { name: agency, nameKey: agency.toLowerCase() } });
+    const passenger = await db.passenger.create({ data: {
+      id: token, firstName: "Pasajero", lastName: "Prueba", email, phone: "", documentType: "DNI", documentId: token
+    } });
+    await db.reservation.create({ data: {
+      code: token, shortCode: token.slice(0, 8), bookingMode: "AIRPORT", passengerCount: 2,
+      totalCents: 3600000, referredBy: agency,
+      passengerId: passenger.id
+    } });
+    expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
+    await page.goto(`/admin/clientes?cliente=${encodeURIComponent(agency)}`);
+    const account = page.getByRole("region", { name: "Cuenta corriente", exact: true });
+    const moves = page.getByRole("region", { name: "Movimientos de la agencia" });
+    await page.getByText("Agregar servicio al catálogo", { exact: true }).click();
+    await page.getByLabel("Nombre del servicio").fill("Excursión de prueba");
+    await page.getByRole("button", { name: "Agregar servicio", exact: true }).click();
+    await expect(page.getByRole("listitem").filter({ hasText: "Excursión de prueba" })).toBeVisible();
+    await moves.getByText("Registrar servicio o pago").click();
+    await moves.getByLabel("Reserva derivada").selectOption({ index: 1 });
+    await expect(moves.getByLabel("Pasajeros", { exact: true })).toHaveValue("2");
+    await moves.getByLabel("Adicional total de la agencia").fill("6000");
+    await moves.getByLabel("Cobrado por Araucana").fill("31000");
+    await moves.getByRole("button", { name: "Registrar movimiento" }).click();
+    await expect(moves.getByRole("alert")).toContainText("supera el precio");
+    await expect(moves.getByLabel("Adicional total de la agencia")).toHaveValue("6000");
+    await moves.getByLabel("Cobrado por Araucana").fill("5000");
+    await moves.getByRole("button", { name: "Registrar movimiento" }).click();
+    await expect(account).toContainText(/Nos deben.*19.000/);
+    await expect(moves).toContainText(/Adicional de la agencia.*6.000/);
+    await moves.getByLabel("Movimiento", { exact: true }).selectOption("AGENCY_SERVICE");
+    await moves.getByLabel("Servicio de la agencia").selectOption({ label: "Excursión de prueba" });
+    await moves.getByLabel("Precio total del servicio").fill("10000");
+    await moves.getByLabel("Cobrado por Araucana", { exact: true }).first().fill("10000");
+    await moves.getByRole("button", { name: "Registrar movimiento" }).click();
+    await expect(account).toContainText(/Nos deben.*11.000/);
+    await moves.getByLabel("Movimiento", { exact: true }).selectOption("RECEIVED_FROM_AGENCY");
+    await moves.getByLabel("Concepto del pago").fill("Liquidación");
+    await moves.getByLabel("Importe del pago").fill("11000");
+    await moves.getByRole("button", { name: "Registrar movimiento" }).click();
+    await expect(account).toContainText("Saldada");
+    const transferRow = moves.getByRole("row").filter({ hasText: "Traslado al aeropuerto" });
+    await transferRow.getByText("Actualizar cobros").click();
+    await transferRow.getByLabel("Cobrado por Araucana").fill("7000");
+    await transferRow.getByRole("button", { name: "Guardar cobros acumulados" }).click();
+    await expect(account).toContainText(/Les debemos.*2.000/);
+    await page.goto("/admin/clientes");
+    await expect(page.getByRole("row").filter({ hasText: agency })).toContainText(/Les debemos.*2.000/);
+  } finally {
+    await db.$transaction([
+      db.agencyMovement.deleteMany({ where: { agencyName: agency } }),
+      db.agencyService.deleteMany({ where: { agencyName: agency } }),
+      db.reservation.deleteMany({ where: { code: token } }),
+      db.passenger.deleteMany({ where: { id: token } }),
+      db.referralAgency.deleteMany({ where: { name: agency } }),
+      db.user.delete({ where: { id: actor.id } })
+    ]);
+  }
+});

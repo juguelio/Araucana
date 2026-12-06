@@ -42,3 +42,8 @@
   font-size: 1.35rem;
   line-height: 1.2;
 }
+
+.agencia-form { margin-block: 1rem; align-items: end; }
+.agencia-movimientos td { vertical-align: top; }
+.agencia-movimientos td > strong, .agencia-movimientos small { display: block; }
+.agencia-movimientos details { margin-block-start: .5rem; }

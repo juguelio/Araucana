@@ -5,6 +5,7 @@ import { isAdminRole } from "@/lib/auth/roles";
 import { prisma } from "@/lib/db/prisma";
 import { clientFiscalText, clientesSoloEnViajes, getClient, listClients } from "@/lib/clients/referral-clients";
 import { CrmNavigation } from "../crm-navigation";
+import { AgencyAccount, BalanceSummary, listAgencyBalances } from "./agency-account";
 import { ClientForm } from "./client-form";
 import "./corporativos/corporativos.css";
 import { ViajesDelCliente } from "./corporativos/viajes-del-cliente";
@@ -34,28 +35,33 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
   ]);
   // Los que existen en Viajes especiales pero no tienen ficha: sin esto la lista parecía vacía y no
   // había forma de llegar al cliente para cargarle una reserva (5-dic).
-  const soloEnViajes = editName || creating ? [] : await clientesSoloEnViajes(prisma, clients.map((c) => c.name), query);
+  const verPlata = isAdminRole(session.role);
+  const names = clients.map(c => c.name);
+  const [soloEnViajes, balances] = await Promise.all([
+    editName || creating ? [] : clientesSoloEnViajes(prisma, names, query),
+    verPlata && names.length ? listAgencyBalances(names) : undefined
+  ]);
   const missing = editName && !editing;
   // Un cliente de viajes especiales puede no tener ficha todavía: se muestra igual, con sus viajes y
   // el botón para crear la ficha. Antes caía en «no encontramos» y no se veía nada (5-dic).
   const abierto = editing?.name || editName;
-  const verPlata = isAdminRole(session.role);
-  const notice = text(params.guardado) === "1" ? "Corporativo guardado." : undefined;
+  const notice = text(params.guardado) === "1" ? "Agencia guardada." : undefined;
 
   return (
     <AdminShell
       role={session.role}
-      title="CRM · Corporativos"
+      title="CRM · Agencias"
       eyebrow="Panel de administración"
       notice={notice}
       action={
         <>
           {verPlata ? (
             <Link className="ghost-button" href={abierto ? `/admin/contabilidad?${new URLSearchParams({ seccion: "viajes", cliente: abierto, ...periodoDeCuenta })}` : "/admin/contabilidad?seccion=viajes"} prefetch={false}>
-              {abierto ? "Ver cuenta del cliente" : "Cuentas de clientes"}
+              {abierto ? "Ver contabilidad de viajes especiales" : "Contabilidad de viajes especiales"}
             </Link>
           ) : null}
-          <Link className="button" href="/admin/clientes?nuevo=1" prefetch={false}>Nuevo corporativo</Link>
+          {verPlata && <Link className="ghost-button" href="/admin/clientes/historial">Historial de liquidaciones</Link>}
+          <Link className="button" href="/admin/clientes?nuevo=1" prefetch={false}>Nueva agencia</Link>
         </>
       }
     >
@@ -65,20 +71,19 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
       {abierto ? (
         <nav className="crm-volver" aria-label="Volver">
           <Link className="ghost-button" href={anio ? `/admin/clientes?anio=${anio}` : "/admin/clientes"} prefetch={false}>
-            ‹ Todos los corporativos
+            ‹ Todas las agencias
           </Link>
           <h2 className="crm-ficha-titulo">{abierto}</h2>
         </nav>
       ) : creating ? null : (
       <>
       <p className="muted">
-        Agencias, empresas, gremios y organismos que piden servicios. Guardá acá sus datos fiscales
-        para no volver a buscarlos cuando piden factura.
+        Abrí la ficha de una agencia para consultar sus servicios, reservas y datos fiscales.
       </p>
 
       <form method="get" action="/admin/clientes" className="admin-form-grid crm-search">
         <label>
-          Buscar corporativos
+          Buscar agencias
           <input
             type="search"
             name="q"
@@ -94,18 +99,19 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
       </form>
 
       <p role="status">
-        {clients.length === 1 ? "1 cliente con ficha" : `${clients.length} clientes con ficha`}
-        {soloEnViajes.length ? ` · ${soloEnViajes.length} ${soloEnViajes.length === 1 ? "cliente" : "clientes"} sólo en viajes especiales` : ""}
+        {clients.length === 1 ? "1 agencia con ficha" : `${clients.length} agencias con ficha`}
+        {soloEnViajes.length ? ` · ${soloEnViajes.length} ${soloEnViajes.length === 1 ? "agencia" : "agencias"} sólo en viajes especiales` : ""}
       </p>
       <div className="table-scroll">
-        <table className="data-table" aria-label="Corporativos con datos fiscales">
+        <table className="data-table" aria-label="Agencias con datos fiscales">
           <thead>
             <tr>
-              <th>Cliente</th>
+              <th>Agencia</th>
               <th>CUIT</th>
               <th>Condición fiscal</th>
               <th>Contacto</th>
               <th>Reservas</th>
+              {verPlata && <th>Cuenta corriente</th>}
               <th>Acciones</th>
             </tr>
           </thead>
@@ -128,6 +134,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
                   ) : "—"}
                 </td>
                 <td>{client.reservations}</td>
+                {verPlata && <td><BalanceSummary account={balances?.get(client.name)} /></td>}
                 <td>
                   <div className="form-actions">
                     <Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(client.name)}`} prefetch={false}>
@@ -140,8 +147,8 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
             ))}
             {clients.length === 0 ? (
               <tr>
-                <td colSpan={6}>
-                  {query ? "No hay clientes que coincidan con la búsqueda." : "Todavía no hay clientes cargados."}
+                <td colSpan={verPlata ? 7 : 6}>
+                  {query ? "No hay agencias que coincidan con la búsqueda." : "Todavía no hay agencias cargadas."}
                 </td>
               </tr>
             ) : null}
@@ -155,14 +162,14 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
           <header>
             <h2 id="cli-sin-ficha">Sólo en viajes especiales · {soloEnViajes.length}</h2>
             <p className="muted">
-              Ya son clientes: figuran en viajes especiales pero les falta la ficha con los datos fiscales.
-              Entrá para ver sus viajes y cargarles una reserva; la ficha se puede crear desde ahí.
+              Estas agencias figuran en viajes especiales y todavía les falta la ficha fiscal.
+              Entrá para ver sus viajes y cargarles una reserva o crear la ficha.
             </p>
           </header>
           <div className="table-scroll">
-            <table className="data-table" aria-label="Clientes sólo en viajes especiales">
+            <table className="data-table" aria-label="Agencias sólo en viajes especiales">
               <thead>
-                <tr><th>Cliente</th><th>Viajes</th><th>Último viaje</th><th>Acciones</th></tr>
+                <tr><th>Agencia</th><th>Viajes</th><th>Último viaje</th><th>Acciones</th></tr>
               </thead>
               <tbody>
                 {soloEnViajes.map((c) => (
@@ -195,7 +202,8 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
       </>
       )}
 
-      {editing && <section className="plain-card admin-section cc-seccion" aria-label="Datos del corporativo">
+      {editing && <AgencyAccount agency={editing.name} bps={editing.commissionBps} showMoney={verPlata} />}
+      {editing && <section className="plain-card admin-section cc-seccion" aria-label="Datos de la agencia">
         <h2>Contacto y datos fiscales</h2>
         <dl className="cc-ficha-datos">
           <dt>Contacto</dt><dd>{editing.contactName || "Sin cargar"}</dd>
@@ -208,16 +216,16 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
           {editing.notes && <><dt>Notas</dt><dd>{editing.notes}</dd></>}
         </dl>
         <CopyFiscalButton text={clientFiscalText(editing)} />
-        <details><summary>Editar datos del corporativo</summary><ClientForm client={editing} /></details>
+        <details><summary>Editar datos de la agencia</summary><ClientForm client={editing} /></details>
       </section>}
       {!editing && (creating || missing) && <ClientForm nombreSugerido={abierto || text(params.nombre).slice(0, 120)} />}
 
       {abierto ? (
-        <section className="plain-card admin-section cc-seccion" aria-label="Reserva para este cliente">
+        <section className="plain-card admin-section cc-seccion" aria-label="Reserva para esta agencia">
           <header>
             <h2>Reserva para {abierto}</h2>
             <p className="muted">
-              {missing ? "Todavía no tiene ficha con datos fiscales. Podés cargar la reserva igual y crear la ficha después." : "Cargá una reserva y queda «derivada por» este cliente."}
+              {missing ? "Todavía no tiene ficha con datos fiscales. Podés cargar la reserva igual y crear la ficha después." : "Cargá una reserva y queda «derivada por» esta agencia."}
             </p>
           </header>
           <p className="form-actions">

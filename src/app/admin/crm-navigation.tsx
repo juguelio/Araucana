@@ -6,7 +6,7 @@ const sections = [
   { id: "usuarios", href: "/admin/usuarios", label: "Usuarios y roles" },
   { id: "pasajeros", href: "/admin/pasajeros", label: "Pasajeros" },
   // Los clientes son empresas, agencias y organismos: la sección se llama por lo que es (5-dic).
-  { id: "clientes", href: "/admin/clientes", label: "Corporativos" }
+  { id: "clientes", href: "/admin/clientes", label: "Agencias" }
 ] as const;
 
 export function CrmNavigation({ current, role }: { current: typeof sections[number]["id"]; role: AppRole }) {

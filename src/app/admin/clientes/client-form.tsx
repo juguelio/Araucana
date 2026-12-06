@@ -14,7 +14,7 @@ export function ClientForm({ client, nombreSugerido }: { client?: ClientRow | nu
   return (
     <form action={formAction} className="plain-card admin-section">
       <input type="hidden" name="originalName" value={client?.name ?? ""} />
-      <h2>{editing ? `Datos fiscales de ${client?.name}` : "Nuevo cliente"}</h2>
+      <h2>{editing ? `Datos fiscales de ${client?.name}` : "Nueva agencia"}</h2>
       <p className="muted">
         Se usan para facturar. El nombre es el que ya figura en las reservas y en «Derivado por».
       </p>
@@ -29,7 +29,7 @@ export function ClientForm({ client, nombreSugerido }: { client?: ClientRow | nu
             required
             minLength={2}
             maxLength={120}
-            placeholder="Ej. ATEN"
+            placeholder="Ej. 7 Lagos"
           />
         </label>
         <label>
@@ -91,7 +91,7 @@ export function ClientForm({ client, nombreSugerido }: { client?: ClientRow | nu
       {state.error ? <p className="field-error" role="alert">{state.error}</p> : null}
 
       <div className="form-actions">
-        <button className="button" type="submit" disabled={pending}>{pending ? "Guardando…" : "Guardar cliente"}</button>
+        <button className="button" type="submit" disabled={pending}>{pending ? "Guardando…" : "Guardar agencia"}</button>
         <Link className="ghost-button" href="/admin/clientes">Cancelar</Link>
       </div>
     </form>

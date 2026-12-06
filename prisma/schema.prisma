@@ -580,8 +580,81 @@ model ReferralAgency {
   notes        String?
   updatedAt    DateTime @default(now()) @updatedAt
   reservations Reservation[]
+  commissionBps Int @default(2000)
+  services AgencyService[]
+  movements AgencyMovement[]
+  historySheets AgencyHistorySheet[]
 
   @@index([cuit])
+}
+
+model AgencyService {
+  id String @id @default(cuid())
+  agencyName String
+  agency ReferralAgency @relation(fields: [agencyName], references: [name], onDelete: Restrict, onUpdate: Cascade)
+  name String
+  nameKey String
+  @@unique([agencyName, nameKey])
+}
+
+model AgencyHistorySheet {
+  sourceSheet String @id
+  sourceFile String
+  sourceHash String
+  importHash String
+  heading String
+  confirmation String?
+  status String
+  agencyName String?
+  agency ReferralAgency? @relation(fields: [agencyName], references: [name], onDelete: Restrict, onUpdate: Cascade)
+  calculatedCents Int?
+  savedCents Int?
+  issues Json
+  entryCount Int
+  rows AgencyHistoryRow[]
+  @@index([agencyName])
+}
+
+model AgencyHistoryRow {
+  sourceSheet String
+  sheet AgencyHistorySheet @relation(fields: [sourceSheet], references: [sourceSheet], onDelete: Cascade)
+  sourceRow Int
+  kind String
+  dateText String?
+  concept String?
+  receivableCents Int?
+  receivedCents Int?
+  payableCents Int?
+  paidCents Int?
+  savedCents Int?
+  cells Json
+  notes String[]
+  @@id([sourceSheet, sourceRow])
+}
+
+// Los servicios guardan la comisión pactada al cargarlos. Un pago entre agencias
+// es otro movimiento, en su propia moneda y con su propio sentido.
+model AgencyMovement {
+  id String @id
+  agencyName String
+  agency ReferralAgency @relation(fields: [agencyName], references: [name], onDelete: Restrict, onUpdate: Cascade)
+  kind String
+  date DateTime @db.Date
+  description String
+  reference String?
+  reservationId String? @unique
+  reservation Reservation? @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  currency String
+  totalCents Int
+  commissionBps Int
+  collectedHereCents Int
+  collectedThereCents Int
+  passengerCount Int?
+  netUnitCents Int?
+  pendingWithAgency Boolean @default(false)
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  @@index([agencyName, date])
 }
 
 model Reservation {
@@ -641,6 +714,7 @@ model Reservation {
   // agencias no tienen usuario ni rol en la app: lo carga a mano el equipo desde el panel, y sale
   // en la columna «Derivado por» de la orden de servicio del chofer.
   referredBy  String?
+  agencyMovement AgencyMovement?
   referralAgency ReferralAgency? @relation(fields: [referredBy], references: [name], onDelete: Restrict, onUpdate: Cascade)
   payment     Payment?
   ticket      Ticket?

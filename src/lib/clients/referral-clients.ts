@@ -39,6 +39,7 @@ export type ClientRow = {
   contactName: string | null;
   notes: string | null;
   reservations: number;
+  commissionBps: number;
 };
 
 export type ClientOption = Pick<ClientRow, "name" | "legalName" | "cuit" | "contactName" | "phone">;
@@ -165,6 +166,7 @@ export async function listClients(prisma: ClientPrisma, query = ""): Promise<Cli
     phone: row.phone,
     contactName: row.contactName,
     notes: row.notes,
+    commissionBps: row.commissionBps,
     reservations: row._count.reservations
   }));
 }
@@ -187,6 +189,7 @@ export async function getClient(prisma: ClientPrisma, name: string): Promise<Cli
     phone: row.phone,
     contactName: row.contactName,
     notes: row.notes,
+    commissionBps: row.commissionBps,
     reservations: row._count.reservations
   };
 }

@@ -1,0 +1,49 @@
+import Link from "next/link";
+import { AdminShell } from "@/components/admin-shell";
+import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { prisma } from "@/lib/db/prisma";
+import { plata } from "../corporativos/formato";
+
+const href = (hoja: string, page = 1, all = false) =>
+  `/admin/clientes/historial?${new URLSearchParams({ hoja, pagina: String(page), ...(all ? { todas: "1" } : {}) })}`;
+const statusName = (s: string) => ({ CONFIRMED: "Saldo confirmado", REVIEW: "Por revisar", RECONCILED: "Conciliada", EMPTY: "Sin movimientos" })[s] ?? s;
+const amount = (value: number | null) => value === null ? "—" : plata(value);
+type Params = Promise<{ hoja?: string; pagina?: string; todas?: string }>;
+
+export default async function Historial({ searchParams }: { searchParams: Params }) {
+  const actor = await getCurrentAdminOrRedirect();
+  const params = await searchParams;
+  const sheets = await prisma.agencyHistorySheet.findMany({ orderBy: { sourceSheet: "asc" } });
+  const sheet = sheets.find(s => s.sourceSheet === params.hoja);
+  const all = params.todas === "1";
+  const where = { sourceSheet: sheet?.sourceSheet, ...(all ? {} : { kind: { in: ["ENTRY", "NOTE", "REVIEW"] } }) };
+  const count = sheet ? await prisma.agencyHistoryRow.count({ where }) : 0;
+  const pages = Math.max(1, Math.ceil(count / 50));
+  const page = Math.min(pages, Math.max(1, Math.trunc(Number(params.pagina) || 1)));
+  const rows = sheet ? await prisma.agencyHistoryRow.findMany({ where, orderBy: { sourceRow: "desc" }, skip: (page - 1) * 50, take: 50 }) : [];
+  return <AdminShell role={actor.role} title={sheet ? `Historial · ${sheet.sourceSheet}` : "Historial de liquidaciones"} eyebrow="Agencias"
+    action={<Link className="ghost-button" href="/admin/clientes">Agencias</Link>}>
+    {sheet ? <>
+      <Link href="/admin/clientes/historial">‹ Todas las hojas</Link>
+      <h2>{statusName(sheet.status)}</h2>
+      <p>{sheet.sourceFile} · {sheet.sourceSheet} {sheet.agencyName && <>· <Link href={`/admin/clientes?cliente=${encodeURIComponent(sheet.agencyName)}`}>{sheet.agencyName}</Link></>}</p>
+      {sheet.calculatedCents !== null && <p>Suma de movimientos · {amount(sheet.calculatedCents)} &nbsp; Saldo guardado en Excel · {amount(sheet.savedCents)}</p>}
+      {sheet.confirmation && <p><strong>Confirmación de la cuenta</strong> · {sheet.confirmation}</p>}
+      {Object.entries(sheet.issues as Record<string, number[]>).map(([reason, indices]) => <p key={reason}>{reason} Filas {indices.join(", ")}.</p>)}
+      <p><Link href={href(sheet.sourceSheet, 1, !all)}>{all ? "Ver actividad" : "Ver todas las filas de origen"}</Link></p>
+      <div className="table-scroll"><table className="data-table"><thead><tr>
+        {["Fila", "Fecha", "Concepto", "A cobrar", "Pago recibido", "A pagar", "Pago entregado", "Origen"].map(h => <th key={h}>{h}</th>)}
+      </tr></thead><tbody>{rows.map(r => <tr key={r.sourceRow}>
+        <th>{r.sourceRow}</th><td>{r.dateText ?? "—"}</td><td>{r.concept ?? "—"}</td>
+        {[r.receivableCents, r.receivedCents, r.payableCents, r.paidCents].map((n,i) => <td key={i}>{amount(n)}</td>)}
+        <td><details><summary>Ver celdas</summary>{Object.entries(r.cells as Record<string, { v: unknown; f?: string; raw?: string; format?: string }>).map(([col,c]) =>
+          <div key={col}><strong>{col}{r.sourceRow}</strong> {String(c.v ?? "—")} {c.f && <code>{c.f}</code>}{c.raw && <small> · Valor original {c.raw}</small>}</div>)}</details></td>
+      </tr>)}</tbody></table></div>
+      <nav className="form-actions" aria-label="Páginas del historial">{page > 1 && <Link href={href(sheet.sourceSheet, page-1, all)}>Anterior</Link>}
+        <span>Página {page} de {pages}</span>{page < pages && <Link href={href(sheet.sourceSheet, page+1, all)}>Siguiente</Link>}</nav>
+    </> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Hoja</th><th>Agencia</th><th>Estado</th><th>Saldo según movimientos</th><th>Saldo del Excel</th></tr></thead>
+      <tbody>{sheets.map(s => <tr key={s.sourceSheet}><th><Link href={href(s.sourceSheet)}>{s.sourceSheet}</Link></th>
+        <td>{s.agencyName ?? "Por identificar"}</td><td>{statusName(s.status)}</td><td>{amount(s.calculatedCents)}</td><td>{amount(s.savedCents)}</td></tr>)}</tbody>
+    </table>{!sheets.length && <p>Todavía no se precargaron liquidaciones.</p>}</div>}
+  </AdminShell>;
+}
