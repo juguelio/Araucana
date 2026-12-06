@@ -3,7 +3,9 @@
    propio de las salidas: el ícono de la combi, los días sin salidas, las paradas y las secciones de
    abajo, compactas como los lugares del aeropuerto. */
 
-.alta-pagina { display: grid; gap: 12px; }
+.alta-pagina { display: grid; gap: 12px; --creator-scroll-offset: calc(var(--creator-nav-height, 0px) + var(--creator-services-height, 0px) + 8px); }
+.alta-pagina :where(input, select, textarea, button, [tabindex], .pickup-flow, .trip-search) { scroll-margin-top: var(--creator-scroll-offset); }
+.alta-pagina .checkout-summary { top: max(96px, var(--creator-scroll-offset)); }
 .alta-aeropuerto { margin: 0; font-size: 15px; }
 
 .alta-template .checkout-panel { display: grid; gap: 14px; }

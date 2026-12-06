@@ -208,14 +208,31 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
   const { requestSwap } = useAirportSwapGuard();
   const params = useSearchParams();
   const [pending, start] = useTransition();
-  const [menu, setMenu] = useState(false);
-  const menuId = useId();
+  const servicesRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const bar = servicesRef.current;
+    const creator = bar?.closest<HTMLElement>(".alta-pagina");
+    const sidebar = creator?.closest(".admin-layout")?.querySelector<HTMLElement>(".admin-sidebar");
+    if (!bar || !creator || !sidebar) return;
+    // El menú de administración se fija arriba en móvil y puede cambiar de altura con el zoom.
+    const updateOffsets = () => {
+      const navHeight = getComputedStyle(sidebar).position === "sticky" ? sidebar.offsetHeight : 0;
+      creator.style.setProperty("--creator-nav-height", navHeight + "px");
+      creator.style.setProperty("--creator-services-height", bar.offsetHeight + "px");
+    };
+    updateOffsets();
+    const observer = new ResizeObserver(updateOffsets);
+    observer.observe(sidebar);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
   function go(a?: CreatorPlace, b?: CreatorPlace, selected?: CreatorService, keep: FlightField[] = []) {
-    setMenu(false);
     const href = creatorHref(new URLSearchParams(params), { from: a, to: b }, selected, keep);
     start(() => router.push(href, { scroll: false }));
   }
   function chooseService(next: CreatorService) {
+    if (next === service) return;
     let a = from;
     let b = to;
     if (next === "aeropuerto" && a?.kind !== "airport" && b?.kind !== "airport") {
@@ -237,20 +254,19 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
     requestSwap(() => go(to, from, explicit, service === "aeropuerto" ? ["tramos"] : []));
   }
   const worldwide = explicit === "especial" || explicit === "excursion";
-  return <section className={styles.search} aria-label="Recorrido y servicio" aria-busy={pending}>
-    <div className={styles.fields}>
-      <Endpoint side="from" selected={from} choices={origins} worldwide={worldwide} pending={pending} onSelect={p => chooseEndpoint(p, to)} />
-      <button className={styles.swap} type="button" aria-label="Invertir origen y destino" disabled={pending || (!from && !to)} onClick={swap}>⇄</button>
-      <Endpoint side="to" selected={to} choices={destinations} worldwide={worldwide} pending={pending} onSelect={p => chooseEndpoint(from, p)} />
+  return <>
+    <div ref={servicesRef} className={styles.services} role="group" aria-label="Servicios" aria-busy={pending}>
+      {Object.entries(creatorServices).map(([key, label]) => (
+        <button type="button" key={key} className="ghost-button" aria-pressed={service === key}
+          disabled={pending} onClick={() => chooseService(key as CreatorService)}>{label}</button>
+      ))}
     </div>
-    <div className={styles.service}>
-      {service && <strong>{creatorServices[service]}</strong>}
-      <button type="button" className={styles.action} disabled={pending} aria-expanded={menu} aria-controls={menuId}
-        onClick={() => setMenu(!menu)}>{service ? "Elegir otro servicio" : "Elegir servicio"}</button>
-    </div>
-    {menu && <div className={styles.services} id={menuId} role="group" aria-label="Servicios">
-      {Object.entries(creatorServices).map(([key, label]) => <button type="button" key={key}
-        className="ghost-button" onClick={() => chooseService(key as CreatorService)}>{label}</button>)}
-    </div>}
-  </section>;
+    <section className={styles.search} aria-label="Recorrido y servicio" aria-busy={pending}>
+      <div className={styles.fields}>
+        <Endpoint side="from" selected={from} choices={origins} worldwide={worldwide} pending={pending} onSelect={p => chooseEndpoint(p, to)} />
+        <button className={styles.swap} type="button" aria-label="Invertir origen y destino" disabled={pending || (!from && !to)} onClick={swap}>⇄</button>
+        <Endpoint side="to" selected={to} choices={destinations} worldwide={worldwide} pending={pending} onSelect={p => chooseEndpoint(from, p)} />
+      </div>
+    </section>
+  </>;
 }

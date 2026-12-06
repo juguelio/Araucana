@@ -22,9 +22,23 @@
 .list { overflow: auto; max-height: min(18rem, 42vh); }
 .option { width: 100%; display: grid; gap: .1rem; padding: .55rem .65rem; text-align: left; background: white; border: 1px solid transparent; border-radius: 6px; }
 .option:hover { background: #edf5f1; }
-.service, .services { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .7rem; }
+.services {
+  position: sticky;
+  top: var(--creator-nav-height, 0px);
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .5rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.services button:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .action { border: 0; padding: .3rem .2rem; background: none; color: #1d5b49; text-decoration: underline; text-underline-offset: .2rem; }
 @media (max-width: 620px) {
+  .services { gap: .3rem; padding: .35rem; }
+  .services button { flex: 1 1 28%; min-width: 0; min-height: 42px; padding: .3rem; border-radius: 9px; font-size: .875rem; line-height: 1.1; }
   .fields { grid-template-columns: 1fr auto; }
   .endpoint:last-child { grid-column: 1 / -1; }
   .popover, .endpoint:last-child .popover { right: auto; left: 0; width: 100%; min-width: min(15rem, 70vw); }

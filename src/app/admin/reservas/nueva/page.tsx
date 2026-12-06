@@ -103,7 +103,7 @@ export default async function NewReservationPage({ searchParams }: {
             : "Elegí el origen y el destino para ver las salidas regulares."}</p>}
           {(service === "especial" || service === "excursion" || service === "concesion") &&
             <OtherServiceForm key={formKey} service={service} {...endpoints} params={params} />}
-          {!service && from && to && <p role="status">No hay un servicio regular para este recorrido. Usá «Elegir servicio» para continuar.</p>}
+          {!service && from && to && <p role="status">No hay un servicio regular para este recorrido. Elegí un servicio para continuar.</p>}
         </AirportSwapGuard>
       </section>
     </AdminShell>

@@ -50,11 +50,30 @@ test.beforeEach(async ({ context }) => {
 });
 test.afterAll(() => db.$disconnect());
 
+test("los cinco servicios siguen visibles al recorrer el formulario en escritorio y celular", async ({ page }) => {
+  await page.goto("/admin/reservas/nueva");
+  const services = page.getByRole("group", { name: "Servicios", exact: true });
+  const buttons = services.getByRole("button");
+  await expect(buttons).toHaveText(["Aeropuerto", "Transporte público", "Viajes especiales", "Excursiones", "Concesiones"]);
+  await expect(services.getByRole("button", { pressed: true })).toHaveCount(0);
+  await services.getByRole("button", { name: "Viajes especiales" }).click();
+  await expect(services.getByRole("button", { name: "Viajes especiales", pressed: true })).toBeVisible();
+
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 680 });
+    await page.evaluate(() => window.scrollTo({ top: 600, behavior: "instant" }));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+    for (const button of await buttons.all()) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+      await button.click({ trial: true });
+    }
+  }
+});
+
 test("un recorrido regular pasa a viaje especial con el hotel y sin consumir cupo", async ({ page }) => {
   await page.goto("/admin/reservas/nueva?" + new URLSearchParams({
     servicio: "regular", origenLugar: JSON.stringify(hotel), destinoLugar: JSON.stringify(traful)
   }));
-  await page.getByRole("button", { name: /Elegir (otro )?servicio/i }).click();
   await page.getByRole("group", { name: "Servicios" }).getByRole("button", { name: "Viajes especiales" }).click();
   const form = page.locator("form").filter({ has: page.getByLabel(/Cliente o grupo/) });
   await expect(form.getByRole("combobox", { name: "Desde", exact: true })).toHaveValue(hotel.label);
