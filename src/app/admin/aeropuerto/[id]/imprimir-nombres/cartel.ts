@@ -3,14 +3,31 @@
  * nombres lo más grandes que entren. El pasajero busca su nombre entre otros carteles a varios metros:
  * el nombre manda; el logo y «Bienvenidos» quedan arriba, más chicos.
  *
- * El tamaño se estima sin medir el texto (se imprime desde el servidor): cada letra mayúscula de Arial
- * en negrita ocupa como mucho ~0,72 de su alto, y cada renglón 1,1. Si no entra en una columna, prueba
- * con dos.
+ * El tamaño se estima sin medir el texto (se imprime desde el servidor): se suman los anchos reales de
+ * las letras en Arial negrita y cada renglón ocupa 1,1. Si no entra en una columna, prueba con dos.
  */
 
 /** La zona de nombres de la hoja apaisada, en mm (A4 297 × 210, sin márgenes, logo y pie). */
 export const ZONA = { ancho: 265, alto: 122 };
-const ANCHO_LETRA = 0.7;
+/**
+ * Ancho de cada letra en Arial negrita, en em, medido en Chrome con el texto en mayúsculas (que es como
+ * se imprime). Con un promedio fijo de 0,7 por letra los nombres con M, O o W quedaban cortos de cálculo
+ * —«Montenegro» promedia 0,73— y el apellido se cortaba contra el borde de la hoja.
+ */
+const ANCHO_DE_LETRA: Record<string, number> = {
+  A: 0.722, B: 0.722, C: 0.722, D: 0.722, E: 0.667, F: 0.611, G: 0.778, H: 0.722, I: 0.278, J: 0.556,
+  K: 0.722, L: 0.611, M: 0.833, N: 0.722, O: 0.778, P: 0.667, Q: 0.778, R: 0.722, S: 0.667, T: 0.611,
+  U: 0.722, V: 0.667, W: 0.944, X: 0.667, Y: 0.667, Z: 0.611,
+  Á: 0.722, É: 0.667, Í: 0.278, Ó: 0.778, Ú: 0.722, Ü: 0.722, Ñ: 0.722,
+  " ": 0.278, ".": 0.278, ",": 0.278, "-": 0.333, "'": 0.191
+};
+/** Lo que no esté en la tabla se mide como la letra más ancha: el nombre sale más chico, nunca cortado. */
+const ANCHO_DESCONOCIDO = 0.944;
+/**
+ * El renglón tiene que entrar con aire. Las medidas son de Arial; si el navegador que imprime no la tiene
+ * cae en otra sans (DejaVu, por ejemplo) que ocupa ~4 % más, y con el texto pegado al borde se corta.
+ */
+const AIRE = 0.92;
 const RENGLON = 1.1;
 const ENTRE_COLUMNAS = 12;
 const MM_POR_PUNTO = 0.3528;
@@ -39,15 +56,22 @@ export function enDosRenglones(nombre: string): string[] {
   return mejor;
 }
 
+/** Lo que ocupa un renglón, en em: la suma de sus letras (mayúsculas, como se imprime). */
+export function anchoDelRenglon(renglon: string): number {
+  let ancho = 0;
+  for (const letra of renglon.toUpperCase()) ancho += ANCHO_DE_LETRA[letra] ?? ANCHO_DESCONOCIDO;
+  return ancho;
+}
+
 function puntosPara(nombres: string[][], columnas: 1 | 2) {
   // En dos columnas cada nombre ocupa su lugar en la grilla: cuenta el más alto de cada fila.
   const filas = Array.from({ length: Math.ceil(nombres.length / columnas) }, (_, fila) =>
     Math.max(...nombres.slice(fila * columnas, (fila + 1) * columnas).map((n) => n.length)));
   const renglones = filas.reduce((total, alto) => total + alto, 0) + (filas.length - 1) * ENTRE_NOMBRES / RENGLON;
-  const ancho = (ZONA.ancho - (columnas - 1) * ENTRE_COLUMNAS) / columnas;
-  const largo = Math.max(...nombres.flat().map((renglon) => renglon.length), 1);
+  const ancho = ((ZONA.ancho - (columnas - 1) * ENTRE_COLUMNAS) / columnas) * AIRE;
+  const anchoTexto = Math.max(...nombres.flat().map(anchoDelRenglon), 0.1);
   const porAlto = ZONA.alto / (renglones * RENGLON);
-  const porAncho = ancho / (largo * ANCHO_LETRA);
+  const porAncho = ancho / anchoTexto;
   return Math.min(porAlto, porAncho) / MM_POR_PUNTO;
 }
 
