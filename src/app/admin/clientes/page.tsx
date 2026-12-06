@@ -133,7 +133,8 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
                     </>
                   ) : "—"}
                 </td>
-                <td>{client.reservations}</td>
+                <td><Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(client.name)}#reservas-derivadas`}
+                  aria-label={`Ver reservas derivadas de ${client.name}`} prefetch={false}>{client.reservations}</Link></td>
                 {verPlata && <td><BalanceSummary account={balances?.get(client.name)} /></td>}
                 <td>
                   <div className="form-actions">

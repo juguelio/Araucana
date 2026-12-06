@@ -56,8 +56,17 @@ test("liquida traslados netos, excursiones con comisión y pagos de la agencia",
       totalCents: 3600000, referredBy: agency,
       passengerId: passenger.id
     } });
+    await db.reservation.create({ data: {
+      code: token + "-cancelada", shortCode: token.slice(0, 8) + "-C", status: "CANCELLED",
+      totalCents: 0, referredBy: agency, passengerId: passenger.id
+    } });
     expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
-    await page.goto(`/admin/clientes?cliente=${encodeURIComponent(agency)}`);
+    await page.goto("/admin/clientes");
+    await page.getByRole("link", { name: `Ver reservas derivadas de ${agency}` }).click();
+    const referrals = page.getByRole("table", { name: "Reservas derivadas" });
+    const bookingLink = referrals.getByRole("link", { name: token.slice(0, 8), exact: true });
+    await expect(bookingLink).toHaveAttribute("href", `/admin/reservas/${token}`);
+    await expect(referrals.getByRole("row").filter({ hasText: "Cancelada" })).toContainText(token.slice(0, 8) + "-C");
     const account = page.getByRole("region", { name: "Cuenta corriente", exact: true });
     const moves = page.getByRole("region", { name: "Movimientos de la agencia" });
     await page.getByText("Agregar servicio al catálogo", { exact: true }).click();
@@ -75,6 +84,7 @@ test("liquida traslados netos, excursiones con comisión y pagos de la agencia",
     await moves.getByLabel("Cobrado por Araucana").fill("5000");
     await moves.getByRole("button", { name: "Registrar movimiento" }).click();
     await expect(account).toContainText(/Nos deben.*19.000/);
+    await expect(bookingLink).toBeVisible();
     await expect(moves).toContainText(/Adicional de la agencia.*6.000/);
     await moves.getByLabel("Movimiento", { exact: true }).selectOption("AGENCY_SERVICE");
     await moves.getByLabel("Servicio de la agencia").selectOption({ label: "Excursión de prueba" });
@@ -98,7 +108,7 @@ test("liquida traslados netos, excursiones con comisión y pagos de la agencia",
     await db.$transaction([
       db.agencyMovement.deleteMany({ where: { agencyName: agency } }),
       db.agencyService.deleteMany({ where: { agencyName: agency } }),
-      db.reservation.deleteMany({ where: { code: token } }),
+      db.reservation.deleteMany({ where: { referredBy: agency } }),
       db.passenger.deleteMany({ where: { id: token } }),
       db.referralAgency.deleteMany({ where: { name: agency } }),
       db.user.delete({ where: { id: actor.id } })
