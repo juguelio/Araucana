@@ -18,7 +18,10 @@ test.beforeAll(async () => {
       to: direction === "DEPARTURE" ? "Aeropuerto Chapelco" : origin, via: "Directo", category: "Aeropuerto", bookingMode: "AIRPORT", specialType: direction,
       stops: [], description: "Traslado de prueba", durationMin: 40, priceCents: 1000000 }});
   }
-  const vehicle = await db.vehicle.create({ data: { name: suffix, seats: { create: [{ number: "1", row: 1, column: 1 }, { number: "2", row: 1, column: 2 }] } } });
+  const vehicle = await db.vehicle.create({ data: { name: suffix, seats: { create: [
+    { number: "1", row: 1, column: 1 }, { number: "2", row: 1, column: 2 },
+    { number: "3", row: 2, column: 1 }, { number: "4", row: 2, column: 2 }
+  ] } } });
   for (const [i, [from, to]] of [[origin, terminal], [terminal, origin]].entries()) {
     const departureAt = new Date(Date.now() + (7 + i) * 86400000);
     await db.schedule.create({ data: {
@@ -103,31 +106,110 @@ test("el buscador de rutas conserva el vuelo elegido al continuar o agregar vuel
   await expect(search.getByRole("link", {name: /Agregar vuelta/})).toHaveAttribute("href", /ida-y-vuelta.*vuelo=flight-test/);
 });
 
+async function elegirLugar(page: Page, campo: "desde" | "hacia", busqueda: string, nombre: RegExp) {
+  const boton = page.locator(`[data-campo="${campo}"]`);
+  if (await boton.getAttribute("aria-expanded") !== "true") await boton.click();
+  await page.getByRole("combobox").fill(busqueda);
+  await page.getByRole("option", { name: nombre }).first().click();
+}
+
+async function entrarAlMostrador(page: Page) {
+  const direccionesLocales = ["127.0.0.1", "::1", "::ffff:127.0.0.1"];
+  const clavesDeLogin = direccionesLocales.flatMap(ip => [`acceso-corta:${ip}`, `acceso-hora:${ip}`]);
+  await db.rateLimitHit.deleteMany({ where: { key: { in: clavesDeLogin } } });
+  const respuesta = await page.request.post("/api/v1/auth/login", { data: { email, password: suffix } });
+  expect(respuesta.status()).toBe(200);
+  if (process.env.PLAYWRIGHT_USE_BUILD === "1") {
+    const { token } = await respuesta.json();
+    await page.context().addCookies([{ name: "araucana_session", value: token, domain: new URL(respuesta.url()).hostname, path: "/", httpOnly: true }]);
+  }
+}
+
+// Reproduce dos POST reales de la misma acción, incluso si el navegador deshabilita el botón al primer clic.
+async function enviarReservaDosVeces(page: Page, boton: string) {
+  let redirecciones: (string | undefined)[] = [];
+  await page.route("**/admin/reservas/nueva**", async (route) => {
+    if (route.request().method() !== "POST" || !route.request().headers()["next-action"]) return route.continue();
+    const respuestas = await Promise.all([route.fetch({ maxRedirects: 0 }), route.fetch({ maxRedirects: 0 })]);
+    redirecciones = respuestas.map(r => r.headers()["x-action-redirect"] ?? r.headers().location);
+    await route.fulfill({ response: respuestas[0] });
+  });
+  await page.getByRole("button", { name: boton, exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
+  expect(redirecciones).toHaveLength(2);
+  expect(redirecciones[0]).toContain(new URL(page.url()).pathname);
+  expect(redirecciones[1]).toBe(redirecciones[0]);
+}
+
 test("el mostrador selecciona la subida y la bajada en Desde y Hacia", async ({ page }) => {
-  expect((await page.request.post("/api/v1/auth/login", { data: { email, password: suffix } })).status()).toBe(200);
+  await entrarAlMostrador(page);
   await page.goto("/admin/reservas/nueva");
-  await waitForCheckout(page);
-  await page.locator('[data-campo="desde"]').click();
-  await page.getByRole("radio", { name: /Río Hermoso/ }).click();
-  await expect(page).toHaveURL(/desde=/);
-  await page.locator('[data-campo="hacia"]').click();
-  await page.getByRole("radio", { name: /Falkner/ }).click();
+  await elegirLugar(page, "desde", "Río Hermoso", /Río Hermoso/);
+  await elegirLugar(page, "hacia", "Falkner", /Falkner/);
   await page.locator(".trip-search-flight").first().click();
   await page.locator('[data-campo="agregar-vuelta"]').click();
   await page.locator(".trip-search-flight").first().click();
   await expect(page.locator('input[name="boardingStop"]')).toHaveValue("Río Hermoso");
+  await expect(page.getByRole("checkbox", { name: /Confirmo la subida en la Terminal/ })).toHaveCount(0);
   await expect(page.locator('input[name="returnBoardingStop"]')).toHaveValue("Falkner");
   await expect(page.locator("aside .price")).toContainText(/12[.]000/);
   await page.getByLabel("Nombre", { exact: true }).fill("Ana");
   await page.getByLabel("Apellido").fill("Del Lago");
   await page.getByLabel("Codigo de pais").selectOption("+54");
   await page.getByLabel("Telefono").fill("9 294 400 0000");
-  await page.getByRole("button", { name: "Crear ida y vuelta" }).click();
-  await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
+  await enviarReservaDosVeces(page, "Crear ida y vuelta");
   const code = page.url().split("/").at(-1);
   const ida = await db.reservation.findUniqueOrThrow({ where: { code } });
   expect(ida).toMatchObject({ boardingStop: "Río Hermoso", dropoffStop: "Falkner", totalCents: 600000 });
   expect(ida.roundTripId).toBeTruthy();
+  const tramos = await db.reservation.findMany({ where: { createdByUserId: ida.createdByUserId, passenger: { lastName: "Del Lago" } }, include: { serviceTickets: true } });
+  expect(tramos).toHaveLength(2);
+  expect(tramos.map(tramo => [tramo.passengerCount, tramo.serviceTickets.length])).toEqual([[1, 1], [1, 1]]);
   expect(await db.reservation.findFirstOrThrow({ where: { roundTripId: ida.roundTripId, id: { not: ida.id } } }))
     .toMatchObject({ boardingStop: "Falkner", dropoffStop: "Río Hermoso", totalCents: 600000 });
+});
+
+test("desde un hotel muestra salidas antes de confirmar la terminal y la imprime en el boleto", async ({ page }) => {
+  await entrarAlMostrador(page);
+  await page.goto("/admin/reservas/nueva");
+  await elegirLugar(page, "desde", "Hotel Paraiso", /Hotel Paraíso Casa de Montaña/i);
+  await elegirLugar(page, "hacia", "Villa Traful", /Villa Traful/);
+
+  const terminalSma = "Terminal de Ómnibus de San Martín de los Andes";
+  const confirmacion = page.getByRole("checkbox", { name: `Confirmo la subida en la ${terminalSma}` });
+  await expect(page.locator(".trip-search-flight").first()).toBeVisible();
+  await expect(confirmacion).toHaveCount(0);
+  await page.locator(".trip-search-flight").first().click();
+  await expect(confirmacion).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Confirmá la parada de subida" })).toBeVisible();
+  await confirmacion.check();
+  await page.getByLabel("Nombre", { exact: true }).fill("Pasajera");
+  await page.getByLabel("Apellido").fill("Del Hotel");
+  await page.getByLabel("Codigo de pais").selectOption("+54");
+  await page.getByLabel("Telefono").fill("9 294 400 0000");
+  await enviarReservaDosVeces(page, "Crear reserva");
+  const code = page.url().split("/").at(-1);
+  const guardada = await db.reservation.findUniqueOrThrow({ where: { code }, include: { schedule: { include: { route: true } } } });
+  const reservas = await db.reservation.findMany({ where: { createdByUserId: guardada.createdByUserId, passenger: { lastName: "Del Hotel" } }, include: { serviceTickets: true } });
+  expect(reservas.map(reserva => [reserva.passengerCount, reserva.serviceTickets.length])).toEqual([[1, 1]]);
+  expect(guardada.boardingStop).toBeNull();
+  expect(guardada.schedule?.route.from).toMatch(/San Mart[ií]n de los Andes/);
+  await expect(page.getByRole("link", { name: terminalSma, exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Abrir boleto" }).click();
+  await expect(page.locator(".boleto-recorrido strong").first()).toHaveText(terminalSma);
+});
+
+test("el día pedido desde un enlace sin salidas queda visible y permite elegir otro con servicio", async ({ page }) => {
+  await entrarAlMostrador(page);
+  for (const [campo, valor, etiqueta, alternativa] of [
+    ["date", "2025-01-01", "mié 1 ene", "el próximo con salidas"],
+    ["fecha", "2099-12-31", "jue 31 dic", "el último día con salidas"]
+  ]) {
+    const query = new URLSearchParams({ servicio: "regular", desde: origin, hacia: terminal, [campo]: valor });
+    await page.goto(`/admin/reservas/nueva?${query}`);
+    await expect(page.locator('[data-campo="ida"]')).toContainText(etiqueta);
+    await expect(page.getByText(/No hay salidas con lugar ese día/)).toBeVisible();
+    await page.getByRole("button", { name: new RegExp(alternativa) }).click();
+    await expect(page.locator(".trip-search-flight").first()).toBeVisible();
+  }
 });

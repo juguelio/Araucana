@@ -9,6 +9,8 @@ import { avisoItinerario } from "@/lib/airport/data-quality";
 import { tramoDeVuelo } from "@/lib/airport/airports";
 import { PrivateAirportContext } from "../private-airport-context";
 import { separarVuelosDelSelector } from "@/lib/airport/flight-selector";
+import { useCreatorAirportPlace } from "../use-creator-airport-place";
+import { useAirportSwapGuard } from "@/app/admin/aeropuerto/reservar/airport-swap-guard";
 import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import { hrefConViaje } from "../airport-trip-options";
 import Link from "next/link";
@@ -18,7 +20,8 @@ import { nuevaClaveDeIdempotencia } from "@/lib/booking/idempotency";
 import { AirportPlaceSearch, type AirportSelectedPlace } from "@/components/airport-place-search";
 import { googlePickupConfigured } from "@/lib/airport/google-maps";
 import type { AirportOfficePickup } from "@/lib/airport/office-pickup";
-import { isInsideAirportPickupZone, OUTSIDE_PICKUP_ZONE, type AirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
+import { nombreDelLugarSugerido } from "../pickup-name";
+import { isExactPickupInCoverage, isInsideAirportPickupZone, OUTSIDE_PICKUP_ZONE, type AirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
 import { airportPickupDateTime } from "@/lib/airport/pickup-start";
 import type { PickupPrecision } from "@/lib/airport/place-suggestions";
 import { MapPointAddress } from "@/components/map-point-address";
@@ -68,6 +71,9 @@ function inicioDeRecorrida(vuelo: FlightOption) {
 }
 
 type RoundTripCheckoutFormProps = {
+  unified?: boolean;
+  initialPlace?: AirportSelectedPlace;
+  initialAgency?: string;
   route: { slug: string; from: string; to: string; priceCents: number; currency: string };
   fares: Record<"ARRIVAL" | "DEPARTURE", Fare>;
   initialDate: string;
@@ -92,6 +98,7 @@ type RoundTripCheckoutFormProps = {
 };
 
 type LugarPickup = {
+  name?: string;
   label: string;
   point: PickupPoint | null;
   precision: PickupPrecision | null;
@@ -102,6 +109,18 @@ type LugarPickup = {
 };
 
 const lugarVacio: LugarPickup = { label: "", point: null, precision: null, approximate: false, elegido: false, origen: "busqueda" };
+function lugarDeBusqueda(place: AirportSelectedPlace, unified: boolean, coverage: AirportCoverage): LugarPickup {
+  return {
+    label: place.label.slice(0, 160),
+    name: nombreDelLugarSugerido(place),
+    point: place.point,
+    precision: place.precision,
+    approximate: place.approximate,
+    elegido: unified ? isExactPickupInCoverage(place, coverage) : true,
+    origen: "busqueda"
+  };
+}
+
 type Sentido = "ARRIVAL" | "DEPARTURE";
 
 type TramoCreado = {
@@ -156,7 +175,7 @@ function descripcionVuelo(vuelo: FlightOption) {
 
 type LugaresExtra = { desde: LugarDeOtroServicio[]; hacia: LugarDeOtroServicio[] };
 
-export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlights, coverage, extras, officePickup = null, fromAdmin = false, singleHrefs, initialOrder = "ARRIVAL", initialFirstFlightId, lugaresExtra, locale, abrirLaVuelta = false }: RoundTripCheckoutFormProps) {
+export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlights, coverage, extras, officePickup = null, fromAdmin = false, singleHrefs, initialOrder = "ARRIVAL", initialFirstFlightId, lugaresExtra, locale, abrirLaVuelta = false, initialPlace, initialAgency = "", unified = false }: RoundTripCheckoutFormProps) {
   /**
    * Cuál de los dos tramos va primero en el calendario. `ARRIVAL` = llego a San Martín y después
    * me voy (CPC → SMA, SMA → CPC); `DEPARTURE` = me voy y después vuelvo (SMA → CPC, CPC → SMA).
@@ -176,11 +195,19 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
   const [vuelosVuelta, setVuelosVuelta] = useState<FlightOption[]>(initialFlights);
   const [llegadaId, setLlegadaId] = useState(initialOrder === "ARRIVAL" ? vueloQueVino : "");
   const [vueltaId, setVueltaId] = useState(initialOrder === "DEPARTURE" ? vueloQueVino : "");
+  const { setNeedsConfirmation } = useAirportSwapGuard();
+  useEffect(() => {
+    if (!unified) return;
+    setNeedsConfirmation(Boolean(llegadaId || vueltaId));
+    return () => setNeedsConfirmation(false);
+  }, [unified, llegadaId, vueltaId, setNeedsConfirmation]);
   const [cargandoLlegada, setCargandoLlegada] = useState(false);
   const [cargandoVuelta, setCargandoVuelta] = useState(false);
 
-  const [pickupLlegada, setPickupLlegada] = useState<LugarPickup>(lugarVacio);
-  const [pickupVuelta, setPickupVuelta] = useState<LugarPickup>(lugarVacio);
+  const [pickupLlegada, setPickupLlegada] = useState<LugarPickup>(() =>
+    initialPlace && initialOrder === "ARRIVAL" ? lugarDeBusqueda(initialPlace, unified, coverage) : lugarVacio);
+  const [pickupVuelta, setPickupVuelta] = useState<LugarPickup>(() =>
+    initialPlace && initialOrder === "DEPARTURE" ? lugarDeBusqueda(initialPlace, unified, coverage) : lugarVacio);
   /** «¿La vuelta es en el mismo lugar?»: se contesta con dos botones; hasta entonces se copia el primero. */
   const [respuestaMismo, setRespuestaMismo] = useState<"si" | "no" | null>(null);
   const mismoLugar = respuestaMismo !== "no";
@@ -188,6 +215,7 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
   const datosRef = useRef<HTMLElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
   /** «Usar mi ubicación actual»: qué tarjeta está esperando al GPS y el error de cada una. */
+  const locationRequests = useRef({ ARRIVAL: 0, DEPARTURE: 0 });
   const [ubicando, setUbicando] = useState<Sentido | null>(null);
   const [errorUbicacion, setErrorUbicacion] = useState<Partial<Record<Sentido, string>>>({});
   const preguntaRef = useRef<HTMLDivElement>(null);
@@ -199,7 +227,7 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
   // Derivación de otra agencia (#109): sólo existe en el alta del panel y vale para los dos tramos.
   const [customPrice, setCustomPrice] = useState("");
   const [departurePrice, setDeparturePrice] = useState("");
-  const [referredBy, setReferredBy] = useState("");
+  const [referredBy, setReferredBy] = useState(initialAgency);
   const [passenger, setPassenger] = useState<PassengerForm>(initialPassenger);
   const [fieldErrors, setFieldErrors] = useState<PassengerFieldErrors>({});
 
@@ -365,8 +393,14 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
   /** Una tarjeta de lugar: atajo de la sucursal, buscador, dirección elegida y mapa con el pin. */
   function tarjetaLugar(sentido: "ARRIVAL" | "DEPARTURE", titulo: string, numero: number, deshabilitado: boolean) {
     const lugar = sentido === "ARRIVAL" ? pickupLlegada : pickupVuelta;
+    const fromCreator = unified && initialPlace && sentido === initialOrder && lugar.label === initialPlace.label.slice(0, 160);
+    const outside = Boolean(coverage.enabled && lugar.point && !isInsideAirportPickupZone(lugar.point, coverage));
     function markPoint(point: PickupPoint) {
-      ponerLugar(sentido, { ...lugarVacio, point, origen: "mapa" });
+      if (unified && lugar.origen === "busqueda" && lugar.label) {
+        ponerLugar(sentido, { ...lugar, point, precision: "exact", approximate: false, elegido: true });
+      } else {
+        ponerLugar(sentido, { ...lugarVacio, point, origen: "mapa" });
+      }
     }
     return (
       <section key={sentido} className="leg-card" data-done={Boolean(lugar.elegido && lugar.point)} data-muted={deshabilitado}>
@@ -404,15 +438,19 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
           ) : null}
         </div>
         {errorUbicacion[sentido] ? <p className="field-error" role="alert">{errorUbicacion[sentido]}</p> : null}
-        <p className="place-or">o escribí la dirección:</p>
-        <AirportPlaceSearch
-          coverage={coverage}
-          useGoogle={googlePickupConfigured}
-          disabled={deshabilitado}
-          onChange={() => (sentido === "ARRIVAL" ? setPickupLlegada(lugarVacio) : setPickupVuelta(lugarVacio))}
-          onSelect={(place) => elegirLugar(sentido, place)}
-        />
-        {lugar.elegido ? (
+        {!fromCreator && (
+          <>
+            <p className="place-or">o escribí la dirección:</p>
+            <AirportPlaceSearch
+              coverage={coverage}
+              useGoogle={googlePickupConfigured}
+              disabled={deshabilitado}
+              onChange={() => (sentido === "ARRIVAL" ? setPickupLlegada(lugarVacio) : setPickupVuelta(lugarVacio))}
+              onSelect={(place) => elegirLugar(sentido, place)}
+            />
+          </>
+        )}
+        {lugar.elegido || lugar.label ? (
           <p className="muted">
             <strong>{lugar.label || "Punto elegido en el mapa"}</strong>
             {lugar.approximate ? " · referencia (no encontramos la altura exacta)" : ""}
@@ -422,6 +460,12 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
           <AirportDraggableMap point={lugar.point} approximate={lugar.approximate} precision={lugar.precision}
             disabled={deshabilitado} onMove={(point) => { markPoint(point); return true; }} onSelect={markPoint} />
         </PickupMapSection>
+        {unified && lugar.point && !lugar.elegido && !outside ? (
+          <button type="button" className="ghost-button" disabled={deshabilitado}
+            onClick={() => ponerLugar(sentido, { ...lugar, elegido: true })}>Confirmar el punto de este tramo</button>
+        ) : null}
+        {unified && outside &&
+          <p className="field-error" role="alert">{OUTSIDE_PICKUP_ZONE}</p>}
         {lugar.origen === "mapa" && lugar.point ? <MapPointAddress point={lugar.point} onResult={(label) => {
           ponerLugar(sentido, { ...lugar, label, elegido: true });
         }} /> : null}
@@ -476,16 +520,14 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
     setCargando(false);
   }
 
+  useCreatorAirportPlace(initialPlace, place => {
+    locationRequests.current[tramoAncla]++;
+    setUbicando(current => current === tramoAncla ? null : current);
+    ponerLugar(tramoAncla, place ? lugarDeBusqueda(place, unified, coverage) : lugarVacio);
+  });
+
   function elegirLugar(sentido: "ARRIVAL" | "DEPARTURE", place: AirportSelectedPlace) {
-    const lugar: LugarPickup = {
-      label: place.label.slice(0, 160),
-      point: place.point,
-      precision: place.precision,
-      approximate: place.approximate,
-      elegido: true,
-      origen: "busqueda"
-    };
-    ponerLugar(sentido, lugar);
+    ponerLugar(sentido, lugarDeBusqueda(place, unified, coverage));
   }
 
   /** Con «mismo lugar» sólo escribe el primer tramo; el otro se copia solo. */
@@ -503,9 +545,11 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
       setErrorUbicacion((actual) => ({ ...actual, [sentido]: "Este navegador no da la ubicación. Buscá la dirección abajo." }));
       return;
     }
+    const request = ++locationRequests.current[sentido];
     setUbicando(sentido);
     setErrorUbicacion((actual) => ({ ...actual, [sentido]: undefined }));
     navigator.geolocation.getCurrentPosition(({ coords }) => {
+      if (request !== locationRequests.current[sentido]) return;
       setUbicando(null);
       ponerLugar(sentido, {
         label: "Tu ubicación actual",
@@ -516,6 +560,7 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
         origen: "ubicacion"
       });
     }, () => {
+      if (request !== locationRequests.current[sentido]) return;
       setUbicando(null);
       setErrorUbicacion((actual) => ({ ...actual, [sentido]: "No pudimos saber dónde estás. Revisá el permiso de ubicación o buscá la dirección abajo." }));
     }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
@@ -581,7 +626,7 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
   /** Lo que viaja a la API por cada tramo: la ubicación del teléfono va sólo como punto. */
   function pickupDelPedido(lugar: LugarPickup) {
     return {
-      pickupName: lugar.origen === "sucursal" && officePickup ? officePickup.label : undefined,
+      pickupName: lugar.origen === "sucursal" && officePickup ? officePickup.label : lugar.name || undefined,
       pickupAddress: lugar.origen === "ubicacion" ? undefined : lugar.label || undefined,
       pickupPoint: lugar.point ?? undefined
     };
@@ -680,7 +725,7 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
   }
 
   const searchBar = (
-    <TripSearchBar locale={locale}
+    <TripSearchBar unified={unified} locale={locale}
       orden={orden}
       lugaresExtra={privateCheckout ? undefined : lugaresExtra}
       abrirLaVuelta={abrirLaVuelta}
@@ -756,8 +801,8 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
                 <p className="eyebrow">Los vuelos</p>
                 <h2 className="route-title">Tus dos vuelos</h2>
                 <p className="muted">
-                  Tocá cada recuadro para elegir: desde dónde sale, adónde va, y el día y el vuelo de la ida
-                  y de la vuelta. La vuelta puede ser otro día.
+                  {unified ? "Elegí el día y el vuelo de cada tramo." :
+                    "Tocá cada recuadro para elegir: desde dónde sale, adónde va, y el día y el vuelo de la ida y de la vuelta. La vuelta puede ser otro día."}
                 </p>
               </div>
 

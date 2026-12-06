@@ -180,7 +180,7 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
   await login(page.request, email, password);
   await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
   const privada = page.getByRole("checkbox", { name: /Privada · nave exclusiva/ });
-  const lugares = page.locator(".trip-search-places-row").last();
+  const lugares = page.getByRole("region", { name: "Recorrido y servicio" });
   async function comprobarUbicacion() {
     const [fila, opcion] = await Promise.all([lugares.boundingBox(), privada.boundingBox()]);
     expect(fila && opcion && opcion.y >= fila.y + fila.height).toBe(true);
@@ -195,7 +195,7 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
   await ida.locator('[data-campo="hacia"]').click();
   await anotarDireccion(page, "Destino 1", "Villa Traful");
   await page.getByRole("button", { name: "Listo", exact: true }).click();
-  await page.getByRole("button", { name: /Invertir: cambiar desde y hacia/ }).click();
+  await page.getByRole("button", { name: "Invertir origen y destino" }).click();
   await expect(ida.locator('[data-campo="desde"]')).toContainText("Villa Traful");
   await page.locator('[data-campo="DEPARTURE"]').click();
   await page.getByRole("button", { name: new RegExp("17:00.*Vuelo " + departure.number) }).click();
@@ -211,7 +211,7 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
   await page.getByRole("button", { name: /15\/11/ }).click();
   await page.getByRole("button", { name: new RegExp("Vuelo " + arrival.number) }).click();
   await expect(inbound).toContainText(arrival.number);
-  await page.getByRole("button", { name: /Invertir: cambiar desde y hacia/ }).click();
+  await page.getByRole("button", { name: "Invertir origen y destino" }).click();
   await page.getByRole("button", { name: "No, dejarlo así" }).click();
   await expect(ida.locator('[data-campo="desde"]')).toContainText("Villa Traful");
   await page.getByRole("button", { name: "Crear agencia" }).click();

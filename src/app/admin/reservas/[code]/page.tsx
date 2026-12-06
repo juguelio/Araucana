@@ -1,4 +1,4 @@
-import { routeStopMapUrl } from "@/lib/booking/route-stops";
+import { ParadasDeLaReserva } from "@/app/reservas/[code]/paradas-de-la-reserva";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
 import { PrivateTransferEdit } from "../../aeropuerto/reservar/private-edit";
@@ -318,11 +318,7 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
             <div>
               <span>Ruta</span>
               <strong>
-                {airport || isChapelco ? `${reservation.route.from} - ${reservation.route.to}` : <>
-                  <a className="table-link" target="_blank" rel="noreferrer" href={routeStopMapUrl(reservation.boardingStop ?? reservation.route.from, reservation.route.stops)}>{reservation.boardingStop ?? reservation.route.from}</a>
-                  {" → "}
-                  <a className="table-link" target="_blank" rel="noreferrer" href={routeStopMapUrl(reservation.dropoffStop ?? reservation.route.to, reservation.route.stops)}>{reservation.dropoffStop ?? reservation.route.to}</a>
-                </>}
+                {airport || isChapelco ? `${reservation.route.from} - ${reservation.route.to}` : <ParadasDeLaReserva reservation={reservation} />}
               </strong>
             </div>
             {airport ? (

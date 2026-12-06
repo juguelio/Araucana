@@ -1,3 +1,4 @@
+import type { AirportSelectedPlace } from "@/components/airport-place-search";
 import { AirportTransferChoice } from "./private-checkout";
 import { opcionesDeCombi } from "../combi-modal";
 import { AirportCheckoutForm } from "@/app/reservar/[slug]/airport-checkout-form";
@@ -20,7 +21,11 @@ export type ParametrosAltaAeropuerto = { date?: string; tramos?: string; sentido
  * pantalla única de «Reservar» (pedido de Jugue, 19-nov: «que todo se pueda hacer desde la misma
  * pantalla»). Es lo que antes era `/admin/aeropuerto/reservar`, que ahora redirige acá.
  */
-export async function AeropuertoAlta({ date, tramos, sentido, vuelo, abrir, lugaresExtra, sentidoPorDefecto }: ParametrosAltaAeropuerto & {
+export async function AeropuertoAlta({ date, tramos, sentido, vuelo, abrir, lugaresExtra, sentidoPorDefecto, initialPlace, agencia, unified = false, creatorHref = ALTA_AEROPUERTO }: ParametrosAltaAeropuerto & {
+  initialPlace?: AirportSelectedPlace;
+  agencia?: string;
+  unified?: boolean;
+  creatorHref?: string;
   /** Sin sentido en el link: «Reservar» abre en San Martín → Aeropuerto (salida), sin bajar sola. */
   sentidoPorDefecto?: "ARRIVAL" | "DEPARTURE";
   /** Los lugares de las rutas por salida en Desde/Hacia (19-nov: todo desde la misma pantalla). */
@@ -34,6 +39,8 @@ export async function AeropuertoAlta({ date, tramos, sentido, vuelo, abrir, luga
   const initialDate = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= today ? date : today;
   const fares = await getAirportFares();
   const route = fares.ARRIVAL ?? fares.DEPARTURE;
+  if (unified && sentidoPedido && !fares[sentidoPedido]) return <p className="muted">No hay tarifa activa para este sentido del traslado.</p>;
+  if (unified && idaYVuelta && (!fares.ARRIVAL || !fares.DEPARTURE)) return <p className="muted">La ida y vuelta necesita una tarifa activa en ambos sentidos.</p>;
   if (!route) return <p className="muted">No hay rutas de aeropuerto activas para reservar.</p>;
 
   const [flights, coverage, extras, officePickup, fleet] = await Promise.all([
@@ -42,17 +49,22 @@ export async function AeropuertoAlta({ date, tramos, sentido, vuelo, abrir, luga
   const preferredDirection = sentidoPedido ?? sentidoPorDefecto;
   const initialDirection = preferredDirection && fares[preferredDirection] ? preferredDirection : fares.ARRIVAL ? "ARRIVAL" : "DEPARTURE";
 
+  const initialAgency = agencia?.trim().slice(0, 120);
   return (
-    <AirportTransferChoice slug={route.slug} fares={fares} vehicles={fleet.naves} drivers={fleet.choferes}>
+    <AirportTransferChoice initialAgency={initialAgency} initialPlace={initialPlace} slug={route.slug} fares={fares} vehicles={fleet.naves} drivers={fleet.choferes}>
       {idaYVuelta ? (
         <RoundTripCheckoutForm
+          key={unified ? initialDirection : undefined}
+          unified={unified}
+          initialPlace={initialPlace}
+          initialAgency={initialAgency}
           fromAdmin
           // «Agregar vuelta» ya no pide un segundo toque: la vuelta entra con sus días abiertos.
           abrirLaVuelta={abrir === "vuelta"}
           lugaresExtra={lugaresExtra}
           singleHrefs={{
-            ARRIVAL: `${ALTA_AEROPUERTO}&date=${initialDate}&sentido=ARRIVAL`,
-            DEPARTURE: `${ALTA_AEROPUERTO}&date=${initialDate}&sentido=DEPARTURE`
+            ARRIVAL: `${creatorHref}&date=${initialDate}&sentido=ARRIVAL`,
+            DEPARTURE: `${creatorHref}&date=${initialDate}&sentido=DEPARTURE`
           }}
           route={route}
           fares={fares}
@@ -66,6 +78,10 @@ export async function AeropuertoAlta({ date, tramos, sentido, vuelo, abrir, luga
         />
       ) : (
         <AirportCheckoutForm
+          key={unified ? initialDirection : undefined}
+          unified={unified}
+          initialPlace={initialPlace}
+          initialAgency={initialAgency}
           fromAdmin
           lugaresExtra={lugaresExtra}
           route={route}
@@ -74,7 +90,7 @@ export async function AeropuertoAlta({ date, tramos, sentido, vuelo, abrir, luga
           startAtFlights={Boolean(sentidoPedido)}
           initialFlightId={vueloElegido}
           // «Agregar vuelta» lleva al alta de ida y vuelta, con el día, el sentido y el vuelo.
-          roundTripHref={`${ALTA_AEROPUERTO}&date=${initialDate}&tramos=ida-y-vuelta`}
+          roundTripHref={`${creatorHref}&date=${initialDate}&tramos=ida-y-vuelta`}
           initialDate={initialDate}
           initialFlights={flights}
           coverage={coverage}

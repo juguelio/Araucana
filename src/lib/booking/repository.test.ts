@@ -1460,13 +1460,16 @@ describe("ida y vuelta de una ruta regular (Nueva reserva del panel, 18-nov)", (
   it("crea los dos tramos en una transacción, con un solo pasajero y la misma clave de viaje", async () => {
     const client = new FakeBookingClient();
     conVuelta(client);
-    const resultado = await repositorio(client).createRouteRoundTripReservation(viaje, { creator: admin });
+    const contexto = { creator: admin, adminSubmissionKey: "regular/admin-1/primer-viaje" };
+    const resultado = await repositorio(client).createRouteRoundTripReservation(viaje, contexto);
 
     expect(client.transactionCallCount).toBe(1);
     expect(client.passengers).toHaveLength(1);
     expect(client.reservations).toHaveLength(2);
     expect(client.reservations.map((item) => item.scheduleId)).toEqual(["schedule-1", "schedule-vuelta"]);
     const [ida, vuelta] = client.reservations as Array<ReservationRecord & { roundTripId?: string }>;
+    expect(ida).toHaveProperty("idempotencyKey", contexto.adminSubmissionKey);
+    expect(vuelta).not.toHaveProperty("idempotencyKey");
     expect(ida.passengerId).toBe(vuelta.passengerId);
     expect(ida.roundTripId).toBeTruthy();
     expect(vuelta.roundTripId).toBe(ida.roundTripId);
@@ -1519,11 +1522,18 @@ describe("ida y vuelta de una ruta regular (Nueva reserva del panel, 18-nov)", (
 
   it("si la vuelta no se puede reservar, la ida tampoco queda", async () => {
     const client = new FakeBookingClient();
-    conVuelta(client, { status: "CLOSED" });
-    await expect(repositorio(client).createRouteRoundTripReservation(viaje)).rejects.toMatchObject({ code: "SCHEDULE_CLOSED" });
+    const vuelta = conVuelta(client, { status: "CLOSED" });
+    const contexto = { creator: admin, adminSubmissionKey: "regular/admin-1/reintento-con-vuelta" };
+    const repo = repositorio(client);
+    await expect(repo.createRouteRoundTripReservation(viaje, contexto)).rejects.toMatchObject({ code: "SCHEDULE_CLOSED" });
     expect(client.reservations).toHaveLength(0);
     expect(client.passengers).toHaveLength(0);
     expect(client.payments).toHaveLength(0);
+    expect(client.serviceTickets).toHaveLength(0);
+    vuelta.status = "OPEN";
+    await repo.createRouteRoundTripReservation(viaje, contexto);
+    expect(client.reservations[0]).toHaveProperty("idempotencyKey", contexto.adminSubmissionKey);
+    expect(client.serviceTickets).toHaveLength(2);
   });
 
   it("la vuelta tiene que ser otra salida que la ida", async () => {

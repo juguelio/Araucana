@@ -1,14 +1,16 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { bookingLocationsSchema } from "@/lib/booking/map-locations";
 import { z } from "zod";
 import { errorState, type AdminFormState } from "@/app/admin/form-state";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
-import { createReservationCode, createReservationShortCode } from "@/lib/booking/codes";
+import { isPrivateReservationCode, createReservationShortCode } from "@/lib/booking/codes";
 import { passengerDocumentError, normalizePassengerDocument, normalizePassengerPhone } from "@/lib/booking/passenger-contact";
 import { createExcursionBooking } from "@/lib/excursions/booking-repository";
 import { readForAudit, recordEntityAuditAfterCommit } from "@/lib/audit/entity";
+import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { prisma } from "@/lib/db/prisma";
 
 /**
@@ -33,8 +35,15 @@ const ventaSchema = z.object({
   notes: z.string().trim().max(400, "La nota puede tener hasta 400 caracteres.").optional().default("")
 });
 
-export async function crearVentaDeExcursionAction(_state: AdminFormState, form: FormData): Promise<AdminFormState> {
+function abrirVentaGuardada(date: string, shortCode: string): never {
+  revalidatePath("/admin/reservas/nueva");
+  revalidatePath("/admin/excursiones/planilla");
+  redirect(`/admin/excursiones/planilla?date=${date}&notice=${encodeURIComponent(`Venta ${shortCode} registrada`)}`);
+}
+
+export async function crearVentaDeExcursionAction(bookingCode: string, _state: AdminFormState, form: FormData): Promise<AdminFormState> {
   const actor = await getCurrentReservationsUserOrRedirect();
+  if (!isPrivateReservationCode(bookingCode)) return errorState("Volvé a abrir el formulario de venta.");
 
   let value: unknown;
   try {
@@ -94,7 +103,7 @@ export async function crearVentaDeExcursionAction(_state: AdminFormState, form: 
       referredBy: data.referredBy,
       notes: data.notes,
       locations: locations.data,
-      code: createReservationCode(),
+      code: bookingCode,
       shortCode: createReservationShortCode(),
       passenger: {
         firstName: data.firstName,
@@ -105,7 +114,11 @@ export async function crearVentaDeExcursionAction(_state: AdminFormState, form: 
         documentId: normalizePassengerDocument(data.documentType, data.documentId)
       }
     });
-  } catch {
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
+      const saved = await prisma.excursionBooking.findUnique({ where: { code: bookingCode }, select: { shortCode: true, departureAt: true } });
+      if (saved) return abrirVentaGuardada(argentinaDateKey(saved.departureAt), saved.shortCode);
+    }
     return errorState("No pudimos guardar la venta. Intentá nuevamente.");
   }
   const excursion = await readForAudit(() => prisma.excursion.findUnique({ where: { id: data.excursionId }, select: { name: true } }));
@@ -118,5 +131,5 @@ export async function crearVentaDeExcursionAction(_state: AdminFormState, form: 
     }
   });
 
-  redirect(`/admin/excursiones/planilla?date=${data.date}&notice=${encodeURIComponent(`Venta ${creada.shortCode} registrada`)}`);
+  abrirVentaGuardada(data.date, creada.shortCode);
 }

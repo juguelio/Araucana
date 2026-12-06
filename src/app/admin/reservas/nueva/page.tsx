@@ -1,51 +1,39 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
-import { claveDeLugar } from "@/lib/booking/place-names";
 import { listAdminRoutes, listAdminSchedules } from "@/lib/booking/repository";
-import { AeropuertoAlta, ALTA_AEROPUERTO } from "../../aeropuerto/reservar/aeropuerto-alta";
+import { mismoLugar } from "@/lib/booking/place-names";
+import { AirportSwapGuard } from "../../aeropuerto/reservar/airport-swap-guard";
+import { AeropuertoAlta } from "../../aeropuerto/reservar/aeropuerto-alta";
 import { NuevaReservaForm } from "./nueva-reserva-form";
-import { destinosDesde, origenes, serviciosDeRutas, unificarLugares } from "./viaje-utils";
-
-type NewReservationPageProps = {
-  searchParams?: Promise<{
-    notice?: string; servicio?: string; desde?: string; hacia?: string; date?: string; tramos?: string; sentido?: string; vuelo?: string;
-    /** `abrir=vuelta`: al pasar a ida y vuelta, la vuelta abre sus días sin un segundo toque. */
-    abrir?: string;
-    /** El corporativo desde el que se abrió: prellena «Derivada por» (5-dic). */
-    agencia?: string;
-  }>;
-};
+import { CreatorSearch } from "./creator-search";
+import { airport, airportDirection, creatorHref, farePlace, pickupPlace, readCreatorPlace, routePlace, sanMartin, serviceKey, sma } from "./creator-places";
+import { OtherServiceForm } from "./other-service-form";
+import { destinosDesde, origenes, serviciosDeRutas, unificarLugares, type Lugar } from "./viaje-utils";
 
 const dayFormatter = new Intl.DateTimeFormat("es-AR", { weekday: "short", day: "2-digit", month: "short", timeZone: "America/Argentina/Salta" });
 const timeFormatter = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Argentina/Salta" });
-const SAN_MARTIN = "san martin de los andes";
-const NUEVA = "/admin/reservas/nueva";
 
-function salidasDe(cantidad: number) {
-  return cantidad ? `${cantidad} ${cantidad === 1 ? "salida" : "salidas"} con lugar` : "Sin salidas cargadas";
+function unionPlaces(first: Lugar[], more: Lugar[]) {
+  const places = new Map(first.map(place => [place.nombre, place]));
+  for (const place of more) if (!places.has(place.nombre)) places.set(place.nombre, place);
+  return [...places.values()];
 }
 
-/**
- * «Reservar»: la pantalla única de reservas del panel. Pedido de Jugue (19-nov): «ese panel tiene que
- * desaparecer y que eso esté ya en el nombre de los lugares, empezando por SMA → Aeropuerto Chapelco
- * por default… cuando haya más rutas va a estar muy cluttered».
- * - No hay selector de servicio: el servicio sale de los lugares. «Desde»/«Hacia» listan el aeropuerto y
- *   los lugares de todas las rutas; elegir uno del otro servicio cambia el alta, en esta misma pantalla.
- * - Por defecto: San Martín de los Andes → Aeropuerto Chapelco (salida al aeropuerto).
- * - Aeropuerto: `?servicio=aeropuerto&sentido=…` (lo que era `/admin/aeropuerto/reservar`, que redirige
- *   acá). Rutas por salida: `?desde=…&hacia=…`. `?servicio=<recorrido>` (del 19-nov) sigue andando.
- */
-export default async function NewReservationPage({ searchParams }: NewReservationPageProps) {
+export default async function NewReservationPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await getCurrentReservationsUserOrRedirect();
-  const params = (await searchParams) ?? {};
-  // Todas las rutas activas que se reservan por salida, tengan o no salidas cargadas. Aeropuerto y
-  // Chapelco van por su cuenta.
-  const rutasCrudas = (await listAdminRoutes())
+  const params: Record<string, string> = {};
+  for (const [key, value] of Object.entries(await searchParams)) if (typeof value === "string") params[key] = value;
+  const [rawRoutes, rawSchedules] = await Promise.all([listAdminRoutes(), listAdminSchedules({ bookableOnly: true, excludeAirport: true })]);
+  const rutasCrudas = rawRoutes
     .filter((ruta) => ruta.isActive && ruta.bookingMode !== "AIRPORT" && ruta.bookingMode !== "CHAPELCO")
     .map((ruta) => ({ id: ruta.id, from: ruta.from, to: ruta.to, bookingMode: ruta.bookingMode, currency: ruta.currency, stops: ruta.stops }));
   // `excludeAirport`: el aeropuerto se reserva por vuelo, no por salida horaria (issue #79).
-  const salidasCrudas = (await listAdminSchedules({ bookableOnly: true, excludeAirport: true }))
+  const salidasCrudas = rawSchedules
     .filter((schedule) => schedule.availableSeats > 0)
     .map((schedule) => ({
       id: schedule.id,
@@ -62,76 +50,61 @@ export default async function NewReservationPage({ searchParams }: NewReservatio
       currency: schedule.currency
     }));
   const { salidas, rutas } = unificarLugares(salidasCrudas, rutasCrudas);
-  const lugar = (pedido?: string) => {
-    if (!pedido) return null;
-    const clave = claveDeLugar(pedido);
-    return [...origenes(salidas, rutas).map((item) => item.nombre), ...rutas.map((r) => r.to), ...salidas.map((s) => s.to)]
-      .find((nombre) => claveDeLugar(nombre) === clave) ?? null;
-  };
-  const sanMartin = lugar(SAN_MARTIN) ?? "San Martín de los Andes";
 
-  // ¿Qué alta va? Una ruta por salida si lo piden los lugares (o un recorrido del 19-nov); si no, aeropuerto.
-  let recorrido: { origen: string; destino: string } | null = null;
-  const desde = lugar(params.desde);
-  if (desde) {
-    const hacia = lugar(params.hacia);
-    const posibles = destinosDesde(salidas, desde, rutas).map((item) => item.nombre);
-    recorrido = { origen: desde, destino: hacia && posibles.includes(hacia) ? hacia : posibles[0] ?? "" };
-  } else if (params.servicio && params.servicio !== "aeropuerto") {
-    const servicio = serviciosDeRutas(salidas, rutas).find((item) => item.clave === params.servicio);
-    if (servicio) recorrido = { origen: servicio.origen, destino: servicio.destino };
+  const origins = origenes(salidas, rutas);
+  const allPlaces = unionPlaces(origins, rutas.map(r => ({ nombre: r.to, salidas: 0 })));
+  if (!allPlaces.some(p => mismoLugar(p.nombre, sma))) allPlaces.unshift({ nombre: sma, salidas: 0 });
+  const explicit = serviceKey(params.servicio);
+  let from = readCreatorPlace(params.origenLugar);
+  let to = readCreatorPlace(params.destinoLugar);
+  // Los accesos antiguos pueden traer el recorrido por nombre o sólo su slug.
+  if (!params.origenLugar && params.desde) from = routePlace(params.desde);
+  if (!params.destinoLugar && params.hacia) to = routePlace(params.hacia);
+  if (!from && !to && params.servicio && !explicit) {
+    const legacy = serviciosDeRutas(salidas, rutas).find(r => r.clave === params.servicio);
+    if (legacy) { from = routePlace(legacy.origen); to = routePlace(legacy.destino); }
   }
-
-  // Los lugares de las rutas para la barra del aeropuerto: «Desde» todos los orígenes menos San Martín
-  // (que ya está), y «Hacia» —saliendo de San Martín— los destinos de sus rutas.
-  // Si la reserva se abrió desde un corporativo (`agencia=`), el nombre viaja en cada opción para no
-  // perderse cuando se elige el viaje: al montarse el formulario queda en «Derivada por» (5-dic).
-  const agenciaQS = typeof params.agencia === "string" && params.agencia.trim() ? `&agencia=${encodeURIComponent(params.agencia.trim().slice(0, 120))}` : "";
-  const lugaresExtra = {
-    desde: origenes(salidas, rutas)
-      .filter((item) => claveDeLugar(item.nombre) !== SAN_MARTIN)
-      .map((item) => ({ nombre: item.nombre, point: item.point, detalle: salidasDe(item.salidas), href: `${NUEVA}?desde=${encodeURIComponent(item.nombre)}${agenciaQS}` })),
-    hacia: destinosDesde(salidas, sanMartin, rutas)
-      .map((item) => ({
-        nombre: item.nombre, point: item.point,
-        detalle: salidasDe(item.salidas),
-        href: `${NUEVA}?desde=${encodeURIComponent(sanMartin)}&hacia=${encodeURIComponent(item.nombre)}${agenciaQS}`
-      }))
-  };
-  // Y el aeropuerto para la barra de rutas.
-  const aeropuerto = {
-    saleDe: sanMartin,
-    desde: { href: `${ALTA_AEROPUERTO}&sentido=ARRIVAL${agenciaQS}`, detalle: "Llegadas: lo buscamos en el aeropuerto" },
-    hacia: { href: `${ALTA_AEROPUERTO}&sentido=DEPARTURE${agenciaQS}`, detalle: "Salidas: lo llevamos al aeropuerto" }
-  };
+  if (!from && !to && explicit === "aeropuerto") {
+    const arrival = params.sentido === "ARRIVAL";
+    from = arrival ? airport : sanMartin;
+    to = arrival ? sanMartin : airport;
+  }
+  const origin = farePlace(from, origins);
+  const allowed = origin ? destinosDesde(salidas, origin, rutas) : [];
+  const destination = farePlace(to, allowed);
+  // En «Hacia» la cantidad corresponde al tramo desde el origen seleccionado.
+  const destinations = explicit === "regular" && origin ? allowed
+    : unionPlaces(allowed, allPlaces.map(place => ({ ...place, salidas: 0 })));
+  const direction = airportDirection(from, to);
+  const service = explicit ?? (direction ? "aeropuerto" : origin && destination ? "regular" : undefined);
+  const query = new URLSearchParams(params);
+  query.delete("date");
+  const regularDate = z.iso.date().safeParse(params.date).data ?? z.iso.date().safeParse(params.fecha).data;
+  const formKey = JSON.stringify([from, to, service, service === "regular" ? regularDate : null]);
+  const endpoints = { from, to };
+  const pickup = direction === "ARRIVAL" ? to : from;
 
   return (
-    <AdminShell title="Reservar" eyebrow="Nueva reserva" notice={params.notice} role={user.role}>
+    <AdminShell title="Crear reserva" eyebrow="Reservas" notice={params.notice ?? params.aviso} role={user.role}>
       <section className="admin-section alta-pagina">
-        {recorrido ? (
-          salidas.length || rutas.length ? (
-            // La clave remonta el formulario al cambiar de recorrido: arranca limpio en ese viaje.
-            <NuevaReservaForm
-              key={`${recorrido.origen}→${recorrido.destino}`}
-              schedules={salidas}
-              rutas={rutas}
-              inicio={recorrido}
-              aeropuerto={aeropuerto}
-              agencia={(params.agencia ?? "").slice(0, 120)}
-            />
-          ) : <p className="muted">No hay salidas futuras con lugares disponibles.</p>
-        ) : (
-          <AeropuertoAlta
-            date={params.date}
-            tramos={params.tramos}
-            sentido={params.sentido}
-            abrir={params.abrir}
-            // Por defecto, San Martín → Aeropuerto Chapelco (19-nov).
-            sentidoPorDefecto="DEPARTURE"
-            vuelo={params.vuelo}
-            lugaresExtra={lugaresExtra}
-          />
-        )}
+        <AirportSwapGuard>
+          <CreatorSearch {...endpoints} service={service} explicit={explicit} origins={allPlaces}
+            destinations={destinations} />
+          {service === "aeropuerto" && direction &&
+            <AeropuertoAlta unified agencia={params.agencia} initialPlace={pickupPlace(pickup)} creatorHref={creatorHref(query, endpoints, "aeropuerto")}
+              date={params.date} tramos={params.tramos} sentido={direction} vuelo={params.vuelo}
+              sentidoPorDefecto={direction} abrir={params.abrir} />}
+          {service === "aeropuerto" && !direction && <p role="status">Elegí Aeropuerto Chapelco como origen o destino para ver los vuelos.</p>}
+          {service === "regular" && origin && destination &&
+            <NuevaReservaForm key={formKey} submissionKey={randomUUID()} initialDate={regularDate} unified confirmSmaTerminal={mismoLugar(origin, sma) && mismoLugar(destination, "Villa Traful")}
+              schedules={salidas} rutas={rutas} inicio={{ origen: origin, destino: destination }} agencia={params.agencia?.slice(0, 120)} />}
+          {service === "regular" && (!origin || !destination) && <p role="status">{from && to
+            ? "No hay un recorrido regular que cubra este tramo. Podés elegir otro servicio."
+            : "Elegí el origen y el destino para ver las salidas regulares."}</p>}
+          {(service === "especial" || service === "excursion" || service === "concesion") &&
+            <OtherServiceForm key={formKey} service={service} {...endpoints} params={params} />}
+          {!service && from && to && <p role="status">No hay un servicio regular para este recorrido. Usá «Elegir servicio» para continuar.</p>}
+        </AirportSwapGuard>
       </section>
     </AdminShell>
   );

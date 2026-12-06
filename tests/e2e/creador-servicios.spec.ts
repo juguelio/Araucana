@@ -1,0 +1,148 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
+
+const url = process.env.E2E_DATABASE_URL;
+if (!url || process.env.E2E_ISOLATED_DATABASE !== "1") throw new Error("Se necesita una base aislada para las pruebas.");
+const db = new PrismaClient({ datasourceUrl: url });
+const token = randomUUID();
+const email = `creador-${token}@example.test`;
+const password = `Prueba-${token}`;
+const date = new Date(Date.now() + 11 * 86400000).toISOString().slice(0, 10);
+const hotel = {
+  kind: "lodging", name: "Hotel Paraíso Casa de Montaña",
+  label: "Hotel Paraíso Casa de Montaña, San Martín de los Andes", locality: "San Martín de los Andes",
+  point: [-40.1509743, -71.3353727]
+};
+const traful = { kind: "locality", name: "Villa Traful", label: "Villa Traful", point: [-40.656, -71.401] };
+const name = `Creador ${token.slice(0, 8)}`;
+let excursionId: string;
+let vehicleId: string;
+let scheduleId: string;
+
+test.beforeAll(async () => {
+  await db.user.create({ data: { email, isActive: true, name, role: "SECRETARY", passwordHash: await bcrypt.hash(password, 4) } });
+  const vehicle = await db.vehicle.create({ data: { name, seats: { create: { number: "1", row: 1, column: 1 } } } });
+  vehicleId = vehicle.id;
+  const route = await db.travelRoute.create({ data: {
+    slug: `ruta-${token}`, from: "San Martín de los Andes", to: "Villa Traful", via: "Siete Lagos",
+    priceCents: 3000000, category: "Argentina", stops: [], durationMin: 135, description: "Ruta para probar el creador"
+  } });
+  const schedule = await db.schedule.create({ data: { routeId: route.id, vehicleId,
+    departureAt: new Date(date + "T12:00:00Z"), arrivalAt: new Date(date + "T14:15:00Z") } });
+  scheduleId = schedule.id;
+  const excursion = await db.excursion.create({ data: { name, description: "Salida de prueba", duration: "2 horas" } });
+  excursionId = excursion.id;
+});
+
+test.beforeEach(async ({ context }) => {
+  // El servidor de Playwright comparte loopback con las demás pruebas de acceso.
+  const localAddresses = ["127.0.0.1", "::1", "::ffff:127.0.0.1"];
+  const keys = localAddresses.flatMap(ip => [`acceso-corta:${ip}`, `acceso-hora:${ip}`]);
+  await db.rateLimitHit.deleteMany({ where: { key: { in: keys } } });
+  const response = await context.request.post("/api/v1/auth/login", { data: { email, password } });
+  expect(response.status()).toBe(200);
+  if (process.env.PLAYWRIGHT_USE_BUILD === "1") {
+    const { token } = await response.json();
+    await context.addCookies([{ name: "araucana_session", value: token, domain: new URL(response.url()).hostname, path: "/", httpOnly: true }]);
+  }
+});
+test.afterAll(() => db.$disconnect());
+
+test("un recorrido regular pasa a viaje especial con el hotel y sin consumir cupo", async ({ page }) => {
+  await page.goto("/admin/reservas/nueva?" + new URLSearchParams({
+    servicio: "regular", origenLugar: JSON.stringify(hotel), destinoLugar: JSON.stringify(traful)
+  }));
+  await page.getByRole("button", { name: /Elegir (otro )?servicio/i }).click();
+  await page.getByRole("group", { name: "Servicios" }).getByRole("button", { name: "Viajes especiales" }).click();
+  const form = page.locator("form").filter({ has: page.getByLabel(/Cliente o grupo/) });
+  await expect(form.getByRole("combobox", { name: "Desde", exact: true })).toHaveValue(hotel.label);
+  await expect(form.getByRole("combobox", { name: "Hacia", exact: true })).toHaveValue(traful.name);
+  await form.getByLabel("Día de salida").fill(date);
+  await form.getByLabel("Hora de salida").fill("10:15");
+  await form.getByLabel(/Cliente o grupo/).fill(name);
+  await form.getByRole("button", { name: "Guardar viaje" }).click();
+  await expect(page).toHaveURL(/\/admin\/viajes-especiales\/[^/?]+\?guardado=1/);
+  await page.reload();
+  await expect(page.getByRole("main")).toContainText(hotel.name);
+  const trips = await db.specialTrip.findMany({ where: { client: name } });
+  expect(trips).toHaveLength(1);
+  expect(trips[0].legs).toMatchObject([{ origin: hotel.label, originPoint: hotel.point, destination: traful.name }]);
+  expect(await db.reservation.count({ where: { scheduleId } })).toBe(0);
+});
+
+test("el acceso de regreso conserva los parámetros del panel y el cliente corporativo", async ({ page }) => {
+  const params = new URLSearchParams({ fecha: date, desde: "Villa Traful", hacia: "San Martín de los Andes", hora: "17:15", nave: vehicleId, cliente: name });
+  await page.goto("/admin/viajes-especiales/nuevo?" + params);
+  await expect(page).toHaveURL(/\/admin\/reservas\/nueva\?.*servicio=especial/);
+  const form = page.locator("form").filter({ has: page.getByLabel(/Cliente o grupo/) });
+  await expect(form.getByLabel(/Cliente o grupo/)).toHaveValue(name);
+  await expect(form.getByRole("combobox", { name: "Desde", exact: true })).toHaveValue("Villa Traful");
+  await expect(form.getByLabel("Día de salida")).toHaveValue(date);
+  await expect(form.getByLabel("Hora de salida")).toHaveValue("17:15");
+  await expect(page.getByText(/Nave sugerida:/)).toContainText(name);
+});
+
+for (const withPickup of [false, true]) {
+  test(`venta de excursión ${withPickup ? "con alojamiento precargado" : "por catálogo sin recorrido"}`, async ({ page }) => {
+    const firstName = withPickup ? "Micaela" : "Luciana";
+    const query = new URLSearchParams({ servicio: "excursion" });
+    if (withPickup) {
+      query.set("origenLugar", JSON.stringify(hotel));
+      query.set("agencia", name);
+    }
+    await page.goto("/admin/reservas/nueva?" + query);
+    const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Registrar venta" }) });
+    if (withPickup) await expect(form.getByRole("combobox", { name: "Desde", exact: true })).toHaveValue(hotel.label);
+    await form.getByRole("combobox", { name: "Excursión", exact: true }).selectOption(excursionId);
+    await form.getByLabel("Fecha de la salida").fill(date);
+    await form.getByLabel("Hora de la salida").fill("10:20");
+    for (const [field, value] of Object.entries({ firstName, lastName: "Pérez", phone: "+5492944123456", documentId: "30111222", total: "12000" })) {
+      await form.locator(`[name="${field}"]`).fill(value);
+    }
+    await form.evaluate(element => {
+      if (!(element instanceof HTMLFormElement)) throw new Error("Falta el formulario de venta.");
+      element.requestSubmit();
+      element.requestSubmit();
+    });
+    await expect(page).toHaveURL(/\/admin\/excursiones\/planilla\?date=/);
+    await page.reload();
+    await expect(page.getByRole("main")).toContainText(firstName);
+    const bookings = await db.excursionBooking.findMany({ where: { excursionId, passenger: { firstName } } });
+    expect(bookings).toHaveLength(1);
+    await expect(page.getByRole("main")).toContainText(name);
+    await expect(page.getByRole("main")).toContainText(bookings[0].shortCode);
+    if (withPickup) {
+      expect(bookings[0].locations).toEqual({ origin: { name: hotel.label, point: hotel.point } });
+      expect(bookings[0].referredBy).toBe(name);
+    }
+  });
+}
+
+test("concesión de personal aeropuerto conserva el tipo y la nave al corregir el turno", async ({ page }) => {
+  await page.goto(`/admin/escolares/nuevo?tipo=personal-aeropuerto&fecha=${date}`);
+  await expect(page).toHaveURL(/\/admin\/reservas\/nueva\?.*servicio=concesion/);
+  await expect(page.getByLabel("Tipo de servicio")).toHaveValue("personal-aeropuerto");
+  await expect(page.getByLabel("Fecha", { exact: true })).toHaveValue(date);
+  await page.getByLabel("Nombre del servicio").fill(name);
+  await page.getByRole("button", { name: /Asignar nave y chofer/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: new RegExp(name) }).check();
+  await dialog.getByRole("button", { name: "Confirmar nave y chofer" }).click();
+  await dialog.getByRole("button", { name: "Listo" }).click();
+  await page.getByLabel("Turno u horario").fill(" ");
+  await page.getByRole("button", { name: "Guardar servicio" }).click();
+  await expect(page.locator("form").getByRole("alert")).toContainText("Revisá la fecha");
+  await expect(page.getByLabel("Nombre del servicio")).toHaveValue(name);
+  await expect(page.locator("input[name=vehicleId]")).toHaveValue(vehicleId);
+  await page.getByLabel("Turno u horario").fill("Mañana");
+  await page.getByRole("button", { name: "Guardar servicio" }).click();
+  await expect(page).toHaveURL(/\/admin\/escolares\/[^/?]+\?aviso=/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("Mañana");
+  const runs = await db.schoolRun.findMany({ where: { routeName: name } });
+  expect(runs).toHaveLength(1);
+  expect(runs[0]).toMatchObject({ kind: "personal-aeropuerto", shift: "Mañana", vehicleId });
+});

@@ -153,8 +153,9 @@ export type LugarDeOtroServicio = { nombre: string; detalle: string; href: strin
 export function TripSearchBar({
   orden, tramos, routeSlug, confirmarCambio = false,
   onPedirOrden, onConfirmarCambio, onCancelarCambio, onFecha, onVuelo, agregarVuelta, quitarVueltaHref, lugaresExtra,
-  onAbrirVuelos, locale = "es", abrirLaVuelta = false
+  onAbrirVuelos, locale = "es", abrirLaVuelta = false, unified = false
 }: {
+  unified?: boolean;
   /** El sentido del viaje: define Desde/Hacia. Sin esto (un solo tramo) sale del único tramo. */
   orden?: Orden;
   /** Los tramos en el orden del viaje: uno (reserva simple) o dos (ida y vuelta). */
@@ -508,7 +509,7 @@ export function TripSearchBar({
               ? "No hay vuelos para reservar ese día. Probá otro día."
               : <>
                   No hay vuelos para reservar ese día. Probá otro día, o si su vuelo no figura, reservá ese tramo solo desde{" "}
-                  <Link className="table-link" href={`/reservar/${routeSlug}?date=${tramo.fecha}`}>la reserva de un tramo</Link>.
+                  <Link className="table-link" href={unified && quitarVueltaHref ? quitarVueltaHref : `/reservar/${routeSlug}?date=${tramo.fecha}`}>la reserva de un tramo</Link>.
                 </>}
           </p>
         ) : (
@@ -566,7 +567,7 @@ export function TripSearchBar({
     const aeropuerto = campo === (tramo.sentido === "ARRIVAL" ? "desde" : "hacia");
     const clave = indice === 0 ? "paradas-ida" : "paradas-vuelta";
     const contenido = <>
-      <span className="trip-search-label">{campo === "desde" ? "Desde" : "Hacia"}</span>
+      <span className="trip-search-label">{unified ? "Paradas del grupo" : campo === "desde" ? "Desde" : "Hacia"}</span>
       <span className="trip-search-chip">{aeropuerto ? <IconoAvion /> : <IconoPin />}
         <span>{aeropuerto ? LUGARES.CPC.nombre : privateCheckout?.placeLabel(indice, tramo.sentido)}</span>
       </span>
@@ -590,11 +591,13 @@ export function TripSearchBar({
         <div className="trip-search-bar private-trip-bar" data-tramos={tramos.length}>
           {tramos.map((tramo, i) => (
             <div key={tramo.sentido} className="private-trip-row" data-private-leg={i === 0 ? "ida" : "vuelta"}>
-              <div className="trip-search-places-row">
-                {lugarPrivado("desde", tramo, i)}
-                {i === 0 && botonInvertir()}
-                {lugarPrivado("hacia", tramo, i)}
-              </div>
+              {unified ? lugarPrivado(tramo.sentido === "ARRIVAL" ? "hacia" : "desde", tramo, i) : (
+                <div className="trip-search-places-row">
+                  {lugarPrivado("desde", tramo, i)}
+                  {i === 0 && botonInvertir()}
+                  {lugarPrivado("hacia", tramo, i)}
+                </div>
+              )}
               {campoTramo(tramo, i === 1 ? quitarVueltaHref : undefined)}
             </div>
           ))}
@@ -606,19 +609,20 @@ export function TripSearchBar({
           </div>
         </div>
       ) : (
-        <div className="trip-search-bar" data-tramos={tramos.length}>
-          <div className="trip-search-places-row">
+        <div className="trip-search-bar" data-tramos={tramos.length} data-unified={unified || undefined}>
+          {!unified && <div className="trip-search-places-row">
             {campoLugar("desde")}
             {/* Invertir: con dos tramos cambia el orden del viaje; con uno, pasa de llegada a salida. */}
             {botonInvertir()}
             {campoLugar("hacia")}
-          </div>
-          {privateChoice}
+          </div>}
+          {!unified && privateChoice}
           {/* Siempre dos fechas, mitad y mitad: ida y vuelta, o la ida y la vuelta para agregar. */}
           <div className="trip-search-dates">
             {tramos.map((tramo, indice) => campoTramo(tramo, indice === 1 ? quitarVueltaHref : undefined))}
             {tramos.length === 1 && agregarVuelta ? campoAgregarVuelta(agregarVuelta) : null}
           </div>
+          {unified && privateChoice}
         </div>
       )}
 

@@ -9,11 +9,11 @@ import { dateOnly, localInput } from "@/lib/special-trips/data";
 import { etiquetaDeConcesion, normalizarTipoDeConcesion, SCHOOL_RUN_KINDS } from "@/lib/school-runs/kinds";
 import { CrewDraft } from "@/components/asignar-flota/crew-draft";
 
-import { saveSchoolRun } from "./actions";
+import { SchoolRunForm } from "./school-run-form";
 import "./escolares.css";
 import { papelesDeChofer } from "@/lib/fleet/papeles";
 
-export async function SchoolEditPage({ id, fecha, tipo, aviso }: { id?: string; fecha?: string; tipo?: string; aviso?: string }) {
+export async function SchoolEditPage({ id, fecha, tipo, aviso, embedded }: { id?: string; embedded?: boolean; fecha?: string; tipo?: string; aviso?: string }) {
   const user = await getCurrentReservationsUserOrRedirect();
   const run = id ? await prisma.schoolRun.findUnique({ where: { id }, include: { extraUnits: { orderBy: { id: "asc" } } } }) : null;
   if (id && !run) notFound();
@@ -27,10 +27,7 @@ export async function SchoolEditPage({ id, fecha, tipo, aviso }: { id?: string; 
   drivers.sort((a, b) => Number(b.id === run?.driverId) - Number(a.id === run?.driverId));
   vehicles.sort((a, b) => Number(b.id === run?.vehicleId) - Number(a.id === run?.vehicleId));
   const back = run ? `/admin/escolares/${run.id}` : `/admin/escolares?fecha=${date}&tipo=${kind}`;
-  return <AdminShell title={run ? "Editar servicio" : "Nuevo servicio"} eyebrow={`Concesiones · ${etiquetaDeConcesion(kind)}`} role={user.role} notice={aviso}
-    action={<Link className="ghost-button" href={back}>{run ? "Volver a la ficha" : "Volver al listado"}</Link>}>
-    <ConcesionesNav actual={kind} fecha={date} />
-    <form action={saveSchoolRun}>
+  const editor = <SchoolRunForm>
       <input type="hidden" name="id" value={run?.id ?? randomUUID()} /><input type="hidden" name="revision" value={run?.revision ?? ""} />
       <section className="plain-card admin-section"><h2>Recorrido</h2><div className="admin-form-grid">
         <label className="span-2">Nombre del servicio<input name="routeName" required maxLength={400} defaultValue={run?.routeName} /></label>
@@ -50,6 +47,11 @@ export async function SchoolEditPage({ id, fecha, tipo, aviso }: { id?: string; 
         <label className="span-2">Pendiente de revisión<textarea name="review" maxLength={2000} defaultValue={run?.review ?? ""} /></label>
       </div></section>
       <div className="inline-actions"><button className="button">Guardar servicio</button><Link className="ghost-button" href={back}>Cancelar</Link></div>
-    </form>
+  </SchoolRunForm>;
+  if (embedded) return editor;
+  return <AdminShell title={run ? "Editar servicio" : "Nuevo servicio"} eyebrow={`Concesiones · ${etiquetaDeConcesion(kind)}`} role={user.role} notice={aviso}
+    action={<Link className="ghost-button" href={back}>{run ? "Volver a la ficha" : "Volver al listado"}</Link>}>
+    <ConcesionesNav actual={kind} fecha={date} />
+    {editor}
   </AdminShell>;
 }

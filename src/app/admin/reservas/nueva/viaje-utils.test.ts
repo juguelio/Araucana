@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SalidaOption } from "./salida-picker-utils";
-import { destinosDesde, origenes, precioDelTramo, primerDia, rutaEntre, salidasDelTramo, serviciosDeRutas, tiraConServicio, totalDelViaje, unificarLugares, viajeInicial, vueltasPosibles } from "./viaje-utils";
+import { destinosDesde, origenes, precioDelTramo, primerDia, rutaEntre, salidasDelTramo, serviciosDeRutas, terminalDeSubidaATraful, tiraConServicio, totalDelViaje, unificarLugares, viajeInicial, vueltasPosibles } from "./viaje-utils";
 
 function salida(id: string, from: string, to: string, dayKey: string, timeLabel: string, extra: Partial<SalidaOption> = {}): SalidaOption {
   return { id, from, to, dayKey, dayLabel: dayKey, timeLabel, availableSeats: 10, status: "OPEN", priceCents: 3000000, currency: "ARS", ...extra };
@@ -17,6 +17,15 @@ const salidas = [
 ];
 
 describe("viaje de Nueva reserva (template, 18-nov)", () => {
+  it("confirma la terminal sólo para la ida completa de San Martín a Traful con una salida elegida", () => {
+    expect(terminalDeSubidaATraful(null)).toBeNull();
+    expect(terminalDeSubidaATraful({ ...salidas[0], from: "San Martin de los Andes" })).toBe("Terminal de Ómnibus de San Martín de los Andes");
+    expect(terminalDeSubidaATraful({ ...salidas[0], boardingStop: "Río Hermoso" })).toBeNull();
+    expect(terminalDeSubidaATraful({ ...salidas[0], dropoffStop: "Falkner" })).toBeNull();
+    expect(terminalDeSubidaATraful(salidas[3])).toBeNull();
+    expect(terminalDeSubidaATraful({ ...salidas[0], from: "Villa La Angostura" })).toBeNull();
+  });
+
   it("ofrece primero el origen y el destino con más salidas, en su primer día", () => {
     expect(origenes(salidas)[0]).toEqual({ nombre: SMA, salidas: 3 });
     expect(destinosDesde(salidas, SMA).map((lugar) => lugar.nombre)).toEqual(["Villa Traful", "Hua Hum"]);

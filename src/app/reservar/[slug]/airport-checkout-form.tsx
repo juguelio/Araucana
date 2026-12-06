@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { avisoItinerario } from "@/lib/airport/data-quality";
 import { aeropuertoLabel, tramoDeVuelo } from "@/lib/airport/airports";
 import { PrivateAirportContext } from "./private-airport-context";
+import { useCreatorAirportPlace } from "./use-creator-airport-place";
 import { useAirportSearch, type FlightOption } from "./airport-search";
 import { statusLabel } from "@/lib/airport/flights";
 import { AIRPORT_PICKUP_COPY, airportPickupDateTime, airportPickupStart } from "@/lib/airport/pickup-start";
@@ -26,7 +27,7 @@ import type { PickupPrecision } from "@/lib/airport/place-suggestions";
 import { AirportPlaceSearch, type AirportSelectedPlace } from "@/components/airport-place-search";
 import { AirportGooglePickup } from "@/components/airport-google-pickup";
 import { googlePickupConfigured } from "@/lib/airport/google-maps";
-import { isInsideAirportPickupZone, OUTSIDE_PICKUP_ZONE, type AirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
+import { isExactPickupInCoverage, isInsideAirportPickupZone, OUTSIDE_PICKUP_ZONE, type AirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
 import type { AirportOfficePickup } from "@/lib/airport/office-pickup";
 import { MAX_SPORTS_LUGGAGE, type AirportExtras } from "@/lib/airport/extras";
 import { FormErrorSummary, useFocusFirstError } from "@/components/form-errors";
@@ -78,6 +79,9 @@ type AirportRouteProps = {
 };
 
 type AirportCheckoutFormProps = {
+  unified?: boolean;
+  initialPlace?: AirportSelectedPlace;
+  initialAgency?: string;
   route: AirportRouteProps;
   /** Tarifa vigente por sentido: es la misma que graba la reserva (no la del slug de la página). */
   fares: Record<"ARRIVAL" | "DEPARTURE", { priceCents: number; currency: string } | null>;
@@ -181,36 +185,36 @@ function formatPrice(cents: number, currency: string) {
   return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
 }
 
-export function AirportCheckoutForm({ route, fares, initialDirection, initialDate, initialFlights, coverage, extras, officePickup = null, fromAdmin = false, roundTripHref, startAtFlights = false, initialFlightId, lugaresExtra, locale }: AirportCheckoutFormProps) {
+export function AirportCheckoutForm({ route, fares, initialDirection, initialDate, initialFlights, coverage, extras, officePickup = null, fromAdmin = false, roundTripHref, startAtFlights = false, initialFlightId, lugaresExtra, locale, unified = false, initialPlace, initialAgency = "" }: AirportCheckoutFormProps) {
   const privateCheckout = useContext(PrivateAirportContext);
   const router = useRouter();
   const [fullFareCount, setFullFareCount] = useState(1);
   const [customPrice, setCustomPrice] = useState("");
   // Derivación de otra agencia (#109): sólo existe en el alta del panel.
-  const [referredBy, setReferredBy] = useState("");
+  const [referredBy, setReferredBy] = useState(initialAgency);
   const [halfFareCount, setHalfFareCount] = useState(0);
   const [freeFareCount, setFreeFareCount] = useState(0);
   const [sportsLuggageCount, setSportsLuggageCount] = useState(0);
   const [useGooglePickup, setUseGooglePickup] = useState(googlePickupConfigured);
   const [manual, setManual] = useState<{ point: PickupPoint; pending: boolean } | null>(null);
-  const [pickupAddress, setPickupAddress] = useState("");
+  const [pickupAddress, setPickupAddress] = useState(initialPlace?.label.slice(0, 160) ?? "");
   /**
    * Nombre del lugar («Hostal del Esquiador»): es lo que el chofer lee en la orden de servicio.
    * Se propone solo con la sugerencia elegida y el pasajero lo puede corregir (#320).
    */
-  const [pickupName, setPickupName] = useState("");
+  const [pickupName, setPickupName] = useState(() => initialPlace ? nombreDelLugarSugerido(initialPlace) : "");
   /** El pasajero escribió el nombre: no se lo pisa con la próxima sugerencia. */
   const [pickupNameTocado, setPickupNameTocado] = useState(false);
-  const [pickupPoint, setPickupPoint] = useState<PickupPoint | null>(null);
-  const [originalPoint, setOriginalPoint] = useState<PickupPoint | null>(null);
+  const [pickupPoint, setPickupPoint] = useState<PickupPoint | null>(initialPlace?.point ?? null);
+  const [originalPoint, setOriginalPoint] = useState<PickupPoint | null>(initialPlace?.point ?? null);
   const [pickupMode, setPickupMode] = useState<"address" | "location">("address");
-  const [pickupConfirmed, setPickupConfirmed] = useState(false);
+  const [pickupConfirmed, setPickupConfirmed] = useState(() => isExactPickupInCoverage(initialPlace, coverage));
   /** El punto salió del atajo de la sucursal: se guarda con el nombre de la oficina. */
   const [usandoSucursal, setUsandoSucursal] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState("");
-  const [approximateAddress, setApproximateAddress] = useState(false);
-  const [pickupPrecision, setPickupPrecision] = useState<PickupPrecision | null>(null);
+  const [approximateAddress, setApproximateAddress] = useState(initialPlace?.approximate ?? false);
+  const [pickupPrecision, setPickupPrecision] = useState<PickupPrecision | null>(initialPlace?.precision ?? null);
   const [googleReference, setGoogleReference] = useState<{ point: PickupPoint; approximate: boolean } | null>(null);
   const locationRequest = useRef(0);
   useEffect(() => () => {
@@ -225,7 +229,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
   useFocusFirstError(fieldErrors, AIRPORT_FIELD_ORDER, formRef);
   const [error, setError] = useState("");
   const { date, sentido, selectedId, selected, setSelectedId, searchBar } = useAirportSearch({
-    slug: route.slug, fares, initialDirection, initialDate, initialFlights, initialFlightId, fromAdmin, lugaresExtra,
+    slug: route.slug, fares, initialDirection, initialDate, initialFlights, initialFlightId, fromAdmin, lugaresExtra, unified,
     roundTripHref: roundTripHref ?? `/reservar/${route.slug}/ida-y-vuelta`, locale
   }, setError);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -281,6 +285,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
   }, { passengerCount, halfFareCount, freeFareCount, sportsLuggageCount: ofreceEquipaje ? sportsLuggageCount : 0, coverage, extras });
   const puedeSeguir = Boolean(tarifa) && (esPrivado ? privadoListo : Boolean(selected && selected.bookable));
 
+  const fromCreator = unified && initialPlace && pickupAddress === initialPlace.label.slice(0, 160);
   const outsideCoverage = Boolean(coverage.enabled && pickupPoint && !isInsideAirportPickupZone(pickupPoint, coverage));
 
   /**
@@ -343,6 +348,21 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
     setFieldErrors((current) => ({ ...current, pickupAddress: undefined }));
   }
 
+  useCreatorAirportPlace(initialPlace, place => {
+    locationRequest.current++;
+    setLocating(false);
+    setLocationError("");
+    setPickupMode("address");
+    selectPickupPoint(place?.point ?? null);
+    setPickupAddress(place?.label.slice(0, 160) ?? "");
+    setPickupName(place ? nombreDelLugarSugerido(place) : "");
+    setPickupNameTocado(false);
+    setPickupNotes("");
+    setApproximateAddress(place?.approximate ?? false);
+    setPickupPrecision(place?.precision ?? null);
+    setPickupConfirmed(isExactPickupInCoverage(place, coverage));
+  });
+
   function useCurrentLocation() {
     const request = ++locationRequest.current;
     setPickupMode("location");
@@ -395,6 +415,12 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
     setUsandoSucursal(false);
     if (!adjustPickupPoint(point)) selectPickupPoint(point);
     setPickupMode("address");
+    if (unified && pickupName && pickupAddress) {
+      setApproximateAddress(false);
+      setPickupPrecision("exact");
+      setManual(null);
+      return;
+    }
     setPickupAddress("");
     setApproximateAddress(false);
     setPickupPrecision("exact");
@@ -567,8 +593,8 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
             <p className="eyebrow">Tu vuelo</p>
             <h2 className="route-title">{sentido === "ARRIVAL" ? "Llegada a Chapelco" : "Salida desde San Martín"}</h2>
             <p className="muted">
-              Tocá cada recuadro para elegir: desde dónde sale, adónde va, y el día y el vuelo. Con ⇄ pasás
-              de llegada a salida, y con «Agregar vuelta» sumás el regreso.
+              {unified ? "Elegí el día y el vuelo. Con «Agregar vuelta» podés sumar el regreso." :
+                "Tocá cada recuadro para elegir: desde dónde sale, adónde va, y el día y el vuelo. Con ⇄ pasás de llegada a salida, y con «Agregar vuelta» sumás el regreso."}
             </p>
           </div>
 
@@ -679,7 +705,11 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                 </div>
                 {locationError ? <p role="alert" className="field-error">{locationError}</p> : null}
 
-                {pickupMode === "address" ? (
+                {pickupMode !== "address" ? (
+                  <button className="ghost-button" type="button" onClick={useAddress}>Buscar por dirección</button>
+                ) : fromCreator ? (
+                  <p><strong>{pickupAddress}</strong></p>
+                ) : (
                   <>
                     <p className="place-or">o escribí la dirección:</p>
                     <AirportPlaceSearch coverage={coverage} useGoogle={useGooglePickup} disabled={isSubmitting}
@@ -688,8 +718,6 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                         selectPickupPoint(null);
                       }} />
                   </>
-                ) : (
-                  <button className="ghost-button" type="button" onClick={useAddress}>Buscar por dirección</button>
                 )}
                 {pickupMode === "address" && pickupAddress && !pickupPoint ? (
                   <p className="muted" role="status">

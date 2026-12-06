@@ -18,7 +18,7 @@ import { horaDeMinutos } from "@/lib/special-trips/data";
 
 type Option = { id: string; name: string; email?: string; internalNumber?: string | null; licensePlate?: string | null };
 type Draft = {
-  id: string | null; version: string | null; serviceDate: string; endDate: string; startMinutes?: number | null; client: string; contact?: string | null;
+  id: string | null; creationId?: string; version: string | null; serviceDate: string; endDate: string; startMinutes?: number | null; client: string; contact?: string | null;
   contactName?: string | null; contactPhone?: string | null;
   cancellationReason?: string | null;
   passengers?: number | null; status: string; notes?: string | null; legs: Leg[]; assignments: AssignmentInput[];
@@ -27,6 +27,7 @@ type Draft = {
 };
 
 export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }: { sugerencia?: Pick<AssignmentInput, "vehicleId" | "driverId">; draft: Draft; vehicles: Option[]; drivers: Option[]; clients?: ClientOption[] }) {
+  const [creationId] = useState(draft.creationId);
   const [legs, setLegs] = useState(draft.legs.length ? draft.legs : [emptyLeg]);
   const [assignments, setAssignments] = useState(draft.assignments);
   const [savingAssignments, setSavingAssignments] = useState(false);
@@ -85,7 +86,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
   return (
     <form onSubmit={(event) => {
       event.preventDefault();
-      if (savingAssignments) return;
+      if (savingAssignments || pending) return;
       if (tripToCancel) {
         const reason = event.currentTarget.elements.namedItem("cancellationReason");
         if (!(reason instanceof HTMLTextAreaElement) || !reason.reportValidity()) return;
@@ -100,6 +101,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
       form.set("payments", JSON.stringify(payments));
       startTransition(() => dispatch(form));
     }}>
+      {creationId && <input type="hidden" name="creationId" value={creationId} />}
       <fieldset disabled={pending} className={styles.form}>
         <TripItinerary isNew={!draft.id} legs={legs} setLegs={setLegs} serviceDate={serviceDate} endDate={endDate}
           setServiceDate={setServiceDate} setEndDate={setEndDate} currency={currency} showDescriptions={showDescriptions} />

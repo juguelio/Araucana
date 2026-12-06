@@ -5,10 +5,11 @@
  */
 
 import { configuredStopPoints } from "@/lib/booking/route-stops";
+import { terminalConocida } from "@/lib/booking/terminals";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import { corridorStops, segmentPrice } from "@/lib/booking/segment-fares";
 import { fareCounts, reservationTotalCents } from "@/lib/booking/passenger-fares";
-import { claveDeLugar } from "@/lib/booking/place-names";
+import { claveDeLugar, mismoLugar } from "@/lib/booking/place-names";
 import type { SalidaOption } from "./salida-picker-utils";
 
 export type Lugar = { nombre: string; salidas: number; point?: PickupPoint };
@@ -173,6 +174,13 @@ export function totalDelViaje(
  * otra ruta tenga más salidas cargadas (Villa Traful tenía 258 y se llevaba el «Desde»).
  */
 const ORIGEN_DE_LA_AGENCIA = "san martin de los andes";
+
+/** Punto a confirmar cuando el pasajero viaja entre las dos cabeceras desde un alojamiento de SMA. */
+export function terminalDeSubidaATraful(salida: SalidaOption | null) {
+  if (!salida || salida.boardingStop || salida.dropoffStop || !mismoLugar(salida.to, "Villa Traful")) return null;
+  const terminal = terminalConocida(salida.from);
+  return terminal === terminalConocida(ORIGEN_DE_LA_AGENCIA) ? terminal : null;
+}
 
 /**
  * El viaje que se propone al abrir: desde San Martín, al destino con más salidas, y su primer día.

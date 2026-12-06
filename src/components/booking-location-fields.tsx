@@ -4,11 +4,13 @@ import { useState } from "react";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import { PlacePicker } from "./place-picker";
 
-type Draft = { name: string; point: PickupPoint | null };
+export type LocationDraft = { name: string; point: PickupPoint | null };
 
-export function BookingLocationFields({ disabled, error }: { disabled: boolean; error?: string }) {
-  const [origin, setOrigin] = useState<Draft>({ name: "", point: null });
-  const [destination, setDestination] = useState<Draft>({ name: "", point: null });
+export function BookingLocationFields({ disabled, error, initialOrigin, initialDestination }: {
+  disabled: boolean; error?: string; initialOrigin?: LocationDraft; initialDestination?: LocationDraft;
+}) {
+  const [origin, setOrigin] = useState<LocationDraft>(initialOrigin ?? { name: "", point: null });
+  const [destination, setDestination] = useState<LocationDraft>(initialDestination ?? { name: "", point: null });
 
   return <fieldset disabled={disabled} className="admin-form-grid">
     <legend>Puntos de subida y bajada (opcionales)</legend>

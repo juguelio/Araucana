@@ -104,9 +104,10 @@ function IconoCombi() {
 
 export function ViajeSearchBar({
   origenes, destinos, origen, destino, puedeInvertir, tramos, ofrecerVuelta,
-  locale = "es", rutaSinSalidas, aeropuerto, onLugar, onInvertir, onDia, onSalida, onAgregarVuelta, onQuitarVuelta
+  locale = "es", recorridoElegido = false, rutaSinSalidas, aeropuerto, onLugar, onInvertir, onDia, onSalida, onAgregarVuelta, onQuitarVuelta
 }: {
   locale?: "es" | "en" | "pt";
+  recorridoElegido?: boolean;
   origenes: Lugar[];
   /** Los destinos del origen elegido. */
   destinos: Lugar[];
@@ -135,7 +136,7 @@ export function ViajeSearchBar({
   const t = (es: string, en: string, pt: string) => locale === "en" ? en : locale === "pt" ? pt : es;
   const id = useId();
   const raiz = useRef<HTMLDivElement>(null);
-  const [abierto, setAbierto] = useState<Campo | null>(null);
+  const [abierto, setAbierto] = useState<Campo | null>(recorridoElegido ? "ida" : null);
   const [inicioTira, setInicioTira] = useState<Partial<Record<ClaveTramo, string>>>({});
   /** El tramo al que se acaba de pasar solo: mientras siga abierto, el panel lo anuncia. */
   const [recienPaso, setRecienPaso] = useState<ClaveTramo | null>(null);
@@ -351,6 +352,7 @@ export function ViajeSearchBar({
       : tira.dias;
     const delDia = tramo.salidas.filter((salida) => salida.dayKey === tramo.dia && salida.dayKey >= minimo);
     const proximo = tramo.salidas.find((salida) => salida.dayKey > tramo.dia && salida.dayKey >= minimo);
+    const alternativa = proximo ?? (recorridoElegido ? delTramo.at(-1) : undefined);
     const ida = tramos.find((t) => t.clave === "ida");
     const salidaIda = ida?.salidas.find((salida) => salida.id === ida.elegida) ?? null;
     const recienLlegado = tramo.clave === "vuelta" && recienPaso === "vuelta" && salidaIda;
@@ -416,9 +418,9 @@ export function ViajeSearchBar({
         ) : delDia.length === 0 ? (
           <p className="trip-search-empty">
             No hay salidas con lugar ese día.{" "}
-            {proximo ? (
-              <button type="button" className="viaje-proximo" onClick={() => { mover(proximo.dayKey); onDia(tramo.clave, proximo.dayKey); }}>
-                Ir al {diaCorto(proximo.dayKey)}, el próximo con salidas ›
+            {alternativa ? (
+              <button type="button" className="viaje-proximo" onClick={() => { mover(alternativa.dayKey); onDia(tramo.clave, alternativa.dayKey); }}>
+                Ir al {diaCorto(alternativa.dayKey)}, el {proximo ? "próximo" : "último día"} con salidas ›
               </button>
             ) : "Probá con otro destino."}
           </p>
@@ -461,7 +463,7 @@ export function ViajeSearchBar({
   return (
     <div className="trip-search viaje-search" ref={raiz}>
       <div className="trip-search-bar" data-tramos={tramos.length}>
-        <div className="trip-search-places-row">
+        {!recorridoElegido && <div className="trip-search-places-row">
           {campoLugar("desde")}
           <button
             type="button"
@@ -476,7 +478,7 @@ export function ViajeSearchBar({
             </svg>
           </button>
           {campoLugar("hacia")}
-        </div>
+        </div>}
         {/* Siempre dos fechas, mitad y mitad: la ida y la vuelta (o la vuelta para agregar). */}
         <div className="trip-search-dates">
           {tramos.map(campoTramo)}

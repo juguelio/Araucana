@@ -26,7 +26,9 @@ test.afterAll(async () => { await db.$disconnect(); });
 async function checkAirportChoices(page: Page, path: string, roundTrip: RegExp) {
   await page.goto(path);
   const search = page.locator(".trip-search").first();
-  await expect(search.locator('[data-campo="desde"]')).toContainText("Aeropuerto Chapelco");
+  const fromAdmin = path.startsWith("/admin/");
+  const places = fromAdmin ? page.getByRole("region", { name: "Recorrido y servicio" }) : search;
+  await expect(places.locator('[data-campo="desde"]')).toContainText("Aeropuerto Chapelco");
   const pickup = page.locator(".pickup-flow").first();
   await pickup.getByRole("button", { name: "Ubicar en el mapa" }).click();
   const map = pickup.getByRole("region", { name: "Mapa del punto del traslado" });
@@ -38,7 +40,7 @@ async function checkAirportChoices(page: Page, path: string, roundTrip: RegExp) 
   await expect(page.locator("button.trip-search-leg")).toHaveCount(2);
   await page.getByRole("link", { name: /Sacar la vuelta/ }).click();
   await expect(page.locator("button.trip-search-leg")).toHaveCount(1);
-  await page.getByRole("button", { name: /Invertir: cambiar desde y hacia/ }).click();
+  await page.getByRole("button", { name: fromAdmin ? "Invertir origen y destino" : /Invertir: cambiar desde y hacia/ }).click();
   const confirm = page.getByRole("button", { name: "Sí, invertir" });
   if (await confirm.isVisible()) await confirm.click();
   await expect(page.locator('[data-campo="desde"]')).toContainText("San Martín de los Andes");

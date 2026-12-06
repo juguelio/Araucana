@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
-import { BookingLocationFields } from "@/components/booking-location-fields";
+import { startTransition, useActionState, useState } from "react";
+import { BookingLocationFields, type LocationDraft } from "@/components/booking-location-fields";
 import { FieldError } from "@/app/admin/form-ui";
 import { initialAdminFormState, type AdminFormState } from "@/app/admin/form-state";
 import { crearVentaDeExcursionAction } from "../actions";
@@ -12,20 +12,30 @@ type ExcursionOption = { id: string; name: string; priceCents: number | null };
  * Formulario de venta manual de una excursión (#110). Mismo criterio que el alta del aeropuerto: el
  * botón de «Derivado por» está al lado de los datos del pasajero, porque la derivación se carga a mano.
  */
-export function VentaDeExcursionForm({ excursiones, porDefecto }: { excursiones: ExcursionOption[]; porDefecto: { excursionId?: string; date?: string } }) {
+export function VentaDeExcursionForm({ excursiones, bookingCode, porDefecto }: {
+  excursiones: ExcursionOption[];
+  bookingCode: string;
+  porDefecto: { excursionId?: string; date?: string; referredBy?: string; origin?: LocationDraft; destination?: LocationDraft };
+}) {
+  const [attempt] = useState(bookingCode);
   const [state, formAction, pending] = useActionState<AdminFormState, FormData>(
-    crearVentaDeExcursionAction,
+    crearVentaDeExcursionAction.bind(null, attempt),
     initialAdminFormState
   );
 
   return (
-    <form action={formAction} className="plain-card admin-section">
+    <form action={formAction} className="plain-card admin-section" onSubmit={event => {
+      event.preventDefault();
+      if (pending) return;
+      const form = new FormData(event.currentTarget);
+      startTransition(() => formAction(form));
+    }}>
       {state.status === "error" ? <p className="form-error">{state.message}</p> : null}
 
       <div className="admin-form-grid">
         <label>
           Excursión
-          <select name="excursionId" defaultValue={porDefecto.excursionId ?? excursiones[0]?.id ?? ""} required>
+          <select aria-label="Excursión" name="excursionId" defaultValue={porDefecto.excursionId ?? excursiones[0]?.id ?? ""} required>
             {excursiones.map((excursion) => (
               <option key={excursion.id} value={excursion.id}>
                 {excursion.name}
@@ -52,7 +62,7 @@ export function VentaDeExcursionForm({ excursiones, porDefecto }: { excursiones:
         </label>
       </div>
 
-      <BookingLocationFields disabled={pending} error={state.fieldErrors.locations} />
+      <BookingLocationFields initialOrigin={porDefecto.origin} initialDestination={porDefecto.destination} disabled={pending} error={state.fieldErrors.locations} />
 
       <h3>Pasajero</h3>
       <div className="admin-form-grid">
@@ -101,7 +111,7 @@ export function VentaDeExcursionForm({ excursiones, porDefecto }: { excursiones:
         </label>
         <label>
           Derivado por (opcional)
-          <input name="referredBy" maxLength={120} placeholder="Ej. una agencia de viajes" />
+          <input name="referredBy" defaultValue={porDefecto.referredBy} maxLength={120} placeholder="Ej. una agencia de viajes" />
           <small>Si la venta la trajo una agencia, sale en la planilla. La venta directa va vacía.</small>
           <FieldError id="referredBy-error" message={state.fieldErrors.referredBy} />
         </label>

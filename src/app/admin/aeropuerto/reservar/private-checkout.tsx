@@ -9,19 +9,22 @@ import { reservationPriceOverride } from "@/lib/booking/admin-price";
 import { nuevaClaveDeIdempotencia } from "@/lib/booking/idempotency";
 import { privatePassengerCount, type PrivateStop } from "@/lib/airport/private-transfer";
 import { effectiveFlightTime } from "@/lib/airport/round-trip-summary";
+import type { AirportSelectedPlace } from "@/components/airport-place-search";
+import { useCreatorAirportPlace } from "@/app/reservar/[slug]/use-creator-airport-place";
 import { PrivatePlacesEditor } from "./private-places-editor";
 import { CrewDraft, type CrewPair } from "@/components/asignar-flota/crew-draft";
 import type { ChoferOpcion, NaveOpcion } from "@/components/asignar-flota/selector-nave-chofer";
 import "./private-transfer.css";
 import type { AirportFares } from "@/lib/airport/fares";
 
-function emptyLeg() {
+function initialLeg(place?: AirportSelectedPlace) {
   return {
     manualFor: "", number: "", time: "", price: "", crew: [] as CrewPair[],
-    stops: [{ destination: "", passengers: 1 }] as PrivateStop[]
+    initialPointConfirmed: place?.point && (place.approximate || place.precision !== "exact") ? false : null,
+    stops: [{ destination: place?.label.slice(0, 200) ?? "", point: place?.point ?? undefined, passengers: 1 }] as PrivateStop[]
   };
 }
-type Draft = ReturnType<typeof emptyLeg>;
+type Draft = ReturnType<typeof initialLeg>;
 
 function manualKey(leg: PrivateAirportLeg) {
   return `${leg.direction}/${leg.date}`;
@@ -40,24 +43,42 @@ function legPayload(leg: PrivateAirportLeg, draft: Draft, agency: string) {
   };
 }
 
-export function AirportTransferChoice({ children, fares, vehicles, drivers, slug }: {
+export function AirportTransferChoice({ children, fares, vehicles, drivers, slug, initialPlace, initialAgency = "" }: {
+  initialPlace?: AirportSelectedPlace;
+  initialAgency?: string;
   children: ReactNode; fares: AirportFares; vehicles: NaveOpcion[]; drivers: ChoferOpcion[]; slug: string
 }) {
   const router = useRouter();
   const [privada, setPrivada] = useState(false);
-  const [first, setFirst] = useState(emptyLeg);
-  const [second, setSecond] = useState(emptyLeg);
+  const [first, setFirst] = useState(() => initialLeg(initialPlace));
+  const [firstStopRevision, setFirstStopRevision] = useState(0);
+  const [second, setSecond] = useState(() => initialLeg());
   const [passenger, setPassenger] = useState(initialPassenger);
   const [errors, setErrors] = useState<PassengerFieldErrors>({});
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const [referredBy, setReferredBy] = useState("");
+  const [referredBy, setReferredBy] = useState(initialAgency);
   const attempt = useRef({ request: "", key: "" });
+
+  useCreatorAirportPlace(initialPlace, place => {
+    const replacement = initialLeg(place);
+    setFirst(current => ({
+      ...current,
+      stops: [{ ...replacement.stops[0], passengers: current.stops[0].passengers }, ...current.stops.slice(1)],
+      initialPointConfirmed: replacement.initialPointConfirmed
+    }));
+    setFirstStopRevision(revision => revision + 1);
+    setError("");
+  });
 
   async function submit(event: FormEvent<HTMLFormElement>, legs: PrivateAirportLeg[]) {
     event.preventDefault();
     if (pending) return;
     setError("");
+    if (first.initialPointConfirmed === false) {
+      setError("Confirmá la entrada del alojamiento o ajustá el punto en las paradas del grupo.");
+      return;
+    }
     const drafts = [first, second];
     const [ida, vuelta] = legs.map((leg, i) => legPayload(leg, drafts[i], referredBy));
     if (!ida.flightNumber || (vuelta && !vuelta.flightNumber)) {
@@ -132,6 +153,13 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
           const manual = !leg.flight && draft.manualFor === manualKey(leg);
           return <section key={leg.direction} className="leg-card private-leg">
             <h3>{i === 0 ? "Ida" : "Vuelta"} · Vuelo y nave</h3>
+            {draft.initialPointConfirmed !== null && <label>
+              <input type="checkbox" checked={draft.initialPointConfirmed} onChange={event => {
+                const confirmed = event.currentTarget.checked;
+                change(current => ({ ...current, initialPointConfirmed: confirmed }));
+                setError("");
+              }} /> Confirmo la entrada de {draft.stops[0].destination}
+            </label>}
             <button type="button" className="ghost-button" aria-expanded={manual} onClick={() => {
               leg.clearFlight();
               change({ ...draft, manualFor: manual ? "" : manualKey(leg), number: "", time: "" });
@@ -171,10 +199,14 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
   function renderPlaces(index: number, direction: PrivateAirportLeg["direction"]) {
     const [draft, setDraft] = index === 0 ? [first, setFirst] as const : [second, setSecond] as const;
     function updateStops(stops: PrivateStop[]) {
-      setDraft(current => ({ ...current, stops }));
+      setDraft(current => ({
+        ...current, stops,
+        initialPointConfirmed: stops[0]?.point === current.stops[0]?.point && stops[0]?.destination === current.stops[0]?.destination
+          ? current.initialPointConfirmed : null
+      }));
       setError("");
     }
-    return <PrivatePlacesEditor stops={draft.stops} onChange={updateStops} direction={direction} disabled={pending} />;
+    return <PrivatePlacesEditor firstStopRevision={index === 0 ? firstStopRevision : undefined} stops={draft.stops} onChange={updateStops} direction={direction} disabled={pending} />;
   }
 
   const choice = (
