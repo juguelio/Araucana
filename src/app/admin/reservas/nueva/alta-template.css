@@ -8,7 +8,33 @@
 .alta-pagina .checkout-summary { top: max(96px, var(--creator-scroll-offset)); }
 .alta-aeropuerto { margin: 0; font-size: 15px; }
 
+.booking-route-panel {
+  --route-field-gap: .65rem;
+  --route-swap-size: 2.6rem;
+  display: grid;
+  gap: var(--route-field-gap);
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #d7e3df;
+  border-radius: 14px;
+  background: var(--surface, #fff);
+  color: #163c32;
+}
+.booking-route-panel .trip-search-bar {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+@media (min-width: 621px) {
+  .booking-route-panel .trip-search-dates { column-gap: calc(var(--route-swap-size) + 2 * var(--route-field-gap)); }
+}
+
 .alta-template .checkout-panel { display: grid; gap: 14px; }
+.alta-template .checkout-main:has(> .checkout-panel:empty) { display: none; }
+.alta-template .checkout-summary { grid-column: -2 / -1; }
 .alta-template .trip-search-dates:only-child { grid-column: 1 / -1; }
 
 /* Ícono de la combi: en el casillero elegido (chico) y en las tarjetas de salida (como el logo de la aerolínea). */

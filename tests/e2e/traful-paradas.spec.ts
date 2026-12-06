@@ -220,9 +220,12 @@ test("el mostrador selecciona la subida y la bajada en Desde y Hacia", async ({ 
   await page.goto("/admin/reservas/nueva");
   await elegirLugar(page, "desde", "Río Hermoso", /Río Hermoso/);
   await elegirLugar(page, "hacia", "Falkner", /Falkner/);
-  await page.locator(".trip-search-flight").first().click();
-  await page.locator('[data-campo="agregar-vuelta"]').click();
-  await page.locator(".trip-search-flight").first().click();
+  const recorrido = page.getByRole("region", { name: "Recorrido y servicio" });
+  await expect(recorrido.getByRole("button", { name: "Ubicar en el mapa" })).toHaveCount(0);
+  await recorrido.locator(".trip-search-flight").first().click();
+  await recorrido.locator('[data-campo="agregar-vuelta"]').click();
+  await expect(recorrido.locator('[data-campo="vuelta"]')).toBeVisible();
+  await recorrido.locator(".trip-search-flight").first().click();
   await expect(page.locator('input[name="boardingStop"]')).toHaveValue("Río Hermoso");
   await expect(page.getByRole("checkbox", { name: /Confirmo la subida en la Terminal/ })).toHaveCount(0);
   await expect(page.locator('input[name="returnBoardingStop"]')).toHaveValue("Falkner");

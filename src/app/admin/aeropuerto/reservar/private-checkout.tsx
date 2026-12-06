@@ -1,5 +1,6 @@
 "use client";
 
+import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ReferralAgencyField } from "@/components/referral-agency-field";
 import { useRouter } from "next/navigation";
@@ -123,10 +124,10 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
   }
 
   function renderForm(search: ReactNode, legs: PrivateAirportLeg[], flightError: string) {
-    return <form onSubmit={event => submit(event, legs)} className="form-panel checkout-panel">
-      <div inert={pending} className="private-transfer-fields">
+    return <form onSubmit={event => submit(event, legs)} inert={pending} className="private-transfer-form">
+      <BookingRoutePanel>{search}</BookingRoutePanel>
+      <div className="form-panel checkout-panel private-transfer-details">
         <h2 className="route-title">Traslado privado de aeropuerto</h2>
-        {search}
         {flightError && <p className="error" role="alert">{flightError}</p>}
         {legs.map((leg, i) => {
           const [draft, change] = i === 0 ? [first, setFirst] as const : [second, setSecond] as const;

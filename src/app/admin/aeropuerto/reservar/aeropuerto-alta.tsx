@@ -1,3 +1,4 @@
+import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { AirportTransferChoice } from "./private-checkout";
 import { opcionesDeCombi } from "../combi-modal";
 import { AirportCheckoutForm } from "@/app/reservar/[slug]/airport-checkout-form";
@@ -37,9 +38,13 @@ export async function AeropuertoAlta({ date, tramos, sentido, vuelo, abrir, luga
   const initialDate = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= today ? date : today;
   const fares = await getAirportFares();
   const route = fares.ARRIVAL ?? fares.DEPARTURE;
-  if (unified && sentidoPedido && !fares[sentidoPedido]) return <p className="muted">No hay tarifa activa para este sentido del traslado.</p>;
-  if (unified && idaYVuelta && (!fares.ARRIVAL || !fares.DEPARTURE)) return <p className="muted">La ida y vuelta necesita una tarifa activa en ambos sentidos.</p>;
-  if (!route) return <p className="muted">No hay rutas de aeropuerto activas para reservar.</p>;
+  const missingFare = unified && sentidoPedido && !fares[sentidoPedido] ? "No hay tarifa activa para este sentido del traslado."
+    : unified && idaYVuelta && (!fares.ARRIVAL || !fares.DEPARTURE) ? "La ida y vuelta necesita una tarifa activa en ambos sentidos."
+    : null;
+  if (missingFare || !route) return <>
+    {unified && <BookingRoutePanel />}
+    <p className="muted">{missingFare ?? "No hay rutas de aeropuerto activas para reservar."}</p>
+  </>;
 
   const [flights, coverage, extras, officePickup, fleet] = await Promise.all([
     loadAirportCheckoutFlights(initialDate), getAirportCoverage(), getAirportExtras(), getAirportOfficePickup(), opcionesDeCombi()

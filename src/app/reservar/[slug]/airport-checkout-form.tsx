@@ -1,5 +1,6 @@
 "use client";
 
+import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { PickupMapSection } from "@/components/pickup-map-section";
 
 import { ReferralAgencyField } from "@/components/referral-agency-field";
@@ -552,8 +553,19 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
     }], error);
   }
 
+  const flightSearch = (
+    <div ref={vueloRef}>
+      {searchBar(() => {
+        useAddress();
+        setPickupAddress("");
+        setEsPrivado(false);
+      }, () => setEsPrivado(false))}
+    </div>
+  );
+
   return (
     <form className="checkout-layout" onSubmit={handleSubmit} ref={formRef} noValidate>
+      {unified && <BookingRoutePanel>{flightSearch}</BookingRoutePanel>}
       <div className="checkout-main">
         <section className="form-panel checkout-panel">
           {!unified ? (
@@ -583,15 +595,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
             </div>
           ) : null}
 
-          {/* El mismo recuadro que el ida y vuelta (pedido de Jugue, 18-nov): Desde ⇄ Hacia cambia
-              entre llegada y salida, y al lado de la fecha está la vuelta, apagada, para sumarla. */}
-          <div ref={vueloRef}>
-            {searchBar(() => {
-              useAddress();
-              setPickupAddress("");
-              setEsPrivado(false);
-            }, () => setEsPrivado(false))}
-          </div>
+          {!unified && flightSearch}
           {resumenRecorrida && <p className="trip-search-hint" aria-live="polite">{resumenRecorrida}</p>}
           {fieldErrors.flight ? <p className="field-error" role="alert">{fieldErrors.flight}</p> : null}
 

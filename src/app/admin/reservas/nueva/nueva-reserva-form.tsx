@@ -1,5 +1,6 @@
 "use client";
 
+import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { ReferralAgencyField } from "@/components/referral-agency-field";
 
 import Link from "next/link";
@@ -207,9 +208,24 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
     salidaVuelta?.stopFares?.length ? { clave: "vuelta" as const, salida: salidaVuelta, parada: paradaVuelta, cambiar: setParadaVuelta } : null
   ].filter((tramo) => tramo !== null);
 
+  const scheduleSearch = (
+    <ViajeSearchBar {...barra} aeropuerto={aeropuerto} rutaSinSalidas={rutaSinSalidas} recorridoElegido={unified}
+      onDia={(tramo, dia) => {
+        if (tramo === "ida") setTerminalConfirmada(false);
+        barra.onDia(tramo, dia);
+      }}
+      onSalida={(tramo, id) => {
+        if (tramo === "ida" && id !== salidaIda?.id) setTerminalConfirmada(false);
+        barra.onSalida(tramo, id);
+      }} />
+  );
+
   return (
     <form className="checkout-layout alta-template" action={formAction} onSubmit={revisarAntesDeMandar} ref={formRef} noValidate>
       <input type="hidden" name="submissionKey" value={claveDeAlta} />
+      <input type="hidden" name="scheduleId" value={salidaIda?.id ?? ""} />
+      {vuelta.activa ? <input type="hidden" name="returnScheduleId" value={salidaVuelta?.id ?? ""} /> : null}
+      {unified && <BookingRoutePanel>{scheduleSearch}</BookingRoutePanel>}
       <div className="checkout-main">
         <section className="form-panel checkout-panel">
           {mensaje && (
@@ -233,17 +249,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
 
           {!unified && <p className="muted">Tocá cada recuadro: desde dónde sale, adónde va, y el día y la salida. La vuelta se suma con «Agregar vuelta».</p>}
 
-          <ViajeSearchBar {...barra} aeropuerto={aeropuerto} rutaSinSalidas={rutaSinSalidas} recorridoElegido={unified}
-            onDia={(tramo, dia) => {
-              if (tramo === "ida") setTerminalConfirmada(false);
-              barra.onDia(tramo, dia);
-            }}
-            onSalida={(tramo, id) => {
-              if (tramo === "ida" && id !== salidaIda?.id) setTerminalConfirmada(false);
-              barra.onSalida(tramo, id);
-            }} />
-          <input type="hidden" name="scheduleId" value={salidaIda?.id ?? ""} />
-          {vuelta.activa ? <input type="hidden" name="returnScheduleId" value={salidaVuelta?.id ?? ""} /> : null}
+          {!unified && scheduleSearch}
           <FieldError id="error-scheduleId" message={errores.scheduleId} />
           <FieldError id="error-returnScheduleId" message={errores.returnScheduleId} />
 

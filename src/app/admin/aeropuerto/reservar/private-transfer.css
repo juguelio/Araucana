@@ -1,3 +1,8 @@
+.private-transfer-form {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
 .private-transfer-fields {
   display: grid;
   gap: 1rem;
@@ -5,17 +10,19 @@
   padding: 0;
   min-width: 0;
 }
-.private-transfer-fields h2, .private-transfer-fields h3, .private-leg p { margin: 0; }
+:is(.private-transfer-fields, .private-transfer-details) :is(h2, h3), .private-leg p { margin: 0; }
 .private-stop {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(9rem, 1fr) auto;
   align-items: end;
   gap: .75rem;
 }
-.private-transfer-fields > button, .private-leg button { justify-self: start; }
+:is(.private-transfer-fields, .private-transfer-details) > button, .private-leg button { justify-self: start; }
 @media (max-width: 650px) {
   .private-stop { grid-template-columns: 1fr; }
 }
+
+.booking-route-panel .trip-search-private { color: var(--ink-soft); font-size: 13px; font-weight: 700; }
 
 @container (width > 860px) {
   .trip-search-private { grid-row: 2; grid-column: 1; }

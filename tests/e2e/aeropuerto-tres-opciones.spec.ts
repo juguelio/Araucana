@@ -29,15 +29,20 @@ async function checkAirportChoices(page: Page, path: string, roundTrip: RegExp) 
   const fromAdmin = path.startsWith("/admin/");
   const places = fromAdmin ? page.getByRole("region", { name: "Recorrido y servicio" }) : search;
   await expect(places.locator('[data-campo="desde"]')).toContainText("Aeropuerto Chapelco");
+  if (fromAdmin) {
+    await expect(places.getByRole("button", { name: "Ubicar en el mapa" })).toHaveCount(0);
+    await expect(places.locator('[data-campo="ARRIVAL"]')).toBeVisible();
+    await expect(places.getByRole("checkbox", { name: /Privada · nave exclusiva/ })).toBeVisible();
+  }
   const pickup = page.locator(".pickup-flow").first();
   await pickup.getByRole("button", { name: "Ubicar en el mapa" }).click();
   const map = pickup.getByRole("region", { name: "Mapa del punto del traslado" });
   await expect(map.locator(".leaflet-control-zoom")).toBeVisible();
   await map.click({ position: { x: 150, y: 100 } });
   await expect(map.locator(".leaflet-marker-icon")).toBeVisible();
-  await search.getByRole("link", { name: /Agregar vuelta/ }).click();
+  await places.getByRole("link", { name: /Agregar vuelta/ }).click();
   await expect(page).toHaveURL(roundTrip);
-  await expect(page.locator("button.trip-search-leg")).toHaveCount(2);
+  await expect(places.locator("button.trip-search-leg")).toHaveCount(2);
   await page.getByRole("link", { name: /Sacar la vuelta/ }).click();
   await expect(page.locator("button.trip-search-leg")).toHaveCount(1);
   await page.getByRole("button", { name: fromAdmin ? "Invertir origen y destino" : /Invertir: cambiar desde y hacia/ }).click();

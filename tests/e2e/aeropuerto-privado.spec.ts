@@ -179,11 +179,14 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
     scheduledAt: new Date("2032-11-15T17:00:00-03:00"), source: "MANUAL" } });
   await login(page.request, email, password);
   await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
-  const privada = page.getByRole("checkbox", { name: /Privada · nave exclusiva/ });
   const lugares = page.getByRole("region", { name: "Recorrido y servicio" });
+  const privada = lugares.getByRole("checkbox", { name: /Privada · nave exclusiva/ });
   async function comprobarUbicacion() {
-    const [fila, opcion] = await Promise.all([lugares.boundingBox(), privada.boundingBox()]);
-    expect(fila && opcion && opcion.y >= fila.y + fila.height).toBe(true);
+    await expect(privada).toBeVisible();
+    const [destino, opcion] = await Promise.all([
+      lugares.getByRole("button", { name: "Hacia", exact: true }).boundingBox(), privada.boundingBox()
+    ]);
+    expect(destino && opcion && opcion.y >= destino.y + destino.height).toBe(true);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await comprobarUbicacion();

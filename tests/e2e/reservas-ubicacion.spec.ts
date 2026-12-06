@@ -37,15 +37,19 @@ async function login(page: Page) {
 test("línea permite elegir sólo una parada del tramo, calcula su tarifa y la conserva", async ({ page }) => {
   await login(page);
   await page.goto(`/admin/reservas/nueva?desde=San+Martín+de+los+Andes&hacia=Villa+Traful&date=${day}`);
-  await page.locator(".trip-search-place").filter({ has: page.locator('[data-campo="hacia"]') }).getByText("Ubicar en el mapa").click();
-  const dialog = page.getByRole("dialog", { name: "Parada de bajada" });
-  await dialog.getByRole("searchbox").fill("Lugar fuera del catálogo");
-  await expect(dialog.getByRole("button", { name: "Elegir parada" })).toBeDisabled();
-  await dialog.getByRole("searchbox").fill("");
-  await dialog.locator('.leaflet-marker-icon[title="Río Hermoso"]').click();
-  await dialog.getByRole("button", { name: "Elegir parada" }).click();
-  await expect(page.locator('[data-campo="hacia"]')).toContainText("Río Hermoso");
-  await page.locator(".trip-search-flight").first().click();
+  const recorrido = page.getByRole("region", { name: "Recorrido y servicio" });
+  await expect(recorrido.getByRole("button", { name: "Ubicar en el mapa" })).toHaveCount(0);
+  const hacia = recorrido.getByRole("button", { name: "Hacia", exact: true });
+  await hacia.click();
+  const buscador = recorrido.getByRole("combobox", { name: "Buscar destino" });
+  await buscador.fill("Lugar fuera del catálogo");
+  await buscador.press("Enter");
+  await expect(recorrido.getByRole("option")).toHaveCount(0);
+  await expect(hacia).toContainText("Villa Traful");
+  await buscador.fill("Río Hermoso");
+  await recorrido.getByRole("option", { name: /Río Hermoso/ }).click();
+  await expect(hacia).toContainText("Río Hermoso");
+  await recorrido.locator(".trip-search-flight").first().click();
   await page.locator('[name="firstName"]').fill("Ana");
   await page.locator('[name="lastName"]').fill("Pérez");
   await page.getByLabel("Codigo de pais").selectOption("+54");

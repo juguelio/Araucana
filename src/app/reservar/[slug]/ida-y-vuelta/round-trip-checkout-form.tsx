@@ -1,5 +1,6 @@
 "use client";
 
+import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { PickupMapSection } from "@/components/pickup-map-section";
 
 import { reservationPriceOverride, reservationPriceError } from "@/lib/booking/admin-price";
@@ -763,6 +764,7 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
 
   return (
     <form className="checkout-layout" onSubmit={handleSubmit} noValidate>
+      {unified && <BookingRoutePanel>{searchBar}</BookingRoutePanel>}
       <div className="checkout-main">
         <section className="form-panel checkout-panel">
           {!unified ? (
@@ -795,7 +797,7 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
 
               {/* Barra al estilo de los buscadores de vuelos (pedido de Jugue, 17-nov: «como en Kiwi»):
                   cada campo abre su panel con los lugares, o con los días y los vuelos para tocar. */}
-              {searchBar}
+              {!unified && searchBar}
               <p className="trip-search-hint"><strong>{fraseOrden}.</strong></p>
               {(() => {
                 const retiroPaihuen = isPaihuen(null, pickupVuelta.label, pickupVuelta.point);

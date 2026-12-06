@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, useTransition, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAirportSwapGuard } from "../../aeropuerto/reservar/airport-swap-guard";
+import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
 import { RoutePlacePicker } from "@/components/route-place-picker";
 import { airport, airportDirection, airportEndpoints, creatorHref, creatorServices, matchingBases, routePlace, type CreatorNavigation, type CreatorPlace, type CreatorService } from "./creator-places";
 import type { Lugar } from "./viaje-utils";
@@ -11,11 +12,11 @@ import styles from "./creator-search.module.css";
 type Side = "from" | "to";
 type Props = {
   from?: CreatorPlace; to?: CreatorPlace; service?: CreatorService; explicit?: CreatorService;
-  origins: Lugar[]; destinations: Lugar[];
+  origins: Lugar[]; destinations: Lugar[]; children: ReactNode;
 };
-function Endpoint({ side, selected, choices, pending, open, onOpenChange, onSelect }: {
+function Endpoint({ side, selected, choices, pending, open, showMap, onOpenChange, onSelect }: {
   side: Side; selected?: CreatorPlace; choices: Lugar[]; pending: boolean;
-  open: boolean; onOpenChange: (side: Side | null) => void;
+  open: boolean; showMap: boolean; onOpenChange: (side: Side | null) => void;
   onSelect: (place: CreatorPlace | undefined) => void;
 }) {
   const [term, setTerm] = useState("");
@@ -50,11 +51,13 @@ function Endpoint({ side, selected, choices, pending, open, onOpenChange, onSele
   }
   function keyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Escape") { event.preventDefault(); close(); return; }
-    if (event.nativeEvent.isComposing || !options.length) return;
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "Enter") {
       event.preventDefault();
-      choose(options[active] ?? options[0]);
+      if (options.length) choose(options[active] ?? options[0]);
+      return;
     }
+    if (!options.length) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const next = event.key === "ArrowDown" ? (active + 1) % options.length : (active <= 0 ? options.length : active) - 1;
@@ -88,16 +91,16 @@ function Endpoint({ side, selected, choices, pending, open, onOpenChange, onSele
       {!options.length && <small role="status">No hay bases que coincidan.</small>}
       {selected && <button type="button" className={styles.action} onClick={() => choose(undefined)}>Quitar {side === "from" ? "origen" : "destino"}</button>}
     </div>}
-    <RoutePlacePicker names={choices.map(base => base.nombre)} current={selected?.name ?? ""} field={campo}
+    {showMap && <RoutePlacePicker names={choices.map(base => base.nombre)} current={selected?.name ?? ""} field={campo}
       pointFor={name => choices.find(base => base.nombre === name)?.point}
       onChoose={name => {
         const base = choices.find(item => item.nombre === name);
         if (base) choose(base);
-      }} />
+      }} />}
   </div>;
 }
 
-export function CreatorSearch({ from, to, service, explicit, origins, destinations }: Props) {
+export function CreatorSearch({ from, to, service, explicit, origins, destinations, children }: Props) {
   const router = useRouter();
   const { requestSwap } = useAirportSwapGuard();
   const params = useSearchParams();
@@ -145,6 +148,16 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
   function swap() {
     requestSwap(() => go(to, from, explicit, { swap: true, keep: service === "aeropuerto" ? ["tramos"] : [] }));
   }
+  const showMap = service !== "aeropuerto" && service !== "regular";
+  const fields = (
+    <div className={styles.fields}>
+      <Endpoint side="from" selected={from} choices={origins} pending={pending} showMap={showMap}
+        open={!pending && openSide === "from"} onOpenChange={setOpenSide} onSelect={p => chooseEndpoint(p, to)} />
+      <button className={styles.swap} type="button" aria-label="Invertir origen y destino" disabled={pending || (!from && !to)} onClick={swap}>⇄</button>
+      <Endpoint side="to" selected={to} choices={destinations} pending={pending} showMap={showMap}
+        open={!pending && openSide === "to"} onOpenChange={setOpenSide} onSelect={p => chooseEndpoint(from, p)} />
+    </div>
+  );
   return <>
     <div ref={servicesRef} className={styles.services} role="group" aria-label="Servicios" aria-busy={pending}>
       {Object.entries(creatorServices).map(([key, label]) => (
@@ -152,14 +165,8 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
           disabled={pending} onClick={() => chooseService(key as CreatorService)}>{label}</button>
       ))}
     </div>
-    <section className={styles.search} aria-label="Recorrido y servicio" aria-busy={pending}>
-      <div className={styles.fields}>
-        <Endpoint side="from" selected={from} choices={origins} pending={pending}
-          open={!pending && openSide === "from"} onOpenChange={setOpenSide} onSelect={p => chooseEndpoint(p, to)} />
-        <button className={styles.swap} type="button" aria-label="Invertir origen y destino" disabled={pending || (!from && !to)} onClick={swap}>⇄</button>
-        <Endpoint side="to" selected={to} choices={destinations} pending={pending}
-          open={!pending && openSide === "to"} onOpenChange={setOpenSide} onSelect={p => chooseEndpoint(from, p)} />
-      </div>
-    </section>
+    <BookingRouteFieldsContext.Provider value={{ fields, pending }}>
+      {children}
+    </BookingRouteFieldsContext.Provider>
   </>;
 }

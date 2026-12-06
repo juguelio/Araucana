@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
@@ -83,26 +84,35 @@ export default async function NewReservationPage({ searchParams }: {
   // Invertir el mismo par conserva la carga del privado. Otra base inicia un nuevo retiro.
   const transferBase = direction === "ARRIVAL" ? to : from;
 
+  let booking = <BookingRoutePanel />;
+  if (service === "aeropuerto" && direction) {
+    booking = (
+      <AeropuertoAlta key={transferBase?.name ?? sma} unified agencia={params.agencia} creatorHref={creatorHref(query, endpoints, "aeropuerto")}
+        date={params.date} tramos={params.tramos} sentido={direction} vuelo={params.vuelo}
+        sentidoPorDefecto={direction} abrir={params.abrir} />
+    );
+  } else if (service === "regular" && origin && destination) {
+    booking = (
+      <NuevaReservaForm key={formKey} submissionKey={randomUUID()} initialDate={regularDate} unified confirmSmaTerminal={mismoLugar(origin, sma) && mismoLugar(destination, "Villa Traful")}
+        schedules={salidas} rutas={rutas} inicio={{ origen: origin, destino: destination }} agencia={params.agencia?.slice(0, 120)} />
+    );
+  }
+
   return (
     <AdminShell title="Crear reserva" eyebrow="Reservas" notice={params.notice ?? params.aviso} role={user.role}>
       <section className="admin-section alta-pagina">
         <AirportSwapGuard>
           <CreatorSearch {...endpoints} service={service} explicit={explicit} origins={allPlaces}
-            destinations={destinations} />
-          {service === "aeropuerto" && direction &&
-            <AeropuertoAlta key={transferBase?.name ?? sma} unified agencia={params.agencia} creatorHref={creatorHref(query, endpoints, "aeropuerto")}
-              date={params.date} tramos={params.tramos} sentido={direction} vuelo={params.vuelo}
-              sentidoPorDefecto={direction} abrir={params.abrir} />}
-          {service === "aeropuerto" && !direction && <p role="status">Elegí Aeropuerto Chapelco como origen o destino para ver los vuelos.</p>}
-          {service === "regular" && origin && destination &&
-            <NuevaReservaForm key={formKey} submissionKey={randomUUID()} initialDate={regularDate} unified confirmSmaTerminal={mismoLugar(origin, sma) && mismoLugar(destination, "Villa Traful")}
-              schedules={salidas} rutas={rutas} inicio={{ origen: origin, destino: destination }} agencia={params.agencia?.slice(0, 120)} />}
-          {service === "regular" && (!origin || !destination) && <p role="status">{from && to
-            ? "No hay un recorrido regular que cubra este tramo. Podés elegir otro servicio."
-            : "Elegí el origen y el destino para ver las salidas regulares."}</p>}
-          {(service === "especial" || service === "excursion" || service === "concesion") &&
-            <OtherServiceForm key={formKey} service={service} {...endpoints} params={params} />}
-          {!service && from && to && <p role="status">No hay un servicio regular para este recorrido. Elegí un servicio para continuar.</p>}
+            destinations={destinations}>
+            {booking}
+            {service === "aeropuerto" && !direction && <p role="status">Elegí Aeropuerto Chapelco como origen o destino para ver los vuelos.</p>}
+            {service === "regular" && (!origin || !destination) && <p role="status">{from && to
+              ? "No hay un recorrido regular que cubra este tramo. Podés elegir otro servicio."
+              : "Elegí el origen y el destino para ver las salidas regulares."}</p>}
+            {(service === "especial" || service === "excursion" || service === "concesion") &&
+              <OtherServiceForm key={formKey} service={service} {...endpoints} params={params} />}
+            {!service && from && to && <p role="status">No hay un servicio regular para este recorrido. Elegí un servicio para continuar.</p>}
+          </CreatorSearch>
         </AirportSwapGuard>
       </section>
     </AdminShell>
