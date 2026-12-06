@@ -73,6 +73,50 @@ export function odometroActual(lecturas: Lectura[]): OdometroDeLaUnidad | null {
   return { km: ultima.km, at: ultima.at, enSerie: serie.length, total };
 }
 
+/**
+ * Un km que no necesita serie: la planilla de service la escribe el taller, no el playero, así que una
+ * sola alcanza para saber que la unidad ya pasó por ahí.
+ */
+export type AnclaDeKm = { km: number | null | undefined; at: Date };
+
+/**
+ * El km de referencia de una nave en una fecha: el más alto respaldado por alguna fuente. La serie sola
+ * acepta `1 → 1000 → 2000` cuando no hay otra historia (tres km mal tipeados que crecen), y con eso
+ * Consumos vuelve a mostrar «1.999 km en el mes». Un service en 145.000 km pisa esa referencia y las
+ * tres cargas quedan fuera de la ventana (`cercaDeLaReferencia`).
+ */
+export function referenciaDeKm(lecturas: readonly Lectura[], anclas: readonly AnclaDeKm[] = []): number | null {
+  let referencia = odometroActual([...lecturas])?.km ?? null;
+  for (const { km } of anclas) {
+    if (km == null || !Number.isFinite(km) || km <= 0) continue;
+    if (referencia == null || km > referencia) referencia = km;
+  }
+  return referencia;
+}
+
+/**
+ * El último km creíble de la unidad mirando todas sus fuentes (4-dic): el odómetro que anota el playero,
+ * las lecturas de la ficha y el km de cada planilla de service.
+ *
+ * Las lecturas se filtran con la referencia (`referenciaDeKm`) antes de buscar la serie: si la única
+ * historia es basura que crece, no hay serie. Sin serie, manda el ancla —la última planilla de service—,
+ * que es un km que alguien cargó con cuidado; devolver `null` ahí dejaría «—» en una nave que sí tiene km.
+ */
+export function kmCreible(lecturas: readonly Lectura[], anclas: readonly AnclaDeKm[] = []): OdometroDeLaUnidad | null {
+  const total = lecturas.filter(valida).length;
+  const referencia = referenciaDeKm(lecturas, anclas);
+  const serie = mejorSerie(lecturas.filter((lectura) => valida(lectura) && cercaDeLaReferencia(lectura.km, referencia)));
+  if (serie.length >= MINIMO_EN_SERIE) {
+    const ultima = serie[serie.length - 1];
+    return { km: ultima.km, at: ultima.at, enSerie: serie.length, total };
+  }
+  const ancla = anclas
+    .filter((a): a is { km: number; at: Date } => a.km != null && Number.isFinite(a.km) && a.km > 0)
+    .sort((a, b) => +a.at - +b.at)
+    .pop();
+  return ancla ? { km: ancla.km, at: ancla.at, enSerie: 0, total } : null;
+}
+
 /** Km recorridos en el período según la serie consistente. `null` si no hay dos lecturas encadenadas. */
 export function kmDelPeriodo(lecturas: Lectura[]): number | null {
   const serie = mejorSerie(lecturas);

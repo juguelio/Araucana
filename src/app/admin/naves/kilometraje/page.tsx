@@ -4,7 +4,7 @@ import { BarraDelMes, Cifras } from "@/components/modulo/modulo";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { comparacion, diaArgentino, leerMes, mesVecino, nombreDelMes, rangoDelMes } from "@/lib/fleet/consumos-del-mes";
-import { odometroActual } from "@/lib/fleet/kilometraje";
+import { kmCreible, referenciaDeKm } from "@/lib/fleet/kilometraje";
 import { diasHastaService, kmDelMes, textoDelMotivo, type Fuente, type LecturaConFuente } from "@/lib/fleet/kilometraje-del-mes";
 import { estadoKilometraje } from "@/lib/vehicles/odometer";
 import "../consumos/consumos.css";
@@ -37,14 +37,13 @@ export default async function KilometrajeDeFlotaPage({ searchParams }: Props) {
   const { hasta } = rangoDelMes(mes);
   const inicioDelMes = rangoDelMes(mes).desde;
 
-  const [naves, cargas, lecturas, services, historico] = await Promise.all([
+  const [naves, cargas, lecturas, services, historico, fichas, servicesTodos] = await Promise.all([
     prisma.vehicle.findMany({
       where: { isActive: true },
       orderBy: { name: "asc" },
       select: {
         id: true, name: true, internalNumber: true, serviceIntervalKm: true,
-        serviceSheets: { orderBy: { servicedAt: "desc" }, take: 1, select: { servicedAt: true, odometerKm: true } },
-        odometerReadings: { orderBy: { readAt: "desc" }, take: 1, select: { km: true, readAt: true } }
+        serviceSheets: { orderBy: { servicedAt: "desc" }, take: 1, select: { servicedAt: true, odometerKm: true } }
       }
     }),
     // Este mes y el anterior, para comparar.
@@ -52,7 +51,11 @@ export default async function KilometrajeDeFlotaPage({ searchParams }: Props) {
     prisma.vehicleOdometerReading.findMany({ where: { readAt: { gte: desde, lt: hasta } }, select: { vehicleId: true, km: true, readAt: true } }),
     prisma.vehicleServiceSheet.findMany({ where: { servicedAt: { gte: desde, lt: hasta } }, select: { vehicleId: true, odometerKm: true, servicedAt: true } }),
     // Todo el odómetro del playero, para el km actual: el mismo cálculo que la lista de Naves.
-    prisma.fuelLoad.findMany({ where: { vehicleId: { not: null }, odometerKm: { not: null } }, select: { vehicleId: true, odometerKm: true, occurredAt: true } })
+    prisma.fuelLoad.findMany({ where: { vehicleId: { not: null }, odometerKm: { not: null } }, select: { vehicleId: true, odometerKm: true, occurredAt: true } }),
+    // El historial completo de la ficha y de los services: sin él, una nave cuyos únicos km son tres
+    // lecturas de ficha queda con «—» de odómetro, y tres km mal tipeados que crecen pasan por serie.
+    prisma.vehicleOdometerReading.findMany({ select: { vehicleId: true, km: true, readAt: true } }),
+    prisma.vehicleServiceSheet.findMany({ select: { vehicleId: true, odometerKm: true, servicedAt: true } })
   ]);
 
   type Juego = { lecturas: LecturaConFuente[]; sinOdometro: number };
@@ -68,21 +71,29 @@ export default async function KilometrajeDeFlotaPage({ searchParams }: Props) {
   for (const l of lecturas) juego(l.vehicleId, l.readAt)?.lecturas.push({ km: l.km, at: l.readAt, fuente: "PANEL" });
   for (const s of services) juego(s.vehicleId, s.servicedAt)?.lecturas.push({ km: s.odometerKm, at: s.servicedAt, fuente: "SERVICE" });
 
-  const historicoPorNave = new Map<string, { km: number; at: Date }[]>();
-  for (const c of historico) {
-    if (!c.vehicleId || !c.odometerKm) continue;
-    const lista = historicoPorNave.get(c.vehicleId) ?? [];
-    lista.push({ km: c.odometerKm, at: c.occurredAt });
-    historicoPorNave.set(c.vehicleId, lista);
-  }
+  const agrupar = <T,>(filas: readonly T[], id: (fila: T) => string | null, km: (fila: T) => number | null, at: (fila: T) => Date) => {
+    const mapa = new Map<string, { km: number; at: Date }[]>();
+    for (const fila of filas) {
+      const clave = id(fila);
+      const valor = km(fila);
+      if (!clave || valor == null) continue;
+      mapa.set(clave, [...(mapa.get(clave) ?? []), { km: valor, at: at(fila) }]);
+    }
+    return mapa;
+  };
+  const historicoPorNave = agrupar(historico, (c) => c.vehicleId, (c) => c.odometerKm, (c) => c.occurredAt);
+  const fichasPorNave = agrupar(fichas, (f) => f.vehicleId, (f) => f.km, (f) => f.readAt);
+  // Las planillas de service son ancla: una sola alcanza y lo que dice el taller manda sobre el playero.
+  const servicesPorNave = agrupar(servicesTodos, (s) => s.vehicleId, (s) => s.odometerKm, (s) => s.servicedAt);
 
   const filas = naves.map((nave) => {
     const datos = porNave.get(nave.id)!;
-    const lectura = nave.odometerReadings[0];
-    const actual = odometroActual([...(lectura ? [{ km: lectura.km, at: lectura.readAt }] : []), ...(historicoPorNave.get(nave.id) ?? [])]);
+    const anclas = servicesPorNave.get(nave.id) ?? [];
+    const todas = [...(fichasPorNave.get(nave.id) ?? []), ...(historicoPorNave.get(nave.id) ?? []), ...anclas];
+    const actual = kmCreible(todas, anclas);
     // El km creíble de la nave al cierre del mes sirve de referencia para descartar km mal tipeados.
     // Al cierre del mes y no hoy: mirando un mes viejo, la nave tenía bastantes menos km que ahora.
-    const alCierre = odometroActual((historicoPorNave.get(nave.id) ?? []).filter((l) => l.at < hasta))?.km ?? actual?.km ?? null;
+    const alCierre = referenciaDeKm(todas.filter((l) => l.at < hasta), anclas.filter((a) => a.at < hasta)) ?? actual?.km ?? null;
     const delMes = kmDelMes(datos.actual.lecturas, datos.actual.sinOdometro, alCierre);
     const anterior = kmDelMes(datos.anterior.lecturas, datos.anterior.sinOdometro, alCierre);
     const service = nave.serviceSheets[0] ?? null;
@@ -104,7 +115,10 @@ export default async function KilometrajeDeFlotaPage({ searchParams }: Props) {
   const textoService = (f: (typeof filas)[number]) => {
     const { preventivo, dias, nave } = f;
     if (!nave.serviceIntervalKm) return { texto: "sin intervalo", detalle: "definilo en la ficha", estado: "sin-dato" as const };
-    if (preventivo.estado === "sin-dato") return { texto: "sin km de service", detalle: `cada ${KM.format(nave.serviceIntervalKm)} km`, estado: "sin-dato" as const };
+    if (preventivo.estado === "sin-dato") {
+      // Sin planilla de service el km está (ficha o YPF) pero falta el service: no es «sin km».
+      return { texto: f.service ? "sin km de service" : "sin service anotado", detalle: `cada ${KM.format(nave.serviceIntervalKm)} km`, estado: "sin-dato" as const };
+    }
     if (preventivo.estado === "vencido") return { texto: `vencido hace ${KM.format(Math.abs(preventivo.faltan ?? 0))} km`, detalle: `cada ${KM.format(nave.serviceIntervalKm)} km`, estado: preventivo.estado };
     return {
       texto: `en ${KM.format(preventivo.faltan ?? 0)} km`,
