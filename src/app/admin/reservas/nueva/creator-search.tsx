@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAirportSwapGuard } from "../../aeropuerto/reservar/airport-swap-guard";
 import { RoutePlacePicker } from "@/components/route-place-picker";
@@ -13,13 +13,18 @@ type Props = {
   from?: CreatorPlace; to?: CreatorPlace; service?: CreatorService; explicit?: CreatorService;
   origins: Lugar[]; destinations: Lugar[];
 };
-function Endpoint({ side, selected, choices, pending, onSelect }: {
+function Endpoint({ side, selected, choices, pending, open, onOpenChange, onSelect }: {
   side: Side; selected?: CreatorPlace; choices: Lugar[]; pending: boolean;
+  open: boolean; onOpenChange: (side: Side | null) => void;
   onSelect: (place: CreatorPlace | undefined) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [term, setTerm] = useState("");
   const [active, setActive] = useState(-1);
+  const setOpen = useCallback((show: boolean) => {
+    setTerm("");
+    setActive(-1);
+    onOpenChange(show ? side : null);
+  }, [onOpenChange, side]);
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const container = useRef<HTMLDivElement>(null);
@@ -36,7 +41,7 @@ function Endpoint({ side, selected, choices, pending, onSelect }: {
     }
     document.addEventListener("pointerdown", closeOutside);
     return () => document.removeEventListener("pointerdown", closeOutside);
-  }, [open]);
+  }, [open, setOpen]);
 
   function close() { setOpen(false); trigger.current?.focus(); }
   function choose(base?: Lugar) {
@@ -60,7 +65,7 @@ function Endpoint({ side, selected, choices, pending, onSelect }: {
 
   return <div ref={container} className={`trip-search-place ${styles.endpoint}`}>
     <button ref={trigger} className={styles.field} type="button" data-campo={campo} aria-label={title} aria-describedby={id + "-value"}
-      aria-expanded={open} disabled={pending} onClick={() => { setOpen(!open); setTerm(""); setActive(-1); }}>
+      aria-expanded={open} disabled={pending} onClick={() => setOpen(!open)}>
       <span>{title}</span><strong id={id + "-value"}>{selected?.name ?? (side === "from" ? "Elegir origen" : "Elegir destino")}</strong>
     </button>
     {open && <div className={styles.popover} onBlur={e => {
@@ -97,6 +102,7 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
   const { requestSwap } = useAirportSwapGuard();
   const params = useSearchParams();
   const [pending, start] = useTransition();
+  const [openSide, setOpenSide] = useState<Side | null>(null);
   const servicesRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -128,6 +134,8 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
       if (!b) { a ??= sanMartin; b = airport; }
       else if (!a) a = airport;
     }
+    const airportSide = a?.kind === "airport" ? "from" : b?.kind === "airport" ? "to" : null;
+    setOpenSide(next === "regular" ? airportSide : null);
     go(a, b, next);
   }
   function chooseEndpoint(a?: CreatorPlace, b?: CreatorPlace) {
@@ -151,9 +159,11 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
     </div>
     <section className={styles.search} aria-label="Recorrido y servicio" aria-busy={pending}>
       <div className={styles.fields}>
-        <Endpoint side="from" selected={from} choices={origins} pending={pending} onSelect={p => chooseEndpoint(p, to)} />
+        <Endpoint side="from" selected={from} choices={origins} pending={pending}
+          open={!pending && openSide === "from"} onOpenChange={setOpenSide} onSelect={p => chooseEndpoint(p, to)} />
         <button className={styles.swap} type="button" aria-label="Invertir origen y destino" disabled={pending || (!from && !to)} onClick={swap}>⇄</button>
-        <Endpoint side="to" selected={to} choices={destinations} pending={pending} onSelect={p => chooseEndpoint(from, p)} />
+        <Endpoint side="to" selected={to} choices={destinations} pending={pending}
+          open={!pending && openSide === "to"} onOpenChange={setOpenSide} onSelect={p => chooseEndpoint(from, p)} />
       </div>
     </section>
   </>;

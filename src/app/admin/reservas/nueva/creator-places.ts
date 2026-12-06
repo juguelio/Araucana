@@ -109,7 +109,8 @@ export function creatorHref(params: URLSearchParams, places: { from?: CreatorPla
     if (value) query.set(key, value);
   }
   if (service) query.set("servicio", service);
-  if (places.from) query.set("origenLugar", places.from.name);
-  if (places.to) query.set("destinoLugar", places.to.name);
+  for (const [key, place] of [["origenLugar", places.from], ["destinoLugar", places.to]] as const) {
+    if (place && !(service === "regular" && place.kind === "airport")) query.set(key, place.name);
+  }
   return creatorPath + (query.size ? "?" + query.toString() : "");
 }

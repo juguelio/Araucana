@@ -141,6 +141,53 @@ async function enviarReservaDosVeces(page: Page, boton: string) {
   expect(redirecciones[1]).toBe(redirecciones[0]);
 }
 
+for (const lado of ["origen", "destino"] as const) {
+  test(`cambiar a transporte público con aeropuerto en ${lado} permite completar el recorrido regular`, async ({ page }) => {
+    await entrarAlMostrador(page);
+    const esOrigen = lado === "origen";
+    const aeropuerto = "Aeropuerto Chapelco";
+    const query = new URLSearchParams({
+      origenLugar: esOrigen ? aeropuerto : origin,
+      destinoLugar: esOrigen ? origin : aeropuerto
+    });
+    if (!esOrigen) query.set("servicio", "aeropuerto");
+    await page.goto(`/admin/reservas/nueva?${query}`);
+    const servicios = page.getByRole("group", { name: "Servicios", exact: true });
+    const vuelos = servicios.getByRole("button", { name: "Aeropuerto", exact: true });
+    const regular = servicios.getByRole("button", { name: "Transporte público", exact: true });
+    await expect(vuelos).toHaveAttribute("aria-pressed", "true");
+    await regular.click();
+    await expect(regular).toHaveAttribute("aria-pressed", "true");
+
+    const campo = esOrigen ? "desde" : "hacia";
+    const recorrido = page.getByRole("region", { name: "Recorrido y servicio" });
+    await expect(recorrido.locator(`[data-campo="${campo}"]`)).toContainText(`Elegir ${lado}`);
+    await expect(recorrido.locator(`[data-campo="${esOrigen ? "hacia" : "desde"}"]`)).toContainText(origin);
+    await expect(recorrido.getByRole("combobox", { name: `Buscar ${lado}` })).toBeFocused();
+    await expect(page.getByText(/No hay un recorrido regular que cubra este tramo/)).toHaveCount(0);
+    const params = new URL(page.url()).searchParams;
+    expect(params.get("servicio")).toBe("regular");
+    expect(params.has(esOrigen ? "origenLugar" : "destinoLugar")).toBe(false);
+
+    await elegirLugar(page, campo, terminal, /Villa Traful/);
+    await expect(page.locator(".trip-search-flight").first()).toBeVisible();
+    await expect(regular).toHaveAttribute("aria-pressed", "true");
+    await elegirLugar(page, campo, aeropuerto, /Aeropuerto Chapelco/);
+    await expect(vuelos).toHaveAttribute("aria-pressed", "true");
+  });
+}
+
+test("un enlace anterior de transporte público con el aeropuerto deja libre ese campo", async ({ page }) => {
+  await entrarAlMostrador(page);
+  const query = new URLSearchParams({ servicio: "regular", desde: origin, hacia: "Aeropuerto Chapelco" });
+  await page.goto(`/admin/reservas/nueva?${query}`);
+  await expect(page.locator('[data-campo="desde"]')).toContainText(origin);
+  await expect(page.locator('[data-campo="hacia"]')).toContainText("Elegir destino");
+  await expect(page.getByText(/No hay un recorrido regular que cubra este tramo/)).toHaveCount(0);
+  await elegirLugar(page, "hacia", terminal, /Villa Traful/);
+  await expect(page.locator(".trip-search-flight").first()).toBeVisible();
+});
+
 test("el mostrador selecciona la subida y la bajada en Desde y Hacia", async ({ page }) => {
   await entrarAlMostrador(page);
   await page.goto("/admin/reservas/nueva");

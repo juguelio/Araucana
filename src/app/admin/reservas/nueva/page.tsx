@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
@@ -46,11 +47,15 @@ export default async function NewReservationPage({ searchParams }: {
   const { salidas, rutas } = unificarLugares(salidasCrudas, rutasCrudas);
 
   const origins = origenes(salidas, rutas);
-  const airportBase = [{ nombre: airport.name, salidas: 0 }];
-  const allPlaces = baseChoices(airportBase, origins, rutas.map(r => ({ nombre: r.to, salidas: 0 })), [{ nombre: sma, salidas: 0 }]);
   const explicit = serviceKey(params.servicio);
+  const airportBase = [{ nombre: airport.name, salidas: 0 }];
+  const routeBases = [origins, rutas.map(r => ({ nombre: r.to, salidas: 0 })), [{ nombre: sma, salidas: 0 }]];
+  const allPlaces = explicit === "regular" ? baseChoices(...routeBases, airportBase) : baseChoices(airportBase, ...routeBases);
   let from = readCreatorPlace(params.origenLugar ?? params.desde, allPlaces);
   let to = readCreatorPlace(params.destinoLugar ?? params.hacia, allPlaces);
+  if (explicit === "regular" && (from?.kind === "airport" || to?.kind === "airport")) {
+    redirect(creatorHref(new URLSearchParams(params), { from, to }, explicit));
+  }
   if (!from && !to && params.servicio && !explicit) {
     const legacy = serviciosDeRutas(salidas, rutas).find(r => r.clave === params.servicio);
     if (legacy) {
@@ -67,8 +72,9 @@ export default async function NewReservationPage({ searchParams }: {
   const allowed = origin ? destinosDesde(salidas, origin, rutas) : [];
   const destination = farePlace(to, allowed);
   // En «Hacia» la cantidad corresponde al tramo desde el origen seleccionado.
-  const destinations = explicit === "regular" && origin ? baseChoices(airportBase, allowed)
-    : baseChoices(airportBase, allowed, allPlaces.map(place => ({ ...place, salidas: 0 })));
+  const otherDestinations = explicit === "regular" && origin ? [] : allPlaces.map(place => ({ ...place, salidas: 0 }));
+  const destinations = explicit === "regular" ? baseChoices(allowed, otherDestinations, airportBase)
+    : baseChoices(airportBase, allowed, otherDestinations);
   const direction = airportDirection(from, to);
   const service = explicit ?? (direction ? "aeropuerto" : origin && destination ? "regular" : undefined);
   const query = new URLSearchParams(params);
