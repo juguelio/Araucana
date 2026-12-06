@@ -4,8 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { SECCIONES } from "@/lib/accounting/secciones";
 import { createAccountingEntry, parseAccountingEntryInput } from "@/lib/accounting/service";
+import { mesDelReporteYpf } from "@/lib/accounting/fuel";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
+import { recordAudit } from "@/lib/audit/record";
+import { importarConsumos } from "@/lib/fleet/importar-consumos";
+import { ReporteInvalido, leerReporteYpf } from "@/lib/fleet/reporte-ypf";
 import { errorState, type AdminFormState } from "../form-state";
 
 function value(formData: FormData, key: string) {
@@ -41,6 +45,8 @@ export async function createExpenseAction(_state: AdminFormState, formData: Form
       amount: value(formData, "amount"),
       occurredAt: value(formData, "occurredAt"),
       vehicleId: value(formData, "vehicleId"),
+      vendor: value(formData, "vendor"),
+      method: value(formData, "method"),
       notes: value(formData, "notes")
     });
 
@@ -92,4 +98,56 @@ export async function createSalaryPaymentAction(_state: AdminFormState, formData
 
   revalidateAccountingPaths();
   noticeRedirect("/admin/contabilidad", "Pago de sueldo registrado.", value(formData, "volverA"), value(formData, "volverSeccion"));
+}
+
+/**
+ * El reporte de YPF Ruta también se sube desde Contabilidad → Egresos (pedido del operador: «que se
+ * pueda cargar desde ambos lados»). Es el mismo importador idempotente y la misma tabla `FuelLoad`
+ * que usa Naves → Consumos: subirlo dos veces no duplica plata, y el gasoil sigue entrando como
+ * egreso derivado en lectura, con la fecha de cada carga.
+ */
+export async function importarReporteYpfAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const archivo = formData.get("archivo");
+
+  if (!(archivo instanceof File) || archivo.size === 0) {
+    noticeRedirect("/admin/contabilidad", "Elegí el archivo del reporte de YPF.", undefined, "egresos");
+  }
+
+  // El redirect final NO va dentro del try: `redirect()` tira NEXT_REDIRECT y el catch lo convierte
+  // en «no se pudo leer el archivo» aunque las cargas ya estén importadas (pasó en la verificación).
+  let filas: Awaited<ReturnType<typeof leerReporteYpf>>;
+  let resumen: Awaited<ReturnType<typeof importarConsumos>>;
+
+  try {
+    filas = await leerReporteYpf(Buffer.from(await archivo.arrayBuffer()));
+    resumen = await importarConsumos(filas);
+  } catch (error) {
+    const motivo = error instanceof ReporteInvalido ? error.message : "No se pudo leer el archivo.";
+    noticeRedirect("/admin/contabilidad", motivo, undefined, "egresos");
+  }
+
+  await recordAudit(prisma, {
+    actor: { id: actor.id, name: actor.name ?? actor.email ?? "Admin", role: actor.role },
+    action: "IMPORT",
+    entity: "VEHICLE",
+    summary: `Reporte de YPF Ruta importado desde Contabilidad: ${archivo.name}`,
+    changes: {
+      cargas: { before: null, after: String(resumen.creadas) },
+      repetidas: { before: null, after: String(resumen.yaEstaban) },
+      sinUnidad: { before: null, after: String(resumen.sinUnidad) }
+    }
+  });
+
+  // La tarjeta de combustible y los consumos por nave viven en Naves: se refrescan también.
+  revalidatePath("/admin/naves");
+  revalidatePath("/admin/naves/consumos");
+  revalidateAccountingPaths();
+
+  const aviso =
+    `Reporte de YPF importado: ${resumen.creadas} ${resumen.creadas === 1 ? "carga nueva" : "cargas nuevas"}` +
+    `${resumen.yaEstaban ? ` · ${resumen.yaEstaban} ya estaban` : ""}` +
+    `${resumen.sinUnidad ? ` · ${resumen.sinUnidad} sin unidad` : ""}.`;
+  // Se abre el mes del reporte, no el que se estaba mirando: el archivo suele ser del mes anterior.
+  noticeRedirect("/admin/contabilidad", aviso, mesDelReporteYpf(filas) ?? undefined, "egresos");
 }

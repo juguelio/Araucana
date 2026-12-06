@@ -7,6 +7,7 @@ import { createMonthPeriod, createRangePeriod, isWithinPeriod } from "./period";
 import {
   ACCOUNTING_CATEGORIES,
   ACCOUNTING_CATEGORY_LABELS,
+  EXPENSE_METHODS,
   type AccountingCategory,
   type AccountingEntryInput,
   type AccountingExpenseRecord,
@@ -14,7 +15,8 @@ import {
   type AccountingIncomeItem,
   type AccountingPeriod,
   type AccountingReport,
-  type AccountingReservationRecord
+  type AccountingReservationRecord,
+  type ExpenseMethod
 } from "./types";
 
 export { createMonthPeriod, createRangePeriod };
@@ -23,6 +25,10 @@ const SALARY_CATEGORIES = new Set<AccountingCategory>(["SECRETARY_SALARY", "DRIV
 
 function isAccountingCategory(value: string): value is AccountingCategory {
   return ACCOUNTING_CATEGORIES.includes(value as AccountingCategory);
+}
+
+function isExpenseMethod(value: string): value is ExpenseMethod {
+  return (EXPENSE_METHODS as readonly string[]).includes(value);
 }
 
 function parseCurrencyToCents(value: string) {
@@ -184,12 +190,20 @@ export function parseAccountingEntryInput(input: {
   vehicleId?: string;
   userId?: string;
   salaryPeriod?: string;
+  vendor?: string;
+  method?: string;
   notes?: string;
 }): AccountingEntryInput {
   const category = input.category?.trim() ?? "";
 
   if (!isAccountingCategory(category)) {
     throw new Error("Elegí una categoria valida.");
+  }
+
+  const metodo = input.method?.trim() ?? "";
+
+  if (metodo && !isExpenseMethod(metodo)) {
+    throw new Error("Elegí con qué se pagó: efectivo, transferencia, tarjeta u otro.");
   }
 
   const parsed: AccountingEntryInput = {
@@ -200,6 +214,9 @@ export function parseAccountingEntryInput(input: {
     vehicleId: input.vehicleId?.trim() || undefined,
     userId: input.userId?.trim() || undefined,
     salaryPeriod: input.salaryPeriod?.trim() || undefined,
+    // 120 caracteres es lo que entra en una celda sin cortar el nombre del taller o la aseguradora.
+    vendor: input.vendor?.trim().slice(0, 120) || undefined,
+    method: metodo ? (metodo as ExpenseMethod) : undefined,
     notes: input.notes?.trim() || undefined
   };
 
@@ -236,6 +253,8 @@ export async function createAccountingEntry(input: AccountingEntryInput, actor?:
         vehicleId: entry.vehicleId,
         userId: entry.userId,
         salaryPeriod: entry.salaryPeriod,
+        vendor: entry.vendor,
+        method: entry.method,
         notes: entry.notes
       })
     });

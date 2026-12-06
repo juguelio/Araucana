@@ -8,7 +8,7 @@ import { pagosDelViaje } from "@/lib/clients/clientes-corporativos";
 import { prisma } from "@/lib/db/prisma";
 import {
   argentina, assignmentSchema, billingModes, dateOnly, legSchema, localDateTime, MAX_CANCELLATION_REASON, MAX_TRIP_PAYMENTS, MAX_TRIP_POINTS, minutosDeHora, parseMoney,
-  paymentSchema, statuses, tripPaymentTotals, type Leg
+  paymentSchema, sinElPago, statuses, tripPaymentTotals, type Leg
 } from "@/lib/special-trips/data";
 import { conflictKey, fleetConflicts, lockFleet, recordAcceptance, type FleetConflict } from "@/lib/special-trips/conflicts";
 import { canSaveTripPoints } from "@/lib/special-trips/map-coordinates";
@@ -287,4 +287,84 @@ async function guardarCobro(id: string, operationId: string, form: FormData, use
   revalidatePath("/admin/contabilidad");
   revalidatePath("/admin/reportes");
   return {};
+}
+
+/**
+ * «Marcar pagado» desde la ficha: registra un cobro por todo el saldo pendiente, con la fecha y la
+ * forma de pago que se eligen. En producción hay $347 M facturados en viajes especiales y apenas
+ * $1,4 M con cobro cargado: la plata no se puede rastrear porque nadie carga el pago, no porque falte
+ * el campo. Pasa por `guardarCobro`, así hereda los mismos guardados (saldo, moneda, auditoría) y la
+ * idempotencia por `operationId`.
+ */
+export async function marcarViajePagadoAction(form: FormData): Promise<void> {
+  const user = await getCurrentReservationsUserOrRedirect();
+  const id = String(form.get("id") ?? "");
+  const operationId = String(form.get("operationId") ?? "");
+  const volver = (texto: string) => `/admin/viajes-especiales/${id}?aviso=${encodeURIComponent(texto)}#facturacion`;
+  if (!id || !operationId) redirect(volver("No pudimos identificar el viaje."));
+
+  const trip = await prisma.specialTrip.findUnique({
+    where: { id },
+    select: { totalCents: true, payments: true, currency: true, status: true }
+  });
+  if (!trip) redirect(volver("El viaje ya no existe."));
+  if (trip.status === "CANCELLED") redirect(volver("El viaje está cancelado."));
+
+  const payments = pagosDelViaje(trip.payments);
+  const { balance } = tripPaymentTotals(trip.totalCents, payments);
+  if (balance === null) redirect(volver("Cargá el precio del viaje antes de marcarlo pagado."));
+  if (balance <= 0) redirect(volver("El viaje ya está pago."));
+
+  const datos = new FormData();
+  datos.set("currency", trip.currency);
+  datos.set("kind", "PAYMENT");
+  datos.set("date", String(form.get("date") ?? "").trim() || new Date().toISOString().slice(0, 10));
+  datos.set("amount", (balance / 100).toFixed(2));
+  datos.set("method", String(form.get("method") ?? "").trim());
+  datos.set("note", "Saldo completo");
+
+  const result = await guardarCobro(id, operationId, datos, user);
+  if (result.error) redirect(volver(result.error));
+  redirect(volver("Viaje marcado como pagado."));
+}
+
+/**
+ * Elimina un cobro cargado por error (importe, fecha o forma de pago equivocados). Es el «update» que
+ * faltaba: antes un cobro mal cargado sólo se podía corregir entrando a editar el viaje entero.
+ * Queda registrado en la auditoría del viaje con el antes y el después del JSON de cobros.
+ */
+export async function eliminarCobroAction(form: FormData): Promise<void> {
+  const user = await getCurrentReservationsUserOrRedirect();
+  const id = String(form.get("id") ?? "");
+  const paymentId = String(form.get("paymentId") ?? "");
+  const volver = (texto: string) => `/admin/viajes-especiales/${id}?aviso=${encodeURIComponent(texto)}#facturacion`;
+  if (!id || !paymentId) redirect(volver("No encontramos el cobro a eliminar."));
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "SpecialTrip" WHERE id = ${id} FOR UPDATE`;
+      const trip = await tx.specialTrip.findUnique({ where: { id } });
+      if (!trip) throw new TripError("El viaje ya no existe.");
+      // Se parsea con el schema, no con `pagosDelViaje`: ese helper devuelve sólo importe, fecha,
+      // nota, forma de pago y tipo, así que perdía el `id` y la eliminación no encontraba el cobro.
+      const originales = z.array(paymentSchema).safeParse(trip.payments);
+      if (!originales.success) throw new TripError("Hay un cobro anterior con datos inválidos. Revisá el viaje antes de continuar.");
+      const restantes = sinElPago(originales.data, paymentId);
+      if (restantes.length === originales.data.length) throw new TripError("Ese cobro ya no estaba en el viaje.");
+      const updated = await tx.specialTrip.update({ where: { id }, data: { payments: restantes } });
+      await recordEntityAudit(tx, {
+        actor: user, entity: "SPECIAL_TRIP", entityId: id, entityLabel: trip.client.slice(0, 120),
+        summary: "Cobro del viaje especial eliminado.", before: trip, after: updated, json: ["payments"]
+      });
+    });
+  } catch (error) {
+    redirect(volver(error instanceof TripError ? error.message : "No pudimos eliminar el cobro. Intentá nuevamente."));
+  }
+
+  const path = `/admin/viajes-especiales/${id}`;
+  revalidatePath(path);
+  revalidatePath(`${path}/editar`);
+  revalidatePath("/admin/contabilidad");
+  revalidatePath("/admin/reportes");
+  redirect(volver("Cobro eliminado. El saldo del viaje se actualizó."));
 }

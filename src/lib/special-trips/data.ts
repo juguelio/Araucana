@@ -95,6 +95,15 @@ export function tripPaymentTotals(totalCents: number | null, payments: readonly 
   return { paid, balance: totalCents === null ? null : totalCents - paid };
 }
 
+/**
+ * Saca un cobro cargado por error (importe, fecha o forma de pago equivocados). Trabaja por `id` del
+ * cobro, no por posición: el JSON se ordena al insertar y una pestaña vieja no tiene por qué tener el
+ * mismo orden. Si el id no está, devuelve la misma lista para que el llamador lo detecte por largo.
+ */
+export function sinElPago(payments: readonly PaymentInput[], paymentId: string): PaymentInput[] {
+  return payments.filter((payment) => payment.id !== paymentId);
+}
+
 export function tripContactLabel(trip: { contact: string | null; contactName: string | null; contactPhone: string | null }) {
   return [trip.contactName, trip.contactPhone].filter(Boolean).join(" · ") || trip.contact;
 }

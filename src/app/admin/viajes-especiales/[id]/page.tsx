@@ -18,6 +18,7 @@ import { cadenaDeDias, cantidadDias, esDeVariosDias, estadoDelDia, etiquetaRango
 import { dateOnly, localInput } from "@/lib/special-trips/data";
 import { unirViajesAction } from "../unir-actions";
 import { TripPaymentForm } from "../trip-payment-form";
+import { eliminarCobroAction, marcarViajePagadoAction } from "../actions";
 import { TripCancellation } from "../trip-cancellation";
 import "./ficha.css";
 
@@ -273,9 +274,33 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                     <strong>{cents === null ? payment.amount || "—" : money.format(cents / 100)}</strong>
                     {payment.method && <span>{payment.method}</span>}
                     {payment.note ? <span className="muted">{payment.note}</span> : null}
+                    {payment.id ? (
+                      <form action={eliminarCobroAction} className="viaje-cobro-eliminar">
+                        <input type="hidden" name="id" value={trip.id} />
+                        <input type="hidden" name="paymentId" value={payment.id} />
+                        <button type="submit" className="ghost-button">Eliminar</button>
+                      </form>
+                    ) : null}
                   </li>;
                 })}</ul>
               </>
+            ) : null}
+            {trip.status !== "CANCELLED" && trip.billingMode !== "INCLUDED" && balance !== null && balance > 0 ? (
+              <form action={marcarViajePagadoAction} className="viaje-marcar-pagado">
+                <input type="hidden" name="id" value={trip.id} />
+                <input type="hidden" name="operationId" value={randomUUID()} />
+                <input type="hidden" name="date" value={hoy.toISOString().slice(0, 10)} />
+                <label>
+                  Forma de pago del saldo
+                  <select name="method" defaultValue="Efectivo">
+                    <option>Efectivo</option>
+                    <option>Transferencia</option>
+                    <option>Tarjeta</option>
+                    <option>Otro</option>
+                  </select>
+                </label>
+                <button className="button" type="submit">Marcar todo el saldo como pagado · {money.format(balance / 100)}</button>
+              </form>
             ) : null}
             {trip.status !== "CANCELLED" && trip.billingMode !== "INCLUDED" && (balance === null || balance > 0) && payments.length < MAX_TRIP_PAYMENTS
               ? <TripPaymentForm key={trip.updatedAt.toISOString()} tripId={id} operationId={randomUUID()} currency={trip.currency} today={hoy.toISOString().slice(0, 10)} />

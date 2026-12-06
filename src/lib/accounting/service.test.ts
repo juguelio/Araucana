@@ -34,6 +34,8 @@ function expense(overrides: Partial<AccountingExpenseRecord>): AccountingExpense
     currency: "ARS",
     occurredAt: new Date("2026-05-04T12:00:00.000Z"),
     salaryPeriod: null,
+    vendor: null,
+    method: null,
     notes: null,
     vehicle,
     user: null,
@@ -170,6 +172,38 @@ describe("accounting service", () => {
       userId: "user-1",
       salaryPeriod: "2026-05"
     });
+  });
+
+  it("guarda a quién se le pagó y con qué medio", () => {
+    const parsed = parseAccountingEntryInput({
+      category: "REPAIR",
+      amount: "450000",
+      occurredAt: "2026-12-03",
+      vendor: "  Taller Pérez  ",
+      method: "TRANSFER"
+    });
+
+    expect(parsed).toMatchObject({ vendor: "Taller Pérez", method: "TRANSFER" });
+  });
+
+  it("no acepta un medio de pago que no existe y recorta el proveedor a 120 caracteres", () => {
+    expect(() => parseAccountingEntryInput({
+      category: "TOLL",
+      amount: "1500",
+      occurredAt: "2026-12-03",
+      method: "CHEQUE"
+    })).toThrow("Elegí con qué se pagó: efectivo, transferencia, tarjeta u otro.");
+
+    const parsed = parseAccountingEntryInput({
+      category: "TOLL",
+      amount: "1500",
+      occurredAt: "2026-12-03",
+      vendor: "x".repeat(200)
+    });
+
+    expect(parsed.vendor).toHaveLength(120);
+    // Sin medio el egreso se guarda igual: los que carga la ficha de la nave antes de esta etapa no lo tienen.
+    expect(parsed.method).toBeUndefined();
   });
 
   it("rejects invalid accounting entries", () => {
