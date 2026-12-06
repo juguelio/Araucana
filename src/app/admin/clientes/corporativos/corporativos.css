@@ -79,3 +79,26 @@
 @media (max-width: 640px) {
   .cc-buscador .input, .cc-buscador .button { flex: 1 1 100%; }
 }
+
+/* La ficha fiscal del cliente dentro de Contabilidad: se mira para facturar, así que va en grilla. */
+.cc-ficha-datos {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 0.75rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.9rem;
+}
+
+.cc-ficha-datos dt {
+  color: var(--muted, #5b6b66);
+  font-weight: 600;
+}
+
+.cc-ficha-datos dd {
+  margin: 0;
+}
+
+.cc-cuit {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}

@@ -25,7 +25,7 @@ const PARAMETROS: Record<Exclude<Seccion, "resumen">, readonly string[]> = {
   ingresos: ["vista", "semana", "dia", "desde", "hasta", "qIngresos", "driverId", "pageIngresos", "ordenIngresos", "dirIngresos", "colsIngresos"],
   sueldos: ["qSueldos", "rolSueldo", "estadoSueldo", "pageSueldos", "ordenSueldos", "dirSueldos", "colsSueldos"],
   egresos: ["gasto", "orden", "dir", "page"],
-  viajes: ["anio", "q", "orden"]
+  viajes: ["anio", "q", "orden", "cliente"]
 };
 
 type Params = Record<string, string | string[] | undefined>;

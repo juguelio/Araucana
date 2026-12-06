@@ -428,6 +428,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
           anio={typeof params.anio === "string" ? params.anio : undefined}
           q={typeof params.q === "string" ? params.q : undefined}
           orden={typeof params.orden === "string" ? params.orden : undefined}
+          cliente={typeof params.cliente === "string" ? params.cliente : undefined}
         />
       ) : null}
 

@@ -90,3 +90,33 @@ describe("Buscar y ordenar clientes", () => {
     expect(ORDENES[0].id).toBe("plata");
   });
 });
+
+describe("La ficha fiscal viaja con el cliente a Contabilidad (5-dic)", () => {
+  const viaje = (client: string, totalCents: number | null = 100_000): ViajeContable => ({
+    id: `v-${client}-${totalCents}`, client, serviceDate: new Date("2026-03-10"), status: "CONFIRMED",
+    billingMode: "PER_TRIP", currency: "ARS", totalCents, payments: [], invoice: null
+  });
+
+  it("el cliente con ficha trae CUIT, condición y razón social", () => {
+    const [cliente] = agruparPorCliente([viaje("Minera Ejemplo SA")], [{
+      name: "Minera Ejemplo SA", legalName: "Minera Ejemplo S.A.", cuit: "30-71472106-9", taxCondition: "Responsable Inscripto"
+    }]);
+    expect(cliente.enLista).toBe(true);
+    expect(cliente.ficha).toMatchObject({ cuit: "30-71472106-9", taxCondition: "Responsable Inscripto", legalName: "Minera Ejemplo S.A." });
+  });
+
+  it("el que no tiene ficha queda con ficha en null, sin inventarle datos", () => {
+    const [cliente] = agruparPorCliente([viaje("Ruca Che")], []);
+    expect(cliente).toMatchObject({ enLista: false, ficha: null, nombre: "Ruca Che" });
+  });
+
+  it("se busca por CUIT con o sin guiones y por razón social", () => {
+    const clientes = agruparPorCliente([viaje("Minera Ejemplo SA"), viaje("Ruca Che")], [{
+      name: "Minera Ejemplo SA", legalName: "Minera Ejemplo S.A.", cuit: "30-71472106-9", taxCondition: "Responsable Inscripto"
+    }]);
+    expect(filtrarClientes(clientes, "30714721069")).toHaveLength(1);
+    expect(filtrarClientes(clientes, "30-71472106-9")[0].nombre).toBe("Minera Ejemplo SA");
+    expect(filtrarClientes(clientes, "minera ejemplo s.a.")[0].nombre).toBe("Minera Ejemplo SA");
+    expect(filtrarClientes(clientes, "ruca")[0].nombre).toBe("Ruca Che");
+  });
+});

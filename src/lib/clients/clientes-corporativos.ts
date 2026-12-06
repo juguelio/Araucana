@@ -68,11 +68,26 @@ export function plataPorMoneda(viajes: readonly ViajeContable[]): Plata[] {
   return [...porMoneda.values()].sort((a, b) => (a.moneda === "ARS" ? -1 : b.moneda === "ARS" ? 1 : a.moneda.localeCompare(b.moneda)));
 }
 
+/** Los datos fiscales de la ficha de un cliente, para mostrarlos junto a su plata en Contabilidad. */
+export type FichaDelCliente = {
+  name: string;
+  legalName?: string | null;
+  cuit?: string | null;
+  taxCondition?: string | null;
+  fiscalAddress?: string | null;
+  contactName?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  notes?: string | null;
+};
+
 export type ClienteConViajes = {
   clave: string;
   /** El nombre de la ficha de Clientes, o el más usado en los viajes si no está en la lista. */
   nombre: string;
   enLista: boolean;
+  /** La ficha completa, cuando el cliente está en Clientes: CUIT, condición, razón social, contacto. */
+  ficha: FichaDelCliente | null;
   viajes: ViajeContable[];
   plata: Plata[];
   ultimoViaje: Date | null;
@@ -82,8 +97,8 @@ export type ClienteConViajes = {
  * Junta los viajes por cliente. Los que coinciden con una ficha de Clientes toman su nombre; los que
  * no, quedan agrupados por el texto del viaje para poder crearles la ficha.
  */
-export function agruparPorCliente(viajes: readonly ViajeContable[], fichas: readonly { name: string }[]): ClienteConViajes[] {
-  const fichaDe = new Map(fichas.map((f) => [claveDeCliente(f.name), f.name]));
+export function agruparPorCliente(viajes: readonly ViajeContable[], fichas: readonly FichaDelCliente[]): ClienteConViajes[] {
+  const fichaDe = new Map(fichas.map((f) => [claveDeCliente(f.name), f]));
   const grupos = new Map<string, { viajes: ViajeContable[]; escrituras: Map<string, number> }>();
   for (const viaje of viajes) {
     const clave = claveDeCliente(viaje.client);
@@ -100,7 +115,7 @@ export function agruparPorCliente(viajes: readonly ViajeContable[], fichas: read
       b[1] - a[1] || Number(!/^[A-ZÁÉÍÓÚÑ]/.test(a[0])) - Number(!/^[A-ZÁÉÍÓÚÑ]/.test(b[0])) || a[0].localeCompare(b[0], "es"))[0][0];
     const ordenados = [...grupo.viajes].sort((a, b) => +b.serviceDate - +a.serviceDate);
     return {
-      clave, nombre: fichaDe.get(clave) ?? masUsado, enLista: fichaDe.has(clave), viajes: ordenados,
+      clave, nombre: fichaDe.get(clave)?.name ?? masUsado, enLista: fichaDe.has(clave), ficha: fichaDe.get(clave) ?? null, viajes: ordenados,
       plata: plataPorMoneda(ordenados), ultimoViaje: ordenados[0]?.serviceDate ?? null
     };
   });
@@ -133,7 +148,13 @@ export const leerOrden = (valor: string | undefined): OrdenDeClientes =>
 export function filtrarClientes(clientes: readonly ClienteConViajes[], busqueda: string | undefined): ClienteConViajes[] {
   const buscado = claveDeCliente(busqueda ?? "");
   if (!buscado) return [...clientes];
-  return clientes.filter((c) => c.clave.includes(buscado));
+  // También por CUIT (con o sin guiones) y por razón social: es como se busca un cliente para facturar.
+  const digitos = (busqueda ?? "").replace(/\D/g, "");
+  return clientes.filter((c) =>
+    c.clave.includes(buscado) ||
+    claveDeCliente(c.ficha?.legalName ?? "").includes(buscado) ||
+    (digitos.length > 2 && (c.ficha?.cuit ?? "").replace(/\D/g, "").includes(digitos))
+  );
 }
 
 /** Aplica el orden elegido; a igualdad de criterio desempata por nombre para que la lista no baile. */
