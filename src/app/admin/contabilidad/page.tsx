@@ -2,9 +2,10 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { EncabezadoOrdenable } from "@/components/admin-list/encabezado-ordenable";
 import { Paginador } from "@/components/admin-list/paginador";
-import { BarraDelMes, ChipsDeFiltro, Cifras, SelectorDeVista, type Cifra } from "@/components/modulo/modulo";
+import { BarraDelDia, BarraDelMes, ChipsDeFiltro, Cifras, SelectorDeVista, type Cifra } from "@/components/modulo/modulo";
 import { totalsByCurrency } from "@/lib/accounting/export-rows";
 import { createMonthPeriod, getAccountingReport } from "@/lib/accounting/service";
+import { diaVecino, fechaDeLaUrl, getAccountingDay } from "@/lib/accounting/dia";
 import {
   COLUMNAS_DE_INGRESOS,
   COLUMNAS_DE_LIQUIDACIONES,
@@ -45,6 +46,7 @@ import { formatoHoras, resumenPorChofer } from "@/lib/public-service/workdays";
 import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
 import { instantesEnHusoArgentino } from "@/lib/accounting/fuel";
 import { createExpenseAction, createSalaryPaymentAction, importarReporteYpfAction } from "./actions";
+import { DiaDeContabilidad } from "./dia-de-contabilidad";
 import { NuevoEgreso, PagoDeSueldo } from "./modales";
 import { PendientesPorServicio } from "./pendientes-por-servicio";
 import { ViajesEspecialesEnContabilidad } from "./viajes-especiales";
@@ -139,6 +141,9 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const mesInicio = period.from.toISOString().slice(0, 10);
   const mesSiguiente = period.to.toISOString().slice(0, 10);
   const seccion = seccionDeContabilidad(params);
+  // Vista diaria: la fecha del día que se está mirando (por defecto, hoy en Argentina).
+  const fechaDelDia = fechaDeLaUrl(texto(params.fecha), hoy);
+  const hrefDia = (fecha: string) => `${BASE}?seccion=dia&fecha=${fecha}`;
   const hrefSeccion = (destino: Seccion, mesDestino = mes) =>
     `${BASE}?month=${mesDestino}${destino === "resumen" ? "" : `&seccion=${destino}`}`;
 
@@ -193,6 +198,9 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       }
     })
   ]);
+
+  // La vista diaria consulta sólo su día; el resto de las secciones sigue con el mes.
+  const reporteDelDia = seccion === "dia" ? await getAccountingDay(fechaDelDia) : null;
 
   const resumenMes = resumenPorChofer(
     mesRows
@@ -458,18 +466,39 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
         ) : null}
       </div>}>
       <SelectorDeVista
-        opciones={SECCIONES.map((id) => ({ id, etiqueta: ETIQUETA_SECCION[id], href: hrefSeccion(id) }))}
+        opciones={SECCIONES.filter((id) => id !== "dia").map((id) => ({ id, etiqueta: ETIQUETA_SECCION[id], href: hrefSeccion(id) }))}
         actual={seccion}
       />
-      <BarraDelMes
-        accion={BASE}
-        mes={mes}
-        anterior={hrefMes(mesVecino(mes, -1))}
-        siguiente={hrefMes(mesVecino(mes, 1))}
-        esteMes={mes !== mesDeHoy ? hrefMes(mesDeHoy) : null}
-        ocultos={{ seccion: seccion === "resumen" ? null : seccion, ...contextoViajes }}
-      />
-      {seccion !== "viajes" && <div className="cont-cifras">
+      {/* Mes y día son dos formas de mirar la misma pantalla, no dos secciones: el selector de período va
+          pegado a la barra de la fecha, que es donde se cambia el día o el mes. */}
+      <div className="cont-periodo">
+        <nav className="cont-vistas" aria-label="Período">
+          <Link className="cont-vista" data-active={seccion !== "dia"}
+            href={seccion === "dia" ? hrefSeccion("resumen") : hrefSeccion(seccion)}>Mes</Link>
+          <Link className="cont-vista" data-active={seccion === "dia"} href={hrefDia(fechaDelDia)}>Día</Link>
+        </nav>
+        {seccion === "dia" ? (
+          <BarraDelDia
+            accion={BASE}
+            fecha={fechaDelDia}
+            anterior={hrefDia(diaVecino(fechaDelDia, -1))}
+            siguiente={hrefDia(diaVecino(fechaDelDia, 1))}
+            ocultos={{ seccion: "dia" }}
+          >
+            <Link className="ghost-button" href={hrefDia(hoy)}>Hoy</Link>
+          </BarraDelDia>
+        ) : (
+          <BarraDelMes
+            accion={BASE}
+            mes={mes}
+            anterior={hrefMes(mesVecino(mes, -1))}
+            siguiente={hrefMes(mesVecino(mes, 1))}
+            esteMes={mes !== mesDeHoy ? hrefMes(mesDeHoy) : null}
+            ocultos={{ seccion: seccion === "resumen" ? null : seccion, ...contextoViajes }}
+          />
+        )}
+      </div>
+      {seccion !== "viajes" && seccion !== "dia" && <div className="cont-cifras">
         {monedas.map((moneda) => <Cifras key={moneda} etiqueta={`Resumen de ${mesLabel}${varias ? ` en ${moneda}` : ""}`} cifras={cifrasDe(moneda)} />)}
       </div>}
 
@@ -479,6 +508,15 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
           q={typeof params.q === "string" ? params.q : undefined}
           orden={typeof params.orden === "string" ? params.orden : undefined}
           cliente={typeof params.cliente === "string" ? params.cliente : undefined}
+        />
+      ) : null}
+
+      {seccion === "dia" && reporteDelDia ? (
+        <DiaDeContabilidad
+          fecha={fechaDelDia}
+          report={reporteDelDia}
+          hrefSeccion={hrefSeccion}
+          hrefDeIngreso={fichaDeIngreso}
         />
       ) : null}
 

@@ -16,6 +16,10 @@
 .cont-ingresos { margin-bottom: 16px; }
 .cont-ingresos-total { display: grid; gap: 4px; text-align: right; font-size: 18px; font-variant-numeric: tabular-nums; }
 .cont-ingresos-total strong { font-size: 20px; }
+/* Período Mes · Día pegado a la barra: es la misma pantalla mirada por mes o por día (6-dic). */
+.cont-periodo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.cont-periodo .cont-vistas { margin: 0 0 14px; }
+.cont-periodo .modulo-barra { flex: 1 1 24rem; }
 .cont-vistas { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 12px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2, #f6f0e5); width: fit-content; }
 .cont-vista { padding: 6px 12px; border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 700; text-decoration: none; }
 .cont-vista:hover { background: var(--surface); }
