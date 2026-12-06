@@ -6,6 +6,7 @@ import { PrivateTransferEdit } from "../../aeropuerto/reservar/private-edit";
 import { prisma } from "@/lib/db/prisma";
 import { isPaihuenReservation, paihuenPickupTime } from "@/lib/airport/paihuen";
 import Link from "next/link";
+import { volverACobros } from "../notices";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { AirportAddressMap } from "@/components/airport-address-map";
@@ -37,7 +38,7 @@ import "../reservas.css";
 import { isAdminRole } from "@/lib/auth/roles";
 
 type AdminPassengerPageProps = {
-  searchParams: Promise<{ notice?: string }>;
+  searchParams: Promise<{ notice?: string; cobros?: string }>;
   params: Promise<{
     code: string;
   }>;
@@ -74,7 +75,9 @@ function formatStatus(status: string) {
 export default async function AdminPassengerPage({ params, searchParams }: AdminPassengerPageProps) {
   const user = await getCurrentReservationsUserOrRedirect();
   const { code } = await params;
-  const { notice } = await searchParams;
+  const { notice, cobros } = await searchParams;
+  const vuelta = volverACobros(cobros);
+  const contexto = vuelta ? `?cobros=${encodeURIComponent(cobros!)}` : "";
   const reservation = await getAdminReservationByCode(code.toUpperCase());
 
   if (!reservation) {
@@ -167,14 +170,14 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
           {whatsappUrl ? (
             <a className="ghost-button detalle-whatsapp" href={whatsappUrl} target="_blank" rel="noopener noreferrer">WhatsApp al pasajero</a>
           ) : null}
-          <Link className="ghost-button" href="/admin/reservas">Volver a reservas</Link>
+          <Link className="ghost-button" href={vuelta ?? "/admin/reservas"}>{vuelta ? "Volver a Contabilidad" : "Volver a reservas"}</Link>
         </div>
       </div>
 
       {notice ? <p className="plain-card" role="status">{notice}</p> : null}
 
       {receiptReview ? (
-        <section className="plain-card admin-section detalle-revision">
+        <section className="plain-card admin-section detalle-revision" id="revisar-pago">
           <h2>{receiptReview === "pago" ? "Comprobante por validar" : "Documentación por revisar"}</h2>
           <p>
             {payment?.receiptFileName ?? "Archivo subido"}
@@ -191,6 +194,7 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
             {receiptReview === "pago" ? (
               <form action={approveManualPaymentAction} className="detalle-revision-form">
                 <input type="hidden" name="code" value={reservation.code} />
+                {vuelta && <input type="hidden" name="cobros" value={cobros} />}
                 <button className="button" type="submit">Validar pago</button>
                 <button className="ghost-button" formAction={rejectManualPaymentAction} type="submit">Rechazar</button>
               </form>
@@ -228,10 +232,11 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
           </div>
         ) : null}
         <div className="form-actions">
-          <Link className="ghost-button" href={`${detailPath}/editar`}>Editar reserva</Link>
+          <Link className="ghost-button" href={`${detailPath}/editar${contexto}`}>Editar reserva</Link>
           {pending && !disability ? (
             <form action={manageReservationAction}>
               <input type="hidden" name="code" value={reservation.code} />
+              {vuelta && <input type="hidden" name="cobros" value={cobros} />}
               <input type="hidden" name="operation" value="confirm" />
               <button className="button" type="submit" disabled={!paid && reservation.totalCents > 0}>Confirmar reserva</button>
             </form>
@@ -239,12 +244,14 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
           {!cancelled ? (
             <form action={manageReservationAction}>
               <input type="hidden" name="code" value={reservation.code} />
+              {vuelta && <input type="hidden" name="cobros" value={cobros} />}
               <ConfirmReservationButton operation="cancel" />
             </form>
           ) : null}
           {cancelled ? (
             <form action={manageReservationAction}>
               <input type="hidden" name="code" value={reservation.code} />
+              {vuelta && <input type="hidden" name="cobros" value={cobros} />}
               <input type="hidden" name="operation" value="restore" />
               <button className="button" type="submit">Restituir reserva</button>
             </form>
@@ -252,10 +259,11 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
           {isAdminRole(user.role) && !paid ? (
             <form action={manageReservationAction}>
               <input type="hidden" name="code" value={reservation.code} />
+              {vuelta && <input type="hidden" name="cobros" value={cobros} />}
               <ConfirmReservationButton operation="delete" />
             </form>
           ) : null}
-          {canRecordPayment ? <Link className="ghost-button" href={`${detailPath}/pago`}>Registrar pago</Link> : null}
+          {canRecordPayment ? <Link className="ghost-button" href={`${detailPath}/pago${contexto}`}>Registrar pago</Link> : null}
         </div>
       </section>
 

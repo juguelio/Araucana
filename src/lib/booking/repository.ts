@@ -1023,7 +1023,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
           }
           // La foto de antes se toma antes de escribir: no depende de que `reservation` siga intacto.
           const beforeReview = { status: reservation.status, "payment.status": reservation.payment.status };
-          await tx.payment.update({ where: { reservationId: reservation.id }, data: { status: decision } });
+          await tx.payment.update({ where: { reservationId: reservation.id }, data: { status: decision, approvedAt: decision === "APPROVED" ? new Date() : null } });
           const nextStatus = decision === "APPROVED" ? "CONFIRMED" : pendingStatus;
           await tx.reservation.update({
             where: { id: reservation.id },

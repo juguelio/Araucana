@@ -2,7 +2,7 @@
 
 import { parseReservationPrice, reservationPriceError, reservationPriceOverride } from "@/lib/booking/admin-price";
 import { passengerPhoneWithCountry } from "@/lib/booking/passenger-contact";
-import { reservationNotice } from "./notices";
+import { reservationNotice, volverACobros } from "./notices";
 import { del } from "@vercel/blob";
 import { ApiError } from "@/lib/api/responses";
 import { AuthorizationError } from "@/lib/auth/service";
@@ -191,7 +191,11 @@ function listadoDeVuelta(formData: FormData) {
 async function reviewPaymentAction(formData: FormData, decision: "approve" | "reject") {
   const actor = await getCurrentReservationsUserOrRedirect();
   const code = value(formData, "code").toUpperCase();
-  const { path, query } = listadoDeVuelta(formData);
+  const cobros = value(formData, "cobros");
+  const origen = listadoDeVuelta(formData);
+  const { path, query } = volverACobros(cobros) && /^ARC-[A-Z0-9-]+$/.test(code)
+    ? { path: `/admin/reservas/${code}`, query: new URLSearchParams({ cobros }).toString() }
+    : origen;
   if (!code) redirect(reservationNotice(path, "Falta el código de reserva.", query));
   try {
     await (decision === "approve" ? approveManualPayment(code, actor) : rejectManualPayment(code, actor));
@@ -205,8 +209,10 @@ async function reviewPaymentAction(formData: FormData, decision: "approve" | "re
   revalidatePath(`/admin/reservas/${code}`);
   revalidatePath(`/reservas/${code}`);
   revalidatePath("/admin/contabilidad");
+  revalidatePath("/admin/clientes");
   revalidatePath("/admin/reportes");
-  redirect(reservationNotice(path, decision === "approve" ? "Pago validado con éxito." : "Comprobante rechazado. El pasajero puede enviar uno nuevo.", query));
+  const aviso = decision === "approve" ? "Pago validado con éxito." : "Comprobante rechazado. El pasajero puede enviar uno nuevo.";
+  redirect(volverACobros(value(formData, "cobros"), aviso) ?? reservationNotice(path, aviso, query));
 }
 
 async function reviewDisabilityDocumentAction(formData: FormData, decision: "APPROVED" | "REJECTED") {
@@ -357,10 +363,10 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
     return field ? errorState("", { [field]: error.message }) : errorState(error.message);
   }
 
-  for (const path of ["/admin/reservas", `/admin/reservas/${code}`, `/admin/reservas/${code}/editar`, `/reservas/${code}`, "/admin/aeropuerto", "/admin/chapelco", "/chofer", "/admin/contabilidad", "/admin/reportes"]) {
+  for (const path of ["/admin/reservas", `/admin/reservas/${code}`, `/admin/reservas/${code}/editar`, `/reservas/${code}`, "/admin/aeropuerto", "/admin/chapelco", "/chofer", "/admin/contabilidad", "/admin/clientes", "/admin/reportes"]) {
     revalidatePath(path);
   }
-  redirect(reservationNotice(`/admin/reservas/${code}`, "Cambios guardados."));
+  redirect(volverACobros(value(formData, "cobros"), "Cambios guardados.") ?? reservationNotice(`/admin/reservas/${code}`, "Cambios guardados."));
 }
 
 
@@ -368,6 +374,7 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
 export async function manageReservationAction(formData: FormData) {
   const command = reservationManagementSchema.safeParse({
     operation: value(formData, "operation"),
+    expectedTotalCents: formData.has("expectedTotalCents") ? Number(value(formData, "expectedTotalCents")) : undefined,
     reason: value(formData, "reason"),
     totalCents: parseReservationPrice(value(formData, "customPrice")),
     method: value(formData, "method"),
@@ -381,11 +388,13 @@ export async function manageReservationAction(formData: FormData) {
   if (!/^ARC-[A-Z0-9-]+$/.test(code)) redirect("/admin/reservas");
   const detailPath = `/admin/reservas/${code}`;
   const listQuery = formData.has("listQuery") ? value(formData, "listQuery").slice(0, 4096) : null;
+  const cobros = value(formData, "cobros");
+  const errorQuery = listQuery ?? (volverACobros(cobros) ? new URLSearchParams({ cobros }).toString() : "");
   const returnPath = listQuery === null ? detailPath : "/admin/reservas";
   if (!command.success || command.data.operation === "edit") {
     const invalidPrice = !command.success && command.error.issues.some((issue) => issue.path[0] === "totalCents");
     const invalidReason = !command.success && command.error.issues.some((issue) => issue.path[0] === "reason");
-    redirect(reservationNotice(returnPath, invalidReason ? "Escribí el motivo de la cancelación (al menos 3 caracteres)." : invalidPrice ? reservationPriceError : "Revisá los datos ingresados.", listQuery ?? ""));
+    redirect(reservationNotice(returnPath, invalidReason ? "Escribí el motivo de la cancelación (al menos 3 caracteres)." : invalidPrice ? reservationPriceError : "Revisá los datos ingresados.", errorQuery));
   }
 
   // Registrar el pago con su comprobante: el archivo se adjunta primero, mientras el pago todavía está
@@ -394,10 +403,10 @@ export async function manageReservationAction(formData: FormData) {
   let receiptProblem: string | null = null;
   if (receipt) {
     const invalid = validateReceiptFile(receipt);
-    if (invalid) redirect(reservationNotice(returnPath, invalid, listQuery ?? ""));
+    if (invalid) redirect(reservationNotice(returnPath, invalid, errorQuery));
     receiptProblem = await attachReceiptBeforePayment(code, receipt, user);
     if (receiptProblem?.startsWith(INVALID_RECEIPT)) {
-      redirect(reservationNotice(returnPath, receiptProblem.slice(INVALID_RECEIPT.length), listQuery ?? ""));
+      redirect(reservationNotice(returnPath, receiptProblem.slice(INVALID_RECEIPT.length), errorQuery));
     }
   }
 
@@ -414,14 +423,14 @@ export async function manageReservationAction(formData: FormData) {
     );
   } catch (error) {
     const message = error instanceof BookingError ? error.message : "No pudimos actualizar la reserva. Intentalo de nuevo.";
-    redirect(reservationNotice(returnPath, message, listQuery ?? ""));
+    redirect(reservationNotice(returnPath, message, errorQuery));
   }
 
   let receiptCleanupFailed = false;
   if (result.receiptPath) {
     await del(result.receiptPath).catch(() => { receiptCleanupFailed = true; });
   }
-  for (const path of ["/admin/reservas", detailPath, `${detailPath}/editar`, `${detailPath}/pago`, `/reservas/${code}`, "/admin/contabilidad", "/admin/reportes", "/admin/aeropuerto", "/admin/chapelco", "/chofer"]) {
+  for (const path of ["/admin/reservas", detailPath, `${detailPath}/editar`, `${detailPath}/pago`, `/reservas/${code}`, "/admin/contabilidad", "/admin/clientes", "/admin/reportes", "/admin/aeropuerto", "/admin/chapelco", "/chofer"]) {
     revalidatePath(path);
   }
 
@@ -437,5 +446,5 @@ export async function manageReservationAction(formData: FormData) {
     price: "Precio actualizado."
   };
   const target = command.data.operation === "delete" ? "/admin/reservas" : returnPath;
-  redirect(reservationNotice(target, notices[command.data.operation], listQuery ?? ""));
+  redirect(volverACobros(cobros, notices[command.data.operation]) ?? reservationNotice(target, notices[command.data.operation], errorQuery));
 }

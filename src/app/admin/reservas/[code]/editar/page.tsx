@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { volverACobros } from "../../notices";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { initialAirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
@@ -20,9 +21,11 @@ import { ReceiptUploadForm } from "../../receipt-upload-form";
 import { ComprobanteViewer, fechaDeSubida } from "../../comprobante-viewer";
 import "../../reservas.css";
 
-export default async function EditReservationPage({ params }: { params: Promise<{ code: string }> }) {
+export default async function EditReservationPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ cobros?: string }> }) {
   const user = await getCurrentReservationsUserOrRedirect();
   const { code } = await params;
+  const { cobros } = await searchParams;
+  const vuelta = volverACobros(cobros);
   const reservation = await getReservationByCode(code.toUpperCase());
   if (!reservation) notFound();
 
@@ -78,11 +81,11 @@ export default async function EditReservationPage({ params }: { params: Promise<
 
   return (
     <AdminShell title="Editar reserva" eyebrow={reservation.code} role={user.role}
-      action={<Link className="ghost-button" href={detailPath}>Volver al detalle</Link>}>
+      action={<Link className="ghost-button" href={vuelta ?? detailPath}>{vuelta ? "Volver a Contabilidad" : "Volver al detalle"}</Link>}>
       {registerPayment ? (
         <section className="plain-card admin-section" aria-labelledby="cargar-pago">
           <h2 id="cargar-pago">Cargar pago</h2>
-          <RegistrarPagoForm code={reservation.code} total={total} />
+          <RegistrarPagoForm code={reservation.code} total={total} totalCents={reservation.totalCents} cobros={vuelta ? cobros : undefined} />
         </section>
       ) : null}
       {tieneComprobante || puedeSubirComprobante ? (
@@ -105,7 +108,7 @@ export default async function EditReservationPage({ params }: { params: Promise<
         </section>
       ) : null}
       <section className="plain-card admin-section">
-        <ReservationEditForm action={updateReservationAction} code={reservation.code} passenger={reservation.passenger}
+        <ReservationEditForm cobros={vuelta ? cobros : undefined} action={updateReservationAction} code={reservation.code} passenger={reservation.passenger}
           referredBy={reservation.referredBy ?? ""}
           service={service ?? undefined}
           privateAirport={airport?.isPrivate}
@@ -142,6 +145,7 @@ export default async function EditReservationPage({ params }: { params: Promise<
           <p className="muted">Borra la reserva y su comprobante. No se puede deshacer; para dejar registro, cancelala.</p>
           <form action={manageReservationAction}>
             <input type="hidden" name="code" value={reservation.code} />
+            {vuelta && <input type="hidden" name="cobros" value={cobros} />}
             <ConfirmReservationButton operation="delete" />
           </form>
         </section>

@@ -61,14 +61,17 @@ describe("accounting service", () => {
     const income = reservationToIncome(reservation({
       payment: {
         status: "APPROVED",
-        updatedAt: new Date("2026-05-05T09:00:00.000Z")
+        amountCents: 75_125, currency: "USD",
+        updatedAt: new Date("2026-06-01T12:00:00Z"),
+        approvedAt: new Date("2026-05-05T09:00:00.000Z")
       }
     }));
 
     expect(income).toMatchObject({
       id: "res-1",
       source: "reservation",
-      amountCents: 100_000,
+      amountCents: 75_125,
+      currency: "USD",
       vehicleId: "veh-1",
       vehicleName: "Araucana 24",
       description: "ARC-1 · San Martin a Bariloche"
@@ -93,7 +96,7 @@ describe("accounting service", () => {
         reservation({
           id: "res-1",
           totalCents: 120_000,
-          payment: { status: "APPROVED", updatedAt: new Date("2026-05-03T12:00:00.000Z") }
+          payment: { status: "APPROVED", amountCents: 120_000, currency: "ARS", updatedAt: new Date("2026-06-01T12:00:00Z"), approvedAt: new Date("2026-05-03T12:00:00.000Z") }
         }),
         reservation({
           id: "res-2",

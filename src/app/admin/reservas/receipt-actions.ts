@@ -37,7 +37,7 @@ export async function uploadReceiptFromAdminAction(_previous: AdminReceiptState,
     const actualizada = await uploadReservationReceipt(code, receipt, undefined, user);
     const pagoYaRegistrado = actualizada?.payment?.status === "APPROVED";
 
-    for (const path of ["/admin/reservas", `/admin/reservas/${code}`, `/admin/reservas/${code}/editar`, `/reservas/${code}`]) {
+    for (const path of ["/admin/contabilidad", "/admin/reservas", `/admin/reservas/${code}`, `/admin/reservas/${code}/editar`, `/reservas/${code}`]) {
       revalidatePath(path);
     }
     return {

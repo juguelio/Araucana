@@ -144,6 +144,14 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const hrefMes = (destino: string) => hrefSeccion(seccion, destino) +
     (Object.keys(contextoViajes).length ? `&${new URLSearchParams(contextoViajes)}` : "");
 
+  const filtrosDeIngreso = new URLSearchParams({ month: mes, seccion: "ingresos" });
+  if (seccion === "ingresos") {
+    for (const [clave, valor] of Object.entries(params)) {
+      if (clave === "month" || clave === "seccion" || clave === "notice" || clave === "n") continue;
+      for (const v of Array.isArray(valor) ? valor : valor ? [valor] : []) filtrosDeIngreso.append(clave, v);
+    }
+  }
+  const fichaDeIngreso = (code: string) => `/admin/reservas/${encodeURIComponent(code)}?cobros=${encodeURIComponent(filtrosDeIngreso.toString())}`;
   const periodoIngresos = periodoDeIngresos(params);
   const informeDelMes = getAccountingReport({ period });
   const mismoPeriodo = +period.from === +periodoIngresos.period.from && +period.to === +periodoIngresos.period.to;
@@ -325,10 +333,13 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const cifrasDe = (moneda: string): Cifra[] => {
     const t = totales.find((total) => total.currency === moneda) ?? { incomeCents: 0, expenseCents: 0 };
     const s = totalesSueldos.find((total) => total.moneda === moneda);
+    const confirmadasSinCobro = report.incomes
+      .filter((i) => i.currency === moneda && i.source === "reservation" && i.paymentStatus !== "APPROVED")
+      .reduce((suma, i) => suma + i.amountCents, 0);
     const sufijo = varias ? ` (${moneda})` : "";
     return [
       { rotulo: `Ingresos${sufijo}`, valor: formatCurrency(t.incomeCents, moneda), href: hrefSeccion("ingresos"),
-        detalle: `Viajes especiales: ${formatCurrency(report.incomes.filter((i) => i.source === "special-trip" && i.currency === moneda).reduce((s, i) => s + i.amountCents, 0), moneda)}` },
+        detalle: `Cobrado ${formatCurrency(t.incomeCents - confirmadasSinCobro, moneda)} · Confirmado sin cobro ${formatCurrency(confirmadasSinCobro, moneda)}` },
       { rotulo: `Egresos${sufijo}`, valor: formatCurrency(t.expenseCents, moneda) },
       { rotulo: `Saldo${sufijo}`, valor: formatCurrency(t.incomeCents - t.expenseCents, moneda), alerta: t.incomeCents - t.expenseCents < 0 },
       {
@@ -504,7 +515,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                     <li key={ingreso.id}>
                       <span className="cont-lista-fecha" title={formatDate(ingreso.occurredAt)}>{fechaCorta(ingreso.occurredAt)}</span>
                       <span className="cont-lista-quien">
-                        <strong>{ingreso.tripId ? <Link href={`/admin/viajes-especiales/${ingreso.tripId}#facturacion`}>{ingreso.code}</Link> : rutaCorta(ingreso.routeFrom, ingreso.routeTo)}</strong>
+                        <strong>{ingreso.tripId ? <Link href={`/admin/viajes-especiales/${ingreso.tripId}#facturacion`}>{ingreso.code}</Link> : <Link href={fichaDeIngreso(ingreso.code)}>{rutaCorta(ingreso.routeFrom, ingreso.routeTo)}</Link>}</strong>
                         <small title={ingreso.code}>{ingreso.tripId ? ingreso.routeTo : codigoCorto(ingreso.code)} · {etiquetaDeIngreso(ingreso)}</small>
                       </span>
                       <strong className="cont-num">{formatCurrency(ingreso.amountCents, ingreso.currency)}</strong>
@@ -676,7 +687,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               {paginaIngresos.items.map((ingreso) => (
                 <tr key={ingreso.id}>
                   {setColumnasIngresos.has("fecha") ? <td data-label="Fecha" className="cont-c-fecha" title={formatDate(ingreso.occurredAt)}>{fechaCorta(ingreso.occurredAt)}</td> : null}
-                  {setColumnasIngresos.has("reserva") ? <td data-label="Reserva o cliente" className="cont-c-reserva"><span className="cont-codigo" title={ingreso.code}>{ingreso.tripId ? <Link href={`/admin/viajes-especiales/${ingreso.tripId}#facturacion`}>{ingreso.code}</Link> : codigoCorto(ingreso.code)}</span></td> : null}
+                  {setColumnasIngresos.has("reserva") ? <td data-label="Reserva o cliente" className="cont-c-reserva"><span className="cont-codigo" title={ingreso.code}>{ingreso.tripId ? <Link href={`/admin/viajes-especiales/${ingreso.tripId}#facturacion`}>{ingreso.code}</Link> : <Link href={fichaDeIngreso(ingreso.code)}>{codigoCorto(ingreso.code)}</Link>}</span></td> : null}
                   {setColumnasIngresos.has("ruta") ? <td data-label="Ruta" className="cont-c-ruta" title={ingreso.routeLabel}>{rutaCorta(ingreso.routeFrom, ingreso.routeTo)}</td> : null}
                   {setColumnasIngresos.has("chofer") ? (
                     <td data-label="Chofer" className="cont-c-chofer">

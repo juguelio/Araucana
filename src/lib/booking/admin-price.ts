@@ -24,7 +24,7 @@ export function canEditReservationTotal(status: string, payment?: {
   status: string;
   receiptBlobPathname?: string | null;
 } | null) {
-  return status === "PENDING_PAYMENT" && (!payment || (
+  return (status === "PENDING_PAYMENT" || status === "CONFIRMED") && (!payment || (
     payment.provider === "MANUAL" && (
       payment.status === "REJECTED" || (payment.status === "PENDING" && !payment.receiptBlobPathname)
     )

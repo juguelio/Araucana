@@ -51,7 +51,7 @@ export const reservationManagementSchema = z.discriminatedUnion("operation", [
     // Quién restituyó, armado por el server action desde la sesión (no viaja por el formulario).
     restoredBy: z.string().trim().max(120).optional()
   }),
-  z.object({ operation: z.literal("payment"), ...paymentFields }),
+  z.object({ operation: z.literal("payment"), expectedTotalCents: reservationPriceCents.optional(), ...paymentFields }),
   z.object({ operation: z.literal("correctPayment"), ...paymentFields, totalCents: reservationPriceCents }),
   z.object({ operation: z.literal("price"), totalCents: reservationPriceCents }),
   z.object({
@@ -306,11 +306,15 @@ export async function manageReservation(code: string, command: ReservationOperat
           await tx.reservation.update({ where: { id }, data: { status: "CONFIRMED" } });
           break;
         case "payment":
+          if (command.expectedTotalCents !== undefined && command.expectedTotalCents !== reservation.totalCents) {
+            throw new BookingError("PAYMENT_LOCKED", "El total cambió mientras registrabas el pago. Revisá el importe actualizado antes de cobrar.");
+          }
           if (!canRegisterManualPayment(status, reservation.totalCents, payment)) {
             throw new BookingError("PAYMENT_LOCKED", "La reserva no admite un nuevo pago manual.");
           }
           const paymentData = {
             status: "APPROVED",
+            approvedAt: new Date(),
             amountCents: reservation.totalCents,
             currency: reservation.currency,
             ...(command.method ? { method: command.method } : {}),
@@ -328,7 +332,7 @@ export async function manageReservation(code: string, command: ReservationOperat
           const financial = command.operation === "edit" ? command.financial : command;
           if (financial?.operation === "price") {
             if (!canEditReservationTotal(status, payment)) {
-              throw new BookingError("PAYMENT_LOCKED", "El precio solo se puede cambiar mientras la reserva esté pendiente y sin un comprobante por revisar.");
+              throw new BookingError("PAYMENT_LOCKED", "Revisá el estado de la reserva y del pago antes de corregir el precio.");
             }
             await tx.reservation.update({ where: { id }, data: { totalCents: financial.totalCents } });
             if (payment) await tx.payment.update({ where: { reservationId: id }, data: { amountCents: financial.totalCents } });

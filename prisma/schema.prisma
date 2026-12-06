@@ -754,9 +754,12 @@ model Payment {
   receiptFileName     String?
   receiptContentType  String?
   receiptSize         Int?
+  approvedAt          DateTime?
   receiptUploadedAt   DateTime?
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
+
+  @@index([approvedAt])
 }
 
 model Ticket {

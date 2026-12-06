@@ -35,10 +35,19 @@ export async function PendientesPorServicio({ periodo, seleccionado, pagina }: {
     })}</ul>
     {abierto && <div className="cont-detalle-deuda"><header className="cont-seccion-cabeza">
       <h3>{serviciosDeCobro[abierto]} · {listado.total} pendientes</h3><Link className="table-link" href={href()}>Cerrar detalle</Link></header>
-      <ul className="cont-deudas">{listado.items.map((p, i) => <li key={p.href + p.nombre + i}>
-        <div><Link href={p.href}>{p.nombre}</Link><small className="muted">{p.fecha.split("-").reverse().join("/")}</small></div>
+      <ul className="cont-deudas">{listado.items.map((p, i) => {
+        const filtros = new URLSearchParams({ month: mes, pendientes: abierto });
+        if (listado.page > 1) filtros.set("paginaCobros", String(listado.page));
+        const contexto = p.accionReserva ? `?cobros=${encodeURIComponent(filtros.toString())}` : "";
+        return <li key={p.href + p.nombre + i}>
+        <div><Link href={p.href + contexto}>{p.nombre}</Link><small className="muted">{p.fecha.split("-").reverse().join("/")}</small></div>
         <span className="cont-num">{p.saldo == null ? "Importe a revisar" : plata(p.saldo, p.moneda)}</span>
-      </li>)}</ul>
+        {p.accionReserva && <div className="cont-acciones-reserva">
+          <Link className="table-link" href={p.href + "/editar" + contexto}>Editar reserva</Link>
+          {p.accionReserva === "cobrar" && <Link className="table-link" href={p.href + "/pago" + contexto}>Registrar pago</Link>}
+          {p.accionReserva === "revisar" && <Link className="table-link" href={p.href + contexto + "#revisar-pago"}>Revisar comprobante</Link>}
+        </div>}
+      </li>})}</ul>
       <Paginador page={listado.page} total={listado.total} totalPages={listado.totalPages} desde={listado.desde} hasta={listado.hasta}
         etiqueta="pendientes de cobro" hrefPagina={(n) => href(abierto, n)}/>
     </div>}

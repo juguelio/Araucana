@@ -161,6 +161,7 @@ function RegistrarPagoForm({ reservation, listQuery }: { reservation: AdminReser
     <form className="reservas-modal-form" action={manageReservationAction}>
       <Ocultos code={reservation.code} listQuery={listQuery} />
       <input type="hidden" name="operation" value="payment" />
+      <input type="hidden" name="expectedTotalCents" value={reservation.totalCents} />
       <p>Registrá el pago cuando hayas recibido el total de <strong>{formatTotal(reservation)}</strong>.</p>
       <label>Forma de pago<input name="method" maxLength={60} placeholder="Efectivo, transferencia, tarjeta…" /></label>
       <label>Referencia (opcional)<input name="reference" maxLength={120} /></label>

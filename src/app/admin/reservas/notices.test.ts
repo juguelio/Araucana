@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reservationNotice } from "./notices";
+import { reservationNotice, volverACobros } from "./notices";
 
 describe("volver al listado", () => {
   it("conserva la cola y la página con las que se estaba trabajando", () => {
@@ -14,5 +14,16 @@ describe("volver al listado", () => {
     expect(reservationNotice("/admin/reservas", "Comprobante rechazado.")).toBe(
       "/admin/reservas?notice=Comprobante+rechazado."
     );
+  });
+});
+
+describe("volver a los pendientes de Contabilidad", () => {
+  it("conserva mes, servicio y página después de guardar", () => {
+    expect(volverACobros("month=2026-12&pendientes=aeropuerto&paginaCobros=2", "Pago registrado.")).toBe(
+      "/admin/contabilidad?month=2026-12&pendientes=aeropuerto&paginaCobros=2&notice=Pago+registrado.#pendientes-de-cobro"
+    );
+  });
+  it.each(["https://ejemplo.com", "month=2026-13&pendientes=publico", "month=2026-12&pendientes=otro", undefined])("descarta el contexto inválido %s", (valor) => {
+    expect(volverACobros(valor)).toBeNull();
   });
 });

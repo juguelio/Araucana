@@ -84,7 +84,8 @@ export function reservationToIncome(reservation: AccountingReservationRecord) {
   const approvedPayment = reservation.payment?.status === "APPROVED" ? reservation.payment : null;
   const isConfirmed = reservation.status === "CONFIRMED";
 
-  if (reservation.totalCents === 0 || (!approvedPayment && !isConfirmed)) {
+  const amountCents = approvedPayment?.amountCents ?? reservation.totalCents;
+  if (reservation.totalCents === 0 || amountCents === 0 || (!approvedPayment && !isConfirmed)) {
     return null;
   }
 
@@ -97,9 +98,9 @@ export function reservationToIncome(reservation: AccountingReservationRecord) {
     source: "reservation" as const,
     code: reservation.code,
     description: `${reservation.code} · ${routeFrom} a ${routeTo}`,
-    amountCents: reservation.totalCents,
-    currency: reservation.currency,
-    occurredAt: approvedPayment ? approvedPayment.updatedAt : reservation.createdAt,
+    amountCents,
+    currency: approvedPayment?.currency ?? reservation.currency,
+    occurredAt: approvedPayment ? approvedPayment.approvedAt ?? approvedPayment.updatedAt : reservation.createdAt,
     vehicleId: reservation.schedule?.vehicle?.id ?? "sin-nave",
     vehicleName: reservation.schedule?.vehicle?.name ?? "Sin nave asignada",
     driverId: driver?.id ?? null,
@@ -259,7 +260,10 @@ export async function getAccountingReport(options: {
           {
             payment: {
               status: "APPROVED",
-              updatedAt: { gte: options.period.from, lt: options.period.to }
+              OR: [
+                { approvedAt: { gte: options.period.from, lt: options.period.to } },
+                { approvedAt: null, updatedAt: { gte: options.period.from, lt: options.period.to } }
+              ]
             }
           },
           {
@@ -274,7 +278,10 @@ export async function getAccountingReport(options: {
         payment: {
           select: {
             status: true,
-            updatedAt: true
+            approvedAt: true,
+            updatedAt: true,
+            currency: true,
+            amountCents: true
           }
         },
         route: {

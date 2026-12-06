@@ -48,9 +48,22 @@ describe("administración de reservas", () => {
   it("registra el importe de la reserva sin confirmar el viaje", async () => {
     await manageReservation(code, { operation: "payment", reference: "Efectivo" });
     expect(tx.payment.upsert).toHaveBeenCalledWith(expect.objectContaining({
-      update: { status: "APPROVED", amountCents: pending.totalCents, currency: "ARS", externalRef: "Efectivo" }
+      update: { status: "APPROVED", approvedAt: expect.any(Date), amountCents: pending.totalCents, currency: "ARS", externalRef: "Efectivo" }
     }));
     expect(tx.reservation.update).not.toHaveBeenCalled();
+  });
+
+  it("impide cobrar otro importe si alguien editó la reserva con el formulario abierto", async () => {
+    await expect(manageReservation(code, { operation: "payment", reference: "", expectedTotalCents: pending.totalCents - 1 }))
+      .rejects.toMatchObject({ code: "PAYMENT_LOCKED" });
+    expect(tx.payment.upsert).not.toHaveBeenCalled();
+  });
+
+  it("permite corregir el precio de una reserva confirmada con saldo sin registrar un cobro", async () => {
+    tx.reservation.findUnique.mockResolvedValue({ ...pending, status: "CONFIRMED", payment: null });
+    await manageReservation(code, { operation: "price", totalCents: 1250050 });
+    expect(tx.reservation.update).toHaveBeenCalledWith({ where: { id: pending.id }, data: { totalCents: 1250050 } });
+    expect(tx.payment.upsert).not.toHaveBeenCalled();
   });
 
   it("actualiza juntos el total y el pago pendiente, y protege un comprobante por revisar", async () => {

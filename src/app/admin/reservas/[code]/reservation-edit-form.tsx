@@ -21,6 +21,7 @@ import { ServiceMoveFields, type ServiceMoveDraft } from "./service-move-fields"
 import type { ServiceMove } from "./editar/service-options";
 
 type ReservationEditFormProps = {
+  cobros?: string;
   action: (state: AdminFormState, formData: FormData) => Promise<AdminFormState>;
   code: string;
   passenger: PassengerDto;
@@ -57,7 +58,7 @@ type ReservationEditFormProps = {
   transfer?: { address: string; point: PickupPoint | null; notes: string; name: string; airport: boolean; direction?: string; coverage: AirportCoverage };
 };
 
-export function ReservationEditForm({ action, code, passenger, privateAirport, transfer, financial, referredBy: initialReferredBy, counts, service }: ReservationEditFormProps) {
+export function ReservationEditForm({ cobros, action, code, passenger, privateAirport, transfer, financial, referredBy: initialReferredBy, counts, service }: ReservationEditFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const [move, setMove] = useState<ServiceMoveDraft>(null);
   const [serviceIncomplete, setServiceIncomplete] = useState(false);
@@ -191,6 +192,7 @@ export function ReservationEditForm({ action, code, passenger, privateAirport, t
     setCorrectedFields({});
     const changes = new FormData();
     changes.set("code", code);
+    if (cobros) changes.set("cobros", cobros);
     for (const field of changedPassenger) changes.set(field, draft[field]);
     if (notesChanged) changes.set("notes", notes);
     if (pickupNameChanged) changes.set("pickupName", pickupName.trim());

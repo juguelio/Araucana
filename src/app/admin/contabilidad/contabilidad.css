@@ -155,3 +155,7 @@
 .cont-deudas small { display: block; }
 .cont-deudas .cont-num { white-space: normal; }
 .cont-detalle-deuda { margin-top: 1rem; }
+
+.cont-detalle-deuda .cont-deudas li { flex-wrap: wrap; }
+.cont-detalle-deuda .cont-deudas li > div:first-child { flex: 1 1 15rem; }
+.cont-acciones-reserva { display: flex; flex-wrap: wrap; gap: .4rem 1rem; }

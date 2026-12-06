@@ -46,7 +46,10 @@ export type AccountingReservationRecord = {
   createdAt: Date;
   payment: {
     status: string;
+    approvedAt: Date | null;
     updatedAt: Date;
+    amountCents: number;
+    currency: string;
   } | null;
   route?: {
     from: string;
