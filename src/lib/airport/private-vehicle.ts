@@ -2,20 +2,33 @@ import type { Flight, Prisma } from "@prisma/client";
 import { BookingError } from "@/lib/booking/repository";
 import { lockFleet, specialConflicts } from "@/lib/special-trips/conflicts";
 import { butacasParaAeropuerto } from "./capacity";
+import { horaEfectivaDelVuelo } from "./effective-time";
+import { airportPickupStart } from "./pickup-start";
 import { airportServiceWindow } from "./service-window";
 
 type FlightRun = Pick<Flight, "id" | "pickupGroupId" | "scheduledAt" | "estimatedAt" | "pickupStartInitialAt" | "pickupStartOverrideAt" | "direction">;
+
+/** La nave lleva el regular al aeropuerto y allí toma a los pasajeros del privado. */
+function enlazaRegularConPrivado(regular: FlightRun, privado: FlightRun) {
+  const salida = airportPickupStart(regular);
+  return regular.direction === "DEPARTURE" && privado.direction === "ARRIVAL" &&
+    salida !== null && salida < horaEfectivaDelVuelo(privado);
+}
 
 /** Se verifica bajo el bloqueo de la nave, antes de asignarla a otro traslado. */
 export async function airportVehicleBusy(tx: Prisma.TransactionClient, vehicleId: string, flights: FlightRun[], privateBooking: boolean) {
   const assignments = await tx.airportVehicleAssignment.findMany({
     where: { vehicleId, ...(privateBooking ? {} : { privateReservationId: { not: null } }), flight: { status: { notIn: ["CANCELLED", "DIVERTED"] } } },
-    select: { flight: { select: { id: true, pickupGroupId: true, direction: true, scheduledAt: true, estimatedAt: true, pickupStartInitialAt: true, pickupStartOverrideAt: true } } }
+    select: { privateReservationId: true, flight: { select: { id: true, pickupGroupId: true, direction: true, scheduledAt: true, estimatedAt: true, pickupStartInitialAt: true, pickupStartOverrideAt: true } } }
   });
-  return assignments.some(({ flight }) => {
+  return assignments.some(({ flight, privateReservationId }) => {
     const busy = airportServiceWindow(flight);
     return flights.some(run => {
       if (run.id === flight.id || (run.pickupGroupId && run.pickupGroupId === flight.pickupGroupId)) return true;
+      if (privateBooking !== Boolean(privateReservationId)) {
+        const enlazados = privateBooking ? enlazaRegularConPrivado(flight, run) : enlazaRegularConPrivado(run, flight);
+        if (enlazados) return false;
+      }
       const window = airportServiceWindow(run);
       return busy.startsAt < window.endsAt && busy.endsAt > window.startsAt;
     });

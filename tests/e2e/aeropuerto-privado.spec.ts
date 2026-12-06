@@ -362,3 +362,45 @@ test("el tablero suma dos naves privadas y dos públicas con sus choferes en el 
   await expect(button).toContainText(relevo.name);
   expect(await db.airportVehicleAssignment.count({ where: { flightId: flight.id } })).toBe(3);
 });
+
+for (const primero of ["OUT", "IN"] as const) {
+  test(`una nave y su chofer enlazan OUT regular e IN privado, primero ${primero}`, async ({ page }) => {
+    const suffix = randomUUID().slice(0, 8);
+    const day = primero === "OUT" ? "2032-12-06" : "2032-12-07";
+    const email = `panel-${suffix}@example.com`;
+    const password = `Test-${suffix}`;
+    await db.user.create({ data: { email, role: "SECRETARY", isActive: true, passwordHash: await bcrypt.hash(password, 4) } });
+    const driver = await db.user.create({ data: { email: `chofer-${suffix}@example.com`, name: `Chofer ${suffix}`, role: "DRIVER", isActive: true } });
+    const vehicle = await db.vehicle.create({ data: { name: `Nave ${suffix}`,
+      seats: { create: Array.from({ length: 12 }, (_, i) => ({ number: String(i + 1), row: i + 1, column: 1 })) } } });
+    const salida = await db.flight.create({ data: { number: `OUT${suffix}`.toUpperCase(), direction: "DEPARTURE", origin: "Aeroparque", scheduledAt: new Date(`${day}T16:55:00-03:00`) } });
+    const arribo = await db.flight.create({ data: { number: `IN${suffix}`.toUpperCase(), direction: "ARRIVAL", origin: "Aeroparque", scheduledAt: new Date(`${day}T16:15:00-03:00`) } });
+    const privada = await db.reservation.create({ data: {
+      code: randomUUID(), shortCode: suffix, totalCents: 5000, bookingMode: "AIRPORT", status: "CONFIRMED",
+      passenger: { create: { firstName: "Ana", lastName: "Prueba", documentType: "DNI", documentId: "30111222", email, phone: "12345678" } },
+      airportDetails: { create: { flightId: arribo.id, flightNumber: arribo.number, direction: arribo.direction, serviceDate: arribo.scheduledAt,
+        isPrivate: true, privateStops: [{ destination: "Hotel del centro", passengers: 1 }] } }
+    } });
+    await login(page.request, email, password);
+    await page.goto(`/admin/aeropuerto?date=${day}`);
+    const vuelos = primero === "OUT" ? [salida, arribo] : [arribo, salida];
+    for (const [indice, vuelo] of vuelos.entries()) {
+      const esPrivado = vuelo.id === arribo.id;
+      await page.locator(`#vuelo-${vuelo.id}`).getByRole("button", { name: esPrivado ? /Asignar naves y choferes/ : /Asignar combi al/ }).click();
+      const modal = page.getByRole("dialog");
+      const selector = esPrivado ? modal.locator("details.aero-tipo-traslado") : modal;
+      if (esPrivado) await selector.locator(":scope > summary").click();
+      await selector.getByRole("radio", { name: new RegExp(vehicle.name) }).check();
+      await selector.getByRole("radio", { name: new RegExp(driver.name!) }).check();
+      await selector.getByRole("button", { name: esPrivado ? "Agregar nave privada" : "Asignar", exact: true }).click();
+      if (indice === 1) await selector.getByRole("button", { name: "Confirmar y guardar con estos avisos" }).click();
+      await expect(modal).toHaveCount(0);
+    }
+    const asignaciones = await db.airportVehicleAssignment.findMany({ where: { vehicleId: vehicle.id }, select: { driverId: true, flightId: true, privateReservationId: true } });
+    expect(asignaciones).toHaveLength(2);
+    expect(asignaciones).toEqual(expect.arrayContaining([
+      { flightId: salida.id, driverId: driver.id, privateReservationId: null },
+      { flightId: arribo.id, driverId: driver.id, privateReservationId: privada.id }
+    ]));
+  });
+}
