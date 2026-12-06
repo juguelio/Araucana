@@ -36,7 +36,7 @@ import { ACCOUNTING_CATEGORY_LABELS } from "@/lib/accounting/types";
 import {
   hrefDePagina, leerOrden, leerPagina, ordenarEnMemoria, paginar, type OrdenDeListado
 } from "@/lib/admin/list-order";
-import { formatCurrency } from "@/lib/admin/salary";
+import { plata as formatCurrency } from "../clientes/corporativos/formato";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { argentinaDateKey, argentinaDayStart } from "@/lib/booking/admin-filters";
 import { prisma } from "@/lib/db/prisma";
@@ -46,6 +46,7 @@ import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
 import { instantesEnHusoArgentino } from "@/lib/accounting/fuel";
 import { createExpenseAction, createSalaryPaymentAction } from "./actions";
 import { NuevoEgreso, PagoDeSueldo } from "./modales";
+import { PendientesPorServicio } from "./pendientes-por-servicio";
 import { ViajesEspecialesEnContabilidad } from "./viajes-especiales";
 import "./contabilidad.css";
 
@@ -66,7 +67,8 @@ const formatoPlata = new Intl.NumberFormat("es-AR", { style: "currency", currenc
 const fechaCortaFormatter = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
 const VISTA_ETIQUETA: Record<VistaDeIngresos, string> = { mes: "Mes", semana: "Semana", dia: "Día", rango: "Desde/hasta" };
 
-function etiquetaDeIngreso(ingreso: { status: string; paymentStatus: string | null }) {
+function etiquetaDeIngreso(ingreso: { source: string; status: string; paymentStatus: string | null }) {
+  if (ingreso.source === "special-trip") return `${ingreso.paymentStatus} de viaje especial`;
   if (ingreso.status === "CANCELLED") {
     return ingreso.paymentStatus === "APPROVED" ? "Cancelada con pago" : "Cancelada";
   }
@@ -135,10 +137,19 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const hrefSeccion = (destino: Seccion, mesDestino = mes) =>
     `${BASE}?month=${mesDestino}${destino === "resumen" ? "" : `&seccion=${destino}`}`;
 
+  const contextoViajes = Object.fromEntries(["cliente", "q", "orden"].flatMap((k) => {
+    const valor = texto(params[k]);
+    return seccion === "viajes" && valor ? [[k, valor]] : [];
+  }));
+  const hrefMes = (destino: string) => hrefSeccion(seccion, destino) +
+    (Object.keys(contextoViajes).length ? `&${new URLSearchParams(contextoViajes)}` : "");
+
   const periodoIngresos = periodoDeIngresos(params);
+  const informeDelMes = getAccountingReport({ period });
+  const mismoPeriodo = +period.from === +periodoIngresos.period.from && +period.to === +periodoIngresos.period.to;
   const [report, incomeReport, vehicles, personas, pagos, cargasYpfDelMes, mesRows] = await Promise.all([
-    getAccountingReport({ period }),
-    getAccountingReport({ period: periodoIngresos.period }),
+    informeDelMes,
+    mismoPeriodo ? informeDelMes : getAccountingReport({ period: periodoIngresos.period }),
     prisma.vehicle.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.user.findMany({
       where: { role: { in: ["DRIVER", "SECRETARY"] } },
@@ -316,7 +327,8 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
     const s = totalesSueldos.find((total) => total.moneda === moneda);
     const sufijo = varias ? ` (${moneda})` : "";
     return [
-      { rotulo: `Ingresos${sufijo}`, valor: formatCurrency(t.incomeCents, moneda) },
+      { rotulo: `Ingresos${sufijo}`, valor: formatCurrency(t.incomeCents, moneda), href: hrefSeccion("ingresos"),
+        detalle: `Viajes especiales: ${formatCurrency(report.incomes.filter((i) => i.source === "special-trip" && i.currency === moneda).reduce((s, i) => s + i.amountCents, 0), moneda)}` },
       { rotulo: `Egresos${sufijo}`, valor: formatCurrency(t.expenseCents, moneda) },
       { rotulo: `Saldo${sufijo}`, valor: formatCurrency(t.incomeCents - t.expenseCents, moneda), alerta: t.incomeCents - t.expenseCents < 0 },
       {
@@ -414,17 +426,17 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       <BarraDelMes
         accion={BASE}
         mes={mes}
-        anterior={hrefSeccion(seccion, mesVecino(mes, -1))}
-        siguiente={hrefSeccion(seccion, mesVecino(mes, 1))}
-        esteMes={mes !== mesDeHoy ? hrefSeccion(seccion, mesDeHoy) : null}
-        ocultos={{ seccion: seccion === "resumen" ? null : seccion }}
+        anterior={hrefMes(mesVecino(mes, -1))}
+        siguiente={hrefMes(mesVecino(mes, 1))}
+        esteMes={mes !== mesDeHoy ? hrefMes(mesDeHoy) : null}
+        ocultos={{ seccion: seccion === "resumen" ? null : seccion, ...contextoViajes }}
       />
-      <div className="cont-cifras">
+      {seccion !== "viajes" && <div className="cont-cifras">
         {monedas.map((moneda) => <Cifras key={moneda} etiqueta={`Resumen de ${mesLabel}${varias ? ` en ${moneda}` : ""}`} cifras={cifrasDe(moneda)} />)}
-      </div>
+      </div>}
 
       {seccion === "viajes" ? (
-        <ViajesEspecialesEnContabilidad
+        <ViajesEspecialesEnContabilidad mes={mes}
           anio={typeof params.anio === "string" ? params.anio : undefined}
           q={typeof params.q === "string" ? params.q : undefined}
           orden={typeof params.orden === "string" ? params.orden : undefined}
@@ -435,9 +447,10 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       {seccion === "resumen" ? (
         <>
           <p className="muted flights-note">
-            <strong>{mesConMayuscula}</strong> · los ingresos son las reservas pagadas o confirmadas del mes;
+            <strong>{mesConMayuscula}</strong> · los ingresos incluyen las reservas pagadas o confirmadas y los cobros de viajes especiales por fecha de pago;
             los egresos, lo cargado a mano más el combustible del reporte de YPF (incluidos los sueldos pagados en el mes).
           </p>
+          <PendientesPorServicio periodo={period} seleccionado={texto(params.pendientes)} pagina={texto(params.paginaCobros)} />
           <div className="cont-resumen">
             <section className="plain-card admin-section cont-bloque" aria-labelledby="cont-r-sueldos">
               <header className="cont-bloque-cabeza">
@@ -478,10 +491,11 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
             <section className="plain-card admin-section cont-bloque" aria-labelledby="cont-r-ingresos">
               <header className="cont-bloque-cabeza">
                 <h2 id="cont-r-ingresos">Ingresos</h2>
+                <Link className="table-link" href={hrefSeccion("viajes")}>Registrar cobro de viaje</Link>
                 {ver(`Ver los ${report.incomes.length} ingresos`, "ingresos")}
               </header>
               <p className="cont-bloque-dato">
-                {report.incomes.length} {report.incomes.length === 1 ? "reserva pagada o confirmada" : "reservas pagadas o confirmadas"}
+                {report.incomes.length} movimientos · {report.incomes.filter((i) => i.source === "special-trip").length} cobros de viajes especiales
                 {ingresosSinChofer ? <> · <span className="muted">{ingresosSinChofer} sin chofer</span></> : null}
               </p>
               {ultimosIngresos.length ? (
@@ -490,8 +504,8 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                     <li key={ingreso.id}>
                       <span className="cont-lista-fecha" title={formatDate(ingreso.occurredAt)}>{fechaCorta(ingreso.occurredAt)}</span>
                       <span className="cont-lista-quien">
-                        <strong>{rutaCorta(ingreso.routeFrom, ingreso.routeTo)}</strong>
-                        <small title={ingreso.code}>{codigoCorto(ingreso.code)} · {etiquetaDeIngreso(ingreso)}</small>
+                        <strong>{ingreso.tripId ? <Link href={`/admin/viajes-especiales/${ingreso.tripId}#facturacion`}>{ingreso.code}</Link> : rutaCorta(ingreso.routeFrom, ingreso.routeTo)}</strong>
+                        <small title={ingreso.code}>{ingreso.tripId ? ingreso.routeTo : codigoCorto(ingreso.code)} · {etiquetaDeIngreso(ingreso)}</small>
                       </span>
                       <strong className="cont-num">{formatCurrency(ingreso.amountCents, ingreso.currency)}</strong>
                     </li>
@@ -566,7 +580,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
           <div>
             <h2 id="cont-ingresos-titulo">Ingresos</h2>
             <p className="muted">
-              Reservas pagadas o confirmadas. La fecha es la del pago aprobado o, si todavía no hay pago, la de la reserva.
+              Viajes especiales por fecha de cobro. Reservas por fecha de aprobación del pago o, si sólo están confirmadas, por fecha de creación.
             </p>
           </div>
           <div className="cont-ingresos-total">
@@ -650,7 +664,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
             <thead>
               <tr>
                 {setColumnasIngresos.has("fecha") ? encabezadoIngreso("Fecha", "fecha") : null}
-                {setColumnasIngresos.has("reserva") ? encabezadoIngreso("Reserva", "reserva") : null}
+                {setColumnasIngresos.has("reserva") ? encabezadoIngreso("Reserva o cliente", "reserva") : null}
                 {setColumnasIngresos.has("ruta") ? encabezadoIngreso("Ruta", "ruta") : null}
                 {setColumnasIngresos.has("chofer") ? encabezadoIngreso("Chofer", "chofer") : null}
                 {setColumnasIngresos.has("nave") ? encabezadoIngreso("Nave", "nave") : null}
@@ -662,7 +676,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               {paginaIngresos.items.map((ingreso) => (
                 <tr key={ingreso.id}>
                   {setColumnasIngresos.has("fecha") ? <td data-label="Fecha" className="cont-c-fecha" title={formatDate(ingreso.occurredAt)}>{fechaCorta(ingreso.occurredAt)}</td> : null}
-                  {setColumnasIngresos.has("reserva") ? <td data-label="Reserva" className="cont-c-reserva"><span className="cont-codigo" title={ingreso.code}>{codigoCorto(ingreso.code)}</span></td> : null}
+                  {setColumnasIngresos.has("reserva") ? <td data-label="Reserva o cliente" className="cont-c-reserva"><span className="cont-codigo" title={ingreso.code}>{ingreso.tripId ? <Link href={`/admin/viajes-especiales/${ingreso.tripId}#facturacion`}>{ingreso.code}</Link> : codigoCorto(ingreso.code)}</span></td> : null}
                   {setColumnasIngresos.has("ruta") ? <td data-label="Ruta" className="cont-c-ruta" title={ingreso.routeLabel}>{rutaCorta(ingreso.routeFrom, ingreso.routeTo)}</td> : null}
                   {setColumnasIngresos.has("chofer") ? (
                     <td data-label="Chofer" className="cont-c-chofer">

@@ -271,12 +271,13 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                   return <li key={payment.id ?? index}>
                     <span>{payment.kind ? paymentKinds[payment.kind] : "Cobro"}{payment.date ? ` · ${payment.date.split("-").reverse().join("/")}` : ""}</span>
                     <strong>{cents === null ? payment.amount || "—" : money.format(cents / 100)}</strong>
+                    {payment.method && <span>{payment.method}</span>}
                     {payment.note ? <span className="muted">{payment.note}</span> : null}
                   </li>;
                 })}</ul>
               </>
             ) : null}
-            {(balance === null || balance > 0) && payments.length < MAX_TRIP_PAYMENTS
+            {trip.status !== "CANCELLED" && trip.billingMode !== "INCLUDED" && (balance === null || balance > 0) && payments.length < MAX_TRIP_PAYMENTS
               ? <TripPaymentForm key={trip.updatedAt.toISOString()} tripId={id} operationId={randomUUID()} currency={trip.currency} today={hoy.toISOString().slice(0, 10)} />
               : null}
           </section>

@@ -82,7 +82,7 @@ describe("workbook contable", () => {
     const { workbook } = await cargar();
     const ingresos = workbook.getWorksheet("Ingresos");
 
-    expect(ingresos?.getRow(1).values).toEqual([undefined, "Fecha", "Reserva", "Descripción", "Nave", "Importe", "Moneda"]);
+    expect(ingresos?.getRow(1).values).toEqual([undefined, "Fecha", "Reserva o cliente", "Descripción", "Nave", "Importe", "Moneda"]);
     expect(ingresos?.views[0]).toMatchObject({ state: "frozen", ySplit: 1 });
     expect(ingresos?.autoFilter).toBeTruthy();
   });

@@ -45,5 +45,6 @@ export async function saveClientAction(_previous: SaveClientState, formData: For
   }
 
   revalidatePath("/admin/clientes");
-  redirect("/admin/clientes?guardado=1");
+  revalidatePath("/admin/contabilidad");
+  redirect(`/admin/clientes?${new URLSearchParams({ guardado: "1", cliente: input.name.trim() })}`);
 }

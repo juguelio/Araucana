@@ -1,10 +1,15 @@
+import { randomUUID } from "node:crypto";
+import { argentinaDateKey } from "@/lib/booking/admin-filters";
+import { TripPaymentForm } from "../viajes-especiales/trip-payment-form";
+import { MAX_TRIP_PAYMENTS, dateOnly, parseMoney, paymentKinds } from "@/lib/special-trips/data";
+import { PlataDeViajes } from "../clientes/corporativos/plata-de-viajes";
 import Link from "next/link";
 import { Cifras } from "@/components/modulo/modulo";
 import {
-  ORDENES, agruparPorCliente, claveDeCliente, filtrarClientes, leerOrden, ordenarClientes, plataDelViaje, plataPorMes, plataPorMoneda
+  ORDENES, agruparPorCliente, claveDeCliente, filtrarClientes, leerOrden, ordenarClientes, pagosDelViaje, plataDelViaje, plataPorMes, plataPorMoneda
 } from "@/lib/clients/clientes-corporativos";
-import { anioActual, fichasDeClientes, viajesDelAnio, type ViajeDeCliente } from "@/app/admin/clientes/corporativos/datos";
-import { FECHA, MESES, enPesos, otrasMonedas, plata } from "@/app/admin/clientes/corporativos/formato";
+import { leerAnio, fichasDeClientes, viajesDelPeriodo } from "@/app/admin/clientes/corporativos/datos";
+import { ESTADOS, FECHA, MESES, enPesos, otrasMonedas, plata } from "@/app/admin/clientes/corporativos/formato";
 import "@/app/admin/clientes/corporativos/corporativos.css";
 
 /**
@@ -15,60 +20,63 @@ import "@/app/admin/clientes/corporativos/corporativos.css";
  * Muestra lo que generó el año, mes por mes y el ranking de clientes con buscador y orden.
  */
 const BASE = "/admin/contabilidad";
-const enlace = (cambios: Record<string, string | undefined>) => {
+const urlDeCuenta = (cambios: Record<string, string | undefined>) => {
   const qs = new URLSearchParams({ seccion: "viajes" });
   for (const [clave, valor] of Object.entries(cambios)) if (valor !== undefined) qs.set(clave, valor);
   return `${BASE}?${qs.toString()}`;
 };
 
 export async function ViajesEspecialesEnContabilidad({
-  anio: anioPedido, q, orden: ordenPedido, cliente: clientePedido
-}: { anio?: string; q?: string; orden?: string; cliente?: string }) {
-  const anio = (() => {
-    const n = Number(anioPedido);
-    return Number.isInteger(n) && n >= 2000 && n <= 2100 ? n : anioActual();
-  })();
+  mes, anio: anioPedido, q, orden: ordenPedido, cliente: clientePedido
+}: { mes: string; anio?: string; q?: string; orden?: string; cliente?: string }) {
+  const anual = Boolean(anioPedido);
+  const anio = anual ? leerAnio(anioPedido) : Number(mes.slice(0, 4));
+  const numeroMes = anual ? undefined : Number(mes.slice(5));
+  const periodo = anual ? String(anio) : `${MESES[Number(mes.slice(5)) - 1]} ${anio}`;
   const busqueda = (q ?? "").trim().slice(0, 60);
   const orden = leerOrden(ordenPedido);
 
-  const [viajes, fichas] = await Promise.all([viajesDelAnio(anio), fichasDeClientes()]);
+  const enlace = (cambios: Record<string, string | undefined> = {}) => urlDeCuenta({
+    month: mes, anio: anual ? String(anio) : undefined, q: busqueda || undefined,
+    orden: orden === "plata" ? undefined : orden, cliente: clientePedido || undefined, ...cambios
+  });
+
+  const [viajes, fichas] = await Promise.all([viajesDelPeriodo(anio, numeroMes), fichasDeClientes()]);
   const todos = agruparPorCliente(viajes, fichas);
   const clientes = ordenarClientes(filtrarClientes(todos, busqueda), orden);
   const ordenActual = ORDENES.find((o) => o.id === orden) ?? ORDENES[0];
 
   // La ficha del cliente abierto: su data fiscal y sus viajes, sin salir de Contabilidad (5-dic).
   const claveAbierta = claveDeCliente(clientePedido ?? "");
-  const abierto = claveAbierta ? todos.find((c) => c.clave === claveAbierta) ?? null : null;
-  // El agrupado guarda los viajes como dato contable; acá se usan los del listado, que traen destino,
-  // pasajeros y estado de pago.
-  const viajesDelAbierto = abierto ? [...(abierto.viajes as ViajeDeCliente[])].sort((a, b) => +b.serviceDate - +a.serviceDate) : [];
+  const fichaAbierta = fichas.find((f) => claveDeCliente(f.name) === claveAbierta);
+  const abierto = claveAbierta ? { nombre: fichaAbierta?.name ?? clientePedido!.trim(), ficha: fichaAbierta } : null;
+  const viajesDelAbierto = abierto ? viajes.filter((v) => claveDeCliente(v.client) === claveAbierta) : [];
 
-  const total = plataPorMoneda(viajes);
-  const pesos = enPesos(total);
-  const otras = otrasMonedas(total).filter((o) => o.facturado || o.cobrado);
-  const extra = otras.map((p) => plata(p.facturado, p.moneda)).join(" · ");
+  const total = plataPorMoneda(abierto ? viajesDelAbierto : viajes);
   const mayor = Math.max(1, ...todos.map((c) => enPesos(c.plata)?.facturado ?? 0));
-  const meses = plataPorMes(viajes, anio, "ARS");
+  const meses = plataPorMes(abierto ? viajesDelAbierto : viajes, anio, "ARS");
   const mayorMes = Math.max(1, ...meses.map((m) => Math.max(m.facturado, m.cobrado)));
 
   return (
     <>
-      <nav className="cc-anios" aria-label="Año de los viajes">
-        <Link className="ghost-button" href={enlace({ anio: String(anio - 1), q: busqueda || undefined })}>‹ {anio - 1}</Link>
-        <strong>{anio}</strong>
-        <Link className="ghost-button" href={enlace({ anio: String(anio + 1), q: busqueda || undefined })}>{anio + 1} ›</Link>
-        {anio !== anioActual() ? <Link className="table-link" href={enlace({ q: busqueda || undefined })}>Este año</Link> : null}
-      </nav>
+      <header className="cc-seccion">
+        <h2>{abierto ? `Cuenta de ${abierto.nombre}` : "Cuentas de clientes"} · {periodo}</h2>
+        <nav className="form-actions" aria-label="Período de los viajes">
+          <Link className="ghost-button" aria-current={!anual ? "page" : undefined} href={enlace({ anio: undefined })}>Mes seleccionado</Link>
+          <Link className="ghost-button" aria-current={anual ? "page" : undefined} href={enlace({ anio: String(anio) })}>Año completo {anio}</Link>
+          {anual && anio > 2000 && <Link className="table-link" href={enlace({ anio: String(anio - 1) })}>‹ {anio - 1}</Link>}
+          {anual && anio < 2100 && <Link className="table-link" href={enlace({ anio: String(anio + 1) })}>{anio + 1} ›</Link>}
+        </nav>
+        <p className="muted">Viajes por fecha de salida. Los cobros incluyen las señas y pagos registrados para esos viajes.</p>
+      </header>
+      {total.map((t) => <div className="cc-cifras" key={t.moneda}><Cifras etiqueta={`Cuenta en ${t.moneda}`} cifras={[
+        { rotulo: `Acordado · ${t.moneda}`, valor: plata(t.facturado, t.moneda) },
+        { rotulo: "Cobrado", valor: plata(t.cobrado, t.moneda) },
+        { rotulo: t.saldo < 0 ? "Saldo a favor" : "Saldo pendiente", valor: plata(Math.abs(t.saldo), t.moneda), alerta: t.saldo > 0 },
+        { rotulo: "Importes por confirmar", valor: t.porConfirmar }
+      ]}/></div>)}
 
-      <div className="cc-cifras"><Cifras etiqueta={`Viajes especiales ${anio}`} cifras={[
-        { rotulo: "Facturado", valor: plata(pesos?.facturado ?? 0), detalle: extra ? `+ ${extra}` : `${pesos?.viajes ?? 0} viajes con importe` },
-        { rotulo: "Cobrado", valor: plata(pesos?.cobrado ?? 0) },
-        { rotulo: "Falta cobrar", valor: plata(pesos?.saldo ?? 0), alerta: (pesos?.saldo ?? 0) > 0 },
-        { rotulo: "Clientes con viajes", valor: todos.length, detalle: todos.filter((c) => !c.enLista).length ? `${todos.filter((c) => !c.enLista).length} sin ficha` : "todos con ficha" },
-        { rotulo: "Importe por confirmar", valor: total.reduce((t, p) => t + p.porConfirmar, 0), detalle: "viajes sin importe acordado" }
-      ]} /></div>
-
-      <section className="plain-card admin-section cc-seccion" aria-labelledby="cont-cc-meses">
+      {anual && <section className="plain-card admin-section cc-seccion" aria-labelledby="cont-cc-meses">
         <header>
           <h2 id="cont-cc-meses">{anio}, mes por mes</h2>
           <p className="muted">En pesos, por fecha del viaje. La barra llena es lo acordado; la clara, lo cobrado de esos viajes.</p>
@@ -86,7 +94,7 @@ export async function ViajesEspecialesEnContabilidad({
             </li>
           ))}
         </ol>
-      </section>
+      </section>}
 
       {abierto ? (
         <section className="plain-card admin-section cc-seccion" aria-labelledby="cont-cc-cliente">
@@ -96,11 +104,11 @@ export async function ViajesEspecialesEnContabilidad({
               {abierto.ficha
                 ? [abierto.ficha.legalName, abierto.ficha.cuit ? `CUIT ${abierto.ficha.cuit}` : null, abierto.ficha.taxCondition]
                     .filter(Boolean).join(" · ") || "Ficha sin datos fiscales cargados"
-                : "Sin ficha fiscal: el cliente existe sólo en los viajes especiales."}
+                : "Sin ficha fiscal cargada."}
             </p>
             <div className="form-actions">
-              <Link className="table-link" href={enlace({ anio: String(anio) })}>‹ Volver al ranking</Link>
-              <Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(abierto.nombre)}&anio=${anio}`} prefetch={false}>
+              <Link className="table-link" href={enlace({ cliente: undefined })}>‹ Volver a cuentas</Link>
+              <Link className="table-link" href={`/admin/clientes?${new URLSearchParams({ cliente: abierto.nombre, anio: String(anio), ...(anual ? {} : {month: mes}) })}`} prefetch={false}>
                 Abrir en Clientes
               </Link>
               <Link className="table-link" href={`/admin/reservas/nueva?agencia=${encodeURIComponent(abierto.nombre)}`} prefetch={false}>
@@ -117,32 +125,47 @@ export async function ViajesEspecialesEnContabilidad({
               </dl>
             ) : null}
           </header>
-          <div className="cc-tabla-scroll">
+          {viajesDelAbierto.length ? <div className="cc-tabla-scroll">
             <table className="data-table cc-tabla" aria-label={`Viajes de ${abierto.nombre}`}>
-              <thead><tr><th>Fecha</th><th>Destino</th><th>Pasajeros</th><th>Estado</th><th>Acordado</th><th>Cobrado</th><th>Falta</th><th>Factura</th></tr></thead>
+              <thead><tr><th>Fecha</th><th>Destino</th><th>Pasajeros</th><th>Estado</th><th>Acordado</th><th>Pagos registrados</th><th>Saldo</th><th>Factura</th></tr></thead>
               <tbody>
                 {viajesDelAbierto.map((v) => {
                   const p = plataDelViaje(v);
+                  const pagos = pagosDelViaje(v.payments);
                   return (
-                    <tr key={v.id}>
-                      <td data-l="Fecha">{FECHA.format(v.serviceDate)}</td>
+                    <tr key={v.id} id={`viaje-${v.id}`}>
+                      <td data-l="Fecha"><Link href={`/admin/viajes-especiales/${v.id}`}>{FECHA.format(v.serviceDate)}</Link></td>
                       <td data-l="Destino">{v.destino ?? "—"}</td>
                       <td data-l="Pasajeros" className="cc-num">{v.pasajeros ?? "—"}</td>
-                      <td data-l="Estado">{v.status === "CANCELLED" ? "Cancelado" : v.paymentStatus ?? "—"}</td>
+                      <td data-l="Estado">{ESTADOS[v.status] ?? v.status}{v.billingMode === "INCLUDED" && <small>Incluido en otro servicio</small>}</td>
                       <td data-l="Acordado" className="cc-num">{p.facturado == null ? <span className="muted">por confirmar</span> : plata(p.facturado, v.currency)}</td>
-                      <td data-l="Cobrado" className="cc-num">{plata(p.cobrado, v.currency)}</td>
-                      <td data-l="Falta" className="cc-num" data-debe={(p.saldo ?? 0) > 0 || undefined}>{p.saldo == null ? "—" : plata(p.saldo, v.currency)}</td>
+                      <td data-l="Pagos registrados">{pagos.length ? <details>
+                        <summary>{plata(p.cobrado, v.currency)} · {pagos.length} {pagos.length === 1 ? "registro" : "registros"}</summary>
+                        <ul>{pagos.map((pago, i) => {
+                          const importe = parseMoney(pago.amount);
+                          return <li key={i}>{pago.kind ? paymentKinds[pago.kind] : "Cobro"} · {pago.date ? pago.date.split("-").reverse().join("/") : "Sin fecha de imputación"} · {importe == null ? "Importe a revisar" : plata(importe, v.currency)}{pago.method && ` · ${pago.method}`}{pago.note && ` · ${pago.note}`}
+                            {dateOnly(pago.date) && importe != null && importe > 0 && <> · <Link href={`/admin/contabilidad?${new URLSearchParams({
+                              seccion: "ingresos", vista: "dia", dia: pago.date, month: pago.date.slice(0, 7), qIngresos: v.client
+                            })}`}>Ver en ingresos</Link></>}
+                          </li>;
+                        })}</ul>{p.noSuma && <small>Excluido del saldo.</small>}
+                      </details> : "Sin pagos"}
+                      {!p.noSuma && (p.saldo === null || p.saldo > 0) && pagos.length < MAX_TRIP_PAYMENTS &&
+                        <TripPaymentForm key={pagos.length} tripId={v.id} currency={v.currency} today={argentinaDateKey()} operationId={randomUUID()} cuenta={enlace().split("?")[1]} />}
+                      </td>
+                      <td data-l="Saldo" className="cc-num" data-debe={(p.saldo ?? 0) > 0 || undefined}>{p.noSuma || p.saldo == null ? "—" : p.saldo < 0 ? `${plata(-p.saldo, v.currency)} a favor` : plata(p.saldo, v.currency)}</td>
                       <td data-l="Factura">{v.invoice || "—"}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-          </div>
+          </div> : <p className="muted">Sin viajes especiales de este cliente en {periodo}.</p>}
+          <details><summary>Histórico y reservas derivadas</summary><PlataDeViajes nombre={abierto.nombre} /></details>
         </section>
       ) : null}
 
-      <section className="plain-card admin-section cc-seccion" aria-labelledby="cont-cc-ranking">
+      {!abierto && <section className="plain-card admin-section cc-seccion" aria-labelledby="cont-cc-ranking">
         <header>
           <h2 id="cont-cc-ranking">
             {busqueda ? `${clientes.length} de ${todos.length} clientes con «${busqueda}»` : `Clientes · ${todos.length}`}
@@ -150,15 +173,16 @@ export async function ViajesEspecialesEnContabilidad({
           <p className="muted">Ordenado por {ordenActual.ayuda}. Los cancelados y los incluidos en otro servicio se listan en el viaje pero no suman.</p>
           <form className="cc-buscador" action={BASE} method="get" role="search">
             <input type="hidden" name="seccion" value="viajes" />
-            <input className="input" type="search" name="q" defaultValue={busqueda} placeholder="Buscar cliente por nombre" aria-label="Buscar cliente por nombre" maxLength={60} />
-            <input type="hidden" name="anio" value={anio} />
+            <input className="input" type="search" name="q" defaultValue={busqueda} placeholder="Nombre, razón social o CUIT" aria-label="Buscar por nombre, razón social o CUIT" maxLength={60} />
+            <input type="hidden" name="month" value={mes} />
+            {anual && <input type="hidden" name="anio" value={anio} />}
             {orden !== "plata" ? <input type="hidden" name="orden" value={orden} /> : null}
             <button className="button" type="submit">Buscar</button>
-            {busqueda ? <Link className="table-link" href={enlace({ anio: String(anio) })}>Ver todos</Link> : null}
+            {busqueda ? <Link className="table-link" href={enlace({ q: undefined })}>Ver todos</Link> : null}
           </form>
           <nav className="cc-ordenes" aria-label="Ordenar por">
             {ORDENES.map((o) => (
-              <Link key={o.id} href={enlace({ anio: String(anio), q: busqueda || undefined, orden: o.id === "plata" ? undefined : o.id })}
+              <Link key={o.id} href={enlace({ orden: o.id === "plata" ? undefined : o.id })}
                 className="ghost-button" aria-current={o.id === orden ? "true" : undefined} data-activo={o.id === orden || undefined}>
                 {o.rotulo}
               </Link>
@@ -168,16 +192,16 @@ export async function ViajesEspecialesEnContabilidad({
         {clientes.length ? (
           <div className="cc-tabla-scroll">
             <table className="data-table cc-tabla">
-              <thead><tr><th>Cliente</th><th>Datos fiscales</th><th>Viajes</th><th>Facturado</th><th>Cobrado</th><th>Falta cobrar</th><th>Último viaje</th></tr></thead>
+              <thead><tr><th>Cliente</th><th>Datos fiscales</th><th>Viajes</th><th>Acordado</th><th>Cobrado</th><th>Falta cobrar</th><th>Último viaje</th></tr></thead>
               <tbody>
                 {clientes.map((c) => {
                   const p = enPesos(c.plata);
-                  const resto = otrasMonedas(c.plata).filter((o) => o.facturado || o.cobrado);
-                  const sinImporte = !p?.facturado && !p?.cobrado && !resto.length;
+                  const resto = otrasMonedas(c.plata);
+                  const sinImporte = c.plata.every((t) => !t.cobrado && t.viajes === t.porConfirmar);
                   return (
                     <tr key={c.clave} data-sin-ficha={c.enLista ? undefined : true}>
                       <td data-l="Cliente">
-                        <Link href={enlace({ anio: String(anio), q: busqueda || undefined, orden: orden === "plata" ? undefined : orden, cliente: c.nombre })}>
+                        <Link href={enlace({ cliente: c.nombre })}>
                           <strong>{c.nombre}</strong>
                         </Link>
                       </td>
@@ -191,12 +215,12 @@ export async function ViajesEspecialesEnContabilidad({
                         ) : <span className="cc-sin-ficha">sin ficha</span>}
                       </td>
                       <td data-l="Viajes" className="cc-num">{c.viajes.length}</td>
-                      <td data-l="Facturado" className="cc-facturado"><div className="cc-barra-celda">
+                      <td data-l="Acordado" className="cc-facturado"><div className="cc-barra-celda">
                         <span className="cc-barra" aria-hidden="true"><span style={{ width: `${((p?.facturado ?? 0) / mayor) * 100}%` }} /></span>
-                        <span className="cc-num">{sinImporte ? <span className="muted">sin importe</span> : plata(p?.facturado ?? 0)}{resto.map((o) => <small key={o.moneda} className="muted"> + {plata(o.facturado, o.moneda)}</small>)}</span>
+                        <span className="cc-num">{sinImporte ? <span className="muted">sin importe</span> : p ? plata(p.facturado) : "—"}{resto.map((o) => <small key={o.moneda} className="muted">{plata(o.facturado, o.moneda)}</small>)}</span>
                       </div></td>
-                      <td data-l="Cobrado" className="cc-num">{sinImporte ? "—" : plata(p?.cobrado ?? 0)}</td>
-                      <td data-l="Falta cobrar" className="cc-num" data-debe={(p?.saldo ?? 0) > 0 || undefined}>{sinImporte ? "—" : plata(p?.saldo ?? 0)}</td>
+                      <td data-l="Cobrado" className="cc-num">{p && !sinImporte ? plata(p.cobrado) : "—"}{resto.map((o) => <small key={o.moneda}>{plata(o.cobrado, o.moneda)}</small>)}</td>
+                      <td data-l="Falta cobrar" className="cc-num" data-debe={(p?.saldo ?? 0) > 0 || undefined}>{p && !sinImporte ? plata(p.saldo) : "—"}{resto.map((o) => <small key={o.moneda}>{plata(o.saldo, o.moneda)}</small>)}</td>
                       <td data-l="Último viaje" className="cc-num">{c.ultimoViaje ? FECHA.format(c.ultimoViaje) : "—"}</td>
                     </tr>
                   );
@@ -204,8 +228,8 @@ export async function ViajesEspecialesEnContabilidad({
               </tbody>
             </table>
           </div>
-        ) : <p className="muted">Ningún cliente coincide con «{busqueda}».</p>}
-      </section>
+        ) : <p className="muted">{busqueda ? `Ningún cliente coincide con «${busqueda}».` : `Sin viajes especiales en ${periodo}.`}</p>}
+      </section>}
     </>
   );
 }

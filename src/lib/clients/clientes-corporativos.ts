@@ -38,13 +38,20 @@ export type PlataDelViaje = {
   noSuma: boolean;
 };
 
-const pagos = (valor: unknown): PaymentInput[] =>
-  Array.isArray(valor) ? valor.filter((p): p is PaymentInput => Boolean(p) && typeof (p as PaymentInput).amount === "string") : [];
+export function pagosDelViaje(valor: unknown): PaymentInput[] {
+  if (!Array.isArray(valor)) return [];
+  return valor.flatMap((p) => {
+    if (!p || typeof p.amount !== "string") return [];
+    return [{ amount: p.amount, date: typeof p.date === "string" ? p.date : "", note: typeof p.note === "string" ? p.note : "",
+      method: typeof p.method === "string" ? p.method : undefined,
+      kind: p.kind === "DEPOSIT" || p.kind === "PAYMENT" ? p.kind : undefined }];
+  });
+}
 
 export function plataDelViaje(viaje: Pick<ViajeContable, "status" | "billingMode" | "totalCents" | "payments">): PlataDelViaje {
   const noSuma = viaje.status === "CANCELLED" || viaje.billingMode === "INCLUDED";
   const total = noSuma ? 0 : viaje.billingMode === "UNKNOWN" ? null : viaje.totalCents;
-  const { paid, balance } = tripPaymentTotals(total, pagos(viaje.payments));
+  const { paid, balance } = tripPaymentTotals(total, pagosDelViaje(viaje.payments));
   return { facturado: total, cobrado: noSuma ? 0 : paid, saldo: noSuma ? 0 : balance, noSuma };
 }
 

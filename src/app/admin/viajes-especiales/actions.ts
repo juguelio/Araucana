@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
+import { getCurrentAdminOrRedirect, getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
+import { pagosDelViaje } from "@/lib/clients/clientes-corporativos";
 import { prisma } from "@/lib/db/prisma";
 import {
   argentina, assignmentSchema, billingModes, dateOnly, legSchema, localDateTime, MAX_CANCELLATION_REASON, MAX_TRIP_PAYMENTS, MAX_TRIP_POINTS, minutosDeHora, parseMoney,
@@ -49,6 +50,8 @@ export async function cancelTrip(id: string, version: string | null, _state: Tri
   const path = `/admin/viajes-especiales/${id}`;
   revalidatePath("/admin/viajes-especiales");
   revalidatePath("/admin/salidas-del-dia");
+  revalidatePath("/admin/contabilidad");
+  revalidatePath("/admin/reportes");
   revalidatePath(path);
   revalidatePath(`${path}/editar`);
   redirect(`${path}?cancelado=1`);
@@ -212,6 +215,8 @@ export async function saveTrip(id: string | null, version: string | null, _state
 
   revalidatePath("/admin/viajes-especiales");
   revalidatePath("/admin/salidas-del-dia");
+  revalidatePath("/admin/contabilidad");
+  revalidatePath("/admin/reportes");
   const detailPath = `/admin/viajes-especiales/${tripId}`;
   revalidatePath(detailPath);
   revalidatePath(`${detailPath}/editar`);
@@ -222,8 +227,27 @@ export async function addTripPayment(
   id: string, operationId: string, _state: TripFormResult, form: FormData
 ): Promise<TripFormResult> {
   const user = await getCurrentReservationsUserOrRedirect();
+  const result = await guardarCobro(id, operationId, form, user);
+  if (result.error) return result;
+  redirect(`/admin/viajes-especiales/${id}?cobro=1#facturacion`);
+}
+
+export async function registrarCobroContable(id: string, operationId: string, cuenta: string, _state: TripFormResult, form: FormData): Promise<TripFormResult> {
+  const user = await getCurrentAdminOrRedirect();
+  const result = await guardarCobro(id, operationId, form, user);
+  if (result.error) return result;
+  const enviados = new URLSearchParams(cuenta);
+  const regreso = new URLSearchParams({ seccion: "viajes", notice: "Cobro registrado." });
+  for (const campo of ["cliente", "month", "anio", "q", "orden"]) {
+    const valor = enviados.get(campo);
+    if (valor) regreso.set(campo, valor);
+  }
+  redirect(`/admin/contabilidad?${regreso}#cont-cc-cliente`);
+}
+
+async function guardarCobro(id: string, operationId: string, form: FormData, user: Awaited<ReturnType<typeof getCurrentReservationsUserOrRedirect>>): Promise<TripFormResult> {
   const parsed = paymentSchema.safeParse({
-    id: operationId, kind: form.get("kind"), date: form.get("date"), amount: form.get("amount"), note: form.get("note")
+    id: operationId, kind: form.get("kind"), date: form.get("date"), amount: form.get("amount"), note: form.get("note"), method: form.get("method") ?? undefined
   });
   const amountCents = parsed.success ? parseMoney(parsed.data.amount) : null;
   if (!parsed.success || !amountCents || !dateOnly(parsed.data.date)) return { error: "Ingresá una fecha y un importe de cobro válidos." };
@@ -234,13 +258,19 @@ export async function addTripPayment(
       await tx.$queryRaw`SELECT id FROM "SpecialTrip" WHERE id = ${id} FOR UPDATE`;
       const trip = await tx.specialTrip.findUnique({ where: { id } });
       if (!trip) throw new TripError("El viaje ya no existe.");
-      const payments = z.array(paymentSchema).parse(trip.payments);
-      if (payments.some((item) => item.id === operationId)) return;
+      const originales = trip.payments;
+      if (!Array.isArray(originales)) throw new TripError("Revisá los pagos anteriores de este viaje antes de registrar otro.");
+      if (originales.some((item) => item && typeof item === "object" && !Array.isArray(item) && item.id === operationId)) return;
+      const payments = pagosDelViaje(originales);
+      if (payments.length !== originales.length || payments.some((p) => parseMoney(p.amount) == null)) {
+        throw new TripError("Hay un cobro anterior con importe inválido. Revisá el viaje antes de continuar.");
+      }
+      if (trip.status === "CANCELLED" || trip.billingMode === "INCLUDED") throw new TripError("Este viaje está cancelado o incluido en otro servicio.");
       if (trip.currency !== form.get("currency")) throw new TripError("La moneda del viaje cambió. Volvé a abrir la ficha.");
       const { balance } = tripPaymentTotals(trip.totalCents, payments);
       if (balance !== null && amountCents > balance) throw new TripError("El cobro supera el saldo pendiente.");
       if (payments.length >= MAX_TRIP_PAYMENTS) throw new TripError("El viaje alcanzó el límite de cobros registrados.");
-      const updated = await tx.specialTrip.update({ where: { id }, data: { payments: [...payments, payment] } });
+      const updated = await tx.specialTrip.update({ where: { id }, data: { payments: [...originales, payment] } });
       await recordEntityAudit(tx, {
         actor: user, entity: "SPECIAL_TRIP", entityId: id, entityLabel: trip.client.slice(0, 120),
         summary: payment.kind === "DEPOSIT" ? "Seña del viaje especial registrada." : "Pago del viaje especial registrado.",
@@ -254,5 +284,7 @@ export async function addTripPayment(
   const path = `/admin/viajes-especiales/${id}`;
   revalidatePath(path);
   revalidatePath(`${path}/editar`);
-  redirect(`${path}?cobro=1#facturacion`);
+  revalidatePath("/admin/contabilidad");
+  revalidatePath("/admin/reportes");
+  return {};
 }

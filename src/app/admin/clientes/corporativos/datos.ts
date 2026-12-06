@@ -3,7 +3,7 @@
  * fichas de Clientes. Los viajes se filtran por la fecha en que salen (`serviceDate`, una fecha sin hora).
  */
 import { prisma } from "@/lib/db/prisma";
-import type { ViajeContable } from "@/lib/clients/clientes-corporativos";
+import { claveDeCliente, type ViajeContable } from "@/lib/clients/clientes-corporativos";
 
 export type ViajeDeCliente = ViajeContable & { destino: string; pasajeros: number | null; paymentStatus: string | null };
 
@@ -26,30 +26,48 @@ const aViaje = (fila: Fila): ViajeDeCliente => ({
   ...fila, destino: fila.destinationSearch.split("\n").map((d) => d.trim()).filter(Boolean).join(" · ") || "Sin destino", pasajeros: fila.passengers
 });
 
-/** Los viajes de un año, de todos los clientes. */
-export async function viajesDelAnio(anio: number): Promise<ViajeDeCliente[]> {
+/** Viajes por fecha de salida en el mes o año seleccionado. */
+export async function viajesDelPeriodo(anio: number, mes?: number): Promise<ViajeDeCliente[]> {
   const filas = await prisma.specialTrip.findMany({
-    where: { serviceDate: { gte: new Date(Date.UTC(anio, 0, 1)), lt: new Date(Date.UTC(anio + 1, 0, 1)) } },
+    where: { serviceDate: { gte: new Date(Date.UTC(anio, mes ? mes - 1 : 0, 1)), lt: new Date(Date.UTC(anio, mes ?? 12, 1)) } },
     orderBy: { serviceDate: "desc" },
     select: seleccion
   });
   return filas.map(aViaje);
 }
 
-/** Todos los viajes cuyo cliente escrito coincide con la clave (sin acentos ni mayúsculas). */
-export async function viajesDelCliente(esElCliente: (escrito: string) => boolean): Promise<ViajeDeCliente[]> {
-  // El nombre es texto libre: se trae sólo `client` de todos los viajes y se compara acá, porque la base
-  // no compara sin acentos. Después se leen completos los que coinciden.
-  const nombres = await prisma.specialTrip.findMany({ select: { id: true, client: true } });
-  const ids = nombres.filter((v) => esElCliente(v.client)).map((v) => v.id);
-  if (!ids.length) return [];
-  const filas = await prisma.specialTrip.findMany({ where: { id: { in: ids } }, orderBy: { serviceDate: "desc" }, select: seleccion });
+async function nombresDelCliente(nombre: string, periodo?: { gte: Date; lt: Date }) {
+  const clave = claveDeCliente(nombre);
+  const filas = await prisma.specialTrip.groupBy({
+    by: ["client"], where: periodo ? { serviceDate: periodo } : undefined
+  });
+  return filas.filter((v) => claveDeCliente(v.client) === clave).map((v) => v.client);
+}
+
+export async function viajesDelCliente(nombre: string): Promise<ViajeDeCliente[]> {
+  const variantes = await nombresDelCliente(nombre);
+  if (!variantes.length) return [];
+  const filas = await prisma.specialTrip.findMany({
+    where: { client: { in: variantes } }, orderBy: { serviceDate: "desc" }, select: seleccion
+  });
   return filas.map(aViaje);
+}
+
+/** Proyección operativa para el CRM, acotada al año que consulta la oficina. */
+export async function viajesOperativosDelCliente(nombre: string, anio: number) {
+  const periodo = { gte: new Date(Date.UTC(anio, 0)), lt: new Date(Date.UTC(anio + 1, 0)) };
+  const variantes = await nombresDelCliente(nombre, periodo);
+  if (!variantes.length) return [];
+  return prisma.specialTrip.findMany({
+    where: { serviceDate: periodo, client: { in: variantes } },
+    select: { id: true, serviceDate: true, destinationSearch: true, passengers: true, status: true },
+    orderBy: [{ serviceDate: "desc" }, { id: "asc" }]
+  });
 }
 
 export async function fichasDeClientes() {
   return prisma.referralAgency.findMany({
     orderBy: { name: "asc" },
-    select: { name: true, legalName: true, cuit: true, taxCondition: true, contactName: true, phone: true, email: true }
+    select: { name: true, legalName: true, cuit: true, taxCondition: true, contactName: true, phone: true, email: true, fiscalAddress: true, notes: true }
   });
 }

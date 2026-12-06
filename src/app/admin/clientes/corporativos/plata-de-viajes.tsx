@@ -1,26 +1,13 @@
-import Link from "next/link";
 import { Cifras } from "@/components/modulo/modulo";
-import { claveDeCliente, plataPorMes, plataPorMoneda } from "@/lib/clients/clientes-corporativos";
+import { plataPorMoneda } from "@/lib/clients/clientes-corporativos";
 import { prisma } from "@/lib/db/prisma";
-import { anioActual, viajesDelCliente } from "./datos";
-import { MESES, enPesos, otrasMonedas, plata } from "./formato";
+import { viajesDelCliente } from "./datos";
+import { plata } from "./formato";
 import "./corporativos.css";
 
-/** El link que vuelve a la ficha del cliente en Clientes, opcionalmente en otro año. */
-export const hrefCliente = (nombre: string, anio?: number) =>
-  `/admin/clientes?${new URLSearchParams({ cliente: nombre, ...(anio ? { anio: String(anio) } : {}) })}`;
-
-/**
- * Los números de un cliente en viajes especiales: el año mes por mes, lo que debe de todos los años y,
- * si es una agencia, lo que derivó en reservas y excursiones. Es plata de la empresa: la ficha sólo lo
- * muestra a administración y super administración (5-dic). La tabla de viajes la pone la ficha, con o
- * sin importes según el rol.
- */
-export async function PlataDeViajes({ nombre, anio }: { nombre: string; anio: number }) {
-  const clave = claveDeCliente(nombre);
-  const viajes = clave ? await viajesDelCliente((escrito) => claveDeCliente(escrito) === clave) : [];
-
-  const [reservas, excursiones] = await Promise.all([
+export async function PlataDeViajes({ nombre }: { nombre: string }) {
+  const [viajes, reservas, excursiones] = await Promise.all([
+    viajesDelCliente(nombre),
     prisma.reservation.groupBy({ by: ["currency"], where: { referredBy: nombre, status: "CONFIRMED" }, _count: { _all: true }, _sum: { totalCents: true } }),
     prisma.excursionBooking.groupBy({ by: ["currency"], where: { referredBy: nombre, status: "CONFIRMED" }, _count: { _all: true }, _sum: { totalCents: true } })
   ]);
@@ -36,52 +23,14 @@ export async function PlataDeViajes({ nombre, anio }: { nombre: string; anio: nu
     );
   }
 
-  const delAnio = viajes.filter((v) => v.serviceDate.getUTCFullYear() === anio);
-  const plataAnio = plataPorMoneda(delAnio);
-  const pesos = enPesos(plataAnio);
   const historico = plataPorMoneda(viajes);
-  const deudaTotal = enPesos(historico)?.saldo ?? 0;
-  const meses = plataPorMes(delAnio, anio, "ARS");
-  const mayorMes = Math.max(1, ...meses.map((m) => Math.max(m.facturado, m.cobrado)));
-  const extra = otrasMonedas(plataAnio).map((p) => plata(p.facturado, p.moneda)).join(" · ");
-
   return (
     <>
-      <nav className="cc-anios" aria-label="Año de los viajes">
-        <Link className="ghost-button" href={hrefCliente(nombre, anio - 1)}>‹ {anio - 1}</Link>
-        <strong>{anio}</strong>
-        <Link className="ghost-button" href={hrefCliente(nombre, anio + 1)}>{anio + 1} ›</Link>
-        {anio !== anioActual() ? <Link className="table-link" href={hrefCliente(nombre)}>Este año</Link> : null}
-      </nav>
-
-      <div className="cc-cifras"><Cifras etiqueta={`Viajes especiales ${anio}`} cifras={[
-        { rotulo: "Facturado", valor: plata(pesos?.facturado ?? 0), detalle: extra ? `+ ${extra}` : `${pesos?.viajes ?? 0} viajes en ${anio}` },
-        { rotulo: "Cobrado", valor: plata(pesos?.cobrado ?? 0) },
-        { rotulo: "Falta cobrar del año", valor: plata(pesos?.saldo ?? 0), alerta: (pesos?.saldo ?? 0) > 0 },
-        { rotulo: "Debe en total", valor: plata(deudaTotal), detalle: "todos los años", alerta: deudaTotal > 0 },
-        { rotulo: "Desde el primer viaje", valor: plata(enPesos(historico)?.facturado ?? 0), detalle: `${viajes.length} ${viajes.length === 1 ? "viaje" : "viajes"}` }
-      ]} /></div>
-
-      <section className="plain-card admin-section cc-seccion" aria-labelledby="cc-meses">
-        <header>
-          <h2 id="cc-meses">{anio}, mes por mes</h2>
-          <p className="muted">En pesos, por fecha del viaje. La barra llena es lo acordado; la clara, lo cobrado de esos viajes.</p>
-        </header>
-        <ol className="cc-meses">
-          {meses.map((m) => (
-            <li key={m.mes} data-vacio={!m.viajes || undefined}>
-              <span className="cc-mes">{MESES[m.mes - 1]}</span>
-              <span className="cc-mes-barras" aria-hidden="true">
-                <span className="cc-mes-facturado" style={{ height: `${(m.facturado / mayorMes) * 100}%` }} />
-                <span className="cc-mes-cobrado" style={{ height: `${(m.cobrado / mayorMes) * 100}%` }} />
-              </span>
-              <span className="cc-mes-valor">{m.viajes ? plata(m.facturado) : "—"}</span>
-              <span className="sr-only">{m.viajes} viajes, cobrado {plata(m.cobrado)}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
-
+      {historico.map((t) => <div className="cc-cifras" key={t.moneda}><Cifras etiqueta={`Histórico en ${t.moneda}`} cifras={[
+        { rotulo: `Acordado histórico · ${t.moneda}`, valor: plata(t.facturado, t.moneda) },
+        { rotulo: "Cobrado histórico", valor: plata(t.cobrado, t.moneda) },
+        { rotulo: t.saldo < 0 ? "A favor histórico" : "Pendiente histórico", valor: plata(Math.abs(t.saldo), t.moneda) }
+      ]}/></div>)}
       {reservas.length || excursiones.length ? (
         <section className="plain-card admin-section cc-seccion" aria-labelledby="cc-derivo">
           <header>

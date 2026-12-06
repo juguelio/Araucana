@@ -2,13 +2,13 @@
 
 import { startTransition, useActionState } from "react";
 import { paymentKinds } from "@/lib/special-trips/data";
-import { addTripPayment, type TripFormResult } from "./actions";
+import { addTripPayment, registrarCobroContable, type TripFormResult } from "./actions";
 import styles from "./trip-form.module.css";
 
-export function TripPaymentForm({ tripId, operationId, currency, today }: {
-  tripId: string; operationId: string; currency: string; today: string;
+export function TripPaymentForm({ tripId, operationId, currency, today, cuenta }: {
+  tripId: string; operationId: string; currency: string; today: string; cuenta?: string;
 }) {
-  const action = addTripPayment.bind(null, tripId, operationId);
+  const action = cuenta ? registrarCobroContable.bind(null, tripId, operationId, cuenta) : addTripPayment.bind(null, tripId, operationId);
   const [state, dispatch, pending] = useActionState(action, {} as TripFormResult);
 
   return (
@@ -26,6 +26,7 @@ export function TripPaymentForm({ tripId, operationId, currency, today }: {
           </select></label>
           <label>Fecha<input type="date" name="date" required defaultValue={today} /></label>
           <label>Importe ({currency})<input name="amount" inputMode="decimal" required /></label>
+          <label>Forma de pago<input name="method" maxLength={60} placeholder="Efectivo, transferencia, tarjeta…" /></label>
           <label>Referencia<input name="note" maxLength={500} /></label>
           {state.error && <p className="form-alert error span-2" role="alert">{state.error}</p>}
           <button className="button span-2" type="submit">{pending ? "Registrando…" : "Registrar cobro"}</button>

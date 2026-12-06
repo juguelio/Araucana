@@ -39,7 +39,7 @@ export const SALARY_CATEGORIES: AccountingCategory[] = ["SECRETARY_SALARY", "DRI
  * la reserva, no el del pago. Va escrito en el archivo para que no se lea como recaudación.
  */
 export const INCOME_CRITERION =
-  "Los ingresos incluyen reservas confirmadas o con pago aprobado, y el importe es el total de la reserva (no el monto del pago). No representan caja efectivamente cobrada.";
+  "Los ingresos incluyen reservas confirmadas o con pago aprobado, y el importe es el total de la reserva (no el monto del pago). En viajes especiales se suma cada seña o pago por su fecha de cobro. El total combinado no representa sólo caja efectivamente cobrada.";
 
 export function centsToAmount(cents: number) {
   return Math.round(cents) / 100;
@@ -146,7 +146,7 @@ export function buildExportSheets(report: AccountingReport, meta: ExportMeta): E
     resumen.push([
       text("Atención"),
       text(
-        `El período tiene ${monedas.length} monedas (${monedas.join(", ")}). Esta hoja no las suma entre sí; la pantalla sí lo hace.`
+        `El período tiene ${monedas.length} monedas (${monedas.join(", ")}). Los totales se muestran por moneda.`
       )
     ]);
   }
@@ -229,7 +229,7 @@ export function buildExportSheets(report: AccountingReport, meta: ExportMeta): E
     },
     {
       name: "Ingresos",
-      header: ["Fecha", "Reserva", "Descripción", "Nave", "Importe", "Moneda"],
+      header: ["Fecha", "Reserva o cliente", "Descripción", "Nave", "Importe", "Moneda"],
       widths: [12, 32, 52, 26, 14, 10],
       rows: ingresos,
       rightColumns: [4]

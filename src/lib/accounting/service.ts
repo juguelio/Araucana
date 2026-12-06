@@ -1,3 +1,4 @@
+import { cobrosDeViajes } from "./cobros-de-viajes";
 import { prisma } from "@/lib/db/prisma";
 import { diffRecords } from "@/lib/audit/diff";
 import { recordAudit, type AuditActor } from "@/lib/audit/record";
@@ -10,6 +11,7 @@ import {
   type AccountingEntryInput,
   type AccountingExpenseRecord,
   type AccountingGroup,
+  type AccountingIncomeItem,
   type AccountingPeriod,
   type AccountingReport,
   type AccountingReservationRecord
@@ -112,15 +114,20 @@ export function reservationToIncome(reservation: AccountingReservationRecord) {
 
 export function buildAccountingReport(input: {
   reservations: AccountingReservationRecord[];
+  tripPayments?: AccountingIncomeItem[];
   expenses: AccountingExpenseRecord[];
   period?: AccountingPeriod;
 }): AccountingReport {
   const period = input.period;
-  const incomes = input.reservations
+  const incomes: AccountingIncomeItem[] = input.reservations
     .map(reservationToIncome)
     .filter((income): income is NonNullable<ReturnType<typeof reservationToIncome>> => {
       return Boolean(income && (!period || isWithinPeriod(income.occurredAt, period)));
     });
+
+  for (const payment of input.tripPayments ?? []) {
+    if (!period || isWithinPeriod(payment.occurredAt, period)) incomes.push(payment);
+  }
 
   const expenses = period
     ? input.expenses.filter((entry) => isWithinPeriod(entry.occurredAt, period))
@@ -241,7 +248,8 @@ export async function getAccountingReport(options: {
 }) {
   // Las cargas de YPF se consultan en hora argentina; los demás conceptos, en el mes UTC.
   const limiteCombustible = instantesEnHusoArgentino(options.period);
-  const [reservations, expenses, combustible] = await Promise.all([
+  const [tripPayments, reservations, expenses, combustible] = await Promise.all([
+    cobrosDeViajes(options.period, options.vehicleId),
     prisma.reservation.findMany({
       // Sólo las del período, con la misma fecha que usa reservationToIncome: la aprobación del pago
       // o, si se confirmó sin pago aprobado, la creación. Antes traía todas las reservas confirmadas
@@ -364,7 +372,7 @@ export async function getAccountingReport(options: {
   ]);
 
   return buildAccountingReport({
-    reservations,
+    reservations, tripPayments,
     expenses: [...expenses, ...cargasAEgresos(combustible)],
     period: options.period
   });

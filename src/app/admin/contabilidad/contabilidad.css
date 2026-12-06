@@ -147,3 +147,11 @@
 .cont-combustible-periodo { margin: 0 0 6px; font-size: 12px; color: #55606b; }
 .cont-combustible li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .cont-combustible-detalle { font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.cont-por-cobrar { margin-bottom: 16px; scroll-margin-top: 6rem; }
+.cont-deudas { list-style: none; padding: 0; margin: 0; }
+.cont-deudas li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-block: .45rem; border-bottom: 1px solid var(--line); }
+.cont-deudas li:last-child { border-bottom: 0; }
+.cont-deudas small { display: block; }
+.cont-deudas .cont-num { white-space: normal; }
+.cont-detalle-deuda { margin-top: 1rem; }

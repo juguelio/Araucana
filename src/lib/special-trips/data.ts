@@ -75,7 +75,7 @@ export const legSchema = legBase.passthrough();
 export const assignmentSchema = z.object({ vehicleId: line.min(1), driverId: line, coDriverId: line.optional(), start: line, end: line });
 export const paymentKinds = { DEPOSIT: "Seña", PAYMENT: "Pago" } as const;
 export const paymentSchema = z.object({
-  date: line, amount: line, note: line,
+  date: line, amount: line, note: line, method: z.string().trim().max(60).optional(),
   kind: z.enum(["DEPOSIT", "PAYMENT"]).optional(),
   id: z.string().uuid().optional()
 });

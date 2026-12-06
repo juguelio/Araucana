@@ -96,7 +96,8 @@ export type AccountingExpenseRecord = {
 
 export type AccountingIncomeItem = {
   id: string;
-  source: "reservation";
+  source: "reservation" | "special-trip";
+  tripId?: string;
   code: string;
   description: string;
   amountCents: number;

@@ -6,14 +6,14 @@ import { prisma } from "@/lib/db/prisma";
 import { clientFiscalText, clientesSoloEnViajes, getClient, listClients } from "@/lib/clients/referral-clients";
 import { CrmNavigation } from "../crm-navigation";
 import { ClientForm } from "./client-form";
-import { PlataDeViajes } from "./corporativos/plata-de-viajes";
+import "./corporativos/corporativos.css";
 import { ViajesDelCliente } from "./corporativos/viajes-del-cliente";
 import { leerAnio } from "./corporativos/datos";
 import { CopyFiscalButton } from "./copy-fiscal-button";
 
 export const dynamic = "force-dynamic";
 
-type Params = Promise<{ q?: string | string[]; cliente?: string | string[]; nuevo?: string | string[]; nombre?: string | string[]; guardado?: string | string[]; anio?: string | string[] }>;
+type Params = Promise<{ month?: string | string[]; q?: string | string[]; cliente?: string | string[]; nuevo?: string | string[]; nombre?: string | string[]; guardado?: string | string[]; anio?: string | string[] }>;
 
 function text(value: string | string[] | undefined) {
   return typeof value === "string" ? value.trim() : "";
@@ -25,18 +25,20 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
   const query = text(params.q).slice(0, 120);
   const editName = text(params.cliente);
   const anio = leerAnio(text(params.anio) || undefined);
+  const mesDeCuenta = text(params.month);
+  const periodoDeCuenta: Record<string, string> = /^\d{4}-(0[1-9]|1[0-2])$/.test(mesDeCuenta) ? { month: mesDeCuenta } : { anio: String(anio) };
   const creating = text(params.nuevo) === "1";
   const [clients, editing] = await Promise.all([
-    listClients(prisma, query),
+    editName || creating ? Promise.resolve([]) : listClients(prisma, query),
     editName ? getClient(prisma, editName) : Promise.resolve(null)
   ]);
   // Los que existen en Viajes especiales pero no tienen ficha: sin esto la lista parecía vacía y no
   // había forma de llegar al cliente para cargarle una reserva (5-dic).
-  const soloEnViajes = await clientesSoloEnViajes(prisma, clients.map((c) => c.name), query);
+  const soloEnViajes = editName || creating ? [] : await clientesSoloEnViajes(prisma, clients.map((c) => c.name), query);
   const missing = editName && !editing;
   // Un cliente de viajes especiales puede no tener ficha todavía: se muestra igual, con sus viajes y
   // el botón para crear la ficha. Antes caía en «no encontramos» y no se veía nada (5-dic).
-  const abierto = editName || editing?.name || "";
+  const abierto = editing?.name || editName;
   const verPlata = isAdminRole(session.role);
   const notice = text(params.guardado) === "1" ? "Corporativo guardado." : undefined;
 
@@ -49,8 +51,8 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
       action={
         <>
           {verPlata ? (
-            <Link className="ghost-button" href="/admin/contabilidad?seccion=viajes" prefetch={false}>
-              Viajes especiales por cliente
+            <Link className="ghost-button" href={abierto ? `/admin/contabilidad?${new URLSearchParams({ seccion: "viajes", cliente: abierto, ...periodoDeCuenta })}` : "/admin/contabilidad?seccion=viajes"} prefetch={false}>
+              {abierto ? "Ver cuenta del cliente" : "Cuentas de clientes"}
             </Link>
           ) : null}
           <Link className="button" href="/admin/clientes?nuevo=1" prefetch={false}>Nuevo corporativo</Link>
@@ -67,7 +69,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
           </Link>
           <h2 className="crm-ficha-titulo">{abierto}</h2>
         </nav>
-      ) : (
+      ) : creating ? null : (
       <>
       <p className="muted">
         Agencias, empresas, gremios y organismos que piden servicios. Guardá acá sus datos fiscales
@@ -129,7 +131,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
                 <td>
                   <div className="form-actions">
                     <Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(client.name)}`} prefetch={false}>
-                      Editar
+                      Abrir ficha
                     </Link>
                     <CopyFiscalButton text={clientFiscalText(client)} />
                   </div>
@@ -193,8 +195,22 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
       </>
       )}
 
-      {/* El alta o la edición de los datos fiscales: aparece en la lista y también en la ficha sola. */}
-      {creating || editing || missing ? <ClientForm client={editing} nombreSugerido={creating ? text(params.nombre)?.slice(0, 120) : missing ? abierto : undefined} /> : null}
+      {editing && <section className="plain-card admin-section cc-seccion" aria-label="Datos del corporativo">
+        <h2>Contacto y datos fiscales</h2>
+        <dl className="cc-ficha-datos">
+          <dt>Contacto</dt><dd>{editing.contactName || "Sin cargar"}</dd>
+          <dt>Teléfono</dt><dd>{editing.phone ? <a href={`tel:${editing.phone}`}>{editing.phone}</a> : "Sin cargar"}</dd>
+          <dt>Email</dt><dd>{editing.email ? <a href={`mailto:${editing.email}`}>{editing.email}</a> : "Sin cargar"}</dd>
+          <dt>Razón social</dt><dd>{editing.legalName || "Sin cargar"}</dd>
+          <dt>CUIT</dt><dd>{editing.cuit || "Sin cargar"}</dd>
+          {editing.taxCondition && <><dt>Condición fiscal</dt><dd>{editing.taxCondition}</dd></>}
+          {editing.fiscalAddress && <><dt>Domicilio fiscal</dt><dd>{editing.fiscalAddress}</dd></>}
+          {editing.notes && <><dt>Notas</dt><dd>{editing.notes}</dd></>}
+        </dl>
+        <CopyFiscalButton text={clientFiscalText(editing)} />
+        <details><summary>Editar datos del corporativo</summary><ClientForm client={editing} /></details>
+      </section>}
+      {!editing && (creating || missing) && <ClientForm nombreSugerido={abierto || text(params.nombre).slice(0, 120)} />}
 
       {abierto ? (
         <section className="plain-card admin-section cc-seccion" aria-label="Reserva para este cliente">
@@ -215,9 +231,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
         </section>
       ) : null}
 
-      {/* Los viajes se ven siempre; los números de la empresa, sólo con permiso de administración. */}
-      {abierto ? <ViajesDelCliente nombre={abierto} verPlata={verPlata} anio={anio} /> : null}
-      {abierto && verPlata ? <PlataDeViajes nombre={abierto} anio={anio} /> : null}
+      {abierto && <ViajesDelCliente nombre={abierto} anio={anio} />}
     </AdminShell>
   );
 }

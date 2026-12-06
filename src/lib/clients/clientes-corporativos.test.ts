@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ORDENES, agruparPorCliente, claveDeCliente, filtrarClientes, leerOrden, ordenarClientes, plataDelViaje, plataPorMes, plataPorMoneda, rankingDeClientes, type ViajeContable } from "./clientes-corporativos";
+import { ORDENES, agruparPorCliente, claveDeCliente, filtrarClientes, leerOrden, ordenarClientes, pagosDelViaje, plataDelViaje, plataPorMes, plataPorMoneda, rankingDeClientes, type ViajeContable } from "./clientes-corporativos";
 
 let n = 0;
 const viaje = (client: string, fecha: string, total: number | null, pagos: string[] = [], extra: Partial<ViajeContable> = {}): ViajeContable => ({
@@ -10,6 +10,12 @@ const viaje = (client: string, fecha: string, total: number | null, pagos: strin
 describe("Clientes corporativos", () => {
   it("une los nombres escritos distinto", () => {
     expect(claveDeCliente("  ATÉN  Neuquén ")).toBe("aten neuquen");
+  });
+
+  it("mantiene los cobros históricos sin referencia y admite registros parcialmente cargados", () => {
+    expect(pagosDelViaje([null, {amount:"12,35", date:7}, {amount:16}, {amount:"3", kind:"DEPOSIT", note:"Banco"}])).toEqual([
+      {amount:"12,35", date:"", note:"", kind:undefined}, {amount:"3", date:"", note:"Banco", kind:"DEPOSIT"}
+    ]);
   });
 
   it("calcula facturado, cobrado y saldo de un viaje", () => {

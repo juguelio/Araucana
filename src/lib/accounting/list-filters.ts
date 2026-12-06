@@ -78,7 +78,7 @@ export function periodoDeIngresos(params: Record<string, string | string[] | und
 
 export const COLUMNAS_DE_INGRESOS = [
   { id: "fecha", etiqueta: "Fecha" },
-  { id: "reserva", etiqueta: "Reserva" },
+  { id: "reserva", etiqueta: "Reserva o cliente" },
   { id: "chofer", etiqueta: "Chofer" },
   { id: "ruta", etiqueta: "Ruta" },
   { id: "nave", etiqueta: "Nave" },

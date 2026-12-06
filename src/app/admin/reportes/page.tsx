@@ -14,7 +14,7 @@ import {
 } from "@/lib/accounting/reporte";
 import { createMonthPeriod, createRangePeriod, getAccountingReport } from "@/lib/accounting/service";
 import { mesVecino } from "@/lib/accounting/sueldos";
-import { formatCurrency } from "@/lib/admin/salary";
+import { plata as formatCurrency } from "../clientes/corporativos/formato";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { prisma } from "@/lib/db/prisma";
@@ -197,7 +197,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
 
       {nave ? (
         <p className="rep-nave-activa">
-          Sólo <strong>{nave.name}</strong>: sus reservas y los gastos cargados a esa nave. <Link href={consulta({ vehicleId: undefined })}>Ver todas las naves</Link>
+          Sólo <strong>{nave.name}</strong>: sus ingresos y los gastos cargados a esa nave. <Link href={consulta({ vehicleId: undefined })}>Ver todas las naves</Link>
         </p>
       ) : null}
 
@@ -209,14 +209,14 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
 
       <p className="muted flights-note rep-nota">
         <strong>{textoPeriodo}</strong>, comparado con {anterior.nombre}. Los ingresos son las reservas confirmadas o con pago
-        aprobado, por el total de la reserva: no son caja cobrada.
+        aprobado, más las señas y pagos de viajes especiales por fecha de cobro.
         {varias ? ` Hay ${monedas.length} monedas (${monedas.join(", ")}): van separadas, nunca sumadas.` : ""}
       </p>
 
       <section className="plain-card admin-section rep-bloque" aria-labelledby="rep-naves">
         <header className="rep-cabeza">
           <h2 id="rep-naves">Resultado por nave</h2>
-          <p className="muted">Lo que entró por sus reservas menos lo que se le cargó de gastos. Tocá una nave para ver sólo esa.</p>
+          <p className="muted">Lo que entró por sus servicios menos lo que se le cargó de gastos. Tocá una nave para ver sólo esa.</p>
         </header>
         {filasDeNave.length ? (
           <table className="data-table rep-tabla">
@@ -309,7 +309,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
               {rutas.map((ruta) => (
                 <li key={`${ruta.ruta}-${ruta.moneda}`}>
                   <span className="rep-rutas-nombre">{ruta.ruta}{varias ? ` (${ruta.moneda})` : ""}</span>
-                  <small>{ruta.reservas} {ruta.reservas === 1 ? "reserva" : "reservas"}</small>
+                  <small>{ruta.reservas} {ruta.reservas === 1 ? "movimiento" : "movimientos"}</small>
                   <div className="rep-barra" aria-hidden><span style={{ width: `${(ruta.ingresosCents / mayorRuta(ruta.moneda)) * 100}%` }} /></div>
                   <strong>{formatCurrency(ruta.ingresosCents, ruta.moneda)}</strong>
                 </li>
