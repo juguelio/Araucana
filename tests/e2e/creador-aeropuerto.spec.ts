@@ -67,6 +67,8 @@ for (const direction of directions) {
       await elegirLugar(page, "hacia", "Aeropuerto Chapelco", "Aeropuerto Chapelco");
     }
 
+    await expect(page.getByRole("list", { name: "Pasos de la reserva" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: arrives ? "Llegada a Chapelco" : "Salida desde San Martín" })).toHaveCount(0);
     await page.locator(`[data-campo="${direction}"]`).click();
     await expect(page.locator(".trip-search-flight").filter({ hasText: numbers[arrives ? "DEPARTURE" : "ARRIVAL"] })).toHaveCount(0);
     await page.locator(".trip-search-flight").filter({ hasText: numbers[direction] }).click();
@@ -77,7 +79,9 @@ for (const direction of directions) {
     }
     if (arrives) {
       await page.getByRole("link", { name: /Agregar vuelta/ }).click();
-      await expect(page.getByRole("heading", { name: "Tus dos vuelos" })).toBeVisible();
+      await expect(page.locator("button.trip-search-leg")).toHaveCount(2);
+      await expect(page.getByRole("list", { name: "Pasos de la reserva" })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Tus dos vuelos" })).toHaveCount(0);
       await page.getByRole("link", { name: /Sacar la vuelta/ }).click();
       await expect(page.locator('[data-campo="ARRIVAL"]')).toContainText(numbers.ARRIVAL);
       const privada = page.getByRole("checkbox", { name: /Privada · nave exclusiva/ });

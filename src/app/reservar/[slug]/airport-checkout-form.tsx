@@ -573,38 +573,42 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
     <form className="checkout-layout" onSubmit={handleSubmit} ref={formRef} noValidate>
       <div className="checkout-main">
         <section className="form-panel checkout-panel">
-          {/* Indicador de por dónde va: se completa solo, no hay que tocarlo. */}
-          <ol className="wizard-steps checkout-progress" aria-label="Pasos de la reserva">
-            {flujo.etapas.map((titulo, i) => {
-              const activa = flujo.activa === i;
-              return (
-                <li key={titulo} data-active={activa} data-done={flujo.hechas[i]} aria-current={activa ? "step" : undefined}>
-                  <span>{flujo.hechas[i] ? "✓" : i + 1}</span>
-                  {fromAdmin && i === 2 ? "Datos del pasajero" : titulo}
-                </li>
-              );
-            })}
-          </ol>
+          {!unified ? (
+            <ol className="wizard-steps checkout-progress" aria-label="Pasos de la reserva">
+              {flujo.etapas.map((titulo, i) => {
+                const activa = flujo.activa === i;
+                return (
+                  <li key={titulo} data-active={activa} data-done={flujo.hechas[i]} aria-current={activa ? "step" : undefined}>
+                    <span>{flujo.hechas[i] ? "✓" : i + 1}</span>
+                    {fromAdmin && i === 2 ? "Datos del pasajero" : titulo}
+                  </li>
+                );
+              })}
+            </ol>
+          ) : null}
 
           <FormErrorSummary fieldErrors={fieldErrors} order={AIRPORT_FIELD_ORDER} />
           {error ? <p className="error" role="alert" ref={errorRef}>{error} {error === OUTSIDE_PICKUP_ZONE ? <a href="https://wa.me/5492944649049" target="_blank" rel="noreferrer">Consultar por WhatsApp ↗</a> : null}</p> : null}
 
-          <div ref={vueloRef}>
-            <p className="eyebrow">Tu vuelo</p>
-            <h2 className="route-title">{sentido === "ARRIVAL" ? "Llegada a Chapelco" : "Salida desde San Martín"}</h2>
-            <p className="muted">
-              {unified ? "Elegí el día y el vuelo. Con «Agregar vuelta» podés sumar el regreso." :
-                "Tocá cada recuadro para elegir: desde dónde sale, adónde va, y el día y el vuelo. Con ⇄ pasás de llegada a salida, y con «Agregar vuelta» sumás el regreso."}
-            </p>
-          </div>
+          {!unified ? (
+            <div>
+              <p className="eyebrow">Tu vuelo</p>
+              <h2 className="route-title">{sentido === "ARRIVAL" ? "Llegada a Chapelco" : "Salida desde San Martín"}</h2>
+              <p className="muted">
+                Tocá cada recuadro para elegir: desde dónde sale, adónde va, y el día y el vuelo. Con ⇄ pasás de llegada a salida, y con «Agregar vuelta» sumás el regreso.
+              </p>
+            </div>
+          ) : null}
 
           {/* El mismo recuadro que el ida y vuelta (pedido de Jugue, 18-nov): Desde ⇄ Hacia cambia
               entre llegada y salida, y al lado de la fecha está la vuelta, apagada, para sumarla. */}
-          {searchBar(() => {
-            useAddress();
-            setPickupAddress("");
-            setEsPrivado(false);
-          }, () => setEsPrivado(false))}
+          <div ref={vueloRef}>
+            {searchBar(() => {
+              useAddress();
+              setPickupAddress("");
+              setEsPrivado(false);
+            }, () => setEsPrivado(false))}
+          </div>
           {resumenRecorrida && <p className="trip-search-hint" aria-live="polite">{resumenRecorrida}</p>}
           {fieldErrors.flight ? <p className="field-error" role="alert">{fieldErrors.flight}</p> : null}
 

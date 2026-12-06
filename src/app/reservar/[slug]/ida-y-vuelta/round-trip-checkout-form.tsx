@@ -780,31 +780,33 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
     <form className="checkout-layout" onSubmit={handleSubmit} noValidate>
       <div className="checkout-main">
         <section className="form-panel checkout-panel">
-          {/* Indicador de por dónde va: se completa solo, no hay que tocarlo. */}
-          <ol className="wizard-steps checkout-progress" aria-label="Pasos de la reserva">
-            {ETAPAS.map((titulo, i) => {
-              const hecha = [vuelosListos, lugaresListos, false][i];
-              const activa = i === (lugaresListos ? 2 : vuelosListos ? 1 : 0);
-              return (
-                <li key={titulo} data-active={activa} data-done={hecha} aria-current={activa ? "step" : undefined}>
-                  <span>{hecha ? "✓" : i + 1}</span>
-                  {titulo}
-                </li>
-              );
-            })}
-          </ol>
+          {!unified ? (
+            <ol className="wizard-steps checkout-progress" aria-label="Pasos de la reserva">
+              {ETAPAS.map((titulo, i) => {
+                const hecha = [vuelosListos, lugaresListos, false][i];
+                const activa = i === (lugaresListos ? 2 : vuelosListos ? 1 : 0);
+                return (
+                  <li key={titulo} data-active={activa} data-done={hecha} aria-current={activa ? "step" : undefined}>
+                    <span>{hecha ? "✓" : i + 1}</span>
+                    {titulo}
+                  </li>
+                );
+              })}
+            </ol>
+          ) : null}
 
           {error ? <p className="error" role="alert" ref={errorRef}>{error}</p> : null}
 
           <>
-              <div>
-                <p className="eyebrow">Los vuelos</p>
-                <h2 className="route-title">Tus dos vuelos</h2>
-                <p className="muted">
-                  {unified ? "Elegí el día y el vuelo de cada tramo." :
-                    "Tocá cada recuadro para elegir: desde dónde sale, adónde va, y el día y el vuelo de la ida y de la vuelta. La vuelta puede ser otro día."}
-                </p>
-              </div>
+              {!unified ? (
+                <div>
+                  <p className="eyebrow">Los vuelos</p>
+                  <h2 className="route-title">Tus dos vuelos</h2>
+                  <p className="muted">
+                    Tocá cada recuadro para elegir: desde dónde sale, adónde va, y el día y el vuelo de la ida y de la vuelta. La vuelta puede ser otro día.
+                  </p>
+                </div>
+              ) : null}
 
               {/* Barra al estilo de los buscadores de vuelos (pedido de Jugue, 17-nov: «como en Kiwi»):
                   cada campo abre su panel con los lugares, o con los días y los vuelos para tocar. */}
