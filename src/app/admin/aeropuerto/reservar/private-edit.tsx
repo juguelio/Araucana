@@ -15,7 +15,7 @@ export function PrivateTransferEdit({ code, direction, initialStops }: {
   return <form action={save}>
     <fieldset disabled={pending} className="private-transfer-fields">
       <PrivatePlacesEditor stops={stops} direction={direction} disabled={pending} onChange={setStops} />
-      <button className="button" type="submit">{pending ? "Guardando…" : "Guardar paradas"}</button>
+      <button className="button" type="submit">{pending ? "Guardando…" : "Guardar pasajeros y paradas"}</button>
     </fieldset>
     {result.error && <p role="alert">{result.error}</p>}
     {result.ok && <p role="status">{result.ok}</p>}

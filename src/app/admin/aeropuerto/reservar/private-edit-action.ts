@@ -45,6 +45,8 @@ export async function updatePrivateTransfer(code: string, stops: PrivateStop[], 
     return { error: error instanceof BookingError ? error.message : "No se pudo guardar. Revisá la disponibilidad de la nave y volvé a intentar." };
   }
   revalidatePath(`/admin/reservas/${code}`);
+  revalidatePath(`/admin/reservas/${code}/editar`);
+  revalidatePath("/admin/reservas");
   revalidatePath("/admin/aeropuerto");
   revalidatePath("/admin/aeropuerto/orden-de-servicio/ver");
   return { ok: "Traslado privado actualizado." };

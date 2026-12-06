@@ -21,6 +21,7 @@ import { siteOrigin } from "@/lib/site-origin";
 import { approveDisabilityDocumentAction, rejectDisabilityDocumentAction, approveManualPaymentAction, rejectManualPaymentAction, manageReservationAction } from "./actions";
 import { reservationRowClassName } from "./row-style";
 import { RowModal } from "./row-modal";
+import { CancelarForm } from "./cancelar-form";
 import { MenuFila } from "@/components/admin-list/menu-fila";
 import { estadoDeFila, etiquetaDeAccion, type EstadoDeFila } from "./estado-fila";
 import { ComprobanteViewer, fechaDeSubida } from "./comprobante-viewer";
@@ -205,17 +206,6 @@ function RevisarDocumentacionForm({ reservation, listQuery }: { reservation: Adm
   );
 }
 
-function CancelarForm({ reservation, listQuery }: { reservation: AdminReservationRowDto; listQuery: string }) {
-  return (
-    <form className="reservas-modal-form" action={manageReservationAction}>
-      <Ocultos code={reservation.code} listQuery={listQuery} />
-      <input type="hidden" name="operation" value="cancel" />
-      <label>Motivo de la cancelación<textarea name="reason" required minLength={3} maxLength={300} rows={2} /></label>
-      <button className="danger-button" type="submit">Cancelar reserva</button>
-    </form>
-  );
-}
-
 /**
  * Todo lo del estado y el pago de una reserva en un solo modal (lo que antes eran los modales de
  * «Estado» y «Pago» de la tabla): se abre tocando la etiqueta de la fila.
@@ -263,7 +253,7 @@ function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: Adm
           </p>
         ) : null}
         {!estado.cancelada ? (
-          <CancelarForm reservation={reservation} listQuery={listQuery} />
+          <CancelarForm code={reservation.code} listQuery={listQuery} />
         ) : (
           <form className="reservas-modal-form" action={manageReservationAction}>
             <Ocultos code={reservation.code} listQuery={listQuery} />
@@ -400,7 +390,7 @@ function FilaDeReserva({
           ) : null}
           {!estado.cancelada ? (
             <RowModal triggerLabel="Cancelar reserva" triggerClassName="menu-fila-item menu-fila-peligro" trigger="Cancelar reserva" eyebrow="Cancelar reserva" title={subtitulo} subtitle={rutaCorta(reservation.route)}>
-              <CancelarForm reservation={reservation} listQuery={listQuery} />
+              <CancelarForm code={reservation.code} listQuery={listQuery} />
             </RowModal>
           ) : (
             <form action={manageReservationAction}>

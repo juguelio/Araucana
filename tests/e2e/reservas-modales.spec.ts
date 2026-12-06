@@ -14,7 +14,7 @@ const db = new PrismaClient({ datasourceUrl: process.env.E2E_DATABASE_URL });
 const suffix = randomUUID();
 const email = `modales-${suffix}@example.com`;
 const password = `Test-${suffix}`;
-const codes = { pago: "", estado: "", comprobante: "", borrar: "", editar: "", pagada: "" };
+const codes = { pago: "", estado: "", comprobante: "", borrar: "", editar: "", pagada: "", cancelar: "" };
 
 test.beforeAll(async () => {
   await db.user.create({ data: { email, name: "Admin modales", role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(password, 10) } });
@@ -46,7 +46,7 @@ test.beforeEach(async ({ page }) => {
 
 async function fila(page: Page, code: string) {
   await page.goto(`/admin/reservas?code=${code}`);
-  const row = page.getByRole("row").filter({ hasText: code });
+  const row = page.getByRole("listitem").filter({ has: page.locator(`a[href="/admin/reservas/${code}"]`) });
   await expect(row).toHaveCount(1);
   return row;
 }
@@ -96,9 +96,9 @@ test("«Pagada» muestra el comprobante junto al formulario de cancelación", as
   expect(receiptMobile.y + receiptMobile.height).toBeLessThan(reasonMobile.y);
 });
 
-test("la etiqueta «Pago pendiente» abre el modal de estado: registrar pago, cancelar con motivo y restituir", async ({ page }) => {
+test("la etiqueta «Por cobrar» abre el modal de estado: registrar pago, cancelar con motivo y restituir", async ({ page }) => {
   const row = await fila(page, codes.estado);
-  await row.getByRole("button", { name: /Estado de la reserva: Pago pendiente/ }).click();
+  await row.getByRole("button", { name: "Por cobrar. Ver estado y pago" }).click();
   const modal = page.getByRole("dialog");
   await expect(modal.getByLabel("Forma de pago")).toBeVisible();
   await expect(modal.getByRole("button", { name: "Confirmar reserva" })).toBeDisabled();
@@ -109,8 +109,7 @@ test("la etiqueta «Pago pendiente» abre el modal de estado: registrar pago, ca
   expect(cancelada.status).toBe("CANCELLED");
   expect(cancelada.cancellationReason).toBe("El pasajero no viaja");
 
-  const otra = page.getByRole("row").filter({ hasText: codes.estado });
-  await otra.getByRole("button", { name: /Estado de la reserva: Cancelada/ }).click();
+  await row.getByRole("button", { name: "Cancelada. Ver estado y pago" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Restituir reserva" }).click();
   await expect(page.getByText("Reserva restituida.")).toBeVisible();
   expect((await db.reservation.findUniqueOrThrow({ where: { code: codes.estado } })).status).not.toBe("CANCELLED");
@@ -136,6 +135,29 @@ test("«Subir comprobante» abre el modal y muestra el resultado ahí mismo", as
   // Sin almacenamiento de archivos en la base aislada: la subida responde con el motivo, dentro del modal.
   await expect(modal.getByRole("alert")).toContainText(/carga de comprobantes no está disponible/);
   await expect(page.getByRole("dialog")).toHaveCount(1);
+});
+
+test("Editar permite cancelar con motivo desde un modal", async ({ page }) => {
+  const path = `/admin/reservas/${codes.cancelar}`;
+  const trigger = page.getByRole("button", { name: "Cancelar reserva", exact: true });
+  await page.goto(`${path}/editar`);
+  await trigger.click();
+  const modal = page.getByRole("dialog", { name: "Cancelar reserva" });
+  const reason = modal.getByLabel("Motivo de la cancelación");
+  const submit = modal.getByRole("button", { name: "Cancelar reserva" });
+  await submit.click();
+  await expect(reason).toBeFocused();
+  await modal.getByRole("button", { name: "Cerrar" }).click();
+  await expect(modal).toHaveCount(0);
+  await trigger.click();
+  await reason.fill("El pasajero cambió su vuelo");
+  await submit.click();
+  await expect(page.getByRole("status")).toContainText("Reserva cancelada.");
+  await expect(page.getByText("El pasajero cambió su vuelo", { exact: true })).toBeVisible();
+  expect(await db.reservation.findUniqueOrThrow({ where: { code: codes.cancelar } }))
+    .toMatchObject({ status: "CANCELLED", cancellationReason: "El pasajero cambió su vuelo", cancelledByName: "Admin modales" });
+  await page.goto(`${path}/editar`);
+  await expect(trigger).toHaveCount(0);
 });
 
 test("Borrar está dentro de Editar", async ({ page }) => {

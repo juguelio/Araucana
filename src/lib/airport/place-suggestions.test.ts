@@ -431,3 +431,52 @@ it("busca destinos privados más allá de la zona del traslado compartido", asyn
   await suggestAirportPlaces("Villa Traful", signal);
   expect(provider.mock.calls[1][0].searchParams.has("bbox")).toBe(true);
 });
+
+it.each([
+  ["Elordi 421", "place"],
+  ["421, Eduardo Elordi", "place"],
+  ["421, Eduardo Elordi, Sarmiento, Centro, San Martín de los Andes, Departamento Lácar, Neuquén, 8370, Argentina", "building"]
+])("ubica %s sobre su cuadra aunque el proveedor devuelva un pin en otra calle (%s)", async (query, clase) => {
+  vi.stubEnv("AIRPORT_GEOCODER_URL", "https://us1.locationiq.com/v1/search");
+  vi.stubEnv("AIRPORT_GEOCODER_KEY", "test-key");
+  vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => Response.json([{
+    display_name: "421, Eduardo Elordi, Sarmiento, Centro, San Martín de los Andes",
+    lat: "-40.15271485", lon: "-71.3516065", class: clase, type: "house"
+  }])));
+  const matches = await suggestionsWithCatalogue(query, new AbortController().signal);
+  expect(matches).toHaveLength(1);
+  const [match] = matches;
+  expect(match).toMatchObject({ label: "Eduardo Elordi 421, San Martín de los Andes", source: "osm",
+    approximate: true, precision: "interpolated", coordinateSourceUrl: "https://www.openstreetmap.org/way/451965838" });
+  expect(match.point![0]).toBeCloseTo(-40.15228, 4);
+  expect(match.point![1]).toBeCloseTo(-71.35026, 4);
+});
+
+it.each([
+  "421, Eduardo Elordi, Centro, San Martín de los Andes",
+  "Eduardo Elordi 421, Sarmiento, Centro, San Martín de los Andes"
+])("conserva la puerta y normaliza la etiqueta si la cuadra coincide: %s", async label => {
+  vi.stubEnv("AIRPORT_GEOCODER_URL", "https://us1.locationiq.com/v1/search");
+  vi.stubEnv("AIRPORT_GEOCODER_KEY", "test-key");
+  vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => Response.json([{
+    display_name: label,
+    lat: "-40.15229", lon: "-71.35029", class: "building"
+  }])));
+  const [match] = await suggestAirportPlaces("Eduardo Elordi 421", new AbortController().signal);
+  expect(match).toMatchObject({ label: "Eduardo Elordi 421, San Martín de los Andes", source: "locationiq",
+    point: [-40.15229, -71.35029], approximate: false });
+});
+
+it("distingue las alturas de las dos órdenes cuando el proveedor no tiene el domicilio", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+  for (const [address, lat, lon] of [
+    ["Elordi 745", -40.15556, -71.34871],
+    ["Av. Rodolfo Koessler 2049", -40.15362, -71.33317],
+    ["Av. Rodolfo Koessler 2247", -40.15359, -71.33117]
+  ] as const) {
+    const [match] = await suggestAirportPlaces(address, new AbortController().signal);
+    expect(match.precision).toBe("interpolated");
+    expect(match.point![0]).toBeCloseTo(lat, 4);
+    expect(match.point![1]).toBeCloseTo(lon, 4);
+  }
+});

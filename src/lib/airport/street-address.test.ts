@@ -100,8 +100,8 @@ it("reintenta con la última palabra cuando el nomenclador no encuentra el texto
 it("conserva el pin si la fuente devuelve la altura antes de la calle", async () => {
   configurarGeocoder();
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json([{
-    display_name: "829, Avenida San Martín, San Martín de los Andes", lat: "-40.15", lon: "-71.35"
+    display_name: "829, Avenida San Martín, San Martín de los Andes", lat: "-40.15674", lon: "-71.35056"
   }])));
   expect(await resolveStreetAddress("Av. San Martín", "829", new AbortController().signal))
-    .toMatchObject({ point: [-40.15, -71.35], precision: "exact" });
+    .toMatchObject({ point: [-40.15674, -71.35056], precision: "exact" });
 });

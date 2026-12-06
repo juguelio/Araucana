@@ -14,7 +14,10 @@ import { tarifaPorPersona } from "@/lib/booking/reservation-edit";
 import { isAdminRole } from "@/lib/auth/roles";
 import { manageReservationAction, updateReservationAction } from "../../actions";
 import { ConfirmReservationButton } from "../confirm-reservation-button";
+import { CancelarForm } from "../../cancelar-form";
+import { RowModal } from "../../row-modal";
 import { ReservationEditForm } from "../reservation-edit-form";
+import { PrivateTransferEdit } from "../../../aeropuerto/reservar/private-edit";
 import { serviceMoveFor } from "./service-options";
 import { RegistrarPagoForm } from "../registrar-pago-form";
 import { ReceiptUploadForm } from "../../receipt-upload-form";
@@ -81,7 +84,23 @@ export default async function EditReservationPage({ params, searchParams }: { pa
 
   return (
     <AdminShell title="Editar reserva" eyebrow={reservation.code} role={user.role}
-      action={<Link className="ghost-button" href={vuelta ?? detailPath}>{vuelta ? "Volver a Contabilidad" : "Volver al detalle"}</Link>}>
+      action={<div className="inline-actions">
+        <Link className="ghost-button" href={vuelta ?? detailPath}>{vuelta ? "Volver a Contabilidad" : "Volver al detalle"}</Link>
+        {reservation.status !== "CANCELLED" && (
+          <RowModal trigger="Cancelar reserva" triggerLabel="Cancelar reserva" triggerClassName="danger-button"
+            eyebrow={reservation.shortCode} title="Cancelar reserva"
+            subtitle={`${reservation.passenger.firstName} ${reservation.passenger.lastName}`}>
+            <CancelarForm code={reservation.code} cobros={vuelta ? cobros : undefined} />
+          </RowModal>
+        )}
+      </div>}>
+      {airport?.isPrivate && airport.privateStops && reservation.status !== "CANCELLED" && (
+        <section className="plain-card admin-section" aria-labelledby="pasajeros-privado">
+          <h2 id="pasajeros-privado">Pasajeros y paradas del traslado privado</h2>
+          <PrivateTransferEdit code={reservation.code} direction={airport.direction === "DEPARTURE" ? "DEPARTURE" : "ARRIVAL"}
+            initialStops={airport.privateStops} />
+        </section>
+      )}
       {registerPayment ? (
         <section className="plain-card admin-section" aria-labelledby="cargar-pago">
           <h2 id="cargar-pago">Cargar pago</h2>
