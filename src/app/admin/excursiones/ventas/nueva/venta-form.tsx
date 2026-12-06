@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
-import { BookingLocationFields, type LocationDraft } from "@/components/booking-location-fields";
+import { BookingLocationFields } from "@/components/booking-location-fields";
 import { FieldError } from "@/app/admin/form-ui";
 import { initialAdminFormState, type AdminFormState } from "@/app/admin/form-state";
 import { crearVentaDeExcursionAction } from "../actions";
@@ -15,7 +15,7 @@ type ExcursionOption = { id: string; name: string; priceCents: number | null };
 export function VentaDeExcursionForm({ excursiones, bookingCode, porDefecto }: {
   excursiones: ExcursionOption[];
   bookingCode: string;
-  porDefecto: { excursionId?: string; date?: string; referredBy?: string; origin?: LocationDraft; destination?: LocationDraft };
+  porDefecto: { excursionId?: string; date?: string; referredBy?: string };
 }) {
   const [attempt] = useState(bookingCode);
   const [state, formAction, pending] = useActionState<AdminFormState, FormData>(
@@ -62,7 +62,7 @@ export function VentaDeExcursionForm({ excursiones, bookingCode, porDefecto }: {
         </label>
       </div>
 
-      <BookingLocationFields initialOrigin={porDefecto.origin} initialDestination={porDefecto.destination} disabled={pending} error={state.fieldErrors.locations} />
+      <BookingLocationFields disabled={pending} error={state.fieldErrors.locations} />
 
       <h3>Pasajero</h3>
       <div className="admin-form-grid">

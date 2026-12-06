@@ -75,8 +75,10 @@ test("excursiones guarda la sugerencia y el marcador manual y los abre desde la 
   await page.getByRole("button", { name: "Registrar venta" }).click();
   await expect(page).toHaveURL(/excursiones\/planilla/);
   await page.reload();
-  await expect(page.getByRole("link", { name: "Puerta del museo", exact: true })).toHaveAttribute("href", /-38.9523%2C-68.059/);
   const booking = await db.excursionBooking.findFirstOrThrow({ where: { excursionId } });
+  const row = page.getByRole("row").filter({ has: page.getByText(booking.shortCode, { exact: true }) });
+  await expect(row.getByRole("link", { name: "Neuquén", exact: true })).toHaveAttribute("href", /-38\.95%2C-68\.067$/);
+  await expect(row.getByRole("link", { name: "Puerta del museo", exact: true })).toHaveAttribute("href", /-38\.9523%2C-68\.059$/);
   expect(booking.locations).toEqual({ origin: { name: "Neuquén", point: [-38.95, -68.067] }, destination: { name: "Puerta del museo", point: [-38.9523, -68.059] } });
 });
 

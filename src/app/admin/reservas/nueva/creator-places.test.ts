@@ -1,39 +1,55 @@
 import { describe, expect, it } from "vitest";
-import { suggestMunicipalLodgings } from "@/lib/airport/lodging-catalogue";
-import { airport, creatorHref, farePlace, fromSuggestion, pickupPlace, readCreatorPlace, routePlace, serviceKey, sma } from "./creator-places";
+import { airport, baseChoices, creatorHref, farePlace, matchingBases, readCreatorPlace, routePlace, sanMartin, serviceKey } from "./creator-places";
 
-describe("lugares del creador de reservas", () => {
-  it("un alojamiento identifica un retiro y también la localidad del tramo", () => {
-    const places = [{ nombre: "San Martin de los Andes", salidas: 3 }];
-    const hotel = fromSuggestion(suggestMunicipalLodgings("Cab Lugar del sol")[0], places);
-    expect(hotel).toMatchObject({ kind: "lodging", lodgingId: "local-lugar-del-sol", locality: sma });
-    expect(farePlace(hotel, places)).toBe("San Martin de los Andes");
-    expect(farePlace(hotel, [{ nombre: "SMA", salidas: 1 }])).toBe("SMA");
-    expect(pickupPlace(hotel)).toMatchObject({ label: expect.stringContaining("Antu Hue 401"), point: hotel.point });
-    expect(farePlace(hotel, [{ nombre: "Villa Traful", salidas: 1 }])).toBeUndefined();
+const bases = baseChoices([
+  { nombre: airport.name, salidas: 0 },
+  { nombre: "San Martin de los Andes", salidas: 3 },
+  { nombre: "Villa Traful", salidas: 1 },
+  { nombre: "Acceso Chapelco", salidas: 1 },
+  { nombre: "Río Hermoso", salidas: 1, point: [-40.316, -71.382] },
+]);
+
+describe("bases del creador de reservas", () => {
+  it("filtra las bases del recorrido por nombre, alias o terminal", () => {
+    expect(matchingBases("sma", bases).map(p => p.nombre)).toEqual([sanMartin.name]);
+    expect(matchingBases("terminal", bases).map(p => p.nombre)).toEqual([sanMartin.name, "Villa Traful"]);
+    expect(matchingBases("CPC", bases).map(p => p.nombre)).toEqual([airport.name]);
+    expect(matchingBases("rio h", bases).map(p => p.nombre)).toEqual(["Río Hermoso"]);
+    for (const texto of ["Los Notros 195", "Hotel Paraíso", "Cab Lugar del Sol", "Temuco"]) {
+      expect(matchingBases(texto, bases)).toEqual([]);
+      expect(readCreatorPlace(texto, bases)).toBeUndefined();
+    }
   });
 
-  it("distingue el aeropuerto de la parada de la ruta", () => {
-    expect(routePlace("CPC")).toEqual(airport);
+  it("combina las variantes de la misma base y conserva el nombre que usa la salida", () => {
+    expect(baseChoices(bases, [{ nombre: "SMA", salidas: 0 }])).toEqual(bases);
+    expect(readCreatorPlace("SMA", bases)).toEqual(sanMartin);
+    expect(farePlace(sanMartin, [{ nombre: "SMA", salidas: 1 }])).toBe("SMA");
     expect(routePlace("Acceso Chapelco").kind).toBe("stop");
-    expect(pickupPlace(routePlace(sma))).toBeUndefined();
   });
 
-  it("cambia de servicio y conserva el lugar, el día y la agencia", () => {
+  it("en los enlaces antiguos sólo recupera una localidad que figure en el catálogo", () => {
+    for (const kind of ["lodging", "address"]) {
+      const legacy = { kind, name: "Los Notros 195", label: "Los Notros 195, San Martín de los Andes", point: [1, 2] };
+      expect(readCreatorPlace(JSON.stringify({ ...legacy, locality: sanMartin.name }), bases)).toEqual(sanMartin);
+      expect(readCreatorPlace(JSON.stringify(legacy), bases)).toBeUndefined();
+      expect(readCreatorPlace(JSON.stringify({ ...legacy, locality: "Lugar inventado" }), bases)).toBeUndefined();
+    }
+    expect(readCreatorPlace(JSON.stringify({ kind: "stop", name: "Hotel Paraíso" }), bases)).toBeUndefined();
+    expect(readCreatorPlace(JSON.stringify({ kind: "stop", name: "Río Hermoso", point: [1, 2] }), bases)?.point).toEqual([-40.316, -71.382]);
+    expect(readCreatorPlace("{", bases)).toBeUndefined();
+  });
+
+  it("cambia de servicio conservando las bases, el día y la agencia", () => {
     const params = new URLSearchParams({ date: "2026-12-14", agencia: "Prueba", vuelo: "vuelo-viejo", tramos: "ida-y-vuelta" });
     const url = new URL(creatorHref(params, { from: airport }, "especial"), "http://localhost");
     expect(serviceKey(url.searchParams.get("servicio")!)).toBe("especial");
-    expect(readCreatorPlace(url.searchParams.get("origenLugar")!)).toEqual(airport);
+    expect(url.searchParams.get("origenLugar")).toBe(airport.name);
+    expect(readCreatorPlace(url.searchParams.get("origenLugar")!, bases)).toEqual(airport);
     expect(url.searchParams.get("date")).toBe("2026-12-14");
     expect(url.searchParams.get("agencia")).toBe("Prueba");
     expect(url.searchParams.has("vuelo")).toBe(false);
     expect(url.searchParams.has("tramos")).toBe(false);
     expect(params.get("vuelo")).toBe("vuelo-viejo");
-  });
-
-  it("descarta una ubicación incompleta o un marcador fuera del mapa", () => {
-    expect(readCreatorPlace("null")).toBeUndefined();
-    expect(readCreatorPlace(JSON.stringify({ ...airport, point: [400, 0] }))).toBeUndefined();
-    expect(readCreatorPlace("{")).toBeUndefined();
   });
 });

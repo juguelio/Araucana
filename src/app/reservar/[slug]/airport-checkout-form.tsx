@@ -10,7 +10,6 @@ import { useRouter } from "next/navigation";
 import { avisoItinerario } from "@/lib/airport/data-quality";
 import { aeropuertoLabel, tramoDeVuelo } from "@/lib/airport/airports";
 import { PrivateAirportContext } from "./private-airport-context";
-import { useCreatorAirportPlace } from "./use-creator-airport-place";
 import { useAirportSearch, type FlightOption } from "./airport-search";
 import { statusLabel } from "@/lib/airport/flights";
 import { AIRPORT_PICKUP_COPY, airportPickupDateTime, airportPickupStart } from "@/lib/airport/pickup-start";
@@ -27,7 +26,7 @@ import type { PickupPrecision } from "@/lib/airport/place-suggestions";
 import { AirportPlaceSearch, type AirportSelectedPlace } from "@/components/airport-place-search";
 import { AirportGooglePickup } from "@/components/airport-google-pickup";
 import { googlePickupConfigured } from "@/lib/airport/google-maps";
-import { isExactPickupInCoverage, isInsideAirportPickupZone, OUTSIDE_PICKUP_ZONE, type AirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
+import { isInsideAirportPickupZone, OUTSIDE_PICKUP_ZONE, type AirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
 import type { AirportOfficePickup } from "@/lib/airport/office-pickup";
 import { MAX_SPORTS_LUGGAGE, type AirportExtras } from "@/lib/airport/extras";
 import { FormErrorSummary, useFocusFirstError } from "@/components/form-errors";
@@ -80,7 +79,6 @@ type AirportRouteProps = {
 
 type AirportCheckoutFormProps = {
   unified?: boolean;
-  initialPlace?: AirportSelectedPlace;
   initialAgency?: string;
   route: AirportRouteProps;
   /** Tarifa vigente por sentido: es la misma que graba la reserva (no la del slug de la página). */
@@ -185,7 +183,7 @@ function formatPrice(cents: number, currency: string) {
   return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
 }
 
-export function AirportCheckoutForm({ route, fares, initialDirection, initialDate, initialFlights, coverage, extras, officePickup = null, fromAdmin = false, roundTripHref, startAtFlights = false, initialFlightId, lugaresExtra, locale, unified = false, initialPlace, initialAgency = "" }: AirportCheckoutFormProps) {
+export function AirportCheckoutForm({ route, fares, initialDirection, initialDate, initialFlights, coverage, extras, officePickup = null, fromAdmin = false, roundTripHref, startAtFlights = false, initialFlightId, lugaresExtra, locale, unified = false, initialAgency = "" }: AirportCheckoutFormProps) {
   const privateCheckout = useContext(PrivateAirportContext);
   const router = useRouter();
   const [fullFareCount, setFullFareCount] = useState(1);
@@ -197,24 +195,24 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
   const [sportsLuggageCount, setSportsLuggageCount] = useState(0);
   const [useGooglePickup, setUseGooglePickup] = useState(googlePickupConfigured);
   const [manual, setManual] = useState<{ point: PickupPoint; pending: boolean } | null>(null);
-  const [pickupAddress, setPickupAddress] = useState(initialPlace?.label.slice(0, 160) ?? "");
+  const [pickupAddress, setPickupAddress] = useState("");
   /**
    * Nombre del lugar («Hostal del Esquiador»): es lo que el chofer lee en la orden de servicio.
    * Se propone solo con la sugerencia elegida y el pasajero lo puede corregir (#320).
    */
-  const [pickupName, setPickupName] = useState(() => initialPlace ? nombreDelLugarSugerido(initialPlace) : "");
+  const [pickupName, setPickupName] = useState("");
   /** El pasajero escribió el nombre: no se lo pisa con la próxima sugerencia. */
   const [pickupNameTocado, setPickupNameTocado] = useState(false);
-  const [pickupPoint, setPickupPoint] = useState<PickupPoint | null>(initialPlace?.point ?? null);
-  const [originalPoint, setOriginalPoint] = useState<PickupPoint | null>(initialPlace?.point ?? null);
+  const [pickupPoint, setPickupPoint] = useState<PickupPoint | null>(null);
+  const [originalPoint, setOriginalPoint] = useState<PickupPoint | null>(null);
   const [pickupMode, setPickupMode] = useState<"address" | "location">("address");
-  const [pickupConfirmed, setPickupConfirmed] = useState(() => isExactPickupInCoverage(initialPlace, coverage));
+  const [pickupConfirmed, setPickupConfirmed] = useState(false);
   /** El punto salió del atajo de la sucursal: se guarda con el nombre de la oficina. */
   const [usandoSucursal, setUsandoSucursal] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState("");
-  const [approximateAddress, setApproximateAddress] = useState(initialPlace?.approximate ?? false);
-  const [pickupPrecision, setPickupPrecision] = useState<PickupPrecision | null>(initialPlace?.precision ?? null);
+  const [approximateAddress, setApproximateAddress] = useState(false);
+  const [pickupPrecision, setPickupPrecision] = useState<PickupPrecision | null>(null);
   const [googleReference, setGoogleReference] = useState<{ point: PickupPoint; approximate: boolean } | null>(null);
   const locationRequest = useRef(0);
   useEffect(() => () => {
@@ -285,7 +283,6 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
   }, { passengerCount, halfFareCount, freeFareCount, sportsLuggageCount: ofreceEquipaje ? sportsLuggageCount : 0, coverage, extras });
   const puedeSeguir = Boolean(tarifa) && (esPrivado ? privadoListo : Boolean(selected && selected.bookable));
 
-  const fromCreator = unified && initialPlace && pickupAddress === initialPlace.label.slice(0, 160);
   const outsideCoverage = Boolean(coverage.enabled && pickupPoint && !isInsideAirportPickupZone(pickupPoint, coverage));
 
   /**
@@ -347,21 +344,6 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
     setError((current) => current === OUTSIDE_PICKUP_ZONE ? "" : current);
     setFieldErrors((current) => ({ ...current, pickupAddress: undefined }));
   }
-
-  useCreatorAirportPlace(initialPlace, place => {
-    locationRequest.current++;
-    setLocating(false);
-    setLocationError("");
-    setPickupMode("address");
-    selectPickupPoint(place?.point ?? null);
-    setPickupAddress(place?.label.slice(0, 160) ?? "");
-    setPickupName(place ? nombreDelLugarSugerido(place) : "");
-    setPickupNameTocado(false);
-    setPickupNotes("");
-    setApproximateAddress(place?.approximate ?? false);
-    setPickupPrecision(place?.precision ?? null);
-    setPickupConfirmed(isExactPickupInCoverage(place, coverage));
-  });
 
   function useCurrentLocation() {
     const request = ++locationRequest.current;
@@ -711,8 +693,6 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
 
                 {pickupMode !== "address" ? (
                   <button className="ghost-button" type="button" onClick={useAddress}>Buscar por dirección</button>
-                ) : fromCreator ? (
-                  <p><strong>{pickupAddress}</strong></p>
                 ) : (
                   <>
                     <p className="place-or">o escribí la dirección:</p>

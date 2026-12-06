@@ -10,11 +10,8 @@ const token = randomUUID();
 const email = `creador-${token}@example.test`;
 const password = `Prueba-${token}`;
 const date = new Date(Date.now() + 11 * 86400000).toISOString().slice(0, 10);
-const hotel = {
-  kind: "lodging", name: "Hotel Paraíso Casa de Montaña",
-  label: "Hotel Paraíso Casa de Montaña, San Martín de los Andes", locality: "San Martín de los Andes",
-  point: [-40.1509743, -71.3353727]
-};
+const sma = { kind: "locality", name: "San Martín de los Andes", label: "San Martín de los Andes" };
+const hotel = { name: "Hotel Paraíso Casa de Montaña", point: [-40.1509743, -71.3353727] };
 const traful = { kind: "locality", name: "Villa Traful", label: "Villa Traful", point: [-40.656, -71.401] };
 const name = `Creador ${token.slice(0, 8)}`;
 let excursionId: string;
@@ -70,13 +67,19 @@ test("los cinco servicios siguen visibles al recorrer el formulario en escritori
   }
 });
 
-test("un recorrido regular pasa a viaje especial con el hotel y sin consumir cupo", async ({ page }) => {
+test("el viaje especial conserva el tramo base y permite elegir después el hotel del retiro", async ({ page }) => {
   await page.goto("/admin/reservas/nueva?" + new URLSearchParams({
-    servicio: "regular", origenLugar: JSON.stringify(hotel), destinoLugar: JSON.stringify(traful)
+    servicio: "regular", origenLugar: JSON.stringify(sma), destinoLugar: JSON.stringify(traful)
   }));
   await page.getByRole("group", { name: "Servicios" }).getByRole("button", { name: "Viajes especiales" }).click();
   const form = page.locator("form").filter({ has: page.getByLabel(/Cliente o grupo/) });
-  await expect(form.getByRole("combobox", { name: "Desde", exact: true })).toHaveValue(hotel.label);
+  const pickup = form.getByRole("combobox", { name: "Desde", exact: true });
+  await expect(pickup).toHaveValue(sma.name);
+  await expect(form.getByRole("button", { name: "Ubicar el origen en el mapa" })).toBeVisible();
+  await page.route("**/api/v1/airport/address", route => route.fulfill({ json: { matches: [] } }));
+  await pickup.fill(hotel.name);
+  await page.getByRole("option", { name: new RegExp(hotel.name) }).click();
+  const hotelLabel = await pickup.inputValue();
   await expect(form.getByRole("combobox", { name: "Hacia", exact: true })).toHaveValue(traful.name);
   await form.getByLabel("Día de salida").fill(date);
   await form.getByLabel("Hora de salida").fill("10:15");
@@ -87,33 +90,56 @@ test("un recorrido regular pasa a viaje especial con el hotel y sin consumir cup
   await expect(page.getByRole("main")).toContainText(hotel.name);
   const trips = await db.specialTrip.findMany({ where: { client: name } });
   expect(trips).toHaveLength(1);
-  expect(trips[0].legs).toMatchObject([{ origin: hotel.label, originPoint: hotel.point, destination: traful.name }]);
+  expect(trips[0].legs).toMatchObject([{ origin: hotelLabel, originPoint: hotel.point, destination: traful.name }]);
   expect(await db.reservation.count({ where: { scheduleId } })).toBe(0);
 });
 
 test("el acceso de regreso conserva los parámetros del panel y el cliente corporativo", async ({ page }) => {
-  const params = new URLSearchParams({ fecha: date, desde: "Villa Traful", hacia: "San Martín de los Andes", hora: "17:15", nave: vehicleId, cliente: name });
+  const params = new URLSearchParams({ fecha: date, desde: "Hotel del muelle, Villa Traful", hacia: "San Martín de los Andes", hora: "17:15", nave: vehicleId, cliente: name });
   await page.goto("/admin/viajes-especiales/nuevo?" + params);
   await expect(page).toHaveURL(/\/admin\/reservas\/nueva\?.*servicio=especial/);
   const form = page.locator("form").filter({ has: page.getByLabel(/Cliente o grupo/) });
   await expect(form.getByLabel(/Cliente o grupo/)).toHaveValue(name);
-  await expect(form.getByRole("combobox", { name: "Desde", exact: true })).toHaveValue("Villa Traful");
+  await expect(form.getByRole("combobox", { name: "Desde", exact: true })).toHaveValue("Hotel del muelle, Villa Traful");
   await expect(form.getByLabel("Día de salida")).toHaveValue(date);
   await expect(form.getByLabel("Hora de salida")).toHaveValue("17:15");
   await expect(page.getByText(/Nave sugerida:/)).toContainText(name);
 });
 
 for (const withPickup of [false, true]) {
-  test(`venta de excursión ${withPickup ? "con alojamiento precargado" : "por catálogo sin recorrido"}`, async ({ page }) => {
+  test(`venta de excursión ${withPickup ? "con punto de retiro elegido después de la base" : "por catálogo sin recorrido"}`, async ({ page }) => {
     const firstName = withPickup ? "Micaela" : "Luciana";
     const query = new URLSearchParams({ servicio: "excursion" });
     if (withPickup) {
-      query.set("origenLugar", JSON.stringify(hotel));
+      query.set("origenLugar", JSON.stringify(sma));
       query.set("agencia", name);
     }
     await page.goto("/admin/reservas/nueva?" + query);
     const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Registrar venta" }) });
-    if (withPickup) await expect(form.getByRole("combobox", { name: "Desde", exact: true })).toHaveValue(hotel.label);
+    const pickup = form.getByRole("combobox", { name: "Desde", exact: true });
+    await expect(pickup).toHaveValue("");
+    let hotelLabel = "";
+    if (withPickup) {
+      const homonym = hotel.name + ", Mendoza";
+      await page.route("**/api/v1/airport/address", route => route.fulfill({ json: { matches: [
+        { label: hotel.name + ", San Martín de los Andes", point: [-40.15095, -71.33536], source: "photon", precision: "exact", approximate: false },
+        { label: homonym, point: [-32.89, -68.84], source: "photon", precision: "exact", approximate: false }
+      ] } }));
+      await pickup.fill(hotel.name);
+      await expect(page.getByRole("option", { name: homonym })).toBeVisible();
+      const selected = page.getByRole("option", { name: /Hotel Paraíso Casa de Montaña, PJE/i });
+      await expect(page.getByRole("option", { name: new RegExp(hotel.name) })).toHaveCount(2);
+      await selected.click();
+      hotelLabel = await pickup.inputValue();
+
+      const destination = form.getByRole("combobox", { name: "Hacia", exact: true });
+      await destination.fill("Pailacura");
+      const unlocated = page.getByRole("option", { name: /Pailacura/i });
+      await expect(unlocated).toContainText("Sin marcador");
+      await unlocated.click();
+      await expect(form.getByRole("button", { name: "Ubicar el destino en el mapa" })).toBeVisible();
+      await destination.fill("");
+    }
     await form.getByRole("combobox", { name: "Excursión", exact: true }).selectOption(excursionId);
     await form.getByLabel("Fecha de la salida").fill(date);
     await form.getByLabel("Hora de la salida").fill("10:20");
@@ -133,7 +159,7 @@ for (const withPickup of [false, true]) {
     await expect(page.getByRole("main")).toContainText(name);
     await expect(page.getByRole("main")).toContainText(bookings[0].shortCode);
     if (withPickup) {
-      expect(bookings[0].locations).toEqual({ origin: { name: hotel.label, point: hotel.point } });
+      expect(bookings[0].locations).toEqual({ origin: { name: hotelLabel, point: hotel.point } });
       expect(bookings[0].referredBy).toBe(name);
     }
   });

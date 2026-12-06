@@ -169,10 +169,10 @@ test("el mostrador selecciona la subida y la bajada en Desde y Hacia", async ({ 
     .toMatchObject({ boardingStop: "Falkner", dropoffStop: "Río Hermoso", totalCents: 600000 });
 });
 
-test("desde un hotel muestra salidas antes de confirmar la terminal y la imprime en el boleto", async ({ page }) => {
+test("desde la base de San Martín muestra salidas antes de confirmar la terminal y la imprime en el boleto", async ({ page }) => {
   await entrarAlMostrador(page);
   await page.goto("/admin/reservas/nueva");
-  await elegirLugar(page, "desde", "Hotel Paraiso", /Hotel Paraíso Casa de Montaña/i);
+  await elegirLugar(page, "desde", origin, /San Martín de los Andes/);
   await elegirLugar(page, "hacia", "Villa Traful", /Villa Traful/);
 
   const terminalSma = "Terminal de Ómnibus de San Martín de los Andes";

@@ -227,8 +227,7 @@ function StopPlaceInput({ label, value, point, disabled, mapOpen, showMap, onCha
   </div>;
 }
 
-export function PrivatePlacesEditor({ stops, direction, disabled, onChange, firstStopRevision }: {
-  firstStopRevision?: number;
+export function PrivatePlacesEditor({ stops, direction, disabled, onChange }: {
   stops: PrivateStop[]; direction: "ARRIVAL" | "DEPARTURE"; disabled: boolean; onChange: (stops: PrivateStop[]) => void;
 }) {
   const total = privatePassengerCount(stops);
@@ -249,7 +248,7 @@ export function PrivatePlacesEditor({ stops, direction, disabled, onChange, firs
   return <div className="private-places-editor">
     <div className="private-place-rows" ref={rows}>
       {stops.map((stop, i) => <div className="private-place-row" key={keys[i]}>
-        <StopPlaceInput key={i === 0 ? firstStopRevision : undefined} label={`${direction === "ARRIVAL" ? "Destino" : "Origen"} ${i + 1}`}
+        <StopPlaceInput label={`${direction === "ARRIVAL" ? "Destino" : "Origen"} ${i + 1}`}
           value={stop.destination} point={stop.point} disabled={disabled} mapOpen={mapRow === keys[i]} showMap={() => setMapRow(keys[i])}
           onChange={(destination, point) => update(i, { destination, point })} />
         <label className="private-place-pax">Pasajeros

@@ -1,4 +1,3 @@
-import type { AirportSelectedPlace } from "@/components/airport-place-search";
 import { AirportTransferChoice } from "./private-checkout";
 import { opcionesDeCombi } from "../combi-modal";
 import { AirportCheckoutForm } from "@/app/reservar/[slug]/airport-checkout-form";
@@ -21,8 +20,7 @@ export type ParametrosAltaAeropuerto = { date?: string; tramos?: string; sentido
  * pantalla única de «Reservar» (pedido de Jugue, 19-nov: «que todo se pueda hacer desde la misma
  * pantalla»). Es lo que antes era `/admin/aeropuerto/reservar`, que ahora redirige acá.
  */
-export async function AeropuertoAlta({ date, tramos, sentido, vuelo, abrir, lugaresExtra, sentidoPorDefecto, initialPlace, agencia, unified = false, creatorHref = ALTA_AEROPUERTO }: ParametrosAltaAeropuerto & {
-  initialPlace?: AirportSelectedPlace;
+export async function AeropuertoAlta({ date, tramos, sentido, vuelo, abrir, lugaresExtra, sentidoPorDefecto, agencia, unified = false, creatorHref = ALTA_AEROPUERTO }: ParametrosAltaAeropuerto & {
   agencia?: string;
   unified?: boolean;
   creatorHref?: string;
@@ -51,12 +49,11 @@ export async function AeropuertoAlta({ date, tramos, sentido, vuelo, abrir, luga
 
   const initialAgency = agencia?.trim().slice(0, 120);
   return (
-    <AirportTransferChoice initialAgency={initialAgency} initialPlace={initialPlace} slug={route.slug} fares={fares} vehicles={fleet.naves} drivers={fleet.choferes}>
+    <AirportTransferChoice initialAgency={initialAgency} slug={route.slug} fares={fares} vehicles={fleet.naves} drivers={fleet.choferes}>
       {idaYVuelta ? (
         <RoundTripCheckoutForm
           key={unified ? initialDirection : undefined}
           unified={unified}
-          initialPlace={initialPlace}
           initialAgency={initialAgency}
           fromAdmin
           // «Agregar vuelta» ya no pide un segundo toque: la vuelta entra con sus días abiertos.
@@ -80,7 +77,6 @@ export async function AeropuertoAlta({ date, tramos, sentido, vuelo, abrir, luga
         <AirportCheckoutForm
           key={unified ? initialDirection : undefined}
           unified={unified}
-          initialPlace={initialPlace}
           initialAgency={initialAgency}
           fromAdmin
           lugaresExtra={lugaresExtra}

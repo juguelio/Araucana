@@ -225,10 +225,10 @@ export function TripSearchBar({
    */
   const lugaresFijos = !onPedirOrden && !lugaresExtra;
 
-  // Se cierra con Escape o tocando fuera de la barra, como cualquier menú.
+  // Al cerrar el panel, los controles de abajo se mueven. Esperar al clic permite activarlos con ese mismo toque.
   useEffect(() => {
     if (!abierto) return;
-    function afuera(event: PointerEvent) {
+    function afuera(event: MouseEvent) {
       if (raiz.current && !raiz.current.contains(event.target as Node)) setAbierto(null);
     }
     function tecla(event: KeyboardEvent) {
@@ -238,10 +238,10 @@ export function TripSearchBar({
       setAbierto(null);
       raiz.current?.querySelector<HTMLButtonElement>(`[data-private-panel="${campo}"], [data-campo="${campo}"]`)?.focus();
     }
-    document.addEventListener("pointerdown", afuera);
+    document.addEventListener("click", afuera, true);
     document.addEventListener("keydown", tecla);
     return () => {
-      document.removeEventListener("pointerdown", afuera);
+      document.removeEventListener("click", afuera, true);
       document.removeEventListener("keydown", tecla);
     };
   }, [abierto]);
@@ -581,6 +581,11 @@ export function TripSearchBar({
     </button>;
   }
 
+  function puedeElegirParadas(tramo: TramoDeLaBarra, indice: number) {
+    return !unified || tramo.opciones.some(vuelo => vuelo.id === tramo.elegido) ||
+      privateCheckout?.hasManualFlight(indice, tramo.sentido, tramo.fecha);
+  }
+
   const indicePrivado = abierto === "paradas-ida" ? 0 : abierto === "paradas-vuelta" ? 1 : -1;
   const tramoPrivado = privateCheckout && tramos[indicePrivado];
   const tituloParadas = tramoPrivado ? `${tramoPrivado.etapa} · ${tramoPrivado.sentido === "ARRIVAL" ? "Dónde bajan" : "Dónde se buscan"}` : "";
@@ -591,7 +596,7 @@ export function TripSearchBar({
         <div className="trip-search-bar private-trip-bar" data-tramos={tramos.length}>
           {tramos.map((tramo, i) => (
             <div key={tramo.sentido} className="private-trip-row" data-private-leg={i === 0 ? "ida" : "vuelta"}>
-              {unified ? lugarPrivado(tramo.sentido === "ARRIVAL" ? "hacia" : "desde", tramo, i) : (
+              {!unified && (
                 <div className="trip-search-places-row">
                   {lugarPrivado("desde", tramo, i)}
                   {i === 0 && botonInvertir()}
@@ -599,6 +604,8 @@ export function TripSearchBar({
                 </div>
               )}
               {campoTramo(tramo, i === 1 ? quitarVueltaHref : undefined)}
+              {unified && puedeElegirParadas(tramo, i) &&
+                lugarPrivado(tramo.sentido === "ARRIVAL" ? "hacia" : "desde", tramo, i)}
             </div>
           ))}
           <div className="private-trip-tools">
@@ -636,7 +643,7 @@ export function TripSearchBar({
         </div>
       ) : null}
 
-      {abierto && !confirmarCambio ? (
+      {abierto && !confirmarCambio && (indicePrivado < 0 || (tramoPrivado && puedeElegirParadas(tramoPrivado, indicePrivado))) ? (
         <div
           // La clave cambia con el campo: al pasar de la ida a la vuelta el panel vuelve a entrar, con su animación.
           key={abierto}

@@ -9,18 +9,12 @@ import { AirportSwapGuard } from "../../aeropuerto/reservar/airport-swap-guard";
 import { AeropuertoAlta } from "../../aeropuerto/reservar/aeropuerto-alta";
 import { NuevaReservaForm } from "./nueva-reserva-form";
 import { CreatorSearch } from "./creator-search";
-import { airport, airportDirection, creatorHref, farePlace, pickupPlace, readCreatorPlace, routePlace, sanMartin, serviceKey, sma } from "./creator-places";
+import { airport, airportDirection, baseChoices, creatorHref, farePlace, readCreatorPlace, sanMartin, serviceKey, sma } from "./creator-places";
 import { OtherServiceForm } from "./other-service-form";
-import { destinosDesde, origenes, serviciosDeRutas, unificarLugares, type Lugar } from "./viaje-utils";
+import { destinosDesde, origenes, serviciosDeRutas, unificarLugares } from "./viaje-utils";
 
 const dayFormatter = new Intl.DateTimeFormat("es-AR", { weekday: "short", day: "2-digit", month: "short", timeZone: "America/Argentina/Salta" });
 const timeFormatter = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Argentina/Salta" });
-
-function unionPlaces(first: Lugar[], more: Lugar[]) {
-  const places = new Map(first.map(place => [place.nombre, place]));
-  for (const place of more) if (!places.has(place.nombre)) places.set(place.nombre, place);
-  return [...places.values()];
-}
 
 export default async function NewReservationPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -34,7 +28,7 @@ export default async function NewReservationPage({ searchParams }: {
     .map((ruta) => ({ id: ruta.id, from: ruta.from, to: ruta.to, bookingMode: ruta.bookingMode, currency: ruta.currency, stops: ruta.stops }));
   // `excludeAirport`: el aeropuerto se reserva por vuelo, no por salida horaria (issue #79).
   const salidasCrudas = rawSchedules
-    .filter((schedule) => schedule.availableSeats > 0)
+    .filter((schedule) => schedule.availableSeats > 0 && schedule.bookingMode !== "CHAPELCO")
     .map((schedule) => ({
       id: schedule.id,
       from: schedule.from,
@@ -52,17 +46,17 @@ export default async function NewReservationPage({ searchParams }: {
   const { salidas, rutas } = unificarLugares(salidasCrudas, rutasCrudas);
 
   const origins = origenes(salidas, rutas);
-  const allPlaces = unionPlaces(origins, rutas.map(r => ({ nombre: r.to, salidas: 0 })));
-  if (!allPlaces.some(p => mismoLugar(p.nombre, sma))) allPlaces.unshift({ nombre: sma, salidas: 0 });
+  const airportBase = [{ nombre: airport.name, salidas: 0 }];
+  const allPlaces = baseChoices(airportBase, origins, rutas.map(r => ({ nombre: r.to, salidas: 0 })), [{ nombre: sma, salidas: 0 }]);
   const explicit = serviceKey(params.servicio);
-  let from = readCreatorPlace(params.origenLugar);
-  let to = readCreatorPlace(params.destinoLugar);
-  // Los accesos antiguos pueden traer el recorrido por nombre o sólo su slug.
-  if (!params.origenLugar && params.desde) from = routePlace(params.desde);
-  if (!params.destinoLugar && params.hacia) to = routePlace(params.hacia);
+  let from = readCreatorPlace(params.origenLugar ?? params.desde, allPlaces);
+  let to = readCreatorPlace(params.destinoLugar ?? params.hacia, allPlaces);
   if (!from && !to && params.servicio && !explicit) {
     const legacy = serviciosDeRutas(salidas, rutas).find(r => r.clave === params.servicio);
-    if (legacy) { from = routePlace(legacy.origen); to = routePlace(legacy.destino); }
+    if (legacy) {
+      from = readCreatorPlace(legacy.origen, allPlaces);
+      to = readCreatorPlace(legacy.destino, allPlaces);
+    }
   }
   if (!from && !to && explicit === "aeropuerto") {
     const arrival = params.sentido === "ARRIVAL";
@@ -73,8 +67,8 @@ export default async function NewReservationPage({ searchParams }: {
   const allowed = origin ? destinosDesde(salidas, origin, rutas) : [];
   const destination = farePlace(to, allowed);
   // En «Hacia» la cantidad corresponde al tramo desde el origen seleccionado.
-  const destinations = explicit === "regular" && origin ? allowed
-    : unionPlaces(allowed, allPlaces.map(place => ({ ...place, salidas: 0 })));
+  const destinations = explicit === "regular" && origin ? baseChoices(airportBase, allowed)
+    : baseChoices(airportBase, allowed, allPlaces.map(place => ({ ...place, salidas: 0 })));
   const direction = airportDirection(from, to);
   const service = explicit ?? (direction ? "aeropuerto" : origin && destination ? "regular" : undefined);
   const query = new URLSearchParams(params);
@@ -82,7 +76,8 @@ export default async function NewReservationPage({ searchParams }: {
   const regularDate = z.iso.date().safeParse(params.date).data ?? z.iso.date().safeParse(params.fecha).data;
   const formKey = JSON.stringify([from, to, service, service === "regular" ? regularDate : null]);
   const endpoints = { from, to };
-  const pickup = direction === "ARRIVAL" ? to : from;
+  // Invertir el mismo par conserva la carga del privado. Otra base inicia un nuevo retiro.
+  const transferBase = direction === "ARRIVAL" ? to : from;
 
   return (
     <AdminShell title="Crear reserva" eyebrow="Reservas" notice={params.notice ?? params.aviso} role={user.role}>
@@ -91,7 +86,7 @@ export default async function NewReservationPage({ searchParams }: {
           <CreatorSearch {...endpoints} service={service} explicit={explicit} origins={allPlaces}
             destinations={destinations} />
           {service === "aeropuerto" && direction &&
-            <AeropuertoAlta unified agencia={params.agencia} initialPlace={pickupPlace(pickup)} creatorHref={creatorHref(query, endpoints, "aeropuerto")}
+            <AeropuertoAlta key={transferBase?.name ?? sma} unified agencia={params.agencia} creatorHref={creatorHref(query, endpoints, "aeropuerto")}
               date={params.date} tramos={params.tramos} sentido={direction} vuelo={params.vuelo}
               sentidoPorDefecto={direction} abrir={params.abrir} />}
           {service === "aeropuerto" && !direction && <p role="status">Elegí Aeropuerto Chapelco como origen o destino para ver los vuelos.</p>}

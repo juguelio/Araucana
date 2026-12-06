@@ -1,7 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import { lodgingNameWords, suggestMunicipalLodgings } from "@/lib/airport/lodging-catalogue";
 import { fetchPlaceSuggestions } from "@/lib/airport/client-place-suggestions";
 import type { AirportPlaceSuggestion } from "@/lib/airport/place-suggestions";
+import { distanceMeters } from "@/lib/driver/location";
 import { suggestRouteMapPlaces } from "@/lib/operations/route-map-places";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import styles from "./place-picker.module.css";
@@ -18,8 +20,21 @@ type Props = {
   onChange: (name: string, point: PickupPoint | null) => void;
 };
 
-type Option = { label: string; point: PickupPoint; source: AirportPlaceSuggestion["source"] | "reference"; approximate: boolean; lodgingId?: string };
+type Option = { label: string; point: PickupPoint | null; source: AirportPlaceSuggestion["source"] | "reference"; approximate: boolean; lodgingId?: string };
 type Remote = { query: string; options: Option[]; failed?: boolean };
+
+function sameSuggestion(existing: Option, incoming: Option) {
+  if (existing.lodgingId && incoming.lodgingId) return existing.lodgingId === incoming.lodgingId;
+  if (existing.label === incoming.label && existing.point?.[0] === incoming.point?.[0] && existing.point?.[1] === incoming.point?.[1]) return true;
+  if (!existing.lodgingId || !existing.point || !incoming.point) return false;
+  const name = lodgingNameWords(existing.label.split(",")[0]).join(" ");
+  if (!name || name !== lodgingNameWords(incoming.label.split(",")[0]).join(" ")) return false;
+  // El geocodificador puede marcar otra entrada del mismo hotel. Un homónimo lejano sigue siendo una opción.
+  return distanceMeters(
+    { latitude: existing.point[0], longitude: existing.point[1] },
+    { latitude: incoming.point[0], longitude: incoming.point[1] }
+  ) <= 50;
+}
 
 export function PlaceSearchInput({ label, value, hasPoint, required, placeholder, name, scope = "worldwide", maxLength = 500, onChange }: Props) {
   const id = useId();
@@ -35,8 +50,9 @@ export function PlaceSearchInput({ label, value, hasPoint, required, placeholder
   const options: Option[] = searching && scope === "worldwide" ? suggestRouteMapPlaces(term).slice(0, 4).map((place) => ({
     label: place.name, point: place.coords, source: "reference", approximate: true
   })) : [];
+  if (searching && scope === "worldwide") options.push(...suggestMunicipalLodgings(term));
   for (const option of result?.options ?? []) {
-    if (!options.some((o) => o.label === option.label && o.point[0] === option.point[0] && o.point[1] === option.point[1])) options.push(option);
+    if (!options.some(existing => sameSuggestion(existing, option))) options.push(option);
   }
   const hasOptions = searching && options.length > 0;
 
@@ -132,20 +148,20 @@ export function PlaceSearchInput({ label, value, hasPoint, required, placeholder
     </label>
     {searching && createPortal(<div className={styles.placePopup} ref={popup} onMouseDown={(e) => e.preventDefault()}>
       {hasOptions && <ul className={styles.placeOptions} role="listbox" aria-label="Sugerencias de lugares" id={id + "-options"} ref={list}>
-        {options.map((o, i) => <li key={`${o.label}|${o.point.join(",")}`} id={id + "-" + i} role="option" aria-selected={i === active}
+        {options.map((o, i) => <li key={o.lodgingId ?? `${o.label}|${o.point?.join(",")}`} id={id + "-" + i} role="option" aria-selected={i === active}
           aria-label={o.label} onClick={() => choose(o)}>
-          {o.label}{o.approximate && <small>{o.source === "reference" ? "Referencia de localidad" : "Ubicación aproximada"}</small>}
+          {o.label}{o.approximate && <small>{!o.point ? "Sin marcador" : o.source === "reference" ? "Referencia de localidad" : "Ubicación aproximada"}</small>}
         </li>)}
       </ul>}
       {!hasOptions && <p role="status">{!result ? "Buscando lugares…" : result.failed
         ? "No se pudo completar la búsqueda. Podés escribir el lugar o ubicarlo en el mapa."
         : "Sin coincidencias. Podés escribir el lugar o ubicarlo en el mapa."}</p>}
-      {result && result.options.length > 0 && <p className={styles.placeSources}>
-        {result.options.some((o) => o.source === "locationiq") && <a href="https://locationiq.com" target="_blank" rel="noreferrer">LocationIQ</a>}
-        {result.options.some(o => o.source === "municipal" && !o.lodgingId?.startsWith("nqn-")) && <a href="https://sanmartindelosandes.gob.ar/alojamientos/" target="_blank" rel="noreferrer">Turismo San Martín de los Andes</a>}
-        {result.options.some(o => o.lodgingId?.startsWith("nqn-")) && <a href="https://turismo.neuquen.gob.ar/alojamientos/" target="_blank" rel="noreferrer">Turismo Neuquén</a>}
-        {result.options.some(o => o.source === "georef") && <a href="https://www.argentina.gob.ar/georef" target="_blank" rel="noreferrer">GeoRef Argentina</a>}
-        {result.options.some(o => o.source === "locationiq" || o.source === "photon" || o.source === "osm") && <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>}
+      {options.some(o => o.source !== "reference") && <p className={styles.placeSources}>
+        {options.some((o) => o.source === "locationiq") && <a href="https://locationiq.com" target="_blank" rel="noreferrer">LocationIQ</a>}
+        {options.some(o => o.source === "municipal" && !o.lodgingId?.startsWith("nqn-")) && <a href="https://sanmartindelosandes.gob.ar/alojamientos/" target="_blank" rel="noreferrer">Turismo San Martín de los Andes</a>}
+        {options.some(o => o.lodgingId?.startsWith("nqn-")) && <a href="https://turismo.neuquen.gob.ar/alojamientos/" target="_blank" rel="noreferrer">Turismo Neuquén</a>}
+        {options.some(o => o.source === "georef") && <a href="https://www.argentina.gob.ar/georef" target="_blank" rel="noreferrer">GeoRef Argentina</a>}
+        {options.some(o => o.source === "locationiq" || o.source === "photon" || o.source === "osm") && <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>}
       </p>}
     </div>, document.body)}
   </>;

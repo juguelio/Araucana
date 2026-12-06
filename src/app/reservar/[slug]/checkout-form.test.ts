@@ -281,41 +281,16 @@ describe("checkout de un solo tramo del aeropuerto", () => {
     expect(html).not.toContain("flight-options");
   });
 
-  const hotel = {
-    lodgingName: "Hotel Paraíso Casa de Montaña", label: "Hotel Paraíso Casa de Montaña, Pje. del Paraíso 180",
-    point: [-40.1509743, -71.3353727] as [number, number], precision: "exact" as const,
-    approximate: false, source: "municipal" as const
-  };
-
-  it.each(["ARRIVAL", "DEPARTURE"] as const)("usa el hotel del creador y el vuelo de %s", initialDirection => {
+  it.each(["ARRIVAL", "DEPARTURE"] as const)("pide el lugar preciso después de elegir el vuelo de %s", initialDirection => {
     const initialFlightId = initialDirection === "ARRIVAL" ? "vuelo-llegada" : "vuelo-salida";
-    const html = renderToStaticMarkup(createElement(AirportCheckoutForm, {
-      ...props, unified: true, initialPlace: hotel, initialFlightId, initialDirection
-    }));
-    expect(html).not.toContain('data-campo="desde"');
-    expect(html).not.toContain('data-campo="hacia"');
-    expect(html).toContain('data-campo="' + initialDirection + '"');
-    expect(html).toContain('value="' + hotel.label + '"');
-    expect(html).toContain('value="' + hotel.lodgingName + '"');
-    expect(html).toContain("¿Quiénes viajan?");
-  });
-
-  it("mantiene el hotel aproximado pendiente de confirmar la entrada", () => {
-    const html = renderToStaticMarkup(createElement(AirportCheckoutForm, { ...props,
-      unified: true, initialPlace: { ...hotel, approximate: true, precision: "interpolated" }, initialFlightId: "vuelo-llegada"
-    }));
-    expect(html).toContain(hotel.label);
-    expect(html).toContain("Confirmo que el mapa marca el lugar correcto");
-    expect(html).not.toContain("¿Quiénes viajan?");
-  });
-
-  it("mantiene la validación de cobertura para el punto que eligió el creador", () => {
-    const html = renderToStaticMarkup(createElement(AirportCheckoutForm, { ...props,
-      unified: true, initialPlace: hotel, initialFlightId: "vuelo-llegada",
-      coverage: { enabled: true, boundary: [[-40, -72], [-40, -71], [-39, -71]], exclusions: [] }
-    }));
-    expect(html).toContain("fuera de la zona de servicio");
-    expect(html).not.toContain("¿Quiénes viajan?");
+    const baseProps = { ...props, unified: true, initialDirection };
+    const antes = renderToStaticMarkup(createElement(AirportCheckoutForm, baseProps));
+    expect(antes).not.toContain("Hotel, cabaña o dirección");
+    const despues = renderToStaticMarkup(createElement(AirportCheckoutForm, { ...baseProps, initialFlightId }));
+    expect(despues).toContain("Hotel, cabaña o dirección");
+    expect(despues).not.toContain('data-campo="desde"');
+    expect(despues).not.toContain('data-campo="hacia"');
+    expect(despues).not.toContain("¿Quiénes viajan?");
   });
 
   it("«¿Ida y vuelta?» lleva al ida y vuelta con el día, el sentido y el vuelo elegidos", () => {

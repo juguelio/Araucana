@@ -16,24 +16,20 @@ type Props = {
 
 export async function OtherServiceForm({ service, from, to, params }: Props) {
   const date = fechaInicialDeAlta(params.fecha ?? params.date);
-  const location = (place?: CreatorPlace) => place ? {
-    name: (place.kind === "lodging" ? place.label : place.name).slice(0, 500), point: place.point ?? null
-  } : undefined;
-  const origin = location(from);
-  const destination = location(to);
-
   if (service === "concesion") {
     return <SchoolEditPage embedded fecha={date} tipo={params.tipo} />;
   }
   if (service === "especial") {
     const time = params.hora && /^([01]\d|2[0-3]):[0-5]\d$/.test(params.hora) ? params.hora : "";
-    const origen = origin?.name ?? params.desde?.trim().slice(0, 500) ?? "";
-    const destino = destination?.name ?? params.hacia?.trim().slice(0, 500) ?? "";
     const salida = date && time ? `${date}T${time}` : "";
-    const regreso = salida && origen && destino && (params.nave || params.chofer || (params.desde && params.hacia))
-      ? { origen, destino, salida, nave: params.nave ?? "", chofer: params.chofer ?? "" } : undefined;
+    const desde = params.desde?.trim().slice(0, 500);
+    const hacia = params.hacia?.trim().slice(0, 500);
+    const regreso = salida && desde && hacia
+      ? { origen: desde, destino: hacia, salida, nave: params.nave ?? "", chofer: params.chofer ?? "" } : undefined;
+    const origen = regreso?.origen ?? from?.name ?? "";
+    const destino = regreso?.destino ?? to?.name ?? "";
     return <TripEditPage embedded initialDate={date} clienteInicial={params.cliente?.trim().slice(0, 500)}
-      regreso={regreso} initialLeg={{ origin: origen, originPoint: from?.point, destination: destino, destinationPoint: to?.point, departure: salida }} />;
+      regreso={regreso} initialLeg={{ origin: origen, destination: destino, departure: salida }} />;
   }
 
   const excursions = await listAdminExcursions();
@@ -41,5 +37,5 @@ export async function OtherServiceForm({ service, from, to, params }: Props) {
     <p>Todavía no hay excursiones cargadas. <Link href="/admin/excursiones/nueva">Crear excursión</Link></p>
   </section>;
   return <VentaDeExcursionForm excursiones={excursions.map(({ id, name, priceCents }) => ({ id, name, priceCents }))}
-    bookingCode={createReservationCode()} porDefecto={{ excursionId: params.excursion, date, referredBy: params.agencia?.trim().slice(0, 120), origin, destination }} />;
+    bookingCode={createReservationCode()} porDefecto={{ excursionId: params.excursion, date, referredBy: params.agencia?.trim().slice(0, 120) }} />;
 }
