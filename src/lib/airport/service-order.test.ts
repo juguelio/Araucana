@@ -18,6 +18,7 @@ import {
   plata,
   recortarDireccion,
   SERVICE_ORDER_COLUMNS,
+  FILAS_LIBRES_PARA_ANOTAR,
   serviceOrderRow,
   type ServiceOrderReservationInput
 } from "./service-order";
@@ -249,6 +250,25 @@ describe("orden de servicio del aeropuerto", () => {
     expect(cantidad.font?.bold).toBe(true);
     expect(resto.text).toContain("pasajeros");
     expect(resto.font?.size ?? 10).toBeLessThan(13);
+  });
+
+  it("cada orden termina con dos renglones en blanco para lo que el chofer vende en el aeropuerto", async () => {
+    const blocks = buildServiceOrderBlocks([reserva()]);
+    const buffer = await buildServiceOrderWorkbook({ date: "2026-12-07", generatedAt: new Date("2026-12-07T12:00:00Z") }, blocks);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+    const hoja = workbook.worksheets[0];
+    const filas = hoja.getRows(1, hoja.rowCount)!;
+
+    const renglonPasajero = filas.find((fila) => fila.getCell(1).value === "Matías Faur")!;
+    const subtotal = filas.find((fila) => fila.getCell(1).value === tituloDelTotal(blocks[0]))!;
+    expect(subtotal.number - renglonPasajero.number - 1).toBe(FILAS_LIBRES_PARA_ANOTAR);
+
+    for (let numero = renglonPasajero.number + 1; numero < subtotal.number; numero += 1) {
+      const fila = hoja.getRow(numero);
+      const conValor = SERVICE_ORDER_COLUMNS.filter((_, indice) => fila.getCell(indice + 1).value != null);
+      expect(conValor).toEqual([]);
+    }
   });
 
   it("con saldo a cobrar la celda dice el monto y la agencia, sin la palabra voucher", async () => {

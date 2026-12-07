@@ -663,6 +663,12 @@ export function buildServiceOrderBlocks(
 
 export const FILAS_PARA_VENTA_MANUAL = 4;
 
+/**
+ * Renglones en blanco al pie de **cada** orden, para lo que el chofer vende en el aeropuerto
+ * (pedido del cliente, 7-dic): «para cuando venden algo les quede anotado».
+ */
+export const FILAS_LIBRES_PARA_ANOTAR = 2;
+
 /** Lugares ocupados en una orden. */
 export const lugaresDeLaOrden = (block: ServiceOrderBlock) => lugaresDe(block.passengers);
 
@@ -1150,8 +1156,11 @@ export async function buildServiceOrderWorkbook(
       fila += 1;
     });
 
-    if (!block.passengers.length && block.vehicle) {
-      for (let i = 0; i < FILAS_PARA_VENTA_MANUAL; i++) {
+    // Renglones libres para anotar a mano: con pasajeros, dos al pie de la orden; una orden que
+    // salió vacía lleva la grilla entera para completarla a mano.
+    if (block.vehicle || block.passengers.length) {
+      const libres = block.passengers.length ? FILAS_LIBRES_PARA_ANOTAR : FILAS_PARA_VENTA_MANUAL;
+      for (let i = 0; i < libres; i++) {
         const renglon = sheet.getRow(fila++);
         renglon.height = 24;
         SERVICE_ORDER_COLUMNS.forEach((_, columna) => { renglon.getCell(columna + 1).border = BORDE_FINO; });
