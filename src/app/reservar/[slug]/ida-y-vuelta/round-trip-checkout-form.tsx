@@ -57,7 +57,7 @@ type FlightOption = {
   pickupStartCoordinated?: boolean;
   status: string;
   source?: string;
-  available: number;
+  available: number | null;
   bookable: boolean;
   privateBookable?: boolean;
   reason: string | null;
@@ -316,7 +316,7 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
         { ...bloqueLlegada, etapa: "2º tramo (vuelta)", minimo: fechaVuelta }
       ];
 
-  const maxSeats = Math.min(24, llegada?.available ?? 24, vuelta?.available ?? 24);
+  const maxSeats = Math.min(llegada?.available ?? Infinity, vuelta?.available ?? Infinity);
   const passengerCount = fullFareCount + halfFareCount + freeFareCount;
 
   /**

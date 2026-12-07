@@ -273,6 +273,11 @@ describe("cupo de dos vuelos que comparten recorrida", () => {
     expect(mocks.createReservation).not.toHaveBeenCalled();
   });
 
+  it("informa si el importe del grupo supera el rango que admite el pago", async () => {
+    await expect(reserva({ passengerCount: 1000 }, true)).rejects.toMatchObject({ code: "INVALID_AMOUNT" });
+    expect(mocks.createReservation).not.toHaveBeenCalled();
+  });
+
   it("agregar una nave distinta vuelve a habilitar lugares", async () => {
     preparar(vuelo("vuelo-1", "AR1656", 12), vuelo("vuelo-2", "AR1658", 12, {
       assignments: [combi, { ...combi, id: "asig-b", vehicleId: "combi-2" }]
@@ -280,7 +285,7 @@ describe("cupo de dos vuelos que comparten recorrida", () => {
     await expect(reserva()).resolves.toMatchObject({ id: "res-1" });
   });
 
-  it("el cupo provisorio sin combi se cuenta una sola vez y no usa traslados privados o cancelados", async () => {
+  it("sin nave admite grupos grandes y contabiliza únicamente las reservas compartidas vigentes", async () => {
     const primero = vuelo("vuelo-1", "AR1656", 11, { assignments: [] });
     const segundo = vuelo("vuelo-2", "AR1658", 12, { assignments: [] });
     segundo.reservations.push({ reservationId: "cancelada", reservation: { passengerCount: 7, status: "CANCELLED" } });
@@ -289,7 +294,9 @@ describe("cupo de dos vuelos que comparten recorrida", () => {
       { reservationId: "privada", isPrivate: true, reservation: { passengerCount: 10, status: "CONFIRMED" } }
     ] });
     expect(await listAirportFlights({ date: fecha })).toMatchObject([
-      { occupied: 23, capacity: 24, available: 1, bookable: true }
+      { occupied: 23, capacity: 0, available: null, bookable: true }
     ]);
+    preparar(primero, segundo);
+    await expect(reserva({ passengerCount: 75 }, true)).resolves.toMatchObject({ id: "res-1" });
   });
 });

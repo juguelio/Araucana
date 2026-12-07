@@ -41,7 +41,7 @@ export type VueloOpcion = {
   source?: string;
   scheduledAt: string;
   estimatedAt: string | null;
-  available: number;
+  available: number | null;
 };
 
 export type TramoDeLaBarra = {
@@ -528,7 +528,7 @@ export function TripSearchBar({
                     {vuelo.source === "ITINERARIO" ? <small>{avisoItinerario}</small> : null}
                   </span>
                   <span className="trip-search-flight-seats">
-                    {elegido ? "✓ Elegido" : privateCheckout ? "Elegir vuelo" : `${vuelo.available} ${vuelo.available === 1 ? "lugar" : "lugares"}`}
+                    {elegido ? "✓ Elegido" : privateCheckout || vuelo.available === null ? "Elegir vuelo" : `${vuelo.available} ${vuelo.available === 1 ? "lugar" : "lugares"}`}
                   </span>
                 </button>
               );

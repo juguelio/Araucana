@@ -16,6 +16,7 @@ import {
   ScheduleOptionDto,
   SeatMapDto
 } from "./types";
+import { reservationPriceCents, reservationAmountOutOfRange } from "./admin-price";
 import { fareCounts, reservationTotalCents, seatsFromFares } from "./passenger-fares";
 import { adminPassengerSchema, adminReservationSchema, adminRouteRoundTripSchema, createReservationSchema, type AdminReservationInput, type AdminRouteRoundTripInput, type CreateReservationInput, type PassengerIdentityInput, type PassengerInput } from "./validation";
 import { manualPaymentProvider } from "@/lib/payments/manual-provider";
@@ -843,6 +844,10 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
 
     if (requestedSeats > availableSeats) {
       throw new BookingError("CAPACITY_FULL", `Only ${availableSeats} seats are available for this schedule`);
+    }
+
+    if (!reservationPriceCents.safeParse(totalCents).success) {
+      throw new BookingError("INVALID_AMOUNT", reservationAmountOutOfRange);
     }
 
     let seat: (typeof seatPool)[number] | null = null;

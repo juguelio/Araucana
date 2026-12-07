@@ -25,7 +25,7 @@ export type FlightOption = {
   status: string;
   /** Procedencia de la programación o de la lectura operativa. */
   source?: string;
-  available: number;
+  available: number | null;
   bookable: boolean;
   privateBookable?: boolean;
   reason: string | null;

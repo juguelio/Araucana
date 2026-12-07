@@ -14,7 +14,6 @@ export async function updatePrivateTransfer(code: string, stops: PrivateStop[], 
   const parsed = z.object({ stops: privateStopsSchema, change: z.object({ previous: z.string(), next: z.string() }).nullable() }).safeParse({ stops, change });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const passengerCount = privatePassengerCount(parsed.data.stops);
-  if (passengerCount > 24) return { error: "Máximo 24 pasajeros por reserva." };
   try {
     await prisma.$transaction(async tx => {
       const reservation = await tx.reservation.findUnique({ where: { code }, include: {

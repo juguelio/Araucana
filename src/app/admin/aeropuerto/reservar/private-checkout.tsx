@@ -100,8 +100,8 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
     setErrors(issues);
     if (Object.keys(issues).length) { setError("Revisá los datos del titular."); return; }
     const count = privatePassengerCount(first.stops);
-    if (count > 24 || (vuelta && count !== privatePassengerCount(second.stops))) {
-      setError("El grupo admite hasta 24 pasajeros y debe tener la misma cantidad en ambos tramos."); return;
+    if (vuelta && count !== privatePassengerCount(second.stops)) {
+      setError("La cantidad de pasajeros debe coincidir en ambos tramos."); return;
     }
     if (ida.privateTransfer.totalCents === null || (vuelta && vuelta.privateTransfer.totalCents === null)) {
       setError("Ingresá el precio total de cada tramo con hasta dos decimales."); return;

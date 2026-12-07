@@ -156,7 +156,7 @@ export function PrivatePlacesEditor({ stops, direction, disabled, base, onChange
           value={stop.destination} point={stop.point} base={base} disabled={disabled} mapOpen={mapRow === keys[i]} showMap={() => setMapRow(keys[i])}
           onChange={(destination, point) => update(i, { destination, point })} />
         <label className="private-place-pax">Pasajeros
-          <input aria-label={`Pasajeros en la parada ${i + 1}`} type="number" inputMode="numeric" min={1} max={24}
+          <input aria-label={`Pasajeros en la parada ${i + 1}`} type="number" inputMode="numeric" min={1}
             value={stop.passengers || ""} disabled={disabled} onChange={e => update(i, { passengers: Number(e.target.value) })} />
         </label>
         {stops.length > 1 && <button type="button" className="private-place-remove" disabled={disabled}
@@ -170,7 +170,7 @@ export function PrivatePlacesEditor({ stops, direction, disabled, base, onChange
       </div>)}
     </div>
     <div className="private-places-footer">
-      <button type="button" className="ghost-button" disabled={disabled || total >= 24 || stops.length >= 24}
+      <button type="button" className="ghost-button" disabled={disabled}
         onClick={() => {
           focusNew.current = true;
           const key = nextKey.current++;

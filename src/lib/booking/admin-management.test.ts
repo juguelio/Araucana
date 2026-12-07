@@ -582,7 +582,7 @@ describe("cantidad de pasajeros y adicionales en la edición (#267)", () => {
       operation: "edit", passenger: {}, passengerCount: "3", sportsLuggageCount: "2", acknowledgeTotalChange: true
     })).toMatchObject({ passengerCount: 3, sportsLuggageCount: 2, acknowledgeTotalChange: true });
     expect(reservationManagementSchema.safeParse({ operation: "edit", passenger: {}, passengerCount: 0 }).success).toBe(false);
-    expect(reservationManagementSchema.safeParse({ operation: "edit", passenger: {}, passengerCount: 61 }).success).toBe(false);
+    expect(reservationManagementSchema.safeParse({ operation: "edit", passenger: {}, passengerCount: 61 }).success).toBe(true);
     expect(reservationManagementSchema.safeParse({ operation: "edit", passenger: {}, sportsLuggageCount: 25 }).success).toBe(false);
   });
 

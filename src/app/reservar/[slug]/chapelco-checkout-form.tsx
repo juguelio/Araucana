@@ -241,10 +241,10 @@ export function ChapelcoCheckoutForm({ route, initialAvailability }: ChapelcoChe
             <input
               type="number"
               min={1}
-              max={60}
+              max={selectedAvailability?.availablePeople}
               value={passengerCount}
               onChange={(event) => {
-                const total = Math.max(1, Math.min(60, Number(event.target.value) || 1));
+                const total = Math.max(1, Math.min(selectedAvailability?.availablePeople ?? Infinity, Number(event.target.value) || 1));
                 setPassengerCount(total);
                 // Siempre queda un pasajero de tarifa entera: un grupo de sólo menores no es una reserva.
                 setFreeFareCount((valor) => Math.min(valor, Math.max(total - halfFareCount - 1, 0)));

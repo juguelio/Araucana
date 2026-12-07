@@ -277,7 +277,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
   const tarifa = fares[sentidoDelVuelo] ?? null;
   const moneda = tarifa?.currency ?? route.currency;
   const passengerCount = fullFareCount + halfFareCount + freeFareCount;
-  const maxSeats = Math.min(selected?.available ?? 24, 24);
+  const maxSeats = selected?.available ?? Infinity;
   const overrideTotalCents = fromAdmin ? reservationPriceOverride(customPrice, referredBy) : undefined;
   const ofreceEquipaje = extras.sportsLuggageCents > 0;
   const { extras: adicionales, totalCents: total, priceCents: precioPorPersona, paihuenFareCents } = airportLegQuote({
@@ -483,7 +483,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
     } else if (!selected.bookable) {
       errors.flight = selected.reason ?? "Ese vuelo no se puede reservar.";
     }
-    if (!esPrivado && selected && passengerCount > selected.available) {
+    if (!esPrivado && selected?.available != null && passengerCount > selected.available) {
       errors.passengerCount = `Sólo quedan ${selected.available} lugares en ese vuelo.`;
     }
     if (outsideCoverage) {
@@ -804,7 +804,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                   onChange={setFreeFareCount}
                 />
                 <p className="muted" style={{ gridColumn: "1 / -1" }}>
-                  Lugares a reservar: {passengerCount}{selected ? ` de ${selected.available} disponibles` : ""}.<br />
+                  Lugares a reservar: {passengerCount}{selected?.available != null ? ` de ${selected.available} disponibles` : ""}.<br />
                   De 4 a 8 años inclusive pagan media tarifa. Los menores de 4 no pagan, pero ocupan un lugar:
                   contalos como un lugar más del vehículo.
                 </p>

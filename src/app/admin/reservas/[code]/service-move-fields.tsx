@@ -20,7 +20,7 @@ type VueloDelDia = {
   direction: "ARRIVAL" | "DEPARTURE";
   airline: string | null;
   scheduledAt: string;
-  available: number;
+  available: number | null;
   privateBookable?: boolean;
   bookable: boolean;
   reason: string | null;
@@ -153,7 +153,7 @@ function VueloFields({ service, disabled, error, onChange }: Props & { service: 
               <option key={vuelo.id} value={vuelo.id} disabled={!actual && !disponible && !movibleYaSalido}>
                 {vuelo.direction === "ARRIVAL" ? "Arribo" : "Salida"} {vuelo.number}{vuelo.airline ? ` (${vuelo.airline})` : ""} · {hora.format(new Date(vuelo.scheduledAt))}
                 {vuelo.source === "ITINERARIO" ? ` · ${avisoItinerario}` : ""}
-                {actual ? " (actual)" : disponible ? (service.isPrivate ? "" : ` · ${vuelo.available} libres`)
+                {actual ? " (actual)" : disponible ? (service.isPrivate || vuelo.available === null ? "" : ` · ${vuelo.available} libres`)
                   : movibleYaSalido ? " · ya salió" : ` · ${vuelo.reason ?? "no disponible"}`}
               </option>
             );

@@ -42,19 +42,25 @@ test("API rechaza sentido incorrecto y vuelta anterior sin dejar reservas parcia
 });
 
 test("API crea dos pagos con recargo y no sobrevende el último cupo concurrente", async ({ request }) => {
-  const response = await request.post("/api/v1/airport/reservations/round-trip", { data: payload() });
+  const response = await request.post("/api/v1/airport/reservations/round-trip", { data: { ...payload(), passengerCount: 66 } });
   expect(response.status()).toBe(201);
   const { roundTrip } = await response.json();
   const saved = await db.reservation.findMany({ where: { roundTripId: roundTrip.id }, include: { payment: true } });
   expect(saved).toHaveLength(2);
-  expect(saved.map(r => r.totalCents)).toEqual([2000000, 2000000]);
+  expect(saved.map(r => r.passengerCount)).toEqual([66, 66]);
+  expect(saved.map(r => r.totalCents)).toEqual([66000000, 66000000]);
   expect(saved.every(r => r.payment?.amountCents === r.totalCents && r.payment.status === "PENDING")).toBe(true);
-  // Quedan 22 plazas por vuelo. Dos solicitudes simultáneas de 22: sólo una puede entrar.
-  const results = await Promise.all([1, 2].map(() => request.post("/api/v1/airport/reservations/round-trip", { data: { ...payload(), passengerCount: 22, halfFareCount: 0 } })));
+  // Se vende primero. Al asignar una nave a la vuelta, ese tramo limita la venta del viaje completo.
+  const departure = await db.flight.findFirstOrThrow({ where: { number: numbers.departure } });
+  const vehicle = await db.vehicle.create({ data: { name: `Bus ${suffix}`,
+    seats: { create: Array.from({ length: 96 }, (_, i) => ({ number: String(i + 1), row: i + 1, column: 1 })) }
+  } });
+  await db.airportVehicleAssignment.create({ data: { flightId: departure.id, vehicleId: vehicle.id } });
+  const results = await Promise.all([1, 2].map(() => request.post("/api/v1/airport/reservations/round-trip", { data: { ...payload(), passengerCount: 30, halfFareCount: 0 } })));
   expect(results.filter(r => r.status() === 201)).toHaveLength(1);
   expect(results.filter(r => r.status() === 409)).toHaveLength(1);
   const reservations = await db.reservation.findMany({ where: { airportDetails: { flightNumber: numbers.arrival } } });
-  expect(reservations.reduce((n, r) => n + r.passengerCount, 0)).toBe(24);
+  expect(reservations.reduce((n, r) => n + r.passengerCount, 0)).toBe(96);
   // Liberar para el caso visual siguiente, conservando los registros de la prueba.
   await db.reservation.updateMany({ where: { airportDetails: { flightNumber: { in: Object.values(numbers) } } }, data: { status: "CANCELLED" } });
 });

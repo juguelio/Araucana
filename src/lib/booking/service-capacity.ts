@@ -89,8 +89,8 @@ export async function lugarEnVuelo(tx: Tx, flightId: string, pedido: Pedido, pri
       "Ese vuelo sólo tiene un horario estimado: no se puede pasar la reserva hasta que tenga horario real.");
   }
   if (!privada) {
-    const { capacidad, ocupados, disponibles } = await leerCupoDeRecorrida(tx, vuelo, pedido.excluir);
-    if (!hayLugar(capacidad, ocupados, pedido.pasajeros)) {
+    const { disponibles } = await leerCupoDeRecorrida(tx, vuelo, pedido.excluir);
+    if (disponibles !== null && pedido.pasajeros > disponibles) {
       throw new BookingError(
         "CAPACITY_FULL",
         `No hay lugar en ese vuelo: quedan ${disponibles} lugares y ${pedido.frase(pedido.pasajeros)}.`

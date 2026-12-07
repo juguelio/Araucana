@@ -54,7 +54,7 @@ export function VentaDeExcursionForm({ excursiones, bookingCode, porDefecto }: {
         </TemporalField>
         <label>
           Cantidad de lugares
-          <input name="passengerCount" type="number" min="1" max="60" defaultValue="1" required />
+          <input name="passengerCount" type="number" min="1" defaultValue="1" required />
           <FieldError id="passengerCount-error" message={state.fieldErrors.passengerCount} />
         </label>
       </div>

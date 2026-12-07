@@ -351,7 +351,7 @@ test("el acceso de regreso conserva los parámetros del panel y el cliente corpo
   const calendar = page.getByRole("dialog", { name: "Fecha de fin" });
   if (nextDay.slice(0, 7) !== date.slice(0, 7)) await calendar.getByRole("button", { name: /Siguiente/ }).click();
   await calendar.getByRole("gridcell").getByText(String(Number(nextDay.slice(-2))), { exact: true }).click();
-  await form.getByLabel("Pasajeros", { exact: true }).fill("7");
+  await form.getByLabel("Pasajeros", { exact: true }).fill("100001");
   await form.locator('select[name="status"]').selectOption("CONFIRMED");
   await form.getByRole("textbox", { name: "Importe acordado", exact: true }).fill("250,50");
   await form.locator('select[name="currency"]').selectOption("USD");
@@ -371,7 +371,7 @@ test("el acceso de regreso conserva los parámetros del panel y el cliente corpo
   await expect(page).toHaveURL(/guardado=1/);
   const trips = await db.specialTrip.findMany({ where: { client: name + " regreso" } });
   expect(trips).toHaveLength(1);
-  expect(trips[0]).toMatchObject({ passengers: 7, status: "CONFIRMED", invoice: "E2E-" + token,
+  expect(trips[0]).toMatchObject({ passengers: 100001, status: "CONFIRMED", invoice: "E2E-" + token,
     currency: "USD", totalCents: 25050, billingMode: "FIXED",
     endDate: new Date(nextDay), payments: [{ kind: "DEPOSIT", amount: "50" }, { kind: "PAYMENT", amount: "200,50" }],
     legs: [{ departure: date + "T17:15", included: true, points: [{ name: "Mirador del lago", amount: "12,50" }] }] });
@@ -412,7 +412,8 @@ for (const withPickup of [false, true]) {
       await destination.fill("");
     }
     await form.getByRole("combobox", { name: "Excursión", exact: true }).selectOption(excursionId);
-    await form.getByLabel("Fecha de la salida").fill(date);
+    await form.getByLabel("Cantidad de lugares").fill("85");
+    await form.getByLabel("Fecha de la salida").fill(date.split("-").reverse().join("/"));
     await form.getByLabel("Hora de la salida").fill("10:20");
     for (const [field, value] of Object.entries({ firstName, lastName: "Pérez", phone: "+5492944123456", documentId: "30111222", total: "12000" })) {
       await form.locator(`[name="${field}"]`).fill(value);
@@ -427,6 +428,7 @@ for (const withPickup of [false, true]) {
     await expect(page.getByRole("main")).toContainText(firstName);
     const bookings = await db.excursionBooking.findMany({ where: { excursionId, passenger: { firstName } } });
     expect(bookings).toHaveLength(1);
+    expect(bookings[0].passengerCount).toBe(85);
     await expect(page.getByRole("main")).toContainText(name);
     await expect(page.getByRole("main")).toContainText(bookings[0].shortCode);
     if (withPickup) {
@@ -503,7 +505,7 @@ for (const sale of ["familia", "discapacidad", "agencia"] as const) {
   test("transporte público guarda la tarifa y los pasajeros de una venta por " + sale, { tag: "@alta-regular" }, async ({ page }) => {
     const from = "Base " + sale + " " + token.slice(0, 8);
     const to = "Cabecera " + sale + " " + token.slice(0, 8);
-    const vehicle = await db.vehicle.create({ data: { name: from, seats: { create: [1, 2, 3].map(n => ({ number: String(n), row: n, column: 1 })) } } });
+    const vehicle = await db.vehicle.create({ data: { name: from, seats: { create: Array.from({ length: sale === "agencia" ? 28 : 3 }, (_, i) => i + 1).map(n => ({ number: String(n), row: n, column: 1 })) } } });
     const schedule = await db.schedule.create({ data: { vehicle: { connect: { id: vehicle.id } },
       departureAt: new Date(date + "T15:00:00Z"), arrivalAt: new Date(date + "T17:00:00Z"),
       route: { create: { from, to, via: "Directo", slug: sale + "-" + token, category: "Argentina",
@@ -522,6 +524,9 @@ for (const sale of ["familia", "discapacidad", "agencia"] as const) {
       await page.getByRole("checkbox", { name: /Solicitar viaje gratuito/ }).check();
       await expect(page.locator("aside .price")).toHaveText(/^\$\s*0(?:,00)?$/);
     } else {
+      const sumar = page.getByRole("group", { name: /tarifa completa/ }).getByRole("button", { name: "Sumar uno" });
+      for (let i = 1; i < 28; i++) await sumar.click();
+      await expect(sumar).toBeDisabled();
       await page.getByLabel("Derivado por (opcional)").selectOption({ label: from });
       await page.getByLabel(/Precio total de la reserva/).fill("2500,01");
       await expect(page.locator("aside .price")).toContainText(/2\.?500,01/);
@@ -536,7 +541,7 @@ for (const sale of ["familia", "discapacidad", "agencia"] as const) {
     expect(bookings).toHaveLength(1);
     const booking = bookings[0];
     const cents = sale === "familia" ? 975000 : sale === "agencia" ? 250001 : 0;
-    expect(booking).toMatchObject({ totalCents: cents, passengerCount: sale === "familia" ? 3 : 1,
+    expect(booking).toMatchObject({ totalCents: cents, passengerCount: sale === "familia" ? 3 : sale === "agencia" ? 28 : 1,
       halfFareCount: sale === "familia" ? 1 : 0, freeFareCount: sale === "familia" ? 1 : 0,
       referredBy: sale === "agencia" ? from : null, payment: { amountCents: cents } });
     if (sale === "familia") expect(booking.dropoffStop).toBe("Mirador");

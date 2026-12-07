@@ -1,12 +1,13 @@
+import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
 import { z } from "zod";
 import { airportPickupPointSchema } from "./pickup-point-schema";
 import { reservationPriceCents } from "@/lib/booking/admin-price";
 
 export const privateStopsSchema = z.array(z.object({
   destination: z.string().trim().min(1, "Ingresá el alojamiento o la dirección de cada parada.").max(200),
-  passengers: z.number().int().min(1).max(24),
+  passengers: z.int32().min(1),
   point: airportPickupPointSchema.nullish()
-})).min(1, "Agregá al menos una parada.").max(24);
+})).min(1, "Agregá al menos una parada.").refine(stops => privatePassengerCount(stops) <= MAX_STORED_PASSENGERS, "Revisá la cantidad total de pasajeros.");
 
 export type PrivateStop = z.infer<typeof privateStopsSchema>[number];
 
@@ -23,7 +24,7 @@ export const privateTransferSchema = z.object({
 
 export type PrivateTransfer = z.infer<typeof privateTransferSchema>;
 
-export function privatePassengerCount(stops: PrivateStop[]) {
+export function privatePassengerCount(stops: readonly { passengers: number }[]) {
   return stops.reduce((total, stop) => total + stop.passengers, 0);
 }
 

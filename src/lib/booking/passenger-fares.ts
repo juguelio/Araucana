@@ -6,6 +6,9 @@
  * - 4 a 8 años: media tarifa;
  * - menores de 4: no pagan, pero igual ocupan un lugar (decisión de la agencia).
  */
+/** Mayor cantidad representable por el campo Int de la reserva. */
+export const MAX_STORED_PASSENGERS = 2_147_483_647;
+
 export type FareCounts = { full: number; half: number; free: number };
 
 /** Media tarifa: mitad exacta del precio de la ruta (18.000 → 9.000). */

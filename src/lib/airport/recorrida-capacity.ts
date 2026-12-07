@@ -11,7 +11,6 @@ export function pasajerosOcupados(reservas: readonly Reserva[]): number {
 }
 
 export function capacidadDeVuelo(combis: ReadonlyArray<{ seats: number }>): number {
-  if (combis.length === 0) return CAPACIDAD_POR_VUELO;
   return combis.reduce((total, combi) => total + butacasParaAeropuerto(combi.seats), 0);
 }
 
@@ -33,7 +32,7 @@ type VueloConCupo = {
   assignments: ReadonlyArray<{ vehicleId: string; privateReservationId?: string | null; vehicle: { seats: readonly unknown[] } }>;
 };
 
-/** Una recorrida usa cada nave pública una sola vez. El cupo provisorio de 24 se aplica a la vuelta entera. */
+/** Una recorrida usa cada nave pública una sola vez. Sin nave asignada, la venta sigue abierta. */
 export function cupoDeRecorrida(vuelos: readonly VueloConCupo[], excluirReservaId?: string) {
   const reservas = vuelos.flatMap((vuelo) => vuelo.reservations)
     .filter((detalle) => !detalle.isPrivate && (!excluirReservaId || detalle.reservationId !== excluirReservaId));
@@ -43,8 +42,8 @@ export function cupoDeRecorrida(vuelos: readonly VueloConCupo[], excluirReservaI
     asignacion.vehicleId, { seats: asignacion.vehicle.seats.length }
   ])).values()];
   const capacidad = capacidadDeVuelo(naves);
-  const lugaresAsignados = naves.length ? capacidad : 0;
-  return { ocupados, capacidad, lugaresAsignados, naves: naves.length, disponibles: Math.max(0, capacidad - ocupados), faltan: Math.max(0, ocupados - capacidad) };
+  const disponibles = naves.length ? Math.max(0, capacidad - ocupados) : null;
+  return { ocupados, capacidad, lugaresAsignados: capacidad, naves: naves.length, disponibles, faltan: Math.max(0, ocupados - capacidad) };
 }
 
 type ClienteDeVuelos = Pick<Prisma.TransactionClient, "flight">;

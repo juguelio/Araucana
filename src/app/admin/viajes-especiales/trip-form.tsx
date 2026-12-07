@@ -141,7 +141,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
                     Es la hora del viaje, no la del turno de la nave. Va impresa en la orden de servicio.
                   </small>
                 </TemporalField>
-                <label>Pasajeros<input name="passengers" type="number" min="1" max="100000" defaultValue={draft.passengers ?? ""} /></label>
+                <label>Pasajeros<input name="passengers" type="number" min="1" defaultValue={draft.passengers ?? ""} /></label>
                 <label>Estado<select name="status" value={status} onChange={(e) => setStatus(e.target.value)}>{Object.entries(statuses).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
                 {status === "CANCELLED" && <CancellationReasonField initialReason={draft.cancellationReason} />}
                 <label className="span-2">Observaciones<textarea name="notes" maxLength={12000} defaultValue={draft.notes ?? ""} /></label>
