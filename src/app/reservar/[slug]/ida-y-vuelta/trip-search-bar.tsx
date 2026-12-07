@@ -3,7 +3,7 @@
 import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
 
 import { TemporalField } from "@/components/temporal/temporal-field";
-import { useContext, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import { RoutePlacePicker } from "@/components/route-place-picker";
 import Link from "next/link";
@@ -577,6 +577,11 @@ export function TripSearchBar({
     ) : null;
   }
 
+  const openAirportField = useCallback((side: "from" | "to" | null) => {
+    setAbierto(side === "from" ? "desde" : side === "to" ? "hacia" : null);
+    setRecienPaso(null);
+  }, []);
+
   function lugarPrivado(campo: "desde" | "hacia", tramo: TramoDeLaBarra, indice: number) {
     const aeropuerto = campo === (tramo.sentido === "ARRIVAL" ? "desde" : "hacia");
     const clave = indice === 0 ? "paradas-ida" : "paradas-vuelta";
@@ -586,6 +591,10 @@ export function TripSearchBar({
         <span id={aeropuerto ? undefined : panelId + clave}>{aeropuerto ? LUGARES.CPC.nombre : privateCheckout?.placeLabel(indice, tramo.sentido)}</span>
       </span>
     </>;
+    if (aeropuerto && routeFields) {
+      return routeFields.airportField({ side: campo === "desde" ? "from" : "to", stop: privateCheckout?.firstStop(indice),
+        open: abierto === campo, onOpenChange: openAirportField, children: contenido });
+    }
     if (aeropuerto) return <div className="trip-search-field trip-search-place" data-fijo="true" data-campo={campo}>{contenido}</div>;
     return <button type="button" className="trip-search-field trip-search-place"
       aria-label={campo === "desde" ? "Desde" : "Hacia"} aria-describedby={panelId + clave} data-campo={campo} data-private-panel={clave} data-abierto={abierto === clave || undefined}
@@ -648,7 +657,7 @@ export function TripSearchBar({
         </div>
       ) : null}
 
-      {abierto && !confirmarCambio && (indicePrivado < 0 || tramoPrivado) ? (
+      {abierto && !(privateCheckout && (abierto === "desde" || abierto === "hacia")) && !confirmarCambio && (indicePrivado < 0 || tramoPrivado) ? (
         <div
           // La clave cambia con el campo: al pasar de la ida a la vuelta el panel vuelve a entrar, con su animación.
           key={abierto}

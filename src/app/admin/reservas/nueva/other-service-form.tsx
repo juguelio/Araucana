@@ -29,7 +29,9 @@ export async function OtherServiceForm({ service, from, to, params }: Props) {
     const origen = regreso?.origen ?? from?.name ?? params.origenEspecial?.trim().slice(0, 500) ?? "";
     const destino = regreso?.destino ?? to?.name ?? params.destinoEspecial?.trim().slice(0, 500) ?? "";
     return <TripEditPage embedded initialDate={date} clienteInicial={params.cliente?.trim().slice(0, 500)}
-      regreso={regreso} initialLeg={{ origin: origen, destination: destino, departure: salida }} />;
+      regreso={regreso} initialLeg={{ origin: origen, destination: destino, departure: salida,
+        originPoint: from?.kind === "private-stop" ? from.point : undefined,
+        destinationPoint: to?.kind === "private-stop" ? to.point : undefined }} />;
   }
 
   const excursions = await listAdminExcursions();

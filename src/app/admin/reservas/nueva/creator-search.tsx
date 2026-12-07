@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAirportSwapGuard } from "../../aeropuerto/reservar/airport-swap-guard";
-import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
+import { BookingRouteFieldsContext, type AirportEndpointProps } from "@/components/booking-route-panel";
 import { RoutePlacePicker } from "@/components/route-place-picker";
 import { airport, airportDirection, airportEndpoints, creatorHref, creatorServices, matchingCreatorChoices, otherAirportBase, routePlace, sma, specialAirportRoute, type CreatorChoice, type CreatorNavigation, type CreatorPlace, type CreatorService } from "./creator-places";
 import type { Leg } from "@/lib/special-trips/data";
@@ -15,7 +15,8 @@ type Props = {
   from?: CreatorPlace; to?: CreatorPlace; service?: CreatorService; explicit?: CreatorService;
   origins: Lugar[]; destinations: Lugar[]; hasRegularRoute: boolean; children: ReactNode;
 };
-function Endpoint({ side, selected, choices, specialBases, airportGround, pending, open, showMap, onOpenChange, onSelect, onSpecial }: {
+function Endpoint({ side, selected, choices, specialBases, airportGround, pending, open, showMap, onOpenChange, onSelect, onSpecial, children }: {
+  children?: ReactNode;
   side: Side; selected?: CreatorPlace; choices: Lugar[]; specialBases?: Lugar[]; airportGround: boolean; pending: boolean;
   open: boolean; showMap: boolean; onOpenChange: (side: Side | null) => void;
   onSelect: (place: CreatorPlace | undefined) => void;
@@ -69,10 +70,12 @@ function Endpoint({ side, selected, choices, specialBases, airportGround, pendin
     }
   }
 
-  return <div ref={container} className={`trip-search-place ${styles.endpoint}`}>
-    <button ref={trigger} className={styles.field} type="button" data-campo={campo} aria-label={title} aria-describedby={id + "-value"}
+  return <div ref={container} className={children ? styles.airportEndpoint : `trip-search-place ${styles.endpoint}`}>
+    <button ref={trigger} className={children ? "trip-search-field trip-search-place" : styles.field} type="button" data-campo={campo}
+      aria-label={title} aria-describedby={id + "-value"}
       aria-expanded={open} disabled={pending} onClick={() => setOpen(!open)}>
-      <span>{title}</span><strong id={id + "-value"}>{selected?.name ?? (side === "from" ? "Elegir origen" : "Elegir destino")}</strong>
+      {children ? <><span className="sr-only" id={id + "-value"}>{selected?.name}</span>{children}</> :
+        <><span>{title}</span><strong id={id + "-value"}>{selected?.name ?? (side === "from" ? "Elegir origen" : "Elegir destino")}</strong></>}
     </button>
     {open && <div className={styles.popover} onBlur={e => {
       if (e.relatedTarget && !container.current?.contains(e.relatedTarget as Node)) setOpen(false);
@@ -178,6 +181,23 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
   }
   const showMap = service !== "aeropuerto" && service !== "regular";
   const specialBases = !service || service === "regular" || service === "aeropuerto" ? origins : undefined;
+  function airportField({ side, stop, open, onOpenChange, children }: AirportEndpointProps) {
+    const groundBase = from?.kind === "airport" ? to : from;
+    const ground: CreatorPlace | undefined = stop?.destination
+      ? { kind: "private-stop", name: stop.destination, point: stop.point ?? undefined } : groundBase;
+    const isOrigin = side === "from";
+    function change(place?: CreatorPlace) {
+      if (place?.kind === "airport") return;
+      go(isOrigin ? place : ground, isOrigin ? ground : place);
+    }
+    return <Endpoint side={side} selected={airport} choices={from?.kind === "airport" ? origins : destinations}
+      specialBases={specialBases} airportGround={false} pending={pending} open={open} showMap={false}
+      onOpenChange={onOpenChange} onSelect={change} onSpecial={(_, name) => {
+        go(isOrigin ? undefined : ground, isOrigin ? ground : undefined, "especial", {
+          specialPlace: { field: isOrigin ? "origenEspecial" : "destinoEspecial", name }
+        });
+      }}>{children}</Endpoint>;
+  }
   const fields = (
     <div className={styles.fields}>
       <Endpoint side="from" selected={from} choices={origins} specialBases={specialBases} onSpecial={chooseSpecial} pending={pending} showMap={showMap}
@@ -196,7 +216,7 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
           disabled={pending} onClick={() => chooseService(key as CreatorService)}>{label}</button>
       ))}
     </div>
-    <BookingRouteFieldsContext.Provider value={{ fields, pending, swap, onSpecialRoute }}>
+    <BookingRouteFieldsContext.Provider value={{ fields, airportField, pending, swap, onSpecialRoute }}>
       {children}
     </BookingRouteFieldsContext.Provider>
   </>;

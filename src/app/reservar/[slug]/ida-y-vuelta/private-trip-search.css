@@ -58,7 +58,7 @@
     gap: 6px;
   }
 
-  .private-trip-row .trip-search-places-row:has(.trip-search-place[data-fijo]) .trip-search-place {
+  .private-trip-row .trip-search-places-row .trip-search-place {
     justify-content: flex-start;
     padding: 8px;
   }

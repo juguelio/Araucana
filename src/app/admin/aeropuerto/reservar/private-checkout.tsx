@@ -172,6 +172,10 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
     </form>;
   }
 
+  function firstStop(index: number) {
+    return (index === 0 ? first : second).stops[0];
+  }
+
   function placeLabel(index: number, direction: PrivateAirportLeg["direction"]) {
     const { stops } = index === 0 ? first : second;
     const place = stops[0].destination.trim();
@@ -199,7 +203,7 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
       {privateBase ? "Traslado privado · este recorrido lleva una nave exclusiva" : "Privada · nave exclusiva para el grupo"}
     </label>
   );
-  return <PrivateAirportContext.Provider value={privada ? { placeLabel, renderPlaces, renderForm } : null}>
+  return <PrivateAirportContext.Provider value={privada ? { firstStop, placeLabel, renderPlaces, renderForm } : null}>
     <PrivateAirportChoiceContext.Provider value={choice}>{children}</PrivateAirportChoiceContext.Provider>
   </PrivateAirportContext.Provider>;
 }

@@ -1,4 +1,7 @@
 .fields { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--route-field-gap); align-items: start; }
+.airportEndpoint { position: relative; display: grid; min-width: 0; }
+.airportEndpoint > button { width: 100%; }
+.airportEndpoint > .popover { inset-block-start: 100%; }
 .endpoint { min-width: 0; position: relative; }
 .field, .swap, .option, .action { font: inherit; cursor: pointer; color: inherit; }
 .field { display: grid; width: 100%; min-height: 4rem; text-align: left; gap: .15rem; align-content: center; border: 1px solid #b8ccc5; border-radius: 10px; background: #fff; padding: .6rem .9rem; }

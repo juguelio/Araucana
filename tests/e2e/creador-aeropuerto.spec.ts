@@ -282,6 +282,49 @@ test("el traslado se hace privado al elegir Villa Traful en cualquiera de los ex
   await expect(mode).toBeChecked();
 });
 
+for (const direction of directions) {
+  test(`reemplaza Chapelco directamente en el traslado privado de ${direction}`, async ({ page }) => {
+    const arrives = direction === "ARRIVAL";
+    const from = arrives ? "CPC" : "San Carlos de Bariloche";
+    const to = arrives ? "San Carlos de Bariloche" : "CPC";
+    const params = new URLSearchParams({ servicio: "aeropuerto", origenLugar: from, destinoLugar: to, date: day });
+    await page.goto("/admin/reservas/nueva?" + params);
+    const airportButton = page.getByRole("button", { name: arrives ? "Desde" : "Hacia", exact: true });
+    await expect(airportButton).toContainText("Aeropuerto Chapelco");
+    await airportButton.click();
+    const search = page.getByRole("combobox", { name: arrives ? "Buscar origen" : "Buscar destino" });
+    await expect(search).toBeFocused();
+    await search.press("Escape");
+    await expect(airportButton).toBeFocused();
+    await airportButton.click();
+    await search.fill("Neuquén");
+    await page.getByRole("option", { name: /^Neuquén/ }).click();
+    await expect(page.getByRole("button", { name: "Viajes especiales", pressed: true })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Desde", exact: true })).toHaveValue(arrives ? "Neuquén" : from);
+    await expect(page.getByRole("combobox", { name: "Hacia", exact: true })).toHaveValue(arrives ? to : "Neuquén");
+    await expect(page.locator(".trip-search-leg")).toHaveCount(0);
+  });
+}
+
+test("cambia el aeropuerto de la vuelta y conserva la parada elegida para ese tramo", async ({ page }) => {
+  const params = new URLSearchParams({ servicio: "aeropuerto", origenLugar: "CPC", destinoLugar: "Bariloche",
+    tramos: "ida-y-vuelta", date: day });
+  await page.goto("/admin/reservas/nueva?" + params);
+  const vuelta = page.locator('[data-private-leg="vuelta"]');
+  await vuelta.getByRole("button", { name: "Desde", exact: true }).click();
+  const stop = "Hostería del muelle";
+  await page.getByRole("combobox", { name: "Origen 1" }).fill(stop);
+  await page.getByRole("button", { name: "Anotar dirección", exact: true }).click();
+  await page.getByRole("button", { name: "Listo", exact: true }).click();
+  await vuelta.getByRole("button", { name: "Hacia", exact: true }).click();
+  const destination = "Paraje La Esperanza";
+  await page.getByRole("combobox", { name: "Buscar destino" }).fill(destination);
+  await page.getByRole("button", { name: `Usar «${destination}» Viaje especial` }).click();
+  await expect(page.getByRole("button", { name: "Viajes especiales", pressed: true })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Desde", exact: true })).toHaveValue(stop);
+  await expect(page.getByRole("combobox", { name: "Hacia", exact: true })).toHaveValue(destination);
+});
+
 test("una parada elegida fuera de la base antes del vuelo se guarda en su tramo privado", async ({ page }) => {
   const stops = { ARRIVAL: "Hostería del lago, Pucón, Chile", DEPARTURE: "Muelle de Villa Traful" };
   const point = [-39.277, -71.975];

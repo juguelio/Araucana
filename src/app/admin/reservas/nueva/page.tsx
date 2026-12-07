@@ -58,13 +58,13 @@ export default async function NewReservationPage({ searchParams }: {
   let from = readCreatorPlace(rawFrom, allPlaces);
   let to = readCreatorPlace(rawTo, allPlaces);
   const airportBases = airportGroundBases(allPlaces);
+  if (!explicit || explicit === "aeropuerto" || explicit === "especial") {
+    from ??= readPrivateStop(rawFrom) ?? readCreatorPlace(rawFrom, airportBases);
+    to ??= readPrivateStop(rawTo) ?? readCreatorPlace(rawTo, airportBases);
+  }
   if (explicit === "especial" && (params.origenEspecial || params.destinoEspecial)) {
     const places = specialAirportRoute(params.origenEspecial ?? from?.name ?? "", params.destinoEspecial ?? to?.name ?? "");
     if (places) redirect(creatorHref(new URLSearchParams(params), places, "aeropuerto"));
-  }
-  if (!explicit || explicit === "aeropuerto") {
-    if (to?.kind === "airport" && !from) from = readPrivateStop(rawFrom) ?? readCreatorPlace(rawFrom, airportBases);
-    if (from?.kind === "airport" && !to) to = readPrivateStop(rawTo) ?? readCreatorPlace(rawTo, airportBases);
   }
   if (explicit === "regular" && (from?.kind === "airport" || to?.kind === "airport")) {
     redirect(creatorHref(new URLSearchParams(params), { from, to }, explicit));

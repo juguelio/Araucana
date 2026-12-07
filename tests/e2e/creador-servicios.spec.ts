@@ -75,6 +75,23 @@ test("los cinco servicios siguen visibles al recorrer el formulario en escritori
   }
 });
 
+test("al reemplazar Chapelco por Villa Traful en un privado desde San Martín ofrece el servicio regular", async ({ page }) => {
+  for (const direction of ["ARRIVAL", "DEPARTURE"]) {
+    await db.travelRoute.create({ data: { slug: `privado-regular-${direction.toLowerCase()}-${token}`, bookingMode: "AIRPORT",
+      specialType: direction, from: direction === "ARRIVAL" ? "Aeropuerto Chapelco" : sma.name,
+      to: direction === "ARRIVAL" ? sma.name : "Aeropuerto Chapelco", durationMin: 60, via: "Directo",
+      description: "Prueba de cambio de recorrido", category: "Aeropuerto", priceCents: 1000000, stops: [] } });
+  }
+  await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ servicio: "aeropuerto", date }));
+  await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();
+  await page.getByRole("button", { name: "Hacia", exact: true }).click();
+  await page.getByRole("combobox", { name: "Buscar destino" }).fill("Traful");
+  await page.getByRole("option", { name: /^Villa Traful/ }).click();
+  await expect(page.getByRole("button", { name: "Transporte público", pressed: true })).toBeVisible();
+  await expect(page.locator('[data-campo="desde"]')).toContainText(sma.name);
+  await expect(page.locator('[data-campo="hacia"]')).toContainText(traful.name);
+});
+
 test("elegir Neuquén desde San Martín abre y guarda el viaje especial con un solo recorrido", async ({ page }) => {
   await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ servicio: "regular", origenLugar: sma.name, date }));
   await page.getByRole("button", { name: "Hacia", exact: true }).click();

@@ -2,9 +2,19 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { Leg } from "@/lib/special-trips/data";
+import type { PrivateStop } from "@/lib/airport/private-transfer";
+
+export type AirportEndpointProps = {
+  side: "from" | "to";
+  stop?: PrivateStop;
+  open: boolean;
+  onOpenChange: (side: "from" | "to" | null) => void;
+  children: ReactNode;
+};
 
 export const BookingRouteFieldsContext = createContext<{
   fields: ReactNode;
+  airportField: (props: AirportEndpointProps) => ReactNode;
   pending: boolean;
   swap: () => void;
   onSpecialRoute: (leg: Leg, date: string) => boolean;

@@ -184,7 +184,7 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
   async function comprobarUbicacion() {
     await expect(privada).toBeVisible();
     const [destino, opcion] = await Promise.all([
-      lugares.getByRole("button", { name: "Hacia", exact: true }).boundingBox(), privada.boundingBox()
+      lugares.getByRole("button", { name: "Hacia", exact: true }).first().boundingBox(), privada.boundingBox()
     ]);
     expect(destino && opcion && opcion.y >= destino.y + destino.height).toBe(true);
   }
