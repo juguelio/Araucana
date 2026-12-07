@@ -15,6 +15,33 @@ function readCoordinate(input: string, limit: number) {
   return Math.abs(value) <= limit ? value : null;
 }
 
+type MapFieldsProps = {
+  name: string; latitude: string; longitude: string; point: PickupPoint | null; focusZoom?: number;
+  scope: "worldwide" | "shared";
+  mark: (location: PickupPoint, zoom?: number) => void;
+  setLatitude: (value: string) => void; setLongitude: (value: string) => void;
+};
+
+function MapFields({ name, latitude, longitude, point, focusZoom, scope, mark, setLatitude, setLongitude }: MapFieldsProps) {
+  const reference = resolveMapPlace(name);
+  const referencePoint = reference?.coords;
+  return <>
+    {referencePoint && <button type="button" className={styles.pointLink}
+      onClick={() => mark(referencePoint, 15)}>Usar referencia de {reference.name}</button>}
+    <AirportDraggableMap point={point} focusZoom={focusZoom} approximate={false} disabled={false}
+      initialView={referencePoint ? { center: referencePoint, zoom: 12 } : scope === "shared" ? undefined : { center: [-39.6, -70.8], zoom: 6 }}
+      pointHint="Tocá el mapa o arrastrá el marcador para ajustar la ubicación."
+      onSelect={mark} onMove={(location) => { mark(location); return true; }} />
+    <details className={styles.coordinateFields}>
+      <summary>Ingresar coordenadas</summary>
+      <div><label>Latitud<input inputMode="decimal" value={latitude} placeholder="−40.1579" onChange={e => setLatitude(e.target.value)} /></label>
+        <label>Longitud<input inputMode="decimal" value={longitude} placeholder="−71.3534" onChange={e => setLongitude(e.target.value)} /></label></div>
+      {latitude.trim() && longitude.trim() && !point && <p className="field-error">La latitud debe estar entre −90 y 90, y la longitud entre −180 y 180.</p>}
+    </details>
+    {point && <p className="muted">Punto elegido · {point[0].toFixed(5)}, {point[1].toFixed(5)}</p>}
+  </>;
+}
+
 function PointDialog({ label, initialName, initialPoint, maxLength, scope, onSave, onClose }: {
   label: string; maxLength: number; scope: "shared" | "worldwide"; initialName: string; initialPoint: PickupPoint | null;
   onSave: (name: string, point: PickupPoint | null) => void; onClose: () => void;
@@ -28,8 +55,6 @@ function PointDialog({ label, initialName, initialPoint, maxLength, scope, onSav
   const lat = readCoordinate(latitude, 90);
   const lng = readCoordinate(longitude, 180);
   const point = useMemo<PickupPoint | null>(() => lat !== null && lng !== null ? [lat, lng] : null, [lat, lng]);
-  const reference = resolveMapPlace(name);
-  const referencePoint = reference?.coords;
 
   useEffect(() => {
     const node = dialog.current;
@@ -53,19 +78,9 @@ function PointDialog({ label, initialName, initialPoint, maxLength, scope, onSav
             mark(location, location ? (approximate ? 15 : 18) : undefined);
           }} />
       </div>
-      {referencePoint && <button type="button" className={styles.pointLink}
-        onClick={() => mark(referencePoint, 15)}>Usar referencia de {reference.name}</button>}
-      <AirportDraggableMap point={point} focusZoom={focusZoom} approximate={false} disabled={false}
-        initialView={referencePoint ? { center: referencePoint, zoom: 12 } : scope === "shared" ? undefined : { center: [-39.6, -70.8], zoom: 6 }}
-        pointHint="Tocá el mapa o arrastrá el marcador para ajustar la ubicación."
-        onSelect={mark} onMove={(location) => { mark(location); return true; }} />
-      <details className={styles.coordinateFields}>
-        <summary>Ingresar coordenadas</summary>
-        <div><label>Latitud<input inputMode="decimal" value={latitude} placeholder="−40.1579" onChange={(e) => { setFocusZoom(undefined); setLatitude(e.target.value); }} /></label>
-          <label>Longitud<input inputMode="decimal" value={longitude} placeholder="−71.3534" onChange={(e) => { setFocusZoom(undefined); setLongitude(e.target.value); }} /></label></div>
-        {latitude.trim() && longitude.trim() && !point && <p className="field-error">La latitud debe estar entre −90 y 90, y la longitud entre −180 y 180.</p>}
-      </details>
-      {point && <p className="muted">Punto elegido · {point[0].toFixed(5)}, {point[1].toFixed(5)}</p>}
+      <MapFields name={name} latitude={latitude} longitude={longitude} point={point} focusZoom={focusZoom} scope={scope} mark={mark}
+        setLatitude={next => { setLatitude(next); setFocusZoom(undefined); }}
+        setLongitude={next => { setLongitude(next); setFocusZoom(undefined); }} />
       <div className={styles.pointActions}>
         <button type="button" className="button" disabled={!name.trim() || !point} onClick={() => onSave(name.trim(), point)}>Confirmar ubicación</button>
         <button type="button" className="ghost-button" onClick={onClose}>Cancelar</button>
@@ -75,7 +90,7 @@ function PointDialog({ label, initialName, initialPoint, maxLength, scope, onSav
   );
 }
 
-export function PlacePicker({ label, locationLabel, mapActionLabel, value, point, onChange, scope = "worldwide", className, placeholder, required, name, maxLength = 500 }: {
+type PlacePickerProps = {
   label: string;
   locationLabel: string;
   mapActionLabel: string;
@@ -88,7 +103,9 @@ export function PlacePicker({ label, locationLabel, mapActionLabel, value, point
   required?: boolean;
   name?: string;
   maxLength?: number;
-}) {
+};
+
+export function PlacePicker({ label, locationLabel, mapActionLabel, value, point, onChange, scope = "worldwide", className, placeholder, required, name, maxLength = 500 }: PlacePickerProps) {
   const [open, setOpen] = useState(false);
   return <div data-trip-place-control className={className ?? styles.placeControl}>
     <PlaceSearchInput label={label} value={value} hasPoint={Boolean(point)} onChange={onChange} scope={scope}
@@ -98,4 +115,74 @@ export function PlacePicker({ label, locationLabel, mapActionLabel, value, point
     {open && <PointDialog label={locationLabel} initialName={value} initialPoint={point ?? null} maxLength={maxLength} scope={scope}
       onClose={() => setOpen(false)} onSave={(name, point) => { onChange(name, point); setOpen(false); }} />}
   </div>;
+}
+
+/** El itinerario despliega un solo mapa debajo de los campos del recorrido. */
+export function InlinePlacePicker({ label, locationLabel, mapActionLabel, value, point, onChange, open, onOpenChange,
+  className, placeholder, required, maxLength = 500 }: Omit<PlacePickerProps, "name" | "scope"> & {
+  open: boolean; onOpenChange: (open: boolean) => void;
+}) {
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const original = useRef({ value, point });
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
+  const [zoom, setZoom] = useState<number>();
+
+  function show() {
+    if (open) return;
+    original.current = { value, point };
+    setLatitude(point ? String(point[0]) : "");
+    setLongitude(point ? String(point[1]) : "");
+    setZoom(undefined);
+    onOpenChange(true);
+  }
+  function close() {
+    onOpenChange(false);
+    trigger.current?.focus({ preventScroll: true });
+  }
+  function update(text: string, coords: PickupPoint | null, approximate?: boolean) {
+    setLatitude(coords ? String(coords[0]) : "");
+    setLongitude(coords ? String(coords[1]) : "");
+    setZoom(coords ? (approximate ? 15 : 18) : undefined);
+    onChange(text, coords);
+  }
+  function nameForPoint(coords: PickupPoint) {
+    return !value.trim() || /^Punto en el mapa \(.*\)$/.test(value)
+      ? `Punto en el mapa (${coords.map(n => n.toFixed(5)).join(", ")})` : value;
+  }
+
+  function updateCoordinates(latText: string, lngText: string) {
+    const lat = readCoordinate(latText, 90);
+    const lng = readCoordinate(lngText, 180);
+    setLatitude(latText);
+    setLongitude(lngText);
+    setZoom(undefined);
+    const coords: PickupPoint | null = lat !== null && lng !== null ? [lat, lng] : null;
+    onChange(coords ? nameForPoint(coords) : value, coords);
+  }
+  return <>
+    <div data-trip-place-control className={className ?? styles.placeControl}
+      onFocusCapture={event => { if (event.target instanceof HTMLInputElement) show(); }}>
+      <PlaceSearchInput label={label} value={value} hasPoint={Boolean(point)}
+        onChange={update} required={required} placeholder={placeholder} maxLength={maxLength} />
+      <button ref={trigger} type="button" className={styles.pointLink} aria-expanded={open}
+        aria-controls={open ? id : undefined} aria-label={open ? `Ocultar mapa ${locationLabel}` : point ? `Editar ubicación ${locationLabel}` : mapActionLabel}
+        onClick={() => { if (open) close();
+          else trigger.current?.parentElement?.querySelector("input")?.focus({ preventScroll: true }); }}>{open ? "Ocultar mapa" : point ? "Editar ubicación" : "Ver mapa"}</button>
+    </div>
+    {open && <section id={id} className={styles.inlineMap} aria-label={`Ubicación ${locationLabel}`}>
+      <h3>Ubicación {locationLabel}</h3>
+      <MapFields name={value} latitude={latitude} longitude={longitude} point={point ?? null} focusZoom={zoom} scope="worldwide"
+        mark={(coords, level) => update(nameForPoint(coords), coords, level === 15)}
+        setLatitude={next => updateCoordinates(next, longitude)} setLongitude={next => updateCoordinates(latitude, next)} />
+      <div className={styles.pointActions}>
+        <button type="button" className="button" disabled={Boolean((latitude || longitude) && !point)} onClick={close}>Listo</button>
+        <button type="button" className="ghost-button" onClick={() => {
+          onChange(original.current.value, original.current.point ?? null); close();
+        }}>Cancelar</button>
+        {point && <button type="button" className={styles.pointLink} onClick={() => update(value, null)}>Quitar ubicación</button>}
+      </div>
+    </section>}
+  </>;
 }

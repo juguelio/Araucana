@@ -1,5 +1,6 @@
 import { TemporalField } from "@/components/temporal/temporal-field";
-import { PlacePicker } from "@/components/place-picker";
+import { useState } from "react";
+import { InlinePlacePicker } from "@/components/place-picker";
 import { emptyLeg, MAX_TRIP_POINTS, pointsForLeg, timezones, type Leg, type TripPoint } from "@/lib/special-trips/data";
 import styles from "./trip-form.module.css";
 
@@ -16,11 +17,18 @@ type Props = {
 };
 
 export function TripItinerary({ isNew, legs, setLegs, serviceDate, endDate, setServiceDate, setEndDate, currency, showDescriptions }: Props) {
+  const [activePlace, setActivePlace] = useState<string | null>(null);
+
+  function mapPanel(key: string) {
+    return { open: activePlace === key, onOpenChange: (open: boolean) => setActivePlace(open ? key : null) };
+  }
+
   function changeLeg(index: number, changes: Partial<Leg>) {
     setLegs(legs.map((leg, i) => i === index ? { ...leg, ...changes } : leg));
   }
 
   function removeLeg(index: number) {
+    setActivePlace(null);
     const remaining = legs.filter((_, i) => i !== index);
     if (isNew && index === 0 && remaining[0].departure) setServiceDate(remaining[0].departure.slice(0, 10));
     setLegs(remaining);
@@ -30,7 +38,7 @@ export function TripItinerary({ isNew, legs, setLegs, serviceDate, endDate, setS
     const pin = field === "origin" ? "originPoint" : "destinationPoint";
     const endpoint = field === "origin" ? "origen" : "destino";
     const description = primary ? endpoint : `${endpoint} del recorrido ${index + 1}`;
-    return <PlacePicker label={label} value={legs[index][field]} point={legs[index][pin]}
+    return <InlinePlacePicker {...mapPanel(`leg-${index}-${field}`)} label={label} value={legs[index][field]} point={legs[index][pin]}
       className={primary ? "trip-search-field" : undefined} locationLabel={`del ${description}`} mapActionLabel={`Ubicar el ${description} en el mapa`}
       placeholder={primary ? "Buscá ciudad, dirección o lugar" : undefined}
       onChange={(name, point) => changeLeg(index, { [field]: name, [pin]: point })} />;
@@ -83,13 +91,13 @@ export function TripItinerary({ isNew, legs, setLegs, serviceDate, endDate, setS
             {points.map((point, index) => {
               const change = (patch: Partial<TripPoint>) => savePoints(points.map((item, i) => i === index ? { ...item, ...patch } : item));
               return <div className={`admin-form-grid ${styles.pointRow}`} key={index} role="group" aria-label={`Punto ${index + 1}`}>
-                <PlacePicker label="Lugar" required value={point.name} point={point.point}
+                <InlinePlacePicker {...mapPanel(`stop-${legIndex}-${index}`)} label="Lugar" required value={point.name} point={point.point}
                   locationLabel={`de la parada ${index + 1} del recorrido ${legIndex + 1}`}
                   mapActionLabel={`Ubicar la parada ${index + 1} del recorrido ${legIndex + 1} en el mapa`}
                   onChange={(name, location) => change({ name, point: location })} />
                 <TemporalField label="Fecha (opcional)" kind="date" value={point.date} onValueChange={next => change({ date: next })} />
                 <label>Importe opcional ({currency})<input inputMode="decimal" value={point.amount} onChange={(event) => change({ amount: event.target.value })} /></label>
-                <button className="ghost-button" type="button" aria-label={`Quitar punto ${index + 1}`} onClick={() => savePoints(points.filter((_, i) => i !== index))}>Quitar</button>
+                <button className="ghost-button" type="button" aria-label={`Quitar punto ${index + 1}`} onClick={() => { setActivePlace(null); savePoints(points.filter((_, i) => i !== index)); }}>Quitar</button>
               </div>;
             })}
             <button className={`trip-search-field trip-search-add ${styles.addPoint}`} type="button" disabled={points.length >= MAX_TRIP_POINTS}

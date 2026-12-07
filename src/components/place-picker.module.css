@@ -77,3 +77,22 @@
 .stopChoices { display: flex; flex-wrap: wrap; gap: 6px; max-height: 22dvh; overflow-y: auto; }
 .stopChoices button { border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); padding: 6px 10px; font: inherit; cursor: pointer; }
 .stopChoices button[aria-pressed=true] { border-color: var(--primary); background: var(--primary); color: #fff; }
+
+.inlineMap {
+  grid-column: 1 / -1;
+  order: 1;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.inlineMap :is(h3, p) { margin: 0; }
+.inlineMap h3 { font-size: 1rem; }
+.inlineMap [role="region"] { height: clamp(190px, 32vh, 300px); }
+.inlineMap .coordinateFields input { min-height: 38px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: 8px; background: white; }
+@container (max-width: 480px) {
+  .inlineMap { padding: 8px; }
+}

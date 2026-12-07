@@ -168,6 +168,8 @@
 }
 
 @container (max-width: 480px) {
+  .itineraryBar > :not([data-trip-place-control]):not(section) { order: 2; }
+
   .itineraryBar[data-new] > [data-trip-place-control],
   .itineraryBar[data-new] > :has([data-temporal-kind]) {
     grid-column: 1 / -1;

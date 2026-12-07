@@ -244,8 +244,7 @@ test("un destino marcado en un especial se proyecta al llegar y pierde el pin al
   await page.goto(`/admin/viajes-especiales/nuevo?fecha=${day}`);
   await page.getByLabel(/Cliente o grupo/).fill(clientWithPin);
   await page.getByRole("combobox", { name: "Desde", exact: true }).fill(origin);
-  await page.getByRole("button", { name: "Ubicar el origen en el mapa", exact: true }).click();
-  const originPicker = page.getByRole("dialog", { name: "Ubicación del origen" });
+  const originPicker = page.getByRole("region", { name: "Ubicación del origen" });
   await expect(originPicker.getByText("Tocá el mapa para marcar el punto exacto.")).toBeVisible();
   await originPicker.getByRole("region", { name: "Mapa del punto del traslado" }).click({ position: { x: 130, y: 90 } });
   await expect(originPicker.getByText(/Punto elegido/)).toBeVisible();
@@ -254,15 +253,14 @@ test("un destino marcado en un especial se proyecta al llegar y pierde el pin al
     Number(await originPicker.getByLabel("Latitud", { exact: true }).inputValue()),
     Number(await originPicker.getByLabel("Longitud", { exact: true }).inputValue())
   ];
-  await originPicker.getByRole("button", { name: "Confirmar ubicación" }).click();
+  await originPicker.getByRole("button", { name: "Listo" }).click();
   await expect(originPicker).not.toBeVisible();
   await page.getByRole("combobox", { name: "Hacia", exact: true }).fill(destination);
-  await page.getByRole("button", { name: "Ubicar el destino en el mapa", exact: true }).click();
-  const picker = page.getByRole("dialog", { name: "Ubicación del destino" });
+  const picker = page.getByRole("region", { name: "Ubicación del destino" });
   await picker.getByText("Ingresar coordenadas", { exact: true }).click();
   await picker.getByLabel("Latitud", { exact: true }).fill(String(coordinates[0]));
   await picker.getByLabel("Longitud", { exact: true }).fill(String(coordinates[1]));
-  await picker.getByRole("button", { name: "Confirmar ubicación" }).click();
+  await picker.getByRole("button", { name: "Listo" }).click();
   await expect(picker).not.toBeVisible();
 
   await page.getByText("Recorridos, horarios y otras opciones", { exact: true }).click();
@@ -283,7 +281,8 @@ test("un destino marcado en un especial se proyecta al llegar y pierde el pin al
   await expect(page.getByRole("button", { name: "Editar ubicación del origen", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Editar ubicación del destino", exact: true })).toBeVisible();
   await page.getByRole("combobox", { name: "Hacia", exact: true }).fill(renamed);
-  await expect(page.getByRole("button", { name: "Ubicar el destino en el mapa", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Ubicación del destino", exact: true })).toBeVisible();
+  await expect(page.locator(".leaflet-marker-icon")).toHaveCount(0);
   await page.getByRole("button", { name: "Guardar viaje", exact: true }).click();
   await expect(page.getByRole("link", { name: "Editar viaje", exact: true })).toBeVisible();
   const updated = await db.specialTrip.findUniqueOrThrow({ where: { id: trip.id }, select: { legs: true } });
@@ -378,7 +377,8 @@ test("Secretaría elige sugerencias internacionales en Desde y Hacia y conserva 
   await expect(fromField).toHaveValue(origin.label);
   await expect(toField).toHaveValue(destination.label);
   await fromField.fill(renamed);
-  await expect(page.getByRole("button", { name: "Ubicar el origen en el mapa", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Ubicación del origen", exact: true })).toBeVisible();
+  await expect(page.locator(".leaflet-marker-icon")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Editar ubicación del destino", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Guardar viaje", exact: true }).click();
   await expect(editTrip).toBeVisible();
