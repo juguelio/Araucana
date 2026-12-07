@@ -1,5 +1,7 @@
 "use client";
 
+import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
+
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
@@ -196,10 +198,11 @@ export function TripSearchBar({
   const t = (es: string, en: string, pt: string) => locale === "en" ? en : locale === "pt" ? pt : es;
   const id = useId();
   const privateCheckout = useContext(PrivateAirportContext);
+  const routeFields = useContext(BookingRouteFieldsContext);
   const privateChoice = useContext(PrivateAirportChoiceContext);
   const raiz = useRef<HTMLDivElement>(null);
   const initialLeg = abrirLaVuelta ? tramos[1] : openFirstFlight ? tramos[0] : undefined;
-  const [abierto, setAbierto] = useState<Campo | null>(initialLeg?.sentido ?? null);
+  const [abierto, setAbierto] = useState<Campo | null>(initialLeg?.sentido ?? (privateCheckout ? "paradas-ida" : null));
   /** El primer día de la tira de cada tramo: se corre de a una semana con las flechas. */
   const [inicioTira, setInicioTira] = useState<Partial<Record<Sentido, string>>>({});
   /**
@@ -558,9 +561,14 @@ export function TripSearchBar({
       <button
         type="button"
         className="trip-search-swap"
-        aria-label="Invertir: cambiar desde y hacia"
+        aria-label={unified ? "Invertir origen y destino" : "Invertir: cambiar desde y hacia"}
+        disabled={routeFields?.pending}
         title="Invertir"
-        onClick={() => { setAbierto(null); onPedirOrden(sentidoBase === "ARRIVAL" ? "DEPARTURE" : "ARRIVAL"); }}
+        onClick={() => {
+          setAbierto(null);
+          if (unified && routeFields) routeFields.swap();
+          else onPedirOrden(sentidoBase === "ARRIVAL" ? "DEPARTURE" : "ARRIVAL");
+        }}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M6 8h11" /><path d="m14 5 3 3-3 3" /><path d="M18 16H7" /><path d="m10 13-3 3 3 3" />
@@ -573,23 +581,18 @@ export function TripSearchBar({
     const aeropuerto = campo === (tramo.sentido === "ARRIVAL" ? "desde" : "hacia");
     const clave = indice === 0 ? "paradas-ida" : "paradas-vuelta";
     const contenido = <>
-      <span className="trip-search-label">{unified ? "Paradas del grupo" : campo === "desde" ? "Desde" : "Hacia"}</span>
+      <span className="trip-search-label">{campo === "desde" ? "Desde" : "Hacia"}</span>
       <span className="trip-search-chip">{aeropuerto ? <IconoAvion /> : <IconoPin />}
-        <span>{aeropuerto ? LUGARES.CPC.nombre : privateCheckout?.placeLabel(indice, tramo.sentido)}</span>
+        <span id={aeropuerto ? undefined : panelId + clave}>{aeropuerto ? LUGARES.CPC.nombre : privateCheckout?.placeLabel(indice, tramo.sentido)}</span>
       </span>
     </>;
-    if (aeropuerto) return <div className="trip-search-field trip-search-place" data-fijo="true">{contenido}</div>;
+    if (aeropuerto) return <div className="trip-search-field trip-search-place" data-fijo="true" data-campo={campo}>{contenido}</div>;
     return <button type="button" className="trip-search-field trip-search-place"
-      data-campo={campo} data-private-panel={clave} data-abierto={abierto === clave || undefined}
+      aria-label={campo === "desde" ? "Desde" : "Hacia"} aria-describedby={panelId + clave} data-campo={campo} data-private-panel={clave} data-abierto={abierto === clave || undefined}
       aria-controls={panelId} aria-expanded={abierto === clave} onClick={() => alternar(clave)}>
       {contenido}
       <small className="trip-place-map-hint">Ubicar en el mapa</small>
     </button>;
-  }
-
-  function puedeElegirParadas(tramo: TramoDeLaBarra, indice: number) {
-    return !unified || tramo.opciones.some(vuelo => vuelo.id === tramo.elegido) ||
-      privateCheckout?.hasManualFlight(indice, tramo.sentido, tramo.fecha);
   }
 
   const indicePrivado = abierto === "paradas-ida" ? 0 : abierto === "paradas-vuelta" ? 1 : -1;
@@ -602,16 +605,12 @@ export function TripSearchBar({
         <div className="trip-search-bar private-trip-bar" data-tramos={tramos.length}>
           {tramos.map((tramo, i) => (
             <div key={tramo.sentido} className="private-trip-row" data-private-leg={i === 0 ? "ida" : "vuelta"}>
-              {!unified && (
-                <div className="trip-search-places-row">
-                  {lugarPrivado("desde", tramo, i)}
-                  {i === 0 && botonInvertir()}
-                  {lugarPrivado("hacia", tramo, i)}
-                </div>
-              )}
+              <div className="trip-search-places-row">
+                {lugarPrivado("desde", tramo, i)}
+                {i === 0 && botonInvertir()}
+                {lugarPrivado("hacia", tramo, i)}
+              </div>
               {campoTramo(tramo, i === 1 ? quitarVueltaHref : undefined)}
-              {unified && puedeElegirParadas(tramo, i) &&
-                lugarPrivado(tramo.sentido === "ARRIVAL" ? "hacia" : "desde", tramo, i)}
             </div>
           ))}
           <div className="private-trip-tools">
@@ -649,7 +648,7 @@ export function TripSearchBar({
         </div>
       ) : null}
 
-      {abierto && !confirmarCambio && (indicePrivado < 0 || (tramoPrivado && puedeElegirParadas(tramoPrivado, indicePrivado))) ? (
+      {abierto && !confirmarCambio && (indicePrivado < 0 || tramoPrivado) ? (
         <div
           // La clave cambia con el campo: al pasar de la ida a la vuelta el panel vuelve a entrar, con su animación.
           key={abierto}

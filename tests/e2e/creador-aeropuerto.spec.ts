@@ -146,25 +146,21 @@ test("ida y vuelta guarda la dirección elegida después de los vuelos en ambos 
   }
 });
 
-test("un vuelo privado manual habilita el buscador detallado de paradas del grupo", async ({ page }) => {
+test("al activar el privado permite elegir un punto fuera del país antes del vuelo", async ({ page }) => {
   await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
   await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();
-  const paradas = page.locator('[data-private-panel="paradas-ida"]');
-  await expect(paradas).toHaveCount(0);
+  const destino = page.getByRole("combobox", { name: "Destino 1" });
+  await expect(destino).toBeVisible();
+  await destino.fill("Temuco");
+  await page.getByRole("option", { name: "Temuco", exact: true }).click();
+  await expect(page.locator(".leaflet-marker-icon")).toBeVisible();
+  await page.getByRole("button", { name: "Listo", exact: true }).click();
+  await expect(page.locator('[data-private-panel="paradas-ida"]')).toContainText("Temuco");
   await page.getByRole("button", { name: "Cargar vuelo fuera de la lista" }).click();
   await page.getByLabel("Número de vuelo o matrícula").fill("LV-ABC");
-  await expect(paradas).toHaveCount(0);
-  const hora = page.getByRole("textbox", { name: "Hora del vuelo" });
-  await hora.fill("1430");
-  await expect(paradas).toBeVisible();
-  await hora.fill("25:75");
-  await expect(paradas).toHaveCount(0);
-  await hora.fill("14:30");
-  await paradas.click();
-  await expect(page.getByRole("combobox", { name: "Destino 1" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Hora del vuelo" }).fill("1430");
   await page.getByRole("button", { name: "Volver a elegir de la lista" }).click();
-  await expect(paradas).toHaveCount(0);
-  await expect(page.getByRole("combobox", { name: "Destino 1" })).toHaveCount(0);
+  await expect(page.locator('[data-private-panel="paradas-ida"]')).toContainText("Temuco");
 });
 
 test("el traslado se hace privado al elegir Villa Traful en cualquiera de los extremos", async ({ page }) => {
@@ -183,6 +179,7 @@ test("el traslado se hace privado al elegir Villa Traful en cualquiera de los ex
   await expect(mode).toBeChecked();
   await expect(mode).toBeDisabled();
 
+  await page.getByRole("button", { name: "Cambiar base del recorrido" }).click();
   await elegirLugar(page, "hacia", "SMA", "San Martín de los Andes");
   await expect(mode).not.toBeChecked();
   await expect(mode).toBeEnabled();
@@ -192,6 +189,7 @@ test("el traslado se hace privado al elegir Villa Traful en cualquiera de los ex
 
   await elegirLugar(page, "hacia", "Bariloche", "San Carlos de Bariloche");
   await expect(mode).toBeDisabled();
+  await page.getByRole("button", { name: "Cambiar base del recorrido" }).click();
   await page.getByRole("button", { name: "Hacia", exact: true }).click();
   await page.getByRole("combobox", { name: "Buscar destino" }).fill("Paraje sin base registrada");
   await page.getByRole("button", { name: "Otra localidad Traslado privado de aeropuerto" }).click();
@@ -200,37 +198,32 @@ test("el traslado se hace privado al elegir Villa Traful en cualquiera de los ex
   await expect(mode).toBeChecked();
 });
 
-test("Chapelco y Villa Traful guardan la ida y la vuelta como traslados privados con los vuelos elegidos", async ({ page }) => {
-  const stops = { ARRIVAL: "Hostería del lago, Villa Traful", DEPARTURE: "Muelle de Villa Traful" };
-  const point = [-40.65, -71.4];
+test("una parada elegida fuera de la base antes del vuelo se guarda en su tramo privado", async ({ page }) => {
+  const stops = { ARRIVAL: "Hostería del lago, Pucón, Chile", DEPARTURE: "Muelle de Villa Traful" };
+  const point = [-39.277, -71.975];
   await page.route("**/api/v1/airport/address", route => {
     const query = route.request().postDataJSON();
-    const matches = query.scope === "private" && query.address === "Hostería del lago, Villa Traful"
+    const matches = query.scope === "worldwide" && query.address === "Hostería del lago"
       ? [{ source: "photon", label: stops.ARRIVAL, point, precision: "exact", approximate: false }] : [];
     return route.fulfill({ json: { matches } });
   });
   const params = new URLSearchParams({ origenLugar: "CPC", destinoLugar: "Traful", date: day });
   await page.goto("/admin/reservas/nueva?" + params);
+  const destino = page.getByRole("combobox", { name: "Destino 1" });
+  await destino.fill("Hostería del lago");
+  await page.getByRole("option", { name: stops.ARRIVAL, exact: true }).click();
+  await page.getByRole("button", { name: "Listo", exact: true }).click();
   await page.locator('[data-campo="ARRIVAL"]').click();
   await page.locator(".trip-search-flight").filter({ hasText: numbers.ARRIVAL }).click();
   await page.getByRole("link", { name: /Agregar vuelta/ }).click();
+  await expect(page.locator('[data-private-panel="paradas-ida"]')).toContainText(stops.ARRIVAL);
   await page.locator(".trip-search-flight").filter({ hasText: numbers.DEPARTURE }).click();
-  for (const direction of directions) {
-    const arrives = direction === "ARRIVAL";
-    const panel = page.locator(`[data-private-panel="paradas-${arrives ? "ida" : "vuelta"}"]`);
-    await expect(panel).toContainText("Villa Traful");
-    await panel.click();
-    const stop = page.getByRole("combobox", { name: arrives ? "Destino 1" : "Origen 1" });
-    await expect(stop).toHaveValue("");
-    if (arrives) {
-      await stop.fill("Hostería del lago");
-      await page.getByRole("option", { name: stops.ARRIVAL, exact: true }).click();
-    } else {
-      await stop.fill(stops.DEPARTURE);
-      await page.getByRole("button", { name: "Anotar dirección", exact: true }).click();
-    }
-    await page.getByRole("button", { name: "Listo", exact: true }).click();
-  }
+  await page.locator('[data-private-panel="paradas-vuelta"]').click();
+  const regreso = page.getByRole("combobox", { name: "Origen 1" });
+  await expect(regreso).toHaveValue("");
+  await regreso.fill(stops.DEPARTURE);
+  await page.getByRole("button", { name: "Anotar dirección", exact: true }).click();
+  await page.getByRole("button", { name: "Listo", exact: true }).click();
   await page.getByLabel(/Precio total del tramo de ida/).fill("80000");
   await page.getByLabel(/Precio total del tramo de vuelta/).fill("90000");
   await page.getByLabel("Nombre", { exact: true }).fill("Prueba");

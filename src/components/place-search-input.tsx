@@ -12,19 +12,21 @@ type Props = {
   label: string;
   value: string;
   hasPoint: boolean;
-  inDialog?: boolean;
+  inline?: boolean;
   required?: boolean;
+  disabled?: boolean;
   name?: string;
   scope?: "worldwide" | "shared";
   maxLength?: number;
   placeholder?: string;
+  onSelect?: (option: PlaceSearchOption) => void;
   onChange: (name: string, point: PickupPoint | null, approximate?: boolean) => void;
 };
 
-type Option = { label: string; point: PickupPoint | null; source: AirportPlaceSuggestion["source"] | "reference"; approximate: boolean; lodgingId?: string };
-type Remote = { query: string; options: Option[]; failed?: boolean };
+export type PlaceSearchOption = { label: string; point: PickupPoint | null; source: AirportPlaceSuggestion["source"] | "reference"; approximate: boolean; lodgingId?: string };
+type Remote = { query: string; options: PlaceSearchOption[]; failed?: boolean };
 
-function sameSuggestion(existing: Option, incoming: Option) {
+function sameSuggestion(existing: PlaceSearchOption, incoming: PlaceSearchOption) {
   if (existing.lodgingId && incoming.lodgingId) return existing.lodgingId === incoming.lodgingId;
   if (existing.label === incoming.label && existing.point?.[0] === incoming.point?.[0] && existing.point?.[1] === incoming.point?.[1]) return true;
   if (!existing.lodgingId || !existing.point || !incoming.point) return false;
@@ -37,18 +39,18 @@ function sameSuggestion(existing: Option, incoming: Option) {
   ) <= 50;
 }
 
-export function PlaceSearchInput({ label, value, hasPoint, inDialog = false, required, placeholder, name, scope = "worldwide", maxLength = 500, onChange }: Props) {
+export function PlaceSearchInput({ label, value, hasPoint, inline = false, required, disabled, placeholder, name, scope = "worldwide", maxLength = 500, onChange, onSelect }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
-  const [editing, setEditing] = useState(inDialog);
+  const [editing, setEditing] = useState(inline);
   const [remote, setRemote] = useState<Remote | null>(null);
   const [active, setActive] = useState(-1);
   const term = editing ? value.trim() : "";
-  const searching = term.length >= 3 && (inDialog || term.length <= 160);
+  const searching = term.length >= 3 && (inline || term.length <= 160);
   const result = remote?.query === term ? remote : null;
-  const options: Option[] = searching && scope === "worldwide" ? suggestRouteMapPlaces(term).slice(0, 4).map((place) => ({
+  const options: PlaceSearchOption[] = searching && scope === "worldwide" ? suggestRouteMapPlaces(term).slice(0, 4).map((place) => ({
     label: place.name, point: place.coords, source: "reference", approximate: true
   })) : [];
   if (searching && scope === "worldwide") options.push(...suggestMunicipalLodgings(term));
@@ -73,7 +75,7 @@ export function PlaceSearchInput({ label, value, hasPoint, inDialog = false, req
 
   // El formulario tiene varias grillas y paneles. Anclar la lista al campo en el viewport evita que la recorten.
   useLayoutEffect(() => {
-    if (!searching || inDialog) return;
+    if (!searching || inline) return;
     function position() {
       if (!input.current || !popup.current) return;
       // Mantener a la vista tanto el buscador como su acción «Ubicar en el mapa».
@@ -106,16 +108,17 @@ export function PlaceSearchInput({ label, value, hasPoint, inDialog = false, req
       window.visualViewport?.removeEventListener("resize", position);
       window.visualViewport?.removeEventListener("scroll", position);
     };
-  }, [searching, inDialog]);
+  }, [searching, inline]);
 
   useEffect(() => {
     if (hasOptions && active >= 0) list.current?.children[active]?.scrollIntoView({ block: "nearest" });
   }, [active, hasOptions]);
 
-  function choose(option: Option) {
+  function choose(option: PlaceSearchOption) {
     if (input.current?.matches(":disabled")) return;
     setEditing(false);
     setActive(-1);
+    if (onSelect) { onSelect(option); return; }
     onChange(option.label.slice(0, maxLength), option.point, option.approximate);
   }
 
@@ -133,15 +136,18 @@ export function PlaceSearchInput({ label, value, hasPoint, inDialog = false, req
     }
   }
 
-  const field = <input id={id} ref={input} type="text" role="combobox" aria-autocomplete="list" aria-expanded={hasOptions}
+  const field = <input id={id} ref={input} type="text" disabled={disabled} role="combobox" aria-autocomplete="list" aria-expanded={hasOptions}
     aria-controls={hasOptions ? id + "-options" : undefined} aria-activedescendant={hasOptions && active >= 0 ? id + "-" + active : undefined}
     maxLength={maxLength} name={name} autoComplete="off" value={value} placeholder={placeholder ?? "Buscá ciudad, dirección o lugar"} required={required}
-    onFocus={() => { if (inDialog || !hasPoint) { setEditing(true); setActive(-1); } }}
-    onBlur={() => setEditing(false)} onKeyDown={handleKey} onChange={(e) => {
+    onFocus={() => { if (inline || !hasPoint) { setEditing(true); setActive(-1); } }}
+    onBlur={event => {
+      const group = event.currentTarget.closest("[data-place-search-group]");
+      if (!group?.contains(event.relatedTarget)) setEditing(false);
+    }} onKeyDown={handleKey} onChange={(e) => {
       setEditing(true); setActive(-1); setRemote(null); onChange(e.target.value, null);
     }} />;
   const suggestions = searching && (
-    <div className={styles.placePopup} ref={popup} onMouseDown={(e) => e.preventDefault()}>
+    <div className={inline ? styles.inlinePopup + " " + styles.placePopup : styles.placePopup} ref={popup} onMouseDown={(e) => e.preventDefault()}>
       {hasOptions && <ul className={styles.placeOptions} role="listbox" aria-label="Sugerencias de lugares" id={id + "-options"} ref={list}>
         {options.map((o, i) => <li key={o.lodgingId ?? `${o.label}|${o.point?.join(",")}`} id={id + "-" + i} role="option" aria-selected={i === active}
           aria-label={o.label} onClick={() => choose(o)}>
@@ -167,6 +173,6 @@ export function PlaceSearchInput({ label, value, hasPoint, inDialog = false, req
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>{field}
       </span> : field}
     </label>
-    {suggestions && (inDialog ? suggestions : createPortal(suggestions, document.body))}
+    {suggestions && (inline ? suggestions : createPortal(suggestions, document.body))}
   </>;
 }

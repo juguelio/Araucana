@@ -47,7 +47,7 @@ function PointDialog({ label, initialName, initialPoint, maxLength, scope, onSav
     <dialog ref={dialog} className={styles.pointDialog} aria-labelledby={titleId} onCancel={onClose}>
       <h2 id={titleId}>Ubicación {label}</h2>
       <div className={styles.dialogSearch}>
-        <PlaceSearchInput inDialog label="Buscar lugar o dirección" value={name} hasPoint={Boolean(point)} scope={scope} maxLength={maxLength}
+        <PlaceSearchInput inline label="Buscar lugar o dirección" value={name} hasPoint={Boolean(point)} scope={scope} maxLength={maxLength}
           onChange={(value, location, approximate) => {
             setName(value);
             mark(location, location ? (approximate ? 15 : 18) : undefined);

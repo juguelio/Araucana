@@ -129,9 +129,9 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
 
   function renderForm(search: ReactNode, legs: PrivateAirportLeg[], flightError: string) {
     return <form onSubmit={event => submit(event, legs)} inert={pending} className="private-transfer-form">
-      <BookingRoutePanel>{search}</BookingRoutePanel>
+      <h2 className="route-title">Traslado privado de aeropuerto</h2>
+      <BookingRoutePanel privateRoute>{search}</BookingRoutePanel>
       <div className="form-panel checkout-panel private-transfer-details">
-        <h2 className="route-title">Traslado privado de aeropuerto</h2>
         {flightError && <p className="error" role="alert">{flightError}</p>}
         {legs.map((leg, i) => {
           const [draft, change] = i === 0 ? [first, setFirst] as const : [second, setSecond] as const;
@@ -167,11 +167,6 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
     </form>;
   }
 
-  function hasManualFlight(index: number, direction: PrivateAirportLeg["direction"], date: string) {
-    const draft = index === 0 ? first : second;
-    return draft.manualFor === manualKey({ direction, date }) && draft.number.trim().length >= 3 && Boolean(draft.time);
-  }
-
   function placeLabel(index: number, direction: PrivateAirportLeg["direction"]) {
     const { stops } = index === 0 ? first : second;
     const place = stops[0].destination.trim();
@@ -199,7 +194,7 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
       {privateBase ? "Traslado privado · este recorrido lleva una nave exclusiva" : "Privada · nave exclusiva para el grupo"}
     </label>
   );
-  return <PrivateAirportContext.Provider value={privada ? { hasManualFlight, placeLabel, renderPlaces, renderForm } : null}>
+  return <PrivateAirportContext.Provider value={privada ? { placeLabel, renderPlaces, renderForm } : null}>
     <PrivateAirportChoiceContext.Provider value={choice}>{children}</PrivateAirportChoiceContext.Provider>
   </PrivateAirportContext.Provider>;
 }

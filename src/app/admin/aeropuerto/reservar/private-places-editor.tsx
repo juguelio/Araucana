@@ -1,21 +1,15 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent } from "react";
-import { municipalLodgingsSource, suggestMunicipalLodgings } from "@/lib/airport/lodging-catalogue";
-import { splitPlaceQuery } from "@/lib/airport/place-search-area";
-import type { AirportPlaceSuggestion } from "@/lib/airport/place-suggestions";
-import { fetchPlaceSuggestions } from "@/lib/airport/client-place-suggestions";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { privatePassengerCount, type PrivateStop } from "@/lib/airport/private-transfer";
 import { initialAirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
-import { searchGoogleAirportPlaces, type GoogleSuggestion } from "@/lib/airport/google-place-search";
+import { PlaceSearchInput, type PlaceSearchOption } from "@/components/place-search-input";
 import { googlePickupConfigured } from "@/lib/airport/google-maps";
 import { AirportDraggableMap } from "@/components/airport-draggable-map";
 import { AirportGooglePickup } from "@/components/airport-google-pickup";
 import { MapPointAddress } from "@/components/map-point-address";
 import type { CreatorPlace } from "../../reservas/nueva/creator-places";
 import "./private-places-editor.css";
-
-type Place = AirportPlaceSuggestion | GoogleSuggestion;
 
 function StopPlaceInput({ label, value, point, base, disabled, mapOpen, showMap, onChange }: {
   label: string; value: string; point?: PickupPoint | null; base?: CreatorPlace; disabled: boolean; mapOpen: boolean;
@@ -24,51 +18,11 @@ function StopPlaceInput({ label, value, point, base, disabled, mapOpen, showMap,
   const id = useId();
   const [mode, setMode] = useState<"map" | "manual">(value && !point ? "manual" : "map");
   const [query, setQuery] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [matches, setMatches] = useState<Place[]>([]);
-  const [active, setActive] = useState(-1);
-  const [searching, setSearching] = useState(false);
-  const [resolving, setResolving] = useState<Place | null>(null);
+  const [resolving, setResolving] = useState<PlaceSearchOption | null>(null);
   const [notice, setNotice] = useState("");
   const [approximate, setApproximate] = useState(false);
   const [google, setGoogle] = useState(googlePickupConfigured);
   const [reversePoint, setReversePoint] = useState<PickupPoint | null>(null);
-  const token = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
-  const list = useRef<HTMLUListElement>(null);
-  const term = editing && mode === "map" ? query.trim() : "";
-  const withLocality = base && !splitPlaceQuery(term).context ? `${term}, ${base.name}` : term;
-  const searchTerm = withLocality.length <= 160 ? withLocality : term;
-  const canSearch = term.length >= 3 && term.length <= 160;
-  const open = canSearch && matches.length > 0;
-
-  useEffect(() => {
-    if (!canSearch) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    const local = suggestMunicipalLodgings(searchTerm).slice(0, 8);
-    setMatches(local);
-    setSearching(true);
-    const timer = setTimeout(async () => {
-      try {
-        let remote: Place[] = [];
-        if (google) remote = await searchGoogleAirportPlaces(searchTerm, token, signal, "private").catch(() => []);
-        if (signal.aborted) return;
-        if (!remote.length) {
-          remote = await fetchPlaceSuggestions(searchTerm, "private", signal);
-        }
-        if (!signal.aborted) {
-          setMatches([...new Map([...local, ...remote].map(place => [place.label, place])).values()].slice(0, 10));
-          setActive(-1);
-        }
-      } catch {
-        // El catálogo local sigue disponible durante una caída del proveedor.
-      } finally {
-        if (!signal.aborted) setSearching(false);
-      }
-    }, 350);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [canSearch, searchTerm, google]);
-
   const resolved = useEffectEvent((name: string, location: PickupPoint | null, approximateLocation: boolean) => {
     setApproximate(approximateLocation);
     setResolving(null);
@@ -87,12 +41,7 @@ function StopPlaceInput({ label, value, point, base, disabled, mapOpen, showMap,
       let location: PickupPoint | null = null;
       let approximateLocation = false;
       try {
-        if (place.source === "google") {
-          const selected = place.toPlace();
-          await selected.fetchFields({ fields: ["location"] });
-          approximateLocation = place.types.some(type => ["locality", "sublocality", "neighborhood", "route", "administrative_area_level_3"].includes(type));
-          if (selected.location) location = [selected.location.lat(), selected.location.lng()];
-        } else if (place.lodgingId) {
+        if (place.lodgingId) {
           const response = await fetch("/api/v1/airport/address", {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ kind: "lodging", id: place.lodgingId }),
@@ -113,21 +62,14 @@ function StopPlaceInput({ label, value, point, base, disabled, mapOpen, showMap,
     return () => controller.abort();
   }, [resolving]);
 
-  useEffect(() => {
-    if (open && active >= 0) list.current?.children[active]?.scrollIntoView({ block: "nearest" });
-  }, [open, active]);
-
-  function select(place: Place) {
+  function select(place: PlaceSearchOption) {
     const name = place.label.slice(0, 200);
-    const known = place.source !== "google" ? place.point : null;
+    const known = place.point;
     setQuery(name);
     setReversePoint(null);
-    setEditing(false);
-    setActive(-1);
     setNotice("");
-    token.current = null;
     showMap();
-    setApproximate(place.source !== "google" && place.approximate);
+    setApproximate(place.approximate);
     if (known) {
       setResolving(null);
       onChange(name, known);
@@ -143,26 +85,9 @@ function StopPlaceInput({ label, value, point, base, disabled, mapOpen, showMap,
     setApproximate(false);
     setQuery(name);
     setResolving(null);
-    setEditing(false);
     setNotice("");
     setReversePoint(needsAddress ? location : null);
     onChange(name, location);
-  }
-
-  function keyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      if (open) select(matches[active < 0 ? 0 : active]);
-    } else if (event.key === "Escape" && open) {
-      event.preventDefault();
-      event.stopPropagation();
-      setEditing(false);
-    } else if (open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-      event.preventDefault();
-      setActive(current => event.key === "ArrowDown"
-        ? (current + 1) % matches.length
-        : (current <= 0 ? matches.length - 1 : current - 1));
-    }
   }
 
   function changeMode(next: "manual" | "map") {
@@ -170,18 +95,13 @@ function StopPlaceInput({ label, value, point, base, disabled, mapOpen, showMap,
     setResolving(null);
     setReversePoint(null);
     setNotice("");
-    setEditing(next === "map");
     onChange(next === "manual" ? query.trim() : "");
     if (next === "map") showMap();
   }
 
-  const sources = new Set(matches.map(place =>
-    place.source === "municipal" && place.lodgingId?.startsWith("nqn-") ? "provincial" : place.source));
-  return <div className="private-place-input" onBlur={event => {
-    if (!event.currentTarget.contains(event.relatedTarget)) setEditing(false);
-  }}>
-    <label htmlFor={id}>{label}</label>
+  return <div className="private-place-input" data-place-search-group>
     {mode === "manual" ? <>
+      <label htmlFor={id}>{label}</label>
       <input id={id} type="text" maxLength={200} disabled={disabled} value={value}
         placeholder="Anotá la dirección y la localidad"
         onChange={e => { setQuery(e.target.value); onChange(e.target.value); }} />
@@ -189,31 +109,10 @@ function StopPlaceInput({ label, value, point, base, disabled, mapOpen, showMap,
       <button type="button" className="private-place-map-action" disabled={disabled}
         onClick={() => changeMode("map")}>Buscar en el mapa</button>
     </> : <>
-      <input id={id} type="text" role="combobox" aria-autocomplete="list" aria-expanded={open}
-        aria-controls={open ? id + "-options" : undefined}
-        aria-activedescendant={open && active >= 0 ? id + "-" + active : undefined}
-        autoComplete="off" maxLength={200} disabled={disabled} placeholder="Hotel, dirección o localidad"
-        value={query} onKeyDown={keyDown} onFocus={() => { showMap(); if (!point && !resolving) setEditing(true); }}
-        onChange={event => {
-          setMatches([]); setActive(-1); setEditing(true); setQuery(event.target.value);
-          setResolving(null); setReversePoint(null); setNotice(""); onChange("");
+      <PlaceSearchInput inline disabled={disabled} label={label} value={query} hasPoint={Boolean(point)} maxLength={200}
+        onSelect={select} onChange={text => {
+          setQuery(text); setResolving(null); setReversePoint(null); setNotice(""); onChange(""); showMap();
         }} />
-      {open && <>
-        <ul className="private-place-options" ref={list} id={id + "-options"} role="listbox" aria-label="Sugerencias de lugares">
-          {matches.map((place, i) => <li key={place.source + place.label} id={id + "-" + i} role="option"
-            aria-selected={i === active} onMouseDown={event => event.preventDefault()}
-            onClick={() => select(place)}>{place.label}</li>)}
-        </ul>
-        <div className="private-place-sources">
-          {sources.has("google") && <span translate="no">Google Maps</span>}
-          {sources.has("municipal") && <a href={municipalLodgingsSource} target="_blank" rel="noreferrer">Turismo San Martín de los Andes</a>}
-          {sources.has("provincial") && <a href="https://turismo.neuquen.gob.ar/alojamientos/" target="_blank" rel="noreferrer">Turismo Neuquén</a>}
-          {sources.has("georef") && <a href="https://www.argentina.gob.ar/georef" target="_blank" rel="noreferrer">GeoRef Argentina</a>}
-          {sources.has("locationiq") && <a href="https://locationiq.com" target="_blank" rel="noreferrer">LocationIQ</a>}
-          {(sources.has("photon") || sources.has("locationiq")) && <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>}
-        </div>
-      </>}
-      {canSearch && !open && <small role="status">{searching ? "Buscando lugares…" : "Sin coincidencias. Podés marcar el punto o anotar la dirección."}</small>}
       {resolving && <small role="status">Ubicando el lugar en el mapa…</small>}
       {notice && <small role="status">{notice}</small>}
       <button type="button" className="private-place-map-action" disabled={disabled} onClick={() => changeMode("manual")}>Anotar dirección</button>

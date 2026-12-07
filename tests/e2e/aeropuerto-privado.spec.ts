@@ -46,13 +46,13 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   const stops = ["Hotel Lago, Villa La Angostura", "Cabañas del Río, Junín", "Hostería del Bosque, Traful"];
   await page.route("**/api/v1/airport/address", async route => {
     const query = route.request().postDataJSON();
-    const matches = query.kind === "suggestions" && query.scope === "private" && query.address === "Hotel Lago"
+    const matches = query.kind === "suggestions" && query.scope === "worldwide" && query.address === "Hotel Lago"
       ? [{ label: stops[0], point: [-40.765, -71.644], source: "photon", precision: "exact", approximate: false }]
       : [];
     await route.fulfill({ json: { matches } });
   });
   const hacia = page.locator('[data-private-leg="ida"] [data-campo="hacia"]');
-  await hacia.click();
+  if (await hacia.getAttribute("aria-expanded") !== "true") await hacia.click();
   await page.getByRole("combobox", { name: "Destino 1" }).fill("Hotel Lago");
   await page.getByRole("option", { name: stops[0], exact: true }).click();
   const map = page.getByRole("region", { name: "Mapa del punto del traslado" }).first();
@@ -195,7 +195,7 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
   await privada.check();
   const ida = page.locator('[data-private-leg="ida"]');
   const vuelta = page.locator('[data-private-leg="vuelta"]');
-  await expect(ida.locator('[data-private-panel="paradas-ida"]')).toHaveCount(0);
+  await expect(ida.locator('[data-private-panel="paradas-ida"]')).toBeVisible();
   const titular = page.locator('[name="firstName"]');
   await titular.fill("Luz");
   await page.getByRole("button", { name: "Invertir origen y destino" }).click();
@@ -211,6 +211,7 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
   await expect(page.locator('[data-campo="DEPARTURE"]')).toContainText(departure.number);
   await page.getByRole("link", { name: /Agregar vuelta/ }).click();
   await expect(privada).toBeChecked();
+  await expect(vuelta).toBeVisible();
   await comprobarUbicacion();
   await expect(page.locator('[data-campo="DEPARTURE"]')).toContainText(departure.number);
   const inbound = page.locator('[data-campo="ARRIVAL"]');

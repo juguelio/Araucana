@@ -187,7 +187,7 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
           disabled={pending} onClick={() => chooseService(key as CreatorService)}>{label}</button>
       ))}
     </div>
-    <BookingRouteFieldsContext.Provider value={{ fields, pending }}>
+    <BookingRouteFieldsContext.Provider value={{ fields, pending, swap }}>
       {children}
     </BookingRouteFieldsContext.Provider>
   </>;
