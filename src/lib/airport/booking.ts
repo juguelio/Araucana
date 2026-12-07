@@ -20,7 +20,7 @@ import { recordReservationCreated } from "@/lib/audit/reservation";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "./offered-flights";
 import type { AirportExtras } from "./extras";
 import { getAirportExtras } from "./extras-settings";
-import { airportPickupStart } from "./pickup-start";
+import { airportPickupStart, privateDeparturePickup } from "./pickup-start";
 import { horaEfectivaDelVuelo } from "./effective-time";
 import type { AirportCoverage } from "./pickup-zone";
 import { getAirportCoverage } from "./pickup-zone-settings";
@@ -332,6 +332,23 @@ async function buscarVueloDelTramo(
       }));
   }
   if (!vuelo) throw new BookingError("FLIGHT_NOT_FOUND", "Flight not found for that date");
+
+  if (privado?.pickupTime) {
+    if (tramo.direction !== "DEPARTURE" || vuelo.source !== "PASAJERO") {
+      throw new BookingError("PICKUP_COORDINATION_INVALID", "La recorrida sólo se puede coordinar aquí para una partida privada.");
+    }
+    const flightTime = new Date(vuelo.scheduledAt.getTime() + TZ_OFFSET_MIN * 60_000).toISOString().slice(11, 16);
+    const start = privateDeparturePickup(tramo.serviceDate, flightTime, privado.pickupTime);
+    if (start >= vuelo.scheduledAt || (vuelo.estimatedAt && start >= vuelo.estimatedAt)) {
+      throw new BookingError("PICKUP_COORDINATION_INVALID", "La recorrida debe empezar antes de la partida.");
+    }
+    if (vuelo.pickupStartOverrideAt?.getTime() !== start.getTime()) {
+      if (vuelo.pickupGroupId || vuelo.pickupStartOverrideAt) {
+        throw new BookingError("PICKUP_COORDINATION_CONFLICT", "Este vuelo ya tiene una recorrida coordinada. Revisá la hora en Aeropuerto.");
+      }
+      vuelo = await tx.flight.update({ where: { id: vuelo.id }, data: { pickupStartOverrideAt: start }, include: incluirCupoDelVuelo });
+    }
+  }
 
   const disponible = tramo.privateTransfer ? 1 : (await leerCupoDeRecorrida(tx, vuelo)).disponibles;
   const motivo = motivoNoReservable(vuelo, disponible, new Date(), corteArriboMinutos, corteSalidaMinutos);

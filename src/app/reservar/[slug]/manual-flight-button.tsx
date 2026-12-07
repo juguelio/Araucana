@@ -5,13 +5,14 @@ import { createPortal } from "react-dom";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import "@/app/admin/reservas/row-modal.css";
 
-export type ManualFlight = { number: string; time: string; airline: string; origin: string };
+export type ManualFlight = { number: string; time: string; airline: string; origin: string; pickupTime?: string };
 export const emptyFlight: ManualFlight = { number: "", time: "", airline: "", origin: "" };
 
-export function ManualFlightButton({ value, direction, leg, onChange }: {
+export function ManualFlightButton({ value, direction, leg, coordinatePickup = false, onChange }: {
   value: ManualFlight | null;
   direction: "ARRIVAL" | "DEPARTURE";
   leg?: string;
+  coordinatePickup?: boolean;
   onChange: (flight: ManualFlight | null) => void;
 }) {
   const [draft, setDraft] = useState<ManualFlight | null>(null);
@@ -19,6 +20,8 @@ export function ManualFlightButton({ value, direction, leg, onChange }: {
   const numberInput = useRef<HTMLInputElement>(null);
   const titleId = useId();
   const open = draft !== null;
+  const showPickup = coordinatePickup && direction === "DEPARTURE";
+  const sameTime = showPickup && Boolean(draft?.pickupTime) && draft?.pickupTime === draft?.time;
   useEffect(() => {
     if (open) {
       dialog.current?.showModal();
@@ -40,7 +43,7 @@ export function ManualFlightButton({ value, direction, leg, onChange }: {
       <form className="reservas-modal-form" onSubmit={event => {
         event.preventDefault();
         event.stopPropagation();
-        if (draft.number.trim().length < 3 || !draft.time) return;
+        if (draft.number.trim().length < 3 || !draft.time || sameTime) return;
         onChange({ ...draft, number: draft.number.trim().toUpperCase() });
         dialog.current?.close();
       }}>
@@ -50,6 +53,12 @@ export function ManualFlightButton({ value, direction, leg, onChange }: {
         </label>
         <TemporalField label={direction === "ARRIVAL" ? "Hora de llegada" : "Hora de salida"} kind="time" required
           value={draft.time} onValueChange={time => setDraft({ ...draft, time })} />
+        {showPickup && <>
+          <TemporalField label="Coordinar recorrida" kind="time" value={draft.pickupTime ?? ""}
+            onValueChange={pickupTime => setDraft({ ...draft, pickupTime })} />
+          {sameTime && <small role="alert">La recorrida debe empezar antes de la salida del vuelo.</small>}
+          {draft.time && draft.pickupTime && draft.pickupTime > draft.time && <small>La recorrida empieza el día anterior al vuelo.</small>}
+        </>}
         <label>Aerolínea u operador (opcional)
           <input maxLength={60} value={draft.airline} onChange={event => setDraft({ ...draft, airline: event.target.value })} />
         </label>
@@ -62,7 +71,7 @@ export function ManualFlightButton({ value, direction, leg, onChange }: {
         }}>Volver a elegir de la lista</button>}
         <div className="manual-flight-actions">
           <button className="ghost-button" type="button" onClick={() => dialog.current?.close()}>Cancelar</button>
-          <button className="button" type="submit" disabled={draft.number.trim().length < 3 || !draft.time}>Guardar vuelo</button>
+          <button className="button" type="submit" disabled={draft.number.trim().length < 3 || !draft.time || sameTime}>Guardar vuelo</button>
         </div>
       </form>
     </dialog>, document.body)}

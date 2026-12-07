@@ -14,7 +14,7 @@ import { aeropuertoLabel, tramoDeVuelo } from "@/lib/airport/airports";
 import { PrivateAirportChoiceContext, PrivateAirportContext } from "./private-airport-context";
 import { useAirportSearch, type FlightOption } from "./airport-search";
 import { statusLabel } from "@/lib/airport/flights";
-import { AIRPORT_PICKUP_COPY, airportPickupDateTime, airportPickupStart } from "@/lib/airport/pickup-start";
+import { AIRPORT_PICKUP_COPY, airportPickupDateTime, airportPickupStart, privateDeparturePickup } from "@/lib/airport/pickup-start";
 import type { LugarDeOtroServicio } from "./ida-y-vuelta/trip-search-bar";
 import { reservationPriceOverride, reservationPriceError } from "@/lib/booking/admin-price";
 import { nuevaClaveDeIdempotencia } from "@/lib/booking/idempotency";
@@ -244,6 +244,8 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
   const esPrivado = Boolean(manualFlight);
   const { number: privadoNumero, airline: privadoOperador, origin: privadoOrigen, time: privadoHora } = manualFlight ?? emptyFlight;
 
+  const pickupTime = fromAdmin && sentido === "DEPARTURE" ? manualFlight?.pickupTime : undefined;
+
   const vueloRef = useRef<HTMLDivElement>(null);
   const lugaresRef = useRef<HTMLElement>(null);
   const datosRef = useRef<HTMLElement>(null);
@@ -257,16 +259,16 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
   const claveDeIdempotencia = useRef("");
   useEffect(() => {
     claveDeIdempotencia.current = "";
-  }, [selectedId, date, sentido, esPrivado, privadoNumero, privadoHora]);
+  }, [selectedId, date, sentido, esPrivado, privadoNumero, privadoHora, pickupTime]);
 
   const privadoListo = privadoNumero.trim().length >= 3 && /^\d{2}:\d{2}$/.test(privadoHora);
   const sentidoDelVuelo = esPrivado ? sentido : selected?.direction ?? sentido;
   const normalPickupStart = esPrivado
-    ? privadoListo ? airportPickupStart({ direction: sentidoDelVuelo, scheduledAt: new Date(`${date}T${privadoHora}:00-03:00`) }) : null
+    ? privadoListo ? airportPickupStart({ direction: sentidoDelVuelo, pickupStartOverrideAt: pickupTime ? privateDeparturePickup(date, privadoHora, pickupTime) : null, scheduledAt: new Date(`${date}T${privadoHora}:00-03:00`) }) : null
     : selected?.pickupStartAt ? new Date(selected.pickupStartAt) : null;
   const esPaihuen = isPaihuen(pickupName, pickupAddress, pickupPoint);
   const pickupStart = paihuenPickupTime(normalPickupStart, esPaihuen && sentidoDelVuelo === "DEPARTURE");
-  const pickupStartLabel = !esPrivado && selected?.pickupStartCoordinated ? "Inicio de recorrida" : "Inicio estimado de recorrida";
+  const pickupStartLabel = (esPrivado ? pickupTime : selected?.pickupStartCoordinated) ? "Inicio de recorrida" : "Inicio estimado de recorrida";
   const mostrarRecorrida = sentidoDelVuelo === "DEPARTURE" && (esPrivado ? privadoListo : Boolean(selected));
   const horaDeRecorrida = normalPickupStart && Number.isFinite(normalPickupStart.getTime())
     ? horaArgentina(normalPickupStart)
@@ -527,6 +529,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                   number: privadoNumero.trim().toUpperCase(),
                   airline: privadoOperador.trim() || undefined,
                   origin: privadoOrigen.trim() || undefined,
+                  pickupTime: pickupTime || undefined,
                   scheduledAt: `${date}T${privadoHora}:00-03:00`
                 }
               }
@@ -556,7 +559,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
     <div ref={vueloRef}>
       <PrivateAirportChoiceContext.Provider value={<div className="airport-flight-tools">
         {privateChoice}
-        <ManualFlightButton direction={sentido} value={manualFlight} onChange={flight => {
+        <ManualFlightButton coordinatePickup={fromAdmin} direction={sentido} value={manualFlight} onChange={flight => {
           setManualFlight(flight);
           setSelectedId("");
           setError("");

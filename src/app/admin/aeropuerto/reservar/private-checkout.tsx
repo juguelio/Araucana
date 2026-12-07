@@ -36,6 +36,7 @@ function legPayload(leg: PrivateAirportLeg, draft: Draft, agency: string) {
     flightNumber: leg.flight?.number ?? manual?.number ?? "",
     serviceDate: leg.date,
     privateFlight: manual ? { number: manual.number, scheduledAt: `${leg.date}T${manual.time}:00-03:00`,
+      pickupTime: leg.direction === "DEPARTURE" ? manual.pickupTime || undefined : undefined,
       airline: manual.airline.trim() || undefined, origin: manual.origin.trim() || undefined } : undefined,
     privateTransfer: {
       flightId: leg.flight?.id, stops: draft.stops, crew: draft.crew.length ? draft.crew : undefined,
@@ -136,7 +137,7 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
           {legs.map((leg, i) => {
             const [draft, change] = i === 0 ? [first, setFirst] as const : [second, setSecond] as const;
             const key = manualKey(leg);
-            return <ManualFlightButton key={key} direction={leg.direction} leg={legs.length > 1 ? (i === 0 ? "Ida" : "Vuelta") : undefined}
+            return <ManualFlightButton coordinatePickup key={key} direction={leg.direction} leg={legs.length > 1 ? (i === 0 ? "Ida" : "Vuelta") : undefined}
               value={!leg.flight && draft.manualFor === key ? draft.manualFlight : null} onChange={flight => {
                 leg.clearFlight();
                 change(current => ({ ...current, manualFor: key, manualFlight: flight }));

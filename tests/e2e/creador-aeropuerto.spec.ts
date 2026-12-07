@@ -218,6 +218,7 @@ test("cargar un vuelo en el modal conserva la elección al cancelar y actualiza 
   await expect(number).toHaveValue("");
   await number.fill("LV-ABC");
   await modal.getByRole("textbox", { name: "Hora de salida" }).fill("1430");
+  await modal.getByRole("textbox", { name: "Coordinar recorrida" }).fill("1217");
   await modal.getByLabel("A dónde va (opcional)").fill("Mendoza");
   await modal.getByRole("button", { name: "Guardar vuelo" }).click();
   await expect(modal).toBeHidden();
@@ -225,6 +226,17 @@ test("cargar un vuelo en el modal conserva la elección al cancelar y actualiza 
   await expect(page.locator(".checkout-summary")).toContainText("LV-ABC");
   await expect(page.locator(".checkout-summary")).toContainText("14:30");
   await expect(page.locator(".checkout-summary")).toContainText("Mendoza");
+  await expect(page.locator(".checkout-summary")).toContainText("Inicio de recorrida: 12:17");
+  await page.getByRole("checkbox", { name: "Salir desde la sucursal" }).check();
+  await page.getByLabel("Nombre", { exact: true }).fill("Sol");
+  await page.getByLabel("Apellido", { exact: true }).fill("Recorrida");
+  await page.getByLabel("Codigo de pais").selectOption("+54");
+  await page.getByLabel("Telefono", { exact: true }).fill("9 294 400 0000");
+  await page.locator("aside").getByRole("button", { name: "Reservar", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
+  const code = new URL(page.url()).pathname.split("/").at(-1)!;
+  const saved = await db.reservation.findUniqueOrThrow({ where: { code }, include: { airportDetails: { include: { flight: true } } } });
+  expect(saved.airportDetails?.flight?.pickupStartOverrideAt).toEqual(new Date(day + "T12:17:00-03:00"));
 });
 
 test("al activar el privado permite elegir un punto fuera del país antes del vuelo", async ({ page }) => {
