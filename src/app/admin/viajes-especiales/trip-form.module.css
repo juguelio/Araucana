@@ -81,7 +81,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-@container (min-width: 721px) {
+@container (min-width: 993px) {
   .itineraryBar[data-new] {
     grid-template-columns: repeat(2, minmax(0, 1.25fr)) minmax(0, 1.1fr) minmax(0, 1fr);
   }
@@ -160,8 +160,13 @@
   margin-top: 14px;
 }
 
+@container (max-width: 992px) {
+  .itinerary .itineraryBar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @container (max-width: 720px) {
-  .itinerary .itineraryBar,
   .pointGroup .pointRow {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

@@ -1,4 +1,4 @@
-.labelGroup { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.labelGroup { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; min-width: 0; }
 .field {
   display: inline-flex;
   align-items: stretch;
@@ -67,8 +67,10 @@
 }
 .dialog { padding: 14px; outline: none; }
 .dialog .title { margin: 0 0 12px; font: 700 17px/1.3 var(--body); color: var(--primary-deep); }
-.fields { display: flex; align-items: start; gap: 10px; }
-.part { flex: 1; min-width: 0; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px; }
+.part { grid-column: 1 / -1; min-width: 0; }
+.clockPart { display: grid; gap: 4px; min-width: 0; font: 600 13px/1.25 var(--body); color: var(--ink-soft); }
+.clockPart select { width: 100%; min-height: 44px; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background-color: white; color: var(--ink); font: 400 16px/1.25 var(--body); font-variant-numeric: tabular-nums; }
 .part label { display: block; padding: 0; margin: 0 0 4px; font: 600 13px/1.25 var(--body); color: var(--ink-soft); }
 .part :global(.react-aria-DateInput) {
   display: flex;

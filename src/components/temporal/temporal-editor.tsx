@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Button, Calendar, CalendarCell, CalendarGrid, DateField, DateInput, DateSegment,
-  Dialog, Heading, I18nProvider, Label, TimeField } from "react-aria-components";
-import { CalendarDate, parseDate, parseTime, today, type Time } from "@internationalized/date";
+  Dialog, Heading, I18nProvider, Label } from "react-aria-components";
+import { CalendarDate, parseDate, today } from "@internationalized/date";
 import { ZONA_OPERATIVA } from "@/lib/booking/schedule-days";
 import { useTemporalCopy } from "./locale";
 import { isOffered, type TemporalKind, type TemporalLimits } from "./values";
@@ -24,9 +24,9 @@ function validDay(raw?: string) {
   try { return raw ? parseDate(raw.slice(0, 10)) : null; } catch { return null; }
 }
 
-function validTime(raw?: string) {
-  try { return raw ? parseTime(raw) : null; } catch { return null; }
-}
+const clockOptions = (count: number) => Array.from({ length: count }, (_, n) => String(n).padStart(2, "0"));
+const hours = clockOptions(24);
+const minutes = clockOptions(60);
 
 function MonthGrid({ value, focus, onFocus, onSelect, limits }: {
   value: string; focus: CalendarDate; onFocus: (date: CalendarDate) => void;
@@ -60,7 +60,9 @@ export function TemporalEditor({ kind, value, initialDate, label, required, limi
   const hasTime = kind === "time" || kind === "datetime-local";
   const initialDay = validDay(kind === "month" && value ? value + "-01" : value) ?? validDay(initialDate);
   const [day, setDay] = useState(initialDay);
-  const [time, setTime] = useState<Time | null>(() => validTime(kind === "time" ? value : value.split("T")[1]));
+  const [initialHour = "", initialMinute = ""] = (kind === "time" ? value : value.split("T")[1] ?? "").split(":");
+  const [hour, setHour] = useState(initialHour);
+  const [minute, setMinute] = useState(initialMinute);
   const [month, setMonth] = useState(kind === "month" ? value : "");
   const current = today(ZONA_OPERATIVA);
   const dayLimits = { min: limits.min?.slice(0, 10), max: limits.max?.slice(0, 10), availableValues: limits.availableValues };
@@ -70,7 +72,7 @@ export function TemporalEditor({ kind, value, initialDate, label, required, limi
   const latest = validDay(kind === "month" && limits.max ? limits.max + "-01" : limits.max);
   const [focus, setFocus] = useState(initialDay ?? first ??
     (earliest && current.compare(earliest) < 0 ? earliest : latest && current.compare(latest) > 0 ? latest : current));
-  const timeString = time?.toString().slice(0, 5) ?? "";
+  const timeString = hour && minute ? `${hour}:${minute}` : "";
   const selected = kind === "month" ? month : kind === "date" ? day?.toString() :
     kind === "time" ? timeString : day && timeString ? `${day}T${timeString}` : "";
   const offered = Boolean(selected && isOffered(selected, limits));
@@ -88,10 +90,20 @@ export function TemporalEditor({ kind, value, initialDate, label, required, limi
           <Label>{copy.date}</Label>
           <DateInput>{segment => <DateSegment segment={segment} />}</DateInput>
         </DateField>}
-        {hasTime && <TimeField value={time} onChange={setTime} hourCycle={24} granularity="minute" className={styles.part}>
-          <Label>{copy.time}</Label>
-          <DateInput>{segment => <DateSegment segment={segment} />}</DateInput>
-        </TimeField>}
+        {hasTime && <>
+          <label className={styles.clockPart}>{copy.hours}
+            <select value={hour} onChange={event => setHour(event.target.value)}>
+              <option value="" disabled>HH</option>
+              {hours.map(h => <option key={h} value={h}>{h}</option>)}
+            </select>
+          </label>
+          <label className={styles.clockPart}>{copy.minutes}
+            <select value={minute} onChange={event => setMinute(event.target.value)}>
+              <option value="" disabled>MM</option>
+              {minutes.map(m => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </label>
+        </>}
       </div>}
       {hasDay && <>
         <div className={styles.shortcuts}>

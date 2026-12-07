@@ -35,11 +35,26 @@ test("salida y fin opcional en móvil conservan minutos y permiten cancelar y bo
   await page.getByRole("button", { name: "Abrir selector · Salida" }).click();
   const dialog = page.getByRole("dialog", { name: "Salida", exact: true });
   await expect(dialog.getByRole("grid")).toBeVisible();
-  const hour = dialog.getByRole("group", { name: "Hora", exact: true });
-  await hour.getByRole("spinbutton").first().focus();
-  await page.keyboard.type("0817");
+  const hours = dialog.getByRole("combobox", { name: "Hora", exact: true });
+  const minutes = dialog.getByRole("combobox", { name: "Minutos", exact: true });
+  await expect(hours.locator("option:enabled")).toHaveCount(24);
+  await expect(minutes.locator("option:enabled")).toHaveCount(60);
+  await expect(minutes).toHaveValue("10");
+  await hours.selectOption("23");
+  await minutes.selectOption("59");
   await dialog.getByRole("button", { name: "Aplicar" }).click();
-  await expect(field).toHaveValue("07/05/2032 08:17");
+  await expect(field).toHaveValue("07/05/2032 23:59");
+  for (const width of [390, 800, 1100, 1400]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await field.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await page.getByRole("button", { name: "Abrir selector · Salida" }).click();
+  await expect(hours).toHaveValue("23");
+  await expect(minutes).toHaveValue("59");
+  await minutes.selectOption("08");
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await expect(field).toHaveValue("07/05/2032 23:59");
+  await page.setViewportSize({ width: 390, height: 844 });
 
   const addEnd = page.getByRole("button", { name: "+ Agregar fecha de fin", exact: true });
   await addEnd.click();
@@ -100,4 +115,19 @@ test("la planilla pública valida el nacimiento, envía el día civil y restable
   } finally {
     await db.specialTrip.delete({ where: { id: trip.id } });
   }
+});
+
+test("un horario vacío permite elegir medianoche y conserva el valor enviado", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/reservas/nueva?servicio=especial");
+  const field = page.getByRole("textbox", { name: "Hora de inicio del recorrido" });
+  await field.press("Alt+ArrowDown");
+  const dialog = page.getByRole("dialog", { name: "Hora de inicio del recorrido" });
+  const apply = dialog.getByRole("button", { name: "Aplicar" });
+  await dialog.getByRole("combobox", { name: "Minutos" }).selectOption("00");
+  await expect(apply).toBeDisabled();
+  await dialog.getByRole("combobox", { name: "Hora", exact: true }).selectOption("00");
+  await apply.click();
+  await expect(field).toHaveValue("00:00");
+  expect(await field.evaluate(el => new FormData((el as HTMLInputElement).form!).get("startTime"))).toBe("00:00");
 });
