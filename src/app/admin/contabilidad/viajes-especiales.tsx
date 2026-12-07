@@ -1,7 +1,6 @@
-import { randomUUID } from "node:crypto";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
-import { TripPaymentForm } from "../viajes-especiales/trip-payment-form";
-import { MAX_TRIP_PAYMENTS, dateOnly, parseMoney, paymentKinds } from "@/lib/special-trips/data";
+import { CobrosDelViaje } from "../viajes-especiales/cobros-del-viaje";
+
 import { PlataDeViajes } from "../clientes/corporativos/plata-de-viajes";
 import Link from "next/link";
 import { Cifras } from "@/components/modulo/modulo";
@@ -138,20 +137,36 @@ export async function ViajesEspecialesEnContabilidad({
                       <td data-l="Destino">{v.destino ?? "—"}</td>
                       <td data-l="Pasajeros" className="cc-num">{v.pasajeros ?? "—"}</td>
                       <td data-l="Estado">{ESTADOS[v.status] ?? v.status}{v.billingMode === "INCLUDED" && <small>Incluido en otro servicio</small>}</td>
-                      <td data-l="Acordado" className="cc-num">{p.facturado == null ? <span className="muted">por confirmar</span> : plata(p.facturado, v.currency)}</td>
-                      <td data-l="Pagos registrados">{pagos.length ? <details>
-                        <summary>{plata(p.cobrado, v.currency)} · {pagos.length} {pagos.length === 1 ? "registro" : "registros"}</summary>
-                        <ul>{pagos.map((pago, i) => {
-                          const importe = parseMoney(pago.amount);
-                          return <li key={i}>{pago.kind ? paymentKinds[pago.kind] : "Cobro"} · {pago.date ? pago.date.split("-").reverse().join("/") : "Sin fecha de imputación"} · {importe == null ? "Importe a revisar" : plata(importe, v.currency)}{pago.method && ` · ${pago.method}`}{pago.note && ` · ${pago.note}`}
-                            {dateOnly(pago.date) && importe != null && importe > 0 && <> · <Link href={`/admin/contabilidad?${new URLSearchParams({
-                              seccion: "ingresos", vista: "dia", dia: pago.date, month: pago.date.slice(0, 7), qIngresos: v.client
-                            })}`}>Ver en ingresos</Link></>}
-                          </li>;
-                        })}</ul>{p.noSuma && <small>Excluido del saldo.</small>}
-                      </details> : "Sin pagos"}
-                      {!p.noSuma && (p.saldo === null || p.saldo > 0) && pagos.length < MAX_TRIP_PAYMENTS &&
-                        <TripPaymentForm key={pagos.length} tripId={v.id} currency={v.currency} today={argentinaDateKey()} operationId={randomUUID()} cuenta={enlace().split("?")[1]} />}
+                      <td data-l="Acordado" className="cc-num">
+                        {/* Sin esto, «por confirmar» era un callejón: el precio se cambia en el viaje y desde
+                            la cuenta no había por dónde entrar. Es un enlace al bloque «Precio y cobros». */}
+                        <Link href={`/admin/viajes-especiales/${v.id}/editar#cobros`} title="Acordar el importe y los cobros del viaje">
+                          {/* Cero es «no se cargó el precio», no «gratis»: el 26/12 decía $ 0 y se leía como si el
+                              viaje no costara nada. Se muestra «por confirmar» hasta que alguien lo cargue. */}
+                          {p.facturado == null || p.facturado === 0
+                            ? <span className="muted">por confirmar</span>
+                            : plata(p.facturado, v.currency)}
+                        </Link>
+                      </td>
+                      <td data-l="Pagos registrados">
+                        {pagos.length ? (
+                          <details>
+                            <summary>{plata(p.cobrado, v.currency)} · {pagos.length} {pagos.length === 1 ? "registro" : "registros"}</summary>
+                            <CobrosDelViaje viaje={v} cuenta={enlace().split("?")[1]} hoy={argentinaDateKey()} compacto
+                              hrefIngresos={({ date }) => `/admin/contabilidad?${new URLSearchParams({
+                                seccion: "ingresos", vista: "dia", dia: date, month: date.slice(0, 7), qIngresos: v.client
+                              })}`} />
+                            {p.noSuma && <small>Excluido del saldo.</small>}
+                          </details>
+                        ) : (
+                          <>
+                            <CobrosDelViaje viaje={v} cuenta={enlace().split("?")[1]} hoy={argentinaDateKey()} compacto
+                              hrefIngresos={({ date }) => `/admin/contabilidad?${new URLSearchParams({
+                                seccion: "ingresos", vista: "dia", dia: date, month: date.slice(0, 7), qIngresos: v.client
+                              })}`} />
+                            {p.noSuma && <small>Excluido del saldo.</small>}
+                          </>
+                        )}
                       </td>
                       <td data-l="Saldo" className="cc-num" data-debe={(p.saldo ?? 0) > 0 || undefined}>{p.noSuma || p.saldo == null ? "—" : p.saldo < 0 ? `${plata(-p.saldo, v.currency)} a favor` : plata(p.saldo, v.currency)}</td>
                       <td data-l="Factura">{v.invoice || "—"}</td>

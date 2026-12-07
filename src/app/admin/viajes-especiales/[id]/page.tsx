@@ -6,7 +6,7 @@ import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import {
-  argentina, billingModes, legSchema, MAX_TRIP_PAYMENTS, parseMoney, paymentKinds, paymentSchema,
+  argentina, billingModes, legSchema, parseMoney, paymentSchema,
   pointsForLeg, statuses, tripContactLabel, tripPaymentTotals
 } from "@/lib/special-trips/data";
 import { parseTripLegs, planillaKindsForSpecialTrip } from "@/lib/departure-sheets/applicability";
@@ -17,8 +17,8 @@ import { PlanillasSection } from "./planillas-section";
 import { cadenaDeDias, cantidadDias, esDeVariosDias, estadoDelDia, etiquetaRango, etiquetaRangoLarga, motivoParaNoUnir, ultimoDia } from "@/lib/special-trips/rango";
 import { dateOnly, localInput } from "@/lib/special-trips/data";
 import { unirViajesAction } from "../unir-actions";
-import { TripPaymentForm } from "../trip-payment-form";
-import { eliminarCobroAction, marcarViajePagadoAction } from "../actions";
+import { CobrosDelViaje } from "../cobros-del-viaje";
+import { marcarViajePagadoAction } from "../actions";
 import { TripCancellation } from "../trip-cancellation";
 import "./ficha.css";
 
@@ -265,25 +265,13 @@ export default async function TripPage({ params, searchParams }: { params: Promi
               {trip.invoice ? <div><span>Factura</span><strong>{trip.invoice}{trip.invoiceDate ? ` · ${dateFormat.format(trip.invoiceDate)}` : ""}</strong></div> : null}
             </div>
             {payments.length ? (
-              <>
-                <h3 className="viaje-subtitulo">Cobros</h3>
-                <ul className="viaje-cobros">{payments.map((payment, index) => {
-                  const cents = parseMoney(payment.amount);
-                  return <li key={payment.id ?? index}>
-                    <span>{payment.kind ? paymentKinds[payment.kind] : "Cobro"}{payment.date ? ` · ${payment.date.split("-").reverse().join("/")}` : ""}</span>
-                    <strong>{cents === null ? payment.amount || "—" : money.format(cents / 100)}</strong>
-                    {payment.method && <span>{payment.method}</span>}
-                    {payment.note ? <span className="muted">{payment.note}</span> : null}
-                    {payment.id ? (
-                      <form action={eliminarCobroAction} className="viaje-cobro-eliminar">
-                        <input type="hidden" name="id" value={trip.id} />
-                        <input type="hidden" name="paymentId" value={payment.id} />
-                        <button type="submit" className="ghost-button">Eliminar</button>
-                      </form>
-                    ) : null}
-                  </li>;
-                })}</ul>
-              </>
+              <CobrosDelViaje
+                viaje={{
+                  id: trip.id, currency: trip.currency, status: trip.status, billingMode: trip.billingMode,
+                  totalCents: trip.totalCents, payments: trip.payments
+                }}
+                hoy={hoy.toISOString().slice(0, 10)}
+              />
             ) : null}
             {trip.status !== "CANCELLED" && trip.billingMode !== "INCLUDED" && balance !== null && balance > 0 ? (
               <form action={marcarViajePagadoAction} className="viaje-marcar-pagado">
@@ -302,9 +290,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                 <button className="button" type="submit">Marcar todo el saldo como pagado · {money.format(balance / 100)}</button>
               </form>
             ) : null}
-            {trip.status !== "CANCELLED" && trip.billingMode !== "INCLUDED" && (balance === null || balance > 0) && payments.length < MAX_TRIP_PAYMENTS
-              ? <TripPaymentForm key={trip.updatedAt.toISOString()} tripId={id} operationId={randomUUID()} currency={trip.currency} today={hoy.toISOString().slice(0, 10)} />
-              : null}
+
           </section>
         </aside>
       </div>

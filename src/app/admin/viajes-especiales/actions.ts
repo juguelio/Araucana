@@ -8,7 +8,7 @@ import { pagosDelViaje } from "@/lib/clients/clientes-corporativos";
 import { prisma } from "@/lib/db/prisma";
 import {
   argentina, assignmentSchema, billingModes, dateOnly, legSchema, localDateTime, MAX_CANCELLATION_REASON, MAX_TRIP_PAYMENTS, MAX_TRIP_POINTS, minutosDeHora, parseMoney,
-  paymentSchema, sinElPago, statuses, tripPaymentTotals, type Leg
+  normalizarImporteDeCobro, paymentSchema, sinElPago, statuses, topeDeCobro, tripPaymentTotals, type Leg
 } from "@/lib/special-trips/data";
 import { conflictKey, fleetConflicts, lockFleet, recordAcceptance, type FleetConflict } from "@/lib/special-trips/conflicts";
 import { canSaveTripPoints } from "@/lib/special-trips/map-coordinates";
@@ -245,9 +245,65 @@ export async function registrarCobroContable(id: string, operationId: string, cu
   redirect(`/admin/contabilidad?${regreso}#cont-cc-cliente`);
 }
 
+/**
+ * Corregir un cobro ya cargado (7-dic): el importe mal tipeado, la fecha o la forma de pago. Reusa la
+ * validación del alta y deja el antes/después en la auditoría. El cobro conserva su `id`, así que las
+ * pantallas que lo referencian (y la idempotencia por `operationId`) no se rompen.
+ */
+export async function editarCobroAction(
+  id: string, paymentId: string, cuenta: string | undefined, _state: TripFormResult, form: FormData
+): Promise<TripFormResult> {
+  // Mismo permiso que el alta del cobro: quien puede cargarlo puede corregirlo.
+  const user = await getCurrentReservationsUserOrRedirect();
+  const parsed = paymentSchema.safeParse({
+    id: paymentId, kind: form.get("kind"), date: form.get("date"),
+    amount: normalizarImporteDeCobro(String(form.get("amount") ?? "")),
+    note: form.get("note"), method: form.get("method") ?? undefined
+  });
+  const amountCents = parsed.success ? parseMoney(parsed.data.amount) : null;
+  if (!parsed.success || !amountCents || !dateOnly(parsed.data.date)) return { error: "Ingresá una fecha y un importe de cobro válidos." };
+  const corregido = { ...parsed.data, amount: (amountCents / 100).toFixed(2) };
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "SpecialTrip" WHERE id = ${id} FOR UPDATE`;
+      const trip = await tx.specialTrip.findUnique({ where: { id } });
+      if (!trip) throw new TripError("El viaje ya no existe.");
+      if (trip.status === "CANCELLED" || trip.billingMode === "INCLUDED") throw new TripError("Este viaje está cancelado o incluido en otro servicio.");
+      const originales = z.array(paymentSchema).safeParse(trip.payments);
+      if (!originales.success) throw new TripError("Hay un cobro anterior con datos inválidos. Revisá el viaje antes de continuar.");
+      if (!originales.data.some((payment) => payment.id === paymentId)) throw new TripError("Ese cobro ya no estaba en el viaje.");
+      const tope = topeDeCobro(trip.totalCents, originales.data, paymentId);
+      if (tope !== null && amountCents > tope) throw new TripError("El cobro supera el saldo pendiente.");
+      const pagos = originales.data.map((payment) => (payment.id === paymentId ? corregido : payment));
+      const updated = await tx.specialTrip.update({ where: { id }, data: { payments: pagos } });
+      await recordEntityAudit(tx, {
+        actor: user, entity: "SPECIAL_TRIP", entityId: id, entityLabel: trip.client.slice(0, 120),
+        summary: "Cobro del viaje especial corregido.", before: trip, after: updated, json: ["payments"]
+      });
+    });
+  } catch (error) {
+    return { error: error instanceof TripError ? error.message : "No pudimos corregir el cobro. Intentá nuevamente." };
+  }
+
+  revalidatePath(`/admin/viajes-especiales/${id}`);
+  revalidatePath("/admin/contabilidad");
+  revalidatePath("/admin/reportes");
+  redirect(destinoDeVuelta(id, cuenta, "Cobro corregido."));
+}
+
+/** A dónde volver después de tocar un cobro: la ficha del viaje o la cuenta del cliente en Contabilidad. */
+function destinoDeVuelta(id: string, cuenta: string | undefined, aviso: string): string {
+  if (!cuenta) return `/admin/viajes-especiales/${id}?aviso=${encodeURIComponent(aviso)}#facturacion`;
+  const regreso = new URLSearchParams(cuenta);
+  regreso.set("notice", aviso);
+  return `/admin/contabilidad?${regreso}#cont-cc-cliente`;
+}
+
 async function guardarCobro(id: string, operationId: string, form: FormData, user: Awaited<ReturnType<typeof getCurrentReservationsUserOrRedirect>>): Promise<TripFormResult> {
   const parsed = paymentSchema.safeParse({
-    id: operationId, kind: form.get("kind"), date: form.get("date"), amount: form.get("amount"), note: form.get("note"), method: form.get("method") ?? undefined
+    id: operationId, kind: form.get("kind"), date: form.get("date"),
+    amount: normalizarImporteDeCobro(String(form.get("amount") ?? "")), note: form.get("note"), method: form.get("method") ?? undefined
   });
   const amountCents = parsed.success ? parseMoney(parsed.data.amount) : null;
   if (!parsed.success || !amountCents || !dateOnly(parsed.data.date)) return { error: "Ingresá una fecha y un importe de cobro válidos." };
@@ -267,8 +323,10 @@ async function guardarCobro(id: string, operationId: string, form: FormData, use
       }
       if (trip.status === "CANCELLED" || trip.billingMode === "INCLUDED") throw new TripError("Este viaje está cancelado o incluido en otro servicio.");
       if (trip.currency !== form.get("currency")) throw new TripError("La moneda del viaje cambió. Volvé a abrir la ficha.");
-      const { balance } = tripPaymentTotals(trip.totalCents, payments);
-      if (balance !== null && amountCents > balance) throw new TripError("El cobro supera el saldo pendiente.");
+      // Sin precio acordado no hay tope: el cobro puede llegar antes de que se confirme el precio, y
+      // bloquearlo por «saldo 0» dejaba viajes imposibles de cobrar (7-dic).
+      const tope = topeDeCobro(trip.totalCents, payments);
+      if (tope !== null && amountCents > tope) throw new TripError("El cobro supera el saldo pendiente.");
       if (payments.length >= MAX_TRIP_PAYMENTS) throw new TripError("El viaje alcanzó el límite de cobros registrados.");
       const updated = await tx.specialTrip.update({ where: { id }, data: { payments: [...originales, payment] } });
       await recordEntityAudit(tx, {
@@ -337,7 +395,8 @@ export async function eliminarCobroAction(form: FormData): Promise<void> {
   const user = await getCurrentReservationsUserOrRedirect();
   const id = String(form.get("id") ?? "");
   const paymentId = String(form.get("paymentId") ?? "");
-  const volver = (texto: string) => `/admin/viajes-especiales/${id}?aviso=${encodeURIComponent(texto)}#facturacion`;
+  const cuenta = String(form.get("cuenta") ?? "");
+  const volver = (texto: string) => destinoDeVuelta(id, cuenta || undefined, texto);
   if (!id || !paymentId) redirect(volver("No encontramos el cobro a eliminar."));
 
   try {
