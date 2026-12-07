@@ -23,7 +23,7 @@ async function login(page: Page) {
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
 }
 
-test("salida y fin opcional en móvil conservan minutos y permiten cancelar y borrar", async ({ page }) => {
+test("salida y fin opcional en móvil conservan minutos y aplican al elegir y permiten borrar", async ({ page }) => {
   await login(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/admin/reservas/nueva?servicio=especial&date=2032-05-07");
@@ -40,9 +40,13 @@ test("salida y fin opcional en móvil conservan minutos y permiten cancelar y bo
   await expect(hours.locator("option:enabled")).toHaveCount(24);
   await expect(minutes.locator("option:enabled")).toHaveCount(60);
   await expect(minutes).toHaveValue("10");
+  await dialog.getByRole("gridcell").getByText("8", { exact: true }).click();
+  await expect(field).toHaveValue("08/05/2032 08:10");
+  await dialog.getByRole("gridcell").getByText("7", { exact: true }).click();
   await hours.selectOption("23");
+  await expect(field).toHaveValue("07/05/2032 23:10");
   await minutes.selectOption("59");
-  await dialog.getByRole("button", { name: "Aplicar" }).click();
+  await expect(dialog).toBeHidden();
   await expect(field).toHaveValue("07/05/2032 23:59");
   for (const width of [390, 800, 1100, 1400]) {
     await page.setViewportSize({ width, height: 844 });
@@ -52,18 +56,19 @@ test("salida y fin opcional en móvil conservan minutos y permiten cancelar y bo
   await expect(hours).toHaveValue("23");
   await expect(minutes).toHaveValue("59");
   await minutes.selectOption("08");
-  await dialog.getByRole("button", { name: "Cancelar" }).click();
-  await expect(field).toHaveValue("07/05/2032 23:59");
+  await expect(dialog).toBeHidden();
+  await expect(field).toHaveValue("07/05/2032 23:08");
   await page.setViewportSize({ width: 390, height: 844 });
 
   const addEnd = page.getByRole("button", { name: "+ Agregar fecha de fin", exact: true });
   await addEnd.click();
   const end = page.getByRole("dialog", { name: "Fecha de fin" });
   await expect(end.getByRole("button", { name: "Hoy", exact: true })).toBeDisabled();
-  await end.getByRole("button", { name: "Cancelar" }).click();
+  await end.getByRole("button", { name: "Cerrar" }).click();
   await expect(addEnd).toBeVisible();
   await addEnd.click();
-  await end.getByRole("button", { name: "Aplicar" }).click();
+  await end.getByRole("gridcell").getByText("7", { exact: true }).click();
+  await expect(end).toBeHidden();
   await expect(page.locator('input[name="endDate"]')).toHaveValue("2032-05-07");
   await page.getByRole("button", { name: "Abrir selector · Fecha de fin" }).click();
   await end.getByRole("button", { name: "Borrar" }).click();
@@ -78,7 +83,7 @@ test("calendario mensual y filtro GET envían el período civil seleccionado", a
   await field.getByRole("button").click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "jun", exact: false }).click();
-  await dialog.getByRole("button", { name: "Aplicar" }).click();
+  await expect(dialog).toBeHidden();
   await expect(field.locator('input[name="mes"]')).toHaveValue("2032-06");
   const form = page.locator("form").filter({ has: field.getByRole("textbox") });
   await form.getByRole("button", { name: "Ver", exact: true }).click();
@@ -108,7 +113,7 @@ test("la planilla pública valida el nacimiento, envía el día civil y restable
     await page.getByRole("button", { name: "Abrir seletor · Data", exact: true }).click();
     const picker = page.getByRole("dialog", { name: "Fecha de nacimiento" });
     await expect(picker.getByRole("button", { name: "Amanhã" })).toBeVisible();
-    await picker.getByRole("button", { name: "Cancelar" }).click();
+    await picker.getByRole("button", { name: "Fechar" }).click();
     await birth.evaluate(element => (element as HTMLInputElement).form!.reset());
     await expect(birth).toHaveValue("");
     expect(await submitted()).toBe("");
@@ -123,11 +128,11 @@ test("un horario vacío permite elegir medianoche y conserva el valor enviado", 
   const field = page.getByRole("textbox", { name: "Hora de inicio del recorrido" });
   await field.press("Alt+ArrowDown");
   const dialog = page.getByRole("dialog", { name: "Hora de inicio del recorrido" });
-  const apply = dialog.getByRole("button", { name: "Aplicar" });
   await dialog.getByRole("combobox", { name: "Minutos" }).selectOption("00");
-  await expect(apply).toBeDisabled();
+  await expect(field).toHaveValue("");
+  await expect(dialog).toBeVisible();
   await dialog.getByRole("combobox", { name: "Hora", exact: true }).selectOption("00");
-  await apply.click();
+  await expect(dialog).toBeHidden();
   await expect(field).toHaveValue("00:00");
   expect(await field.evaluate(el => new FormData((el as HTMLInputElement).form!).get("startTime"))).toBe("00:00");
 });

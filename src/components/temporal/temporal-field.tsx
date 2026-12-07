@@ -111,11 +111,10 @@ export function TemporalField({ kind, id, name, value, defaultValue = "", onValu
       <Popover placement="bottom start" offset={5} containerPadding={8} className={styles.popover}
         UNSTABLE_portalContainer={container}>
         <TemporalEditor kind={kind} value={parsed ?? committed} initialDate={initialDate} label={label}
-          required={required || Boolean(pickerLabel)} limits={limits} onCancel={() => setOpen(false)} onApply={next => {
+          required={required || Boolean(pickerLabel)} limits={limits} onClose={() => setOpen(false)} onValueChange={next => {
             publish(next);
             setEdit(null);
             setTouched(false);
-            setOpen(false);
           }} />
       </Popover>
     </DialogTrigger>

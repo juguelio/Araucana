@@ -325,7 +325,7 @@ test("el calendario del transporte público ofrece sólo los días con salida y 
   const picker = page.getByRole("dialog", { name: "Fecha", exact: true });
   await expect(picker.getByRole("grid")).toBeVisible();
   await expect(picker.getByRole("button", { name: "Hoy", exact: true })).toBeDisabled();
-  await picker.getByRole("button", { name: "Aplicar" }).click();
+  await picker.locator(".react-aria-CalendarCell[data-selected]").click();
   await expect(picker).toHaveCount(0);
   await expect(toggle).toBeVisible();
   await expect(page.locator(".viaje-dia[aria-pressed=true]")).toContainText(String(Number(date.slice(-2))));

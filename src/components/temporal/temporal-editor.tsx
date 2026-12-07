@@ -16,8 +16,8 @@ type EditorProps = {
   label: string;
   limits: TemporalLimits;
   required?: boolean;
-  onApply: (value: string) => void;
-  onCancel: () => void;
+  onValueChange: (value: string) => void;
+  onClose: () => void;
 };
 
 function validDay(raw?: string) {
@@ -54,51 +54,69 @@ function MonthGrid({ value, focus, onFocus, onSelect, limits }: {
   </>;
 }
 
-export function TemporalEditor({ kind, value, initialDate, label, required, limits, onApply, onCancel }: EditorProps) {
+type Draft = { day: CalendarDate | null; hour: string; minute: string };
+
+function draftValue(kind: TemporalKind, { day, hour, minute }: Draft) {
+  if (kind === "date") return day?.toString() ?? "";
+  if (!hour || !minute) return "";
+  if (kind === "time") return `${hour}:${minute}`;
+  return day ? `${day}T${hour}:${minute}` : "";
+}
+
+export function TemporalEditor({ kind, value, initialDate, label, required, limits, onValueChange, onClose }: EditorProps) {
   const copy = useTemporalCopy();
   const hasDay = kind === "date" || kind === "datetime-local";
   const hasTime = kind === "time" || kind === "datetime-local";
   const initialDay = validDay(kind === "month" && value ? value + "-01" : value) ?? validDay(initialDate);
-  const [day, setDay] = useState(initialDay);
   const [initialHour = "", initialMinute = ""] = (kind === "time" ? value : value.split("T")[1] ?? "").split(":");
-  const [hour, setHour] = useState(initialHour);
-  const [minute, setMinute] = useState(initialMinute);
-  const [month, setMonth] = useState(kind === "month" ? value : "");
+  const [draft, setDraft] = useState<Draft>({
+    day: kind === "date" ? validDay(value) : initialDay, hour: initialHour, minute: initialMinute
+  });
+  const { day, hour, minute } = draft;
   const current = today(ZONA_OPERATIVA);
-  const dayLimits = { min: limits.min?.slice(0, 10), max: limits.max?.slice(0, 10), availableValues: limits.availableValues };
+  const dayLimits = { min: limits.min?.slice(0, 10), max: limits.max?.slice(0, 10), availableValues: hasTime ? limits.availableValues?.map(item => item.slice(0, 10)) : limits.availableValues };
   const firstOffered = limits.availableValues?.[0];
   const first = validDay(kind === "month" && firstOffered ? firstOffered + "-01" : firstOffered);
   const earliest = validDay(kind === "month" && limits.min ? limits.min + "-01" : limits.min);
   const latest = validDay(kind === "month" && limits.max ? limits.max + "-01" : limits.max);
   const [focus, setFocus] = useState(initialDay ?? first ??
     (earliest && current.compare(earliest) < 0 ? earliest : latest && current.compare(latest) > 0 ? latest : current));
-  const timeString = hour && minute ? `${hour}:${minute}` : "";
-  const selected = kind === "month" ? month : kind === "date" ? day?.toString() :
-    kind === "time" ? timeString : day && timeString ? `${day}T${timeString}` : "";
-  const offered = Boolean(selected && isOffered(selected, limits));
+  const selected = draftValue(kind, draft);
 
-  function chooseDay(date: CalendarDate | null) {
-    setDay(date);
-    if (date) setFocus(date);
+  function commit(next: string, close: boolean) {
+    if (!next || !isOffered(next, limits)) return;
+    onValueChange(next);
+    if (close) onClose();
+  }
+
+  function change(parts: Partial<Draft>, close: boolean) {
+    const next = { ...draft, ...parts };
+    setDraft(next);
+    commit(draftValue(kind, next), close);
+  }
+
+  function chooseDay(next: CalendarDate | null, fromCalendar: boolean) {
+    if (next) setFocus(next);
+    change({ day: next }, fromCalendar && (!hasTime || !day));
   }
 
   return <I18nProvider locale={copy.tag}>
     <Dialog className={styles.dialog} aria-label={label || copy[kind]}>
       <Heading slot="title" className={styles.title}>{label || copy[kind]}</Heading>
       {(hasDay || hasTime) && <div className={styles.fields}>
-        {hasDay && <DateField value={day} onChange={chooseDay} granularity="day" shouldForceLeadingZeros className={styles.part}>
+        {hasDay && <DateField value={day} onChange={date => chooseDay(date, false)} granularity="day" shouldForceLeadingZeros className={styles.part}>
           <Label>{copy.date}</Label>
           <DateInput>{segment => <DateSegment segment={segment} />}</DateInput>
         </DateField>}
         {hasTime && <>
           <label className={styles.clockPart}>{copy.hours}
-            <select value={hour} onChange={event => setHour(event.target.value)}>
+            <select value={hour} onChange={event => change({ hour: event.target.value }, !hour && Boolean(minute))}>
               <option value="" disabled>HH</option>
               {hours.map(h => <option key={h} value={h}>{h}</option>)}
             </select>
           </label>
           <label className={styles.clockPart}>{copy.minutes}
-            <select value={minute} onChange={event => setMinute(event.target.value)}>
+            <select value={minute} onChange={event => change({ minute: event.target.value }, true)}>
               <option value="" disabled>MM</option>
               {minutes.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
@@ -108,9 +126,9 @@ export function TemporalEditor({ kind, value, initialDate, label, required, limi
       {hasDay && <>
         <div className={styles.shortcuts}>
           {[current, current.add({ days: 1 })].map((d, index) => <Button key={d.toString()} type="button"
-            isDisabled={!isOffered(d.toString(), dayLimits)} onPress={() => chooseDay(d)}>{index ? copy.tomorrow : copy.today}</Button>)}
+            isDisabled={!isOffered(d.toString(), dayLimits)} onPress={() => chooseDay(d, true)}>{index ? copy.tomorrow : copy.today}</Button>)}
         </div>
-        <Calendar aria-label={copy.date} value={day} onChange={chooseDay} focusedValue={focus} onFocusChange={setFocus}
+        <Calendar aria-label={copy.date} value={day} onChange={date => chooseDay(date, true)} focusedValue={focus} onFocusChange={setFocus}
           firstDayOfWeek="mon" minValue={earliest ?? undefined} maxValue={latest ?? undefined}
           isDateUnavailable={date => !isOffered(date.toString(), dayLimits)} className={styles.calendar}>
           <div className={styles.navigation}>
@@ -121,12 +139,11 @@ export function TemporalEditor({ kind, value, initialDate, label, required, limi
           <CalendarGrid>{date => <CalendarCell date={date} />}</CalendarGrid>
         </Calendar>
       </>}
-      {kind === "month" && <MonthGrid value={month} focus={focus} onFocus={setFocus} onSelect={setMonth} limits={limits} />}
-      {selected && !offered && <p className={styles.error} role="status">{copy.unavailable}</p>}
+      {kind === "month" && <MonthGrid value={value} focus={focus} onFocus={setFocus} onSelect={month => commit(month, true)} limits={limits} />}
+      {selected && !isOffered(selected, limits) && <p className={styles.error} role="status">{copy.unavailable}</p>}
       <div className={styles.actions}>
-        {!required && value && <Button type="button" onPress={() => onApply("")}>{copy.clear}</Button>}
-        <Button type="button" onPress={onCancel}>{copy.cancel}</Button>
-        <Button type="button" className={styles.apply} isDisabled={!offered} onPress={() => selected && onApply(selected)}>{copy.apply}</Button>
+        {!required && value && <Button type="button" onPress={() => { onValueChange(""); onClose(); }}>{copy.clear}</Button>}
+        <Button type="button" onPress={onClose}>{copy.close}</Button>
       </div>
     </Dialog>
   </I18nProvider>;
