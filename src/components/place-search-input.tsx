@@ -12,12 +12,13 @@ type Props = {
   label: string;
   value: string;
   hasPoint: boolean;
+  inDialog?: boolean;
   required?: boolean;
   name?: string;
   scope?: "worldwide" | "shared";
   maxLength?: number;
   placeholder?: string;
-  onChange: (name: string, point: PickupPoint | null) => void;
+  onChange: (name: string, point: PickupPoint | null, approximate?: boolean) => void;
 };
 
 type Option = { label: string; point: PickupPoint | null; source: AirportPlaceSuggestion["source"] | "reference"; approximate: boolean; lodgingId?: string };
@@ -36,16 +37,16 @@ function sameSuggestion(existing: Option, incoming: Option) {
   ) <= 50;
 }
 
-export function PlaceSearchInput({ label, value, hasPoint, required, placeholder, name, scope = "worldwide", maxLength = 500, onChange }: Props) {
+export function PlaceSearchInput({ label, value, hasPoint, inDialog = false, required, placeholder, name, scope = "worldwide", maxLength = 500, onChange }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(inDialog);
   const [remote, setRemote] = useState<Remote | null>(null);
   const [active, setActive] = useState(-1);
   const term = editing ? value.trim() : "";
-  const searching = term.length >= 3 && term.length <= 160;
+  const searching = term.length >= 3 && (inDialog || term.length <= 160);
   const result = remote?.query === term ? remote : null;
   const options: Option[] = searching && scope === "worldwide" ? suggestRouteMapPlaces(term).slice(0, 4).map((place) => ({
     label: place.name, point: place.coords, source: "reference", approximate: true
@@ -61,7 +62,7 @@ export function PlaceSearchInput({ label, value, hasPoint, required, placeholder
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const matches = await fetchPlaceSuggestions(term, scope, controller.signal);
+        const matches = await fetchPlaceSuggestions(term.slice(0, 160).trimEnd(), scope, controller.signal);
         if (!controller.signal.aborted) setRemote({ query: term, options: matches.flatMap((m) => m.point ? [{ ...m, point: m.point }] : []) });
       } catch {
         if (!controller.signal.aborted) setRemote({ query: term, options: [], failed: true });
@@ -72,7 +73,7 @@ export function PlaceSearchInput({ label, value, hasPoint, required, placeholder
 
   // El formulario tiene varias grillas y paneles. Anclar la lista al campo en el viewport evita que la recorten.
   useLayoutEffect(() => {
-    if (!searching) return;
+    if (!searching || inDialog) return;
     function position() {
       if (!input.current || !popup.current) return;
       // Mantener a la vista tanto el buscador como su acción «Ubicar en el mapa».
@@ -105,7 +106,7 @@ export function PlaceSearchInput({ label, value, hasPoint, required, placeholder
       window.visualViewport?.removeEventListener("resize", position);
       window.visualViewport?.removeEventListener("scroll", position);
     };
-  }, [searching]);
+  }, [searching, inDialog]);
 
   useEffect(() => {
     if (hasOptions && active >= 0) list.current?.children[active]?.scrollIntoView({ block: "nearest" });
@@ -115,7 +116,7 @@ export function PlaceSearchInput({ label, value, hasPoint, required, placeholder
     if (input.current?.matches(":disabled")) return;
     setEditing(false);
     setActive(-1);
-    onChange(option.label.slice(0, maxLength), option.point);
+    onChange(option.label.slice(0, maxLength), option.point, option.approximate);
   }
 
   function handleKey(event: KeyboardEvent<HTMLInputElement>) {
@@ -135,18 +136,12 @@ export function PlaceSearchInput({ label, value, hasPoint, required, placeholder
   const field = <input id={id} ref={input} type="text" role="combobox" aria-autocomplete="list" aria-expanded={hasOptions}
     aria-controls={hasOptions ? id + "-options" : undefined} aria-activedescendant={hasOptions && active >= 0 ? id + "-" + active : undefined}
     maxLength={maxLength} name={name} autoComplete="off" value={value} placeholder={placeholder ?? "Buscá ciudad, dirección o lugar"} required={required}
-    onFocus={() => { if (!hasPoint) { setEditing(true); setActive(-1); } }}
+    onFocus={() => { if (inDialog || !hasPoint) { setEditing(true); setActive(-1); } }}
     onBlur={() => setEditing(false)} onKeyDown={handleKey} onChange={(e) => {
       setEditing(true); setActive(-1); setRemote(null); onChange(e.target.value, null);
     }} />;
-  return <>
-    <label htmlFor={id} className={styles.placeControl}>
-      <span className={placeholder ? "trip-search-label" : undefined}>{label}</span>
-      {placeholder ? <span className="trip-search-chip">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>{field}
-      </span> : field}
-    </label>
-    {searching && createPortal(<div className={styles.placePopup} ref={popup} onMouseDown={(e) => e.preventDefault()}>
+  const suggestions = searching && (
+    <div className={styles.placePopup} ref={popup} onMouseDown={(e) => e.preventDefault()}>
       {hasOptions && <ul className={styles.placeOptions} role="listbox" aria-label="Sugerencias de lugares" id={id + "-options"} ref={list}>
         {options.map((o, i) => <li key={o.lodgingId ?? `${o.label}|${o.point?.join(",")}`} id={id + "-" + i} role="option" aria-selected={i === active}
           aria-label={o.label} onClick={() => choose(o)}>
@@ -154,8 +149,8 @@ export function PlaceSearchInput({ label, value, hasPoint, required, placeholder
         </li>)}
       </ul>}
       {!hasOptions && <p role="status">{!result ? "Buscando lugares…" : result.failed
-        ? "No se pudo completar la búsqueda. Podés escribir el lugar o ubicarlo en el mapa."
-        : "Sin coincidencias. Podés escribir el lugar o ubicarlo en el mapa."}</p>}
+        ? "No se pudo completar la búsqueda. Podés marcar el punto en el mapa."
+        : "Sin coincidencias. Probá con otra dirección o marcá el punto en el mapa."}</p>}
       {options.some(o => o.source !== "reference") && <p className={styles.placeSources}>
         {options.some((o) => o.source === "locationiq") && <a href="https://locationiq.com" target="_blank" rel="noreferrer">LocationIQ</a>}
         {options.some(o => o.source === "municipal" && !o.lodgingId?.startsWith("nqn-")) && <a href="https://sanmartindelosandes.gob.ar/alojamientos/" target="_blank" rel="noreferrer">Turismo San Martín de los Andes</a>}
@@ -163,6 +158,15 @@ export function PlaceSearchInput({ label, value, hasPoint, required, placeholder
         {options.some(o => o.source === "georef") && <a href="https://www.argentina.gob.ar/georef" target="_blank" rel="noreferrer">GeoRef Argentina</a>}
         {options.some(o => o.source === "locationiq" || o.source === "photon" || o.source === "osm") && <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>}
       </p>}
-    </div>, document.body)}
+    </div>
+  );
+  return <>
+    <label htmlFor={id} className={styles.placeControl}>
+      <span className={placeholder ? "trip-search-label" : undefined}>{label}</span>
+      {placeholder ? <span className="trip-search-chip">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>{field}
+      </span> : field}
+    </label>
+    {suggestions && (inDialog ? suggestions : createPortal(suggestions, document.body))}
   </>;
 }

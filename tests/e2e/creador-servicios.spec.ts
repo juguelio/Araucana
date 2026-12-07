@@ -96,6 +96,65 @@ test("elegir Neuquén desde San Martín abre y guarda el viaje especial con un s
   expect(trips[0].legs).toMatchObject([{ origin: sma.name, destination: "Neuquén" }]);
 });
 
+test("el mapa busca el destino escrito, permite afinarlo y guarda el punto confirmado", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const localidad = { label: "Moquehue, Villa Pehuenia, Neuquén", point: [-38.9428851, -71.3280847], approximate: true };
+  const calle = { label: "Moquehue, Zapala, Neuquén", point: [-38.9012214, -70.0779133], approximate: true };
+  const muelle = { label: "Muelle de prueba, Moquehue", point: [-38.944, -71.326], approximate: false };
+  await page.route("**/api/v1/airport/address", async route => {
+    const { address, scope } = route.request().postDataJSON();
+    expect(scope).toBe("worldwide");
+    if (address === "Sin conexión") return route.fulfill({ status: 503, json: {} });
+    const places = address === "Moquehue" ? [localidad, calle] : address.startsWith("Muelle") ? [muelle] : [];
+    return route.fulfill({ json: { matches: places.map(p => ({
+      ...p, source: "photon", precision: p.approximate ? "interpolated" : "exact"
+    })) } });
+  });
+  await page.goto("/admin/reservas/nueva?" + new URLSearchParams({
+    servicio: "especial", origenLugar: sma.name, destinoEspecial: "Moquehue", date
+  }));
+  const destination = page.getByRole("combobox", { name: "Hacia", exact: true });
+  await page.getByRole("button", { name: "Ubicar el destino en el mapa" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ubicación del destino" });
+  const search = dialog.getByRole("combobox", { name: "Buscar lugar o dirección" });
+  const confirm = dialog.getByRole("button", { name: "Confirmar ubicación" });
+  await expect(search).toHaveValue("Moquehue");
+  await expect(dialog.getByRole("option")).toHaveCount(2);
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole("option", { name: localidad.label }).click();
+  await expect(search).toHaveValue(localidad.label);
+  await expect(dialog.getByText(/Punto elegido/)).toContainText("-38.94289");
+  await search.fill("Muelle");
+  await expect(confirm).toBeDisabled();
+  await expect(dialog.getByRole("option", { name: muelle.label })).toBeVisible();
+  await search.press("ArrowDown");
+  await search.press("Enter");
+  const map = dialog.getByRole("region", { name: "Mapa del punto del traslado" });
+  await expect(map.locator(".leaflet-marker-icon")).toBeVisible();
+  await map.click({ position: { x: 210, y: 190 } });
+  await dialog.getByText("Ingresar coordenadas", { exact: true }).click();
+  const adjusted = [Number(await dialog.getByLabel("Latitud").inputValue()), Number(await dialog.getByLabel("Longitud").inputValue())];
+  expect(adjusted).not.toEqual(muelle.point);
+  expect(adjusted[0]).toBeCloseTo(muelle.point[0], 2);
+  expect(adjusted[1]).toBeCloseTo(muelle.point[1], 2);
+  await confirm.click();
+  await expect(destination).toHaveValue(muelle.label);
+
+  await page.getByRole("button", { name: "Editar ubicación del destino" }).click();
+  await expect(confirm).toBeEnabled();
+  await search.fill("Sin conexión");
+  await expect(dialog.getByRole("status")).toContainText("No se pudo completar la búsqueda");
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await expect(destination).toHaveValue(muelle.label);
+  const client = name + " Moquehue";
+  await page.getByLabel("Hora de salida").fill("09:30");
+  await page.getByLabel("Cliente o grupo").fill(client);
+  await page.getByRole("button", { name: "Guardar viaje" }).click();
+  await expect(page).toHaveURL(/\/admin\/viajes-especiales\/[^/?]+\?guardado=1/);
+  const trip = await db.specialTrip.findFirstOrThrow({ where: { client }, select: { legs: true } });
+  expect(trip.legs).toMatchObject([{ origin: sma.name, destination: muelle.label, destinationPoint: adjusted }]);
+});
+
 test("un lugar fuera del catálogo se elige como especial y conserva el otro extremo", async ({ page }) => {
   const lugar = "Paraje Ñire & Coihue";
   await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ destinoLugar: traful.name }));

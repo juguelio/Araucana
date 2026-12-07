@@ -60,6 +60,13 @@
 .pointDialog h2 { font-size: 21px; }
 .pointDialog label { display: grid; gap: 4px; font-size: 14px; font-weight: 650; }
 .pointDialog input { box-sizing: border-box; min-width: 0; width: 100%; min-height: 38px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: 8px; background: white; color: var(--ink); font: inherit; }
+.dialogSearch { position: relative; min-width: 0; }
+.dialogSearch .placePopup {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 4px);
+  max-height: min(13rem, 30dvh);
+}
 .coordinateFields summary { color: var(--primary); cursor: pointer; font-weight: 650; }
 .coordinateFields > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 7px; }
 .pointActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

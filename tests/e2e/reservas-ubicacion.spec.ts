@@ -68,7 +68,7 @@ test("excursiones guarda la sugerencia y el marcador manual y los abre desde la 
   await page.getByRole("option", { name: "Neuquén", exact: true }).click();
   await page.getByRole("button", { name: "Ubicar el destino en el mapa" }).click();
   const dialog = page.getByRole("dialog", { name: "Ubicación del destino" });
-  await dialog.getByLabel("Nombre del lugar").fill("Puerta del museo");
+  await dialog.getByRole("combobox", { name: "Buscar lugar o dirección" }).fill("Puerta del museo");
   await dialog.getByText("Ingresar coordenadas").click();
   await dialog.getByLabel("Latitud").fill("-38.9523");
   await dialog.getByLabel("Longitud").fill("-68.059");
@@ -107,7 +107,11 @@ test("Chapelco descarta el punto al cambiar el texto y guarda el hotel elegido",
   await page.getByRole("button", { name: "Confirmar reserva" }).click();
   await expect(page.getByText("Elegí una dirección de la lista o marcá el punto en el mapa.").first()).toBeVisible();
   await address.fill("Hotel de prueba");
-  await page.getByRole("option", { name: /Hotel de prueba/ }).click();
+  await page.getByRole("button", { name: "Ubicar el punto de búsqueda en el mapa" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ubicación del punto de búsqueda" });
+  await expect(dialog.getByRole("combobox", { name: "Buscar lugar o dirección" })).toHaveValue("Hotel de prueba");
+  await dialog.getByRole("option", { name: /Hotel de prueba/ }).click();
+  await dialog.getByRole("button", { name: "Confirmar ubicación" }).click();
   await page.getByRole("button", { name: "Confirmar reserva" }).click();
   await expect(page).toHaveURL(/\/reservas\/ARC-/);
   await page.reload();
