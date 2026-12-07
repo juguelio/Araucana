@@ -75,8 +75,8 @@ describe("sueldosDelMes", () => {
 
   it("totales por moneda", () => {
     expect(totalesDeSueldos(filas)).toEqual([
-      { moneda: "ARS", pactadoCents: 480_000_00, pagadoCents: 200_000_00, pendienteCents: 280_000_00, personasPendientes: 4 },
-      { moneda: "USD", pactadoCents: 1_000_00, pagadoCents: 0, pendienteCents: 1_000_00, personasPendientes: 1 }
+      { moneda: "ARS", pactadoCents: 480_000_00, pagadoCents: 200_000_00, adelantoCents: 0, pendienteCents: 280_000_00, personasPendientes: 4 },
+      { moneda: "USD", pactadoCents: 1_000_00, pagadoCents: 0, adelantoCents: 0, pendienteCents: 1_000_00, personasPendientes: 1 }
     ]);
   });
 });
@@ -92,5 +92,63 @@ describe("meses y fechas", () => {
     expect(fechaPorDefecto("2026-11", "2026-11-25")).toBe("2026-11-25");
     expect(fechaPorDefecto("2026-10", "2026-11-25")).toBe("2026-10-31");
     expect(fechaPorDefecto("2024-02", "2026-11-25")).toBe("2024-02-29");
+  });
+});
+
+describe("adelantos en los sueldos", () => {
+  const personas = [persona("ana", "Ana"), persona("beto", "Beto"), persona("gabi", "Gabi", { moneda: "USD", sueldoCents: 1_000_00 })];
+
+  it("lo adelantado baja lo que falta y cambia el estado a pagado", () => {
+    const filas = sueldosDelMes(
+      personas,
+      [{ userId: "ana", amountCents: 60_000_00, currency: "ARS" }],
+      [],
+      [{ userId: "ana", amountCents: 40_000_00, currency: "ARS" }]
+    );
+    const ana = filas.find((fila) => fila.userId === "ana")!;
+
+    expect(ana.adelantoCents).toBe(40_000_00);
+    expect(ana.pagadoCents).toBe(60_000_00);
+    // El adelanto no es plata aparte: es sueldo que ya salió. Falta 0.
+    expect(ana.pendienteCents).toBe(0);
+    expect(ana.estado).toBe("pagado");
+  });
+
+  it("un adelanto solo, sin pagos, ya cubre parte del sueldo", () => {
+    const filas = sueldosDelMes(personas, [], [], [{ userId: "beto", amountCents: 30_000_00, currency: "ARS" }]);
+    const beto = filas.find((fila) => fila.userId === "beto")!;
+
+    expect(beto.pagadoCents).toBe(0);
+    expect(beto.adelantoCents).toBe(30_000_00);
+    expect(beto.pendienteCents).toBe(70_000_00);
+    expect(beto.estado).toBe("parcial");
+  });
+
+  it("un adelanto en otra moneda no descuenta el sueldo", () => {
+    const filas = sueldosDelMes(personas, [], [], [{ userId: "gabi", amountCents: 500_00, currency: "ARS" }]);
+    const gabi = filas.find((fila) => fila.userId === "gabi")!;
+
+    expect(gabi.moneda).toBe("USD");
+    expect(gabi.adelantoCents).toBe(0);
+    expect(gabi.pendienteCents).toBe(1_000_00);
+  });
+
+  it("si adelantó de más, el estado es «pagado de más» y lo que falta no baja de cero", () => {
+    const filas = sueldosDelMes(personas, [], [], [{ userId: "ana", amountCents: 130_000_00, currency: "ARS" }]);
+    const ana = filas.find((fila) => fila.userId === "ana")!;
+
+    expect(ana.pendienteCents).toBe(0);
+    expect(ana.estado).toBe("de-mas");
+  });
+
+  it("una persona que ya no está activa pero cobró un adelanto aparece en la liquidación", () => {
+    const filas = sueldosDelMes(
+      [persona("fede", "Fede", { activo: false })],
+      [],
+      [],
+      [{ userId: "fede", amountCents: 10_000_00, currency: "ARS" }]
+    );
+
+    expect(filas.map((fila) => fila.userId)).toEqual(["fede"]);
   });
 });

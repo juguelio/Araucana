@@ -306,6 +306,77 @@ export async function updateAccountingEntry(id: string, input: AccountingEntryIn
   });
 }
 
+export type DriverAdvanceInput = {
+  driverId: string;
+  amountCents: number;
+  currency: string;
+  occurredAt: Date;
+  method: string | null;
+  notes: string | null;
+};
+
+/**
+ * Adelanto a un chofer (6-dic): plata que se le entrega antes de la liquidación. Se registra como
+ * egreso real del mes (categoría `DRIVER_ADVANCE`, con `userId` del chofer) y además en
+ * `DriverAdvance`, que es lo que después se descuenta del sueldo. Sin la segunda parte, el mismo
+ * adelanto se le pagaría dos veces: una al darlo y otra al liquidar el mes sin descontar.
+ */
+export async function createDriverAdvance(input: DriverAdvanceInput, actor?: AuditActor | null) {
+  if (!Number.isFinite(input.amountCents) || input.amountCents <= 0) {
+    throw new Error("El adelanto tiene que ser mayor a cero.");
+  }
+  return prisma.$transaction(async (tx) => {
+    const entry = await tx.accountingEntry.create({
+      data: {
+        category: "DRIVER_ADVANCE",
+        amountCents: input.amountCents,
+        currency: input.currency,
+        occurredAt: input.occurredAt,
+        userId: input.driverId,
+        method: input.method,
+        notes: input.notes
+      }
+    });
+    const advance = await tx.driverAdvance.create({
+      data: {
+        driverId: input.driverId,
+        amountCents: input.amountCents,
+        currency: input.currency,
+        occurredAt: input.occurredAt,
+        method: input.method,
+        notes: input.notes,
+        entryId: entry.id
+      }
+    });
+    await recordAudit(tx, {
+      actor,
+      action: "CREATE",
+      entity: "ACCOUNTING_ENTRY",
+      entityId: entry.id,
+      entityLabel: etiquetaDeCategoria("DRIVER_ADVANCE"),
+      summary: "Adelanto a chofer registrado.",
+      changes: diffRecords(null, { ...camposDelEgreso(entry), adelantoId: advance.id })
+    });
+    return { entry, advance };
+  });
+}
+
+/**
+ * Al registrar el pago del sueldo de un período, los adelantos de ese mes quedan descontados: si no,
+ * la próxima vez que se mira la liquidación se descontarían de nuevo.
+ */
+export async function settleDriverAdvances(driverId: string, salaryPeriod: string) {
+  const [anio, numero] = salaryPeriod.split("-").map(Number);
+  if (!anio || !numero) return 0;
+  const desde = new Date(Date.UTC(anio, numero - 1, 1));
+  const hasta = new Date(Date.UTC(anio, numero, 1));
+  const { count } = await prisma.driverAdvance.updateMany({
+    where: { driverId, settledAt: null, occurredAt: { gte: desde, lt: hasta } },
+    data: { settledAt: new Date(), settledPeriod: salaryPeriod }
+  });
+  return count;
+}
+
 /**
  * Anular: el gasto sale de los totales pero queda la fila con su motivo. Borrarla perdería el rastro
  * de una plata que sí salió de la cuenta, y el contador no podría explicar el hueco.

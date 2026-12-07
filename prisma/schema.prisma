@@ -19,6 +19,8 @@ model User {
   role         String    @default("USER")
   isActive     Boolean   @default(false)
   monthlySalaryCents Int?
+  /// Adelantos que se le dieron (plata que salió antes de la liquidación del mes).
+  driverAdvances DriverAdvance[] @relation("DriverAdvances")
   salaryCurrency String @default("ARS")
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -243,6 +245,8 @@ model AccountingEntry {
   voidedReason String?
   /// Daños que se dieron por reparados con este arreglo (ficha de la nave → Reparaciones).
   repairedDamages VehicleDamage[]
+  /// Si el movimiento es un adelanto a un chofer, acá está el registro que lo descuenta del sueldo.
+  advance      DriverAdvance?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -251,6 +255,31 @@ model AccountingEntry {
   @@index([vehicleId])
   @@index([userId])
   @@index([salaryPeriod])
+}
+
+/// Adelanto a un chofer (6-dic): plata que se le da antes de la liquidación del mes. Es un egreso real
+/// —tiene su `AccountingEntry`— y además queda acá para saber cuánto descontarle del sueldo. Al
+/// registrar el pago del sueldo de ese mes se marca como descontado: no se puede descontar dos veces.
+model DriverAdvance {
+  id            String   @id @default(cuid())
+  driverId      String
+  driver        User     @relation("DriverAdvances", fields: [driverId], references: [id], onDelete: Cascade)
+  amountCents   Int
+  currency      String   @default("ARS")
+  /// La fecha en que salió la plata: la misma del egreso, que es la que manda en el mes.
+  occurredAt    DateTime
+  method        String?
+  notes         String?
+  /// El egreso que lo respalda. Único: un egreso no es dos adelantos.
+  entryId       String   @unique
+  entry         AccountingEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  /// Cuándo se descontó y de qué mes de sueldo (YYYY-MM).
+  settledAt     DateTime?
+  settledPeriod String?
+  createdAt     DateTime @default(now())
+
+  @@index([driverId, occurredAt])
+  @@index([settledAt])
 }
 
 /// Un daño de una nave (choque, rotura, falla): se anota desde la ficha de la unidad y queda

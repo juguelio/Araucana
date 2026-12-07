@@ -45,9 +45,9 @@ import { terminalDe } from "@/lib/public-service/board";
 import { formatoHoras, resumenPorChofer } from "@/lib/public-service/workdays";
 import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
 import { instantesEnHusoArgentino } from "@/lib/accounting/fuel";
-import { createExpenseAction, createSalaryPaymentAction, importarReporteYpfAction, updateExpenseAction, voidExpenseAction } from "./actions";
+import { createAdvanceAction, createExpenseAction, createSalaryPaymentAction, importarReporteYpfAction, updateExpenseAction, voidExpenseAction } from "./actions";
 import { DiaDeContabilidad } from "./dia-de-contabilidad";
-import { AnularEgreso, EditarEgreso, NuevoEgreso, PagoDeSueldo } from "./modales";
+import { AdelantoDeChofer, AnularEgreso, EditarEgreso, NuevoEgreso, PagoDeSueldo } from "./modales";
 import { PendientesPorServicio } from "./pendientes-por-servicio";
 import { ViajesEspecialesEnContabilidad } from "./viajes-especiales";
 import "./contabilidad.css";
@@ -176,7 +176,12 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       vehicle: { select: { name: true } }
     }
   });
-  const [report, incomeReport, vehicles, personas, pagos, cargasYpfDelMes, mesRows, anulados] = await Promise.all([
+  // Adelantos dados en el mes: se descuentan del sueldo. Lista chica (una o dos por chofer por mes).
+  const adelantosDelMes = prisma.driverAdvance.findMany({
+    where: { occurredAt: { gte: period.from, lt: period.to } },
+    select: { driverId: true, amountCents: true, currency: true, settledAt: true }
+  });
+  const [report, incomeReport, vehicles, personas, pagos, cargasYpfDelMes, mesRows, anulados, adelantos] = await Promise.all([
     informeDelMes,
     mismoPeriodo ? informeDelMes : getAccountingReport({ period: periodoIngresos.period }),
     prisma.vehicle.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -208,7 +213,8 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
         extraUnits: { select: { driver: { select: { id: true, name: true, email: true } } } }, route: { select: { from: true } }
       }
     }),
-    anuladosDelMes
+    anuladosDelMes,
+    adelantosDelMes
   ]);
 
   // La vista diaria consulta sólo su día; el resto de las secciones sigue con el mes.
@@ -303,7 +309,8 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const sueldos = sueldosDelMes(
     conSueldo,
     pagos.map((pago) => ({ userId: pago.userId!, amountCents: pago.amountCents, currency: pago.currency })),
-    resumenMes.map((chofer) => ({ driverId: chofer.driverId, dias: chofer.dias.length, salidas: chofer.salidas, horas: chofer.horas }))
+    resumenMes.map((chofer) => ({ driverId: chofer.driverId, dias: chofer.dias.length, salidas: chofer.salidas, horas: chofer.horas })),
+    adelantos.map((adelanto) => ({ userId: adelanto.driverId, amountCents: adelanto.amountCents, currency: adelanto.currency }))
   );
   const totalesSueldos = totalesDeSueldos(sueldos);
   const usuariosParaPago = personas
@@ -559,8 +566,11 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               </header>
               {totalesSueldos.map((total) => (
                 <div key={total.moneda} className="cont-sueldos-total">
-                  <span>Pagado {formatCurrency(total.pagadoCents, total.moneda)} de {formatCurrency(total.pactadoCents, total.moneda)}</span>
-                  <div className="cont-barra" aria-hidden><span style={{ width: `${total.pactadoCents ? Math.min(100, (total.pagadoCents / total.pactadoCents) * 100) : 0}%` }} /></div>
+                  <span>
+                    Cubierto {formatCurrency(total.pagadoCents + total.adelantoCents, total.moneda)} de {formatCurrency(total.pactadoCents, total.moneda)}
+                    {total.adelantoCents ? ` (${formatCurrency(total.adelantoCents, total.moneda)} en adelantos)` : ""}
+                  </span>
+                  <div className="cont-barra" aria-hidden><span style={{ width: `${total.pactadoCents ? Math.min(100, ((total.pagadoCents + total.adelantoCents) / total.pactadoCents) * 100) : 0}%` }} /></div>
                 </div>
               ))}
               {porPagar.length ? (
@@ -818,13 +828,17 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
             <h2 id="cont-sueldos-titulo">Sueldos de {mesLabel}</h2>
             <p className="muted">
               Lo pactado es el sueldo mensual de la ficha; lo pagado, los pagos con período {mesLabel}, aunque se hayan hecho
-              después. Días, salidas y horas: base para liquidación, sólo servicio público.
+              después; los adelantos, la plata que ya se le entregó y se descuenta de ese sueldo. Días, salidas y horas: base
+              para liquidación, sólo servicio público.
             </p>
           </div>
           {totalesSueldos.map((total) => (
             <div key={total.moneda} className="cont-sueldos-total">
-              <span>Pagado {formatCurrency(total.pagadoCents, total.moneda)} de {formatCurrency(total.pactadoCents, total.moneda)}</span>
-              <div className="cont-barra" aria-hidden><span style={{ width: `${total.pactadoCents ? Math.min(100, (total.pagadoCents / total.pactadoCents) * 100) : 0}%` }} /></div>
+              <span>
+                Cubierto {formatCurrency(total.pagadoCents + total.adelantoCents, total.moneda)} de {formatCurrency(total.pactadoCents, total.moneda)}
+                {total.adelantoCents ? ` (${formatCurrency(total.adelantoCents, total.moneda)} en adelantos)` : ""}
+              </span>
+              <div className="cont-barra" aria-hidden><span style={{ width: `${total.pactadoCents ? Math.min(100, ((total.pagadoCents + total.adelantoCents) / total.pactadoCents) * 100) : 0}%` }} /></div>
             </div>
           ))}
         </header>
@@ -883,6 +897,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                   {setColumnasLiquidaciones.has("horas") ? encabezadoLiquidacion("Horas", "horas") : null}
                   {setColumnasLiquidaciones.has("sueldo") ? encabezadoLiquidacion("Sueldo", "sueldo") : null}
                   {setColumnasLiquidaciones.has("pagado") ? encabezadoLiquidacion("Pagado", "pagado") : null}
+                  {setColumnasLiquidaciones.has("adelantos") ? encabezadoLiquidacion("Adelantos", "adelantos") : null}
                   {setColumnasLiquidaciones.has("falta") ? encabezadoLiquidacion("Falta", "falta") : null}
                   {setColumnasLiquidaciones.has("estado") ? encabezadoLiquidacion("Estado", "estado") : null}
                   <th scope="col"><span className="sr-only">Acciones</span></th>
@@ -915,6 +930,9 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                         {fila.pagosEnOtraMoneda.map((otro) => <small key={otro.currency}>+ {formatCurrency(otro.amountCents, otro.currency)} en otra moneda</small>)}
                       </td>
                     ) : null}
+                    {setColumnasLiquidaciones.has("adelantos") ? (
+                      <td data-label="Adelantos" className="cont-num">{fila.adelantoCents ? formatCurrency(fila.adelantoCents, fila.moneda) : "—"}</td>
+                    ) : null}
                     {setColumnasLiquidaciones.has("falta") ? (
                       <td data-label="Falta" className="cont-num"><strong>{fila.pendienteCents ? formatCurrency(fila.pendienteCents, fila.moneda) : fila.pendienteCents === 0 ? "—" : "?"}</strong></td>
                     ) : null}
@@ -922,7 +940,13 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                       <td data-label="Estado"><span className="cont-estado" data-estado={fila.estado}>{ETIQUETA_ESTADO_SUELDO[fila.estado]}</span></td>
                     ) : null}
                     <td className="cont-accion">
-                      {fila.activo ? pagoDe(fila, fila.estado === "pagado" || fila.estado === "de-mas" ? "Otro pago" : "Pagar") : null}
+                      <div className="inline-actions">
+                        {fila.activo ? pagoDe(fila, fila.estado === "pagado" || fila.estado === "de-mas" ? "Otro pago" : "Pagar") : null}
+                        {fila.activo && fila.rol === "DRIVER" ? (
+                          <AdelantoDeChofer action={createAdvanceAction} persona={{ id: fila.userId, nombre: fila.nombre }}
+                            mes={mes} mesLabel={mesLabel} fecha={fechaSugerida} closeKey={modalKey} seccion={seccion} />
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -1042,8 +1066,8 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                   <td data-label="Persona" className="cont-c-persona">{entry.user?.name ?? entry.user?.email ?? <span className="muted">—</span>}</td>
                   <td data-label="Nota" className="cont-c-nota">{entry.notes ?? <span className="muted">—</span>}</td>
                   <td data-label="Acciones" className="cont-c-acciones">
-                    {entry.source === "ypf" ? (
-                      <span className="muted" title="El combustible sale del reporte de YPF: se corrige volviendo a subirlo">—</span>
+                    {entry.source === "ypf" || entry.category === "DRIVER_ADVANCE" ? (
+                      <span className="muted" title={entry.source === "ypf" ? "El combustible sale del reporte de YPF: se corrige volviendo a subirlo" : "El adelanto se carga y se corrige desde Sueldos"}>—</span>
                     ) : (
                       <div className="inline-actions">
                         <EditarEgreso action={updateExpenseAction} vehicles={vehicles} mes={mes} mesLabel={mesLabel}

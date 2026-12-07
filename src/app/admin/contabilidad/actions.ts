@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { SECCIONES } from "@/lib/accounting/secciones";
-import { createAccountingEntry, parseAccountingEntryInput, updateAccountingEntry, voidAccountingEntry } from "@/lib/accounting/service";
+import { createAccountingEntry, createDriverAdvance, parseAccountingEntryInput, settleDriverAdvances, updateAccountingEntry, voidAccountingEntry } from "@/lib/accounting/service";
 import { mesDelReporteYpf } from "@/lib/accounting/fuel";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -104,8 +104,52 @@ export async function voidExpenseAction(formData: FormData): Promise<void> {
   noticeRedirect("/admin/contabilidad", notice, value(formData, "volverA"), value(formData, "volverSeccion"));
 }
 
+/**
+ * Adelanto a un chofer: sale plata hoy y se descuenta del sueldo del mes. El egreso se crea solo; el
+ * operador no tiene que cargarlo dos veces.
+ */
+export async function createAdvanceAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  let notice = "Adelanto registrado.";
+  const mes = value(formData, "volverA");
+
+  try {
+    const driverId = value(formData, "driverId");
+    const driver = await prisma.user.findFirst({ where: { id: driverId, role: "DRIVER", isActive: true }, select: { id: true } });
+    if (!driver) throw new Error("Elegí un chofer activo.");
+
+    const input = parseAccountingEntryInput({
+      category: "DRIVER_ADVANCE",
+      amount: value(formData, "amount"),
+      occurredAt: value(formData, "occurredAt"),
+      userId: driver.id,
+      method: value(formData, "method"),
+      notes: value(formData, "notes")
+    });
+
+    await createDriverAdvance(
+      {
+        driverId: driver.id,
+        amountCents: input.amountCents,
+        currency: input.currency,
+        occurredAt: input.occurredAt,
+        method: input.method ?? null,
+        notes: input.notes ?? null
+      },
+      actor
+    );
+    notice = `Adelanto registrado: se descuenta del sueldo${mes ? ` de ${mes}` : ""}.`;
+  } catch (error) {
+    notice = error instanceof Error ? error.message : "No pudimos registrar el adelanto.";
+  }
+
+  revalidateAccountingPaths();
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
+}
+
 export async function createSalaryPaymentAction(_state: AdminFormState, formData: FormData): Promise<AdminFormState> {
   const actor = await getCurrentAdminOrRedirect();
+  let descontados = 0;
 
   try {
     const userId = value(formData, "userId");
@@ -137,12 +181,19 @@ export async function createSalaryPaymentAction(_state: AdminFormState, formData
     });
 
     await createAccountingEntry(input, actor);
+    // El pago del sueldo del mes cierra los adelantos de ese mes: si no, se descontarían dos veces.
+    if (input.salaryPeriod) descontados = await settleDriverAdvances(user.id, input.salaryPeriod);
   } catch (error) {
     return errorState(error instanceof Error ? error.message : "No pudimos registrar el pago.");
   }
 
   revalidateAccountingPaths();
-  noticeRedirect("/admin/contabilidad", "Pago de sueldo registrado.", value(formData, "volverA"), value(formData, "volverSeccion"));
+  noticeRedirect(
+    "/admin/contabilidad",
+    descontados ? `Pago de sueldo registrado. ${descontados === 1 ? "1 adelanto descontado" : `${descontados} adelantos descontados`}.` : "Pago de sueldo registrado.",
+    value(formData, "volverA"),
+    value(formData, "volverSeccion")
+  );
 }
 
 /**

@@ -1,6 +1,8 @@
 export const ACCOUNTING_CATEGORIES = [
   "SECRETARY_SALARY",
   "DRIVER_SALARY",
+  /// Adelanto a un chofer: lo crea el módulo de Sueldos, no el formulario de egresos.
+  "DRIVER_ADVANCE",
   "REPAIR",
   "FUEL",
   "INSURANCE",
@@ -14,6 +16,8 @@ export type AccountingCategory = (typeof ACCOUNTING_CATEGORIES)[number];
 export const ACCOUNTING_CATEGORY_LABELS: Record<AccountingCategory, string> = {
   SECRETARY_SALARY: "Sueldo secretaria",
   DRIVER_SALARY: "Sueldo chofer",
+  /// No se carga como egreso suelto: nace del módulo de adelantos y se descuenta del sueldo del mes.
+  DRIVER_ADVANCE: "Adelanto a chofer",
   REPAIR: "Arreglo",
   FUEL: "Combustible",
   INSURANCE: "Seguro",

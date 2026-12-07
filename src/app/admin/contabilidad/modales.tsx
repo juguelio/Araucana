@@ -2,6 +2,7 @@
 
 import { RowModal } from "@/app/admin/reservas/row-modal";
 import type { AdminFormState } from "../form-state";
+import { EXPENSE_METHODS, EXPENSE_METHOD_LABELS } from "@/lib/accounting/types";
 import { ExpenseForm, type EgresoEditable } from "./expense-form";
 import { SalaryPaymentForm } from "./salary-payment-form";
 
@@ -46,6 +47,56 @@ export function EditarEgreso({ action, vehicles, mes, mesLabel, closeKey, seccio
       modalClassName="cont-modal" closeKey={closeKey} eyebrow="Contabilidad" title="Corregir egreso"
       subtitle="Queda registrado en la auditoría quién lo cambió y qué cambió.">
       <ExpenseForm action={action} vehicles={vehicles} mes={mes} seccion={seccion} inicial={egreso} etiquetaGuardar="Guardar cambios" />
+    </RowModal>
+  );
+}
+
+/**
+ * «Adelantar» a un chofer: plata que sale antes de la liquidación. Carga el monto y nada más — el
+ * egreso del mes se crea solo, con la categoría «Adelanto a chofer».
+ */
+export function AdelantoDeChofer({ action, persona, mes, mesLabel, fecha, seccion, closeKey }: {
+  action: (formData: FormData) => Promise<void>;
+  persona: { id: string; nombre: string };
+  mes: string;
+  mesLabel: string;
+  fecha?: string;
+  seccion?: string;
+  closeKey?: string;
+}) {
+  return (
+    <RowModal trigger="Adelantar" triggerLabel={`Adelantar plata a ${persona.nombre}`} triggerClassName="ghost-button"
+      modalClassName="cont-modal" closeKey={closeKey} eyebrow="Sueldos" title={`Adelanto a ${persona.nombre}`}
+      subtitle={`Sale ahora y se descuenta del sueldo de ${mesLabel}. El egreso queda cargado en Contabilidad.`}>
+      <form className="admin-form-grid" action={action}>
+        <input type="hidden" name="driverId" value={persona.id} />
+        <input type="hidden" name="volverA" value={mes} />
+        {seccion ? <input type="hidden" name="volverSeccion" value={seccion} /> : null}
+        <label>
+          Monto
+          <input name="amount" inputMode="decimal" placeholder="Ej: 20000" required />
+        </label>
+        <label>
+          Fecha
+          <input name="occurredAt" type="date" required defaultValue={fecha} />
+        </label>
+        <label>
+          Con qué se pagó
+          <select name="method" required defaultValue="">
+            <option value="" disabled>Elegí una opción</option>
+            {EXPENSE_METHODS.map((method) => (
+              <option key={method} value={method}>{EXPENSE_METHOD_LABELS[method]}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Nota
+          <input name="notes" maxLength={120} placeholder="Motivo o detalle" />
+        </label>
+        <div className="form-actions span-2">
+          <button className="button" type="submit">Registrar adelanto</button>
+        </div>
+      </form>
     </RowModal>
   );
 }
