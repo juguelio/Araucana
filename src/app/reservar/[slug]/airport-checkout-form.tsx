@@ -1,5 +1,7 @@
 "use client";
 
+import { emptyFlight, ManualFlightButton, type ManualFlight } from "./manual-flight-button";
+import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { PickupMapSection } from "@/components/pickup-map-section";
 
 import { ReferralAgencyField } from "@/components/referral-agency-field";
@@ -9,13 +11,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { avisoItinerario } from "@/lib/airport/data-quality";
 import { aeropuertoLabel, tramoDeVuelo } from "@/lib/airport/airports";
-import { PrivateAirportContext } from "./private-airport-context";
+import { PrivateAirportChoiceContext, PrivateAirportContext } from "./private-airport-context";
 import { useAirportSearch, type FlightOption } from "./airport-search";
 import { statusLabel } from "@/lib/airport/flights";
-import { AIRPORT_PICKUP_COPY, airportPickupDateTime, airportPickupStart } from "@/lib/airport/pickup-start";
+import { AIRPORT_PICKUP_COPY, airportPickupDateTime, airportPickupStart, privateDeparturePickup } from "@/lib/airport/pickup-start";
 import type { LugarDeOtroServicio } from "./ida-y-vuelta/trip-search-bar";
 import { reservationPriceOverride, reservationPriceError } from "@/lib/booking/admin-price";
 import { nuevaClaveDeIdempotencia } from "@/lib/booking/idempotency";
+import { horaArgentina } from "@/lib/booking/voucher";
 import { halfFareCents } from "@/lib/booking/passenger-fares";
 import { airportLegQuote } from "@/lib/airport/leg-quote";
 import { MapPointAddress } from "@/components/map-point-address";
@@ -23,6 +26,7 @@ import { isPaihuen, paihuenPickupTime } from "@/lib/airport/paihuen";
 import { AirportDraggableMap } from "@/components/airport-draggable-map";
 import { nombreDelLugarSugerido, pickupNameParaElChofer } from "./pickup-name";
 import type { PickupPrecision } from "@/lib/airport/place-suggestions";
+import { OfficePickupSearch } from "@/components/office-pickup-search";
 import { AirportPlaceSearch, type AirportSelectedPlace } from "@/components/airport-place-search";
 import { AirportGooglePickup } from "@/components/airport-google-pickup";
 import { googlePickupConfigured } from "@/lib/airport/google-maps";
@@ -78,6 +82,8 @@ type AirportRouteProps = {
 };
 
 type AirportCheckoutFormProps = {
+  unified?: boolean;
+  initialAgency?: string;
   route: AirportRouteProps;
   /** Tarifa vigente por sentido: es la misma que graba la reserva (no la del slug de la página). */
   fares: Record<"ARRIVAL" | "DEPARTURE", { priceCents: number; currency: string } | null>;
@@ -97,6 +103,7 @@ type AirportCheckoutFormProps = {
   roundTripHref?: string;
   /** El sentido ya viene elegido (tarjeta «Llegada» o «Salida» de otra pantalla): se baja a la barra. */
   startAtFlights?: boolean;
+  openFirstFlight?: boolean;
   /** Vuelo ya elegido al venir del ida y vuelta (destildar «¿Ida y vuelta?»): se conserva. */
   initialFlightId?: string;
 };
@@ -181,13 +188,14 @@ function formatPrice(cents: number, currency: string) {
   return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
 }
 
-export function AirportCheckoutForm({ route, fares, initialDirection, initialDate, initialFlights, coverage, extras, officePickup = null, fromAdmin = false, roundTripHref, startAtFlights = false, initialFlightId, lugaresExtra, locale }: AirportCheckoutFormProps) {
+export function AirportCheckoutForm({ route, fares, initialDirection, initialDate, initialFlights, coverage, extras, officePickup = null, fromAdmin = false, roundTripHref, startAtFlights = false, openFirstFlight, initialFlightId, lugaresExtra, locale, unified = false, initialAgency = "" }: AirportCheckoutFormProps) {
+  const privateChoice = useContext(PrivateAirportChoiceContext);
   const privateCheckout = useContext(PrivateAirportContext);
   const router = useRouter();
   const [fullFareCount, setFullFareCount] = useState(1);
   const [customPrice, setCustomPrice] = useState("");
   // Derivación de otra agencia (#109): sólo existe en el alta del panel.
-  const [referredBy, setReferredBy] = useState("");
+  const [referredBy, setReferredBy] = useState(initialAgency);
   const [halfFareCount, setHalfFareCount] = useState(0);
   const [freeFareCount, setFreeFareCount] = useState(0);
   const [sportsLuggageCount, setSportsLuggageCount] = useState(0);
@@ -225,18 +233,18 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
   useFocusFirstError(fieldErrors, AIRPORT_FIELD_ORDER, formRef);
   const [error, setError] = useState("");
   const { date, sentido, selectedId, selected, setSelectedId, searchBar } = useAirportSearch({
-    slug: route.slug, fares, initialDirection, initialDate, initialFlights, initialFlightId, fromAdmin, lugaresExtra,
+    slug: route.slug, fares, initialDirection, initialDate, initialFlights, initialFlightId, fromAdmin, lugaresExtra, unified, openFirstFlight,
     roundTripHref: roundTripHref ?? `/reservar/${route.slug}/ida-y-vuelta`, locale
   }, setError);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Vuelo privado: charter o avión particular que no figura en la lista del día. Lo carga el
   // pasajero y queda marcado como "privado" para que la operación lo revise.
-  const [esPrivado, setEsPrivado] = useState(false);
-  const [privadoNumero, setPrivadoNumero] = useState("");
-  const [privadoOperador, setPrivadoOperador] = useState("");
-  const [privadoOrigen, setPrivadoOrigen] = useState("");
-  const [privadoHora, setPrivadoHora] = useState("");
+  const [manualFlight, setManualFlight] = useState<ManualFlight | null>(null);
+  const esPrivado = Boolean(manualFlight);
+  const { number: privadoNumero, airline: privadoOperador, origin: privadoOrigen, time: privadoHora } = manualFlight ?? emptyFlight;
+
+  const pickupTime = fromAdmin && sentido === "DEPARTURE" ? manualFlight?.pickupTime : undefined;
 
   const vueloRef = useRef<HTMLDivElement>(null);
   const lugaresRef = useRef<HTMLElement>(null);
@@ -251,23 +259,20 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
   const claveDeIdempotencia = useRef("");
   useEffect(() => {
     claveDeIdempotencia.current = "";
-  }, [selectedId, date, sentido, esPrivado, privadoNumero, privadoHora]);
+  }, [selectedId, date, sentido, esPrivado, privadoNumero, privadoHora, pickupTime]);
 
   const privadoListo = privadoNumero.trim().length >= 3 && /^\d{2}:\d{2}$/.test(privadoHora);
   const sentidoDelVuelo = esPrivado ? sentido : selected?.direction ?? sentido;
   const normalPickupStart = esPrivado
-    ? privadoListo ? airportPickupStart({ direction: sentidoDelVuelo, scheduledAt: new Date(`${date}T${privadoHora}:00-03:00`) }) : null
+    ? privadoListo ? airportPickupStart({ direction: sentidoDelVuelo, pickupStartOverrideAt: pickupTime ? privateDeparturePickup(date, privadoHora, pickupTime) : null, scheduledAt: new Date(`${date}T${privadoHora}:00-03:00`) }) : null
     : selected?.pickupStartAt ? new Date(selected.pickupStartAt) : null;
   const esPaihuen = isPaihuen(pickupName, pickupAddress, pickupPoint);
   const pickupStart = paihuenPickupTime(normalPickupStart, esPaihuen && sentidoDelVuelo === "DEPARTURE");
-  const pickupStartLabel = !esPrivado && selected?.pickupStartCoordinated ? "Inicio de recorrida" : "Inicio estimado de recorrida";
+  const pickupStartLabel = (esPrivado ? pickupTime : selected?.pickupStartCoordinated) ? "Inicio de recorrida" : "Inicio estimado de recorrida";
   const mostrarRecorrida = sentidoDelVuelo === "DEPARTURE" && (esPrivado ? privadoListo : Boolean(selected));
   const horaDeRecorrida = normalPickupStart && Number.isFinite(normalPickupStart.getTime())
-    ? airportPickupDateTime.format(normalPickupStart)
+    ? horaArgentina(normalPickupStart)
     : null;
-  const resumenRecorrida = mostrarRecorrida && (
-    <span>{horaDeRecorrida ? pickupStartLabel : "Inicio de recorrida"}: <strong>{horaDeRecorrida ?? "A confirmar"}</strong></span>
-  );
   // La tarifa es la de la ruta canónica de ese sentido: la misma que graba la reserva.
   const tarifa = fares[sentidoDelVuelo] ?? null;
   const moneda = tarifa?.currency ?? route.currency;
@@ -395,6 +400,12 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
     setUsandoSucursal(false);
     if (!adjustPickupPoint(point)) selectPickupPoint(point);
     setPickupMode("address");
+    if (unified && pickupName && pickupAddress) {
+      setApproximateAddress(false);
+      setPickupPrecision("exact");
+      setManual(null);
+      return;
+    }
     setPickupAddress("");
     setApproximateAddress(false);
     setPickupPrecision("exact");
@@ -518,6 +529,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                   number: privadoNumero.trim().toUpperCase(),
                   airline: privadoOperador.trim() || undefined,
                   origin: privadoOrigen.trim() || undefined,
+                  pickupTime: pickupTime || undefined,
                   scheduledAt: `${date}T${privadoHora}:00-03:00`
                 }
               }
@@ -543,97 +555,61 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
     }], error);
   }
 
+  const flightSearch = (
+    <div ref={vueloRef}>
+      <PrivateAirportChoiceContext.Provider value={<div className="airport-flight-tools">
+        {privateChoice}
+        <ManualFlightButton coordinatePickup={fromAdmin} direction={sentido} value={manualFlight} onChange={flight => {
+          setManualFlight(flight);
+          setSelectedId("");
+          setError("");
+          setFieldErrors(current => ({ ...current, flight: undefined }));
+        }} />
+      </div>}>
+        {searchBar(() => {
+          useAddress();
+          setPickupAddress("");
+          setManualFlight(null);
+        }, () => setManualFlight(null))}
+      </PrivateAirportChoiceContext.Provider>
+    </div>
+  );
+
   return (
     <form className="checkout-layout" onSubmit={handleSubmit} ref={formRef} noValidate>
+      {unified && <BookingRoutePanel>{flightSearch}</BookingRoutePanel>}
       <div className="checkout-main">
         <section className="form-panel checkout-panel">
-          {/* Indicador de por dónde va: se completa solo, no hay que tocarlo. */}
-          <ol className="wizard-steps checkout-progress" aria-label="Pasos de la reserva">
-            {flujo.etapas.map((titulo, i) => {
-              const activa = flujo.activa === i;
-              return (
-                <li key={titulo} data-active={activa} data-done={flujo.hechas[i]} aria-current={activa ? "step" : undefined}>
-                  <span>{flujo.hechas[i] ? "✓" : i + 1}</span>
-                  {fromAdmin && i === 2 ? "Datos del pasajero" : titulo}
-                </li>
-              );
-            })}
-          </ol>
+          {!unified ? (
+            <ol className="wizard-steps checkout-progress" aria-label="Pasos de la reserva">
+              {flujo.etapas.map((titulo, i) => {
+                const activa = flujo.activa === i;
+                return (
+                  <li key={titulo} data-active={activa} data-done={flujo.hechas[i]} aria-current={activa ? "step" : undefined}>
+                    <span>{flujo.hechas[i] ? "✓" : i + 1}</span>
+                    {fromAdmin && i === 2 ? "Datos del pasajero" : titulo}
+                  </li>
+                );
+              })}
+            </ol>
+          ) : null}
 
           <FormErrorSummary fieldErrors={fieldErrors} order={AIRPORT_FIELD_ORDER} />
           {error ? <p className="error" role="alert" ref={errorRef}>{error} {error === OUTSIDE_PICKUP_ZONE ? <a href="https://wa.me/5492944649049" target="_blank" rel="noreferrer">Consultar por WhatsApp ↗</a> : null}</p> : null}
 
-          <div ref={vueloRef}>
-            <p className="eyebrow">Tu vuelo</p>
-            <h2 className="route-title">{sentido === "ARRIVAL" ? "Llegada a Chapelco" : "Salida desde San Martín"}</h2>
-            <p className="muted">
-              Tocá cada recuadro para elegir: desde dónde sale, adónde va, y el día y el vuelo. Con ⇄ pasás
-              de llegada a salida, y con «Agregar vuelta» sumás el regreso.
-            </p>
-          </div>
+          {!unified ? (
+            <div>
+              <p className="eyebrow">Tu vuelo</p>
+              <h2 className="route-title">{sentido === "ARRIVAL" ? "Llegada a Chapelco" : "Salida desde San Martín"}</h2>
+              <p className="muted">
+                Tocá cada recuadro para elegir: desde dónde sale, adónde va, y el día y el vuelo. Con ⇄ pasás de llegada a salida, y con «Agregar vuelta» sumás el regreso.
+              </p>
+            </div>
+          ) : null}
 
-          {/* El mismo recuadro que el ida y vuelta (pedido de Jugue, 18-nov): Desde ⇄ Hacia cambia
-              entre llegada y salida, y al lado de la fecha está la vuelta, apagada, para sumarla. */}
-          {searchBar(() => {
-            useAddress();
-            setPickupAddress("");
-            setEsPrivado(false);
-          }, () => setEsPrivado(false))}
-          {resumenRecorrida && <p className="trip-search-hint" aria-live="polite">{resumenRecorrida}</p>}
+          {!unified && flightSearch}
           {fieldErrors.flight ? <p className="field-error" role="alert">{fieldErrors.flight}</p> : null}
 
-
-          <div className="private-flight" data-open={esPrivado}>
-            <button
-              type="button"
-              className="ghost-button private-flight-toggle"
-              onClick={() => {
-                setEsPrivado((actual) => !actual);
-                setSelectedId("");
-                setError("");
-              }}
-            >
-              {esPrivado ? "← Elegir un vuelo de la lista" : "Mi vuelo no está en la lista (vuelo privado)"}
-            </button>
-
-            {esPrivado ? (
-              <div className="checkout-fields private-flight-fields">
-                <p className="muted">
-                  Charter, avión particular o taxi aéreo: si no figura en la lista, cargalo con los datos que
-                  tengas. Lo sumamos al día y la operación lo revisa antes del traslado.
-                </p>
-                <label>
-                  Número de vuelo o matrícula
-                  <input
-                    value={privadoNumero}
-                    placeholder="Ej. LV-BET"
-                    autoComplete="off"
-                    onChange={(e) => setPrivadoNumero(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Hora {sentido === "ARRIVAL" ? "de llegada" : "de salida"}
-                  <input type="time" value={privadoHora} onChange={(e) => setPrivadoHora(e.target.value)} />
-                </label>
-                <label>
-                  Aerolínea u operador (opcional)
-                  <input
-                    value={privadoOperador}
-                    placeholder="Ej. Fly Patagonia"
-                    onChange={(e) => setPrivadoOperador(e.target.value)}
-                  />
-                </label>
-                <label>
-                  {sentido === "ARRIVAL" ? "Desde dónde viene (opcional)" : "A dónde va (opcional)"}
-                  <input
-                    value={privadoOrigen}
-                    placeholder="Ej. Buenos Aires"
-                    onChange={(e) => setPrivadoOrigen(e.target.value)}
-                  />
-                </label>
-              </div>
-            ) : null}
-          </div>
 
           {/* Con el vuelo elegido aparecen los lugares, sin apretar «Continuar». */}
           {lugaresAbiertos ? (
@@ -652,44 +628,56 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                   {lugarListo ? <span className="leg-check" aria-label="Lugar confirmado">✓</span> : null}
                 </header>
 
-                {/* Los atajos primero, en botones grandes; escribir la dirección queda como tercera opción. */}
-                <div className="place-shortcuts">
-                  <button type="button" className="place-shortcut" disabled={locating || isSubmitting}
-                    aria-pressed={Boolean(pickupPoint) && pickupMode === "location"} onClick={useCurrentLocation}>
-                    <span className="place-shortcut-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" /><circle cx="12" cy="12" r="7.5" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
-                    </span>
-                    <span className="place-shortcut-text">
-                      <b>{locating ? "Buscando dónde estás…" : "Usar mi ubicación actual"}</b>
-                      <small>Si ya estás en el lugar</small>
-                    </span>
-                  </button>
-                  {officePickup ? (
-                    <button type="button" className="place-shortcut" disabled={isSubmitting}
-                      aria-pressed={usandoSucursal} onClick={useOfficePickup}>
+                {!fromAdmin && (
+                  <div className="place-shortcuts">
+                    <button type="button" className="place-shortcut" disabled={locating || isSubmitting}
+                      aria-pressed={Boolean(pickupPoint) && pickupMode === "location"} onClick={useCurrentLocation}>
                       <span className="place-shortcut-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24"><path d="M4 21V9l8-5 8 5v12" /><path d="M9 21v-6h6v6M3 21h18" /></svg>
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" /><circle cx="12" cy="12" r="7.5" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
                       </span>
                       <span className="place-shortcut-text">
-                        <b>{sentidoDelVuelo === "ARRIVAL" ? `Ir a ${officePickup.label}` : `Salir desde ${officePickup.label}`}</b>
-                        <small>{officePickup.address}</small>
+                        <b>{locating ? "Buscando dónde estás…" : "Usar mi ubicación actual"}</b>
+                        <small>Si ya estás en el lugar</small>
                       </span>
                     </button>
-                  ) : null}
-                </div>
+                    {officePickup ? (
+                      <button type="button" className="place-shortcut" disabled={isSubmitting}
+                        aria-pressed={usandoSucursal} onClick={useOfficePickup}>
+                        <span className="place-shortcut-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24"><path d="M4 21V9l8-5 8 5v12" /><path d="M9 21v-6h6v6M3 21h18" /></svg>
+                        </span>
+                        <span className="place-shortcut-text">
+                          <b>{sentidoDelVuelo === "ARRIVAL" ? `Ir a ${officePickup.label}` : `Salir desde ${officePickup.label}`}</b>
+                          <small>{officePickup.address}</small>
+                        </span>
+                      </button>
+                    ) : null}
+                  </div>
+                )}
                 {locationError ? <p role="alert" className="field-error">{locationError}</p> : null}
 
-                {pickupMode === "address" ? (
-                  <>
-                    <p className="place-or">o escribí la dirección:</p>
-                    <AirportPlaceSearch coverage={coverage} useGoogle={useGooglePickup} disabled={isSubmitting}
-                      onSelect={selectSearchPlace} onChange={() => {
-                        setPickupAddress("");
-                        selectPickupPoint(null);
-                      }} />
-                  </>
-                ) : (
+                {pickupMode !== "address" ? (
                   <button className="ghost-button" type="button" onClick={useAddress}>Buscar por dirección</button>
+                ) : (
+                  <>
+                    {!fromAdmin && <p className="place-or">o escribí la dirección:</p>}
+                    <OfficePickupSearch office={fromAdmin ? officePickup : null} direction={sentidoDelVuelo}
+                      checked={usandoSucursal} disabled={isSubmitting} onChange={checked => {
+                        setPickupName("");
+                        setPickupNameTocado(false);
+                        if (checked) useOfficePickup();
+                        else {
+                          useAddress();
+                          setPickupAddress("");
+                        }
+                      }}>
+                      <AirportPlaceSearch coverage={coverage} useGoogle={useGooglePickup} disabled={isSubmitting}
+                        onSelect={selectSearchPlace} onChange={() => {
+                          setPickupAddress("");
+                          selectPickupPoint(null);
+                        }} />
+                    </OfficePickupSearch>
+                  </>
                 )}
                 {pickupMode === "address" && pickupAddress && !pickupPoint ? (
                   <p className="muted" role="status">
@@ -736,7 +724,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                     }} /> Confirmo que el mapa marca el lugar correcto
                   </label>
                 ) : null}
-                {pickupMode === "address" && (pickupPoint || pickupAddress) ? (
+                {pickupMode === "address" && !(fromAdmin && usandoSucursal) && (pickupPoint || pickupAddress) ? (
                   <label>Dirección o referencia para el chofer (opcional)
                     <input name="pickupAddress" autoComplete="street-address" maxLength={160} value={pickupAddress}
                       disabled={isSubmitting} onChange={(event) => { setManual(null); setPickupAddress(event.target.value); }} />
@@ -776,10 +764,10 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                 </p>
               </div>
 
-              {pickupStart && Number.isFinite(pickupStart.getTime()) ? (
+              {esPaihuen && pickupStart && Number.isFinite(pickupStart.getTime()) ? (
                 <div className="plain-card ticket-summary">
-                  <strong>{esPaihuen ? "Retiro en Paihuén" : pickupStartLabel}: {airportPickupDateTime.format(pickupStart)}</strong>
-                  <p className="muted">{esPaihuen ? "Te buscamos en Paihuén, la primera parada del recorrido." : AIRPORT_PICKUP_COPY}</p>
+                  <strong>Retiro en Paihuén: {airportPickupDateTime.format(pickupStart)}</strong>
+                  <p className="muted">Te buscamos en Paihuén, la primera parada del recorrido.</p>
                 </div>
               ) : null}
               <PassengerFields
@@ -795,7 +783,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                   label="Pasajeros con tarifa completa"
                   value={fullFareCount}
                   min={1}
-                  max={maxSeats - halfFareCount}
+                  max={maxSeats - halfFareCount - freeFareCount}
                   disabled={isSubmitting}
                   onChange={setFullFareCount}
                 />
@@ -865,7 +853,10 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
           <span>{sentidoDelVuelo === "ARRIVAL" ? "Origen" : "Destino"}: <strong>{esPrivado ? privadoOrigen.trim() || "—" : selected ? aeropuertoLabel(selected.origin) ?? "—" : "—"}</strong></span>
           <span>Vuelo: <strong>{esPrivado ? privadoNumero.trim().toUpperCase() || "—" : selected ? selected.number : "—"}</strong></span>
           <span>Horario del vuelo: <strong>{esPrivado ? privadoHora || "—" : selected ? hhmm(selected.estimatedAt ?? selected.scheduledAt) : "—"}</strong></span>
-          {resumenRecorrida}
+          {mostrarRecorrida && <>
+            <span aria-live="polite"><strong>{horaDeRecorrida ? pickupStartLabel : "Inicio de recorrida"}: {horaDeRecorrida ?? "A confirmar"}</strong></span>
+            {datosAbiertos && horaDeRecorrida && !esPaihuen && <p className="muted">{AIRPORT_PICKUP_COPY}</p>}
+          </>}
           <span>Estado: <strong>{esPrivado ? "Privado" : selected ? estadoDe(selected) : "—"}</strong></span>
           <span>Lugares: <strong>{passengerCount}</strong></span>
           {halfFareCount > 0 ? <span>Menores con media tarifa: <strong>{halfFareCount}{overrideTotalCents == null ? ` · ${formatPrice(halfFareCents(precioPorPersona), moneda)} cada uno` : ""}</strong></span> : null}

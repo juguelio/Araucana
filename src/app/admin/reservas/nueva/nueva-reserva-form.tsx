@@ -1,5 +1,7 @@
 "use client";
 
+import { formatPrice } from "@/app/reservas/[code]/presentation";
+import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { ReferralAgencyField } from "@/components/referral-agency-field";
 
 import Link from "next/link";
@@ -16,7 +18,7 @@ import { seatsFromFares, type FareCounts } from "@/lib/booking/passenger-fares";
 import { reservationPriceOverride } from "@/lib/booking/admin-price";
 import type { SalidaOption } from "./salida-picker-utils";
 import { ViajeSearchBar, diaCorto, type ClaveTramo } from "./viaje-search-bar";
-import { precioDelTramo, totalDelViaje, unificarLugares, type RutaDelPanel } from "./viaje-utils";
+import { precioDelTramo, terminalDeSubidaATraful, totalDelViaje, unificarLugares, type RutaDelPanel } from "./viaje-utils";
 import { useViaje } from "./use-viaje";
 import "./salida-picker.css";
 import "./alta-template.css";
@@ -54,11 +56,9 @@ const tarifas = [
   { tipo: "free", campo: "freeFareCount", etiqueta: "Menores de 4 años · sin cargo", minimo: 0 }
 ] as const;
 
-function formatPrice(cents: number, currency = "ARS") {
-  return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
-}
-
-export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas = [], inicio = null, aeropuerto = null, agencia = "" }: {
+type NuevaReservaProps = {
+  submissionKey: string;
+  initialDate?: string;
   schedules: SalidaOption[];
   rutas?: RutaDelPanel[];
   /** El recorrido del servicio elegido arriba (pantalla única de «Reservar», 19-nov). */
@@ -67,11 +67,17 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
   aeropuerto?: React.ComponentProps<typeof ViajeSearchBar>["aeropuerto"];
   /** El corporativo desde el que se abrió la reserva: viene escrito en «Derivada por» (5-dic). */
   agencia?: string;
-}) {
+  unified?: boolean;
+  confirmSmaTerminal?: boolean;
+};
+
+export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas = [], inicio = null, aeropuerto = null, agencia = "",
+  unified = false, confirmSmaTerminal = false, submissionKey, initialDate }: NuevaReservaProps) {
   // Un nombre por lugar (con o sin tilde es el mismo) y todas las rutas activas, aunque no tengan
   // salidas cargadas (19-nov: «te están faltando rutas»).
   const { salidas: schedules, rutas } = useMemo(() => unificarLugares(salidasCrudas, rutasCrudas), [salidasCrudas, rutasCrudas]);
   const [state, formAction, pending] = useActionState(createAdminReservationAction, initialAdminFormState);
+  const [claveDeAlta] = useState(submissionKey);
   const [draft, setDraft] = useState<Draft>({ ...VACIOS, referredBy: agencia });
   const [pasajero, setPasajero] = useState<PassengerForm>(initialPassenger);
   const formRef = useRef<HTMLFormElement>(null);
@@ -99,6 +105,11 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
 
   /** Antes de mandar, el pasajero se revisa igual que en el aeropuerto: el error queda en su campo. */
   function revisarAntesDeMandar(event: React.FormEvent<HTMLFormElement>) {
+    if (!viajeListo || faltaTerminal) {
+      event.preventDefault();
+      terminalRef.current?.focus();
+      return;
+    }
     const encontrados = validateCheckoutPassenger(pasajero, true, true);
     const cantidad = Object.keys(encontrados).length;
     if (!cantidad) return;
@@ -109,11 +120,18 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
   }
 
   const { barra, origen, destino, salidaIda, salidaVuelta, vuelta, viajeListo, moneda, paradaIda, paradaVuelta,
-    setParadaIda, setParadaVuelta, rutaSinSalidas } = useViaje(schedules, rutas, inicio);
+    setParadaIda, setParadaVuelta, rutaSinSalidas } = useViaje(schedules, rutas, inicio, { dia: initialDate });
+  const terminalRef = useRef<HTMLInputElement>(null);
+  const [terminalConfirmada, setTerminalConfirmada] = useState(false);
+  const puntoDeSubida = confirmSmaTerminal ? terminalDeSubidaATraful(salidaIda) : null;
+  const faltaTerminal = Boolean(puntoDeSubida && !terminalConfirmada);
   // Los pasajeros.
   const [pasajerosPorTarifa, setPasajerosPorTarifa] = useState<FareCounts>({ full: 1, half: 0, free: 0 });
   const { half: media, free: sinCargo } = pasajerosPorTarifa;
   const lugares = seatsFromFares(pasajerosPorTarifa);
+  const [solicitaGratuidad, setSolicitaGratuidad] = useState(false);
+  const admiteGratuidad = salidaIda?.bookingMode === "SEATED" && lugares === 1 && !media && !sinCargo;
+  const sinCosto = admiteGratuidad && solicitaGratuidad;
 
 
   // Lugares: nunca más que los libres de las salidas elegidas.
@@ -129,6 +147,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
   }, [maxLugares]);
 
   function actualizarCantidad(tipo: keyof FareCounts, valor: number) {
+    setSolicitaGratuidad(false);
     setPasajerosPorTarifa((actual) => ({ ...actual, [tipo]: valor }));
     setErrores((actual) => {
       if (!tarifas.some(({ campo }) => actual[campo])) return actual;
@@ -143,7 +162,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
     ...(salidaVuelta ? [{ salida: salidaVuelta, parada: paradaVuelta }] : [])
   ];
   const total = totalDelViaje(tramosDelPrecio, { lugares, media, sinCargo });
-  const precioManual = reservationPriceOverride(draft.customPrice, draft.referredBy);
+  const precioManual = sinCosto ? 0 : reservationPriceOverride(draft.customPrice, draft.referredBy);
   const precioAjustado = precioManual !== undefined;
 
   const campo = (name: keyof Draft) => ({
@@ -176,12 +195,6 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
 
   // El documento no entra acá: el alta se puede guardar sin DNI (19-nov) y la reserva queda marcada.
   const datosListos = Boolean(pasajero.firstName.trim() && pasajero.lastName.trim() && pasajero.phone.trim());
-  const etapas = [
-    { titulo: "El viaje", hecha: viajeListo },
-    { titulo: "Pasajeros", hecha: viajeListo },
-    { titulo: "Datos del titular", hecha: viajeListo && datosListos }
-  ];
-  const activa = etapas.findIndex((etapa) => !etapa.hecha);
 
   /** El botón del resumen dice qué falta; si falta una salida, abre ese casillero de la barra. */
   function abrirCasillero(clave: ClaveTramo) {
@@ -196,19 +209,26 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
     salidaVuelta?.stopFares?.length ? { clave: "vuelta" as const, salida: salidaVuelta, parada: paradaVuelta, cambiar: setParadaVuelta } : null
   ].filter((tramo) => tramo !== null);
 
+  const scheduleSearch = (
+    <ViajeSearchBar {...barra} aeropuerto={aeropuerto} rutaSinSalidas={rutaSinSalidas} recorridoElegido={unified}
+      onDia={(tramo, dia) => {
+        if (tramo === "ida") setTerminalConfirmada(false);
+        barra.onDia(tramo, dia);
+      }}
+      onSalida={(tramo, id) => {
+        if (tramo === "ida" && id !== salidaIda?.id) setTerminalConfirmada(false);
+        barra.onSalida(tramo, id);
+      }} />
+  );
+
   return (
     <form className="checkout-layout alta-template" action={formAction} onSubmit={revisarAntesDeMandar} ref={formRef} noValidate>
+      <input type="hidden" name="submissionKey" value={claveDeAlta} />
+      <input type="hidden" name="scheduleId" value={salidaIda?.id ?? ""} />
+      {vuelta.activa ? <input type="hidden" name="returnScheduleId" value={salidaVuelta?.id ?? ""} /> : null}
+      {unified && <BookingRoutePanel>{scheduleSearch}</BookingRoutePanel>}
       <div className="checkout-main">
         <section className="form-panel checkout-panel">
-          <ol className="wizard-steps checkout-progress" aria-label="Pasos de la reserva">
-            {etapas.map((etapa, i) => (
-              <li key={etapa.titulo} data-active={activa === i} data-done={etapa.hecha} aria-current={activa === i ? "step" : undefined}>
-                <span>{etapa.hecha ? "✓" : i + 1}</span>
-                {etapa.titulo}
-              </li>
-            ))}
-          </ol>
-
           {mensaje && (
             <div className="form-alert error" role="alert" id="alta-resumen">
               <p>{mensaje}</p>
@@ -228,17 +248,19 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
             </div>
           )}
 
-          <div className="alta-viaje-head">
-            <p className="eyebrow">El viaje</p>
-            <h2 className="route-title">{vuelta.activa ? "Ida y vuelta" : "Sólo ida"}</h2>
-            <p className="muted">Tocá cada recuadro: desde dónde sale, adónde va, y el día y la salida. La vuelta se suma con «Agregar vuelta».</p>
-          </div>
+          {!unified && <p className="muted">Tocá cada recuadro: desde dónde sale, adónde va, y el día y la salida. La vuelta se suma con «Agregar vuelta».</p>}
 
-          <ViajeSearchBar {...barra} aeropuerto={aeropuerto} rutaSinSalidas={rutaSinSalidas} />
-          <input type="hidden" name="scheduleId" value={salidaIda?.id ?? ""} />
-          {vuelta.activa ? <input type="hidden" name="returnScheduleId" value={salidaVuelta?.id ?? ""} /> : null}
+          {!unified && scheduleSearch}
           <FieldError id="error-scheduleId" message={errores.scheduleId} />
           <FieldError id="error-returnScheduleId" message={errores.returnScheduleId} />
+
+          {puntoDeSubida && (
+            <label className="checkbox-row">
+              <input type="checkbox" ref={terminalRef} checked={terminalConfirmada}
+                onChange={event => setTerminalConfirmada(event.target.checked)} />
+              Confirmo la subida en la {puntoDeSubida}
+            </label>
+          )}
 
           {viajeListo ? (
             <div className="pickup-flow alta-secciones">
@@ -270,7 +292,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
                             onClick={() => tramo.cambiar(opcion.name)}
                           >
                             <b>{opcion.label}</b>
-                            <small>{opcion.name ? "Parada en el camino" : "Destino final"} · {formatPrice(opcion.priceCents, tramo.salida.currency)}</small>
+                            <small>{opcion.name ? "Parada en el camino" : "Destino final"} · {formatPrice(opcion.priceCents, tramo.salida.currency ?? moneda)}</small>
                           </button>
                         ))}
                       </div>
@@ -315,9 +337,9 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
                     ? `Quedan ${salidaIda?.availableSeats} libres en la ida y ${salidaVuelta.availableSeats} en la vuelta.`
                     : `Quedan ${salidaIda?.availableSeats} libres en esta salida.`} Los menores de 4 no pagan pero ocupan lugar.
                 </p>
-                {salidaIda?.bookingMode === "SEATED" && lugares === 1 && !media && !sinCargo ? (
+                {admiteGratuidad ? (
                   <label className="checkbox-row">
-                    <input type="checkbox" name="requestDisabilityFare" />
+                    <input type="checkbox" name="requestDisabilityFare" checked={solicitaGratuidad} onChange={event => setSolicitaGratuidad(event.target.checked)} />
                     Solicitar viaje gratuito por discapacidad
                   </label>
                 ) : null}
@@ -347,7 +369,8 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
                     setDraft(current => ({ ...current, referredBy: name }))} />
                   <label id="campo-customPrice">
                     Precio total {vuelta.activa ? "del ida y vuelta" : "de la reserva"} ({moneda})
-                    <input placeholder={draft.referredBy ? "0" : formatPrice(total, moneda)} inputMode="decimal" disabled={pending} {...campo("customPrice")} />
+                    <input {...campo("customPrice")} value={sinCosto ? "" : draft.customPrice}
+                      placeholder={draft.referredBy || sinCosto ? "0" : formatPrice(total, moneda)} inputMode="decimal" disabled={pending || sinCosto} />
                     {vuelta.activa && <small>El importe se reparte entre los dos tramos.</small>}
                     <FieldError id="error-customPrice" message={errores.customPrice} />
                   </label>
@@ -379,13 +402,15 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
               {salidaVuelta ? ` · ${formatPrice(precioDelTramo(salidaVuelta, paradaVuelta), moneda)} la vuelta` : ""}, por persona
             </strong></span>
           ) : null}
-          {precioAjustado ? <span>Precio total ajustado por administración</span> : null}
+          {sinCosto ? <span>Viaje gratuito por discapacidad</span> : precioAjustado ? <span>Precio total ajustado por administración</span> : null}
         </div>
         <strong className="price">{salidaIda && precioManual !== null ? formatPrice(precioManual ?? total, moneda) : "—"}</strong>
         {!salidaIda ? (
           <button className="button checkout-submit" type="button" onClick={() => abrirCasillero("ida")}>Elegí la salida de ida</button>
         ) : vuelta.activa && !salidaVuelta ? (
           <button className="button checkout-submit" type="button" onClick={() => abrirCasillero("vuelta")}>Elegí la salida de la vuelta</button>
+        ) : faltaTerminal ? (
+          <button className="button checkout-submit" type="button" onClick={() => terminalRef.current?.focus()}>Confirmá la parada de subida</button>
         ) : (
           <button className="button checkout-submit" type="submit" disabled={pending}>
             {pending ? "Guardando…" : vuelta.activa ? "Crear ida y vuelta" : "Crear reserva"}

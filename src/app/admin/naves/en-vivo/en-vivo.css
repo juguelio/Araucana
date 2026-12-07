@@ -371,9 +371,8 @@ button.flota-fila:hover, button.flota-fila:focus-visible { background: #f1efe7; 
   font-weight: 700;
   white-space: nowrap;
 }
-.dia-buscar input[type="date"] {
-  height: 36px;
-  padding: 0 10px;
+.dia-buscar [data-temporal-kind="date"] {
+  min-height: 36px;
   border: 1px solid var(--line);
   border-radius: 9px;
   background: #fff;

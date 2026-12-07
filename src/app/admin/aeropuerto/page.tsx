@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { cargarOcupacionDelDia } from "@/lib/fleet/cargar-ocupacion";
 import { esHorarioPublicado, flightEvidenceWarning, flightSourceLabel, reliableEstimate } from "@/lib/airport/data-quality";
 import { aeropuertoLabel, extremoDelVuelo } from "@/lib/airport/airports";
@@ -342,10 +343,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
                     </label>
                   ))}
                 </fieldset>
-                <label>
-                  Hora en que los busca
-                  <input type="datetime-local" name="pickupStart" defaultValue={localInput(pickupStart)} />
-                </label>
+                <TemporalField label="Hora en que los busca" kind="datetime-local" name="pickupStart" defaultValue={localInput(pickupStart)} />
                 <div className="form-actions">
                   <button className="button" type="submit" name="operation" value="save">Siguiente: naves y choferes</button>
                   <button className="ghost-button" type="submit" name="operation" value="reset">Restaurar horario inicial</button>
@@ -440,10 +438,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
           <Link className="ghost-button flights-dia-paso" href={link("", shiftDateKey(fecha, -1))} aria-label="Día anterior">
             ‹ Anterior
           </Link>
-          <label>
-            Día
-            <input type="date" name="date" defaultValue={fecha} />
-          </label>
+          <TemporalField label="Día" kind="date" name="date" defaultValue={fecha} />
           {soloAlerta ? <input type="hidden" name="solo" value="alerta" /> : null}
           <button className="button" type="submit">Ver</button>
           <Link className="ghost-button flights-dia-paso" href={link("", shiftDateKey(fecha, 1))} aria-label="Día siguiente">

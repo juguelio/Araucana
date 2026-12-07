@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { BarraDelMes, Cifras, SelectorDeVista, type Cifra } from "@/components/modulo/modulo";
@@ -196,8 +197,8 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       ) : (
         <section className="flights-toolbar modulo-barra">
           <form key={`${desde}-${hasta}`} className="flights-date rep-rango" action={BASE} method="get">
-            <label>Desde<input type="date" name="from" defaultValue={desde} required /></label>
-            <label>Hasta<input type="date" name="to" defaultValue={hasta} required /></label>
+            <TemporalField label="Desde" kind="date" name="from" defaultValue={desde} required />
+            <TemporalField label="Hasta" kind="date" name="to" defaultValue={hasta} required />
             {vehicleId ? <input type="hidden" name="vehicleId" value={vehicleId} /> : null}
             <button className="button" type="submit">Ver</button>
           </form>

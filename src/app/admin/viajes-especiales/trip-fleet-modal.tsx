@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { useCallback, useRef, useState } from "react";
 import { localDateTime, argentina, type AssignmentInput } from "@/lib/special-trips/data";
 import { SelectorNaveYChofer } from "@/components/asignar-flota/selector-nave-chofer";
@@ -165,8 +166,8 @@ export function TripFleetModal({ id, version, client, assignments, vehicles, dri
         }}>
           <fieldset className="inline-actions" disabled={saving || Boolean(proposal)}>
             <div className="admin-form-grid">
-              <label>Desde<input name="start" type="datetime-local" defaultValue={current?.start ?? range.start} required /></label>
-              <label>Hasta<input name="end" type="datetime-local" defaultValue={current?.end ?? range.end} required /></label>
+              <TemporalField label="Desde" name="start" kind="datetime-local" defaultValue={current?.start ?? range.start} required />
+              <TemporalField label="Hasta" name="end" kind="datetime-local" defaultValue={current?.end ?? range.end} required />
             </div>
             {result.error && <p className="form-alert error" role="alert">{result.error}</p>}
             <div className="admin-form-grid">

@@ -3,13 +3,39 @@
    propio de las salidas: el ícono de la combi, los días sin salidas, las paradas y las secciones de
    abajo, compactas como los lugares del aeropuerto. */
 
-.alta-pagina { display: grid; gap: 12px; }
+.alta-pagina { display: grid; gap: 12px; --creator-scroll-offset: calc(var(--creator-nav-height, 0px) + var(--creator-services-height, 0px) + 8px); }
+.alta-pagina :where(input, select, textarea, button, [tabindex], .pickup-flow, .trip-search) { scroll-margin-top: var(--creator-scroll-offset); }
+.alta-pagina .checkout-summary { top: max(96px, var(--creator-scroll-offset)); }
 .alta-aeropuerto { margin: 0; font-size: 15px; }
 
+.booking-route-panel {
+  --route-field-gap: .65rem;
+  --route-swap-size: 2.6rem;
+  display: grid;
+  gap: var(--route-field-gap);
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.booking-route-panel.trip-search-bar { grid-template-columns: minmax(0, 1fr); }
+.booking-route-panel .trip-search-chip { min-height: 48px; font-size: 15px; }
+.booking-route-panel .trip-search-label { font-size: 13px; }
+.booking-route-panel .trip-search-flight { background: var(--surface); }
+.booking-route-panel .trip-search-flight:is(:hover, [aria-pressed="true"]) { background: var(--primary-soft); }
+.booking-route-panel .trip-search-bar {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+@media (min-width: 621px) {
+  .booking-route-panel .trip-search-dates { column-gap: calc(var(--route-swap-size) + 2 * var(--route-field-gap)); }
+}
+
 .alta-template .checkout-panel { display: grid; gap: 14px; }
-.alta-template .wizard-steps { margin-bottom: 0; }
-.alta-viaje-head { display: grid; gap: 2px; }
-.alta-viaje-head .eyebrow, .alta-viaje-head .route-title, .alta-viaje-head .muted { margin: 0; }
+.alta-template .checkout-main:has(> .checkout-panel:empty) { display: none; }
+.alta-template .checkout-summary { grid-column: -2 / -1; }
+.alta-template .trip-search-dates:only-child { grid-column: 1 / -1; }
 
 /* Ícono de la combi: en el casillero elegido (chico) y en las tarjetas de salida (como el logo de la aerolínea). */
 .viaje-combi { display: grid; place-items: center; flex: 0 0 auto; width: 28px; height: 28px; border-radius: 8px; background: var(--primary-soft, #e8efeb); color: var(--primary); }

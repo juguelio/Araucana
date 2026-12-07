@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { useActionState, useState } from "react";
 import { AdminFormAlert, AdminSubmitButton, FieldError } from "../form-ui";
 import { initialAdminFormState, type AdminFormState } from "../form-state";
@@ -35,11 +36,9 @@ export function FlightForm({ action }: { action: FlightFormAction }) {
         <input name="origin" placeholder="Aeroparque (AEP)" required />
         <FieldError id="origin" message={errors.origin} />
       </label>
-      <label>
-        Fecha y hora programada
-        <input type="datetime-local" name="scheduledAt" required />
+      <TemporalField label="Fecha y hora programada" kind="datetime-local" name="scheduledAt" required>
         <FieldError id="scheduledAt" message={errors.scheduledAt} />
-      </label>
+      </TemporalField>
       <label>
         Pasajeros
         <input name="passengers" type="number" min="0" placeholder="Opcional" />

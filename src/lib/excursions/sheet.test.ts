@@ -9,6 +9,7 @@ import {
 
 const venta = (over: Partial<ExcursionSheetBookingInput> = {}): ExcursionSheetBookingInput => ({
   code: "ARC-2611-AAAA",
+  shortCode: "ABCD2345",
   excursionId: "exc-1",
   excursionName: "Ruta de los Siete Lagos",
   duration: "8 horas",
@@ -36,6 +37,7 @@ describe("planilla de excursiones (issue #110)", () => {
     expect(blocks).toHaveLength(1);
     expect(blocks[0].excursionName).toBe("Ruta de los Siete Lagos");
     expect(blocks[0].passengers).toHaveLength(1);
+    expect(blocks[0].passengers[0].shortCode).toBe("ABCD2345");
     // 12:00Z son las 09:00 en San Martín de los Andes.
     expect(excursionBlockLabel(blocks[0])).toContain("09:00");
   });

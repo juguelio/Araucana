@@ -1,6 +1,8 @@
 "use server";
 
 import { parseReservationPrice, reservationPriceError, reservationPriceOverride } from "@/lib/booking/admin-price";
+import { idempotencyKeySchema } from "@/lib/airport/validation";
+import { prisma } from "@/lib/db/prisma";
 import { passengerPhoneWithCountry } from "@/lib/booking/passenger-contact";
 import { reservationNotice, volverACobros } from "./notices";
 import { del } from "@vercel/blob";
@@ -68,13 +70,31 @@ function pasajeroDelFormulario(formData: FormData) {
 
 export async function createAdminReservationAction(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
   const creator = await getCurrentReservationsUserOrRedirect();
+  const token = value(formData, "submissionKey");
+  if (token && !idempotencyKeySchema.safeParse(token).success) return errorState("Volvé a abrir el creador para iniciar esta reserva.");
+  // El prefijo con barras separa el mostrador de las claves válidas del aeropuerto. El usuario
+  // autenticado delimita sus propios intentos, aunque alguien reenvíe los mismos datos desde otra sesión.
+  const adminSubmissionKey = token ? `regular/${creator.id}/${token}` : undefined;
+  if (adminSubmissionKey) await abrirReservaDelIntento(adminSubmissionKey);
+  const result = await guardarReservaDelPanel(formData, creator, adminSubmissionKey);
+  // El envío concurrente puede haber perdido por clave única, asiento ocupado o último cupo.
+  // El ganador ya confirmó toda la transacción, incluidos los dos tramos si había vuelta.
+  if (adminSubmissionKey && result.status === "error") await abrirReservaDelIntento(adminSubmissionKey);
+  return result;
+}
 
+async function abrirReservaDelIntento(idempotencyKey: string) {
+  const previa = await prisma.reservation.findUnique({ where: { idempotencyKey }, select: { code: true } });
+  if (previa) redirect(`/admin/reservas/${previa.code}`);
+}
+
+async function guardarReservaDelPanel(formData: FormData, creator: Awaited<ReturnType<typeof getCurrentReservationsUserOrRedirect>>, adminSubmissionKey?: string) {
   const overrideTotalCents = reservationPriceOverride(value(formData, "customPrice"), value(formData, "referredBy"));
   // Los errores vuelven como estado del formulario, no como `?notice=`: el usuario ve el campo
   // marcado, el foco va ahí y no pierde lo que ya cargó (#242).
   if (overrideTotalCents === null) return errorState(reservationPriceError, { customPrice: reservationPriceError });
   // Con «+ Agregar vuelta» el formulario manda la salida de la vuelta: se crean los dos tramos juntos.
-  if (value(formData, "returnScheduleId")) return createAdminRouteRoundTrip(formData, overrideTotalCents, creator);
+  if (value(formData, "returnScheduleId")) return createAdminRouteRoundTrip(formData, overrideTotalCents, creator, adminSubmissionKey);
   const parsed = adminReservationSchema.safeParse({
     overrideTotalCents,
     scheduleId: value(formData, "scheduleId"),
@@ -99,7 +119,7 @@ export async function createAdminReservationAction(_prev: AdminFormState, formDa
 
   let reservation: Awaited<ReturnType<typeof createWebReservation>>;
   try {
-    reservation = await createWebReservation(parsed.data, { fromAdmin: true, creator });
+    reservation = await createWebReservation(parsed.data, { fromAdmin: true, creator, adminSubmissionKey });
   } catch (error) {
     return errorState(mensajeDeAlta(error));
   }
@@ -139,7 +159,8 @@ function mensajeDeAlta(error: unknown) {
 async function createAdminRouteRoundTrip(
   formData: FormData,
   overrideTotalCents: number | undefined,
-  creator: Awaited<ReturnType<typeof getCurrentReservationsUserOrRedirect>>
+  creator: Awaited<ReturnType<typeof getCurrentReservationsUserOrRedirect>>,
+  adminSubmissionKey?: string
 ): Promise<AdminFormState> {
   const parsed = adminRouteRoundTripSchema.safeParse({
     overrideTotalCents,
@@ -165,7 +186,7 @@ async function createAdminRouteRoundTrip(
 
   let viaje: Awaited<ReturnType<typeof createRouteRoundTripReservation>>;
   try {
-    viaje = await createRouteRoundTripReservation(parsed.data, { creator });
+    viaje = await createRouteRoundTripReservation(parsed.data, { creator, adminSubmissionKey });
   } catch (error) {
     return errorState(mensajeDeAlta(error));
   }

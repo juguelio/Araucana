@@ -32,9 +32,9 @@ describe("formularios de excursiones: render real", () => {
     expect(html).toContain('value="12345.67"');
     expect(html).toContain('value="USD" selected=""');
     expect(html).toMatch(/name="isPublished"[^>]*checked=""/);
-    expect(html).toContain('type="datetime-local"');
-    expect(html).toContain('value="2026-12-01T10:30"');
-    expect(html).toContain('value="2026-11-01T08:00"');
+    expect(html).toContain('data-temporal-kind="datetime-local"');
+    expect(html).toContain('value="01/12/2026 10:30"');
+    expect(html).toContain('value="01/11/2026 08:00"');
     expect(html).toContain("2 / 100 salidas");
   });
 

@@ -1,0 +1,63 @@
+# Creador único de reservas
+
+La persona que atiende puede empezar en «Crear reserva» de dos maneras. Si conoce el recorrido, busca el origen y el destino para ver qué servicios lo cubren. Si ya sabe qué servicio quiere cargar, puede elegirlo desde el inicio, aun con los dos lugares en blanco.
+
+## Alcance acordado
+
+- Diseñar y evaluar el cambio localmente. Aeropuerto es la referencia funcional y el módulo que se usa en producción.
+- Integrar la búsqueda en «Desde» y «Hacia», donde hoy se eligen lugares de una lista. El operador debe poder elegir una dirección, un alojamiento del catálogo, una localidad, una parada o el aeropuerto.
+- Ofrecer «Elegir servicio» junto al buscador desde el inicio. Debe funcionar con ninguno, uno o ambos lugares cargados. Al entrar al servicio elegido se conservan los lugares que el operador ya seleccionó. Por ejemplo, se puede empezar por Concesiones y cargar el nombre del servicio, la fecha y el turno directamente.
+- Si uno de los extremos es el aeropuerto, mostrar los vuelos del sentido correspondiente. Al elegir un alojamiento, conservar su identidad, dirección y marcador para el retiro o el destino del traslado.
+- Para San Martín de los Andes → Villa Traful, mostrar directamente las salidas regulares que cubren ese tramo. Si corresponde otro servicio, el operador toca «Elegir otro servicio» y conserva el origen y el destino que ya cargó.
+- Si elige Hotel Paraíso Casa de Montaña → Villa Traful, usar la localidad del hotel para mostrar enseguida los horarios del servicio público. Al elegir una salida, mostrar «Subida en la Terminal de Ómnibus de San Martín de los Andes» para que el operador la confirme. Por ahora es el único punto de subida dentro de la ciudad para ese servicio. La terminal figura en la reserva y en el pasaje. El hotel queda como referencia y se conserva si el operador elige otro servicio.
+
+## Qué se podrá completar en la primera prueba local
+
+Desde el mismo creador, el operador debe poder guardar un registro en cada uno de los cinco módulos y volver a encontrarlo en el módulo correspondiente.
+
+| Módulo | Caso de prueba |
+| --- | --- |
+| Aeropuerto | Buscar «Cab Lugar del sol» → Aeropuerto Chapelco, elegir una partida y guardar. Al reabrir la reserva, comprobar el vuelo y el retiro en Antu Hue 401. Repetir con Aeropuerto Chapelco → Hotel Paraíso Casa de Montaña y comprobar el arribo y el lugar de destino. |
+| Transporte público | Buscar Hotel Paraíso → Villa Traful, ver los horarios enseguida y elegir una salida. Confirmar la terminal y emitir. Verificar el cupo descontado una vez y leer «Terminal de Ómnibus de San Martín de los Andes» en el detalle y en el boleto numerado. |
+| Viajes especiales | Desde ese mismo recorrido, tocar «Elegir otro servicio» y elegir Viaje especial. Completar cliente, fecha e itinerario. Abrir la ficha del viaje y encontrar el alojamiento en el primer tramo. |
+| Excursiones | Elegir Excursiones al empezar, seleccionar un producto, completar fecha, hora, pasajero e importe y registrar la venta. Encontrar en la planilla de la fecha el código, la excursión y el pasajero correctos. |
+| Concesiones | Entrar directamente a Concesiones con los lugares vacíos. Programar un servicio de Personal aeropuerto con nombre, fecha y turno. Abrir su ficha y verificar el tipo y el turno. El operador debe poder completar esta carga sin elegir un vuelo. |
+
+## Cómo funciona hoy
+
+La venta de un pasaje regular usa las paradas habilitadas para el tramo y el sentido de viaje. Un alojamiento tiene una dirección y un marcador propios. La localidad, el hotel y la parada de subida pueden ser tres lugares distintos, aunque estén en San Martín. [Selección de tramos del servicio público](https://github.com/p2pdevmedia/Araucana/blob/50a816a308152ebce00d824b6219c453b2b57498/src/app/admin/reservas/nueva/viaje-utils.ts)
+
+El tarifario de San Martín → Villa Traful identifica San Martín como cabecera. El comprobante la muestra como «Terminal de Ómnibus de San Martín de los Andes». El tarifario también incluye paradas intermedias del recorrido para pasajeros que suben en otro tramo. [Tarifario por tramo](https://github.com/p2pdevmedia/Araucana/blob/402c9d9a70b1d9a2bf94c8be380f8452809a429c/src/lib/booking/segment-fares.ts) · [Nombres de las terminales](https://github.com/p2pdevmedia/Araucana/blob/402c9d9a70b1d9a2bf94c8be380f8452809a429c/src/lib/booking/terminals.ts)
+
+Quien programa una concesión hoy puede identificar el servicio por nombre, fecha y turno. Quien vende una excursión puede empezar por un producto del catálogo. Ambos casos permiten iniciar la carga aunque el operador todavía no haya elegido dos lugares. [Alta de concesiones](https://github.com/p2pdevmedia/Araucana/blob/402c9d9a70b1d9a2bf94c8be380f8452809a429c/src/app/admin/escolares/edit-page.tsx) · [Venta de excursiones](https://github.com/p2pdevmedia/Araucana/blob/402c9d9a70b1d9a2bf94c8be380f8452809a429c/src/app/admin/excursiones/ventas/nueva/venta-form.tsx)
+
+## Diseño aprobado para la prueba local
+
+El creador común mantendría el origen, el destino y el servicio elegido mientras el operador completa la carga. Al elegir Aeropuerto, por ejemplo, entregaría al formulario el hotel ya seleccionado y el sentido del vuelo. Al elegir Transporte público, usaría la localidad del hotel para buscar salidas y guardaría la terminal confirmada como punto de subida.
+
+Cada módulo validaría los datos que necesita y guardaría su registro mediante el mecanismo que ya usa. Aeropuerto y Transporte público trabajan con reservas, Viajes especiales con viajes, Excursiones con ventas y Concesiones con servicios programados. [Registros de los módulos](https://github.com/p2pdevmedia/Araucana/blob/402c9d9a70b1d9a2bf94c8be380f8452809a429c/prisma/schema.prisma)
+
+## Orden de implementación y verificación local
+
+El orden permite probar cada integración por separado. La primera versión para revisión del equipo incluye los cinco módulos.
+
+1. **Preparar la referencia local.** Identificar la versión de partida y los cambios locales que ya afectan al buscador. Preparar PostgreSQL de prueba, un operador autorizado, vuelos futuros de llegada y partida, una salida a Villa Traful con plazas y una excursión del catálogo. Usar pasajeros y clientes de prueba. Antes de tocar el creador, hacer un alta de Aeropuerto desde el acceso actual y registrar qué vuelo, punto de encuentro y pago se ven al reabrirla. Servirá para comparar después.
+
+2. **Integrar el buscador y probar primero Aeropuerto.** En «Desde» y «Hacia», combinar localidades, paradas, aeropuerto y el catálogo de alojamientos que ya usa el traslado. Al elegir un lugar, conservar en el borrador su tipo, localidad, identificador de catálogo cuando exista, nombre, dirección y precisión del marcador. Pasar esos datos al formulario de Aeropuerto para que el operador sólo tenga que confirmar la entrada cuando corresponda. Mantener la búsqueda fuera de SMA para los servicios que la usan. Para probarlo, buscar «Cab Lugar del sol», «Antu Hue 401» y «Hotel Paraiso» sin tilde. Distinguir Hotel Paraíso Casa de Montaña de Paraíso I, II y III, y la parada Acceso Chapelco del aeropuerto. Completar los dos traslados de la tabla. Repetir la ida y vuelta, comprobar los controles de cobertura y cupo, y que cambiar la fecha o el sentido invalide el vuelo anterior. [Catálogo y ejemplos](../../../src/lib/airport/lodging-catalogue.test.ts) · [Alta actual de Aeropuerto](../../../src/app/admin/aeropuerto/reservar/aeropuerto-alta.tsx)
+
+3. **Conectar Transporte público y la elección de servicio.** Para un hotel de SMA, resolver el recorrido regular usando su localidad y los destinos que atienden las rutas activas. Mostrar enseguida las salidas disponibles del tramo. Sólo al elegir una, pedir la confirmación de subida. Enviar al guardado la cabecera que usa el tarifario y mostrar al pasajero el nombre completo de la terminal. El hotel sigue disponible en el borrador al tocar «Elegir otro servicio». Para probarlo, completar el caso a Villa Traful y revisar por separado el detalle, el comprobante y el boleto numerado. Hoy el boleto imprime el origen guardado y el comprobante ya traduce la cabecera a su nombre de terminal. Comprobar que una salida sin plazas impide confirmar la venta. En otra salida, vender un tramo desde una parada intermedia del corredor y verificar su nombre y tarifa. [Cálculo del tramo](../../../src/lib/booking/segment-fares.ts) · [Boleto numerado](../../../src/app/reservas/[code]/boleto-card.tsx) · [Prueba de paradas](../../../tests/e2e/traful-paradas.spec.ts)
+
+4. **Conectar Viajes especiales.** Llevar al primer tramo los lugares ya elegidos, incluso si falta completar la hora. Reutilizar el editor del viaje para cargar cliente, fecha, horarios, tramos adicionales y recursos cuando corresponda. Guardar con la acción actual del módulo. Para probarlo, pasar del recorrido regular a un viaje de grupo antes de confirmar la salida. Reabrir el viaje y comprobar cliente, alojamiento e itinerario. Debe existir un viaje especial y el cupo del regular debe seguir disponible. [Editor de itinerario](../../../src/app/admin/viajes-especiales/trip-itinerary.tsx) · [Alta de viajes especiales](../../../src/app/admin/viajes-especiales/actions.ts)
+
+5. **Conectar la venta de Excursiones.** Reutilizar el catálogo y el formulario de venta. Permitir elegir primero el producto. Si el operador ya seleccionó puntos de retiro o destino, trasladarlos a los campos opcionales de la venta. Conservar la carga vigente de fecha, hora, pasajero e importe. Para probarlo, completar una venta por servicio directo y otra desde un hotel ya seleccionado. Buscar ambas por su fecha en la planilla y contrastar los datos con lo que se cargó. [Formulario de venta](../../../src/app/admin/excursiones/ventas/nueva/venta-form.tsx) · [Guardado de la venta](../../../src/app/admin/excursiones/ventas/actions.ts)
+
+6. **Conectar la programación de Concesiones.** Al elegir expresamente este módulo, abrir su formulario de tipo, nombre de servicio, fecha, turno y recursos. Respetar el tipo elegido aunque el nombre mencione el aeropuerto. Mantener el borrador al corregir errores de validación. Para probarlo, crear el servicio de Personal aeropuerto de la tabla, primero omitiendo el turno y después completándolo. Reabrir la ficha y comprobar que sólo se creó un servicio y que conserva los recursos asignados. [Formulario de concesiones](../../../src/app/admin/escolares/edit-page.tsx) · [Guardado de concesiones](../../../src/app/admin/escolares/actions.ts)
+
+7. **Recorrer los accesos que usa el equipo.** Hacer que los botones de alta de los cinco módulos abran el mismo creador con el servicio correspondiente. Conservar los parámetros que hoy se reciben desde otras pantallas, por ejemplo fecha, vuelo, cliente o agencia. Para probarlo, entrar desde «Crear reserva» y desde los accesos de cada módulo. Probar «Elegir servicio» con ninguno, uno y ambos lugares cargados. Al cambiar, conservar los lugares y descartar las selecciones incompatibles, como un asiento o un vuelo. Comprobar que una corrección o un doble clic al confirmar produzcan un solo registro y que sigan aplicándose los permisos actuales.
+
+## Cómo ejecutar la prueba
+
+- **Preparación.** Con las dependencias del proyecto instaladas y Prisma generado, configurar una base local de prueba con el esquema vigente, distinta de la base habitual. El ejecutor de Playwright exige `E2E_DATABASE_URL` y `E2E_ISOLATED_DATABASE=1`, y levanta su propio servidor en un puerto libre de localhost. El esquema y los datos se preparan antes de ejecutar la suite. [Instrucciones del repositorio](../../../README.md) · [Ejecutor de pruebas](../../../scripts/run-e2e.mjs)
+- **Reglas y tipos.** Ejecutar `npm test` y `npx tsc --noEmit`. Cubrir en particular las coincidencias del catálogo, los dos sentidos del aeropuerto, la prioridad del regular, la elección explícita de servicio y la confirmación de la terminal.
+- **Prueba en navegador.** Ejecutar `npm run test:e2e -- --workers=1` contra la base de prueba. Reutilizar los casos existentes de [Aeropuerto](../../../tests/e2e/airport-round-trip.spec.ts) y [tramos regulares](../../../tests/e2e/traful-paradas.spec.ts). Añadir la cobertura que falta para iniciar las cinco altas desde el creador y verificar el registro después de guardar, especialmente la venta de excursión, el viaje de grupo y la concesión.
+- **Criterio de aceptación.** Un operador puede completar los cinco casos de la tabla, reabrir los registros en sus módulos y reconocer el lugar o servicio que contrató el pasajero. La comparación con el alta inicial de Aeropuerto y las pruebas de ida y vuelta deben pasar en el mismo entorno local.

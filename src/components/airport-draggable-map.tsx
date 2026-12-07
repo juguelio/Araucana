@@ -7,12 +7,13 @@ import "leaflet/dist/leaflet.css";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import styles from "./airport-address-map.module.css";
 
-export function AirportDraggableMap({ point, approximate, precision, pointHint, initialView, disabled, onMove, onSelect }: {
+export function AirportDraggableMap({ point, approximate, precision, pointHint, initialView, focusZoom, disabled, onMove, onSelect }: {
   point: PickupPoint | null;
   approximate: boolean;
   precision?: PickupPrecision | null;
   pointHint?: string;
   initialView?: { center: PickupPoint; zoom: number };
+  focusZoom?: number;
   disabled: boolean;
   onMove: (point: PickupPoint) => boolean;
   onSelect: (point: PickupPoint) => void;
@@ -71,10 +72,12 @@ export function AirportDraggableMap({ point, approximate, precision, pointHint, 
     }
     const alreadyVisible = instance.hasLayer(pin);
     pin.setLatLng(point).addTo(instance);
-    if (!alreadyVisible || !instance.getBounds().contains(point)) instance.setView(point, precision === "street" ? 15 : 18, { animate: false });
+    if (focusZoom !== undefined || !alreadyVisible || !instance.getBounds().contains(point)) {
+      instance.setView(point, focusZoom ?? (precision === "street" ? 15 : 18), { animate: false });
+    }
     if (disabled) pin.dragging?.disable();
     else pin.dragging?.enable();
-  }, [point, precision, disabled, ready]);
+  }, [point, precision, focusZoom, disabled, ready]);
 
   return (
     <div className={styles.map}>

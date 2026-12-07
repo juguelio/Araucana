@@ -10,7 +10,7 @@ const fixture = vi.hoisted(() => ({
   extraUnits: [], driverId: "ch-5", driver: { name: "Ana", email: "ana@example.test" }, vehicleId: "n-1", vehicle: { name: "153" },
   companion: "Luz", notes: "Entrada norte", review: "Confirmar horario", revision: 2, source: { sheet: "241126", row: 8 }
 }));
-vi.mock("@/lib/auth/admin", () => ({ getCurrentReservationsUserOrRedirect: async () => ({ role: "SECRETARY" }) }));
+vi.mock("@/lib/auth/admin", () => ({ getCurrentAdminOrRedirect: async () => ({ role: "ADMIN" }) }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/admin/escolares", useSearchParams: () => new URLSearchParams(), notFound: () => { throw Error("404"); } }));
 vi.mock("./actions", () => ({ saveSchoolRun: vi.fn(), assignSchoolRunResources: vi.fn() }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: {

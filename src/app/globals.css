@@ -2264,11 +2264,16 @@ a.wizard-option { text-decoration: none; }
 .wizard-nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 18px; }
 
 /* Vuelo privado: el pasajero carga el suyo cuando no figura en la lista del día. */
-.private-flight { margin-top: 16px; border-top: 1px dashed var(--line); padding-top: 14px; }
-.private-flight[data-open="true"] { border-color: var(--accent); }
-.private-flight-toggle { font-size: 14px; }
-.private-flight-fields { margin-top: 12px; }
-.private-flight-fields > .muted { grid-column: 1 / -1; margin: 0; font-size: 13px; }
+.airport-flight-tools, .manual-flight-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.trip-search-bar > .airport-flight-tools { grid-column: 1 / -1; }
+@container (width > 860px) {
+  .trip-search-bar > .airport-flight-tools { grid-row: 2; }
+}
+.manual-flight-trigger { justify-self: start; padding: 6px 0; border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 14px; font-weight: 700; text-align: left; text-decoration: underline; cursor: pointer; }
+dialog.manual-flight-dialog { position: fixed; inset: 0; width: min(460px, calc(100% - 32px)); margin: auto; border: 1px solid var(--line); color: var(--ink); }
+.manual-flight-dialog::backdrop { background: rgba(15, 40, 34, .62); backdrop-filter: blur(4px); }
+.manual-flight-dialog .reservas-modal-form { margin-top: 16px; padding: 0; border: 0; gap: 14px; }
+.manual-flight-actions { justify-content: flex-end; }
 
 /* === Fila de vuelo: radio, logo, horario, estado y lugares, todo alineado === */
 .flight-options { display: grid; gap: 10px; margin-top: 4px; }
@@ -2494,6 +2499,9 @@ a.wizard-option { text-decoration: none; }
 }
 @media (prefers-reduced-motion: reduce) { .pickup-flow, .same-place { animation: none; } }
 /* Atajos de cada lugar: «Usar mi ubicación actual» y «Desde la sucursal», antes que el buscador. */
+.pickup-flow label.office-pickup-check { display: inline-flex; align-items: center; justify-self: start; gap: 7px; min-height: 32px; color: var(--primary); cursor: pointer; }
+.pickup-flow .office-pickup-check input[type="checkbox"] { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--primary); }
+.office-pickup-check svg { flex: none; }
 .place-shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
 .place-shortcut {
   display: flex; align-items: center; gap: 12px; min-height: 68px; margin: 0; padding: 10px 14px;
@@ -2564,8 +2572,7 @@ a.wizard-option { text-decoration: none; }
 .flight-actions summary::-webkit-details-marker { display: none; }
 .flight-actions[open] summary { border-color: var(--accent); color: var(--accent); }
 .flight-actions-body { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
-.flight-actions-body select,
-.flight-actions-body input[type="datetime-local"] { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font: inherit; font-size: 13px; color: var(--ink); }
+.flight-actions-body select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font: inherit; font-size: 13px; color: var(--ink); }
 .events-list { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; font-size: 13px; }
 @media (max-width: 760px) {
   .flight-main { grid-template-columns: 64px 1fr; grid-template-areas: "time id" "estado pax"; row-gap: 10px; }
@@ -2831,3 +2838,6 @@ a.wizard-option { text-decoration: none; }
 .booking-search-card .booking-card-top { margin-bottom: 12px; }
 .public-trip-search { display: grid; min-width: 0; gap: 16px; }
 .public-trip-search > .button { justify-self: start; }
+
+.trip-day-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.trip-day-heading .trip-search-step { margin-block: 0; }

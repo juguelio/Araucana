@@ -13,6 +13,7 @@
 /** Lo mínimo de una sugerencia para proponer un nombre; no depende del componente. */
 export type SugerenciaConNombre = {
   label: string;
+  lodgingName?: string;
   source: string;
   precision: string;
 };
@@ -46,6 +47,7 @@ const MAX_NOMBRE = 120;
  * dejarlo vacío (ahí la hoja usa la dirección, que es el dato correcto).
  */
 export function nombreDelLugarSugerido(place: SugerenciaConNombre): string {
+  if (place.lodgingName?.trim()) return place.lodgingName.trim().slice(0, MAX_NOMBRE);
   const primero = place.label.split(",")[0]?.trim() ?? "";
   if (!primero || primero.length > MAX_NOMBRE) return "";
 

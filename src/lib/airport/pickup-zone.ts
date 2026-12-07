@@ -63,6 +63,12 @@ export function isInsideAirportPickupZone(point: PickupPoint, coverage: AirportC
   return airportPickupZoneOf(point, coverage) !== null;
 }
 
+/** Un resultado de catálogo o de calle aproximado necesita la confirmación de la entrada. */
+export function isExactPickupInCoverage(place: { point: PickupPoint | null; precision: string; approximate: boolean } | undefined, coverage: AirportCoverage) {
+  return Boolean(place?.point && place.precision === "exact" && !place.approximate &&
+    (!coverage.enabled || isInsideAirportPickupZone(place.point, coverage)));
+}
+
 /** El recargo sólo corre con el mapa aplicado: con la validación apagada el mapa no decide nada. */
 export function chargesZoneExtra(point: PickupPoint | null | undefined, coverage: AirportCoverage) {
   return Boolean(coverage.enabled && point && airportPickupZoneOf(point, coverage) === "EXTRA");

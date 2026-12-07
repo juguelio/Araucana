@@ -1,5 +1,7 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
+
 import { RowModal } from "@/app/admin/reservas/row-modal";
 import type { AdminFormState } from "../form-state";
 import { EXPENSE_METHODS, EXPENSE_METHOD_LABELS } from "@/lib/accounting/types";
@@ -79,10 +81,7 @@ export function AdelantoDeChofer({ action, persona, mes, mesLabel, fecha, seccio
           Monto
           <input name="amount" inputMode="decimal" placeholder="Ej: 20000" required />
         </label>
-        <label>
-          Fecha
-          <input name="occurredAt" type="date" required defaultValue={fecha} />
-        </label>
+        <TemporalField label="Fecha" kind="date" name="occurredAt" required defaultValue={fecha} />
         <label>
           Con qué se pagó
           <select name="method" required defaultValue="">
@@ -198,10 +197,7 @@ export function EditarAdelanto({ action, adelanto, mes, seccion, closeKey }: {
           Monto
           <input name="amount" inputMode="decimal" required defaultValue={montoEditable(adelanto.amountCents)} />
         </label>
-        <label>
-          Fecha
-          <input name="occurredAt" type="date" required defaultValue={adelanto.occurredAt} />
-        </label>
+        <TemporalField label="Fecha" kind="date" name="occurredAt" required defaultValue={adelanto.occurredAt} />
         <label>
           Con qué se pagó
           <select name="method" required defaultValue={adelanto.method ?? ""}>

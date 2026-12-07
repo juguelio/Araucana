@@ -45,7 +45,7 @@ test("cada partida abre su modal, suma otra partida y fija la hora de la recorri
   await expect(modal.getByRole("checkbox", { name: new RegExp(vuelos.a.number) })).toBeChecked();
   await expect(modal.getByRole("checkbox", { name: new RegExp(vuelos.b.number) })).not.toBeChecked();
   await modal.getByRole("checkbox", { name: new RegExp(vuelos.b.number) }).check();
-  await expect(modal.getByLabel("Hora en que los busca")).toHaveValue(`${date}T12:45`);
+  await expect(modal.getByLabel("Hora en que los busca")).toHaveValue("10/06/2031 12:45");
   await modal.getByLabel("Hora en que los busca").fill(`${date}T12:10`);
   await page.screenshot({ path: "/tmp/araucana-coordinar-modal.png" });
   await modal.getByRole("button", { name: "Siguiente: naves y choferes" }).click();
@@ -65,7 +65,7 @@ test("cada partida abre su modal, suma otra partida y fija la hora de la recorri
   await db.flight.update({ where: { id: vuelos.a.id }, data: { estimatedAt: new Date(`${date}T14:50:00-03:00`) } });
   await page.reload();
   await page.locator(`#vuelo-${vuelos.a.id}`).getByRole("button", { name: `Coordinar recorrida del ${vuelos.a.number}` }).click();
-  await expect(modal.getByLabel("Hora en que los busca")).toHaveValue(`${date}T12:10`);
+  await expect(modal.getByLabel("Hora en que los busca")).toHaveValue("10/06/2031 12:10");
   await modal.getByRole("button", { name: "Restaurar horario inicial" }).click();
   await expect(page.locator(`#vuelo-${vuelos.a.id} .flight-info-recorrida`)).toContainText("12:20");
 });

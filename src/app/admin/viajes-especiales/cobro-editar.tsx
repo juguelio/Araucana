@@ -1,5 +1,7 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
+
 import { startTransition, useActionState } from "react";
 import { paymentKinds } from "@/lib/special-trips/data";
 import { editarCobroAction, type TripFormResult } from "./actions";
@@ -43,7 +45,7 @@ export function CobroEditar({ tripId, cobro, currency, cuenta }: {
               {Object.entries(paymentKinds).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
             </select>
           </label>
-          <label>Fecha<input type="date" name="date" required defaultValue={cobro.date} /></label>
+          <TemporalField label="Fecha" kind="date" name="date" required defaultValue={cobro.date} />
           <label>Importe ({currency})<input name="amount" inputMode="decimal" required defaultValue={cobro.amount} /></label>
           <label>Forma de pago<input name="method" maxLength={60} defaultValue={cobro.method ?? ""} placeholder="Efectivo, transferencia, tarjeta…" /></label>
           <label>Referencia<input name="note" maxLength={500} defaultValue={cobro.note ?? ""} /></label>

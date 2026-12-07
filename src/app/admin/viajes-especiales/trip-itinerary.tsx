@@ -1,8 +1,13 @@
-import { PlacePicker } from "@/components/place-picker";
+import { TemporalField } from "@/components/temporal/temporal-field";
+import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
+import { useContext, useState } from "react";
+import { RouteSwapButton } from "@/components/route-swap-button";
+import { InlinePlacePicker } from "@/components/place-picker";
 import { emptyLeg, MAX_TRIP_POINTS, pointsForLeg, timezones, type Leg, type TripPoint } from "@/lib/special-trips/data";
 import styles from "./trip-form.module.css";
 
 type Props = {
+  onConfirmRoute?: (leg: Leg) => boolean;
   isNew: boolean;
   legs: Leg[];
   setLegs: (legs: Leg[]) => void;
@@ -14,19 +19,32 @@ type Props = {
   showDescriptions: boolean;
 };
 
-export function TripItinerary({ isNew, legs, setLegs, serviceDate, endDate, setServiceDate, setEndDate, currency, showDescriptions }: Props) {
-  const departureTime = legs[0].departure.split("T")[1] ?? "";
+export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDate, endDate, setServiceDate, setEndDate, currency, showDescriptions }: Props) {
+  const creator = useContext(BookingRouteFieldsContext);
+  const [activePlace, setActivePlace] = useState<string | null>(null);
+
+  function mapPanel(key: string) {
+    return { open: activePlace === key, onOpenChange: (open: boolean) => setActivePlace(open ? key : null) };
+  }
 
   function changeLeg(index: number, changes: Partial<Leg>) {
     setLegs(legs.map((leg, i) => i === index ? { ...leg, ...changes } : leg));
   }
 
-  function changeDay(day: string) {
-    setServiceDate(day);
-    if (isNew && departureTime) changeLeg(0, { departure: `${day}T${departureTime}` });
+  const first = legs[0];
+  const last = legs[legs.length - 1];
+
+  function swapEndpoints() {
+    setActivePlace(null);
+    setLegs(legs.map((leg, index) => ({
+      ...leg,
+      ...(index === 0 && { origin: last.destination, originPoint: last.destinationPoint }),
+      ...(index === legs.length - 1 && { destination: first.origin, destinationPoint: first.originPoint })
+    })));
   }
 
   function removeLeg(index: number) {
+    setActivePlace(null);
     const remaining = legs.filter((_, i) => i !== index);
     if (isNew && index === 0 && remaining[0].departure) setServiceDate(remaining[0].departure.slice(0, 10));
     setLegs(remaining);
@@ -36,9 +54,14 @@ export function TripItinerary({ isNew, legs, setLegs, serviceDate, endDate, setS
     const pin = field === "origin" ? "originPoint" : "destinationPoint";
     const endpoint = field === "origin" ? "origen" : "destino";
     const description = primary ? endpoint : `${endpoint} del recorrido ${index + 1}`;
-    return <PlacePicker label={label} value={legs[index][field]} point={legs[index][pin]}
+    return <InlinePlacePicker {...mapPanel(`leg-${index}-${field}`)} label={label} value={legs[index][field]} point={legs[index][pin]}
       className={primary ? "trip-search-field" : undefined} locationLabel={`del ${description}`} mapActionLabel={`Ubicar el ${description} en el mapa`}
+      routeOptions={isNew && primary ? creator?.specialPlaceOptions(field, legs[index][field],
+        field === "origin" ? last.destination : first.origin, serviceDate, Boolean(onConfirmRoute)) : undefined}
       placeholder={primary ? "Buscá ciudad, dirección o lugar" : undefined}
+      onConfirm={primary && onConfirmRoute
+        ? (name, point) => onConfirmRoute({ ...legs[0], [field]: name, [pin]: point })
+        : undefined}
       onChange={(name, point) => changeLeg(index, { [field]: name, [pin]: point })} />;
   }
 
@@ -46,20 +69,22 @@ export function TripItinerary({ isNew, legs, setLegs, serviceDate, endDate, setS
     <section className={styles.itinerary} aria-label="Fechas e itinerario">
       <div className={`trip-search-bar ${styles.itineraryBar}`} data-new={isNew || undefined}>
         {place("Desde", 0, "origin", true)}
+        <RouteSwapButton disabled={!first.origin && !last.destination && !first.originPoint && !last.destinationPoint} onClick={swapEndpoints} />
         {place("Hacia", legs.length - 1, "destination", true)}
-        <label className="trip-search-field">
-          <span className="trip-search-label">{isNew ? "Día de salida" : "Fecha de inicio"}</span>
-          <input name="serviceDate" type="date" required value={serviceDate} onChange={(event) => changeDay(event.target.value)} />
-        </label>
-        {isNew && <label className="trip-search-field">
-          <span className="trip-search-label">Hora de salida</span>
-          <input type="time" required value={departureTime} onChange={(event) =>
-            changeLeg(0, { departure: event.target.value ? `${serviceDate}T${event.target.value}` : "" })} />
-        </label>}
-        <label className={`trip-search-field ${endDate ? "" : "trip-search-add"}`}>
-          <span className="trip-search-label">Fecha de fin <small>(opcional)</small></span>
-          <input name="endDate" type="date" min={serviceDate} value={endDate} onChange={(event) => setEndDate(event.target.value)} />
-        </label>
+        {isNew ? <>
+          <TemporalField className="trip-search-field" label={<span className="trip-search-label">Salida</span>}
+            kind="datetime-local" aria-label="Salida" required initialDate={serviceDate} onPartialDateChange={setServiceDate} value={legs[0].departure}
+            onValueChange={next => {
+              if (next) setServiceDate(next.slice(0, 10));
+              changeLeg(0, { departure: next });
+            }} />
+          <input type="hidden" name="serviceDate" value={serviceDate} />
+        </> : <TemporalField className="trip-search-field" label={<span className="trip-search-label">Fecha de inicio</span>}
+          kind="date" name="serviceDate" required value={serviceDate} onValueChange={setServiceDate} />}
+        <TemporalField className={`trip-search-field ${endDate ? "" : "trip-search-add"}`}
+          label={endDate && <span className="trip-search-label">Fecha de fin</span>} aria-label="Fecha de fin"
+          kind="date" name="endDate" min={serviceDate} initialDate={serviceDate} emptyAction="+ Agregar fecha de fin"
+          value={endDate} onValueChange={setEndDate} />
       </div>
 
       {showDescriptions ? (
@@ -88,13 +113,13 @@ export function TripItinerary({ isNew, legs, setLegs, serviceDate, endDate, setS
             {points.map((point, index) => {
               const change = (patch: Partial<TripPoint>) => savePoints(points.map((item, i) => i === index ? { ...item, ...patch } : item));
               return <div className={`admin-form-grid ${styles.pointRow}`} key={index} role="group" aria-label={`Punto ${index + 1}`}>
-                <PlacePicker label="Lugar" required value={point.name} point={point.point}
+                <InlinePlacePicker {...mapPanel(`stop-${legIndex}-${index}`)} label="Lugar" required value={point.name} point={point.point}
                   locationLabel={`de la parada ${index + 1} del recorrido ${legIndex + 1}`}
                   mapActionLabel={`Ubicar la parada ${index + 1} del recorrido ${legIndex + 1} en el mapa`}
                   onChange={(name, location) => change({ name, point: location })} />
-                <label>Fecha (opcional)<input type="date" value={point.date} onChange={(event) => change({ date: event.target.value })} /></label>
+                <TemporalField label="Fecha (opcional)" kind="date" value={point.date} onValueChange={next => change({ date: next })} />
                 <label>Importe opcional ({currency})<input inputMode="decimal" value={point.amount} onChange={(event) => change({ amount: event.target.value })} /></label>
-                <button className="ghost-button" type="button" aria-label={`Quitar punto ${index + 1}`} onClick={() => savePoints(points.filter((_, i) => i !== index))}>Quitar</button>
+                <button className="ghost-button" type="button" aria-label={`Quitar punto ${index + 1}`} onClick={() => { setActivePlace(null); savePoints(points.filter((_, i) => i !== index)); }}>Quitar</button>
               </div>;
             })}
             <button className={`trip-search-field trip-search-add ${styles.addPoint}`} type="button" disabled={points.length >= MAX_TRIP_POINTS}
@@ -111,8 +136,8 @@ export function TripItinerary({ isNew, legs, setLegs, serviceDate, endDate, setS
               <legend>Recorrido {index + 1}</legend>
               {index > 0 ? place("Origen del recorrido", index, "origin") : null}
               {index < legs.length - 1 ? place("Destino del recorrido", index, "destination") : null}
-              {(!isNew || index > 0) && <label>Salida<input type="datetime-local" value={leg.departure} onChange={(event) => change({ departure: event.target.value })} /></label>}
-              <label>Llegada<input type="datetime-local" value={leg.arrival} onChange={(event) => change({ arrival: event.target.value })} /></label>
+              {(!isNew || index > 0) && <TemporalField label="Salida" kind="datetime-local" value={leg.departure} onValueChange={next => change({ departure: next })} />}
+              <TemporalField label="Llegada" kind="datetime-local" value={leg.arrival} onValueChange={next => change({ arrival: next })} />
               <label>País<select value={leg.country} onChange={(event) => change({ country: event.target.value as Leg["country"] })}><option value="AR">Argentina</option><option value="CL">Chile</option><option value="AR_CL">Argentina y Chile</option></select></label>
               <label>Zona horaria de salida<select value={leg.zone} onChange={(event) => change({ zone: event.target.value as Leg["zone"] })}>{timezones.map((zone) => <option key={zone}>{zone}</option>)}</select></label>
               <label>Zona horaria de llegada<select value={leg.arrivalZone ?? ""} onChange={(event) => change({ arrivalZone: (event.target.value || undefined) as Leg["arrivalZone"] })}>

@@ -26,7 +26,7 @@ async function anotarDireccion(page: Page, campo: string, direccion: string) {
   await row.getByRole("button", { name: "Anotar dirección", exact: true }).click();
 }
 
-test("cinco pasajeros en tres alojamientos con una orden privada y una nave asignada después", async ({ page }) => {
+test("cinco pasajeros en tres alojamientos con una orden privada y una nave asignada después", { tag: "@alta-privado" }, async ({ page }) => {
   const suffix = randomUUID().slice(0, 8);
   const email = `privada-${suffix}@example.com`;
   const password = `Test-${suffix}`;
@@ -46,13 +46,13 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   const stops = ["Hotel Lago, Villa La Angostura", "Cabañas del Río, Junín", "Hostería del Bosque, Traful"];
   await page.route("**/api/v1/airport/address", async route => {
     const query = route.request().postDataJSON();
-    const matches = query.kind === "suggestions" && query.scope === "private" && query.address === "Hotel Lago"
+    const matches = query.kind === "suggestions" && query.scope === "worldwide" && query.address === "Hotel Lago"
       ? [{ label: stops[0], point: [-40.765, -71.644], source: "photon", precision: "exact", approximate: false }]
       : [];
     await route.fulfill({ json: { matches } });
   });
   const hacia = page.locator('[data-private-leg="ida"] [data-campo="hacia"]');
-  await hacia.click();
+  if (await hacia.getAttribute("aria-expanded") !== "true") await hacia.click();
   await page.getByRole("combobox", { name: "Destino 1" }).fill("Hotel Lago");
   await page.getByRole("option", { name: stops[0], exact: true }).click();
   const map = page.getByRole("region", { name: "Mapa del punto del traslado" }).first();
@@ -188,7 +188,7 @@ test("ida y vuelta privada conserva la tarifa de cada tramo y permite asignar la
   expect((await retry.json()).roundTrip.id).toBe(roundTrip.id);
 });
 
-test("el selector privado invierte el recorrido, cambia de día y reserva los vuelos elegidos", async ({ page }) => {
+test("el selector privado invierte el recorrido, cambia de día y reserva los vuelos elegidos", { tag: "@alta-privado" }, async ({ page }) => {
   const browserErrors: string[] = [];
   page.on("pageerror", error => browserErrors.push(error.message));
   const suffix = randomUUID().slice(0, 8);
@@ -212,11 +212,14 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
     scheduledAt: new Date("2032-11-15T17:00:00-03:00"), source: "MANUAL" } });
   await login(page.request, email, password);
   await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
-  const privada = page.getByRole("checkbox", { name: /Privada · nave exclusiva/ });
-  const lugares = page.locator(".trip-search-places-row").last();
+  const lugares = page.getByRole("region", { name: "Recorrido y servicio" });
+  const privada = lugares.getByRole("checkbox", { name: /Privada · nave exclusiva/ });
   async function comprobarUbicacion() {
-    const [fila, opcion] = await Promise.all([lugares.boundingBox(), privada.boundingBox()]);
-    expect(fila && opcion && opcion.y >= fila.y + fila.height).toBe(true);
+    await expect(privada).toBeVisible();
+    const [destino, opcion] = await Promise.all([
+      lugares.getByRole("button", { name: "Hacia", exact: true }).first().boundingBox(), privada.boundingBox()
+    ]);
+    expect(destino && opcion && opcion.y >= destino.y + destino.height).toBe(true);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await comprobarUbicacion();
@@ -225,18 +228,23 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
   await privada.check();
   const ida = page.locator('[data-private-leg="ida"]');
   const vuelta = page.locator('[data-private-leg="vuelta"]');
-  await ida.locator('[data-campo="hacia"]').click();
-  await anotarDireccion(page, "Destino 1", "Villa Traful");
-  await page.getByRole("button", { name: "Listo", exact: true }).click();
-  await page.getByRole("button", { name: /Invertir: cambiar desde y hacia/ }).click();
-  await expect(ida.locator('[data-campo="desde"]')).toContainText("Villa Traful");
+  await expect(ida.locator('[data-private-panel="paradas-ida"]')).toBeVisible();
+  const titular = page.locator('[name="firstName"]');
+  await titular.fill("Luz");
+  await page.getByRole("button", { name: "Invertir origen y destino" }).click();
+  await expect(privada).toBeChecked();
+  await expect(titular).toHaveValue("Luz");
   await page.locator('[data-campo="DEPARTURE"]').click();
   await page.getByRole("button", { name: new RegExp("17:00.*Vuelo " + departure.number) }).click();
+  await ida.locator('[data-campo="desde"]').click();
+  await anotarDireccion(page, "Origen 1", "Villa Traful");
+  await page.getByRole("button", { name: "Listo", exact: true }).click();
   await page.getByRole("link", { name: /Agregar vuelta/ }).click();
   await page.getByRole("link", { name: /Sacar la vuelta/ }).click();
   await expect(page.locator('[data-campo="DEPARTURE"]')).toContainText(departure.number);
   await page.getByRole("link", { name: /Agregar vuelta/ }).click();
   await expect(privada).toBeChecked();
+  await expect(vuelta).toBeVisible();
   await comprobarUbicacion();
   await expect(page.locator('[data-campo="DEPARTURE"]')).toContainText(departure.number);
   const inbound = page.locator('[data-campo="ARRIVAL"]');
@@ -244,7 +252,7 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
   await page.getByRole("button", { name: /15\/11/ }).click();
   await page.getByRole("button", { name: new RegExp("Vuelo " + arrival.number) }).click();
   await expect(inbound).toContainText(arrival.number);
-  await page.getByRole("button", { name: /Invertir: cambiar desde y hacia/ }).click();
+  await page.getByRole("button", { name: "Invertir origen y destino" }).click();
   await page.getByRole("button", { name: "No, dejarlo así" }).click();
   await expect(ida.locator('[data-campo="desde"]')).toContainText("Villa Traful");
   await page.getByRole("button", { name: "Crear agencia" }).click();
@@ -273,7 +281,7 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
   await expect(vuelta.locator('[data-campo="hacia"]')).toContainText("Lago Hermoso");
   await expect(page.getByLabel(/Precio total del tramo de ida/)).toHaveValue("9000");
   await page.getByLabel(/Precio total del tramo de vuelta/).fill("8000");
-  await page.locator('[name="firstName"]').fill("Luz");
+  await expect(titular).toHaveValue("Luz");
   await page.locator('[name="lastName"]').fill("Pérez");
   await page.locator('[name="phone"]').fill("2944123456");
   await page.getByRole("button", { name: "Crear reserva privada" }).click();

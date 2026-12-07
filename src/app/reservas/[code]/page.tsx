@@ -1,4 +1,4 @@
-import { routeStopMapUrl } from "@/lib/booking/route-stops";
+import { ParadasDeLaReserva } from "./paradas-de-la-reserva";
 import { isPaihuenReservation, paihuenPickupTime } from "@/lib/airport/paihuen";
 import { DISABILITY_DOCUMENT_PROVIDER, receiptPendingStatus } from "@/lib/booking/disability-fare";
 import { AIRPORT_PICKUP_COPY, airportPickupStart } from "@/lib/airport/pickup-start";
@@ -172,9 +172,7 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
               {!airport && !isChapelco && <div>
                 <dt>Paradas en el mapa</dt>
                 <dd>
-                  <a className="table-link" target="_blank" rel="noreferrer" href={routeStopMapUrl(reservation.boardingStop ?? reservation.route.from, reservation.route.stops)}>{reservation.boardingStop ?? reservation.route.from}</a>
-                  {" → "}
-                  <a className="table-link" target="_blank" rel="noreferrer" href={routeStopMapUrl(reservation.dropoffStop ?? reservation.route.to, reservation.route.stops)}>{reservation.dropoffStop ?? reservation.route.to}</a>
+                  <ParadasDeLaReserva reservation={reservation} />
                 </dd>
               </div>}
               {airport && (airport.pickupAddress || pickupMapUrl) ? (

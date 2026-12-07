@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
 import { suggestInitialPassword } from "@/lib/admin/user-draft";
@@ -186,16 +187,19 @@ function DocField({ label, name, error, ...input }: {
   name: string;
   error?: string;
   defaultValue?: string;
-  type?: string;
+  type?: "date" | "tel";
   inputMode?: "numeric";
   placeholder?: string;
   required?: boolean;
 }) {
-  return (
-    <label>
-      {label}
-      <input name={name} {...input} aria-invalid={Boolean(error)} aria-describedby={error ? `${name}-error` : undefined} />
-      <FieldError id={`${name}-error`} message={error} />
-    </label>
-  );
+  const fieldError = <FieldError id={`${name}-error`} message={error} />;
+  const describedBy = error ? `${name}-error` : undefined;
+  if (input.type === "date") {
+    return <TemporalField label={label} kind="date" name={name} defaultValue={input.defaultValue} required={input.required}
+      aria-invalid={Boolean(error)} aria-describedby={describedBy}>{fieldError}</TemporalField>;
+  }
+  return <label>{label}
+    <input name={name} {...input} aria-invalid={Boolean(error)} aria-describedby={describedBy} />
+    {fieldError}
+  </label>;
 }

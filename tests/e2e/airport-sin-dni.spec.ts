@@ -106,7 +106,8 @@ async function reservarUnTramoSinDni(page: import("@playwright/test").Page, url:
   const lugares = page.locator("section.pickup-flow").filter({ hasText: "Los lugares" });
   await expect(lugares).toBeVisible();
   await expect(lugares.getByLabel("Hotel, cabaña o dirección")).toBeVisible();
-  await lugares.getByRole("button", { name: "Ir a Sucursal prueba" }).click();
+  if (url.startsWith("/admin/")) await lugares.getByRole("checkbox", { name: "Ir a Sucursal prueba" }).check();
+  else await lugares.getByRole("button", { name: "Ir a Sucursal prueba" }).click();
   // Y con el lugar confirmado, los datos del pasajero, sin apretar nada en el medio.
   await expect(page.getByLabel("Nombre")).toBeVisible();
   await page.getByLabel("Nombre").fill("Sin");

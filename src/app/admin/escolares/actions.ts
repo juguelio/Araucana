@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { readCrew } from "@/lib/fleet/crew-input";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
+import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { recordEntityAudit } from "@/lib/audit/entity";
 import { prisma } from "@/lib/db/prisma";
 import { absenceDay, driverAbsenceProblem } from "@/lib/driver/absences";
@@ -36,7 +36,7 @@ async function writeExtras(tx: Prisma.TransactionClient, runId: string, crew: Pa
 }
 
 export async function assignSchoolRunResources(form: FormData) {
-  const actor = await getCurrentReservationsUserOrRedirect();
+  const actor = await getCurrentAdminOrRedirect();
   const field = (name: string) => String(form.get(name) ?? "").trim();
   const id = field("id");
   const vehicleId = field("vehicleId");
@@ -118,8 +118,8 @@ export async function assignSchoolRunResources(form: FormData) {
   return back(`Nave ${nave?.name ?? "asignada"}${chofer ? ` y chofer ${chofer.name ?? chofer.email}` : ""} guardados.`);
 }
 
-export async function saveSchoolRun(form: FormData) {
-  const actor = await getCurrentReservationsUserOrRedirect();
+export async function saveSchoolRun(_previousError: string, form: FormData): Promise<string> {
+  const actor = await getCurrentAdminOrRedirect();
   const field = (name: string) => String(form.get(name) ?? "").trim();
   const id = field("id");
   const revision = field("revision");
@@ -136,16 +136,16 @@ export async function saveSchoolRun(form: FormData) {
   const notes = field("notes") || null;
   const review = field("review") || null;
   const detail = "/admin/escolares/" + encodeURIComponent(id);
-  const back = (notice: string) => redirect((revision ? detail + "/editar" : "/admin/escolares/nuevo") + "?" + new URLSearchParams({ fecha: date, aviso: notice }));
-  if (input?.error) return back(input.error);
+  if (input?.error) return input.error;
   if (!serviceDate || !routeName || !shift || !id || routeName.length > 400 || shift.length > 100 ||
       (companion?.length ?? 0) > 200 || (notes?.length ?? 0) > 2000 || (review?.length ?? 0) > 2000) {
-    return back("Revisá la fecha, el recorrido, el turno y la extensión de los campos.");
+    return "Revisá la fecha, el recorrido, el turno y la extensión de los campos.";
   }
   const data = { kind, routeName, serviceDate, shift, driverId, vehicleId, companion, notes, review };
   const message = await prisma.$transaction(async (tx) => {
     const previous = await tx.schoolRun.findUnique({ where: { id }, include: { extraUnits: true } });
-    if (revision === "" ? previous !== null : !previous || String(previous.revision) !== revision) {
+    if (!revision && previous) return "Servicio de concesión guardado.";
+    if (revision && (!previous || String(previous.revision) !== revision)) {
       return "El registro cambió. Revisá la versión guardada.";
     }
     if (crew) {
@@ -168,7 +168,7 @@ export async function saveSchoolRun(form: FormData) {
     } else {
       if (!/^[\da-f-]{36}$/i.test(id)) return "Volvé a abrir el formulario de alta.";
       const created = await tx.schoolRun.createMany({ data: [{ id, ...data }], skipDuplicates: true });
-      if (!created.count) return "El recorrido ya estaba guardado.";
+      if (!created.count) return "Servicio de concesión guardado.";
     }
     if (crew) await writeExtras(tx, id, crew);
     await recordEntityAudit(tx, {
@@ -182,6 +182,7 @@ export async function saveSchoolRun(form: FormData) {
   revalidatePath("/admin/choferes/calendario");
   revalidatePath("/admin/escolares");
   revalidatePath(detail);
-  if (message !== "Servicio de concesión guardado.") return back(message);
+  if (message !== "Servicio de concesión guardado.") return message;
+  if (!revision) revalidatePath("/admin/reservas/nueva");
   redirect(detail + "?" + new URLSearchParams({ aviso: message }));
 }

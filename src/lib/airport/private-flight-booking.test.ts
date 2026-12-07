@@ -146,6 +146,23 @@ describe("reserva de aeropuerto con vuelo privado", () => {
     expect(mocks.createReservation.mock.calls[0][0].data.airportDetails.create.flightId).toBe("vuelo-de-otro-pasajero");
   });
 
+  it("el alta pública no puede coordinar la recorrida de un vuelo", async () => {
+    await createAirportReservation({
+      ...pedido, direction: "DEPARTURE", privateFlight: { ...pedido.privateFlight, pickupTime: "12:17" }
+    });
+    expect(mocks.createFlight.mock.calls[0][0].data.pickupStartOverrideAt).toBeUndefined();
+    expect(mocks.createReservation).toHaveBeenCalledOnce();
+  });
+
+  it("no sobreescribe una hora ya coordinada al reutilizar el vuelo privado", async () => {
+    mocks.findManyFlights.mockResolvedValue([{ ...vueloPrivadoCreado, source: "PASAJERO", direction: "DEPARTURE",
+      pickupStartOverrideAt: new Date("2030-01-01T11:00:00-03:00") }]);
+    await expect(createAirportReservation({
+      ...pedido, direction: "DEPARTURE", privateFlight: { ...pedido.privateFlight, pickupTime: "12:17" }
+    }, { fromAdmin: true, creator: { id: "admin", role: "ADMIN", name: "Ana", email: "ana@example.com" } })).rejects.toMatchObject({ code: "PICKUP_COORDINATION_CONFLICT" });
+    expect(mocks.createReservation).not.toHaveBeenCalled();
+  });
+
   it("no inventa un vuelo privado en otro día", async () => {
     await expect(
       createAirportReservation({ ...pedido, privateFlight: { number: "LV-BET", scheduledAt: "2030-01-02T14:30:00-03:00" } })

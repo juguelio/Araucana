@@ -281,6 +281,18 @@ describe("checkout de un solo tramo del aeropuerto", () => {
     expect(html).not.toContain("flight-options");
   });
 
+  it.each(["ARRIVAL", "DEPARTURE"] as const)("pide el lugar preciso después de elegir el vuelo de %s", initialDirection => {
+    const initialFlightId = initialDirection === "ARRIVAL" ? "vuelo-llegada" : "vuelo-salida";
+    const baseProps = { ...props, unified: true, initialDirection };
+    const antes = renderToStaticMarkup(createElement(AirportCheckoutForm, baseProps));
+    expect(antes).not.toContain("Hotel, cabaña o dirección");
+    const despues = renderToStaticMarkup(createElement(AirportCheckoutForm, { ...baseProps, initialFlightId }));
+    expect(despues).toContain("Hotel, cabaña o dirección");
+    expect(despues).not.toContain('data-campo="desde"');
+    expect(despues).not.toContain('data-campo="hacia"');
+    expect(despues).not.toContain("¿Quiénes viajan?");
+  });
+
   it("«¿Ida y vuelta?» lleva al ida y vuelta con el día, el sentido y el vuelo elegidos", () => {
     expect(hrefConViaje("/admin/aeropuerto/reservar?date=2026-11-19&tramos=ida-y-vuelta", { date: "2026-11-20", sentido: "DEPARTURE", vuelo: "fl-1" }))
       .toBe("/admin/aeropuerto/reservar?date=2026-11-20&tramos=ida-y-vuelta&sentido=DEPARTURE&vuelo=fl-1");

@@ -37,15 +37,19 @@ async function login(page: Page) {
 test("línea permite elegir sólo una parada del tramo, calcula su tarifa y la conserva", async ({ page }) => {
   await login(page);
   await page.goto(`/admin/reservas/nueva?desde=San+Martín+de+los+Andes&hacia=Villa+Traful&date=${day}`);
-  await page.locator(".trip-search-place").filter({ has: page.locator('[data-campo="hacia"]') }).getByText("Ubicar en el mapa").click();
-  const dialog = page.getByRole("dialog", { name: "Parada de bajada" });
-  await dialog.getByRole("searchbox").fill("Lugar fuera del catálogo");
-  await expect(dialog.getByRole("button", { name: "Elegir parada" })).toBeDisabled();
-  await dialog.getByRole("searchbox").fill("");
-  await dialog.locator('.leaflet-marker-icon[title="Río Hermoso"]').click();
-  await dialog.getByRole("button", { name: "Elegir parada" }).click();
-  await expect(page.locator('[data-campo="hacia"]')).toContainText("Río Hermoso");
-  await page.locator(".trip-search-flight").first().click();
+  const recorrido = page.getByRole("region", { name: "Recorrido y servicio" });
+  await expect(recorrido.getByRole("button", { name: "Ubicar en el mapa" })).toHaveCount(0);
+  const hacia = recorrido.getByRole("button", { name: "Hacia", exact: true });
+  await hacia.click();
+  const buscador = recorrido.getByRole("combobox", { name: "Buscar destino" });
+  await buscador.fill("Lugar fuera del catálogo");
+  await buscador.press("Enter");
+  await expect(recorrido.getByRole("option")).toHaveCount(0);
+  await expect(hacia).toContainText("Villa Traful");
+  await buscador.fill("Río Hermoso");
+  await recorrido.getByRole("option", { name: /Río Hermoso/ }).click();
+  await expect(hacia).toContainText("Río Hermoso");
+  await recorrido.locator(".trip-search-flight").first().click();
   await page.locator('[name="firstName"]').fill("Ana");
   await page.locator('[name="lastName"]').fill("Pérez");
   await page.getByLabel("Codigo de pais").selectOption("+54");
@@ -64,7 +68,7 @@ test("excursiones guarda la sugerencia y el marcador manual y los abre desde la 
   await page.getByRole("option", { name: "Neuquén", exact: true }).click();
   await page.getByRole("button", { name: "Ubicar el destino en el mapa" }).click();
   const dialog = page.getByRole("dialog", { name: "Ubicación del destino" });
-  await dialog.getByLabel("Nombre del lugar").fill("Puerta del museo");
+  await dialog.getByRole("combobox", { name: "Buscar lugar o dirección" }).fill("Puerta del museo");
   await dialog.getByText("Ingresar coordenadas").click();
   await dialog.getByLabel("Latitud").fill("-38.9523");
   await dialog.getByLabel("Longitud").fill("-68.059");
@@ -75,8 +79,10 @@ test("excursiones guarda la sugerencia y el marcador manual y los abre desde la 
   await page.getByRole("button", { name: "Registrar venta" }).click();
   await expect(page).toHaveURL(/excursiones\/planilla/);
   await page.reload();
-  await expect(page.getByRole("link", { name: "Puerta del museo", exact: true })).toHaveAttribute("href", /-38.9523%2C-68.059/);
   const booking = await db.excursionBooking.findFirstOrThrow({ where: { excursionId } });
+  const row = page.getByRole("row").filter({ has: page.getByText(booking.shortCode, { exact: true }) });
+  await expect(row.getByRole("link", { name: "Neuquén", exact: true })).toHaveAttribute("href", /-38\.95%2C-68\.067$/);
+  await expect(row.getByRole("link", { name: "Puerta del museo", exact: true })).toHaveAttribute("href", /-38\.9523%2C-68\.059$/);
   expect(booking.locations).toEqual({ origin: { name: "Neuquén", point: [-38.95, -68.067] }, destination: { name: "Puerta del museo", point: [-38.9523, -68.059] } });
 });
 
@@ -101,7 +107,11 @@ test("Chapelco descarta el punto al cambiar el texto y guarda el hotel elegido",
   await page.getByRole("button", { name: "Confirmar reserva" }).click();
   await expect(page.getByText("Elegí una dirección de la lista o marcá el punto en el mapa.").first()).toBeVisible();
   await address.fill("Hotel de prueba");
-  await page.getByRole("option", { name: /Hotel de prueba/ }).click();
+  await page.getByRole("button", { name: "Ubicar el punto de búsqueda en el mapa" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ubicación del punto de búsqueda" });
+  await expect(dialog.getByRole("combobox", { name: "Buscar lugar o dirección" })).toHaveValue("Hotel de prueba");
+  await dialog.getByRole("option", { name: /Hotel de prueba/ }).click();
+  await dialog.getByRole("button", { name: "Confirmar ubicación" }).click();
   await page.getByRole("button", { name: "Confirmar reserva" }).click();
   await expect(page).toHaveURL(/\/reservas\/ARC-/);
   await page.reload();

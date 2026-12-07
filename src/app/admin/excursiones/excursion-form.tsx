@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { initialAdminFormState, type AdminFormState } from "../form-state";
@@ -85,12 +86,9 @@ export function ExcursionForm({ action, excursion, photoCount = 0 }: ExcursionFo
         <div className={styles.departureList}>
           {departures.map((departure, index) => (
             <div className={styles.departureRow} key={index}>
-              <label>
-                Salida {index + 1}
-                <input type="datetime-local" value={departure} required step="60"
+              <TemporalField label={<>Salida {index + 1}</>} kind="datetime-local" value={departure} required
                   aria-invalid={Boolean(errors.departures)}
-                  onChange={(event) => setDepartures((current) => current.map((value, position) => position === index ? event.target.value : value))} />
-              </label>
+                  onValueChange={next => setDepartures((current) => current.map((value, position) => position === index ? next : value))} />
               <button type="button" className="ghost-button" disabled={pending} aria-label={`Quitar salida ${index + 1}`}
                 onClick={() => setDepartures((current) => current.filter((_, position) => position !== index))}>Quitar</button>
             </div>

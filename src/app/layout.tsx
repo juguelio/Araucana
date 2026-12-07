@@ -1,3 +1,4 @@
+import { TemporalLocaleProvider } from "@/components/temporal/locale";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Poppins } from "next/font/google";
@@ -78,7 +79,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             </div>
           </nav>
         </header>
-        {children}
+        <TemporalLocaleProvider locale={locale}>{children}</TemporalLocaleProvider>
         <SearchableSelects />
         <WebVitals />
         <Analytics />

@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { FLIGHT_STATUSES, statusLabel } from "@/lib/airport/flights";
 import { localInput } from "@/lib/special-trips/data";
 
@@ -16,8 +17,6 @@ export function FlightEditFields({ flight }: FlightEditFieldsProps) {
         {FLIGHT_STATUSES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
       </select>
     </label>
-    <label>Fecha y hora estimada (opcional)
-      <input type="datetime-local" name="estimatedAt" defaultValue={flight.estimatedAt ? localInput(flight.estimatedAt) : ""} />
-    </label>
+    <TemporalField label="Fecha y hora estimada (opcional)" kind="datetime-local" name="estimatedAt" defaultValue={flight.estimatedAt ? localInput(flight.estimatedAt) : ""} />
   </>;
 }

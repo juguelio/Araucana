@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { useActionState, useMemo, useState } from "react";
 import { AdminFormAlert, AdminSubmitButton } from "../form-ui";
 import { initialAdminFormState, type AdminFormState } from "../form-state";
@@ -64,14 +65,8 @@ export function SalaryPaymentForm({ action, users, userId, periodo, fecha, monto
           ))}
         </select>
       </label>
-      <label>
-        Período
-        <input name="salaryPeriod" type="month" defaultValue={currentMonth} required />
-      </label>
-      <label>
-        Fecha de pago
-        <input name="occurredAt" type="date" defaultValue={today} required />
-      </label>
+      <TemporalField label="Período" name="salaryPeriod" kind="month" defaultValue={currentMonth} required />
+      <TemporalField label="Fecha de pago" name="occurredAt" kind="date" defaultValue={today} required />
       <label>
         Monto
         <input

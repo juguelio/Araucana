@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ServiceCrewButton, type FleetKind } from "@/components/asignar-flota/service-crew-button";
@@ -117,9 +118,7 @@ function BuscarViaje({ dia, soloDia, viajes, onElegir }: SelectorDeViajes & { di
   const grupos = [...porRubro].sort(([a], [b]) => a.localeCompare(b, "es"));
   return <section className="jornada-paso">
     <h3>Viajes sin nave</h3>
-    {!soloDia && <label className="jornada-fecha">Filtrar por día
-      <input type="date" value={fecha} min={dia} onChange={(e) => setFecha(e.target.value)} />
-    </label>}
+    {!soloDia && <TemporalField label="Filtrar por día" className="jornada-fecha" kind="date" value={fecha} min={dia} onValueChange={setFecha} />}
     <input type="search" className="jornada-buscar" aria-label="Buscar viaje" placeholder="Buscar por recorrido, servicio u horario"
       autoFocus value={buscar} onChange={(e) => setBuscar(e.target.value)} />
     {grupos.length ? <div className="jornada-rubros" key={`${fecha}:${consulta}`}>

@@ -35,11 +35,12 @@ type Fares = Record<Sentido, { priceCents: number; currency: string } | null>;
 type SearchProps = {
   slug: string; fares: Fares; initialDirection: Sentido; initialDate: string;
   initialFlights?: FlightOption[]; initialFlightId?: string; fromAdmin?: boolean;
+  unified?: boolean; openFirstFlight?: boolean;
   lugaresExtra?: React.ComponentProps<typeof TripSearchBar>["lugaresExtra"]; roundTripHref: string; locale?: Locale;
 };
 
 export function useAirportSearch({ slug, fares, initialDirection, initialDate, initialFlights, initialFlightId,
-  fromAdmin, lugaresExtra, roundTripHref, locale }: SearchProps, setError: (message: string) => void) {
+  fromAdmin, lugaresExtra, roundTripHref, unified, openFirstFlight, locale }: SearchProps, setError: (message: string) => void) {
   const privada = useContext(PrivateAirportContext);
   const esPrivada = Boolean(privada);
   const [date, setDate] = useState(initialDate);
@@ -106,7 +107,7 @@ export function useAirportSearch({ slug, fares, initialDirection, initialDate, i
   function searchBar(onDirection?: () => void, onSelect?: () => void) {
     const detalle = detalleDeLaVuelta(sentido, fares);
     return (
-      <TripSearchBar locale={locale} tramos={[tramoDeLaBarra]} routeSlug={slug} lugaresExtra={esPrivada ? undefined : lugaresExtra}
+      <TripSearchBar unified={unified} openFirstFlight={openFirstFlight} locale={locale} tramos={[tramoDeLaBarra]} routeSlug={slug} lugaresExtra={esPrivada ? undefined : lugaresExtra}
         onAbrirVuelos={() => { if (!loaded.current) void cargarVuelos(date); }}
         onPedirOrden={esPrivada && !fares[sentido === "ARRIVAL" ? "DEPARTURE" : "ARRIVAL"] ? undefined : (nuevo) => {
           if (nuevo === sentido || !fares[nuevo]) return;

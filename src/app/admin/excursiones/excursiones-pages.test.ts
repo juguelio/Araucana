@@ -101,7 +101,7 @@ describe("páginas del panel de excursiones: render con repositorio aislado", ()
     expect(getExcursion).toHaveBeenCalledWith("excursion-1");
     expect(html).toContain("Sin próximas fechas");
     expect(html).toContain("1 salida pasada conservada");
-    expect(html).toContain('value="2026-11-01T09:00"');
+    expect(html).toContain('value="01/11/2026 09:00"');
     expect(html).toContain('src="/excursiones/fotos/cover"');
     expect(html).toContain('src="/excursiones/fotos/gallery"');
     expect(html).not.toContain("private-path");

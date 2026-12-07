@@ -1,9 +1,11 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
+import { TemporalField } from "@/components/temporal/temporal-field";
+import { startTransition, useActionState, useContext, useState } from "react";
 import Link from "next/link";
 import {
-  billingModes, emptyLeg, localInput, localDateTime, MAX_TRIP_PAYMENTS, parseMoney, paymentKinds, statuses,
+  billingModes, emptyLeg, localInput, localDateTime, MAX_TRIP_PAYMENTS, parseMoney, pointsForLeg, paymentKinds, statuses,
   tripPaymentTotals, type AssignmentInput, type PaymentInput, type Leg
 } from "@/lib/special-trips/data";
 import { matchClientByName, type ClientOption } from "@/lib/clients/referral-clients";
@@ -18,7 +20,7 @@ import { horaDeMinutos } from "@/lib/special-trips/data";
 
 type Option = { id: string; name: string; email?: string; internalNumber?: string | null; licensePlate?: string | null };
 type Draft = {
-  id: string | null; version: string | null; serviceDate: string; endDate: string; startMinutes?: number | null; client: string; contact?: string | null;
+  id: string | null; creationId?: string; version: string | null; serviceDate: string; endDate: string; startMinutes?: number | null; client: string; contact?: string | null;
   contactName?: string | null; contactPhone?: string | null;
   cancellationReason?: string | null;
   passengers?: number | null; status: string; notes?: string | null; legs: Leg[]; assignments: AssignmentInput[];
@@ -27,6 +29,8 @@ type Draft = {
 };
 
 export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }: { sugerencia?: Pick<AssignmentInput, "vehicleId" | "driverId">; draft: Draft; vehicles: Option[]; drivers: Option[]; clients?: ClientOption[] }) {
+  const creator = useContext(BookingRouteFieldsContext);
+  const [creationId] = useState(draft.creationId);
   const [legs, setLegs] = useState(draft.legs.length ? draft.legs : [emptyLeg]);
   const [assignments, setAssignments] = useState(draft.assignments);
   const [savingAssignments, setSavingAssignments] = useState(false);
@@ -78,6 +82,9 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
   };
   const showDescriptions = Boolean(draft.id && draft.legs.some((leg) => leg.description && (!leg.origin || !leg.destination)));
 
+  const confirmRoute = creator && !draft.id && legs.length === 1 && !pointsForLeg(legs[0]).length
+    ? (leg: Leg) => creator.onSpecialRoute(leg, serviceDate) : undefined;
+
   function addPayment(kind: NonNullable<PaymentInput["kind"]>) {
     setPayments((items) => [...items, { date: localInput(new Date()).slice(0, 10), amount: "", note: "", kind }]);
   }
@@ -85,7 +92,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
   return (
     <form onSubmit={(event) => {
       event.preventDefault();
-      if (savingAssignments) return;
+      if (savingAssignments || pending || confirmRoute?.(legs[0])) return;
       if (tripToCancel) {
         const reason = event.currentTarget.elements.namedItem("cancellationReason");
         if (!(reason instanceof HTMLTextAreaElement) || !reason.reportValidity()) return;
@@ -100,8 +107,9 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
       form.set("payments", JSON.stringify(payments));
       startTransition(() => dispatch(form));
     }}>
+      {creationId && <input type="hidden" name="creationId" value={creationId} />}
       <fieldset disabled={pending} className={styles.form}>
-        <TripItinerary isNew={!draft.id} legs={legs} setLegs={setLegs} serviceDate={serviceDate} endDate={endDate}
+        <TripItinerary onConfirmRoute={confirmRoute} isNew={!draft.id} legs={legs} setLegs={setLegs} serviceDate={serviceDate} endDate={endDate}
           setServiceDate={setServiceDate} setEndDate={setEndDate} currency={currency} showDescriptions={showDescriptions} />
         <div className="checkout-layout">
           <div className="checkout-main">
@@ -128,12 +136,11 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
                   onChange={(event) => setContactName(event.target.value)} /></label>
                 <label>Teléfono de contacto<input name="contactPhone" type="tel" maxLength={32} autoComplete="tel" value={contactPhone}
                   onChange={(event) => setContactPhone(event.target.value)} /></label>
-                <label>Hora de inicio del recorrido
-                  <input name="startTime" type="time" defaultValue={horaDeMinutos(draft.startMinutes)} />
+                <TemporalField label="Hora de inicio del recorrido" name="startTime" kind="time" defaultValue={horaDeMinutos(draft.startMinutes)}>
                   <small className="muted" style={{ display: "block", marginTop: 4 }}>
                     Es la hora del viaje, no la del turno de la nave. Va impresa en la orden de servicio.
                   </small>
-                </label>
+                </TemporalField>
                 <label>Pasajeros<input name="passengers" type="number" min="1" defaultValue={draft.passengers ?? ""} /></label>
                 <label>Estado<select name="status" value={status} onChange={(e) => setStatus(e.target.value)}>{Object.entries(statuses).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
                 {status === "CANCELLED" && <CancellationReasonField initialReason={draft.cancellationReason} />}
@@ -167,7 +174,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
                 const change = (patch: Partial<PaymentInput>) => setPayments(payments.map((item, i) => i === index ? { ...item, ...patch } : item));
                 return <fieldset className="admin-form-grid" key={payment.id ?? index}>
                   <legend>{payment.kind ? paymentKinds[payment.kind] : "Cobro"} {index + 1}</legend>
-                  <label>Fecha<input type="date" required={Boolean(payment.kind)} value={payment.date} onChange={(e) => change({ date: e.target.value })} /></label>
+                  <TemporalField label="Fecha" kind="date" required={Boolean(payment.kind)} value={payment.date} onValueChange={next => change({ date: next })} />
                   <label>Importe<input required inputMode="decimal" value={payment.amount} onChange={(e) => change({ amount: e.target.value })} /></label>
                   <label className="span-2">Referencia del cobro<input maxLength={500} value={payment.note} onChange={(e) => change({ note: e.target.value })} /></label>
                   <button type="button" className="ghost-button" onClick={() => setPayments(payments.filter((_, i) => i !== index))}>Quitar cobro {index + 1}</button>
@@ -182,7 +189,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
                 <div className="admin-form-grid">
                   <label>Proveedor<input name="supplier" defaultValue={draft.supplier ?? ""} /></label>
                   <label>Factura<input name="invoice" defaultValue={draft.invoice ?? ""} /></label>
-                  <label>Fecha de factura<input name="invoiceDate" type="date" defaultValue={draft.invoiceDate} /></label>
+                  <TemporalField label="Fecha de factura" name="invoiceDate" kind="date" defaultValue={draft.invoiceDate} />
                   <label>Nota de pago<input name="paymentStatus" defaultValue={draft.paymentStatus ?? ""} /></label>
                 </div>
               </details>

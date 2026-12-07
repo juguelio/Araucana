@@ -31,6 +31,7 @@ export async function getExcursionBookingsForDay(
 
   return bookings.map((booking) => ({
     code: booking.code,
+    shortCode: booking.shortCode,
     excursionId: booking.excursionId,
     excursionName: booking.excursion.name,
     duration: booking.excursion.duration,

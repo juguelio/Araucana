@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { useActionState } from "react";
 import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_CATEGORIES, EXPENSE_METHODS, EXPENSE_METHOD_LABELS } from "@/lib/accounting/types";
 import { IVA_RATES } from "@/lib/accounting/iva-tasas";
@@ -78,11 +79,7 @@ export function ExpenseForm({ combustible, action, vehicles, mes, fecha, seccion
         <input name="amount" inputMode="decimal" placeholder="Ej: 85000" required
           defaultValue={inicial ? montoEditable(inicial.amountCents) : undefined} />
       </label>
-      <label>
-        Fecha
-        <input name="occurredAt" type="date" required
-          defaultValue={inicial ? inicial.occurredAt.toISOString().slice(0, 10) : today} />
-      </label>
+      <TemporalField label="Fecha" name="occurredAt" kind="date" defaultValue={inicial ? inicial.occurredAt.toISOString().slice(0, 10) : today} required />
       <label>
         Proveedor
         <input name="vendor" maxLength={120} placeholder="Taller, aseguradora, proveedor"

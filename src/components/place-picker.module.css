@@ -18,6 +18,7 @@
   box-shadow: 0 10px 28px rgb(26 37 34 / 18%);
 }
 
+.placePopup.inlinePopup { position: relative; max-height: min(15rem, 32dvh); }
 .placePopup p { margin: 6px 8px; color: var(--ink-soft); font-size: 13px; }
 .placeOptions { display: grid; margin: 0; padding: 0; list-style: none; }
 .placeOptions li { display: grid; gap: 2px; align-content: center; min-height: 40px; padding: 7px 9px; border-radius: 6px; font-size: 14px; overflow-wrap: anywhere; cursor: pointer; }
@@ -60,6 +61,13 @@
 .pointDialog h2 { font-size: 21px; }
 .pointDialog label { display: grid; gap: 4px; font-size: 14px; font-weight: 650; }
 .pointDialog input { box-sizing: border-box; min-width: 0; width: 100%; min-height: 38px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: 8px; background: white; color: var(--ink); font: inherit; }
+.dialogSearch { position: relative; min-width: 0; }
+.dialogSearch .placePopup {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 4px);
+  max-height: min(13rem, 30dvh);
+}
 .coordinateFields summary { color: var(--primary); cursor: pointer; font-weight: 650; }
 .coordinateFields > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 7px; }
 .pointActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -69,3 +77,22 @@
 .stopChoices { display: flex; flex-wrap: wrap; gap: 6px; max-height: 22dvh; overflow-y: auto; }
 .stopChoices button { border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); padding: 6px 10px; font: inherit; cursor: pointer; }
 .stopChoices button[aria-pressed=true] { border-color: var(--primary); background: var(--primary); color: #fff; }
+
+.inlineMap {
+  grid-column: 1 / -1;
+  order: 1;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.inlineMap :is(h3, p) { margin: 0; }
+.inlineMap h3 { font-size: 1rem; }
+.inlineMap [role="region"] { height: clamp(190px, 32vh, 300px); }
+.inlineMap .coordinateFields input { min-height: 38px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: 8px; background: white; }
+@container (max-width: 480px) {
+  .inlineMap { padding: 8px; }
+}

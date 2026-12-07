@@ -1,3 +1,4 @@
+import { privateDeparturePickup } from "./pickup-start";
 import { describe, expect, it } from "vitest";
 import { AIRPORT_PICKUP_LEAD_MINUTES, airportPickupStart } from "./pickup-start";
 
@@ -46,4 +47,8 @@ describe("inicio de la recorrida del aeropuerto", () => {
     expect(inicio.toISOString()).toBe("2026-11-13T08:30:00.000Z");
   });
 
+});
+
+it("coordina una recorrida nocturna anterior a una partida de madrugada", () => {
+  expect(privateDeparturePickup("2030-01-01", "01:20", "23:45")).toEqual(new Date("2029-12-31T23:45:00-03:00"));
 });

@@ -1,0 +1,70 @@
+.fields { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--route-field-gap); align-items: start; }
+.airportEndpoint { position: relative; display: grid; min-width: 0; }
+.airportEndpoint > button { width: 100%; }
+.airportEndpoint > .popover { inset-block-start: 100%; }
+.endpoint { min-width: 0; position: relative; }
+.endpoint > button[data-campo] { width: 100%; }
+.endpoint :global(.trip-search-chip) span, .option strong { overflow-wrap: anywhere; }
+.swap, .option, .action { font: inherit; cursor: pointer; color: inherit; }
+.swap { align-self: center; width: var(--route-swap-size); height: var(--route-swap-size); border: 2px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--primary); }
+.swap:hover:enabled { border-color: var(--primary); background: var(--primary-soft); }
+.fields button:disabled { opacity: .55; cursor: default; }
+.popover {
+  position: absolute;
+  z-index: 12;
+  inset-inline: 0;
+  /* El inicio vertical automático sigue al botón aunque su texto ocupe varias líneas. */
+  margin-block-start: .3rem;
+  padding: .5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.popover input[type="search"] {
+  width: 100%; min-height: 44px; margin: 0 0 .4rem; padding: .55rem .75rem;
+  border: 1px solid var(--primary); border-radius: 9px;
+  background: var(--primary); color: white; font: inherit;
+}
+.popover input::placeholder { color: rgb(255 255 255 / 85%); }
+.popover input:focus-visible, .swap:focus-visible, .option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.list { display: grid; gap: 3px; overflow: auto; max-height: min(18rem, 42vh); }
+.option { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: .4rem .55rem; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 8px; }
+.option small { font-size: .82rem; color: var(--ink-soft); }
+.option :global(.trip-search-option-icon) { width: 30px; height: 30px; flex: none; }
+.option:hover, .option[aria-selected="true"], .option[data-current] { background: var(--primary-soft); }
+.option[aria-selected="true"] { border-color: var(--primary); }
+.services {
+  position: sticky;
+  top: var(--creator-nav-height, 0px);
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .5rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.privateLabel {
+  display: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ffede9;
+  color: var(--accent-deep);
+  font-size: .72rem;
+  font-weight: 750;
+  line-height: 1.2;
+}
+.services:has(~ :global(.private-transfer-form)) .privateLabel { display: inline-block; }
+.services button:has(.privateLabel) { gap: .4rem; }
+.services button:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.action { border: 0; padding: .3rem .2rem; background: none; color: var(--primary); text-decoration: underline; text-underline-offset: .2rem; }
+@media (max-width: 620px) {
+  .services { gap: .3rem; padding: .35rem; }
+  .services button { flex: 1 1 28%; min-width: 0; min-height: 42px; padding: .3rem; border-radius: 9px; font-size: .875rem; line-height: 1.1; }
+  .services button:has(.privateLabel) { flex-direction: column; gap: 2px; padding-block: 2px; }
+  .fields { grid-template-columns: 1fr auto; }
+  .endpoint:last-child { grid-column: 1 / -1; }
+}

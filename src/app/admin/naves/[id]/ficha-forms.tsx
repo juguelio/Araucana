@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { useActionState } from "react";
 import { GRAVEDADES, GRAVEDAD_LABEL } from "@/lib/vehicles/ficha";
 import { EXPENSE_METHODS, EXPENSE_METHOD_LABELS } from "@/lib/accounting/types";
@@ -33,18 +34,14 @@ export function DamageForm({ action, vehicleId }: { action: FormAction; vehicleI
         />
         <FieldError id="danio-description-error" message={errors.description} />
       </label>
-      <label>
-        Fecha
-        <input
-          name="occurredAt"
-          type="date"
+      <TemporalField label="Fecha" name="occurredAt"
+          kind="date"
           defaultValue={hoyEnArgentina()}
           required
           aria-invalid={Boolean(errors.occurredAt)}
-          aria-describedby={errors.occurredAt ? "danio-occurredAt-error" : undefined}
-        />
+          aria-describedby={errors.occurredAt ? "danio-occurredAt-error" : undefined}>
         <FieldError id="danio-occurredAt-error" message={errors.occurredAt} />
-      </label>
+      </TemporalField>
       <label>
         Gravedad
         <select name="severity" defaultValue="LEVE" aria-invalid={Boolean(errors.severity)}>
@@ -93,10 +90,7 @@ export function RepairForm({
         Monto
         <input name="amount" inputMode="decimal" placeholder="Ej: 85000" required />
       </label>
-      <label>
-        Fecha
-        <input name="occurredAt" type="date" defaultValue={hoyEnArgentina()} required />
-      </label>
+      <TemporalField label="Fecha" name="occurredAt" kind="date" defaultValue={hoyEnArgentina()} required />
       <label>
         Taller o proveedor
         <input name="vendor" maxLength={120} placeholder="Ej: Taller Pérez" />

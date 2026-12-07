@@ -30,6 +30,10 @@ export const privateFlightSchema = z.object({
     .refine((valor) => !Number.isNaN(Date.parse(valor)), "La fecha y hora del vuelo no son válidas.")
 });
 
+const adminPrivateFlightSchema = privateFlightSchema.extend({
+  pickupTime: z.iso.time({ precision: -1 }).optional()
+});
+
 export { airportPickupPointSchema };
 
 /**
@@ -104,6 +108,7 @@ const stopCountError = { message: "La suma de pasajeros de las paradas debe coin
 
 export const adminAirportReservationSchema = airportReservationFields.extend({
   passenger: adminPassengerSchema,
+  privateFlight: adminPrivateFlightSchema.optional(),
   privateTransfer: privateTransferSchema.optional(),
   overrideTotalCents: reservationPriceCents.optional(),
   referredBy: referredBySchema
@@ -114,7 +119,7 @@ export const adminAirportReservationSchema = airportReservationFields.extend({
 
 export type AirportReservationInput = z.infer<typeof airportReservationSchema>;
 export type AdminAirportReservationInput = z.infer<typeof adminAirportReservationSchema>;
-export type PrivateFlightInput = z.infer<typeof privateFlightSchema>;
+export type PrivateFlightInput = z.infer<typeof adminPrivateFlightSchema>;
 
 /**
  * Ida y vuelta (#36): dos tramos y los datos del pasajero **una sola vez**. Cada tramo lleva su
@@ -170,7 +175,7 @@ export const adminAirportRoundTripSchema = airportRoundTripFields
   .extend({
     passenger: adminPassengerSchema, referredBy: referredBySchema,
     arrival: airportLegFields.extend({ overrideTotalCents: reservationPriceCents.optional(), privateTransfer: privateTransferSchema.optional() }),
-    departure: airportLegFields.extend({ overrideTotalCents: reservationPriceCents.optional(), privateTransfer: privateTransferSchema.optional() })
+    departure: airportLegFields.extend({ privateFlight: adminPrivateFlightSchema.optional(), overrideTotalCents: reservationPriceCents.optional(), privateTransfer: privateTransferSchema.optional() })
   })
   .refine(v => stopsMatchCount(v.arrival.privateTransfer, v.passengerCount) && stopsMatchCount(v.departure.privateTransfer, v.passengerCount), stopCountError)
   .refine(halfFareFitsSeats, halfFareCountError)

@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 import { AdminFormAlert, AdminSubmitButton, FieldError } from "../form-ui";
@@ -33,7 +34,7 @@ type VehicleFormData = {
   notes?: string | null;
 };
 
-/** `input[type=date]` necesita aaaa-mm-dd, sin zona horaria. */
+/** El selector recibe el día civil en formato aaaa-mm-dd. */
 function inputDate(fecha: Date | null | undefined): string {
   if (!fecha) return "";
   const mes = String(fecha.getMonth() + 1).padStart(2, "0");
@@ -153,26 +154,14 @@ export function VehicleForm({ action, vehicle, submitLabel }: VehicleFormProps) 
         Año
         <input name="year" type="number" min="1980" max="2100" defaultValue={vehicle?.year ?? ""} placeholder="2019" />
       </label>
-      <label>
-        Fecha de adquisición
-        <input name="acquiredAt" type="date" defaultValue={inputDate(vehicle?.acquiredAt)} />
-      </label>
-      <label>
-        Vencimiento revisión técnica
-        <input name="technicalInspectionDueAt" type="date" defaultValue={inputDate(vehicle?.technicalInspectionDueAt)} />
-      </label>
-      <label>
-        Vencimiento RTO nacional
-        <input name="rtoDueAt" type="date" defaultValue={inputDate(vehicle?.rtoDueAt)} />
-      </label>
+      <TemporalField label="Fecha de adquisición" name="acquiredAt" kind="date" defaultValue={inputDate(vehicle?.acquiredAt)} />
+      <TemporalField label="Vencimiento revisión técnica" name="technicalInspectionDueAt" kind="date" defaultValue={inputDate(vehicle?.technicalInspectionDueAt)} />
+      <TemporalField label="Vencimiento RTO nacional" name="rtoDueAt" kind="date" defaultValue={inputDate(vehicle?.rtoDueAt)} />
       <label>
         Aseguradora
         <input name="insurer" defaultValue={vehicle?.insurer ?? ""} placeholder="Federacion / Prot Mut" />
       </label>
-      <label>
-        Vencimiento de póliza
-        <input name="policyDueAt" type="date" defaultValue={inputDate(vehicle?.policyDueAt)} />
-      </label>
+      <TemporalField label="Vencimiento de póliza" name="policyDueAt" kind="date" defaultValue={inputDate(vehicle?.policyDueAt)} />
       <label className="checkbox-row">
         <input name="publicTransport" type="checkbox" defaultChecked={vehicle?.publicTransport ?? false} />
         Habilitada para transporte público (Prot Mut)

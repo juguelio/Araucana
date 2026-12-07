@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { ServiceCrewModal, type CrewOptions } from "@/components/asignar-flota/service-crew-modal";
 import type { MapMovement } from "@/lib/operations/route-map";
@@ -42,10 +43,7 @@ export function AsignarNave({
         <div className="naves-asignar-acciones">
           <form action="/admin/naves" method="get">
             <input type="hidden" name="asignar" value={vehicleId} />
-            <label>
-              Día
-              <input type="date" name="fecha" defaultValue={fecha} />
-            </label>
+            <TemporalField label="Día" kind="date" name="fecha" defaultValue={fecha} />
             <button className="ghost-button" type="submit">Ver otro día</button>
           </form>
           <Link className="ghost-button" href={`/admin/naves?fecha=${fecha}#flota`}>Cerrar</Link>

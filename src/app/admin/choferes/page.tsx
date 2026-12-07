@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { EXPIRY_LABELS, expiryDaysLabel, expiryStatus, todayInArgentina, worstStatus, type ExpiryStatus } from "@/lib/admin/driver-documents";
@@ -164,7 +165,7 @@ export default async function ChoferesPage({ searchParams }: Props) {
         <form className="choferes-dia-elegir" method="get" action="/admin/choferes">
           {pestana !== "trabajan" ? <input type="hidden" name="vista" value={pestana} /> : null}
           <label className="sr-only" htmlFor="choferes-fecha">Ir a otro día</label>
-          <input id="choferes-fecha" type="date" name="dia" defaultValue={dia} />
+          <TemporalField id="choferes-fecha" kind="date" name="dia" defaultValue={dia} />
           <button className="ghost-button" type="submit">Ir</button>
         </form>
       </nav>

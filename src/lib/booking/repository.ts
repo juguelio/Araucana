@@ -209,6 +209,7 @@ type ReservationRecord = {
 
 /** Lo que hace falta para crear un tramo de salida regular (ver `crearTramoDeSalida`). */
 type TramoDeSalida = {
+  adminSubmissionKey?: string;
   scheduleId: string;
   boardingStop?: string;
   dropoffStop?: string;
@@ -226,6 +227,8 @@ type TramoDeSalida = {
   roundTripId?: string;
   creator?: ReservationCreationContext["creator"];
 };
+
+type RegularCreationContext = ReservationCreationContext & { adminSubmissionKey?: string };
 
 type BookingTransactionClient = {
   travelRoute: {
@@ -908,6 +911,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
       data: {
         code,
         shortCode: createShortCode(),
+        ...(tramo.adminSubmissionKey && { idempotencyKey: tramo.adminSubmissionKey }),
         ...reservationCreatorData(tramo.creator),
         scheduleId: schedule.id,
         routeId: schedule.routeId,
@@ -970,7 +974,8 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
         destination: tramo.dropoffStop ?? schedule.route.to,
         serviceDate: schedule.departureAt,
         departureAt: schedule.departureAt,
-        fareCents: disabilityFare ? 0 : (tarifaPorPasajero[index] ?? Math.round(totalCents / Math.max(pasajeros.length, 1))),
+        // En mostrador se puede cargar sólo el titular. Su boleto cubre todos los lugares y el precio pactado.
+        fareCents: pasajeros.length === 1 ? totalCents : (tarifaPorPasajero[index] ?? Math.round(totalCents / pasajeros.length)),
         currency: schedule.route.currency,
         issuedById: tramo.creator?.id ?? null,
         issuedByName: tramo.creator ? tramo.creator.name?.trim() || tramo.creator.email : null
@@ -1128,7 +1133,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
       };
     },
 
-    async createWebReservation(input: CreateReservationInput | AdminReservationInput, { fromAdmin, creator }: ReservationCreationContext = {}) {
+    async createWebReservation(input: CreateReservationInput | AdminReservationInput, { fromAdmin, creator, adminSubmissionKey }: RegularCreationContext = {}) {
       const parsed: CreateReservationInput | AdminReservationInput = (fromAdmin ? adminReservationSchema : createReservationSchema).parse(input);
 
       for (let attempt = 1; attempt <= MAX_RESERVATION_CODE_ATTEMPTS; attempt += 1) {
@@ -1136,6 +1141,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
           return await client.$transaction(async (tx) => {
             const code = await crearTramoDeSalida(tx, {
               ...parsed,
+              adminSubmissionKey: fromAdmin ? adminSubmissionKey : undefined,
               pasajero: { data: parsed.passenger },
               creator
             });
@@ -1196,7 +1202,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
      * - La vuelta es la ruta inversa (sale de donde llega la ida y llega a donde sale) y sale después.
      * - El precio ajustado por administración es el total del viaje: se reparte mitad por tramo.
      */
-    async createRouteRoundTripReservation(input: AdminRouteRoundTripInput, { creator }: ReservationCreationContext = {}) {
+    async createRouteRoundTripReservation(input: AdminRouteRoundTripInput, { creator, adminSubmissionKey }: RegularCreationContext = {}) {
       const parsed = adminRouteRoundTripSchema.parse(input);
       const total = parsed.overrideTotalCents;
       const precioIda = total === undefined ? undefined : Math.floor(total / 2);
@@ -1238,6 +1244,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
             const passenger = await tx.passenger.create({ data: parsed.passenger });
             const codigoIda = await crearTramoDeSalida(tx, {
               ...comun,
+              adminSubmissionKey,
               scheduleId: ida.id,
               boardingStop: parsed.boardingStop,
               dropoffStop: parsed.dropoffStop,

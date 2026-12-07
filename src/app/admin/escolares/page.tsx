@@ -5,7 +5,7 @@ import { AdminShell } from "@/components/admin-shell";
 import { MenuFila } from "@/components/admin-list/menu-fila";
 import { BarraDelDia, ChipsDeFiltro, Cifras, ROTULO_DE_SERVICIOS, SelectorDeVista, textoDeAsignar, vistasDeModulo } from "@/components/modulo/modulo";
 import { ConcesionesNav } from "@/components/concesiones-nav";
-import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
+import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { cargarOcupacionDelDia } from "@/lib/fleet/cargar-ocupacion";
 import { ocupacionEnVentana, type EstadoDeOpcion } from "@/lib/fleet/ocupacion";
@@ -37,7 +37,7 @@ const sinTildes = (texto: string) => texto.normalize("NFD").replace(/[̀-ͯ]/g, 
  * selector diga quién ya está ocupado a esa hora.
  */
 export default async function SchoolsPage({ searchParams }: { searchParams: Promise<Params> }) {
-  const user = await getCurrentReservationsUserOrRedirect();
+  const user = await getCurrentAdminOrRedirect();
   const params = await searchParams;
   const tipo = leerTipoDeConcesion(params.tipo);
   if (!params.fecha) {

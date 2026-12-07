@@ -26,19 +26,27 @@ test.afterAll(async () => { await db.$disconnect(); });
 async function checkAirportChoices(page: Page, path: string, roundTrip: RegExp) {
   await page.goto(path);
   const search = page.locator(".trip-search").first();
-  await expect(search.locator('[data-campo="desde"]')).toContainText("Aeropuerto Chapelco");
+  const fromAdmin = path.startsWith("/admin/");
+  const places = fromAdmin ? page.getByRole("region", { name: "Recorrido y servicio" }) : search;
+  await expect(places.locator('[data-campo="desde"]')).toContainText("Aeropuerto Chapelco");
+  if (fromAdmin) {
+    await expect(places.getByRole("button", { name: "Ubicar en el mapa" })).toHaveCount(0);
+    await expect(places.locator('[data-campo="ARRIVAL"]')).toBeVisible();
+    await expect(places.getByRole("checkbox", { name: /Privada · nave exclusiva/ })).toBeVisible();
+  }
   const pickup = page.locator(".pickup-flow").first();
+  await expect(pickup.getByRole("button", { name: /Usar mi ubicación actual/ })).toHaveCount(fromAdmin ? 0 : 1);
   await pickup.getByRole("button", { name: "Ubicar en el mapa" }).click();
   const map = pickup.getByRole("region", { name: "Mapa del punto del traslado" });
   await expect(map.locator(".leaflet-control-zoom")).toBeVisible();
   await map.click({ position: { x: 150, y: 100 } });
   await expect(map.locator(".leaflet-marker-icon")).toBeVisible();
-  await search.getByRole("link", { name: /Agregar vuelta/ }).click();
+  await places.getByRole("link", { name: /Agregar vuelta/ }).click();
   await expect(page).toHaveURL(roundTrip);
-  await expect(page.locator("button.trip-search-leg")).toHaveCount(2);
+  await expect(places.locator("button.trip-search-leg")).toHaveCount(2);
   await page.getByRole("link", { name: /Sacar la vuelta/ }).click();
   await expect(page.locator("button.trip-search-leg")).toHaveCount(1);
-  await page.getByRole("button", { name: /Invertir: cambiar desde y hacia/ }).click();
+  await page.getByRole("button", { name: fromAdmin ? "Invertir origen y destino" : /Invertir: cambiar desde y hacia/ }).click();
   const confirm = page.getByRole("button", { name: "Sí, invertir" });
   if (await confirm.isVisible()) await confirm.click();
   await expect(page.locator('[data-campo="desde"]')).toContainText("San Martín de los Andes");
@@ -61,12 +69,13 @@ test("al elegir una salida muestra la recorrida antes de elegir el lugar y respe
     await page.goto(`/admin/aeropuerto/reservar?date=${day}&sentido=DEPARTURE&vuelo=${vuelo.id}`);
     const summary = page.locator(".checkout-summary");
     await expect(summary).toContainText(/Horario del vuelo:.*09:57/);
-    await expect(summary).toContainText(/Inicio estimado de recorrida:.*07:27/);
-    await expect(page.locator(".trip-search-hint").filter({ hasText: "07:27" })).toBeVisible();
+    await expect(summary.locator("strong").filter({ hasText: /^Inicio estimado de recorrida: 07:27$/ })).toBeVisible();
+    await expect(page.getByText(/^Inicio estimado de recorrida:/)).toHaveCount(1);
     await expect(summary.getByRole("button", { name: "Falta elegir el lugar" })).toBeVisible();
     await db.flight.update({ where: { id: vuelo.id }, data: { pickupStartOverrideAt: new Date(day + "T07:10:00-03:00") } });
     await page.reload();
-    await expect(summary).toContainText(/Inicio de recorrida:.*07:10/);
+    await expect(summary.locator("strong").filter({ hasText: /^Inicio de recorrida: 07:10$/ })).toBeVisible();
+    await expect(page.getByText(/^Inicio de recorrida:/)).toHaveCount(1);
     await page.goto(`/admin/aeropuerto/reservar?date=${day}&sentido=ARRIVAL&vuelo=${arrivalId}`);
     await expect(summary).not.toContainText(/recorrida/i);
   } finally {

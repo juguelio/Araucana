@@ -24,6 +24,13 @@ export function airportPickupStart(flight: {
   return flight.pickupStartOverrideAt ?? flight.pickupStartInitialAt ?? new Date(flight.scheduledAt.getTime() - LEAD_MS);
 }
 
+/** La última ocurrencia de esa hora local antes de partir puede ser la noche anterior. */
+export function privateDeparturePickup(serviceDate: string, flightTime: string, pickupTime: string) {
+  const pickup = new Date(`${serviceDate}T${pickupTime}:00-03:00`);
+  if (pickupTime > flightTime) pickup.setUTCDate(pickup.getUTCDate() - 1);
+  return pickup;
+}
+
 export const airportPickupDateTime = new Intl.DateTimeFormat("es-AR", {
   day: "2-digit",
   month: "2-digit",

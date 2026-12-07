@@ -1,17 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { searchGoogleAirportPlaces, type GoogleSuggestion } from "@/lib/airport/google-place-search";
+import { searchSharedPlaces, resolveGoogleSuggestion, type AirportSearchOption as Suggestion } from "@/lib/airport/client-place-suggestions";
 import { isInsideAirportPickupZone, type AirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
-import {
-  isIntersectionQuery, prioritizeLocalPlaces, splitPlaceQuery, splitStreetAddress
-} from "@/lib/airport/place-search-area";
 import type { AirportPlaceSuggestion, PickupPrecision } from "@/lib/airport/place-suggestions";
 import type { StreetOption } from "@/lib/airport/street-address";
 import { catalogueLodgings, lodgingDisplayName, municipalLodgingsSource, suggestMunicipalLodgings, withMunicipalLodgings } from "@/lib/airport/lodging-catalogue";
 import styles from "./airport-address-map.module.css";
 
-type Suggestion = AirportPlaceSuggestion | GoogleSuggestion;
 export type AirportSelectedPlace = {
   label: string;
   lodgingName?: string;
@@ -21,21 +17,7 @@ export type AirportSelectedPlace = {
   source: Suggestion["source"];
 };
 
-const googleAreaTypes = new Set(["locality", "sublocality", "neighborhood", "route", "administrative_area_level_3"]);
-const googleAddressTypes = new Set(["street_address", "premise", "subpremise"]);
 const heightPattern = /^\d{1,5}[a-z]?$/i;
-
-async function searchLocal(address: string, signal: AbortSignal): Promise<AirportPlaceSuggestion[]> {
-  const response = await fetch("/api/v1/airport/address", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ kind: "suggestions", address }),
-    signal
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error?.message);
-  return data.matches;
-}
 
 /** Calles del nomenclador municipal: desambigua homónimas (Bertha y Av. Koessler). */
 async function searchStreets(query: string, signal: AbortSignal): Promise<StreetOption[]> {
@@ -145,31 +127,7 @@ export function AirportPlaceSearch({ coverage, useGoogle, disabled, onChange, on
     const timer = setTimeout(async () => {
       try {
         const address = searchTerm.trim();
-        let results: Suggestion[];
-        if (!useGoogle || isIntersectionQuery(address)) {
-          results = await searchLocal(address, signal);
-        } else {
-          const { name, context } = splitPlaceQuery(address);
-          const numberedAddress = splitStreetAddress(name);
-          let googleResults: GoogleSuggestion[] = [];
-          try {
-            googleResults = await searchGoogleAirportPlaces(address, token, signal);
-          } catch {
-            token.current = null;
-          }
-          if (signal.aborted) return;
-          if (!context) googleResults = prioritizeLocalPlaces(googleResults, (place) => place.label);
-          if (numberedAddress && googleResults.length) {
-            const addresses = googleResults.filter(({ types }) => types.some((type) => googleAddressTypes.has(type)));
-            if (addresses.length) {
-              results = addresses;
-            } else {
-              results = await searchLocal(address, signal);
-            }
-          } else {
-            results = googleResults.length ? googleResults : await searchLocal(address, signal);
-          }
-        }
+        const results = await searchSharedPlaces(address, useGoogle, token, signal);
         if (signal.aborted) return;
         const combined = withMunicipalLodgings(address, results);
         setSuggestions(combined);
@@ -299,18 +257,8 @@ export function AirportPlaceSearch({ coverage, useGoogle, disabled, onChange, on
 
     setSearching(true);
     try {
-      const place = suggestion.toPlace();
-      await place.fetchFields({ fields: ["location"] });
-      if (version !== selectionVersion.current) return;
-      if (!place.location) throw new Error("Missing location");
-      const coarse = suggestion.types.some((type) => googleAreaTypes.has(type));
-      onSelect({
-        source: "google",
-        label: suggestion.label,
-        point: [place.location.lat(), place.location.lng()],
-        approximate: coarse,
-        precision: coarse ? "interpolated" : "exact"
-      });
+      const place = await resolveGoogleSuggestion(suggestion);
+      if (version === selectionVersion.current) onSelect(place);
     } catch {
       if (version === selectionVersion.current) {
         setError("No pudimos ubicar esa opción. Probá otra búsqueda o marcá el punto en el mapa.");

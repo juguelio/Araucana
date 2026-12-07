@@ -61,6 +61,8 @@ export async function cancelTrip(id: string, version: string | null, _state: Tri
 export async function saveTrip(id: string | null, version: string | null, _state: TripFormResult, form: FormData): Promise<TripFormResult> {
   const user = await getCurrentReservationsUserOrRedirect();
   const value = (name: string) => String(form.get(name) ?? "").trim();
+  const creationId = !id && value("creationId") ? value("creationId") : undefined;
+  if (creationId && !z.string().uuid().safeParse(creationId).success) return { error: "Volvé a abrir el formulario de alta." };
   let tripId: string;
   try {
     const client = value("client");
@@ -127,6 +129,11 @@ export async function saveTrip(id: string | null, version: string | null, _state
     }
 
     const result = await prisma.$transaction(async (tx) => {
+      if (creationId) {
+        await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${creationId}, 0))`;
+        const saved = await tx.specialTrip.findUnique({ where: { id: creationId }, select: { id: true } });
+        if (saved) return { id: saved.id };
+      }
       const assignedVehicles = new Set<string>();
       const assignedDrivers = new Set<string>();
       let previous: Awaited<ReturnType<typeof tx.specialTrip.findUnique>> & { assignments?: typeof assignments } | null = null;
@@ -185,7 +192,7 @@ export async function saveTrip(id: string | null, version: string | null, _state
             ...(changed.length || previousAssignments.length !== assignments.length
               ? { assignments: { deleteMany: {}, createMany: { data: assignments } } } : {})
           } })
-        : await tx.specialTrip.create({ data: { ...data, assignments: { createMany: { data: assignments } } } });
+        : await tx.specialTrip.create({ data: { id: creationId, ...data, assignments: { createMany: { data: assignments } } } });
       await recordAcceptance(tx, "SPECIAL", trip.id, user.id, unique);
 
       // Auditoría en la misma transacción. Las ocupaciones se guardan legibles: nave, chofer y horario.
@@ -218,6 +225,7 @@ export async function saveTrip(id: string | null, version: string | null, _state
   revalidatePath("/admin/salidas-del-dia");
   revalidatePath("/admin/contabilidad");
   revalidatePath("/admin/reportes");
+  if (!id) revalidatePath("/admin/reservas/nueva");
   const detailPath = `/admin/viajes-especiales/${tripId}`;
   revalidatePath(detailPath);
   revalidatePath(`${detailPath}/editar`);

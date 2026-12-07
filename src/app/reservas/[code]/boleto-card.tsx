@@ -1,4 +1,5 @@
 import type { ReservationDetailDto, ReservationPassengerDto, ServiceTicketDto } from "@/lib/booking/types";
+import { lugarDeTerminal } from "@/lib/booking/terminals";
 import { COMPANY_CUIT_LABEL } from "@/lib/company";
 import { formatDateTime, formatPrice, placesLabel } from "./presentation";
 
@@ -42,12 +43,12 @@ export function BoletoCard({ reservation, ticket, passenger }: {
       <div className="boleto-recorrido">
         <div>
           <span>Origen</span>
-          <strong>{boleto.origin}</strong>
+          <strong>{lugarDeTerminal(boleto.origin)}</strong>
         </div>
         <span className="boleto-flecha" aria-hidden="true">→</span>
         <div>
           <span>Destino</span>
-          <strong>{boleto.destination}</strong>
+          <strong>{lugarDeTerminal(boleto.destination)}</strong>
         </div>
       </div>
 

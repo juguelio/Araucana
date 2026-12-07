@@ -18,6 +18,7 @@ import {
 
 export type ExcursionSheetPassenger = {
   code: string;
+  shortCode: string;
   locations?: BookingLocations;
   name: string;
   seats: number;
@@ -43,6 +44,7 @@ export type ExcursionSheetBlock = {
 /** Lo que necesita la planilla de cada venta: sale del repositorio ya resuelto. */
 export type ExcursionSheetBookingInput = {
   code: string;
+  shortCode: string;
   locations?: BookingLocations;
   excursionId: string;
   excursionName: string;
@@ -102,6 +104,7 @@ export function buildExcursionSheetBlocks(bookings: ExcursionSheetBookingInput[]
 
     block.passengers.push({
       code: booking.code,
+      shortCode: booking.shortCode,
       locations: booking.locations,
       name: `${booking.passenger.firstName} ${booking.passenger.lastName}`.trim(),
       seats: booking.passengerCount,

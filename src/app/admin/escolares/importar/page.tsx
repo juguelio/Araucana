@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
-import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
+import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { importarPlanilla } from "./actions";
 import "../escolares.css";
 
 export default async function ImportarPlanillaPage({ searchParams }: { searchParams: Promise<{ aviso?: string }> }) {
-  const user = await getCurrentReservationsUserOrRedirect();
+  const user = await getCurrentAdminOrRedirect();
   const params = await searchParams;
   return (
     <AdminShell title="Concesiones" eyebrow="Importar planilla" role={user.role} notice={params.aviso}

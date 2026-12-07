@@ -4,7 +4,7 @@ import { ConcesionesNav } from "@/components/concesiones-nav";
 import { MonthlyCalendar } from "@/components/monthly-calendar/monthly-calendar";
 import { ROTULO_DE_SERVICIOS, SelectorDeVista, vistasDeModulo } from "@/components/modulo/modulo";
 import { calendarMonth } from "@/lib/admin/monthly-calendar";
-import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
+import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { prisma } from "@/lib/db/prisma";
 import { leerTipoDeConcesion } from "@/lib/school-runs/kinds";
@@ -16,7 +16,7 @@ export const metadata = { title: "Concesiones · Mes · La Araucana" };
 export default async function ConcesionesMonthPage({ searchParams }: {
   searchParams: Promise<{ mes?: string; tipo?: string; fecha?: string }>;
 }) {
-  const user = await getCurrentReservationsUserOrRedirect();
+  const user = await getCurrentAdminOrRedirect();
   const params = await searchParams;
   const today = argentinaDateKey();
   const month = calendarMonth(params.mes, today, params.fecha);
