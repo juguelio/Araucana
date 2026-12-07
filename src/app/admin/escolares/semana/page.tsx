@@ -6,7 +6,7 @@ import { BarraDeSemana, ChipsDeFiltro, ROTULO_DE_SERVICIOS } from "@/components/
 import { DriverWeekTable } from "@/components/weekly-calendar/driver-week-table";
 import { WeeklyCalendar } from "@/components/weekly-calendar/weekly-calendar";
 import { calendarWeekStart } from "@/lib/admin/weekly-calendar";
-import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
+import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { leerTurno } from "@/lib/school-runs/dia";
 import { leerTipoDeConcesion } from "@/lib/school-runs/kinds";
@@ -24,7 +24,7 @@ import "../escolares.css";
 export default async function WeekPage({ searchParams }: {
   searchParams: Promise<{ semana?: string; tipo?: string; vista?: string; aviso?: string }>;
 }) {
-  const user = await getCurrentReservationsUserOrRedirect();
+  const user = await getCurrentAdminOrRedirect();
   const params = await searchParams;
   const tipo = leerTipoDeConcesion(params.tipo);
   const porChofer = params.vista === "chofer";

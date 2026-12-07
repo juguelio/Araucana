@@ -151,11 +151,12 @@ export default async function DriverCalendarPage({ searchParams }: {
             {detail.servicesToday.length ? <ul className={styles.rows}>
               {[...detail.servicesToday].sort((a, b) => +a.desde - +b.desde).map(service => <li key={service.clave}>
                 <div>
-                  <Link href={service.href}><strong>{service.titulo}</strong></Link>
+                  {service.area === "CONCESION" && !canAssign ? <strong>{service.titulo}</strong> :
+                    <Link href={service.href}><strong>{service.titulo}</strong></Link>}
                   <div>{ETIQUETA_AREA[service.area]} · {service.turno ?? `${hour.format(service.desde)}–${hour.format(service.hasta)}`}</div>
                   <small>{crewLabel(service)}</small>
                 </div>
-                {(service.area === "CONCESION" || service.area === "VIAJE_ESPECIAL") && (
+                {((service.area === "CONCESION" && canAssign) || service.area === "VIAJE_ESPECIAL") && (
                   <Link className="ghost-button" href={`${service.href}/editar`} aria-label={`Editar asignación de ${service.titulo}`}>Editar asignación</Link>
                 )}
               </li>)}

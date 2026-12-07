@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test, type BrowserContext } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
@@ -8,6 +8,7 @@ if (!url || process.env.E2E_ISOLATED_DATABASE !== "1") throw new Error("Se neces
 const db = new PrismaClient({ datasourceUrl: url });
 const token = randomUUID();
 const email = `creador-${token}@example.test`;
+const adminEmail = "admin-" + email;
 const password = `Prueba-${token}`;
 const date = new Date(Date.now() + 11 * 86400000).toISOString().slice(0, 10);
 const sma = { kind: "locality", name: "San Martín de los Andes", label: "San Martín de los Andes" };
@@ -21,7 +22,11 @@ let vehicleId: string;
 let scheduleId: string;
 
 test.beforeAll(async () => {
-  await db.user.create({ data: { email, isActive: true, name, role: "SECRETARY", passwordHash: await bcrypt.hash(password, 4) } });
+  const passwordHash = await bcrypt.hash(password, 4);
+  await db.user.createMany({ data: [
+    { email, isActive: true, name, role: "SECRETARY", passwordHash },
+    { email: adminEmail, isActive: true, name, role: "ADMIN", passwordHash }
+  ] });
   const vehicle = await db.vehicle.create({ data: { name, seats: { create: { number: "1", row: 1, column: 1 } } } });
   vehicleId = vehicle.id;
   const route = await db.travelRoute.create({ data: {
@@ -39,25 +44,26 @@ test.beforeAll(async () => {
   excursionId = excursion.id;
 });
 
-test.beforeEach(async ({ context }) => {
+async function signIn(context: BrowserContext, userEmail: string) {
   // El servidor de Playwright comparte loopback con las demás pruebas de acceso.
   const localAddresses = ["127.0.0.1", "::1", "::ffff:127.0.0.1"];
   const keys = localAddresses.flatMap(ip => [`acceso-corta:${ip}`, `acceso-hora:${ip}`]);
   await db.rateLimitHit.deleteMany({ where: { key: { in: keys } } });
-  const response = await context.request.post("/api/v1/auth/login", { data: { email, password } });
+  const response = await context.request.post("/api/v1/auth/login", { data: { email: userEmail, password } });
   expect(response.status()).toBe(200);
   if (process.env.PLAYWRIGHT_USE_BUILD === "1") {
     const { token } = await response.json();
     await context.addCookies([{ name: "araucana_session", value: token, domain: new URL(response.url()).hostname, path: "/", httpOnly: true }]);
   }
-});
+}
+test.beforeEach(async ({ context }) => { await signIn(context, email); });
 test.afterAll(() => db.$disconnect());
 
-test("los cinco servicios siguen visibles al recorrer el formulario en escritorio y celular", async ({ page }) => {
+test("los cuatro servicios siguen visibles al recorrer el formulario en escritorio y celular", async ({ page }) => {
   await page.goto("/admin/reservas/nueva");
   const services = page.getByRole("group", { name: "Servicios", exact: true });
   const buttons = services.getByRole("button");
-  await expect(buttons).toHaveText(["Aeropuerto", "Transporte público", "Viajes especiales", "Excursiones", "Concesiones"], { useInnerText: true });
+  await expect(buttons).toHaveText(["Aeropuerto", "Transporte público", "Viajes especiales", "Excursiones"], { useInnerText: true });
   await expect(services.getByRole("button", { name: "Aeropuerto", pressed: true })).toBeVisible();
   await expect(page.locator('[data-campo="desde"]')).toContainText("San Martín de los Andes");
   await expect(page.locator('[data-campo="hacia"]')).toContainText("Aeropuerto Chapelco");
@@ -75,7 +81,7 @@ test("los cinco servicios siguen visibles al recorrer el formulario en escritori
   }
 });
 
-test("los cinco servicios comparten el estilo de Desde y Hacia", async ({ page }) => {
+test("los cuatro servicios comparten el estilo de Desde y Hacia", async ({ page }) => {
   await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ servicio: "regular", origenLugar: sma.name, date }));
   const services = page.locator(".alta-pagina").getByRole("group", { name: "Servicios", exact: true });
   const panel = page.getByRole("region", { name: "Recorrido y servicio" });
@@ -96,7 +102,7 @@ test("los cinco servicios comparten el estilo de Desde y Hacia", async ({ page }
   await expect(panel.getByRole("option", { selected: true })).toContainText(traful.name);
   await search.press("Enter");
   await expect(chip(destination)).toHaveText(traful.name);
-  for (const service of ["Excursiones", "Concesiones", "Viajes especiales", "Aeropuerto"]) {
+  for (const service of ["Excursiones", "Viajes especiales", "Aeropuerto"]) {
     await services.getByRole("button", { name: service, exact: true }).click();
     await expect(services.getByRole("button", { name: service, pressed: true })).toBeVisible();
     const fields = service === "Viajes especiales" ? page.getByRole("region", { name: "Fechas e itinerario" }) : panel;
@@ -395,9 +401,29 @@ for (const withPickup of [false, true]) {
   });
 }
 
-test("concesión de personal aeropuerto conserva el tipo y la nave al corregir el turno", async ({ page }) => {
+test("recepción queda fuera de Concesiones incluso por enlace directo", async ({ page }) => {
+  await page.goto("/admin/reservas/nueva");
+  await expect(page.getByRole("link", { name: "Concesiones", exact: true })).toHaveCount(0);
+  for (const path of ["/admin/escolares", "/admin/escolares/nuevo", "/admin/escolares/importar", "/admin/reservas/nueva?servicio=concesion"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/admin\/reservas$/);
+  }
+  const calendar = await page.request.get("/admin/escolares/semana/datos?semana=2026-12-07");
+  expect(calendar.status()).toBe(403);
+});
+
+test("los enlaces anteriores a concesiones abren el módulo con la fecha y el tipo", async ({ page, context }) => {
+  await signIn(context, adminEmail);
+  await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ servicio: "concesion", tipo: "escuela", date }));
+  await expect(page).toHaveURL(new RegExp("/admin/escolares/nuevo\\?fecha=" + date + "&tipo=escuela$"));
+  await expect(page.getByLabel("Tipo de servicio")).toHaveValue("escuela");
+});
+
+test("concesión de personal aeropuerto conserva el tipo y la nave al corregir el turno", async ({ page, context }) => {
+  await signIn(context, adminEmail);
   await page.goto(`/admin/escolares/nuevo?tipo=personal-aeropuerto&fecha=${date}`);
-  await expect(page).toHaveURL(/\/admin\/reservas\/nueva\?.*servicio=concesion/);
+  await expect(page.getByRole("heading", { name: "Nuevo servicio", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Aeropuerto", exact: true, pressed: false })).toHaveCount(0);
   await expect(page.getByLabel("Tipo de servicio")).toHaveValue("personal-aeropuerto");
   await expect(page.getByLabel("Fecha", { exact: true })).toHaveValue(date.split("-").reverse().join("/"));
   await page.getByLabel("Nombre del servicio").fill(name);

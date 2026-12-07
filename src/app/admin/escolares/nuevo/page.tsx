@@ -1,5 +1,8 @@
-import { redirectToService, type ServiceEntryQuery } from "../../reservas/nueva/legacy-service-entry";
+import { SchoolEditPage } from "../edit-page";
 
-export default async function NewPage({ searchParams }: { searchParams: Promise<ServiceEntryQuery> }) {
-  redirectToService("concesion", await searchParams);
+export default async function NewPage({ searchParams }: {
+  searchParams: Promise<{ fecha?: string; tipo?: string; aviso?: string }>;
+}) {
+  const { fecha, tipo, aviso } = await searchParams;
+  return <SchoolEditPage fecha={fecha} tipo={tipo} aviso={aviso} />;
 }

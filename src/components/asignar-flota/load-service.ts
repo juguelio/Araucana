@@ -24,7 +24,7 @@ export async function loadServiceCrew(kind: FleetKind, id: string, returnTo: str
   }
   const include = { vehicle: { select: { id: true, name: true } }, driver: { select: { id: true, name: true, email: true } } };
   if (kind === "CONCESION") {
-    await getCurrentReservationsUserOrRedirect();
+    await getCurrentAdminOrRedirect();
     const [run, options] = await Promise.all([
       prisma.schoolRun.findUnique({ where: { id }, include: { extraUnits: { orderBy: { id: "asc" } } } }), opcionesParaAsignar()
     ]);

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { ConcesionesNav } from "@/components/concesiones-nav";
-import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
+import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { etiquetaDeConcesion, normalizarTipoDeConcesion } from "@/lib/school-runs/kinds";
 import "../escolares.css";
@@ -11,7 +11,7 @@ import "../escolares.css";
 export default async function SchoolDetail({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ aviso?: string }>
 }) {
-  const user = await getCurrentReservationsUserOrRedirect();
+  const user = await getCurrentAdminOrRedirect();
   const { id } = await params;
   const run = await prisma.schoolRun.findUnique({ where: { id }, include: {
     extraUnits: schoolUnitDetails, driver: { select: { name: true, email: true } }, vehicle: { select: { name: true } }

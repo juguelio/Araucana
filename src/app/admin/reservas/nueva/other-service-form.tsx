@@ -2,13 +2,12 @@ import Link from "next/link";
 import { createReservationCode } from "@/lib/booking/codes";
 import { listAdminExcursions } from "@/lib/excursions/repository";
 import { fechaInicialDeAlta } from "@/lib/special-trips/dia";
-import { SchoolEditPage } from "../../escolares/edit-page";
 import { VentaDeExcursionForm } from "../../excursiones/ventas/nueva/venta-form";
 import { TripEditPage } from "../../viajes-especiales/trip-edit-page";
 import type { CreatorPlace } from "./creator-places";
 
 type Props = {
-  service: "especial" | "excursion" | "concesion";
+  service: "especial" | "excursion";
   from?: CreatorPlace;
   to?: CreatorPlace;
   params: Record<string, string | undefined>;
@@ -16,9 +15,6 @@ type Props = {
 
 export async function OtherServiceForm({ service, from, to, params }: Props) {
   const date = fechaInicialDeAlta(params.fecha ?? params.date);
-  if (service === "concesion") {
-    return <SchoolEditPage embedded fecha={date} tipo={params.tipo} />;
-  }
   if (service === "especial") {
     const time = params.hora && /^([01]\d|2[0-3]):[0-5]\d$/.test(params.hora) ? params.hora : "";
     const salida = date && time ? `${date}T${time}` : "";

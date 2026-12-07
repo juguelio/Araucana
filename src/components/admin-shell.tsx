@@ -49,7 +49,7 @@ const grupos: Array<{ titulo: string | null; enlaces: EnlaceDelPanel[]; pie?: bo
       { href: "/admin/chapelco", label: "Chapelco", roles: ["ADMIN", "SECRETARY"] },
       { href: "/admin/viajes-especiales", label: "Viajes especiales", roles: ["ADMIN", "SECRETARY"] },
       // Concesiones agrupa los servicios recurrentes: escuelas, personal de aeropuerto y otros.
-      { href: "/admin/escolares", label: "Concesiones", roles: ["ADMIN", "SECRETARY"], activeFor: ["/admin/escolares"] },
+      { href: "/admin/escolares", label: "Concesiones", roles: ["ADMIN"], activeFor: ["/admin/escolares"] },
       { href: "/admin/excursiones", label: "Excursiones", roles: ["ADMIN", "SECRETARY"] }
     ]
   },

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { ConcesionesNav } from "@/components/concesiones-nav";
-import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
+import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { dateOnly, localInput } from "@/lib/special-trips/data";
 import { etiquetaDeConcesion, normalizarTipoDeConcesion, SCHOOL_RUN_KINDS } from "@/lib/school-runs/kinds";
@@ -14,8 +14,8 @@ import { SchoolRunForm, ShiftField } from "./school-run-form";
 import "./escolares.css";
 import { papelesDeChofer } from "@/lib/fleet/papeles";
 
-export async function SchoolEditPage({ id, fecha, tipo, aviso, embedded }: { id?: string; embedded?: boolean; fecha?: string; tipo?: string; aviso?: string }) {
-  const user = await getCurrentReservationsUserOrRedirect();
+export async function SchoolEditPage({ id, fecha, tipo, aviso }: { id?: string; fecha?: string; tipo?: string; aviso?: string }) {
+  const user = await getCurrentAdminOrRedirect();
   const run = id ? await prisma.schoolRun.findUnique({ where: { id }, include: { extraUnits: { orderBy: { id: "asc" } } } }) : null;
   if (id && !run) notFound();
   const date = run?.serviceDate.toISOString().slice(0, 10) ?? (fecha && dateOnly(fecha) ? fecha : localInput(new Date()).slice(0, 10));
@@ -49,7 +49,6 @@ export async function SchoolEditPage({ id, fecha, tipo, aviso, embedded }: { id?
       </div></section>
       <div className="inline-actions"><button className="button">Guardar servicio</button><Link className="ghost-button" href={back}>Cancelar</Link></div>
   </SchoolRunForm>;
-  if (embedded) return editor;
   return <AdminShell title={run ? "Editar servicio" : "Nuevo servicio"} eyebrow={`Concesiones · ${etiquetaDeConcesion(kind)}`} role={user.role} notice={aviso}
     action={<Link className="ghost-button" href={back}>{run ? "Volver a la ficha" : "Volver al listado"}</Link>}>
     <ConcesionesNav actual={kind} fecha={date} />

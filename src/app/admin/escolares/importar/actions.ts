@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import ExcelJS from "exceljs";
-import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
+import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { normalizarTipoDeConcesion, type SchoolRunKind } from "@/lib/school-runs/kinds";
 import { clavesDeServicio, clavesDeServicioGuardado, normalizarNombre } from "@/lib/school-runs/import-key";
@@ -102,7 +102,7 @@ function leerPlanilla(buffer: Buffer) {
 }
 
 export async function importarPlanilla(form: FormData) {
-  const actor = await getCurrentReservationsUserOrRedirect();
+  const actor = await getCurrentAdminOrRedirect();
   const file = form.get("archivo");
   if (!(file instanceof File) || !file.size) {
     redirect("/admin/escolares/importar?aviso=" + encodeURIComponent("Elegí el archivo .xlsx de la planilla."));

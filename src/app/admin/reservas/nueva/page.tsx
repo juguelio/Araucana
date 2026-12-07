@@ -24,6 +24,15 @@ export default async function NewReservationPage({ searchParams }: {
   const user = await getCurrentReservationsUserOrRedirect();
   const params: Record<string, string> = {};
   for (const [key, value] of Object.entries(await searchParams)) if (typeof value === "string") params[key] = value;
+  if (params.servicio === "concesion") {
+    const query = new URLSearchParams();
+    const fecha = params.fecha ?? params.date;
+    if (fecha) query.set("fecha", fecha);
+    if (params.tipo) query.set("tipo", params.tipo);
+    const aviso = params.aviso ?? params.notice;
+    if (aviso) query.set("aviso", aviso);
+    redirect("/admin/escolares/nuevo" + (query.size ? "?" + query : ""));
+  }
   const [rawRoutes, rawSchedules] = await Promise.all([listAdminRoutes(), listAdminSchedules({ bookableOnly: true, excludeAirport: true })]);
   const rutasCrudas = rawRoutes
     .filter((ruta) => ruta.isActive && ruta.bookingMode !== "AIRPORT" && ruta.bookingMode !== "CHAPELCO")
@@ -129,7 +138,7 @@ export default async function NewReservationPage({ searchParams }: {
             {booking}
             {service === "aeropuerto" && !direction && <p role="status">Elegí Aeropuerto Chapelco como origen o destino para ver los vuelos.</p>}
             {service === "regular" && !destination && <p role="status">Elegí el origen y el destino para ver las salidas regulares.</p>}
-            {(service === "especial" || service === "excursion" || service === "concesion") &&
+            {(service === "especial" || service === "excursion") &&
               <OtherServiceForm key={formKey} service={service} {...endpoints} params={params} />}
           </CreatorSearch>
         </AirportSwapGuard>

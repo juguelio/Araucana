@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { readCrew } from "@/lib/fleet/crew-input";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
+import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { recordEntityAudit } from "@/lib/audit/entity";
 import { prisma } from "@/lib/db/prisma";
 import { absenceDay, driverAbsenceProblem } from "@/lib/driver/absences";
@@ -36,7 +36,7 @@ async function writeExtras(tx: Prisma.TransactionClient, runId: string, crew: Pa
 }
 
 export async function assignSchoolRunResources(form: FormData) {
-  const actor = await getCurrentReservationsUserOrRedirect();
+  const actor = await getCurrentAdminOrRedirect();
   const field = (name: string) => String(form.get(name) ?? "").trim();
   const id = field("id");
   const vehicleId = field("vehicleId");
@@ -119,7 +119,7 @@ export async function assignSchoolRunResources(form: FormData) {
 }
 
 export async function saveSchoolRun(_previousError: string, form: FormData): Promise<string> {
-  const actor = await getCurrentReservationsUserOrRedirect();
+  const actor = await getCurrentAdminOrRedirect();
   const field = (name: string) => String(form.get(name) ?? "").trim();
   const id = field("id");
   const revision = field("revision");

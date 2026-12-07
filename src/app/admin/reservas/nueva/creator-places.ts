@@ -12,8 +12,7 @@ export const creatorServices = {
   aeropuerto: "Aeropuerto",
   regular: "Transporte público",
   especial: "Viajes especiales",
-  excursion: "Excursiones",
-  concesion: "Concesiones"
+  excursion: "Excursiones"
 } as const;
 
 export type CreatorService = keyof typeof creatorServices;
