@@ -53,7 +53,7 @@ type FlightOption = {
   pickupStartCoordinated?: boolean;
   status: string;
   source?: string;
-  available: number;
+  available: number | null;
   bookable: boolean;
   privateBookable?: boolean;
   reason: string | null;
@@ -290,6 +290,7 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
         { ...bloqueLlegada, etapa: "2º tramo (vuelta)", minimo: fechaVuelta }
       ];
 
+  const maxSeats = Math.min(llegada?.available ?? Infinity, vuelta?.available ?? Infinity);
   const passengerCount = fullFareCount + halfFareCount + freeFareCount;
 
   /**
@@ -591,6 +592,7 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
     event.preventDefault();
     const problemaVuelos = validarPaso1();
     if (problemaVuelos) { mostrarProblema(problemaVuelos); return; }
+    if (passengerCount > maxSeats) { mostrarProblema("La cantidad de pasajeros supera los lugares disponibles. Revisá el grupo o los vuelos."); return; }
     const problemaPickups = validarPaso2();
     if (problemaPickups) { mostrarProblema(problemaPickups); return; }
     // El documento (#206) y el email (#239) son opcionales en el ida y vuelta: nombre y teléfono alcanzan.
@@ -829,13 +831,13 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
               <div className="checkout-fields">
                 {/* Un solo rótulo por contador: antes se leía «Adultos» dos veces (label adentro de label). */}
                 <div>
-                  <QuantityPicker label="Adultos" value={fullFareCount} min={1} max={24} onChange={setFullFareCount} />
+                  <QuantityPicker label="Adultos" value={fullFareCount} min={1} max={maxSeats - halfFareCount - freeFareCount} onChange={setFullFareCount} />
                 </div>
                 <div>
-                  <QuantityPicker label="Menores de 4 a 8 años (media tarifa)" value={halfFareCount} min={0} max={23} onChange={setHalfFareCount} />
+                  <QuantityPicker label="Menores de 4 a 8 años (media tarifa)" value={halfFareCount} min={0} max={maxSeats - fullFareCount - freeFareCount} onChange={setHalfFareCount} />
                 </div>
                 <div>
-                  <QuantityPicker label="Menores de 4 años (sin cargo)" value={freeFareCount} min={0} max={23} onChange={setFreeFareCount} />
+                  <QuantityPicker label="Menores de 4 años (sin cargo)" value={freeFareCount} min={0} max={maxSeats - fullFareCount - halfFareCount} onChange={setFreeFareCount} />
                 </div>
                 <div>
                   <QuantityPicker label="Equipaje deportivo (esquí, snowboard, bici)" value={sportsLuggageCount} min={0} max={24} onChange={setSportsLuggageCount} />

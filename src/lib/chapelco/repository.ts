@@ -5,6 +5,7 @@ import { recordReservationCreated } from "@/lib/audit/reservation";
 import { recordEntityAudit } from "@/lib/audit/entity";
 import type { AuditActor } from "@/lib/audit/record";
 import { createReservationCode, createReservationShortCode, createTicketCode } from "@/lib/booking/codes";
+import { reservationPriceCents, reservationAmountOutOfRange } from "@/lib/booking/admin-price";
 import { fareCounts, reservationTotalCents } from "@/lib/booking/passenger-fares";
 import { manualPaymentProvider } from "@/lib/payments/manual-provider";
 import {
@@ -235,6 +236,10 @@ export async function createChapelcoReservation(input: ChapelcoReservationInput,
       throw new ChapelcoError("CHAPELCO_CAPACITY_FULL", "No capacity for selected Chapelco slot");
     }
 
+    const totalCents = reservationTotalCents(route.priceCents, fares);
+    if (!reservationPriceCents.safeParse(totalCents).success) {
+      throw new ChapelcoError("INVALID_AMOUNT", reservationAmountOutOfRange);
+    }
     const passenger = await tx.passenger.create({
       data: normalizePassenger(parsed.passenger)
     });
@@ -249,7 +254,7 @@ export async function createChapelcoReservation(input: ChapelcoReservationInput,
         passengerCount: parsed.passengerCount,
         bookingMode: CHAPELCO_BOOKING_MODE,
         status: "PENDING_PAYMENT",
-        totalCents: reservationTotalCents(route.priceCents, fares),
+        totalCents,
         halfFareCount: fares.half,
         freeFareCount: fares.free,
         currency: route.currency

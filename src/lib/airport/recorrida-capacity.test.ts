@@ -9,20 +9,22 @@ const vuelo = (id: string, pasajeros: number) => ({
 });
 
 describe("cupo de una recorrida", () => {
-  it("sin combi asignada usa el cupo provisorio de 24 y no marca faltantes", () => {
-    expect(cupoDeRecorrida([vuelo("a", 1), vuelo("b", 0)])).toMatchObject({
-      ocupados: 1,
-      capacidad: 24,
+  it("sin nave se puede seguir vendiendo y se ven los lugares por asignar", () => {
+    expect(cupoDeRecorrida([vuelo("a", 55), vuelo("b", 16)])).toMatchObject({
+      ocupados: 71,
+      capacidad: 0,
       lugaresAsignados: 0,
       naves: 0,
-      disponibles: 23,
-      faltan: 0
+      disponibles: null,
+      faltan: 71
     });
   });
 
   it("marca faltantes sólo cuando los pasajeros superan el cupo", () => {
-    const completo = [vuelo("a", 12), vuelo("b", 12)];
-    expect(cupoDeRecorrida(completo)).toMatchObject({ ocupados: 24, capacidad: 24, faltan: 0 });
-    expect(cupoDeRecorrida([vuelo("a", 13), vuelo("b", 12)])).toMatchObject({ ocupados: 25, faltan: 1 });
+    const primero = vuelo("a", 18);
+    primero.assignments.push({ vehicleId: "bus", vehicle: { seats: Array(30) } });
+    const completo = [primero, vuelo("b", 12)];
+    expect(cupoDeRecorrida(completo)).toMatchObject({ ocupados: 30, capacidad: 30, faltan: 0 });
+    expect(cupoDeRecorrida([primero, vuelo("b", 13)])).toMatchObject({ ocupados: 31, faltan: 1 });
   });
 });

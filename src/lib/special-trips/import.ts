@@ -1,3 +1,4 @@
+import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
 import { createHash } from "node:crypto";
 import ExcelJS from "exceljs";
 import { dateOnly, emptyLeg, parseMoney, type Leg, type PaymentInput } from "./data";
@@ -103,7 +104,7 @@ export function previewHistory(rows: SourceRow[], today: string) {
     if (approximate) source.issues.push("Fecha aproximada: se usa el primer día de la referencia, sin crear ocupación.");
     if (!client) source.issues.push("Cliente sin identificar.");
     const count = Number(rawPassengers);
-    const passengers = Number.isInteger(count) && count > 0 && count <= 100000 ? count : null;
+    const passengers = Number.isInteger(count) && count > 0 && count <= MAX_STORED_PASSENGERS ? count : null;
     if (rawPassengers && passengers === null) source.issues.push("Cantidad de pasajeros sin interpretar.");
     const price = amount(total);
     const advance = amount(deposit);

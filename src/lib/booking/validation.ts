@@ -98,7 +98,7 @@ export const adminOptionalDocumentPassengerSchema = adminPassengerSchema;
 
 export const adminPassengerPatchSchema = adminPassengerFields.partial();
 
-const fareCounter = z.coerce.number().int().min(0, "La cantidad no puede ser negativa.").max(24).default(0);
+const fareCounter = z.coerce.number().min(0, "La cantidad no puede ser negativa.").pipe(z.int32()).default(0);
 
 /**
  * Quién derivó la venta (una agencia, un voucher): texto libre y opcional (#109). Va **sólo** en
@@ -117,12 +117,12 @@ const reservationFields = z.object({
     requestDisabilityFare: z.boolean().optional(),
     boardingStop: z.string().trim().min(1).max(160).optional(),
     dropoffStop: z.string().trim().min(1).max(160).optional(),
-    passengerCount: z.coerce.number().int().min(1, "Selecciona al menos un asiento.").max(24, "La cantidad de asientos no es valida.").default(1),
+    passengerCount: z.coerce.number().min(1, "Selecciona al menos un asiento.").pipe(z.int32()).default(1),
     // Tarifas por edad: ambos contadores van incluidos dentro de passengerCount.
     halfFareCount: fareCounter,
     freeFareCount: fareCounter,
     /** Acompañantes, sin el titular: uno por cada lugar extra (#472). */
-    additionalPassengers: z.array(passengerIdentitySchema).max(23).default([]),
+    additionalPassengers: z.array(passengerIdentitySchema).default([]),
   passenger: passengerSchema
 });
 

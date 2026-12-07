@@ -82,8 +82,8 @@ describe("reserva de aeropuerto", () => {
     expect(motivoNoReservable({ ...arribo, direction: "DEPARTURE" as const }, 10, new Date("2030-01-01T09:00:00Z"), 20)).toBeNull();
   });
 
-  it("el cupo sale de las combis asignadas (y asume una si no hay)", () => {
-    expect(capacidadDeVuelo([])).toBe(24);
+  it("la capacidad cuenta las butacas vendibles de las combis asignadas", () => {
+    expect(capacidadDeVuelo([])).toBe(0);
     // Las de menos de 26 butacas dejan 4 para el equipaje: 24 → 20 y 15 → 11.
     expect(capacidadDeVuelo([{ seats: 24 }])).toBe(20);
     expect(capacidadDeVuelo([{ seats: 24 }, { seats: 15 }])).toBe(31);

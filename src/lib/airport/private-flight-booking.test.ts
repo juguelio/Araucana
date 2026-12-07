@@ -74,7 +74,7 @@ beforeEach(() => {
     currency: "ARS"
   });
   mocks.findManyFlights.mockResolvedValue([]);
-  mocks.findFirstRoute.mockResolvedValue({ id: "ruta-1" });
+  mocks.findFirstRoute.mockResolvedValue({ id: "ruta-1", priceCents: 2500000, currency: "ARS" });
   mocks.createFlight.mockResolvedValue(vueloPrivadoCreado);
   mocks.createPassenger.mockResolvedValue({ id: "pax-1" });
   mocks.createReservation.mockResolvedValue({ id: "res-1", code: "ARC-3001-ABCDEF", totalCents: 5000000, currency: "ARS" });

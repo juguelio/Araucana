@@ -1,5 +1,6 @@
 "use server";
 
+import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -79,7 +80,7 @@ export async function saveTrip(id: string | null, version: string | null, _state
     const contactName = value("contactName");
     const contactPhone = value("contactPhone");
     if (!client || client.length > 500 || !Object.hasOwn(statuses, status)) throw new TripError("Revisá el cliente y el estado.");
-    if (passengers !== null && (!Number.isInteger(passengers) || passengers < 1 || passengers > 100000)) throw new TripError("Ingresá una cantidad válida de pasajeros.");
+    if (passengers !== null && (!Number.isInteger(passengers) || passengers < 1 || passengers > MAX_STORED_PASSENGERS)) throw new TripError("Ingresá una cantidad válida de pasajeros.");
     if (contactName.length > 120) throw new TripError("El nombre de referencia debe tener hasta 120 caracteres.");
     if (contactPhone && (!/^[+\d() .-]{6,32}$/.test(contactPhone) || !/^\d{6,15}$/.test(contactPhone.replace(/\D/g, "")))) {
       throw new TripError("Ingresá un teléfono de contacto válido, con código de área.");

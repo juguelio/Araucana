@@ -102,7 +102,7 @@ beforeEach(() => {
     if (args?.where?.direction === "DEPARTURE") return [vuelo("vuelo-dep", "AR1657", "DEPARTURE", "2030-01-05T18:45:00Z")];
     return [];
   });
-  mocks.findFirstRoute.mockResolvedValue({ id: "ruta-1" });
+  mocks.findFirstRoute.mockResolvedValue({ id: "ruta-1", priceCents: 2500000, currency: "ARS" });
   mocks.createPassenger.mockResolvedValue({ id: "pax-1" });
   mocks.createReservation.mockImplementation(async (args: { data: { idempotencyKey?: string | null } }) => ({
     id: `res-${mocks.createReservation.mock.calls.length}`,

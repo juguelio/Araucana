@@ -1,5 +1,6 @@
 "use client";
 
+import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
 import { ReferralAgencyField } from "@/components/referral-agency-field";
 
 import { editedAirportCharges, type AirportQuoteOptions } from "@/lib/airport/leg-quote";
@@ -10,7 +11,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { MAX_SPORTS_LUGGAGE } from "@/lib/airport/extras";
 import { isInsideAirportPickupZone, type AirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
 import { parseReservationPrice, reservationPriceCents, reservationPriceError } from "@/lib/booking/admin-price";
-import { MAX_PASSENGERS, errorDeMenores, totalAlEditar, type ReservationPriceBasis } from "@/lib/booking/reservation-edit";
+import { errorDeMenores, totalAlEditar, type ReservationPriceBasis } from "@/lib/booking/reservation-edit";
 import type { PassengerDto, PublicRouteDto } from "@/lib/booking/types";
 import { AdminFormAlert, FieldError } from "../../form-ui";
 import { initialAdminFormState, type AdminFormState } from "../../form-state";
@@ -103,10 +104,10 @@ export function ReservationEditForm({ cobros, action, code, passenger, privateAi
   // La cantidad y el equipaje se validan acá para no mandar un número imposible; el cupo lo decide
   // el servidor, que es el único que ve las otras reservas del servicio.
   const parsedCount = Number(passengerCount);
-  const countInRange = Number.isInteger(parsedCount) && parsedCount >= 1 && parsedCount <= MAX_PASSENGERS;
+  const countInRange = Number.isInteger(parsedCount) && parsedCount >= 1 && parsedCount <= MAX_STORED_PASSENGERS;
   const parsedHalf = Number(halfFare);
   const parsedFree = Number(freeFare);
-  const validMinorCount = (value: number) => Number.isInteger(value) && value >= 0 && value <= MAX_PASSENGERS;
+  const validMinorCount = (value: number) => Number.isInteger(value) && value >= 0 && value <= MAX_STORED_PASSENGERS;
   const minorsInRange = validMinorCount(parsedHalf) && validMinorCount(parsedFree);
   const parsedLuggage = Number(sportsLuggage);
   const luggageValid = Number.isInteger(parsedLuggage) && parsedLuggage >= 0 && parsedLuggage <= MAX_SPORTS_LUGGAGE;
@@ -239,8 +240,8 @@ export function ReservationEditForm({ cobros, action, code, passenger, privateAi
 
   const errors = Object.fromEntries(Object.entries(state.fieldErrors).filter(([field]) => !correctedFields[field]));
   const countError = countTouched && !countInRange
-    ? `Ingresá una cantidad entera entre 1 y ${MAX_PASSENGERS} pasajeros.` : counts?.disability && minorsError ? minorsError : errors.passengerCount;
-  const minorRangeError = `Ingresá una cantidad entera de 0 a ${MAX_PASSENGERS}.`;
+    ? "Ingresá una cantidad válida de pasajeros." : counts?.disability && minorsError ? minorsError : errors.passengerCount;
+  const minorRangeError = "Ingresá una cantidad válida de menores.";
   const halfError = minorsTouched && !validMinorCount(parsedHalf) ? minorRangeError : errors.halfFareCount;
   const freeError = minorsTouched && !validMinorCount(parsedFree) ? minorRangeError : errors.freeFareCount;
   const luggageError = luggageTouched && !luggageValid
@@ -283,7 +284,7 @@ export function ReservationEditForm({ cobros, action, code, passenger, privateAi
           <h3 className="reservation-edit-wide">Cantidad de pasajeros</h3>
           <label>
             Lugares que ocupa la reserva
-            <input name="passengerCount" type="number" inputMode="numeric" min={1} max={MAX_PASSENGERS} step={1}
+            <input name="passengerCount" type="number" inputMode="numeric" min={1} max={MAX_STORED_PASSENGERS} step={1}
               value={passengerCount} disabled={pending || countsLocked}
               aria-invalid={Boolean(countError)}
               aria-describedby={countError ? "reservation-count-error" : undefined}
@@ -301,7 +302,7 @@ export function ReservationEditForm({ cobros, action, code, passenger, privateAi
             <>
               <label>
                 Media tarifa (4 a 8 años)
-                <input name="halfFareCount" type="number" inputMode="numeric" min={0} max={MAX_PASSENGERS} step={1}
+                <input name="halfFareCount" type="number" inputMode="numeric" min={0} max={MAX_STORED_PASSENGERS} step={1}
                   value={halfFare} disabled={pending || countsLocked}
                   aria-invalid={Boolean(halfError || combinedMinorsError)}
                   aria-describedby={[halfError && "reservation-half-error", combinedMinorsError && "reservation-minors-error"].filter(Boolean).join(" ") || undefined}
@@ -310,7 +311,7 @@ export function ReservationEditForm({ cobros, action, code, passenger, privateAi
               </label>
               <label>
                 Sin cargo (menores de 4)
-                <input name="freeFareCount" type="number" inputMode="numeric" min={0} max={MAX_PASSENGERS} step={1}
+                <input name="freeFareCount" type="number" inputMode="numeric" min={0} max={MAX_STORED_PASSENGERS} step={1}
                   value={freeFare} disabled={pending || countsLocked}
                   aria-invalid={Boolean(freeError || combinedMinorsError)}
                   aria-describedby={[freeError && "reservation-free-error", combinedMinorsError && "reservation-minors-error"].filter(Boolean).join(" ") || undefined}

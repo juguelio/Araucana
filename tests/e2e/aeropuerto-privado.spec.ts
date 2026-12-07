@@ -148,14 +148,14 @@ test("editar la cantidad de pasajeros por parada conserva el precio del traslado
   await page.goto(`/admin/reservas/${reservation.code}/editar`);
   const first = page.getByLabel("Pasajeros en la parada 1", { exact: true });
   await expect(first).toHaveValue("1");
-  await first.fill("3");
+  await first.fill("65");
   await page.getByRole("button", { name: "Guardar pasajeros y paradas" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Traslado privado actualizado" })).toBeVisible();
   await page.reload();
-  await expect(first).toHaveValue("3");
+  await expect(first).toHaveValue("65");
   await expect(page.getByLabel("Pasajeros en la parada 2", { exact: true })).toHaveValue("2");
   expect(await db.reservation.findUniqueOrThrow({ where: { code: reservation.code }, include: { airportDetails: true } }))
-    .toMatchObject({ passengerCount: 5, totalCents: 900000, airportDetails: { pickupAddress: "River House (3 pax) · Centro (2 pax)" } });
+    .toMatchObject({ passengerCount: 67, totalCents: 900000, airportDetails: { pickupAddress: "River House (65 pax) · Centro (2 pax)" } });
 });
 
 test("ida y vuelta privada conserva la tarifa de cada tramo y permite asignar la nave al crear", async ({ request }) => {

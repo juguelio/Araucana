@@ -13,12 +13,6 @@
 import { fareCounts, hasFullFare, reservationTotalCents, sinAdultoMensaje } from "./passenger-fares";
 import { segmentPrice } from "./segment-fares";
 
-/**
- * Tope de una reserva, no del servicio: es el máximo que vende el alta de Chapelco (60 personas) y
- * el que tiene que aceptar la edición. El cupo real lo decide cada servicio.
- */
-export const MAX_PASSENGERS = 60;
-
 export type ReservationPriceBasis = {
   /** Tarifa por pasajero de la ruta asociada a la reserva. */
   priceCents: number;

@@ -27,7 +27,7 @@ const ventaSchema = z.object({
   phone: z.string(),
   documentType: z.string().trim().min(1, "Seleccioná el tipo de documento."),
   documentId: z.string(),
-  passengerCount: z.coerce.number().int().min(1, "Tiene que ser al menos un lugar.").max(60, "Máximo 60 lugares."),
+  passengerCount: z.coerce.number().min(1, "Tiene que ser al menos un lugar.").pipe(z.int32()),
   total: z.coerce.number().min(0, "El importe no puede ser negativo."),
   referredBy: z.string().trim().max(120, "El origen puede tener hasta 120 caracteres.").optional().default(""),
   notes: z.string().trim().max(400, "La nota puede tener hasta 400 caracteres.").optional().default("")

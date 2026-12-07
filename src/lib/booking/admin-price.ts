@@ -5,6 +5,8 @@ export const reservationPriceError = "Ingresá un precio válido, sin separadore
 
 export const reservationPriceCents = z.number().int().min(0).max(2_147_483_647);
 
+export const reservationAmountOutOfRange = "El importe total supera el máximo que admite una reserva (21.474.836,47).";
+
 export function parseReservationPrice(value: string) {
   return parseMoney(value.trim());
 }

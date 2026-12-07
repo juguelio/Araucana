@@ -1,3 +1,4 @@
+import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
 import { editedAirportCharges } from "@/lib/airport/leg-quote";
 import { getAirportExtras } from "@/lib/airport/extras-settings";
 import { MAX_SPORTS_LUGGAGE } from "@/lib/airport/extras";
@@ -7,10 +8,10 @@ import { getAirportCoverage } from "@/lib/airport/pickup-zone-settings";
 import { isInsideAirportPickupZone, OUTSIDE_PICKUP_ZONE } from "@/lib/airport/pickup-zone";
 import { airportPickupPointSchema } from "@/lib/airport/validation";
 import { DISABILITY_DOCUMENT_PROVIDER } from "./disability-fare";
-import { canCorrectManualPayment, canEditReservationTotal, canRegisterManualPayment, reservationPriceCents } from "./admin-price";
+import { canCorrectManualPayment, canEditReservationTotal, canRegisterManualPayment, reservationPriceCents, reservationAmountOutOfRange } from "./admin-price";
 import { BookingError, firstAvailableSeat } from "./repository";
 import { extraUnitsSeatsInclude, scheduleSeatCount, scheduleSeatPool } from "./schedule-units";
-import { MAX_PASSENGERS, errorDeMenores, tarifaPorPersona, totalAlEditar } from "./reservation-edit";
+import { errorDeMenores, tarifaPorPersona, totalAlEditar } from "./reservation-edit";
 import { segmentPrice } from "./segment-fares";
 import { lugarEnChapelco, lugarEnSalida, lugarEnVuelo } from "./service-capacity";
 import { adminPassengerPatchSchema, referredBySchema } from "./validation";
@@ -75,13 +76,13 @@ export const reservationManagementSchema = z.discriminatedUnion("operation", [
      * puede bajar de `halfFareCount + freeFareCount` ni pasar el cupo del servicio.
      */
     passengerCount: z.coerce.number().int().min(1, "La reserva necesita al menos un pasajero.")
-      .max(MAX_PASSENGERS, `La cantidad de pasajeros no puede superar ${MAX_PASSENGERS}.`).optional(),
+      .max(MAX_STORED_PASSENGERS, `La cantidad de pasajeros no puede superar ${MAX_STORED_PASSENGERS}.`).optional(),
     /**
      * Menores (media tarifa de 4 a 8 años y sin cargo menores de 4). Van dentro de
      * `passengerCount`: no ocupan lugares aparte, sólo cambian el precio.
      */
-    halfFareCount: z.coerce.number().int().min(0, "Cantidad inválida.").max(MAX_PASSENGERS).optional(),
-    freeFareCount: z.coerce.number().int().min(0, "Cantidad inválida.").max(MAX_PASSENGERS).optional(),
+    halfFareCount: z.coerce.number().int().min(0, "Cantidad inválida.").max(MAX_STORED_PASSENGERS).optional(),
+    freeFareCount: z.coerce.number().int().min(0, "Cantidad inválida.").max(MAX_STORED_PASSENGERS).optional(),
     /** Parada donde baja en una ruta con paradas intermedias. Vacío = baja en el destino final. */
     boardingStop: z.string().trim().max(160).optional(),
     dropoffStop: z.string().trim().max(160).optional(),
@@ -238,8 +239,8 @@ export async function manageReservation(code: string, command: ReservationOperat
               const closed = motivoNoReservable({ ...vuelo, direction: details.direction }, 1, ahora, extras.arrivalCutoffMinutes, extras.departureCutoffMinutes);
               if (closed) throw new BookingError("SERVICE_ALREADY_STARTED", closed);
               if (!details.isPrivate) {
-                const { capacidad, ocupados, disponibles } = await leerCupoDeRecorrida(tx, vuelo, id);
-                if (!hayLugar(capacidad, ocupados, reservation.passengerCount)) {
+                const { disponibles } = await leerCupoDeRecorrida(tx, vuelo, id);
+                if (disponibles !== null && reservation.passengerCount > disponibles) {
                   throw new BookingError(
                     "CAPACITY_FULL",
                     `No hay lugar en ese vuelo: quedan ${disponibles} lugares y la reserva ocupa ${reservation.passengerCount}.`
@@ -507,12 +508,11 @@ export async function manageReservation(code: string, command: ReservationOperat
                 : null;
               const vuelo = detalles?.flight;
               if (vuelo && !detalles?.isPrivate) {
-                const { naves, capacidad, ocupados, disponibles } = await leerCupoDeRecorrida(tx, vuelo, id);
-                // Un vuelo suelto sin nave conserva la edición sin tope que ya usaba el panel.
+                const { disponibles } = await leerCupoDeRecorrida(tx, vuelo, id);
                 // Bajar la cantidad nunca ocupa un lugar nuevo: si la recorrida ya está sobrevendida,
                 // el operador tiene que poder corregir la reserva para resolverla.
                 const baja = passengerCount < reservation.passengerCount;
-                if ((naves > 0 || vuelo.pickupGroupId) && !baja && !hayLugar(capacidad, ocupados, passengerCount)) {
+                if (disponibles !== null && !baja && passengerCount > disponibles) {
                   throw new BookingError(
                     "CAPACITY_FULL",
                     `No hay lugar en ese vuelo: quedan ${disponibles} lugares y la reserva quedaría con ${passengerCount}.`
@@ -656,6 +656,9 @@ export async function manageReservation(code: string, command: ReservationOperat
               priceCents: tarifaPorPersona(rutaFinal, bajadaFinal, subidaFinal)
             });
             if (total.seRecalcula && total.totalCents !== reservation.totalCents) {
+              if (!reservationPriceCents.safeParse(total.totalCents).success) {
+                throw new BookingError("INVALID_AMOUNT", reservationAmountOutOfRange);
+              }
               // Con un comprobante por revisar no se mueve la plata: es la misma guarda que ya
               // protege el precio a mano. Primero se resuelve el pago y después se corrige.
               if (payment?.status === "PENDING" && payment.receiptBlobPathname) {

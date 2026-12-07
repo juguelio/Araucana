@@ -255,7 +255,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
           </span>
           <span className="flight-pax">
             <strong>{comunes}</strong>
-            <span className="muted">{cupo.compartida ? " pax en este vuelo" : `/${cupo.capacidad} lugares${privadas.length ? " compartidos" : ""}`}</span>
+            <span className="muted">{cupo.compartida ? " pax en este vuelo" : cupo.naves === 0 ? " pax · nave por asignar" : `/${cupo.capacidad} lugares${privadas.length ? " compartidos" : ""}`}</span>
           </span>
         </div>
 

@@ -11,6 +11,7 @@ import { roundTripOrderValid } from "./round-trip-summary";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { omitReservationCreator, reservationCreatorData, type ReservationCreationContext } from "@/lib/booking/reservation-creator";
+import { reservationPriceCents, reservationAmountOutOfRange } from "@/lib/booking/admin-price";
 import { fareCounts } from "@/lib/booking/passenger-fares";
 import { createReservationCode, createReservationShortCode } from "@/lib/booking/codes";
 import { manualPaymentProvider } from "@/lib/payments/manual-provider";
@@ -68,7 +69,7 @@ export type AirportFlightOption = {
   source: string;
   occupied: number;
   capacity: number;
-  available: number;
+  available: number | null;
   privateBookable?: boolean;
   bookable: boolean;
   reason: string | null;
@@ -133,7 +134,7 @@ export function motivoNoReservable(
     pickupStartInitialAt?: Date | null;
     pickupStartOverrideAt?: Date | null;
   },
-  disponible: number,
+  disponible: number | null,
   ahora: Date = new Date(),
   corteArriboMinutos = 0,
   corteSalidaMinutos = 0
@@ -169,7 +170,7 @@ export function motivoNoReservable(
         : "La recorrida ya arrancó.";
     }
   }
-  if (disponible <= 0) return "Sin lugares disponibles para ese vuelo.";
+  if (disponible !== null && disponible <= 0) return "Sin lugares disponibles para ese vuelo.";
   return null;
 }
 
@@ -453,7 +454,7 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
     params.reglas.extras.arrivalCutoffMinutes,
     params.reglas.extras.departureCutoffMinutes
   );
-  if (!tramo.privateTransfer && passengerCount > disponible) {
+  if (!tramo.privateTransfer && disponible !== null && passengerCount > disponible) {
     throw new BookingError("CAPACITY_FULL", "No hay suficientes lugares en ese vuelo");
   }
 
@@ -472,6 +473,9 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
     ...rutaDelSentido, name: tramo.pickupName, label: tramo.pickupAddress, point: tramo.pickupPoint,
     privateTransfer: Boolean(tramo.privateTransfer), overrideTotalCents: tramo.privateTransfer?.totalCents ?? params.overrideTotalCents
   }, { ...params.reglas, passengerCount, halfFareCount, freeFareCount });
+  if (!reservationPriceCents.safeParse(quote.totalCents).success) {
+    throw new BookingError("INVALID_AMOUNT", reservationAmountOutOfRange);
+  }
   const adicionales = quote.extras;
   const fares = fareCounts(passengerCount, halfFareCount, freeFareCount);
   const reservation = await tx.reservation.create({

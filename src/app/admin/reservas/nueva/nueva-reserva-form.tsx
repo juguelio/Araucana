@@ -117,7 +117,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
 
 
   // Lugares: nunca más que los libres de las salidas elegidas.
-  const maxLugares = Math.max(1, Math.min(24, salidaIda?.availableSeats ?? 24, salidaVuelta?.availableSeats ?? 24));
+  const maxLugares = Math.max(1, Math.min(salidaIda?.availableSeats ?? Infinity, salidaVuelta?.availableSeats ?? Infinity));
   useEffect(() => {
     setPasajerosPorTarifa((actual) => {
       if (seatsFromFares(actual) <= maxLugares) return actual;
