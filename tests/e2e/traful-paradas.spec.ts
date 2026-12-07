@@ -162,10 +162,18 @@ for (const lado of ["origen", "destino"] as const) {
 
     const campo = esOrigen ? "desde" : "hacia";
     const recorrido = page.getByRole("region", { name: "Recorrido y servicio" });
-    await expect(recorrido.locator(`[data-campo="${campo}"]`)).toContainText(`Elegir ${lado}`);
+    const campoActivo = recorrido.locator(`[data-campo="${campo}"]`);
+    await expect(campoActivo).toContainText(`Elegir ${lado}`);
     const baseConservada = recorrido.locator(`[data-campo="${esOrigen ? "hacia" : "desde"}"]`);
     await expect(baseConservada).toContainText(baseTerrestre);
     await expect(recorrido.getByRole("combobox", { name: `Buscar ${lado}` })).toBeFocused();
+    for (const width of [2400, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const [campoBox, listaBox] = await Promise.all([campoActivo.boundingBox(), recorrido.getByRole("listbox").boundingBox()]);
+      if (!campoBox || !listaBox) throw new Error("El campo y su lista deben estar visibles.");
+      expect(Math.abs(listaBox.x - campoBox.x)).toBeLessThan(16);
+      expect(Math.abs((listaBox.x + listaBox.width) - (campoBox.x + campoBox.width))).toBeLessThan(16);
+    }
     await expect(page.getByText(/No hay un recorrido regular que cubra este tramo/)).toHaveCount(0);
     const params = new URL(page.url()).searchParams;
     expect(params.get("servicio")).toBe("regular");

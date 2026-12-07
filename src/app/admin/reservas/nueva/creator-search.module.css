@@ -7,9 +7,20 @@
 .field[aria-expanded="true"], .option[aria-selected="true"] { background: #eaf3ef; border-color: #1b5847; }
 .swap { align-self: start; margin-top: .8rem; width: var(--route-swap-size); height: var(--route-swap-size); border: 1px solid #c5d8d0; border-radius: 50%; background: #f4f8f5; }
 .fields button:disabled { opacity: .55; cursor: default; }
-.popover { position: absolute; z-index: 12; top: 4.15rem; left: 0; width: max(100%, 18rem); max-width: min(32rem, 90vw); padding: .55rem; border: 1px solid #adcbc0; border-radius: 12px; background: #fff; box-shadow: 0 7px 24px #103f2f24; }
-.endpoint:last-child .popover { left: auto; right: 0; }
-.popover input { box-sizing: border-box; width: 100%; padding: .65rem; margin: 0 0 .4rem; border: 1px solid #96b5a8; border-radius: 7px; }
+.popover {
+  position: absolute;
+  z-index: 12;
+  inset-inline: 0;
+  /* El inicio vertical automático sigue al botón aunque su texto ocupe varias líneas. */
+  margin-block-start: .3rem;
+  padding: .5rem;
+  border: 1px solid #adcbc0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 7px 24px #103f2f24;
+}
+.popover input { box-sizing: border-box; width: 100%; padding: .65rem; margin: 0 0 .4rem; border: 1px solid #96b5a8; border-radius: 7px; font: inherit; }
+.popover input:focus-visible { outline: 2px solid var(--primary); outline-offset: -1px; }
 .list { overflow: auto; max-height: min(18rem, 42vh); }
 .option { width: 100%; display: grid; gap: .1rem; padding: .55rem .65rem; text-align: left; background: white; border: 1px solid transparent; border-radius: 6px; }
 .option:hover { background: #edf5f1; }
@@ -32,5 +43,4 @@
   .services button { flex: 1 1 28%; min-width: 0; min-height: 42px; padding: .3rem; border-radius: 9px; font-size: .875rem; line-height: 1.1; }
   .fields { grid-template-columns: 1fr auto; }
   .endpoint:last-child { grid-column: 1 / -1; }
-  .popover, .endpoint:last-child .popover { right: auto; left: 0; width: 100%; min-width: min(15rem, 70vw); }
 }
