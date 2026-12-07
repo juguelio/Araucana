@@ -193,6 +193,13 @@
   font-size: 13px;
 }
 
+/* Reabierto por excepción: no es un error, es una excepción con hora de vencimiento. */
+.cont-reabierto {
+  border-left-color: #8a6d1f;
+  background: #fdf9ee;
+  color: #6b5418;
+}
+
 /* Sueldo: el importe y el botón para cambiarlo viven en la misma celda. */
 .cont-sueldo-celda { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 .cont-sueldo-celda .ghost-button,

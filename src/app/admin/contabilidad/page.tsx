@@ -5,7 +5,7 @@ import { Paginador } from "@/components/admin-list/paginador";
 import { BarraDelDia, BarraDelMes, ChipsDeFiltro, Cifras, SelectorDeVista, type Cifra } from "@/components/modulo/modulo";
 import { totalsByCurrency } from "@/lib/accounting/export-rows";
 import { createMonthPeriod, getAccountingReport } from "@/lib/accounting/service";
-import { cierreDelMes, estaCerrado } from "@/lib/accounting/cierre";
+import { cierreDelMes, estaCerrado, excepcionHasta, fechaYHora } from "@/lib/accounting/cierre";
 import { diaVecino, fechaDeLaUrl, getAccountingDay } from "@/lib/accounting/dia";
 import {
   COLUMNAS_DE_INGRESOS,
@@ -264,6 +264,8 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   // Mes cerrado: el número que bajó el contador no cambia. Se reabre con motivo, y eso queda auditado.
   const cierre = await cierreDelMes(mes);
   const cerrado = estaCerrado(cierre);
+  // Reabierto con vencimiento: la pantalla lo dice con hora, porque a esa hora vuelve a cerrarse solo.
+  const abiertoHasta = excepcionHasta(cierre);
   // El contador no edita nunca; el mes cerrado no se edita hasta reabrirlo.
   const bloqueado = soloLectura || cerrado;
   // Si el mes elegido no tiene reporte subido, mostramos el último que sí: decir «sin cargas» cuando el
@@ -525,6 +527,15 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       {cerrado ? (
         <p className="cont-cerrado" role="status">
           <strong>{mesConMayuscula}</strong> está cerrado{cierre?.closedByName ? ` por ${cierre.closedByName}` : ""}. Para corregir algo de este mes hay que reabrirlo.
+          {cierre?.reopenedUntil && cierre.reopenedUntil.getTime() <= Date.now()
+            ? <span> La última reapertura venció el {fechaYHora(cierre.reopenedUntil)}.</span>
+            : null}
+        </p>
+      ) : abiertoHasta ? (
+        <p className="cont-cerrado cont-reabierto" role="status">
+          <strong>{mesConMayuscula}</strong> está reabierto hasta el {fechaYHora(abiertoHasta)}
+          {cierre?.reopenedByName ? ` por ${cierre.reopenedByName}` : ""}
+          {cierre?.reopenedReason ? ` (${cierre.reopenedReason})` : ""}. Después vuelve a cerrarse solo.
         </p>
       ) : null}
       <SelectorDeVista

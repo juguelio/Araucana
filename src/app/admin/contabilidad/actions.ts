@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { SECCIONES } from "@/lib/accounting/secciones";
-import { cerrarMes, reabrirMes } from "@/lib/accounting/cierre";
+import { cerrarMes, fechaYHora, reabrirMes } from "@/lib/accounting/cierre";
 import { createAccountingEntry, createDriverAdvance, parseAccountingEntryInput, settleDriverAdvances, updateAccountingEntry, updateDriverAdvance, updateUserSalary, voidAccountingEntry, voidDriverAdvance } from "@/lib/accounting/service";
 import { mesDelReporteYpf } from "@/lib/accounting/fuel";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
@@ -132,8 +132,11 @@ export async function reabrirMesAction(formData: FormData): Promise<void> {
   let notice = "Mes reabierto.";
 
   try {
-    await reabrirMes(value(formData, "period"), value(formData, "motivo"), actor);
-    notice = "Mes reabierto: se puede corregir de nuevo.";
+    const horas = Number(value(formData, "horas") || 24);
+    if (!Number.isFinite(horas) || horas <= 0) throw new Error("Elegí cuánto tiempo queda reabierto.");
+    const hasta = new Date(Date.now() + horas * 3600_000);
+    await reabrirMes(value(formData, "period"), value(formData, "motivo"), hasta, actor);
+    notice = `Mes reabierto hasta el ${fechaYHora(hasta)}: después vuelve a cerrarse solo.`;
   } catch (error) {
     notice = error instanceof Error ? error.message : "No pudimos reabrir el mes.";
   }

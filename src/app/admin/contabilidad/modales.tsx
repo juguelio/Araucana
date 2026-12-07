@@ -324,6 +324,17 @@ export function ReabrirMes({ action, mes, mesLabel, seccion, closeKey }: {
           Por qué se reabre
           <input name="motivo" required minLength={3} maxLength={120} placeholder="Ej: faltó cargar los peajes de diciembre" />
         </label>
+        <label className="span-2">
+          Cuánto tiempo queda reabierto
+          <select name="horas" defaultValue="24">
+            <option value="1">1 hora</option>
+            <option value="4">4 horas</option>
+            <option value="24">Hasta mañana (24 horas)</option>
+            <option value="72">3 días</option>
+            <option value="168">Una semana</option>
+          </select>
+          <small className="muted">Cuando se cumple el plazo, el mes vuelve a cerrarse solo. No hace falta acordarse.</small>
+        </label>
         <div className="form-actions span-2">
           <button className="button" type="submit">Reabrir {mesLabel}</button>
         </div>

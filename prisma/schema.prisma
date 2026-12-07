@@ -301,6 +301,9 @@ model AccountingPeriodClose {
   reopenedAt  DateTime?
   reopenedByName String?
   reopenedReason String?
+  /// Hasta cuándo vale la reapertura. Vencida, el mes vuelve a estar cerrado sin que nadie lo toque.
+  /// Las filas reabiertas antes de este campo (nulo) siguen funcionando como antes.
+  reopenedUntil DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
