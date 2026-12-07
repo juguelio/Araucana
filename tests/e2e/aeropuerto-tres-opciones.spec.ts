@@ -35,6 +35,7 @@ async function checkAirportChoices(page: Page, path: string, roundTrip: RegExp) 
     await expect(places.getByRole("checkbox", { name: /Privada · nave exclusiva/ })).toBeVisible();
   }
   const pickup = page.locator(".pickup-flow").first();
+  await expect(pickup.getByRole("button", { name: /Usar mi ubicación actual/ })).toHaveCount(fromAdmin ? 0 : 1);
   await pickup.getByRole("button", { name: "Ubicar en el mapa" }).click();
   const map = pickup.getByRole("region", { name: "Mapa del punto del traslado" });
   await expect(map.locator(".leaflet-control-zoom")).toBeVisible();

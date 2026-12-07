@@ -2489,6 +2489,9 @@ dialog.manual-flight-dialog { position: fixed; inset: 0; width: min(460px, calc(
 }
 @media (prefers-reduced-motion: reduce) { .pickup-flow, .same-place { animation: none; } }
 /* Atajos de cada lugar: «Usar mi ubicación actual» y «Desde la sucursal», antes que el buscador. */
+.pickup-flow label.office-pickup-check { display: inline-flex; align-items: center; justify-self: start; gap: 7px; min-height: 32px; color: var(--primary); cursor: pointer; }
+.pickup-flow .office-pickup-check input[type="checkbox"] { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--primary); }
+.office-pickup-check svg { flex: none; }
 .place-shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
 .place-shortcut {
   display: flex; align-items: center; gap: 12px; min-height: 68px; margin: 0; padding: 10px 14px;

@@ -26,6 +26,7 @@ import { isPaihuen, paihuenPickupTime } from "@/lib/airport/paihuen";
 import { AirportDraggableMap } from "@/components/airport-draggable-map";
 import { nombreDelLugarSugerido, pickupNameParaElChofer } from "./pickup-name";
 import type { PickupPrecision } from "@/lib/airport/place-suggestions";
+import { OfficePickupSearch } from "@/components/office-pickup-search";
 import { AirportPlaceSearch, type AirportSelectedPlace } from "@/components/airport-place-search";
 import { AirportGooglePickup } from "@/components/airport-google-pickup";
 import { googlePickupConfigured } from "@/lib/airport/google-maps";
@@ -624,43 +625,55 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                   {lugarListo ? <span className="leg-check" aria-label="Lugar confirmado">✓</span> : null}
                 </header>
 
-                {/* Los atajos primero, en botones grandes; escribir la dirección queda como tercera opción. */}
-                <div className="place-shortcuts">
-                  <button type="button" className="place-shortcut" disabled={locating || isSubmitting}
-                    aria-pressed={Boolean(pickupPoint) && pickupMode === "location"} onClick={useCurrentLocation}>
-                    <span className="place-shortcut-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" /><circle cx="12" cy="12" r="7.5" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
-                    </span>
-                    <span className="place-shortcut-text">
-                      <b>{locating ? "Buscando dónde estás…" : "Usar mi ubicación actual"}</b>
-                      <small>Si ya estás en el lugar</small>
-                    </span>
-                  </button>
-                  {officePickup ? (
-                    <button type="button" className="place-shortcut" disabled={isSubmitting}
-                      aria-pressed={usandoSucursal} onClick={useOfficePickup}>
+                {!fromAdmin && (
+                  <div className="place-shortcuts">
+                    <button type="button" className="place-shortcut" disabled={locating || isSubmitting}
+                      aria-pressed={Boolean(pickupPoint) && pickupMode === "location"} onClick={useCurrentLocation}>
                       <span className="place-shortcut-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24"><path d="M4 21V9l8-5 8 5v12" /><path d="M9 21v-6h6v6M3 21h18" /></svg>
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" /><circle cx="12" cy="12" r="7.5" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
                       </span>
                       <span className="place-shortcut-text">
-                        <b>{sentidoDelVuelo === "ARRIVAL" ? `Ir a ${officePickup.label}` : `Salir desde ${officePickup.label}`}</b>
-                        <small>{officePickup.address}</small>
+                        <b>{locating ? "Buscando dónde estás…" : "Usar mi ubicación actual"}</b>
+                        <small>Si ya estás en el lugar</small>
                       </span>
                     </button>
-                  ) : null}
-                </div>
+                    {officePickup ? (
+                      <button type="button" className="place-shortcut" disabled={isSubmitting}
+                        aria-pressed={usandoSucursal} onClick={useOfficePickup}>
+                        <span className="place-shortcut-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24"><path d="M4 21V9l8-5 8 5v12" /><path d="M9 21v-6h6v6M3 21h18" /></svg>
+                        </span>
+                        <span className="place-shortcut-text">
+                          <b>{sentidoDelVuelo === "ARRIVAL" ? `Ir a ${officePickup.label}` : `Salir desde ${officePickup.label}`}</b>
+                          <small>{officePickup.address}</small>
+                        </span>
+                      </button>
+                    ) : null}
+                  </div>
+                )}
                 {locationError ? <p role="alert" className="field-error">{locationError}</p> : null}
 
                 {pickupMode !== "address" ? (
                   <button className="ghost-button" type="button" onClick={useAddress}>Buscar por dirección</button>
                 ) : (
                   <>
-                    <p className="place-or">o escribí la dirección:</p>
-                    <AirportPlaceSearch coverage={coverage} useGoogle={useGooglePickup} disabled={isSubmitting}
-                      onSelect={selectSearchPlace} onChange={() => {
-                        setPickupAddress("");
-                        selectPickupPoint(null);
-                      }} />
+                    {!fromAdmin && <p className="place-or">o escribí la dirección:</p>}
+                    <OfficePickupSearch office={fromAdmin ? officePickup : null} direction={sentidoDelVuelo}
+                      checked={usandoSucursal} disabled={isSubmitting} onChange={checked => {
+                        setPickupName("");
+                        setPickupNameTocado(false);
+                        if (checked) useOfficePickup();
+                        else {
+                          useAddress();
+                          setPickupAddress("");
+                        }
+                      }}>
+                      <AirportPlaceSearch coverage={coverage} useGoogle={useGooglePickup} disabled={isSubmitting}
+                        onSelect={selectSearchPlace} onChange={() => {
+                          setPickupAddress("");
+                          selectPickupPoint(null);
+                        }} />
+                    </OfficePickupSearch>
                   </>
                 )}
                 {pickupMode === "address" && pickupAddress && !pickupPoint ? (
@@ -708,7 +721,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                     }} /> Confirmo que el mapa marca el lugar correcto
                   </label>
                 ) : null}
-                {pickupMode === "address" && (pickupPoint || pickupAddress) ? (
+                {pickupMode === "address" && !(fromAdmin && usandoSucursal) && (pickupPoint || pickupAddress) ? (
                   <label>Dirección o referencia para el chofer (opcional)
                     <input name="pickupAddress" autoComplete="street-address" maxLength={160} value={pickupAddress}
                       disabled={isSubmitting} onChange={(event) => { setManual(null); setPickupAddress(event.target.value); }} />

@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { orderedRoundTrip, roundTripOrderValid, roundTripQuote } from "@/lib/airport/round-trip-summary";
 import { nuevaClaveDeIdempotencia } from "@/lib/booking/idempotency";
+import { OfficePickupSearch } from "@/components/office-pickup-search";
 import { AirportPlaceSearch, type AirportSelectedPlace } from "@/components/airport-place-search";
 import { googlePickupConfigured } from "@/lib/airport/google-maps";
 import type { AirportOfficePickup } from "@/lib/airport/office-pickup";
@@ -408,41 +409,46 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
           </div>
           {lugar.elegido && lugar.point ? <span className="leg-check" aria-label="Lugar confirmado">✓</span> : null}
         </header>
-        {/* Los atajos primero, en botones grandes; escribir la dirección queda como tercera opción. */}
-        <div className="place-shortcuts">
-          <button type="button" className="place-shortcut" disabled={deshabilitado || ubicando === sentido}
-            aria-pressed={lugar.elegido && lugar.origen === "ubicacion"} onClick={() => usarMiUbicacion(sentido)}>
-            <span className="place-shortcut-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" /><circle cx="12" cy="12" r="7.5" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
-            </span>
-            <span className="place-shortcut-text">
-              <b>{ubicando === sentido ? "Buscando dónde estás…" : "Usar mi ubicación actual"}</b>
-              <small>Si ya está en el lugar</small>
-            </span>
-          </button>
-          {officePickup ? (
-            <button type="button" className="place-shortcut" disabled={deshabilitado}
-              aria-pressed={lugar.elegido && lugar.origen === "sucursal"} onClick={() => usarSucursal(sentido)}>
+        {!fromAdmin && (
+          <div className="place-shortcuts">
+            <button type="button" className="place-shortcut" disabled={deshabilitado || ubicando === sentido}
+              aria-pressed={lugar.elegido && lugar.origen === "ubicacion"} onClick={() => usarMiUbicacion(sentido)}>
               <span className="place-shortcut-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M4 21V9l8-5 8 5v12" /><path d="M9 21v-6h6v6M3 21h18" /></svg>
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" /><circle cx="12" cy="12" r="7.5" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" /></svg>
               </span>
               <span className="place-shortcut-text">
-                <b>{sentido === "ARRIVAL" ? `Ir a ${officePickup.label}` : `Desde ${officePickup.label}`}</b>
-                <small>{officePickup.address}</small>
+                <b>{ubicando === sentido ? "Buscando dónde estás…" : "Usar mi ubicación actual"}</b>
+                <small>Si ya está en el lugar</small>
               </span>
             </button>
-          ) : null}
-        </div>
+            {officePickup ? (
+              <button type="button" className="place-shortcut" disabled={deshabilitado}
+                aria-pressed={lugar.elegido && lugar.origen === "sucursal"} onClick={() => usarSucursal(sentido)}>
+                <span className="place-shortcut-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M4 21V9l8-5 8 5v12" /><path d="M9 21v-6h6v6M3 21h18" /></svg>
+                </span>
+                <span className="place-shortcut-text">
+                  <b>{sentido === "ARRIVAL" ? `Ir a ${officePickup.label}` : `Desde ${officePickup.label}`}</b>
+                  <small>{officePickup.address}</small>
+                </span>
+              </button>
+            ) : null}
+          </div>
+        )}
         {errorUbicacion[sentido] ? <p className="field-error" role="alert">{errorUbicacion[sentido]}</p> : null}
-        <p className="place-or">o escribí la dirección:</p>
-        <AirportPlaceSearch
-          coverage={coverage}
-          useGoogle={googlePickupConfigured}
-          disabled={deshabilitado}
-          onChange={() => (sentido === "ARRIVAL" ? setPickupLlegada(lugarVacio) : setPickupVuelta(lugarVacio))}
-          onSelect={(place) => elegirLugar(sentido, place)}
-        />
-        {lugar.elegido || lugar.label ? (
+        {!fromAdmin && <p className="place-or">o escribí la dirección:</p>}
+        <OfficePickupSearch office={fromAdmin ? officePickup : null} direction={sentido}
+          checked={lugar.origen === "sucursal"} disabled={deshabilitado}
+          onChange={checked => checked ? usarSucursal(sentido) : ponerLugar(sentido, lugarVacio)}>
+          <AirportPlaceSearch
+            coverage={coverage}
+            useGoogle={googlePickupConfigured}
+            disabled={deshabilitado}
+            onChange={() => (sentido === "ARRIVAL" ? setPickupLlegada(lugarVacio) : setPickupVuelta(lugarVacio))}
+            onSelect={(place) => elegirLugar(sentido, place)}
+          />
+        </OfficePickupSearch>
+        {(lugar.elegido || lugar.label) && !(fromAdmin && lugar.origen === "sucursal") ? (
           <p className="muted">
             <strong>{lugar.label || "Punto elegido en el mapa"}</strong>
             {lugar.approximate ? " · referencia (no encontramos la altura exacta)" : ""}

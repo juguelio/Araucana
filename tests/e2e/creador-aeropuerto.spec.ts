@@ -11,11 +11,14 @@ const db = new PrismaClient({ datasourceUrl: url });
 const run = randomUUID().slice(0, 8);
 const email = `creador-airport-${run}@example.com`;
 const day = new Date(Date.now() + 16 * 86400000).toISOString().slice(0, 10);
+const office = { enabled: true, label: "la sucursal", address: "Mariano Moreno 829", point: [-40.16, -71.35] };
 const hotel = "Hotel Paraíso Casa de Montaña";
 const numbers = { ARRIVAL: `AR${run}A`.toUpperCase(), DEPARTURE: `AR${run}D`.toUpperCase() };
 const directions = ["ARRIVAL", "DEPARTURE"] as const;
 
 test.beforeAll(async () => {
+  const value = JSON.stringify(office);
+  await db.appSetting.upsert({ where: { key: "airport.officePickup" }, create: { key: "airport.officePickup", value }, update: { value } });
   await db.user.create({ data: { email, passwordHash: await bcrypt.hash(run, 4), role: "ADMIN", isActive: true } });
   for (const direction of directions) {
     const arrives = direction === "ARRIVAL";
@@ -91,6 +94,17 @@ for (const direction of directions) {
       await page.getByRole("link", { name: /Sacar la vuelta/ }).click();
       await expect(page.locator('[data-campo="ARRIVAL"]')).toContainText(numbers.ARRIVAL);
     }
+    const sucursal = page.getByRole("checkbox", { name: arrives ? "Ir a la sucursal" : "Salir desde la sucursal" });
+    await expect(page.getByRole("button", { name: /Usar mi ubicación actual/ })).toHaveCount(0);
+    await expect(hotelSearch).toBeVisible();
+    const inputBox = await hotelSearch.boundingBox();
+    expect((await sucursal.boundingBox())!.y).toBeGreaterThanOrEqual(inputBox!.y + inputBox!.height);
+    await sucursal.check();
+    await expect(page.getByLabel("Dirección de la sucursal")).toHaveValue(office.address);
+    await expect(page.getByRole("checkbox", { name: /Confirmo que el mapa/ })).toBeChecked();
+    await sucursal.uncheck();
+    await expect(hotelSearch).toHaveValue("");
+    await expect(page.getByRole("checkbox", { name: /Confirmo que el mapa/ })).toHaveCount(0);
     await hotelSearch.fill(arrives ? "Hotel Paraiso" : "Cab Lugar del sol");
     await page.getByRole("option", { name: new RegExp(pickupName, "i") }).first().click();
     await expect(header.locator(`[data-campo="${local}"]`)).toContainText("San Martín de los Andes");
@@ -151,6 +165,32 @@ test("ida y vuelta guarda la dirección elegida después de los vuelos en ambos 
     expect(legs.find(leg => leg.airportDetails?.direction === direction)?.airportDetails).toMatchObject({
       flightNumber: numbers[direction], pickupAddress: address, pickupLatitude: point[0], pickupLongitude: point[1]
     });
+  }
+});
+
+test("la sucursal se guarda como destino y también como origen al volver desde el mismo lugar", async ({ page }) => {
+  await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
+  await page.locator('[data-campo="ARRIVAL"]').click();
+  await page.locator(".trip-search-flight").filter({ hasText: numbers.ARRIVAL }).click();
+  await page.getByRole("link", { name: /Agregar vuelta/ }).click();
+  await page.locator(".trip-search-flight").filter({ hasText: numbers.DEPARTURE }).click();
+  await expect(page.getByRole("button", { name: /Usar mi ubicación actual/ })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Ir a la sucursal" }).check();
+  await page.getByRole("button", { name: /Sí, el mismo lugar/ }).click();
+  await page.getByLabel("Nombre", { exact: true }).fill("Sol");
+  await page.getByLabel("Apellido", { exact: true }).fill("Sucursal");
+  await page.getByLabel("Codigo de pais").selectOption("+54");
+  await page.getByLabel("Telefono", { exact: true }).fill("9 294 400 0000");
+  await page.locator(".checkout-summary").getByRole("button", { name: "Reservar ida y vuelta", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
+  const code = new URL(page.url()).pathname.split("/").at(-1)!;
+  const { roundTripId } = await db.reservation.findUniqueOrThrow({ where: { code } });
+  expect(roundTripId).toBeTruthy();
+  const legs = await db.reservation.findMany({ where: { roundTripId }, include: { airportDetails: true } });
+  expect(legs).toHaveLength(2);
+  for (const leg of legs) {
+    expect(leg.airportDetails).toMatchObject({ pickupName: office.label, pickupAddress: office.address,
+      pickupLatitude: office.point[0], pickupLongitude: office.point[1] });
   }
 });
 
