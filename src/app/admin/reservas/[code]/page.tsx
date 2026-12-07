@@ -212,6 +212,12 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
 
       <section className="plain-card admin-section">
         <h2>Gestionar reserva</h2>
+        {cancelled ? (
+          <p className="muted">
+            Esta reserva está <strong>cancelada</strong>. «Corregir datos» abre el formulario para arreglar un
+            nombre, un teléfono o un documento; el estado sigue siendo cancelada hasta que se restituya.
+          </p>
+        ) : null}
         <p>{disability ? "Tarifa por discapacidad" : `Total: ${total} · ${paid ? "Pago registrado" : "Sin pago registrado"}`}</p>
         {payment?.method && paid ? <p className="muted">Forma de pago: {payment.method}</p> : null}
         {payment?.externalRef && paid ? <p className="muted">Referencia: {payment.externalRef}</p> : null}
@@ -232,7 +238,11 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
           </div>
         ) : null}
         <div className="form-actions">
-          <Link className="ghost-button" href={`${detailPath}/editar${contexto}`}>Editar reserva</Link>
+          {cancelled ? (
+            <Link className="table-link" href={`${detailPath}/editar${contexto}`}>Corregir datos</Link>
+          ) : (
+            <Link className="ghost-button" href={`${detailPath}/editar${contexto}`}>Editar reserva</Link>
+          )}
           {pending && !disability ? (
             <form action={manageReservationAction}>
               <input type="hidden" name="code" value={reservation.code} />

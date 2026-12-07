@@ -1611,6 +1611,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
           hasReceipt: Boolean(reservation.payment?.receiptBlobPathname),
           receiptFileName: reservation.payment?.receiptFileName ?? null,
           receiptUploadedAt: reservation.payment?.receiptUploadedAt ?? null,
+          cancellationReason: reservation.cancellationReason ?? null,
           createdAt: reservation.createdAt,
           travelTime: horaDelViaje(reservation as unknown as ClaveDeViaje),
           roundTripPartner: companeroDe(reservation)

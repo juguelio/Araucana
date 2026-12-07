@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estadoDeFila, etiquetaDeAccion } from "./estado-fila";
+import { estadoDeFila, etiquetaDeAccion, motivoDeCancelacion } from "./estado-fila";
 
 const base = {
   status: "PENDING_PAYMENT",
@@ -80,5 +80,22 @@ describe("etiquetaDeAccion: el botón de la fila dice qué hace", () => {
 
   it("sin acción no hay botón", () => {
     expect(etiquetaDeAccion(null)).toBeNull();
+  });
+});
+
+describe("motivoDeCancelacion", () => {
+  it("muestra el motivo con el que se canceló", () => {
+    expect(motivoDeCancelacion({ status: "CANCELLED", cancellationReason: "El pasajero avisó que no viaja" }))
+      .toBe("El pasajero avisó que no viaja");
+  });
+
+  it("no inventa un motivo cuando el sistema canceló sin dejar uno", () => {
+    expect(motivoDeCancelacion({ status: "CANCELLED", cancellationReason: null })).toBe("sin motivo registrado");
+    expect(motivoDeCancelacion({ status: "CANCELLED", cancellationReason: "   " })).toBe("sin motivo registrado");
+  });
+
+  it("no muestra nada en una reserva que no está cancelada", () => {
+    expect(motivoDeCancelacion({ status: "CONFIRMED", cancellationReason: null })).toBeNull();
+    expect(motivoDeCancelacion({ status: "PENDING_PAYMENT", cancellationReason: "texto viejo" })).toBeNull();
   });
 });

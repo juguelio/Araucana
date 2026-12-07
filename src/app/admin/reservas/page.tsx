@@ -23,7 +23,7 @@ import { reservationRowClassName } from "./row-style";
 import { RowModal } from "./row-modal";
 import { CancelarForm } from "./cancelar-form";
 import { MenuFila } from "@/components/admin-list/menu-fila";
-import { estadoDeFila, etiquetaDeAccion, type EstadoDeFila } from "./estado-fila";
+import { estadoDeFila, etiquetaDeAccion, motivoDeCancelacion, type EstadoDeFila } from "./estado-fila";
 import { ComprobanteViewer, fechaDeSubida } from "./comprobante-viewer";
 import { ReceiptUploadForm } from "./receipt-upload-form";
 import "@/components/admin-list/pagination.css";
@@ -294,6 +294,7 @@ function FilaDeReserva({
   const companero = reservation.roundTripPartner;
   const conComprobante = estado.puedeSubirComprobante || (reservation.hasReceipt && estado.canViewReceipt);
   const pideAtencion = estado.accion === "validar-pago" || estado.accion === "aprobar-documentacion";
+  const motivo = motivoDeCancelacion(reservation);
   const accion = etiquetaDeAccion(estado.accion);
 
   return (
@@ -309,6 +310,7 @@ function FilaDeReserva({
               ⇄ {companero.isReturn ? "Vuelta" : "Ida"} {diaYHoraCortos(companero.travelDay, companero.travelTime)}
             </Link>
           ) : null}
+          {motivo ? <span className="reservas-fila-motivo" title={`Cancelada: ${motivo}`}>Cancelada: {motivo}</span> : null}
         </span>
       </div>
       <div className="reservas-fila-pasajero">
