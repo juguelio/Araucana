@@ -194,9 +194,19 @@ describe("orden de servicio del aeropuerto", () => {
     expect(paymentLabel("PENDING", 0, "ARS", "   ")).toBe("Voucher");
     expect(paymentLabel("PENDING", 0, "ARS", null)).toBe("Voucher");
     const monto = plata(475000);
-    expect(paymentLabel("PENDING", 475000, "ARS", " El Claro ")).toBe(`Cobrar ${monto}\nVoucher · El Claro`);
-    expect(paymentLabel("REJECTED", 475000, "ARS", "El Claro")).toBe(`Rechazado ${monto}\nVoucher · El Claro`);
+    expect(paymentLabel("PENDING", 475000, "ARS", " El Claro ")).toBe(`Cobrar ${monto} · El Claro`);
+    expect(paymentLabel("REJECTED", 475000, "ARS", "El Claro")).toBe(`Rechazado ${monto} · El Claro`);
+    expect(paymentLabel("APPROVED", 475000, "ARS", "El Claro")).toBe(`Pagado ${monto} · El Claro`);
     expect(paymentLabel(null, 475000, "ARS", "  ")).toBe(`Cobrar ${monto}`);
+  });
+
+  it("no dice «Voucher» cuando hay algo por cobrar (grupo del 5-dic)", () => {
+    // «Sólo dice voucher cuando está pago 100 % por la agencia»: si el chofer tiene que cobrar, el
+    // papel no puede decir voucher o el chofer no cobra.
+    for (const status of ["PENDING", "REJECTED", null]) {
+      expect(paymentLabel(status, 475000, "ARS", "El Claro")).not.toMatch(/Voucher/i);
+    }
+    expect(paymentLabel("PENDING", 0, "ARS", "El Claro")).toBe("Voucher · El Claro");
   });
 
   it("la planilla impresa lleva «Voucher · agencia» y el origen en Derivado por", async () => {
@@ -216,10 +226,10 @@ describe("orden de servicio del aeropuerto", () => {
     expect(textos.some((t) => t.startsWith("Cobrar"))).toBe(false);
   });
 
-  it("muestra el voucher debajo del saldo en la hoja y en la celda de pago de Excel", async () => {
+  it("con saldo a cobrar la celda dice el monto y la agencia, sin la palabra voucher", async () => {
     const agencia = "Agencia de Viajes El Claro";
     const blocks = buildServiceOrderBlocks([reserva({ totalCents: 475000, paymentStatus: "PENDING", referredBy: agencia })]);
-    const pago = `Cobrar ${plata(475000)}\nVoucher · ${agencia}`;
+    const pago = `Cobrar ${plata(475000)} · ${agencia}`;
     expect(serviceOrderRow(blocks[0].passengers[0])[SERVICE_ORDER_COLUMNS.indexOf("Pago")]).toBe(pago);
     expect(blocks[0].totalCents).toBe(475000);
 
@@ -229,8 +239,7 @@ describe("orden de servicio del aeropuerto", () => {
     const fila = workbook.worksheets[0].getRows(1, workbook.worksheets[0].rowCount)!
       .find(row => row.getCell(5).value === agencia)!;
     expect(fila.getCell(6).value).toBe(pago);
-    expect(fila.getCell(6).alignment.wrapText).toBe(true);
-    expect(fila.height).toBeGreaterThan(30);
+    expect(String(fila.getCell(6).value)).not.toMatch(/Voucher/i);
   });
 
   it("el DNI va solo y el pasaporte se aclara", () => {

@@ -196,19 +196,23 @@ export function plata(cents: number, currency = "ARS") {
 /**
  * Lo que el chofer lee en la columna Pago: el monto y si falta cobrarlo.
  *
- * Con importe cero la reserva no se cobra: es un voucher de una agencia (el cliente lo dictó el
- * 3-dic). Se imprime la palabra y, si el panel registró el origen, el nombre de la agencia —
- * «Voucher · El Claro» —, que es de donde secretaría saca después la cuenta corriente.
+ * Dos reglas, las dos dictadas por el cliente:
+ *
+ * - **«Voucher» sólo cuando la agencia pagó el servicio completo** (importe cero). Antes se imprimía
+ *   también debajo de un saldo a cobrar y el chofer creía que la agencia ya lo había pagado: la
+ *   agencia derivó, no pagó (grupo del 5-dic: «sólo dice voucher cuando está pago 100 % por la
+ *   agencia»).
+ * - **La agencia va siempre en la misma línea**, cobrando o pagado, porque la orden de servicio es
+ *   el papel con el que secretaría arma después la cuenta corriente de esa agencia.
  */
 export function paymentLabel(status: string | null, cents: number, currency = "ARS", referredBy?: string | null) {
   const agencia = referredBy?.trim();
-  const voucher = agencia ? `Voucher · ${agencia}` : "Voucher";
-  if (cents === 0) return voucher;
+  if (cents === 0) return agencia ? `Voucher · ${agencia}` : "Voucher";
   const monto = plata(cents, currency);
+  const conAgencia = (texto: string) => (agencia ? `${texto} · ${agencia}` : texto);
 
-  if (status === "APPROVED") return `Pagado ${monto}`;
-  const cobro = `${status === "REJECTED" ? "Rechazado" : "Cobrar"} ${monto}`;
-  return agencia ? `${cobro}\n${voucher}` : cobro;
+  if (status === "APPROVED") return conAgencia(`Pagado ${monto}`);
+  return conAgencia(`${status === "REJECTED" ? "Rechazado" : "Cobrar"} ${monto}`);
 }
 
 /** El DNI se imprime solo; pasaporte o cédula se aclaran para que no se confundan con un DNI. */
@@ -1192,7 +1196,8 @@ export async function buildServiceOrderWorkbook(
     sheet.mergeCells(`A${fila + 2}:H${fila + 2}`);
     nota.getCell(1).value =
       "Derivado por es el origen que se cargó en la reserva (agencia o voucher); si la venta fue directa, va vacío. " +
-      "Para registrar el pago en el sistema, elegí el método y pulsá «Registrar cobro» en la orden digital. Cobrar / Pagado es el estado del pago de la reserva.";
+      "«Voucher» va sólo cuando la agencia pagó el servicio completo; si hay saldo, dice «Cobrar $» con la agencia al lado. " +
+      "Para registrar el pago en el sistema, elegí el método y pulsá «Registrar cobro» en la orden digital.";
     nota.getCell(1).font = { size: 8, italic: true, color: { argb: GRIS } };
     nota.getCell(1).alignment = { wrapText: true };
     const anchoTotal = ANCHOS.reduce((total, ancho) => total + ancho, 0);
