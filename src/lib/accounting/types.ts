@@ -1,6 +1,8 @@
 export const ACCOUNTING_CATEGORIES = [
   "SECRETARY_SALARY",
   "DRIVER_SALARY",
+  /// Adelanto a un chofer: lo crea el módulo de Sueldos, no el formulario de egresos.
+  "DRIVER_ADVANCE",
   "REPAIR",
   "FUEL",
   "INSURANCE",
@@ -14,6 +16,8 @@ export type AccountingCategory = (typeof ACCOUNTING_CATEGORIES)[number];
 export const ACCOUNTING_CATEGORY_LABELS: Record<AccountingCategory, string> = {
   SECRETARY_SALARY: "Sueldo secretaria",
   DRIVER_SALARY: "Sueldo chofer",
+  /// No se carga como egreso suelto: nace del módulo de adelantos y se descuenta del sueldo del mes.
+  DRIVER_ADVANCE: "Adelanto a chofer",
   REPAIR: "Arreglo",
   FUEL: "Combustible",
   INSURANCE: "Seguro",
@@ -30,6 +34,21 @@ export const EXPENSE_CATEGORIES = [
   "CLEANING",
   "OTHER"
 ] as const satisfies AccountingCategory[];
+
+/**
+ * Con qué se pagó un egreso cargado a mano. Es un dato contable, no una nota: sin esto no se puede
+ * decir cuánta plata salió en efectivo (la que después se rinde a la caja) ni cruzarla con el banco.
+ */
+export const EXPENSE_METHODS = ["CASH", "TRANSFER", "CARD", "OTHER"] as const;
+
+export type ExpenseMethod = (typeof EXPENSE_METHODS)[number];
+
+export const EXPENSE_METHOD_LABELS: Record<ExpenseMethod, string> = {
+  CASH: "Efectivo",
+  TRANSFER: "Transferencia",
+  CARD: "Tarjeta",
+  OTHER: "Otro"
+};
 
 export type AccountingPeriod = {
   from: Date;
@@ -80,7 +99,14 @@ export type AccountingExpenseRecord = {
   currency: string;
   occurredAt: Date;
   salaryPeriod: string | null;
+  /** A quién se le pagó (taller, aseguradora, proveedor). Nulo en el gasoil del reporte de YPF. */
+  vendor: string | null;
+  /** `EXPENSE_METHODS`; nulo en egresos que no pasan por el formulario (YPF) o cargados antes. */
+  method: string | null;
   notes: string | null;
+  /** IVA informativo discriminado al cargar el egreso (nulo si no se discriminó). */
+  ivaRate?: string | null;
+  ivaCents?: number | null;
   vehicle: {
     id: string;
     name: string;
@@ -91,6 +117,9 @@ export type AccountingExpenseRecord = {
     email: string;
     role: string;
   } | null;
+  /** Cuándo se anuló y por qué. Anulado no suma en ningún total, pero sigue en la lista para auditarlo. */
+  voidedAt?: Date | null;
+  voidedReason?: string | null;
   /** De dónde salió el egreso: cargado a mano en Contabilidad o derivado del reporte de YPF. */
   source?: "manual" | "ypf";
   /** Patente de la carga, cuando el egreso viene del reporte de combustible. */
@@ -149,5 +178,11 @@ export type AccountingEntryInput = {
   vehicleId?: string;
   userId?: string;
   salaryPeriod?: string;
+  vendor?: string;
+  method?: ExpenseMethod;
   notes?: string;
+  /** Alícuota de IVA **informativo** incluida en el importe («21», «10.5», «27»). Sólo con el modo prendido. */
+  ivaRate?: string;
+  /** Se calcula al guardar: `amountCents × alícuota / (100 + alícuota)`. */
+  ivaCents?: number;
 };

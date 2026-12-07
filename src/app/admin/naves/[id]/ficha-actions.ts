@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db/prisma";
 import { recordAudit } from "@/lib/audit/record";
 import { diffRecords } from "@/lib/audit/diff";
 import { parseAccountingEntryInput } from "@/lib/accounting/service";
+import { assertMesAbierto } from "@/lib/accounting/cierre";
 import { ESTADO_DANIO_LABEL, GRAVEDAD_LABEL, esEstadoDeDanio, leerDanio } from "@/lib/vehicles/ficha";
 import { checksParaGuardar, errorDeKilometraje, leerPlanillaDeService, resumenDePlanilla } from "@/lib/vehicles/service-sheet";
 import { errorState, type AdminFormState } from "../../form-state";
@@ -113,9 +114,12 @@ export async function createRepairAction(_state: AdminFormState, formData: FormD
       amount: value(formData, "amount"),
       occurredAt: value(formData, "occurredAt"),
       vehicleId,
+      vendor: value(formData, "vendor"),
+      method: value(formData, "method"),
       notes: value(formData, "notes")
     });
 
+    await assertMesAbierto(input.occurredAt);
     await prisma.$transaction(async (tx) => {
       const nave = await tx.vehicle.findUnique({ where: { id: vehicleId }, select: { name: true } });
       if (!nave) throw new Error("La nave ya no existe.");

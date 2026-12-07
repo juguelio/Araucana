@@ -49,6 +49,20 @@ describe("foto de una reserva", () => {
       "pickup.pickupAddress": "Av. San Martín 100"
     });
   });
+
+  it("un cambio de vuelo o de salida deja fila propia (#577)", () => {
+    const antes = reservationAuditSnapshot({
+      status: "CONFIRMED", totalCents: 2400000, scheduleId: null,
+      airportDetails: { flightNumber: "JA3182", direction: "DEPARTURE", serviceDate: new Date("2026-12-07T00:00:00.000Z") }
+    });
+    const despues = reservationAuditSnapshot({
+      status: "CONFIRMED", totalCents: 2400000, scheduleId: null,
+      airportDetails: { flightNumber: "AR1653", direction: "DEPARTURE", serviceDate: new Date("2026-12-07T00:00:00.000Z") }
+    });
+    expect(diffRecords(antes, despues)).toEqual({ "flight.flightNumber": { before: "JA3182", after: "AR1653" } });
+    // Nada cambió del resto: sin los campos del vuelo esta edición no dejaba auditoría.
+    expect(diffRecords(antes, antes)).toEqual({});
+  });
 });
 
 describe("fila de auditoría", () => {

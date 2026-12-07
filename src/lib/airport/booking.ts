@@ -72,8 +72,47 @@ export type AirportFlightOption = {
   privateBookable?: boolean;
   bookable: boolean;
   reason: string | null;
+  /** El vuelo o su recorrida ya arrancaron: reservar no, pero la oficina puede mover una reserva con confirmación (#577). */
+  started: boolean;
   vehicles: Array<{ id: string; name: string; seats: number; driver: string | null }>;
 };
+
+/** Estados en los que un vuelo no recibe pasajeros. */
+const VUELO_ANULADO: readonly string[] = ["CANCELLED", "DIVERTED"];
+
+/**
+ * ¿El vuelo o su recorrida ya arrancaron, por horario? Es la marca que habilita mover una reserva
+ * desde el panel con confirmación del operador (#577).
+ *
+ * Un vuelo cancelado, desviado o con horario sólo proyectado devuelve `false`: no es «ya salió»,
+ * es un vuelo al que no hay que mandar pasajeros, y el servidor lo rechaza igual.
+ */
+export function vueloYaEmpezado(
+  vuelo: {
+    status: string;
+    source?: string;
+    scheduledAt: Date;
+    estimatedAt?: Date | null;
+    direction?: string;
+    pickupStartOverrideAt?: Date | null;
+  },
+  ahora: Date = new Date()
+) {
+  if (VUELO_ANULADO.includes(vuelo.status) || vuelo.source === "ESTIMADO") return false;
+  // Un arribo que ya aterrizó no es destino de nada: el pasajero tendría que subirse a un avión que
+  // ya bajó a todos. Una salida que ya despegó sí: la combi salió y el pasajero se suma a la vuelta.
+  if (vuelo.direction === "ARRIVAL" && vuelo.status === "LANDED") return false;
+  const referencia = vuelo.estimatedAt && vuelo.estimatedAt > vuelo.scheduledAt ? vuelo.estimatedAt : vuelo.scheduledAt;
+  if (referencia <= ahora) return true;
+  if (vuelo.direction !== "DEPARTURE") return false;
+  const arranque = airportPickupStart({
+    direction: "DEPARTURE",
+    scheduledAt: referencia,
+    pickupStartOverrideAt: vuelo.pickupStartOverrideAt ?? null,
+    status: vuelo.status
+  });
+  return Boolean(arranque && arranque <= ahora);
+}
 
 /**
  * ¿Se puede reservar este vuelo? Devuelve el motivo cuando no.
@@ -186,6 +225,7 @@ export async function listAirportFlights(input: { date: string; direction?: Flig
       privateBookable: motivoNoReservable(v, 1, ahora, arrivalCutoffMinutes, departureCutoffMinutes) === null,
       bookable: motivo === null,
       reason: motivo,
+      started: vueloYaEmpezado(v, ahora),
       vehicles: compartidas.map((a) => ({
         id: a.id,
         name: a.vehicle.name,

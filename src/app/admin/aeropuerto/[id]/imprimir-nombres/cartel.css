@@ -63,6 +63,9 @@ body:has(.cartel-aeropuerto) .site-header {
   position: relative;
   display: grid;
   grid-template-rows: auto 1fr auto auto;
+  /* Una sola columna que no se estira con el contenido: si un nombre no entra, se sale de su renglón
+     pero no corre el encabezado ni el pie (la hoja lo recorta y el aviso queda en el nombre). */
+  grid-template-columns: minmax(0, 1fr);
   aspect-ratio: 297 / 210;
   padding: calc(10 * var(--mm)) calc(16 * var(--mm)) calc(8 * var(--mm));
   overflow: hidden;

@@ -2,11 +2,14 @@ import { cobrosDeViajes } from "./cobros-de-viajes";
 import { prisma } from "@/lib/db/prisma";
 import { diffRecords } from "@/lib/audit/diff";
 import { recordAudit, type AuditActor } from "@/lib/audit/record";
+import { assertMesAbierto, estaCerrado, mesDeFecha, nombreDelMes } from "./cierre";
+import { esAlícuotaValida, ivaDeImporte } from "./iva-tasas";
 import { cargasAEgresos, instantesEnHusoArgentino } from "./fuel";
 import { createMonthPeriod, createRangePeriod, isWithinPeriod } from "./period";
 import {
   ACCOUNTING_CATEGORIES,
   ACCOUNTING_CATEGORY_LABELS,
+  EXPENSE_METHODS,
   type AccountingCategory,
   type AccountingEntryInput,
   type AccountingExpenseRecord,
@@ -14,7 +17,8 @@ import {
   type AccountingIncomeItem,
   type AccountingPeriod,
   type AccountingReport,
-  type AccountingReservationRecord
+  type AccountingReservationRecord,
+  type ExpenseMethod
 } from "./types";
 
 export { createMonthPeriod, createRangePeriod };
@@ -23,6 +27,10 @@ const SALARY_CATEGORIES = new Set<AccountingCategory>(["SECRETARY_SALARY", "DRIV
 
 function isAccountingCategory(value: string): value is AccountingCategory {
   return ACCOUNTING_CATEGORIES.includes(value as AccountingCategory);
+}
+
+function isExpenseMethod(value: string): value is ExpenseMethod {
+  return (EXPENSE_METHODS as readonly string[]).includes(value);
 }
 
 function parseCurrencyToCents(value: string) {
@@ -130,9 +138,12 @@ export function buildAccountingReport(input: {
     if (!period || isWithinPeriod(payment.occurredAt, period)) incomes.push(payment);
   }
 
+  // Un egreso anulado no suma nunca, aunque venga en la lista: la consulta ya los excluye, pero el
+  // armador es el que hace las cuentas y no puede depender de que el que llama se acuerde.
+  const vigentes = input.expenses.filter((entry) => !entry.voidedAt);
   const expenses = period
-    ? input.expenses.filter((entry) => isWithinPeriod(entry.occurredAt, period))
-    : input.expenses;
+    ? vigentes.filter((entry) => isWithinPeriod(entry.occurredAt, period))
+    : vigentes;
 
   const incomeByVehicle = new Map<string, AccountingGroup>();
   const expensesByVehicle = new Map<string, AccountingGroup>();
@@ -184,12 +195,21 @@ export function parseAccountingEntryInput(input: {
   vehicleId?: string;
   userId?: string;
   salaryPeriod?: string;
+  vendor?: string;
+  method?: string;
   notes?: string;
+  ivaRate?: string;
 }): AccountingEntryInput {
   const category = input.category?.trim() ?? "";
 
   if (!isAccountingCategory(category)) {
     throw new Error("Elegí una categoria valida.");
+  }
+
+  const metodo = input.method?.trim() ?? "";
+
+  if (metodo && !isExpenseMethod(metodo)) {
+    throw new Error("Elegí con qué se pagó: efectivo, transferencia, tarjeta u otro.");
   }
 
   const parsed: AccountingEntryInput = {
@@ -200,8 +220,22 @@ export function parseAccountingEntryInput(input: {
     vehicleId: input.vehicleId?.trim() || undefined,
     userId: input.userId?.trim() || undefined,
     salaryPeriod: input.salaryPeriod?.trim() || undefined,
+    // 120 caracteres es lo que entra en una celda sin cortar el nombre del taller o la aseguradora.
+    vendor: input.vendor?.trim().slice(0, 120) || undefined,
+    method: metodo ? (metodo as ExpenseMethod) : undefined,
     notes: input.notes?.trim() || undefined
   };
+
+  // IVA informativo: si viene la alícuota, se guarda con el importe ya calculado. Sin alícuota (o con
+  // «0») el egreso queda igual que antes: sin IVA discriminado.
+  const alicuota = input.ivaRate?.trim();
+  if (alicuota && alicuota !== "0") {
+    if (!esAlícuotaValida(alicuota)) {
+      throw new Error("Elegí la alícuota de IVA: 21%, 10,5% o 27%.");
+    }
+    parsed.ivaRate = alicuota;
+    parsed.ivaCents = ivaDeImporte(parsed.amountCents, alicuota);
+  }
 
   if (SALARY_CATEGORIES.has(category)) {
     if (!parsed.userId) {
@@ -216,28 +250,308 @@ export function parseAccountingEntryInput(input: {
   return parsed;
 }
 
+/** Los campos del egreso que se auditan: los mismos que muestra y edita el formulario. */
+function camposDelEgreso(entry: {
+  category: string;
+  amountCents: number;
+  currency: string;
+  occurredAt: Date;
+  vehicleId: string | null;
+  userId: string | null;
+  salaryPeriod: string | null;
+  vendor: string | null;
+  method: string | null;
+  notes: string | null;
+}) {
+  return {
+    category: entry.category,
+    amountCents: entry.amountCents,
+    currency: entry.currency,
+    occurredAt: entry.occurredAt,
+    vehicleId: entry.vehicleId,
+    userId: entry.userId,
+    salaryPeriod: entry.salaryPeriod,
+    vendor: entry.vendor,
+    method: entry.method,
+    notes: entry.notes
+  };
+}
+
+const etiquetaDeCategoria = (category: string) =>
+  ACCOUNTING_CATEGORY_LABELS[category as AccountingCategory] ?? category;
+
 export async function createAccountingEntry(input: AccountingEntryInput, actor?: AuditActor | null) {
+  await assertMesAbierto(input.occurredAt);
   // El movimiento y su auditoría van juntos: no queda un egreso sin saber quién lo cargó.
   return prisma.$transaction(async (tx) => {
     const entry = await tx.accountingEntry.create({ data: input });
-    const label = ACCOUNTING_CATEGORY_LABELS[entry.category as AccountingCategory] ?? entry.category;
     await recordAudit(tx, {
       actor,
       action: "CREATE",
       entity: "ACCOUNTING_ENTRY",
       entityId: entry.id,
-      entityLabel: label,
+      entityLabel: etiquetaDeCategoria(entry.category),
       summary: SALARY_CATEGORIES.has(entry.category as AccountingCategory) ? "Pago de sueldo registrado." : "Egreso registrado.",
-      changes: diffRecords(null, {
-        category: entry.category,
-        amountCents: entry.amountCents,
-        currency: entry.currency,
-        occurredAt: entry.occurredAt,
-        vehicleId: entry.vehicleId,
-        userId: entry.userId,
-        salaryPeriod: entry.salaryPeriod,
-        notes: entry.notes
-      })
+      changes: diffRecords(null, camposDelEgreso(entry))
+    });
+    return entry;
+  });
+}
+
+/**
+ * Corregir un egreso cargado (6-dic): el importe mal tipeado, la fecha, el taller o el medio de pago.
+ * Se audita con el antes y el después, y un egreso anulado no se puede editar: primero se restaura.
+ */
+export async function updateAccountingEntry(id: string, input: AccountingEntryInput, actor?: AuditActor | null) {
+  await assertMesAbierto(input.occurredAt);
+  return prisma.$transaction(async (tx) => {
+    const antes = await tx.accountingEntry.findUnique({ where: { id } });
+    if (!antes) throw new Error("Ese egreso ya no existe.");
+    if (antes.voidedAt) throw new Error("Ese egreso está anulado: no se puede editar.");
+    const entry = await tx.accountingEntry.update({ where: { id }, data: input });
+    await recordAudit(tx, {
+      actor,
+      action: "UPDATE",
+      entity: "ACCOUNTING_ENTRY",
+      entityId: id,
+      entityLabel: etiquetaDeCategoria(entry.category),
+      summary: "Egreso corregido.",
+      changes: diffRecords(camposDelEgreso(antes), camposDelEgreso(entry))
+    });
+    return entry;
+  });
+}
+
+/** Chequeo de mes cerrado con la transacción abierta: el cierre y el egreso van juntos o no van. */
+async function mesCerradoEnTransaccion(
+  tx: { accountingPeriodClose: { findUnique: (args: { where: { period: string } }) => Promise<{ closedAt: Date; reopenedAt: Date | null } | null> } },
+  fecha: Date
+) {
+  const cierre = await tx.accountingPeriodClose.findUnique({ where: { period: mesDeFecha(fecha) } });
+  return estaCerrado(cierre);
+}
+
+export type DriverAdvanceInput = {
+  driverId: string;
+  amountCents: number;
+  currency: string;
+  occurredAt: Date;
+  method: string | null;
+  notes: string | null;
+};
+
+/**
+ * Adelanto a un chofer (6-dic): plata que se le entrega antes de la liquidación. Se registra como
+ * egreso real del mes (categoría `DRIVER_ADVANCE`, con `userId` del chofer) y además en
+ * `DriverAdvance`, que es lo que después se descuenta del sueldo. Sin la segunda parte, el mismo
+ * adelanto se le pagaría dos veces: una al darlo y otra al liquidar el mes sin descontar.
+ */
+export async function createDriverAdvance(input: DriverAdvanceInput, actor?: AuditActor | null) {
+  if (!Number.isFinite(input.amountCents) || input.amountCents <= 0) {
+    throw new Error("El adelanto tiene que ser mayor a cero.");
+  }
+  await assertMesAbierto(input.occurredAt);
+  return prisma.$transaction(async (tx) => {
+    const entry = await tx.accountingEntry.create({
+      data: {
+        category: "DRIVER_ADVANCE",
+        amountCents: input.amountCents,
+        currency: input.currency,
+        occurredAt: input.occurredAt,
+        userId: input.driverId,
+        method: input.method,
+        notes: input.notes
+      }
+    });
+    const advance = await tx.driverAdvance.create({
+      data: {
+        driverId: input.driverId,
+        amountCents: input.amountCents,
+        currency: input.currency,
+        occurredAt: input.occurredAt,
+        method: input.method,
+        notes: input.notes,
+        entryId: entry.id
+      }
+    });
+    await recordAudit(tx, {
+      actor,
+      action: "CREATE",
+      entity: "ACCOUNTING_ENTRY",
+      entityId: entry.id,
+      entityLabel: etiquetaDeCategoria("DRIVER_ADVANCE"),
+      summary: "Adelanto a chofer registrado.",
+      changes: diffRecords(null, { ...camposDelEgreso(entry), adelantoId: advance.id })
+    });
+    return { entry, advance };
+  });
+}
+
+/**
+ * Al registrar el pago del sueldo de un período, los adelantos de ese mes quedan descontados: si no,
+ * la próxima vez que se mira la liquidación se descontarían de nuevo.
+ */
+export async function settleDriverAdvances(driverId: string, salaryPeriod: string) {
+  const [anio, numero] = salaryPeriod.split("-").map(Number);
+  if (!anio || !numero) return 0;
+  const desde = new Date(Date.UTC(anio, numero - 1, 1));
+  const hasta = new Date(Date.UTC(anio, numero, 1));
+  const { count } = await prisma.driverAdvance.updateMany({
+    where: { driverId, settledAt: null, voidedAt: null, occurredAt: { gte: desde, lt: hasta } },
+    data: { settledAt: new Date(), settledPeriod: salaryPeriod }
+  });
+  return count;
+}
+
+/**
+ * Corregir un adelanto (7-dic): el importe mal tipeado, la fecha o el medio. Se mueven juntos el egreso
+ * —la plata que salió— y el registro del adelanto —lo que se descuenta del sueldo—, y queda auditado.
+ * Un adelanto ya descontado no se edita: eso cambiaría una liquidación cerrada.
+ */
+export async function updateDriverAdvance(id: string, input: DriverAdvanceInput, actor?: AuditActor | null) {
+  if (!Number.isFinite(input.amountCents) || input.amountCents <= 0) {
+    throw new Error("El adelanto tiene que ser mayor a cero.");
+  }
+  return prisma.$transaction(async (tx) => {
+    const antes = await tx.driverAdvance.findUnique({ where: { id }, include: { entry: true } });
+    if (!antes) throw new Error("Ese adelanto ya no existe.");
+    if (antes.voidedAt) throw new Error("Ese adelanto está anulado: no se puede corregir.");
+    if (antes.settledAt) {
+      throw new Error(`Ese adelanto ya se descontó del sueldo de ${antes.settledPeriod ?? "ese mes"}: no se edita una liquidación cerrada.`);
+    }
+    const entry = await tx.accountingEntry.update({
+      where: { id: antes.entryId },
+      data: {
+        amountCents: input.amountCents,
+        currency: input.currency,
+        occurredAt: input.occurredAt,
+        method: input.method,
+        notes: input.notes
+      }
+    });
+    const advance = await tx.driverAdvance.update({
+      where: { id },
+      data: {
+        amountCents: input.amountCents,
+        currency: input.currency,
+        occurredAt: input.occurredAt,
+        method: input.method,
+        notes: input.notes
+      }
+    });
+    await recordAudit(tx, {
+      actor,
+      action: "UPDATE",
+      entity: "ACCOUNTING_ENTRY",
+      entityId: entry.id,
+      entityLabel: etiquetaDeCategoria("DRIVER_ADVANCE"),
+      summary: "Adelanto corregido.",
+      changes: diffRecords(camposDelEgreso(antes.entry), camposDelEgreso(entry))
+    });
+    return { entry, advance };
+  });
+}
+
+/**
+ * Anular un adelanto: sale de los totales y deja de descontarse del sueldo, con su motivo. Si ya se
+ * descontó, la plata ya se movió en una liquidación: hay que corregir el pago del sueldo, no borrar
+ * el rastro del adelanto.
+ */
+export async function voidDriverAdvance(id: string, razon: string, actor?: AuditActor | null) {
+  const motivo = razon.trim().slice(0, 120);
+  if (motivo.length < 3) throw new Error("Contá por qué se anula (al menos 3 letras).");
+  return prisma.$transaction(async (tx) => {
+    const antes = await tx.driverAdvance.findUnique({ where: { id }, include: { entry: true } });
+    if (!antes) throw new Error("Ese adelanto ya no existe.");
+    if (antes.voidedAt) throw new Error("Ese adelanto ya estaba anulado.");
+    if (antes.settledAt) {
+      throw new Error(`Ese adelanto ya se descontó del sueldo de ${antes.settledPeriod ?? "ese mes"}: para corregirlo hay que tocar el pago del sueldo.`);
+    }
+    const ahora = new Date();
+    const entry = await tx.accountingEntry.update({
+      where: { id: antes.entryId },
+      data: { voidedAt: ahora, voidedReason: motivo }
+    });
+    const advance = await tx.driverAdvance.update({
+      where: { id },
+      data: { voidedAt: ahora, voidedReason: motivo }
+    });
+    await recordAudit(tx, {
+      actor,
+      action: "CANCEL",
+      entity: "ACCOUNTING_ENTRY",
+      entityId: entry.id,
+      entityLabel: etiquetaDeCategoria("DRIVER_ADVANCE"),
+      summary: `Adelanto anulado: ${motivo}`,
+      changes: diffRecords(camposDelEgreso(antes.entry), camposDelEgreso(entry))
+    });
+    return { entry, advance };
+  });
+}
+
+/**
+ * Sueldo pactado de una persona (7-dic): se carga desde Contabilidad, en la fila de Sueldos, sin ir a
+ * Usuarios. Es el número contra el que se mide lo pagado y lo adelantado, así que cada cambio queda
+ * auditado con el antes y el después.
+ */
+export async function updateUserSalary(userId: string, amount: string, currency: string, actor?: AuditActor | null) {
+  const user = await prisma.user.findFirst({
+    where: { id: userId, role: { in: ["DRIVER", "SECRETARY"] } },
+    select: { id: true, name: true, monthlySalaryCents: true, salaryCurrency: true }
+  });
+  if (!user) throw new Error("Esa persona no es chofer ni secretaria: no tiene sueldo mensual.");
+
+  const limpio = amount.trim();
+  const amountCents = limpio === "" ? null : parseCurrencyToCents(limpio);
+  if (amountCents !== null && (!Number.isFinite(amountCents) || amountCents <= 0)) {
+    throw new Error("Poné un sueldo mayor a cero, o dejalo vacío para sacarle el sueldo.");
+  }
+  const moneda = currency === "USD" ? "USD" : "ARS";
+
+  return prisma.$transaction(async (tx) => {
+    const after = await tx.user.update({
+      where: { id: user.id },
+      data: { monthlySalaryCents: amountCents, salaryCurrency: moneda }
+    });
+    await recordAudit(tx, {
+      actor,
+      action: "UPDATE",
+      entity: "USER",
+      entityId: user.id,
+      entityLabel: user.name,
+      summary: amountCents === null ? "Sueldo quitado desde Contabilidad." : "Sueldo actualizado desde Contabilidad.",
+      changes: diffRecords(
+        { monthlySalaryCents: user.monthlySalaryCents, salaryCurrency: user.salaryCurrency },
+        { monthlySalaryCents: after.monthlySalaryCents, salaryCurrency: after.salaryCurrency }
+      )
+    });
+    return after;
+  });
+}
+
+/**
+ * Anular: el gasto sale de los totales pero queda la fila con su motivo. Borrarla perdería el rastro
+ * de una plata que sí salió de la cuenta, y el contador no podría explicar el hueco.
+ */
+export async function voidAccountingEntry(id: string, razon: string, actor?: AuditActor | null) {
+  const motivo = razon.trim().slice(0, 120);
+  if (motivo.length < 3) throw new Error("Contá por qué se anula (al menos 3 letras).");
+  return prisma.$transaction(async (tx) => {
+    const antes = await tx.accountingEntry.findUnique({ where: { id } });
+    if (!antes) throw new Error("Ese egreso ya no existe.");
+    if (await mesCerradoEnTransaccion(tx, antes.occurredAt)) {
+      throw new Error(`${nombreDelMes(mesDeFecha(antes.occurredAt))} está cerrado: no se anula un egreso de un mes cerrado.`);
+    }
+    if (antes.voidedAt) throw new Error("Ese egreso ya estaba anulado.");
+    const entry = await tx.accountingEntry.update({ where: { id }, data: { voidedAt: new Date(), voidedReason: motivo } });
+    await recordAudit(tx, {
+      actor,
+      action: "CANCEL",
+      entity: "ACCOUNTING_ENTRY",
+      entityId: id,
+      entityLabel: etiquetaDeCategoria(entry.category),
+      summary: `Egreso anulado: ${motivo}`,
+      changes: diffRecords(camposDelEgreso(antes), camposDelEgreso(entry))
     });
     return entry;
   });
@@ -321,6 +635,8 @@ export async function getAccountingReport(options: {
           gte: options.period.from,
           lt: options.period.to
         },
+        // Los anulados quedan en la base pero no son parte de la plata del período.
+        voidedAt: null,
         ...(options.vehicleId ? { vehicleId: options.vehicleId } : {})
       },
       orderBy: {

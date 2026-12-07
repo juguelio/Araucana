@@ -8,6 +8,11 @@ export function normalizePlaceText(value: string) {
 
 export function splitPlaceQuery(query: string) {
   const [name, ...context] = query.split(",").map((part) => part.trim()).filter(Boolean);
+  // LocationIQ también escribe las direcciones como «421, Eduardo Elordi, …».
+  if (/^\d{1,5}[a-z]?$/i.test(name ?? "") && /\p{L}/u.test(context[0] ?? "")) {
+    const [street, ...area] = context;
+    return { name: `${street} ${name}`, context: area.join(", ") };
+  }
   return { name: name ?? "", context: context.join(", ") };
 }
 

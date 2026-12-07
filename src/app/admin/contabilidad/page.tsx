@@ -3,9 +3,11 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { EncabezadoOrdenable } from "@/components/admin-list/encabezado-ordenable";
 import { Paginador } from "@/components/admin-list/paginador";
-import { BarraDelMes, ChipsDeFiltro, Cifras, SelectorDeVista, type Cifra } from "@/components/modulo/modulo";
+import { BarraDelDia, BarraDelMes, ChipsDeFiltro, Cifras, SelectorDeVista, type Cifra } from "@/components/modulo/modulo";
 import { totalsByCurrency } from "@/lib/accounting/export-rows";
 import { createMonthPeriod, getAccountingReport } from "@/lib/accounting/service";
+import { cierreDelMes, estaCerrado, excepcionHasta, fechaYHora } from "@/lib/accounting/cierre";
+import { diaVecino, fechaDeLaUrl, getAccountingDay } from "@/lib/accounting/dia";
 import {
   COLUMNAS_DE_INGRESOS,
   COLUMNAS_DE_LIQUIDACIONES,
@@ -33,20 +35,25 @@ import {
   ETIQUETA_ESTADO_SUELDO, fechaPorDefecto, mesVecino, sueldosDelMes, totalesDeSueldos, type PersonaConSueldo
 } from "@/lib/accounting/sueldos";
 import { ETIQUETA_SECCION, SECCIONES, codigoCorto, rutaCorta, seccionDeContabilidad, type Seccion } from "@/lib/accounting/secciones";
-import { ACCOUNTING_CATEGORY_LABELS } from "@/lib/accounting/types";
+import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_METHOD_LABELS, type AccountingExpenseRecord } from "@/lib/accounting/types";
 import {
   hrefDePagina, leerOrden, leerPagina, ordenarEnMemoria, paginar, type OrdenDeListado
 } from "@/lib/admin/list-order";
 import { plata as formatCurrency } from "../clientes/corporativos/formato";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentAccountingReaderOrRedirect } from "@/lib/auth/admin";
 import { argentinaDateKey, argentinaDayStart } from "@/lib/booking/admin-filters";
 import { prisma } from "@/lib/db/prisma";
 import { terminalDe } from "@/lib/public-service/board";
 import { formatoHoras, resumenPorChofer } from "@/lib/public-service/workdays";
 import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
 import { instantesEnHusoArgentino } from "@/lib/accounting/fuel";
-import { createExpenseAction, createSalaryPaymentAction } from "./actions";
-import { NuevoEgreso, PagoDeSueldo } from "./modales";
+import { ivaInformativoActivo } from "@/lib/accounting/iva";
+import { setIvaInformativoAction } from "./actions";
+import { cerrarMesAction, createAdvanceAction, createExpenseAction, createSalaryPaymentAction, importarReporteYpfAction, reabrirMesAction, updateAdvanceAction, updateExpenseAction, updateSalaryAction, voidAdvanceAction, voidExpenseAction } from "./actions";
+import { DiaDeContabilidad } from "./dia-de-contabilidad";
+import { ComprobantesDeMovimiento } from "./comprobantes-de-movimiento";
+import { comprobantesDe } from "@/lib/accounting/attachments";
+import { AdelantoDeChofer, AnularAdelanto, AnularEgreso, CerrarMes, EditarAdelanto, EditarEgreso, EditarSueldo, NuevoEgreso, PagoDeSueldo, ReabrirMes } from "./modales";
 import { PendientesPorServicio } from "./pendientes-por-servicio";
 import { ViajesEspecialesEnContabilidad } from "./viajes-especiales";
 import "./contabilidad.css";
@@ -58,7 +65,7 @@ type AccountingPageProps = {
 const BASE = "/admin/contabilidad";
 const POR_PAGINA = 25;
 /** Columnas ordenables de los egresos (issue #192). Por defecto, el más reciente arriba. */
-const COLUMNAS = ["fecha", "categoria", "monto", "nave", "persona", "nota"] as const;
+const COLUMNAS = ["fecha", "categoria", "proveedor", "monto", "medio", "nave", "persona", "nota"] as const;
 type Columna = (typeof COLUMNAS)[number];
 const POR_DEFECTO: OrdenDeListado<Columna> = { columna: "fecha", direccion: "desc" };
 const mesFormatter = new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -96,6 +103,11 @@ function categoriaLabel(category: string) {
   return ACCOUNTING_CATEGORY_LABELS[category as keyof typeof ACCOUNTING_CATEGORY_LABELS] ?? category;
 }
 
+/** «CASH» → «Efectivo». Un egreso cargado antes de este campo no tiene método: se muestra «—». */
+function metodoLabel(method: string | null) {
+  return method ? EXPENSE_METHOD_LABELS[method as keyof typeof EXPENSE_METHOD_LABELS] ?? method : null;
+}
+
 function formatDate(date: Date) {
   return date.toLocaleDateString("es-AR", { timeZone: "UTC" });
 }
@@ -119,7 +131,9 @@ function fechaCorta(date: Date) {
  * Los agrupados por nave y la exportación a Excel siguen en Reportes.
  */
 export default async function AccountingPage({ searchParams }: AccountingPageProps) {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentAccountingReaderOrRedirect();
+  // El contador entra a mirar y descargar: ve los mismos números, sin los botones que cambian plata.
+  const soloLectura = sessionUser.role === "ACCOUNTANT";
   const params = (await searchParams) ?? {};
   const texto = (valor: string | string[] | undefined) => typeof valor === "string" ? valor : undefined;
   // Cambia con cada guardado (ver noticeRedirect): el modal abierto se cierra al volver.
@@ -135,6 +149,9 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const mesInicio = period.from.toISOString().slice(0, 10);
   const mesSiguiente = period.to.toISOString().slice(0, 10);
   const seccion = seccionDeContabilidad(params);
+  // Vista diaria: la fecha del día que se está mirando (por defecto, hoy en Argentina).
+  const fechaDelDia = fechaDeLaUrl(texto(params.fecha), hoy);
+  const hrefDia = (fecha: string) => `${BASE}?seccion=dia&fecha=${fecha}`;
   const hrefSeccion = (destino: Seccion, mesDestino = mes) =>
     `${BASE}?month=${mesDestino}${destino === "resumen" ? "" : `&seccion=${destino}`}`;
 
@@ -156,7 +173,27 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const periodoIngresos = periodoDeIngresos(params);
   const informeDelMes = getAccountingReport({ period });
   const mismoPeriodo = +period.from === +periodoIngresos.period.from && +period.to === +periodoIngresos.period.to;
-  const [report, incomeReport, vehicles, personas, pagos, cargasYpfDelMes, mesRows] = await Promise.all([
+  // Los anulados no suman, pero se muestran abajo de la tabla: si desaparecen sin rastro, el que cargó
+  // el egreso no sabe si lo anuló él, otro, o si nunca se guardó.
+  const anuladosDelMes = prisma.accountingEntry.findMany({
+    where: { occurredAt: { gte: period.from, lt: period.to }, voidedAt: { not: null } },
+    orderBy: { voidedAt: "desc" },
+    select: {
+      id: true, category: true, amountCents: true, currency: true, occurredAt: true,
+      vendor: true, voidedAt: true, voidedReason: true,
+      vehicle: { select: { name: true } }
+    }
+  });
+  // Adelantos dados en el mes: se descuentan del sueldo. Lista chica (una o dos por chofer por mes).
+  const adelantosDelMes = prisma.driverAdvance.findMany({
+    where: { occurredAt: { gte: period.from, lt: period.to } },
+    orderBy: { occurredAt: "asc" },
+    select: {
+      id: true, driverId: true, amountCents: true, currency: true, occurredAt: true,
+      method: true, notes: true, settledAt: true, voidedAt: true
+    }
+  });
+  const [report, incomeReport, vehicles, personas, pagos, cargasYpfDelMes, mesRows, anulados, adelantos] = await Promise.all([
     informeDelMes,
     mismoPeriodo ? informeDelMes : getAccountingReport({ period: periodoIngresos.period }),
     prisma.vehicle.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -167,7 +204,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
     }),
     // Los pagos del período del sueldo, no de la fecha de pago: el de noviembre se paga en diciembre.
     prisma.accountingEntry.findMany({
-      where: { category: { in: ["DRIVER_SALARY", "SECRETARY_SALARY"] }, salaryPeriod: mes, userId: { not: null } },
+      where: { category: { in: ["DRIVER_SALARY", "SECRETARY_SALARY"] }, salaryPeriod: mes, userId: { not: null }, voidedAt: null },
       select: { userId: true, amountCents: true, currency: true }
     }),
     // Cargas del reporte de YPF del mes: el dato real de combustible, no lo que se carga a mano.
@@ -187,8 +224,32 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
         departureAt: true, arrivalAt: true, driver: { select: { id: true, name: true, email: true } },
         extraUnits: { select: { driver: { select: { id: true, name: true, email: true } } } }, route: { select: { from: true } }
       }
-    })
+    }),
+    anuladosDelMes,
+    adelantosDelMes
   ]);
+
+  // Un adelanto anulado no descuenta ni se cuenta: queda en la lista con su motivo, para explicarlo.
+  const adelantosVigentes = adelantos.filter((adelanto) => !adelanto.voidedAt);
+  const adelantosPorPersona = new Map<string, typeof adelantosVigentes>();
+  for (const adelanto of adelantosVigentes) {
+    adelantosPorPersona.set(adelanto.driverId, [...(adelantosPorPersona.get(adelanto.driverId) ?? []), adelanto]);
+  }
+
+  // La vista diaria consulta sólo su día; el resto de las secciones sigue con el mes.
+  const reporteDelDia = seccion === "dia" ? await getAccountingDay(fechaDelDia) : null;
+
+  /** Lo que necesita el formulario para corregir un egreso de la tabla. */
+  const egresoEditable = (entry: AccountingExpenseRecord) => ({
+    id: entry.id,
+    category: entry.category,
+    amountCents: entry.amountCents,
+    occurredAt: entry.occurredAt,
+    vehicleId: entry.vehicle?.id ?? null,
+    vendor: entry.vendor,
+    method: entry.method,
+    notes: entry.notes
+  });
 
   const resumenMes = resumenPorChofer(
     mesRows
@@ -205,6 +266,16 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       })
   );
   const mesLabel = mesFormatter.format(period.from);
+  // Mes cerrado: el número que bajó el contador no cambia. Se reabre con motivo, y eso queda auditado.
+  // IVA informativo: es un modo que se prende y se apaga. Apagado, la pantalla y el formulario son
+  // exactamente los de antes; prendido, aparece la alícuota y la columna de IVA.
+  const ivaActivo = await ivaInformativoActivo();
+  const cierre = await cierreDelMes(mes);
+  const cerrado = estaCerrado(cierre);
+  // Reabierto con vencimiento: la pantalla lo dice con hora, porque a esa hora vuelve a cerrarse solo.
+  const abiertoHasta = excepcionHasta(cierre);
+  // El contador no edita nunca; el mes cerrado no se edita hasta reabrirlo.
+  const bloqueado = soloLectura || cerrado;
   // Si el mes elegido no tiene reporte subido, mostramos el último que sí: decir «sin cargas» cuando el
   // cliente acaba de subir el de noviembre es peor que mostrar el de noviembre y aclararlo.
   let cargasYpf = cargasYpfDelMes;
@@ -267,7 +338,8 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const sueldos = sueldosDelMes(
     conSueldo,
     pagos.map((pago) => ({ userId: pago.userId!, amountCents: pago.amountCents, currency: pago.currency })),
-    resumenMes.map((chofer) => ({ driverId: chofer.driverId, dias: chofer.dias.length, salidas: chofer.salidas, horas: chofer.horas }))
+    resumenMes.map((chofer) => ({ driverId: chofer.driverId, dias: chofer.dias.length, salidas: chofer.salidas, horas: chofer.horas })),
+    adelantos.map((adelanto) => ({ userId: adelanto.driverId, amountCents: adelanto.amountCents, currency: adelanto.currency, voidedAt: adelanto.voidedAt }))
   );
   const totalesSueldos = totalesDeSueldos(sueldos);
   const usuariosParaPago = personas
@@ -362,13 +434,37 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const egresos = ordenarEnMemoria(soloCombustible ? cargas : report.expenses, orden, {
     fecha: (entry) => entry.occurredAt,
     categoria: (entry) => categoriaLabel(entry.category),
+    proveedor: (entry) => entry.vendor,
     // Montos de monedas distintas no se comparan: primero la moneda, después el importe.
     monto: (entry) => `${entry.currency} ${String(entry.amountCents).padStart(15, "0")}`,
+    medio: (entry) => metodoLabel(entry.method),
     nave: (entry) => entry.vehicle?.name,
     persona: (entry) => entry.user?.name ?? entry.user?.email,
     nota: (entry) => entry.notes
   });
   const pagina = paginar(egresos, leerPagina(params.page), POR_PAGINA);
+  // Comprobantes de los egresos visibles: la factura del taller, el ticket del peaje. Una sola consulta.
+  const comprobantesPorEgreso = await comprobantesDe("ENTRY", pagina.items.map((entry) => entry.id));
+  // Cuánto salió con cada medio: es lo que se cruza contra la caja y el banco. Lo que no tiene medio
+  // (gasoil del reporte de YPF, sueldos, filas cargadas antes de este campo) va como «Sin especificar»
+  // para que la suma de los medios cierre con el total de Egresos del mes.
+  const egresosPorMedio = (() => {
+    const totales = new Map<string, { label: string; cents: number; currency: string }>();
+    for (const entry of report.expenses) {
+      const clave = `${entry.method ?? "SIN_DATO"}|${entry.currency}`;
+      const actual = totales.get(clave);
+      if (actual) {
+        actual.cents += entry.amountCents;
+        continue;
+      }
+      totales.set(clave, {
+        label: metodoLabel(entry.method) ?? "Sin especificar",
+        cents: entry.amountCents,
+        currency: entry.currency
+      });
+    }
+    return [...totales.values()].sort((left, right) => right.cents - left.cents);
+  })();
   const encabezado = (etiqueta: string, columna: Columna) => (
     <EncabezadoOrdenable etiqueta={etiqueta} columna={columna} orden={orden} base={BASE} params={params} />
   );
@@ -426,33 +522,96 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
     <AdminShell role={sessionUser.role} title="Contabilidad" eyebrow="Administración" notice={texto(params.notice)}
       action={<div className="inline-actions">
         <Link className="ghost-button" href={`/admin/reportes?month=${mes}`}>Reporte y Excel</Link>
-        <NuevoEgreso action={createExpenseAction} vehicles={vehicles} mes={mes} fecha={fechaSugerida} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion} />
-        {usuariosParaPago.length ? (
-          <PagoDeSueldo action={createSalaryPaymentAction} users={usuariosParaPago} mes={mes} fecha={fechaSugerida} trigger="Registrar pago de sueldo" triggerClassName="button" closeKey={modalKey} seccion={seccion} />
-        ) : null}
+        {/* IVA informativo: un interruptor, porque no entra en ningún total. Apagado, la pantalla es
+            la de siempre; prendido, los egresos nuevos pueden discriminar IVA. */}
+        {soloLectura ? null : (
+          <form action={setIvaInformativoAction}>
+            <input type="hidden" name="volver" value={hrefSeccion(seccion as Seccion)} />
+            <input type="hidden" name="on" value={ivaActivo ? "off" : "on"} />
+            <button className="ghost-button" type="submit"
+              title={ivaActivo ? "Apagar: vuelve a cargarse sin IVA discriminado (no borra lo cargado)" : "Prender: permite discriminar el IVA incluido, sólo informativo"}>
+              IVA informativo: {ivaActivo ? "sí" : "no"}
+            </button>
+          </form>
+        )}
+        {soloLectura ? null : cerrado
+          ? <ReabrirMes action={reabrirMesAction} mes={mes} mesLabel={mesLabel} seccion={seccion} closeKey={modalKey} />
+          : <CerrarMes action={cerrarMesAction} mes={mes} mesLabel={mesLabel} seccion={seccion} closeKey={modalKey} />}
+        {bloqueado ? null : (
+          <>
+            <NuevoEgreso action={createExpenseAction} vehicles={vehicles} mes={mes} fecha={fechaSugerida} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion} ivaActivo={ivaActivo} />
+            {usuariosParaPago.length ? (
+              <PagoDeSueldo action={createSalaryPaymentAction} users={usuariosParaPago} mes={mes} fecha={fechaSugerida} trigger="Registrar pago de sueldo" triggerClassName="button" closeKey={modalKey} seccion={seccion} />
+            ) : null}
+          </>
+        )}
       </div>}>
+      {cerrado ? (
+        <p className="cont-cerrado" role="status">
+          <strong>{mesConMayuscula}</strong> está cerrado{cierre?.closedByName ? ` por ${cierre.closedByName}` : ""}. Para corregir algo de este mes hay que reabrirlo.
+          {cierre?.reopenedUntil && cierre.reopenedUntil.getTime() <= Date.now()
+            ? <span> La última reapertura venció el {fechaYHora(cierre.reopenedUntil)}.</span>
+            : null}
+        </p>
+      ) : abiertoHasta ? (
+        <p className="cont-cerrado cont-reabierto" role="status">
+          <strong>{mesConMayuscula}</strong> está reabierto hasta el {fechaYHora(abiertoHasta)}
+          {cierre?.reopenedByName ? ` por ${cierre.reopenedByName}` : ""}
+          {cierre?.reopenedReason ? ` (${cierre.reopenedReason})` : ""}. Después vuelve a cerrarse solo.
+        </p>
+      ) : null}
       <SelectorDeVista
-        opciones={SECCIONES.map((id) => ({ id, etiqueta: ETIQUETA_SECCION[id], href: hrefSeccion(id) }))}
+        opciones={SECCIONES.filter((id) => id !== "dia").map((id) => ({ id, etiqueta: ETIQUETA_SECCION[id], href: hrefSeccion(id) }))}
         actual={seccion}
       />
-      <BarraDelMes
-        accion={BASE}
-        mes={mes}
-        anterior={hrefMes(mesVecino(mes, -1))}
-        siguiente={hrefMes(mesVecino(mes, 1))}
-        esteMes={mes !== mesDeHoy ? hrefMes(mesDeHoy) : null}
-        ocultos={{ seccion: seccion === "resumen" ? null : seccion, ...contextoViajes }}
-      />
-      {seccion !== "viajes" && <div className="cont-cifras">
+      {/* Mes y día son dos formas de mirar la misma pantalla, no dos secciones: el selector de período va
+          pegado a la barra de la fecha, que es donde se cambia el día o el mes. */}
+      <div className="cont-periodo">
+        <nav className="cont-vistas" aria-label="Período">
+          <Link className="cont-vista" data-active={seccion !== "dia"}
+            href={seccion === "dia" ? hrefSeccion("resumen") : hrefSeccion(seccion)}>Mes</Link>
+          <Link className="cont-vista" data-active={seccion === "dia"} href={hrefDia(fechaDelDia)}>Día</Link>
+        </nav>
+        {seccion === "dia" ? (
+          <BarraDelDia
+            accion={BASE}
+            fecha={fechaDelDia}
+            anterior={hrefDia(diaVecino(fechaDelDia, -1))}
+            siguiente={hrefDia(diaVecino(fechaDelDia, 1))}
+            ocultos={{ seccion: "dia" }}
+          >
+            <Link className="ghost-button" href={hrefDia(hoy)}>Hoy</Link>
+          </BarraDelDia>
+        ) : (
+          <BarraDelMes
+            accion={BASE}
+            mes={mes}
+            anterior={hrefMes(mesVecino(mes, -1))}
+            siguiente={hrefMes(mesVecino(mes, 1))}
+            esteMes={mes !== mesDeHoy ? hrefMes(mesDeHoy) : null}
+            ocultos={{ seccion: seccion === "resumen" ? null : seccion, ...contextoViajes }}
+          />
+        )}
+      </div>
+      {seccion !== "viajes" && seccion !== "dia" && <div className="cont-cifras">
         {monedas.map((moneda) => <Cifras key={moneda} etiqueta={`Resumen de ${mesLabel}${varias ? ` en ${moneda}` : ""}`} cifras={cifrasDe(moneda)} />)}
       </div>}
 
       {seccion === "viajes" ? (
-        <ViajesEspecialesEnContabilidad mes={mes}
+        <ViajesEspecialesEnContabilidad mes={mes} soloLectura={bloqueado}
           anio={typeof params.anio === "string" ? params.anio : undefined}
           q={typeof params.q === "string" ? params.q : undefined}
           orden={typeof params.orden === "string" ? params.orden : undefined}
           cliente={typeof params.cliente === "string" ? params.cliente : undefined}
+        />
+      ) : null}
+
+      {seccion === "dia" && reporteDelDia ? (
+        <DiaDeContabilidad
+          fecha={fechaDelDia}
+          report={reporteDelDia}
+          hrefSeccion={hrefSeccion}
+          hrefDeIngreso={fichaDeIngreso}
         />
       ) : null}
 
@@ -471,8 +630,11 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               </header>
               {totalesSueldos.map((total) => (
                 <div key={total.moneda} className="cont-sueldos-total">
-                  <span>Pagado {formatCurrency(total.pagadoCents, total.moneda)} de {formatCurrency(total.pactadoCents, total.moneda)}</span>
-                  <div className="cont-barra" aria-hidden><span style={{ width: `${total.pactadoCents ? Math.min(100, (total.pagadoCents / total.pactadoCents) * 100) : 0}%` }} /></div>
+                  <span>
+                    Cubierto {formatCurrency(total.pagadoCents + total.adelantoCents, total.moneda)} de {formatCurrency(total.pactadoCents, total.moneda)}
+                    {total.adelantoCents ? ` (${formatCurrency(total.adelantoCents, total.moneda)} en adelantos)` : ""}
+                  </span>
+                  <div className="cont-barra" aria-hidden><span style={{ width: `${total.pactadoCents ? Math.min(100, ((total.pagadoCents + total.adelantoCents) / total.pactadoCents) * 100) : 0}%` }} /></div>
                 </div>
               ))}
               {porPagar.length ? (
@@ -488,7 +650,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                       ) : (
                         <>
                           <strong className="cont-num">{formatCurrency(fila.pendienteCents ?? 0, fila.moneda)}</strong>
-                          {pagoDe(fila, "Pagar")}
+                          {bloqueado ? null : pagoDe(fila, "Pagar")}
                         </>
                       )}
                     </li>
@@ -730,13 +892,17 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
             <h2 id="cont-sueldos-titulo">Sueldos de {mesLabel}</h2>
             <p className="muted">
               Lo pactado es el sueldo mensual de la ficha; lo pagado, los pagos con período {mesLabel}, aunque se hayan hecho
-              después. Días, salidas y horas: base para liquidación, sólo servicio público.
+              después; los adelantos, la plata que ya se le entregó y se descuenta de ese sueldo. Días, salidas y horas: base
+              para liquidación, sólo servicio público.
             </p>
           </div>
           {totalesSueldos.map((total) => (
             <div key={total.moneda} className="cont-sueldos-total">
-              <span>Pagado {formatCurrency(total.pagadoCents, total.moneda)} de {formatCurrency(total.pactadoCents, total.moneda)}</span>
-              <div className="cont-barra" aria-hidden><span style={{ width: `${total.pactadoCents ? Math.min(100, (total.pagadoCents / total.pactadoCents) * 100) : 0}%` }} /></div>
+              <span>
+                Cubierto {formatCurrency(total.pagadoCents + total.adelantoCents, total.moneda)} de {formatCurrency(total.pactadoCents, total.moneda)}
+                {total.adelantoCents ? ` (${formatCurrency(total.adelantoCents, total.moneda)} en adelantos)` : ""}
+              </span>
+              <div className="cont-barra" aria-hidden><span style={{ width: `${total.pactadoCents ? Math.min(100, ((total.pagadoCents + total.adelantoCents) / total.pactadoCents) * 100) : 0}%` }} /></div>
             </div>
           ))}
         </header>
@@ -795,6 +961,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                   {setColumnasLiquidaciones.has("horas") ? encabezadoLiquidacion("Horas", "horas") : null}
                   {setColumnasLiquidaciones.has("sueldo") ? encabezadoLiquidacion("Sueldo", "sueldo") : null}
                   {setColumnasLiquidaciones.has("pagado") ? encabezadoLiquidacion("Pagado", "pagado") : null}
+                  {setColumnasLiquidaciones.has("adelantos") ? encabezadoLiquidacion("Adelantos", "adelantos") : null}
                   {setColumnasLiquidaciones.has("falta") ? encabezadoLiquidacion("Falta", "falta") : null}
                   {setColumnasLiquidaciones.has("estado") ? encabezadoLiquidacion("Estado", "estado") : null}
                   <th scope="col"><span className="sr-only">Acciones</span></th>
@@ -805,7 +972,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                   <tr key={fila.userId} data-estado={fila.estado}>
                     {setColumnasLiquidaciones.has("persona") ? (
                       <td data-label="Persona">
-                        <Link href={fila.rol === "DRIVER" ? `/admin/contabilidad/choferes?chofer=${fila.userId}&month=${mes}` : fichaDe(fila)}>{fila.nombre}</Link>
+                        {soloLectura ? fila.nombre : <Link href={fila.rol === "DRIVER" ? `/admin/contabilidad/choferes?chofer=${fila.userId}&month=${mes}` : fichaDe(fila)}>{fila.nombre}</Link>}
                         <small>{fila.rol === "DRIVER" ? "Chofer" : "Secretaria"}{fila.activo ? "" : " · inactivo"}</small>
                       </td>
                     ) : null}
@@ -819,12 +986,56 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                       <td data-label="Horas" className="cont-num">{fila.base ? formatoHoras(fila.base.horas) : <span className="muted">—</span>}</td>
                     ) : null}
                     {setColumnasLiquidaciones.has("sueldo") ? (
-                      <td data-label="Sueldo" className="cont-num">{fila.sueldoCents ? formatCurrency(fila.sueldoCents, fila.moneda) : <Link className="cont-falta-dato" href={fichaDe(fila)}>Cargar en la ficha</Link>}</td>
+<td data-label="Sueldo" className="cont-num">
+                        <div className="cont-sueldo-celda">
+                          <span>{fila.sueldoCents ? formatCurrency(fila.sueldoCents, fila.moneda) : <span className="muted">sin sueldo</span>}</span>
+                          {soloLectura ? null : (
+                            <EditarSueldo action={updateSalaryAction} mes={mes} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion}
+                              persona={{ id: fila.userId, nombre: fila.nombre, sueldoCents: fila.sueldoCents, moneda: fila.moneda }} />
+                          )}
+                        </div>
+                      </td>
                     ) : null}
                     {setColumnasLiquidaciones.has("pagado") ? (
                       <td data-label="Pagado" className="cont-num">
                         {fila.pagadoCents ? formatCurrency(fila.pagadoCents, fila.moneda) : "—"}
                         {fila.pagosEnOtraMoneda.map((otro) => <small key={otro.currency}>+ {formatCurrency(otro.amountCents, otro.currency)} en otra moneda</small>)}
+                      </td>
+                    ) : null}
+                    {setColumnasLiquidaciones.has("adelantos") ? (
+
+                      <td data-label="Adelantos" className="cont-num cont-adelantos-celda">
+                        {(fila.adelantoCents || (adelantosPorPersona.get(fila.userId) ?? []).length > 0) ? (
+                          <details className="cont-adelantos">
+                            <summary>
+                              {fila.adelantoCents ? formatCurrency(fila.adelantoCents, fila.moneda) : "otra moneda"}
+                              {" · "}{(adelantosPorPersona.get(fila.userId) ?? []).length}
+                              {" "}{(adelantosPorPersona.get(fila.userId) ?? []).length === 1 ? "adelanto" : "adelantos"}
+                            </summary>
+                            <ul>
+                              {(adelantosPorPersona.get(fila.userId) ?? []).map((adelanto) => {
+                                const fecha = fechaCorta(adelanto.occurredAt);
+                                const cerrado = Boolean(adelanto.settledAt);
+                                return (
+                                  <li key={adelanto.id}>
+                                    <span className="cont-adelanto-dato">
+                                      {fecha} · {formatCurrency(adelanto.amountCents, adelanto.currency)} · {adelanto.method ? EXPENSE_METHOD_LABELS[adelanto.method as keyof typeof EXPENSE_METHOD_LABELS] ?? adelanto.method : "sin medio"}
+                                      {cerrado ? <small> · ya descontado del sueldo</small> : null}
+                                    </span>
+                                    {cerrado || soloLectura ? null : (
+                                      <span className="inline-actions">
+                                        <EditarAdelanto action={updateAdvanceAction} mes={mes} seccion={seccion} closeKey={modalKey}
+                                          adelanto={{ id: adelanto.id, driverId: adelanto.driverId, nombre: fila.nombre, amountCents: adelanto.amountCents, occurredAt: adelanto.occurredAt.toISOString().slice(0, 10), method: adelanto.method, notes: adelanto.notes }} />
+                                        <AnularAdelanto action={voidAdvanceAction} mes={mes} seccion={seccion} closeKey={modalKey}
+                                          adelanto={{ id: adelanto.id, nombre: fila.nombre, amountCents: adelanto.amountCents, moneda: adelanto.currency }} />
+                                      </span>
+                                    )}
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </details>
+                        ) : "—"}
                       </td>
                     ) : null}
                     {setColumnasLiquidaciones.has("falta") ? (
@@ -834,7 +1045,13 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                       <td data-label="Estado"><span className="cont-estado" data-estado={fila.estado}>{ETIQUETA_ESTADO_SUELDO[fila.estado]}</span></td>
                     ) : null}
                     <td className="cont-accion">
-                      {fila.activo ? pagoDe(fila, fila.estado === "pagado" || fila.estado === "de-mas" ? "Otro pago" : "Pagar") : null}
+                      <div className="inline-actions">
+                        {bloqueado ? null : fila.activo ? pagoDe(fila, fila.estado === "pagado" || fila.estado === "de-mas" ? "Otro pago" : "Pagar") : null}
+                        {!bloqueado && fila.activo && fila.rol === "DRIVER" ? (
+                          <AdelantoDeChofer action={createAdvanceAction} persona={{ id: fila.userId, nombre: fila.nombre }}
+                            mes={mes} mesLabel={mesLabel} fecha={fechaSugerida} closeKey={modalKey} seccion={seccion} />
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -868,6 +1085,28 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
             <p className="muted">
               El combustible del reporte de YPF entra solo, con su fecha. Cargá a mano sólo lo que no venga del reporte.
             </p>
+            {bloqueado ? null : (
+            <form action={importarReporteYpfAction} className="cont-importar-ypf">
+              <label>
+                Reporte de YPF (.xlsx)
+                <input
+                  name="archivo"
+                  type="file"
+                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  required
+                />
+              </label>
+              <button type="submit" className="ghost-button">Importar reporte</button>
+              <small className="muted">
+                El mismo archivo que en Naves → Consumos. Si ya se subió, no se duplica.
+              </small>
+            </form>
+            )}
+            {egresosPorMedio.length ? (
+              <p className="muted cont-por-medio">
+                {egresosPorMedio.map((total) => `${total.label}: ${formatCurrency(total.cents, total.currency)}`).join(" · ")}
+              </p>
+            ) : null}
           </div>
           <ChipsDeFiltro
             etiqueta="Tipo de egreso"
@@ -897,7 +1136,9 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               {totalesCombustible.map((total) => (
                 <strong key={total.moneda} className="cont-importe-combustible">{importeConMoneda(total.centavos, total.moneda)}</strong>
               ))}
-              <NuevoEgreso combustible action={createExpenseAction} vehicles={vehicles} mes={mes} fecha={fechaSugerida} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion} />
+              {bloqueado ? null : (
+                <NuevoEgreso combustible action={createExpenseAction} vehicles={vehicles} mes={mes} fecha={fechaSugerida} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion} />
+              )}
             </div>
           </div>
         ) : null}
@@ -907,10 +1148,14 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               <tr>
                 {encabezado("Fecha", "fecha")}
                 {encabezado("Categoría", "categoria")}
+                {encabezado("Proveedor", "proveedor")}
                 {encabezado("Monto", "monto")}
+                {encabezado("Medio", "medio")}
                 {encabezado("Nave", "nave")}
                 {encabezado("Persona", "persona")}
                 {encabezado("Nota", "nota")}
+                {ivaActivo ? <th scope="col">IVA</th> : null}
+                <th scope="col">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -922,23 +1167,66 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                     {entry.source === "ypf" ? <small className="muted"> · reporte YPF</small> : null}
                     {entry.salaryPeriod ? <small className="muted"> · período {entry.salaryPeriod.split("-").reverse().join("/")}</small> : null}
                   </td>
+                  <td data-label="Proveedor" className="cont-c-proveedor">{entry.vendor ?? <span className="muted">—</span>}</td>
                   <td data-label="Monto" className="cont-num cont-c-monto">{entry.category === "FUEL" ? importeConMoneda(entry.amountCents, entry.currency) : formatCurrency(entry.amountCents, entry.currency)}</td>
+                  <td data-label="Medio" className="cont-c-medio">{metodoLabel(entry.method) ?? <span className="muted">—</span>}</td>
                   <td data-label="Nave" className="cont-c-nave">
                     {entry.vehicle?.name ?? (entry.plate ? <span className="muted">Sin unidad · {entry.plate}</span> : <span className="muted">—</span>)}
                   </td>
                   <td data-label="Persona" className="cont-c-persona">{entry.user?.name ?? entry.user?.email ?? <span className="muted">—</span>}</td>
                   <td data-label="Nota" className="cont-c-nota">{entry.notes ?? <span className="muted">—</span>}</td>
+                  {ivaActivo ? (
+                    <td data-label="IVA" className="cont-num" title={entry.ivaRate ? `IVA incluido al ${entry.ivaRate}%` : "Sin IVA discriminado"}>
+                      {entry.ivaCents ? formatCurrency(entry.ivaCents, entry.currency) : <span className="muted">—</span>}
+                    </td>
+                  ) : null}
+                  <td data-label="Acciones" className="cont-c-acciones">
+                    <ComprobantesDeMovimiento target="ENTRY" targetId={entry.id}
+                      comprobantes={comprobantesPorEgreso.get(entry.id) ?? []}
+                      volver={hrefSeccion(seccion as Seccion)} soloLectura={soloLectura} />
+                    {bloqueado || entry.source === "ypf" || entry.category === "DRIVER_ADVANCE" ? (
+                      <span className="muted" title={entry.source === "ypf" ? "El combustible sale del reporte de YPF: se corrige volviendo a subirlo" : "El adelanto se carga y se corrige desde Sueldos"}>—</span>
+                    ) : (
+                      <div className="inline-actions">
+                        <EditarEgreso action={updateExpenseAction} vehicles={vehicles} mes={mes} mesLabel={mesLabel}
+                          closeKey={modalKey} seccion={seccion} egreso={egresoEditable(entry)} ivaActivo={ivaActivo} />
+                        <AnularEgreso action={voidExpenseAction} egreso={egresoEditable(entry)} mes={mes}
+                          seccion={seccion} closeKey={modalKey} />
+                      </div>
+                    )}
+                  </td>
                 </tr>
               ))}
               {egresos.length === 0 ? (
                 <tr>
-                  <td colSpan={6}>Todavía no hay {soloCombustible ? "gastos de combustible" : "egresos"} cargados en {mesLabel}.</td>
+                  <td colSpan={ivaActivo ? 10 : 9}>Todavía no hay {soloCombustible ? "gastos de combustible" : "egresos"} cargados en {mesLabel}.</td>
                 </tr>
               ) : null}
             </tbody>
           </table>
         </div>
         <Paginador {...pagina} hrefPagina={(n) => hrefDePagina(BASE, params, n)} etiqueta="egresos" />
+        {anulados.length ? (
+          <details className="cont-anulados">
+            <summary>{anulados.length} {anulados.length === 1 ? "egreso anulado" : "egresos anulados"} en {mesLabel} · no suman en los totales</summary>
+            <ul role="list">
+              {anulados.map((entry) => (
+                <li key={entry.id}>
+                  <span className="cont-lista-fecha">{fechaCorta(entry.occurredAt)}</span>
+                  <span className="cont-lista-quien">
+                    <strong>{entry.vendor?.trim() || categoriaLabel(entry.category)}</strong>
+                    <small>
+                      {categoriaLabel(entry.category)}
+                      {entry.vehicle?.name ? ` · ${entry.vehicle.name}` : ""}
+                      {entry.voidedReason ? ` · anulado: ${entry.voidedReason}` : ""}
+                    </small>
+                  </span>
+                  <strong className="cont-num">{formatCurrency(entry.amountCents, entry.currency)}</strong>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
       </section>
       ) : null}
     </AdminShell>

@@ -83,7 +83,7 @@ export default async function ImprimirNombresPage({ params, searchParams }: {
           <section className="cartel-aeropuerto-hoja" aria-label={`Cartel ${index + 1} de ${hojas.length}`}
             style={{ "--pt": hoja.puntos } as CSSProperties}>
             <header>
-              <img src="/logo-cartel-aeropuerto.jpg" width={1097} height={481} alt="La Araucana Viajes" />
+              <img src="/logo.svg" width={1200} height={600} alt="La Araucana Viajes" />
               <p>Bienvenidos</p>
             </header>
             <ul data-columnas={hoja.columnas}>

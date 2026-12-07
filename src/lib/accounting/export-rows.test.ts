@@ -66,6 +66,8 @@ function report(overrides: Partial<AccountingReport> = {}): AccountingReport {
         currency: "ARS",
         occurredAt: new Date("2026-11-04T10:00:00.000Z"),
         salaryPeriod: null,
+        vendor: null,
+        method: null,
         notes: "=SUMA(A1:A2)",
         vehicle: { id: "v1", name: "Araucana 24" },
         user: null
@@ -77,6 +79,8 @@ function report(overrides: Partial<AccountingReport> = {}): AccountingReport {
         currency: "ARS",
         occurredAt: new Date("2026-11-04T10:00:00.000Z"),
         salaryPeriod: "2026-10",
+        vendor: null,
+        method: null,
         notes: null,
         vehicle: null,
         user: { id: "u1", name: "Pacho", email: "pacho@araucana.test", role: "DRIVER" }
@@ -145,7 +149,9 @@ describe("export contable: hojas", () => {
 
     expect(gastos.header).toContain("Categoría");
     expect(gastos.rows.map((row) => row[1]?.v)).toEqual(["Combustible", "Sueldo chofer"]);
-    expect(gastos.rows[0][4]).toEqual({ v: 500, fmt: "money" });
+    expect(gastos.header).toEqual(["Fecha", "Categoría", "Proveedor", "Nave", "Persona", "Importe", "Moneda", "Medio", "Período sueldo", "Observaciones"]);
+    expect(gastos.rows[0][5]).toEqual({ v: 500, fmt: "money" });
+    expect(gastos.rightColumns).toEqual([5]);
   });
 
   it("los importes viajan como número y las fechas como fecha", () => {

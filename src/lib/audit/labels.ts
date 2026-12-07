@@ -47,6 +47,7 @@ const roleLabels: Record<string, string> = {
   SUPERADMIN: "Super administrador",
   ADMIN: "Administrador",
   SECRETARY: "Secretaría",
+  ACCOUNTANT: "Contador",
   DRIVER: "Chofer",
   USER: "Usuario",
   GUEST: "Sin sesión",

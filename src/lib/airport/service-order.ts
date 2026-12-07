@@ -196,19 +196,23 @@ export function plata(cents: number, currency = "ARS") {
 /**
  * Lo que el chofer lee en la columna Pago: el monto y si falta cobrarlo.
  *
- * Con importe cero la reserva no se cobra: es un voucher de una agencia (el cliente lo dictó el
- * 3-dic). Se imprime la palabra y, si el panel registró el origen, el nombre de la agencia —
- * «Voucher · El Claro» —, que es de donde secretaría saca después la cuenta corriente.
+ * Dos reglas, las dos dictadas por el cliente:
+ *
+ * - **«Voucher» sólo cuando la agencia pagó el servicio completo** (importe cero). Antes se imprimía
+ *   también debajo de un saldo a cobrar y el chofer creía que la agencia ya lo había pagado: la
+ *   agencia derivó, no pagó (grupo del 5-dic: «sólo dice voucher cuando está pago 100 % por la
+ *   agencia»).
+ * - **La agencia va siempre en la misma línea**, cobrando o pagado, porque la orden de servicio es
+ *   el papel con el que secretaría arma después la cuenta corriente de esa agencia.
  */
 export function paymentLabel(status: string | null, cents: number, currency = "ARS", referredBy?: string | null) {
   const agencia = referredBy?.trim();
-  const voucher = agencia ? `Voucher · ${agencia}` : "Voucher";
-  if (cents === 0) return voucher;
+  if (cents === 0) return agencia ? `Voucher · ${agencia}` : "Voucher";
   const monto = plata(cents, currency);
+  const conAgencia = (texto: string) => (agencia ? `${texto} · ${agencia}` : texto);
 
-  if (status === "APPROVED") return `Pagado ${monto}`;
-  const cobro = `${status === "REJECTED" ? "Rechazado" : "Cobrar"} ${monto}`;
-  return agencia ? `${cobro}\n${voucher}` : cobro;
+  if (status === "APPROVED") return conAgencia(`Pagado ${monto}`);
+  return conAgencia(`${status === "REJECTED" ? "Rechazado" : "Cobrar"} ${monto}`);
 }
 
 /** El DNI se imprime solo; pasaporte o cédula se aclaran para que no se confundan con un DNI. */
@@ -659,6 +663,12 @@ export function buildServiceOrderBlocks(
 
 export const FILAS_PARA_VENTA_MANUAL = 4;
 
+/**
+ * Renglones en blanco al pie de **cada** orden, para lo que el chofer vende en el aeropuerto
+ * (pedido del cliente, 7-dic): «para cuando venden algo les quede anotado».
+ */
+export const FILAS_LIBRES_PARA_ANOTAR = 2;
+
 /** Lugares ocupados en una orden. */
 export const lugaresDeLaOrden = (block: ServiceOrderBlock) => lugaresDe(block.passengers);
 
@@ -950,7 +960,8 @@ export async function buildServiceOrderWorkbook(
   });
   sheet.addImage(logoId, {
     tl: { col: 0.12, row: 0.1 },
-    ext: { width: 122, height: 62 }
+    // El logo de marca es 320 × 159: se dibuja en 122 px de ancho para no deformarlo.
+    ext: { width: 122, height: 61 }
   });
 
   sheet.mergeCells("C1:E1");
@@ -1040,10 +1051,21 @@ export async function buildServiceOrderWorkbook(
     celdaBanda.alignment = { vertical: "middle", wrapText: true };
     const lugaresDelBloque = block.passengers.reduce((total, pasajero) => total + pasajero.seats, 0);
     const celdaBandaMonto = banda.getCell(6);
-    celdaBandaMonto.value = `${lugaresDelBloque} ${lugaresDelBloque === 1 ? "pasajero" : "pasajeros"} · ${plata(
-      block.totalCents,
-      block.passengers[0]?.currency ?? "ARS"
-    )}`;
+    // Cuántos suben, en grande y primero; el importe queda al lado, más chico (pedido del 7-dic:
+    // en el mostrador lo que se lee de lejos es la cantidad de pasajeros).
+    celdaBandaMonto.value = {
+      richText: [
+        { font: { bold: true, size: 13, color: { argb: "FFFFFFFF" } }, text: `${lugaresDelBloque}` },
+        {
+          font: { size: 10, color: { argb: "FFD5E1DC" } },
+          text: ` ${lugaresDelBloque === 1 ? "pasajero" : "pasajeros"} · `
+        },
+        {
+          font: { size: 10, color: { argb: "FFD5E1DC" } },
+          text: plata(block.totalCents, block.passengers[0]?.currency ?? "ARS")
+        }
+      ]
+    };
     celdaBandaMonto.font = { bold: true, size: 10, color: { argb: "FFD5E1DC" } };
     celdaBandaMonto.alignment = { vertical: "middle", horizontal: "right" };
     pintarFila(sheet, { fila, desde: 1, hasta: SERVICE_ORDER_COLUMNS.length }, VERDE);
@@ -1060,7 +1082,7 @@ export async function buildServiceOrderWorkbook(
       const celdaCant = renglon.getCell(2);
       celdaCant.value = pasajero.seats;
       celdaCant.numFmt = "0";
-      celdaCant.font = { bold: true, size: 10, color: { argb: TINTA } };
+      celdaCant.font = { bold: true, size: 11, color: { argb: TINTA } };
       celdaCant.alignment = { horizontal: "center" };
 
       const celdaDni = renglon.getCell(3);
@@ -1134,8 +1156,11 @@ export async function buildServiceOrderWorkbook(
       fila += 1;
     });
 
-    if (!block.passengers.length && block.vehicle) {
-      for (let i = 0; i < FILAS_PARA_VENTA_MANUAL; i++) {
+    // Renglones libres para anotar a mano: con pasajeros, dos al pie de la orden; una orden que
+    // salió vacía lleva la grilla entera para completarla a mano.
+    if (block.vehicle || block.passengers.length) {
+      const libres = block.passengers.length ? FILAS_LIBRES_PARA_ANOTAR : FILAS_PARA_VENTA_MANUAL;
+      for (let i = 0; i < libres; i++) {
         const renglon = sheet.getRow(fila++);
         renglon.height = 24;
         SERVICE_ORDER_COLUMNS.forEach((_, columna) => { renglon.getCell(columna + 1).border = BORDE_FINO; });
@@ -1191,7 +1216,8 @@ export async function buildServiceOrderWorkbook(
     sheet.mergeCells(`A${fila + 2}:H${fila + 2}`);
     nota.getCell(1).value =
       "Derivado por es el origen que se cargó en la reserva (agencia o voucher); si la venta fue directa, va vacío. " +
-      "Para registrar el pago en el sistema, elegí el método y pulsá «Registrar cobro» en la orden digital. Cobrar / Pagado es el estado del pago de la reserva.";
+      "«Voucher» va sólo cuando la agencia pagó el servicio completo; si hay saldo, dice «Cobrar $» con la agencia al lado. " +
+      "Para registrar el pago en el sistema, elegí el método y pulsá «Registrar cobro» en la orden digital.";
     nota.getCell(1).font = { size: 8, italic: true, color: { argb: GRIS } };
     nota.getCell(1).alignment = { wrapText: true };
     const anchoTotal = ANCHOS.reduce((total, ancho) => total + ancho, 0);

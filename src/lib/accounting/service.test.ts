@@ -34,6 +34,8 @@ function expense(overrides: Partial<AccountingExpenseRecord>): AccountingExpense
     currency: "ARS",
     occurredAt: new Date("2026-05-04T12:00:00.000Z"),
     salaryPeriod: null,
+    vendor: null,
+    method: null,
     notes: null,
     vehicle,
     user: null,
@@ -172,6 +174,38 @@ describe("accounting service", () => {
     });
   });
 
+  it("guarda a quién se le pagó y con qué medio", () => {
+    const parsed = parseAccountingEntryInput({
+      category: "REPAIR",
+      amount: "450000",
+      occurredAt: "2026-12-03",
+      vendor: "  Taller Pérez  ",
+      method: "TRANSFER"
+    });
+
+    expect(parsed).toMatchObject({ vendor: "Taller Pérez", method: "TRANSFER" });
+  });
+
+  it("no acepta un medio de pago que no existe y recorta el proveedor a 120 caracteres", () => {
+    expect(() => parseAccountingEntryInput({
+      category: "TOLL",
+      amount: "1500",
+      occurredAt: "2026-12-03",
+      method: "CHEQUE"
+    })).toThrow("Elegí con qué se pagó: efectivo, transferencia, tarjeta u otro.");
+
+    const parsed = parseAccountingEntryInput({
+      category: "TOLL",
+      amount: "1500",
+      occurredAt: "2026-12-03",
+      vendor: "x".repeat(200)
+    });
+
+    expect(parsed.vendor).toHaveLength(120);
+    // Sin medio el egreso se guarda igual: los que carga la ficha de la nave antes de esta etapa no lo tienen.
+    expect(parsed.method).toBeUndefined();
+  });
+
   it("rejects invalid accounting entries", () => {
     expect(() => parseAccountingEntryInput({
       category: "DRIVER_SALARY",
@@ -186,5 +220,33 @@ describe("accounting service", () => {
       amount: "10000",
       occurredAt: "not-a-date"
     })).toThrow("Ingresa una fecha valida.");
+  });
+});
+
+describe("egresos anulados", () => {
+  it("un egreso anulado no suma ni aparece en el informe, aunque venga en la lista", () => {
+    const report = buildAccountingReport({
+      reservations: [],
+      expenses: [
+        expense({ id: "vigente", amountCents: 40_000 }),
+        expense({ id: "anulado", amountCents: 99_000, voidedAt: new Date("2026-05-05T10:00:00.000Z"), voidedReason: "cargado dos veces" })
+      ]
+    });
+
+    expect(report.expenses.map((entry) => entry.id)).toEqual(["vigente"]);
+    expect(report.totals.expenseCents).toBe(40_000);
+    expect(report.expensesByCategory).toEqual([
+      { id: "FUEL", label: "Combustible", amountCents: 40_000, currency: "ARS" }
+    ]);
+  });
+
+  it("si el mes tiene sólo anulados, el total queda en cero", () => {
+    const report = buildAccountingReport({
+      reservations: [],
+      expenses: [expense({ id: "anulado", voidedAt: new Date("2026-05-05T10:00:00.000Z") })]
+    });
+
+    expect(report.expenses).toEqual([]);
+    expect(report.totals.expenseCents).toBe(0);
   });
 });

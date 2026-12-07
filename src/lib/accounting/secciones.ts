@@ -7,11 +7,13 @@
  * (por ejemplo `?gasto=combustible` o `?pageSueldos=2`), se abre esa sección.
  */
 
-export const SECCIONES = ["resumen", "ingresos", "sueldos", "egresos", "viajes"] as const;
+export const SECCIONES = ["resumen", "dia", "ingresos", "sueldos", "egresos", "viajes"] as const;
 export type Seccion = (typeof SECCIONES)[number];
 
 export const ETIQUETA_SECCION: Record<Seccion, string> = {
   resumen: "Resumen",
+  // El día: lo que entró y lo que salió con fecha de hoy, para no esperar al cierre del mes (6-dic).
+  dia: "Día",
   ingresos: "Ingresos",
   sueldos: "Sueldos",
   egresos: "Egresos",
@@ -22,6 +24,7 @@ export const ETIQUETA_SECCION: Record<Seccion, string> = {
 
 /** Los parámetros propios de cada tabla (los que agregó #461 y los de egresos de #192). */
 const PARAMETROS: Record<Exclude<Seccion, "resumen">, readonly string[]> = {
+  dia: ["fecha"],
   ingresos: ["vista", "semana", "dia", "desde", "hasta", "qIngresos", "driverId", "pageIngresos", "ordenIngresos", "dirIngresos", "colsIngresos"],
   sueldos: ["qSueldos", "rolSueldo", "estadoSueldo", "pageSueldos", "ordenSueldos", "dirSueldos", "colsSueldos"],
   egresos: ["gasto", "orden", "dir", "page"],
@@ -33,7 +36,7 @@ type Params = Record<string, string | string[] | undefined>;
 export function seccionDeContabilidad(params: Params): Seccion {
   const pedida = typeof params.seccion === "string" ? params.seccion : undefined;
   if (pedida && (SECCIONES as readonly string[]).includes(pedida)) return pedida as Seccion;
-  for (const seccion of ["ingresos", "sueldos", "egresos", "viajes"] as const) {
+  for (const seccion of ["dia", "ingresos", "sueldos", "egresos", "viajes"] as const) {
     if (PARAMETROS[seccion].some((clave) => params[clave])) return seccion;
   }
   return "resumen";

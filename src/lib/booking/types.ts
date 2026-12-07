@@ -270,6 +270,8 @@ export type AdminReservationRowDto = {
   hasReceipt: boolean;
   receiptFileName: string | null;
   receiptUploadedAt: Date | null;
+  /** Motivo con el que se canceló. `null` en las que canceló el sistema sin dejar motivo. */
+  cancellationReason?: string | null;
   createdAt: Date;
   /** Hora de salida en Argentina («10:00»), sólo si se conoce: salida programada o vuelo. */
   travelTime?: string | null;

@@ -9,7 +9,7 @@ import type { ServiceMove } from "./editar/service-options";
 /** Lo que eligió el operador: `null` = se queda en el servicio actual. */
 export type ServiceMoveDraft =
   | { mode: "SEATED"; scheduleId: string; routeId: string; priceCents: number }
-  | { mode: "AIRPORT"; flightId: string; direction: "ARRIVAL" | "DEPARTURE" }
+  | { mode: "AIRPORT"; flightId: string; direction: "ARRIVAL" | "DEPARTURE"; allowStarted?: boolean }
   | { mode: "CHAPELCO"; serviceDate: string; ascentSlot: string }
   | null;
 
@@ -24,6 +24,8 @@ type VueloDelDia = {
   privateBookable?: boolean;
   bookable: boolean;
   reason: string | null;
+  /** El vuelo o su recorrida ya arrancaron (#577). */
+  started?: boolean;
 };
 
 const hora = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -80,6 +82,8 @@ function VueloFields({ service, disabled, error, onChange }: Props & { service: 
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [flightId, setFlightId] = useState(service.currentFlightId ?? "");
+  // La oficina puede mover a un vuelo que ya salió; se pide confirmación explícita (#577).
+  const [puedeMoverYaSalido, setPuedeMoverYaSalido] = useState(false);
 
   useEffect(() => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
@@ -102,10 +106,11 @@ function VueloFields({ service, disabled, error, onChange }: Props & { service: 
     ? flights.some((flight) => service.isPrivate ? flight.privateBookable : flight.bookable) ? "Elegí un vuelo para cambiar la reserva a ese día."
       : "No hay vuelos disponibles para ese día. Elegí otra fecha."
     : undefined);
-  const elegir = (id: string, nextDate = date) => {
+  const elegir = (id: string, nextDate = date, allowStarted = puedeMoverYaSalido) => {
     setFlightId(id);
     const vuelo = flights.find((item) => item.id === id);
-    onChange(!vuelo || id === service.currentFlightId ? null : { mode: "AIRPORT", flightId: id, direction: vuelo.direction },
+    onChange(!vuelo || id === service.currentFlightId ? null
+      : { mode: "AIRPORT", flightId: id, direction: vuelo.direction, allowStarted: allowStarted || undefined },
       !nextDate || (nextDate !== service.currentDate && !vuelo));
   };
 
@@ -123,6 +128,16 @@ function VueloFields({ service, disabled, error, onChange }: Props & { service: 
           }}>
         <FieldError id="reservation-flight-date-error" message={dateError} />
       </TemporalField>
+      <label className="reservation-edit-wide">
+        <input type="checkbox" name="moveAllowStarted" checked={puedeMoverYaSalido}
+          disabled={disabled || loading}
+          onChange={(event) => {
+            const next = event.target.checked;
+            setPuedeMoverYaSalido(next);
+            if (flightId) elegir(flightId, date, next);
+          }} />
+        {" "}El pasajero se adelantó: mover a un vuelo que ya salió (o cuya recorrida arrancó)
+      </label>
       <label>
         Vuelo
         <select name="moveFlightId" value={flights.some((item) => item.id === flightId) ? flightId : ""} disabled={disabled || loading}
@@ -132,11 +147,14 @@ function VueloFields({ service, disabled, error, onChange }: Props & { service: 
           {flights.map((vuelo) => {
             const actual = vuelo.id === service.currentFlightId;
             const disponible = service.isPrivate ? vuelo.privateBookable : vuelo.bookable;
+            // Un vuelo que ya salió o cuya recorrida arrancó se puede elegir si el operador lo confirma (#577).
+            const movibleYaSalido = Boolean(vuelo.started) && puedeMoverYaSalido;
             return (
-              <option key={vuelo.id} value={vuelo.id} disabled={!actual && !disponible}>
+              <option key={vuelo.id} value={vuelo.id} disabled={!actual && !disponible && !movibleYaSalido}>
                 {vuelo.direction === "ARRIVAL" ? "Arribo" : "Salida"} {vuelo.number}{vuelo.airline ? ` (${vuelo.airline})` : ""} · {hora.format(new Date(vuelo.scheduledAt))}
                 {vuelo.source === "ITINERARIO" ? ` · ${avisoItinerario}` : ""}
-                {actual ? " (actual)" : disponible ? (service.isPrivate ? "" : ` · ${vuelo.available} libres`) : ` · ${vuelo.reason ?? "no disponible"}`}
+                {actual ? " (actual)" : disponible ? (service.isPrivate ? "" : ` · ${vuelo.available} libres`)
+                  : movibleYaSalido ? " · ya salió" : ` · ${vuelo.reason ?? "no disponible"}`}
               </option>
             );
           })}

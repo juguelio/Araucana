@@ -1,4 +1,4 @@
-import { ACCOUNTING_CATEGORY_LABELS, type AccountingCategory, type AccountingReport } from "./types";
+import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_METHOD_LABELS, type AccountingCategory, type AccountingReport } from "./types";
 
 /**
  * Armado de las hojas del Excel contable, sin dependencias de escritura: filas planas
@@ -45,15 +45,15 @@ export function centsToAmount(cents: number) {
   return Math.round(cents) / 100;
 }
 
-const money = (cents: number): ExportCell => ({ v: centsToAmount(cents), fmt: "money" });
-const date = (value: Date): ExportCell => ({
+export const money = (cents: number): ExportCell => ({ v: centsToAmount(cents), fmt: "money" });
+export const date = (value: Date): ExportCell => ({
   v: new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate())),
   fmt: "date"
 });
-const int = (value: number): ExportCell => ({ v: value, fmt: "int" });
-const text = (value: string | null | undefined): ExportCell => ({ v: value ?? "" });
+export const int = (value: number): ExportCell => ({ v: value, fmt: "int" });
+export const text = (value: string | null | undefined): ExportCell => ({ v: value ?? "" });
 
-function categoria(value: string) {
+export function categoria(value: string) {
   return ACCOUNTING_CATEGORY_LABELS[value as AccountingCategory] ?? value;
 }
 
@@ -171,10 +171,12 @@ export function buildExportSheets(report: AccountingReport, meta: ExportMeta): E
     .map((expense) => [
       date(expense.occurredAt),
       text(categoria(expense.category)),
+      text(expense.vendor ?? ""),
       text(expense.vehicle?.name ?? "Sin nave asignada"),
       text(expense.user ? persona(expense) : ""),
       money(expense.amountCents),
       text(expense.currency || "ARS"),
+      text(expense.method ? EXPENSE_METHOD_LABELS[expense.method as keyof typeof EXPENSE_METHOD_LABELS] ?? expense.method : ""),
       text(expense.salaryPeriod ?? ""),
       text(expense.notes ?? "")
     ]);
@@ -236,10 +238,10 @@ export function buildExportSheets(report: AccountingReport, meta: ExportMeta): E
     },
     {
       name: "Gastos",
-      header: ["Fecha", "Categoría", "Nave", "Persona", "Importe", "Moneda", "Período sueldo", "Observaciones"],
-      widths: [12, 20, 26, 24, 14, 10, 16, 44],
+      header: ["Fecha", "Categoría", "Proveedor", "Nave", "Persona", "Importe", "Moneda", "Medio", "Período sueldo", "Observaciones"],
+      widths: [12, 20, 26, 26, 24, 14, 10, 14, 16, 44],
       rows: gastos,
-      rightColumns: [4]
+      rightColumns: [5]
     },
     {
       name: "Sueldos",

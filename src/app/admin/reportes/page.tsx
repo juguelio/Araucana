@@ -16,7 +16,7 @@ import {
 import { createMonthPeriod, createRangePeriod, getAccountingReport } from "@/lib/accounting/service";
 import { mesVecino } from "@/lib/accounting/sueldos";
 import { plata as formatCurrency } from "../clientes/corporativos/formato";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentAccountingReaderOrRedirect } from "@/lib/auth/admin";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { prisma } from "@/lib/db/prisma";
 import "./reportes.css";
@@ -51,7 +51,7 @@ const esDia = (valor?: string) => Boolean(valor && /^\d{4}-\d{2}-\d{2}$/.test(va
 const porcentaje = (valor: number | null) => (valor === null ? "—" : `${valor.toLocaleString("es-AR", { maximumFractionDigits: 1 })} %`);
 
 export default async function ReportsPage({ searchParams }: ReportsPageProps) {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentAccountingReaderOrRedirect();
   const params = (await searchParams) ?? {};
   const hoy = argentinaDateKey(new Date());
   const mesDeHoy = hoy.slice(0, 7);
@@ -91,6 +91,15 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   }
   if (vehicleId) exportParams.set("vehicleId", vehicleId);
   const exportHref = `${BASE}/export?${exportParams}`;
+  // El paquete del contador: el mismo mes, más las hojas de anulados y adelantos (#572).
+  const paqueteParams = new URLSearchParams();
+  if (hayRango) {
+    paqueteParams.set("from", desde);
+    paqueteParams.set("to", hasta);
+  } else {
+    paqueteParams.set("month", mes);
+  }
+  const paqueteHref = `${BASE}/paquete?${paqueteParams}`;
 
   // Cifras por moneda, cada una con la variación contra el período anterior.
   const totales = totalsByCurrency(report);
@@ -163,6 +172,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       action={<div className="inline-actions">
         <Link className="ghost-button" href={`/admin/contabilidad?month=${hayRango ? desde.slice(0, 7) : mes}`}>Contabilidad del mes</Link>
         <a className="button" href={exportHref} download>Descargar Excel</a>
+        <a className="ghost-button" href={paqueteHref} download>Paquete del contador</a>
       </div>}
     >
       <SelectorDeVista

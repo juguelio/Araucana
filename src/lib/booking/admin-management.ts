@@ -94,7 +94,11 @@ export const reservationManagementSchema = z.discriminatedUnion("operation", [
      */
     move: z.discriminatedUnion("mode", [
       z.object({ mode: z.literal("SEATED"), scheduleId: z.string().min(1, "Elegí la salida.") }),
-      z.object({ mode: z.literal("AIRPORT"), flightId: z.string().min(1, "Elegí el vuelo.") }),
+      z.object({
+        mode: z.literal("AIRPORT"), flightId: z.string().min(1, "Elegí el vuelo."),
+        /** El operador confirmó mover la reserva a un vuelo o recorrida que ya arrancó (#577). */
+        allowStarted: z.boolean().optional()
+      }),
       z.object({
         mode: z.literal("CHAPELCO"),
         serviceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Elegí una fecha válida."),
@@ -332,7 +336,7 @@ export async function manageReservation(code: string, command: ReservationOperat
           const financial = command.operation === "edit" ? command.financial : command;
           if (financial?.operation === "price") {
             if (!canEditReservationTotal(status, payment)) {
-              throw new BookingError("PAYMENT_LOCKED", "Revisá el estado de la reserva y del pago antes de corregir el precio.");
+              throw new BookingError("PAYMENT_LOCKED", "El precio sólo se puede cambiar mientras no haya plata registrada: si ya hay un pago aprobado, corregí el pago.");
             }
             await tx.reservation.update({ where: { id }, data: { totalCents: financial.totalCents } });
             if (payment) await tx.payment.update({ where: { reservationId: id }, data: { amountCents: financial.totalCents } });
@@ -424,7 +428,7 @@ export async function manageReservation(code: string, command: ReservationOperat
               movida = true;
             } else if (move.mode === "AIRPORT" && move.flightId !== reservation.airportDetails?.flightId) {
               if (!reservation.airportDetails) throw new BookingError("RESERVATION_LOCKED", "La reserva no tiene los datos del vuelo.");
-              const vuelo = await lugarEnVuelo(tx, move.flightId, pedido, privada);
+              const vuelo = await lugarEnVuelo(tx, move.flightId, pedido, privada, { permitirYaSalido: move.allowStarted === true });
               if (privada) await tx.airportVehicleAssignment.deleteMany({ where: { privateReservationId: id } });
               // Otro sentido = otra tarifa: la ruta del sentido del vuelo manda, igual que en el alta.
               if (vuelo.direction !== reservation.airportDetails.direction) {

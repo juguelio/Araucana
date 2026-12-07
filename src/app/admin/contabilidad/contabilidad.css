@@ -16,6 +16,37 @@
 .cont-ingresos { margin-bottom: 16px; }
 .cont-ingresos-total { display: grid; gap: 4px; text-align: right; font-size: 18px; font-variant-numeric: tabular-nums; }
 .cont-ingresos-total strong { font-size: 20px; }
+/* Acciones de cada egreso (corregir / anular) y los anulados del mes, que no suman. */
+.cont-tabla-egresos .cont-c-acciones .inline-actions { flex-wrap: nowrap; gap: 4px; }
+.cont-tabla-egresos .cont-c-acciones .ghost-button { padding: 2px 8px; font-size: 12px; }
+/* Comprobantes (7-dic): la factura del egreso y la foto del cobro, pegadas al movimiento. */
+.cont-comprobantes { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.cont-comprobante-chip {
+  display: inline-flex; align-items: center; gap: 3px; max-width: 14rem;
+  padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: 999px;
+  background: #fff; color: var(--ink); font-size: 11px; text-decoration: none;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cont-comprobante-chip:hover { border-color: var(--ink); }
+.cont-comprobante-subir summary {
+  cursor: pointer; font-size: 11px; color: var(--ink-muted);
+  border: 1px dashed var(--line-strong); border-radius: 999px; padding: 1px 7px;
+}
+.cont-comprobante-subir form { display: grid; gap: 6px; margin: 6px 0 0; font-size: 12px; }
+.cont-comprobante-subir input[type="file"] { max-width: 14rem; font-size: 11px; }
+.cont-comprobante-borrar { display: grid; gap: 4px; margin-top: 6px; }
+
+.cont-anulados { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--line-strong); border-radius: 10px; }
+.cont-anulados summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--ink-muted); }
+.cont-anulados ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.cont-anulados li { display: flex; align-items: baseline; gap: 10px; font-size: 13px; color: var(--ink-muted); }
+.cont-anulados li strong { color: var(--ink-muted); text-decoration: line-through; }
+.cont-anulados li small { display: block; font-size: 12px; }
+
+/* Período Mes · Día pegado a la barra: es la misma pantalla mirada por mes o por día (6-dic). */
+.cont-periodo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.cont-periodo .cont-vistas { margin: 0 0 14px; }
+.cont-periodo .modulo-barra { flex: 1 1 24rem; }
 .cont-vistas { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 12px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2, #f6f0e5); width: fit-content; }
 .cont-vista { padding: 6px 12px; border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 700; text-decoration: none; }
 .cont-vista:hover { background: var(--surface); }
@@ -156,6 +187,46 @@
 .cont-deudas .cont-num { white-space: normal; }
 .cont-detalle-deuda { margin-top: 1rem; }
 
+/* La cuenta del cliente (#543): reservas con acciones en la lista de deudas. */
 .cont-detalle-deuda .cont-deudas li { flex-wrap: wrap; }
 .cont-detalle-deuda .cont-deudas li > div:first-child { flex: 1 1 15rem; }
 .cont-acciones-reserva { display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
+
+/* Subida del reporte de YPF desde Egresos: el mismo importador que Naves → Consumos. */
+.cont-importar-ypf { display: flex; flex-wrap: wrap; align-items: end; gap: .35rem .75rem; margin: .5rem 0 .75rem; }
+.cont-importar-ypf label { display: grid; gap: .25rem; font-size: 12px; color: #55606b; }
+.cont-importar-ypf input[type="file"] { max-width: 22rem; }
+.cont-importar-ypf small { flex-basis: 100%; }
+
+/* Mes cerrado: el número no se toca hasta reabrirlo, y la pantalla lo dice. */
+.cont-cerrado {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-left: 4px solid #8c2f1e;
+  border-radius: 10px;
+  background: #fdf6f2;
+  color: #6b2a1a;
+  font-size: 13px;
+}
+
+/* Reabierto por excepción: no es un error, es una excepción con hora de vencimiento. */
+.cont-reabierto {
+  border-left-color: #8a6d1f;
+  background: #fdf9ee;
+  color: #6b5418;
+}
+
+/* Sueldo: el importe y el botón para cambiarlo viven en la misma celda. */
+.cont-sueldo-celda { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.cont-sueldo-celda .ghost-button,
+.cont-sueldo-celda .cont-falta-dato { font-size: 12px; padding: 2px 8px; }
+
+/* Adelantos del mes: el total en la celda y, al abrir, cada adelanto con corregir y anular. */
+.cont-adelantos summary { cursor: pointer; font-size: 13px; }
+.cont-adelantos summary::marker { color: var(--ink-muted); }
+.cont-adelantos ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; text-align: left; }
+.cont-adelantos li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; }
+.cont-adelanto-dato { color: var(--ink-muted); }
+.cont-adelanto-dato small { color: var(--ink-muted); font-weight: 700; }
+.cont-adelantos .inline-actions { flex-wrap: nowrap; gap: 4px; }

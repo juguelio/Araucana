@@ -89,6 +89,16 @@ svg {
   gap: 12px;
 }
 
+/* La araucaria de la marca (el árbol del logo) como marcador: el SVG es máscara y el color lo pone
+   `currentColor`, así el mismo archivo sirve en el panel claro y en cualquier fondo. */
+.brand-mark {
+  display: inline-block;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: url("/logo-iso.svg") center / contain no-repeat;
+  mask: url("/logo-iso.svg") center / contain no-repeat;
+}
+
 .brand-name {
   display: block;
   font-family: var(--display);

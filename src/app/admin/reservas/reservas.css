@@ -194,6 +194,8 @@
 
 /* Cancelada (#108): se sigue viendo, apagada. */
 .reservas-row-cancelled { background: #efece5; }
+/* El motivo de la cancelación, en la misma fila: gris, una línea y con puntos suspensivos si es largo. */
+.reservas-fila-motivo { max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-muted); font-style: italic; }
 .reservas-row-cancelled .reservas-fila-ruta,
 .reservas-row-cancelled .reservas-fila-nombre,
 .reservas-row-cancelled .reservas-fila-hora { color: var(--ink-muted); }

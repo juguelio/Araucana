@@ -3,9 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { SECCIONES } from "@/lib/accounting/secciones";
-import { createAccountingEntry, parseAccountingEntryInput } from "@/lib/accounting/service";
+import { cerrarMes, fechaYHora, reabrirMes } from "@/lib/accounting/cierre";
+import { createAccountingEntry, createDriverAdvance, parseAccountingEntryInput, settleDriverAdvances, updateAccountingEntry, updateDriverAdvance, updateUserSalary, voidAccountingEntry, voidDriverAdvance } from "@/lib/accounting/service";
+import { mesDelReporteYpf } from "@/lib/accounting/fuel";
+import { setIvaInformativo } from "@/lib/accounting/iva";
+import { adjuntarComprobante, borrarComprobante, type AttachmentTarget } from "@/lib/accounting/attachments";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
+import { recordAudit } from "@/lib/audit/record";
+import { importarConsumos } from "@/lib/fleet/importar-consumos";
+import { ReporteInvalido, leerReporteYpf } from "@/lib/fleet/reporte-ypf";
 import { errorState, type AdminFormState } from "../form-state";
 
 function value(formData: FormData, key: string) {
@@ -41,7 +48,10 @@ export async function createExpenseAction(_state: AdminFormState, formData: Form
       amount: value(formData, "amount"),
       occurredAt: value(formData, "occurredAt"),
       vehicleId: value(formData, "vehicleId"),
-      notes: value(formData, "notes")
+      vendor: value(formData, "vendor"),
+      method: value(formData, "method"),
+      notes: value(formData, "notes"),
+      ivaRate: value(formData, "ivaRate")
     });
 
     await createAccountingEntry(input, actor);
@@ -53,8 +63,205 @@ export async function createExpenseAction(_state: AdminFormState, formData: Form
   noticeRedirect("/admin/contabilidad", "Egreso guardado.", value(formData, "volverA"), value(formData, "volverSeccion"));
 }
 
+/** Corregir un egreso ya cargado: importe, fecha, taller, medio o nave. */
+export async function updateExpenseAction(_state: AdminFormState, formData: FormData): Promise<AdminFormState> {
+  const actor = await getCurrentAdminOrRedirect();
+
+  try {
+    const id = value(formData, "id");
+    if (!id) throw new Error("No sabemos qué egreso corregir: recargá la página.");
+
+    const input = parseAccountingEntryInput({
+      category: value(formData, "category"),
+      amount: value(formData, "amount"),
+      occurredAt: value(formData, "occurredAt"),
+      vehicleId: value(formData, "vehicleId"),
+      vendor: value(formData, "vendor"),
+      method: value(formData, "method"),
+      notes: value(formData, "notes"),
+      ivaRate: value(formData, "ivaRate")
+    });
+
+    await updateAccountingEntry(id, input, actor);
+  } catch (error) {
+    return errorState(error instanceof Error ? error.message : "No pudimos corregir el egreso.");
+  }
+
+  revalidateAccountingPaths();
+  noticeRedirect("/admin/contabilidad", "Egreso corregido.", value(formData, "volverA"), value(formData, "volverSeccion"));
+}
+
+/**
+ * Anular: el gasto deja de sumar pero la fila queda con su motivo. No se borra porque el contador
+ * tiene que poder explicar por qué no está.
+ */
+export async function voidExpenseAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  let notice = "Egreso anulado: dejó de sumar en los totales.";
+
+  try {
+    await voidAccountingEntry(value(formData, "id"), value(formData, "motivo"), actor);
+  } catch (error) {
+    notice = error instanceof Error ? error.message : "No pudimos anular el egreso.";
+  }
+
+  revalidateAccountingPaths();
+  noticeRedirect("/admin/contabilidad", notice, value(formData, "volverA"), value(formData, "volverSeccion"));
+}
+
+/**
+ * Cerrar el mes (7-dic): desde ahí no se carga, corrige ni anula nada con fecha de ese mes. Es lo que
+ * hace que el Excel que bajó el contador siga siendo el número que mandó.
+ */
+export async function cerrarMesAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const mes = value(formData, "volverA");
+  let notice = "Mes cerrado.";
+
+  try {
+    await cerrarMes(value(formData, "period"), value(formData, "note"), actor);
+    notice = "Mes cerrado: lo que sigue entra como ajuste del mes siguiente.";
+  } catch (error) {
+    notice = error instanceof Error ? error.message : "No pudimos cerrar el mes.";
+  }
+
+  revalidateAccountingPaths();
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
+}
+
+/** Reabrir es una decisión con motivo, y queda en la auditoría. No borra el cierre. */
+export async function reabrirMesAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const mes = value(formData, "volverA");
+  let notice = "Mes reabierto.";
+
+  try {
+    const horas = Number(value(formData, "horas") || 24);
+    if (!Number.isFinite(horas) || horas <= 0) throw new Error("Elegí cuánto tiempo queda reabierto.");
+    const hasta = new Date(Date.now() + horas * 3600_000);
+    await reabrirMes(value(formData, "period"), value(formData, "motivo"), hasta, actor);
+    notice = `Mes reabierto hasta el ${fechaYHora(hasta)}: después vuelve a cerrarse solo.`;
+  } catch (error) {
+    notice = error instanceof Error ? error.message : "No pudimos reabrir el mes.";
+  }
+
+  revalidateAccountingPaths();
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
+}
+
+/**
+ * Adelanto a un chofer: sale plata hoy y se descuenta del sueldo del mes. El egreso se crea solo; el
+ * operador no tiene que cargarlo dos veces.
+ */
+export async function createAdvanceAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  let notice = "Adelanto registrado.";
+  const mes = value(formData, "volverA");
+
+  try {
+    const driverId = value(formData, "driverId");
+    const driver = await prisma.user.findFirst({ where: { id: driverId, role: "DRIVER", isActive: true }, select: { id: true } });
+    if (!driver) throw new Error("Elegí un chofer activo.");
+
+    const input = parseAccountingEntryInput({
+      category: "DRIVER_ADVANCE",
+      amount: value(formData, "amount"),
+      occurredAt: value(formData, "occurredAt"),
+      userId: driver.id,
+      method: value(formData, "method"),
+      notes: value(formData, "notes")
+    });
+
+    await createDriverAdvance(
+      {
+        driverId: driver.id,
+        amountCents: input.amountCents,
+        currency: input.currency,
+        occurredAt: input.occurredAt,
+        method: input.method ?? null,
+        notes: input.notes ?? null
+      },
+      actor
+    );
+    notice = `Adelanto registrado: se descuenta del sueldo${mes ? ` de ${mes}` : ""}.`;
+  } catch (error) {
+    notice = error instanceof Error ? error.message : "No pudimos registrar el adelanto.";
+  }
+
+  revalidateAccountingPaths();
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
+}
+
+/** Corregir un adelanto: mueve el egreso y el descuento del sueldo juntos, y queda en la auditoría. */
+export async function updateAdvanceAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const mes = value(formData, "volverA");
+  let notice = "Adelanto corregido.";
+
+  try {
+    const input = parseAccountingEntryInput({
+      category: "DRIVER_ADVANCE",
+      amount: value(formData, "amount"),
+      occurredAt: value(formData, "occurredAt"),
+      method: value(formData, "method"),
+      notes: value(formData, "notes")
+    });
+
+    await updateDriverAdvance(
+      value(formData, "id"),
+      {
+        driverId: value(formData, "driverId"),
+        amountCents: input.amountCents,
+        currency: input.currency,
+        occurredAt: input.occurredAt,
+        method: input.method ?? null,
+        notes: input.notes ?? null
+      },
+      actor
+    );
+  } catch (error) {
+    notice = error instanceof Error ? error.message : "No pudimos corregir el adelanto.";
+  }
+
+  revalidateAccountingPaths();
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
+}
+
+/** Anular un adelanto: deja de descontarse del sueldo y su egreso sale de los totales, con motivo. */
+export async function voidAdvanceAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const mes = value(formData, "volverA");
+  let notice = "Adelanto anulado: dejó de descontarse del sueldo.";
+
+  try {
+    await voidDriverAdvance(value(formData, "id"), value(formData, "motivo"), actor);
+  } catch (error) {
+    notice = error instanceof Error ? error.message : "No pudimos anular el adelanto.";
+  }
+
+  revalidateAccountingPaths();
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
+}
+
+/** El sueldo pactado se carga y se corrige acá, en la fila de Sueldos, sin abrir Usuarios. */
+export async function updateSalaryAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const mes = value(formData, "volverA");
+  let notice = "Sueldo actualizado.";
+
+  try {
+    await updateUserSalary(value(formData, "userId"), value(formData, "amount"), value(formData, "currency"), actor);
+  } catch (error) {
+    notice = error instanceof Error ? error.message : "No pudimos guardar el sueldo.";
+  }
+
+  revalidateAccountingPaths();
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
+}
+
 export async function createSalaryPaymentAction(_state: AdminFormState, formData: FormData): Promise<AdminFormState> {
   const actor = await getCurrentAdminOrRedirect();
+  let descontados = 0;
 
   try {
     const userId = value(formData, "userId");
@@ -86,10 +293,141 @@ export async function createSalaryPaymentAction(_state: AdminFormState, formData
     });
 
     await createAccountingEntry(input, actor);
+    // El pago del sueldo del mes cierra los adelantos de ese mes: si no, se descontarían dos veces.
+    if (input.salaryPeriod) descontados = await settleDriverAdvances(user.id, input.salaryPeriod);
   } catch (error) {
     return errorState(error instanceof Error ? error.message : "No pudimos registrar el pago.");
   }
 
   revalidateAccountingPaths();
-  noticeRedirect("/admin/contabilidad", "Pago de sueldo registrado.", value(formData, "volverA"), value(formData, "volverSeccion"));
+  noticeRedirect(
+    "/admin/contabilidad",
+    descontados ? `Pago de sueldo registrado. ${descontados === 1 ? "1 adelanto descontado" : `${descontados} adelantos descontados`}.` : "Pago de sueldo registrado.",
+    value(formData, "volverA"),
+    value(formData, "volverSeccion")
+  );
+}
+
+/**
+ * El reporte de YPF Ruta también se sube desde Contabilidad → Egresos (pedido del operador: «que se
+ * pueda cargar desde ambos lados»). Es el mismo importador idempotente y la misma tabla `FuelLoad`
+ * que usa Naves → Consumos: subirlo dos veces no duplica plata, y el gasoil sigue entrando como
+ * egreso derivado en lectura, con la fecha de cada carga.
+ */
+export async function importarReporteYpfAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const archivo = formData.get("archivo");
+
+  if (!(archivo instanceof File) || archivo.size === 0) {
+    noticeRedirect("/admin/contabilidad", "Elegí el archivo del reporte de YPF.", undefined, "egresos");
+  }
+
+  // El redirect final NO va dentro del try: `redirect()` tira NEXT_REDIRECT y el catch lo convierte
+  // en «no se pudo leer el archivo» aunque las cargas ya estén importadas (pasó en la verificación).
+  let filas: Awaited<ReturnType<typeof leerReporteYpf>>;
+  let resumen: Awaited<ReturnType<typeof importarConsumos>>;
+
+  try {
+    filas = await leerReporteYpf(Buffer.from(await archivo.arrayBuffer()));
+    resumen = await importarConsumos(filas);
+  } catch (error) {
+    const motivo = error instanceof ReporteInvalido ? error.message : "No se pudo leer el archivo.";
+    noticeRedirect("/admin/contabilidad", motivo, undefined, "egresos");
+  }
+
+  await recordAudit(prisma, {
+    actor: { id: actor.id, name: actor.name ?? actor.email ?? "Admin", role: actor.role },
+    action: "IMPORT",
+    entity: "VEHICLE",
+    summary: `Reporte de YPF Ruta importado desde Contabilidad: ${archivo.name}`,
+    changes: {
+      cargas: { before: null, after: String(resumen.creadas) },
+      repetidas: { before: null, after: String(resumen.yaEstaban) },
+      sinUnidad: { before: null, after: String(resumen.sinUnidad) }
+    }
+  });
+
+  // La tarjeta de combustible y los consumos por nave viven en Naves: se refrescan también.
+  revalidatePath("/admin/naves");
+  revalidatePath("/admin/naves/consumos");
+  revalidateAccountingPaths();
+
+  const aviso =
+    `Reporte de YPF importado: ${resumen.creadas} ${resumen.creadas === 1 ? "carga nueva" : "cargas nuevas"}` +
+    `${resumen.yaEstaban ? ` · ${resumen.yaEstaban} ya estaban` : ""}` +
+    `${resumen.sinUnidad ? ` · ${resumen.sinUnidad} sin unidad` : ""}.`;
+  // Se abre el mes del reporte, no el que se estaba mirando: el archivo suele ser del mes anterior.
+  noticeRedirect("/admin/contabilidad", aviso, mesDelReporteYpf(filas) ?? undefined, "egresos");
+}
+
+/**
+ * Volver a la pantalla exacta desde donde se subió el comprobante (Contabilidad, la cuenta de un
+ * cliente o la ficha de un viaje), con el aviso. `volver` ya viene con su `?cliente=…&month=…`.
+ */
+function volverCon(aviso: string, volver: string): never {
+  let url: URL;
+  try {
+    url = new URL(volver, "http://araucana.local");
+  } catch {
+    url = new URL("/admin/contabilidad", "http://araucana.local");
+  }
+  url.searchParams.set("notice", aviso);
+  url.searchParams.set("n", Date.now().toString(36));
+  redirect(`${url.pathname}?${url.searchParams.toString()}`);
+}
+
+/**
+ * Adjuntar la factura de un egreso o el comprobante de un cobro de viaje especial. Se puede aunque el
+ * mes esté cerrado: adjuntar evidencia no cambia ningún número (borrarla sí está bloqueado).
+ */
+export async function attachReceiptAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const volver = value(formData, "volver") || "/admin/contabilidad";
+  const target = value(formData, "target") as AttachmentTarget;
+
+  try {
+    const archivo = formData.get("file");
+    if (!(archivo instanceof File) || archivo.size === 0) {
+      throw new Error("No llegó el archivo. Elegí de nuevo el comprobante (PDF, JPG o la foto del celular).");
+    }
+    if (target !== "ENTRY" && target !== "TRIP_PAYMENT") throw new Error("¿A qué movimiento se lo adjuntamos?");
+
+    await adjuntarComprobante({ target, targetId: value(formData, "targetId"), file: archivo, actor });
+  } catch (error) {
+    volverCon(error instanceof Error ? error.message : "No pudimos adjuntar el comprobante.", volver);
+  }
+
+  revalidateAccountingPaths();
+  volverCon("Comprobante adjuntado.", volver);
+}
+
+export async function deleteReceiptAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const volver = value(formData, "volver") || "/admin/contabilidad";
+
+  try {
+    await borrarComprobante(value(formData, "id"), actor);
+  } catch (error) {
+    volverCon(error instanceof Error ? error.message : "No pudimos borrar el comprobante.", volver);
+  }
+
+  revalidateAccountingPaths();
+  volverCon("Comprobante eliminado.", volver);
+}
+
+/**
+ * Prende o apaga el IVA informativo. No toca ningún egreso cargado: apagarlo sólo esconde el campo.
+ */
+export async function setIvaInformativoAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const volver = value(formData, "volver") || "/admin/contabilidad";
+
+  try {
+    await setIvaInformativo(value(formData, "on") === "on", actor);
+  } catch (error) {
+    volverCon(error instanceof Error ? error.message : "No pudimos cambiar el modo IVA.", volver);
+  }
+
+  revalidateAccountingPaths();
+  volverCon(value(formData, "on") === "on" ? "IVA informativo prendido." : "IVA informativo apagado.", volver);
 }

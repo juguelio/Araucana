@@ -149,7 +149,7 @@ export function filtrarLiquidaciones(filas: readonly FilaDeSueldo[], filtros: Fi
   });
 }
 
-export const ORDEN_DE_LIQUIDACIONES = ["persona", "dias", "salidas", "horas", "sueldo", "pagado", "falta", "estado"] as const;
+export const ORDEN_DE_LIQUIDACIONES = ["persona", "dias", "salidas", "horas", "sueldo", "pagado", "adelantos", "falta", "estado"] as const;
 export type OrdenDeLiquidacion = (typeof ORDEN_DE_LIQUIDACIONES)[number];
 export const ORDEN_DE_LIQUIDACIONES_POR_DEFECTO: OrdenDeListado<OrdenDeLiquidacion> = { columna: "persona", direccion: "asc" };
 
@@ -162,6 +162,7 @@ export function ordenarLiquidaciones(filas: readonly FilaDeSueldo[], orden: Orde
     // Monedas distintas no se comparan entre sí: primero la moneda, después el importe.
     sueldo: (fila) => fila.sueldoCents === null ? null : `${fila.moneda} ${String(fila.sueldoCents).padStart(15, "0")}`,
     pagado: (fila) => `${fila.moneda} ${String(fila.pagadoCents).padStart(15, "0")}`,
+    adelantos: (fila) => `${fila.moneda} ${String(fila.adelantoCents).padStart(15, "0")}`,
     falta: (fila) => fila.pendienteCents === null ? null : `${fila.moneda} ${String(fila.pendienteCents).padStart(15, "0")}`,
     estado: (fila) => fila.estado
   });
@@ -174,6 +175,7 @@ export const COLUMNAS_DE_LIQUIDACIONES = [
   { id: "horas", etiqueta: "Horas" },
   { id: "sueldo", etiqueta: "Sueldo" },
   { id: "pagado", etiqueta: "Pagado" },
+  { id: "adelantos", etiqueta: "Adelantos" },
   { id: "falta", etiqueta: "Falta" },
   { id: "estado", etiqueta: "Estado" }
 ] as const;

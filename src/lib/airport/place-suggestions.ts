@@ -1,3 +1,4 @@
+import { numberedStreetReference } from "./numbered-street";
 import { localStreetReference, streetKey } from "./street-reference";
 import { z } from "zod";
 import { ApiError } from "@/lib/api/responses";
@@ -32,7 +33,7 @@ export type AirportPlaceSuggestion = {
   isLodging?: true;
   locationMatch?: "address" | "establishment";
   coordinateSourceUrl?: string;
-  coordinateSource?: "georef" | "locationiq" | "photon";
+  coordinateSource?: "georef" | "locationiq" | "photon" | "osm";
   approximate: boolean;
 };
 
@@ -304,7 +305,10 @@ function nearbyDowntownReference(street: string, number: string, city: string): 
 }
 
 async function suggestStreetAddress(name: string, context: string, address: NonNullable<ReturnType<typeof splitStreetAddress>>, signal: AbortSignal, scope: SearchScope) {
-  const locality = context.split(",")[0].trim() || airportSearchLocality;
+  const areas = context.split(",").map(part => part.trim());
+  const locality = areas.find(part => normalizePlaceText(part) === normalizePlaceText(airportSearchLocality))
+    || areas[0] || airportSearchLocality;
+  const block = numberedStreetReference(address.street, address.number, locality);
   const nearby = nearbyDowntownReference(address.street, address.number, locality);
   // Las calles homónimas pueden compartir municipio. Una cuadra verificada permite
   // descartar un punto a kilómetros de esa altura incluso si la etiqueta coincide.
@@ -315,14 +319,17 @@ async function suggestStreetAddress(name: string, context: string, address: NonN
   const exact = Array.isArray(named)
     ? named.filter((match) => plausible(match.point) && matchesLocality(match.label, locality) && matchesStreetNumber(match.label, street, address.number))
     : [];
-  const exactos = exact.filter((match) => match.precision === "exact" && !match.approximate);
-  // Un punto «interpolado» del proveedor no decide antes que el nomenclador municipal (#361): si no hay
-  // una altura exacta, se sigue con GeoRef y recién al final se usa el del proveedor como respaldo.
-  if (exactos.length || signal.aborted) return exactos.length ? exactos : exact;
+  // Un proveedor puede devolver la calle y altura correctas con el pin en una calle paralela.
+  const exactos = exact.filter(match => match.precision === "exact" && !match.approximate &&
+    (!block?.point || (match.point && Math.hypot((match.point[0] - block.point[0]) * 111200,
+      (match.point[1] - block.point[1]) * 85000) <= 45)));
+  if (signal.aborted) return [];
+  if (exactos.length) return block ? exactos.map(match => ({ ...match, label: block.label })) : exactos;
+  if (block) return [block];
 
   const localNunez = nunezStreet.has(street) && normalizePlaceText(locality.split(",")[0]) === normalizePlaceText(airportSearchLocality);
   const officialQuery = localNunez ? `Doctor Ernesto Luis Núñez ${address.number}` : name;
-  const official = await lookupStreetAddresses(officialQuery, context.split(",")[0], signal).catch(() => []);
+  const official = await lookupStreetAddresses(officialQuery, locality, signal).catch(() => []);
   const suggestions: AirportPlaceSuggestion[] = [];
   const requestedStreet = streetKey(localNunez ? "Doctor Ernesto Luis Núñez" : address.street);
   const sameStreet = official.filter((match) => streetKey(match.calle.nombre) === requestedStreet

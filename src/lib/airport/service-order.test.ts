@@ -18,6 +18,7 @@ import {
   plata,
   recortarDireccion,
   SERVICE_ORDER_COLUMNS,
+  FILAS_LIBRES_PARA_ANOTAR,
   serviceOrderRow,
   type ServiceOrderReservationInput
 } from "./service-order";
@@ -194,9 +195,19 @@ describe("orden de servicio del aeropuerto", () => {
     expect(paymentLabel("PENDING", 0, "ARS", "   ")).toBe("Voucher");
     expect(paymentLabel("PENDING", 0, "ARS", null)).toBe("Voucher");
     const monto = plata(475000);
-    expect(paymentLabel("PENDING", 475000, "ARS", " El Claro ")).toBe(`Cobrar ${monto}\nVoucher · El Claro`);
-    expect(paymentLabel("REJECTED", 475000, "ARS", "El Claro")).toBe(`Rechazado ${monto}\nVoucher · El Claro`);
+    expect(paymentLabel("PENDING", 475000, "ARS", " El Claro ")).toBe(`Cobrar ${monto} · El Claro`);
+    expect(paymentLabel("REJECTED", 475000, "ARS", "El Claro")).toBe(`Rechazado ${monto} · El Claro`);
+    expect(paymentLabel("APPROVED", 475000, "ARS", "El Claro")).toBe(`Pagado ${monto} · El Claro`);
     expect(paymentLabel(null, 475000, "ARS", "  ")).toBe(`Cobrar ${monto}`);
+  });
+
+  it("no dice «Voucher» cuando hay algo por cobrar (grupo del 5-dic)", () => {
+    // «Sólo dice voucher cuando está pago 100 % por la agencia»: si el chofer tiene que cobrar, el
+    // papel no puede decir voucher o el chofer no cobra.
+    for (const status of ["PENDING", "REJECTED", null]) {
+      expect(paymentLabel(status, 475000, "ARS", "El Claro")).not.toMatch(/Voucher/i);
+    }
+    expect(paymentLabel("PENDING", 0, "ARS", "El Claro")).toBe("Voucher · El Claro");
   });
 
   it("la planilla impresa lleva «Voucher · agencia» y el origen en Derivado por", async () => {
@@ -216,10 +227,54 @@ describe("orden de servicio del aeropuerto", () => {
     expect(textos.some((t) => t.startsWith("Cobrar"))).toBe(false);
   });
 
-  it("muestra el voucher debajo del saldo en la hoja y en la celda de pago de Excel", async () => {
+  it("la banda del vuelo muestra la cantidad de pasajeros más grande que el importe", async () => {
+    // Pedido del cliente (7-dic): en el mostrador se lee primero cuántos suben.
+    const blocks = buildServiceOrderBlocks([reserva({ passengerCount: 5 })]);
+    const buffer = await buildServiceOrderWorkbook({ date: "2026-12-07", generatedAt: new Date("2026-12-07T12:00:00Z") }, blocks);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+    const sheet = workbook.getWorksheet("Orden de servicio");
+
+    let banda: { runs: Array<{ font?: { size?: number; bold?: boolean }; text?: string }>; fuente?: { size?: number } } | null = null;
+    sheet?.eachRow((row) => row.eachCell((cell) => {
+      const valor = cell.value as { richText?: Array<{ font?: { size?: number; bold?: boolean }; text?: string }> } | null;
+      if (valor?.richText?.some((run) => (run.text ?? "").includes("pasajeros"))) {
+        banda = { runs: valor.richText, fuente: (cell.font ?? undefined) as { size?: number } };
+      }
+    }));
+
+    expect(banda).not.toBeNull();
+    const [cantidad, resto] = banda!.runs;
+    expect(cantidad.text).toBe("5");
+    expect(cantidad.font?.size).toBe(13);
+    expect(cantidad.font?.bold).toBe(true);
+    expect(resto.text).toContain("pasajeros");
+    expect(resto.font?.size ?? 10).toBeLessThan(13);
+  });
+
+  it("cada orden termina con dos renglones en blanco para lo que el chofer vende en el aeropuerto", async () => {
+    const blocks = buildServiceOrderBlocks([reserva()]);
+    const buffer = await buildServiceOrderWorkbook({ date: "2026-12-07", generatedAt: new Date("2026-12-07T12:00:00Z") }, blocks);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+    const hoja = workbook.worksheets[0];
+    const filas = hoja.getRows(1, hoja.rowCount)!;
+
+    const renglonPasajero = filas.find((fila) => fila.getCell(1).value === "Matías Faur")!;
+    const subtotal = filas.find((fila) => fila.getCell(1).value === tituloDelTotal(blocks[0]))!;
+    expect(subtotal.number - renglonPasajero.number - 1).toBe(FILAS_LIBRES_PARA_ANOTAR);
+
+    for (let numero = renglonPasajero.number + 1; numero < subtotal.number; numero += 1) {
+      const fila = hoja.getRow(numero);
+      const conValor = SERVICE_ORDER_COLUMNS.filter((_, indice) => fila.getCell(indice + 1).value != null);
+      expect(conValor).toEqual([]);
+    }
+  });
+
+  it("con saldo a cobrar la celda dice el monto y la agencia, sin la palabra voucher", async () => {
     const agencia = "Agencia de Viajes El Claro";
     const blocks = buildServiceOrderBlocks([reserva({ totalCents: 475000, paymentStatus: "PENDING", referredBy: agencia })]);
-    const pago = `Cobrar ${plata(475000)}\nVoucher · ${agencia}`;
+    const pago = `Cobrar ${plata(475000)} · ${agencia}`;
     expect(serviceOrderRow(blocks[0].passengers[0])[SERVICE_ORDER_COLUMNS.indexOf("Pago")]).toBe(pago);
     expect(blocks[0].totalCents).toBe(475000);
 
@@ -229,8 +284,7 @@ describe("orden de servicio del aeropuerto", () => {
     const fila = workbook.worksheets[0].getRows(1, workbook.worksheets[0].rowCount)!
       .find(row => row.getCell(5).value === agencia)!;
     expect(fila.getCell(6).value).toBe(pago);
-    expect(fila.getCell(6).alignment.wrapText).toBe(true);
-    expect(fila.height).toBeGreaterThan(30);
+    expect(String(fila.getCell(6).value)).not.toMatch(/Voucher/i);
   });
 
   it("el DNI va solo y el pasaporte se aclara", () => {

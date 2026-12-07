@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { NOMBRES_POR_HOJA, PUNTOS, enDosRenglones, hojasDelCartel, medidaDelCartel } from "./cartel";
+import { NOMBRES_POR_HOJA, PUNTOS, ZONA, anchoDelRenglon, enDosRenglones, hojasDelCartel, medidaDelCartel } from "./cartel";
+
+/** Ancho real del renglón en em, medido en Chrome con Arial 800 y mayúsculas (que es como se imprime). */
+const MEDIDOS: Record<string, number> = { Martinez: 5.166, Montenegro: 7.278, Ochoteco: 5.778 };
 
 describe("medidaDelCartel", () => {
   it("un nombre solo va bien grande (partido en nombre y apellido), sin pasarse del ancho", () => {
@@ -7,8 +10,26 @@ describe("medidaDelCartel", () => {
     expect(columnas).toBe(1);
     expect(renglones).toEqual([["Soledad", "Martinez"]]);
     expect(puntos).toBeGreaterThanOrEqual(100);
-    // El renglón más largo (8 letras × 0,7 de alto cada una) entra en los 265 mm de la hoja.
-    expect(8 * 0.7 * puntos * 0.3528).toBeLessThanOrEqual(265);
+    expect(MEDIDOS.Martinez * puntos * 0.3528).toBeLessThanOrEqual(ZONA.ancho);
+  });
+
+  it("los apellidos anchos (M, O, W) entran con aire: no se cortan contra el borde", () => {
+    // Con 0,7 por letra estos tres se pasaban de los 265 mm de la hoja y el cliente los vio cortados.
+    for (const nombre of ["Oscar Montenegro", "Marta Ochoteco"]) {
+      const { puntos } = medidaDelCartel([nombre]);
+      const renglon = Object.keys(MEDIDOS).find((r) => nombre.includes(r))!;
+      const anchoMm = MEDIDOS[renglon] * puntos * 0.3528;
+      expect(anchoMm).toBeLessThanOrEqual(ZONA.ancho * 0.92 + 0.01);
+      expect(anchoMm).toBeGreaterThan(ZONA.ancho * 0.8);
+    }
+  });
+
+  it("mide letra por letra, no con un promedio", () => {
+    expect(anchoDelRenglon("Ochoteco")).toBeCloseTo(5.778, 3);
+    expect(anchoDelRenglon("Montenegro")).toBeCloseTo(7.278, 3);
+    expect(anchoDelRenglon("www")).toBeCloseTo(3 * 0.944, 3);
+    // Un carácter fuera de la tabla se mide como el más ancho: se achica de más, nunca se corta.
+    expect(anchoDelRenglon("€")).toBe(0.944);
   });
 
   it("con más nombres achica; con muchos cortos pasa a dos columnas", () => {

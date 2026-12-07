@@ -6,7 +6,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
 import { hashPassword, verifyPassword } from "./password";
 import { extractBearerToken, SESSION_COOKIE_NAME, toPublicUser } from "./session";
-import { isAdminRole, isOfficeRole } from "./roles";
+import { isAccountingRole, isAdminRole, isOfficeRole } from "./roles";
 
 const JWT_ISSUER = "araucana";
 const JWT_AUDIENCE = "araucana-api";
@@ -221,6 +221,16 @@ export async function requireAuthenticatedUser(request: Request) {
   if (!user) throw new AuthorizationError();
   if (!user.isActive) throw new ApprovalRequiredError();
   return toPublicUser(user);
+}
+
+/**
+ * Contador: entra sólo a mirar y descargar. La exportación del mes es su pantalla principal, así que
+ * se pide esta versión del permiso y no la de administrador.
+ */
+export async function requireAccountingUser(request: Request) {
+  const user = await requireAuthenticatedUser(request);
+  if (!isAccountingRole(user.role)) throw new AuthorizationError("Se requiere acceso a contabilidad");
+  return user;
 }
 
 export async function requireAdminUser(request: Request) {

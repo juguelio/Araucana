@@ -95,6 +95,58 @@ export function tripPaymentTotals(totalCents: number | null, payments: readonly 
   return { paid, balance: totalCents === null ? null : totalCents - paid };
 }
 
+/**
+ * El importe tal como lo escribe el operador («100.000», «100.000,50», «100000»). `parseMoney` sólo
+ * acepta un separador decimal, así que un importe con puntos de miles se rechazaba con «Ingresá una
+ * fecha y un importe válidos» aunque el número estuviera bien (7-dic). Se normaliza antes de parsear:
+ * los puntos son miles y la coma es decimal, que es como se escribe la plata acá.
+ */
+export function normalizarImporteDeCobro(raw: string): string {
+  const limpio = raw.trim();
+  if (/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(limpio)) return limpio.replace(/\./g, "");
+  return limpio;
+}
+
+/**
+ * ¿Este viaje admite cobros? (7-dic) La única razón para no admitirlos es que el viaje no sea cobrable
+ * —cancelado o incluido en otro servicio— o que ya tenga el máximo de cobros. El precio acordado y el
+ * saldo **no** habilitan ni bloquean: un viaje «por confirmar» se cobra igual, porque el cobro llega
+ * antes de que se acuerde el precio.
+ */
+export function sePuedeCobrar(viaje: {
+  status: string;
+  billingMode: string;
+  payments: unknown;
+}): boolean {
+  if (viaje.status === "CANCELLED" || viaje.billingMode === "INCLUDED") return false;
+  const guardados = z.array(paymentSchema).safeParse(viaje.payments);
+  return (guardados.success ? guardados.data.length : 0) < MAX_TRIP_PAYMENTS;
+}
+
+/**
+ * Cuánto se puede cobrar como máximo. Sólo hay tope cuando hay un precio acordado mayor a cero: sin
+ * precio no hay contra qué comparar, y bloquearlo dejaba viajes sin poder cargar el cobro que ya
+ * estaba en la mano. `excluyendoId` permite editar un cobro sin que se compare consigo mismo.
+ */
+export function topeDeCobro(
+  totalCents: number | null,
+  payments: readonly PaymentInput[],
+  excluyendoId?: string
+): number | null {
+  if (totalCents === null || totalCents <= 0) return null;
+  const otros = excluyendoId ? payments.filter((payment) => payment.id !== excluyendoId) : payments;
+  return totalCents - otros.reduce((sum, payment) => sum + (parseMoney(payment.amount) ?? 0), 0);
+}
+
+/**
+ * Saca un cobro cargado por error (importe, fecha o forma de pago equivocados). Trabaja por `id` del
+ * cobro, no por posición: el JSON se ordena al insertar y una pestaña vieja no tiene por qué tener el
+ * mismo orden. Si el id no está, devuelve la misma lista para que el llamador lo detecte por largo.
+ */
+export function sinElPago(payments: readonly PaymentInput[], paymentId: string): PaymentInput[] {
+  return payments.filter((payment) => payment.id !== paymentId);
+}
+
 export function tripContactLabel(trip: { contact: string | null; contactName: string | null; contactPhone: string | null }) {
   return [trip.contactName, trip.contactPhone].filter(Boolean).join(" · ") || trip.contact;
 }

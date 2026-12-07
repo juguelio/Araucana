@@ -321,7 +321,10 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
   const pickupName = formData.has("pickupName") ? value(formData, "pickupName") : undefined;
   // Cambio de servicio: el formulario manda sólo el campo del tipo de reserva y sólo si cambió.
   const move = formData.has("moveScheduleId") ? { mode: "SEATED", scheduleId: value(formData, "moveScheduleId") }
-    : formData.has("moveFlightId") ? { mode: "AIRPORT", flightId: value(formData, "moveFlightId") }
+    : formData.has("moveFlightId") ? {
+      mode: "AIRPORT", flightId: value(formData, "moveFlightId"),
+      ...(formData.get("moveAllowStarted") === "on" ? { allowStarted: true } : {})
+    }
       : formData.has("moveServiceDate") ? { mode: "CHAPELCO", serviceDate: value(formData, "moveServiceDate"), ascentSlot: value(formData, "moveAscentSlot") }
         : undefined;
   const financial = priceChanged || paymentChanged ? {

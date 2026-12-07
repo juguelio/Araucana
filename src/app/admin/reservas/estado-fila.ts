@@ -91,3 +91,14 @@ export function estadoDeFila(reserva: Fila, { esAdmin }: { esAdmin: boolean }): 
 
   return { etiqueta, tono, accion, disabilityFare, canViewReceipt, puedeRegistrarPago, puedeSubirComprobante, validaPagoManual, revisaDocumentacion, cancelada, pagada };
 }
+
+/**
+ * Qué motivo muestra la fila de una reserva cancelada (7-dic). Las que canceló el sync antes de que
+ * se saque esa regla quedaron sin motivo: se dicen así, no se inventa uno.
+ */
+export function motivoDeCancelacion(
+  reserva: Pick<AdminReservationRowDto, "status" | "cancellationReason">
+): string | null {
+  if (reserva.status !== "CANCELLED") return null;
+  return reserva.cancellationReason?.trim() || "sin motivo registrado";
+}

@@ -3,6 +3,7 @@
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { useActionState } from "react";
 import { GRAVEDADES, GRAVEDAD_LABEL } from "@/lib/vehicles/ficha";
+import { EXPENSE_METHODS, EXPENSE_METHOD_LABELS } from "@/lib/accounting/types";
 import { AdminFormAlert, AdminSubmitButton, FieldError } from "../../form-ui";
 import { initialAdminFormState, type AdminFormState } from "../../form-state";
 
@@ -90,9 +91,24 @@ export function RepairForm({
         <input name="amount" inputMode="decimal" placeholder="Ej: 85000" required />
       </label>
       <TemporalField label="Fecha" name="occurredAt" kind="date" defaultValue={hoyEnArgentina()} required />
+      <label>
+        Taller o proveedor
+        <input name="vendor" maxLength={120} placeholder="Ej: Taller Pérez" />
+      </label>
+      <label>
+        Con qué se pagó
+        <select name="method" required defaultValue="">
+          <option value="" disabled>Elegí una opción</option>
+          {EXPENSE_METHODS.map((method) => (
+            <option key={method} value={method}>
+              {EXPENSE_METHOD_LABELS[method]}
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="span-2">
         Qué se arregló
-        <input name="notes" maxLength={1000} placeholder="Ej: cambio de pastillas y discos, taller Pérez" />
+        <input name="notes" maxLength={1000} placeholder="Ej: cambio de pastillas y discos" />
       </label>
       {danios.length > 0 ? (
         <label className="span-2">

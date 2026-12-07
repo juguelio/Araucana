@@ -8,7 +8,7 @@ import { estadoSegunHorario, fechaDelTablero, fetchFidsBoard, mapFidsStatus } fr
 import { fetchSchedules, type FlightDirection } from "@/lib/airport/provider";
 import { esHorarioPublicado, fuentesRetiradas } from "@/lib/airport/data-quality";
 import { prisma } from "@/lib/db/prisma";
-import { reconciliarReservasDeVuelosPasados } from "@/lib/airport/reservation-cleanup";
+import { confirmarReservasPagadas } from "@/lib/airport/reservation-cleanup";
 import { getAirLabsKey } from "@/lib/settings/app-settings";
 import { recordAuditBestEffort, type AuditActor } from "@/lib/audit/record";
 import { guardarObservaciones, observacionDeAirLabs, observacionDelTablero, type ObservacionPendiente } from "@/lib/airport/observations";
@@ -531,11 +531,12 @@ export async function syncAirportFlights(opts: { days?: number; actor?: AuditAct
   resumen.observaciones = await guardarObservaciones(syncRunId, lecturas);
 
   // El sync es el único proceso que corre todos los días sin que nadie lo pida: es el lugar para
-  // cerrar las reservas de vuelos que ya pasaron y quedaron abiertas.
-  const reservas = await reconciliarReservasDeVuelosPasados();
-  if (reservas.confirmadas > 0 || reservas.canceladas > 0) {
+  // confirmar las reservas que ya están pagas. No cancela nada: cancelar es una decisión de la
+  // oficina, con motivo y con nombre.
+  const reservas = await confirmarReservasPagadas();
+  if (reservas.confirmadas > 0) {
     resumen.repetidosConReservas.push(
-      `reservas cerradas: ${reservas.confirmadas} confirmadas (pago aprobado), ${reservas.canceladas} canceladas (vuelo pasado sin pago)`
+      `reservas confirmadas: ${reservas.confirmadas} (el pago ya estaba aprobado)`
     );
   }
 

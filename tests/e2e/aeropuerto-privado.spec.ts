@@ -125,6 +125,39 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   expect(await db.reservation.count({ where: { airportDetails: { flightId: flight.id } } })).toBe(2);
 });
 
+test("editar la cantidad de pasajeros por parada conserva el precio del traslado privado", async ({ page }) => {
+  const suffix = randomUUID().slice(0, 8);
+  const email = `edicion-${suffix}@example.com`;
+  const password = `Test-${suffix}`;
+  const serviceDate = "2032-10-07";
+  const routeSlug = `edicion-${suffix}`;
+  const flightNumber = `AR${suffix}`.toUpperCase();
+  await db.user.create({ data: { email, role: "SECRETARY", isActive: true, passwordHash: await bcrypt.hash(password, 4) } });
+  const headers = await login(page.request, email, password);
+  await db.travelRoute.create({ data: { slug: routeSlug, from: "Aeropuerto", to: "San Martín", via: "Directo",
+    durationMin: 60, priceCents: 100000, category: "Argentina", bookingMode: "AIRPORT", specialType: "ARRIVAL", description: "Traslado", stops: [] } });
+  await db.flight.create({ data: { number: flightNumber, direction: "ARRIVAL", origin: "Aeroparque",
+    scheduledAt: new Date(`${serviceDate}T15:00:00-03:00`), source: "MANUAL" } });
+  const response = await page.request.post("/api/v1/airport/reservations?source=admin", { headers, data: {
+    routeSlug, serviceDate, flightNumber, direction: "ARRIVAL", passengerCount: 3,
+    passenger: { firstName: "Ana", lastName: "Díaz", phone: "+5492944123456", email: "", documentType: "DNI", documentId: "" },
+    privateTransfer: { totalCents: 900000, stops: [{ destination: "River House", passengers: 1 }, { destination: "Centro", passengers: 2 }] }
+  } });
+  expect(response.ok(), await response.text()).toBe(true);
+  const { reservation } = await response.json();
+  await page.goto(`/admin/reservas/${reservation.code}/editar`);
+  const first = page.getByLabel("Pasajeros en la parada 1", { exact: true });
+  await expect(first).toHaveValue("1");
+  await first.fill("3");
+  await page.getByRole("button", { name: "Guardar pasajeros y paradas" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Traslado privado actualizado" })).toBeVisible();
+  await page.reload();
+  await expect(first).toHaveValue("3");
+  await expect(page.getByLabel("Pasajeros en la parada 2", { exact: true })).toHaveValue("2");
+  expect(await db.reservation.findUniqueOrThrow({ where: { code: reservation.code }, include: { airportDetails: true } }))
+    .toMatchObject({ passengerCount: 5, totalCents: 900000, airportDetails: { pickupAddress: "River House (3 pax) · Centro (2 pax)" } });
+});
+
 test("ida y vuelta privada conserva la tarifa de cada tramo y permite asignar la nave al crear", async ({ request }) => {
   const suffix = randomUUID().slice(0, 8);
   const email = `vuelta-${suffix}@example.com`;
@@ -354,7 +387,7 @@ test("el tablero suma dos naves privadas y dos públicas con sus choferes en el 
   const reserva = await db.reservation.findUniqueOrThrow({ where: { id: original.privateReservationId! } });
   await page.goto(`/admin/reservas/${reserva.code}`);
   await anotarDireccion(page, "Destino 1", "Hotel del Lago");
-  await page.getByRole("button", { name: "Guardar paradas", exact: true }).click();
+  await page.getByRole("button", { name: "Guardar pasajeros y paradas", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Traslado privado actualizado" })).toBeVisible();
   const editada = await db.airportReservationDetails.findUniqueOrThrow({ where: { reservationId: reserva.id } });
   expect(editada.privateStops).toMatchObject([{ destination: "Hotel del Lago", passengers: 10 }]);
