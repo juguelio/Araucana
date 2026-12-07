@@ -332,7 +332,7 @@ export async function manageReservation(code: string, command: ReservationOperat
           const financial = command.operation === "edit" ? command.financial : command;
           if (financial?.operation === "price") {
             if (!canEditReservationTotal(status, payment)) {
-              throw new BookingError("PAYMENT_LOCKED", "Revisá el estado de la reserva y del pago antes de corregir el precio.");
+              throw new BookingError("PAYMENT_LOCKED", "El precio sólo se puede cambiar mientras no haya plata registrada: si ya hay un pago aprobado, corregí el pago.");
             }
             await tx.reservation.update({ where: { id }, data: { totalCents: financial.totalCents } });
             if (payment) await tx.payment.update({ where: { reservationId: id }, data: { amountCents: financial.totalCents } });
