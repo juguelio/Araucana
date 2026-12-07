@@ -47,6 +47,8 @@ import { formatoHoras, resumenPorChofer } from "@/lib/public-service/workdays";
 import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
 import { instantesEnHusoArgentino } from "@/lib/accounting/fuel";
 import { ivaInformativoActivo } from "@/lib/accounting/iva";
+import { egresosRecurrentes, etiquetaDeMes, mesesDelRango } from "@/lib/accounting/recurring";
+import { Recurrentes } from "./recurrentes";
 import { setIvaInformativoAction } from "./actions";
 import { cerrarMesAction, createAdvanceAction, createExpenseAction, createSalaryPaymentAction, importarReporteYpfAction, reabrirMesAction, updateAdvanceAction, updateExpenseAction, updateSalaryAction, voidAdvanceAction, voidExpenseAction } from "./actions";
 import { DiaDeContabilidad } from "./dia-de-contabilidad";
@@ -269,6 +271,31 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   // IVA informativo: es un modo que se prende y se apaga. Apagado, la pantalla y el formulario son
   // exactamente los de antes; prendido, aparece la alícuota y la columna de IVA.
   const ivaActivo = await ivaInformativoActivo();
+
+  // Recurrentes (7-dic): se calculan sobre los últimos doce meses cerrando en el elegido, no sobre el
+  // mes suelto. Se consulta sólo cuando se abre la sección: no cuesta nada en las otras.
+  const desdeRecurrentes = new Date(Date.UTC(period.from.getUTCFullYear(), period.from.getUTCMonth() - 11, 1));
+  const hastaRecurrentes = new Date(Date.UTC(period.from.getUTCFullYear(), period.from.getUTCMonth() + 1, 0));
+  const mesesRecurrentes = mesesDelRango(desdeRecurrentes, hastaRecurrentes);
+  const fechaIso = (fecha: Date) => fecha.toISOString().slice(0, 10);
+  // Consulta acotada: el informe de doce meses armaría ingresos, sueldos y combustible para que la
+  // vista tire todo menos los egresos. Acá alcanza con los campos que se agrupan.
+  const recurrentes =
+    seccion === "recurrentes"
+      ? egresosRecurrentes(
+          await prisma.accountingEntry.findMany({
+            where: {
+              occurredAt: { gte: desdeRecurrentes, lt: new Date(Date.UTC(period.from.getUTCFullYear(), period.from.getUTCMonth() + 1, 1)) },
+              voidedAt: null
+            },
+            select: { category: true, amountCents: true, currency: true, occurredAt: true, vendor: true, ivaCents: true }
+          }),
+          mesesRecurrentes,
+          mes
+        )
+      : [];
+  // Un mes que todavía no empezó no tiene nada pendiente: se muestra lo que viene costando, sin reclamo.
+  const mesFuturo = mes > argentinaDateKey(new Date()).slice(0, 7);
   const cierre = await cierreDelMes(mes);
   const cerrado = estaCerrado(cierre);
   // Reabierto con vencimiento: la pantalla lo dice con hora, porque a esa hora vuelve a cerrarse solo.
@@ -1073,6 +1100,18 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
           hrefTamano={hrefTamano}
         />
       </section>
+      ) : null}
+
+      {seccion === "recurrentes" ? (
+        <Recurrentes
+          recurrentes={recurrentes}
+          meses={mesesRecurrentes}
+          mesActual={mes}
+          rangoLabel={`${etiquetaDeMes(mesesRecurrentes[0] ?? mes)} – ${etiquetaDeMes(mes)}`}
+          hrefExport={`/admin/reportes/export?from=${fechaIso(desdeRecurrentes)}&to=${fechaIso(hastaRecurrentes)}`}
+          ivaActivo={ivaActivo}
+          mesFuturo={mesFuturo}
+        />
       ) : null}
 
       {seccion === "egresos" ? (

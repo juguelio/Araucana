@@ -1,5 +1,6 @@
 import { buildAccountingWorkbook } from "@/lib/accounting/export";
 import { buildIvaSheet, ivaInformativoActivo } from "@/lib/accounting/iva";
+import { egresosRecurrentes, hojaRecurrentes, mesesDelRango } from "@/lib/accounting/recurring";
 import { exportFileName } from "@/lib/accounting/export-rows";
 import { createMonthPeriod, createRangePeriod, getAccountingReport } from "@/lib/accounting/service";
 import { AuthorizationError, requireAccountingUser } from "@/lib/auth/service";
@@ -45,7 +46,17 @@ export async function GET(request: Request) {
   };
 
   // Con el modo prendido, el libro suma la hoja de IVA informativo (no cambia ningún total).
-  const extra = (await ivaInformativoActivo()) ? [buildIvaSheet(report.expenses)] : [];
+  const ivaActivo = await ivaInformativoActivo();
+  const extra = ivaActivo ? [buildIvaSheet(report.expenses)] : [];
+
+  // Si el rango es de varios meses, la hoja de recurrentes tiene sentido (con un mes suelto, no:
+  // «recurrente» es justamente lo que se repite). Es la extracción para comparar contra el banco.
+  const mesesExport = mesesDelRango(period.from, new Date(period.to.getTime() - 1));
+  if (mesesExport.length > 1) {
+    // El IVA de la hoja sigue al interruptor: si está apagado, el libro no muestra una columna que la
+    // pantalla esconde.
+    extra.push(hojaRecurrentes(egresosRecurrentes(report.expenses, mesesExport), mesesExport, period.label, { ivaActivo }));
+  }
   const workbook = await buildAccountingWorkbook(report, meta, extra);
 
   await recordDownload(request, downloader, {

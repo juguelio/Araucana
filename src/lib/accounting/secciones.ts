@@ -7,7 +7,7 @@
  * (por ejemplo `?gasto=combustible` o `?pageSueldos=2`), se abre esa sección.
  */
 
-export const SECCIONES = ["resumen", "dia", "ingresos", "sueldos", "egresos", "viajes"] as const;
+export const SECCIONES = ["resumen", "dia", "ingresos", "sueldos", "egresos", "recurrentes", "viajes"] as const;
 export type Seccion = (typeof SECCIONES)[number];
 
 export const ETIQUETA_SECCION: Record<Seccion, string> = {
@@ -17,6 +17,9 @@ export const ETIQUETA_SECCION: Record<Seccion, string> = {
   ingresos: "Ingresos",
   sueldos: "Sueldos",
   egresos: "Egresos",
+  // Lo que se paga todos los meses (seguros, patente, alquiler): sirve para no olvidarse de cargarlo
+  // y para ver cuánto subió cada proveedor (7-dic).
+  recurrentes: "Recurrentes",
   // Lo que factura y debe cada cliente corporativo en viajes especiales (5-dic): es plata de la
   // empresa, así que vive acá y no en Clientes, donde entra la secretaría.
   viajes: "Viajes especiales"
@@ -28,6 +31,7 @@ const PARAMETROS: Record<Exclude<Seccion, "resumen">, readonly string[]> = {
   ingresos: ["vista", "semana", "dia", "desde", "hasta", "qIngresos", "driverId", "pageIngresos", "ordenIngresos", "dirIngresos", "colsIngresos"],
   sueldos: ["qSueldos", "rolSueldo", "estadoSueldo", "pageSueldos", "ordenSueldos", "dirSueldos", "colsSueldos"],
   egresos: ["gasto", "orden", "dir", "page"],
+  recurrentes: [],
   viajes: ["anio", "q", "orden", "cliente"]
 };
 

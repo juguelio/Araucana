@@ -230,3 +230,86 @@
 .cont-adelanto-dato { color: var(--ink-muted); }
 .cont-adelanto-dato small { color: var(--ink-muted); font-weight: 700; }
 .cont-adelantos .inline-actions { flex-wrap: nowrap; gap: 4px; }
+
+/* ── Recurrentes (7-dic) ─────────────────────────────────────────────────────────────
+   Una fila por proveedor, la serie de doce meses al lado. Es la vista de antes del
+   cierre: qué falta cargar y cuánto subió. */
+.rec-seccion { display: grid; gap: 14px; }
+.rec-cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.rec-bajada { margin: 4px 0 0; max-width: 62ch; }
+
+.rec-alerta {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-left: 4px solid #8a6d1f;
+  border-radius: 10px;
+  background: #fdf9ee;
+  color: #6b5418;
+  font-size: 13px;
+}
+
+.rec-tabla-envoltura { overflow-x: auto; }
+.rec-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rec-tabla th {
+  text-align: left;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  font-weight: 600;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line-strong);
+  white-space: nowrap;
+}
+.rec-tabla td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.rec-tabla tr[data-falta="true"] td:first-child { box-shadow: inset 3px 0 0 #8a6d1f; }
+.rec-proveedor { font-weight: 600; }
+.rec-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rec-centro { text-align: center; }
+.rec-mes { display: block; font-size: 10px; letter-spacing: 0.02em; }
+.rec-pie { margin: 0; font-size: 12px; }
+
+/* Estado del mes: cargado o falta. Sin verde/rojo de alarma: es una lista de tareas, no un error. */
+.rec-estado {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  border: 1px solid #b98a2a;
+  color: #7a5a12;
+  background: #fdf6e3;
+  white-space: nowrap;
+}
+.rec-estado[data-ok="true"] { border-color: var(--line-strong); color: var(--ink-muted); background: transparent; }
+
+/* Variación contra el promedio: rojo sólo cuando sube, que es lo que le importa al dueño. */
+.rec-var { font-variant-numeric: tabular-nums; }
+.rec-var[data-signo="sube"] { color: #8c2f1e; font-weight: 600; }
+.rec-var[data-signo="baja"] { color: #2f6b4f; font-weight: 600; }
+.rec-var[data-signo="igual"] { color: var(--ink-muted); }
+
+/* Serie: barras de 12 meses, alto relativo al máximo del proveedor. */
+.rec-serie { display: inline-flex; align-items: flex-end; gap: 3px; height: 28px; }
+.rec-barra {
+  width: 7px;
+  min-height: 3px;
+  border-radius: 2px 2px 0 0;
+  background: var(--ink-muted);
+  opacity: 0.55;
+}
+.rec-barra[data-vacio="true"] { background: transparent; border: 1px dashed var(--line-strong); min-height: 6px; opacity: 1; }
+.rec-barra[data-actual="true"] { opacity: 1; background: var(--ink); }
+
+/* En pantalla chica la tabla se desplaza en horizontal: la serie no se oculta, es el dato que se
+   mira. (Antes se escondía y la vista quedaba sin la única lectura mes a mes.) */
+@media (max-width: 760px) {
+  .rec-tabla-envoltura { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
+
+/* Aviso informativo (mes futuro): no es una tarea pendiente. */
+.rec-alerta-info {
+  border-left-color: var(--line-strong);
+  background: var(--card);
+  color: var(--ink-muted);
+}
