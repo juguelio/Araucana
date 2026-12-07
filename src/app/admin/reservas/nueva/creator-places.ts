@@ -62,6 +62,18 @@ export function matchingBases(query: string, choices: Lugar[]) {
   );
 }
 
+export type CreatorChoice = Lugar & { special?: true };
+
+export function matchingCreatorChoices(query: string, bases: Lugar[], specialBases?: Lugar[]): CreatorChoice[] {
+  const baseMatches = matchingBases(query, bases);
+  if (!specialBases || !query.trim()) return baseMatches;
+  const references = suggestRouteMapPlaces(query).map(place => ({ nombre: place.name, salidas: 0 }));
+  const others = baseChoices(matchingBases(query, specialBases), references);
+  const listed = new Set(baseMatches.map(place => claveDeLugar(place.nombre)));
+  return [...baseMatches, ...others.filter(place => !listed.has(claveDeLugar(place.nombre)))
+    .map(place => ({ ...place, special: true as const }))];
+}
+
 const legacyPlace = z.object({
   kind: z.enum(["airport", "locality", "stop", "lodging", "address"]),
   name: z.string().max(500),
@@ -108,13 +120,18 @@ export function airportEndpoints(from?: CreatorPlace, to?: CreatorPlace, previou
   return arrival ? { from: airport, to: to ?? sanMartin } : { from: from ?? sanMartin, to: airport };
 }
 
-export type CreatorNavigation = { keep?: ("tramos" | "vuelo" | "abrir")[]; swap?: boolean; openFirstFlight?: boolean };
+export type CreatorNavigation = {
+  keep?: ("tramos" | "vuelo" | "abrir")[];
+  swap?: boolean;
+  openFirstFlight?: boolean;
+  specialPlace?: { field: "origenEspecial" | "destinoEspecial"; name: string };
+};
 
 export function creatorHref(params: URLSearchParams, places: { from?: CreatorPlace; to?: CreatorPlace },
-  service?: CreatorService, { keep = [], swap = false, openFirstFlight = false }: CreatorNavigation = {}) {
+  service?: CreatorService, { keep = [], swap = false, openFirstFlight = false, specialPlace }: CreatorNavigation = {}) {
   const query = new URLSearchParams(params);
   // Estos campos pertenecen a un recorrido o vuelo anterior.
-  for (const key of ["desde", "hacia", "origenLugar", "destinoLugar", "servicio", "sentido", "tramos", "vuelo", "abrir", "notice"]) query.delete(key);
+  for (const key of ["desde", "hacia", "origenLugar", "destinoLugar", "origenEspecial", "destinoEspecial", "servicio", "sentido", "tramos", "vuelo", "abrir", "notice"]) query.delete(key);
   for (const key of keep) {
     const value = params.get(key);
     if (value) query.set(key, value);
@@ -133,5 +150,6 @@ export function creatorHref(params: URLSearchParams, places: { from?: CreatorPla
   for (const [key, place] of [["origenLugar", places.from], ["destinoLugar", places.to]] as const) {
     if (place && !(service === "regular" && place.kind === "airport")) query.set(key, place.name);
   }
+  if (service === "especial" && specialPlace) query.set(specialPlace.field, specialPlace.name);
   return creatorPath + (query.size ? "?" + query.toString() : "");
 }

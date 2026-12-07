@@ -14,6 +14,8 @@ const sma = { kind: "locality", name: "San Martín de los Andes", label: "San Ma
 const hotel = { name: "Hotel Paraíso Casa de Montaña", point: [-40.1509743, -71.3353727] };
 const traful = { kind: "locality", name: "Villa Traful", label: "Villa Traful", point: [-40.656, -71.401] };
 const name = `Creador ${token.slice(0, 8)}`;
+const baseSinSalidas = `Base ${token.slice(0, 8)}`;
+const destinoSinSalidas = `Cabecera ${token.slice(0, 8)}`;
 let excursionId: string;
 let vehicleId: string;
 let scheduleId: string;
@@ -25,6 +27,10 @@ test.beforeAll(async () => {
   const route = await db.travelRoute.create({ data: {
     slug: `ruta-${token}`, from: "San Martín de los Andes", to: "Villa Traful", via: "Siete Lagos",
     priceCents: 3000000, category: "Argentina", stops: [], durationMin: 135, description: "Ruta para probar el creador"
+  } });
+  await db.travelRoute.create({ data: {
+    slug: `sin-salidas-${token}`, from: baseSinSalidas, to: destinoSinSalidas, via: "Directo",
+    priceCents: 3000000, category: "Argentina", stops: [], durationMin: 60, description: "Ruta activa sin horarios"
   } });
   const schedule = await db.schedule.create({ data: { routeId: route.id, vehicleId,
     departureAt: new Date(date + "T12:00:00Z"), arrivalAt: new Date(date + "T14:15:00Z") } });
@@ -65,6 +71,66 @@ test("los cinco servicios siguen visibles al recorrer el formulario en escritori
       await button.click({ trial: true });
     }
   }
+});
+
+test("elegir Neuquén desde San Martín abre y guarda el viaje especial con un solo recorrido", async ({ page }) => {
+  await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ servicio: "regular", origenLugar: sma.name, date }));
+  await page.getByRole("button", { name: "Hacia", exact: true }).click();
+  const search = page.getByRole("combobox", { name: "Buscar destino" });
+  await search.fill("neuquen");
+  await expect(page.getByRole("option", { name: "Neuquén Viaje especial", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Transporte público", pressed: true })).toBeVisible();
+  await search.press("Enter");
+  await expect(page.getByRole("button", { name: "Viajes especiales", pressed: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Desde", { exact: true })).toHaveValue(sma.name);
+  await expect(page.getByLabel("Hacia", { exact: true })).toHaveValue("Neuquén");
+  await expect(page.getByLabel("Día de salida")).toHaveValue(date);
+  const client = name + " Neuquén";
+  await page.getByLabel("Hora de salida").fill("09:30");
+  await page.getByLabel("Cliente o grupo").fill(client);
+  await page.getByRole("button", { name: "Guardar viaje" }).click();
+  await expect(page).toHaveURL(/\/admin\/viajes-especiales\/[^/?]+\?guardado=1/);
+  const trips = await db.specialTrip.findMany({ where: { client } });
+  expect(trips).toHaveLength(1);
+  expect(trips[0].legs).toMatchObject([{ origin: sma.name, destination: "Neuquén" }]);
+});
+
+test("un lugar fuera del catálogo se elige como especial y conserva el otro extremo", async ({ page }) => {
+  const lugar = "Paraje Ñire & Coihue";
+  await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ destinoLugar: traful.name }));
+  await page.getByRole("button", { name: "Desde", exact: true }).click();
+  const search = page.getByRole("combobox", { name: "Buscar origen" });
+  await search.fill(lugar);
+  await search.press("Tab");
+  const action = page.getByRole("button", { name: `Usar «${lugar}» Viaje especial` });
+  await expect(action).toBeFocused();
+  await action.press("Enter");
+  await expect(page.getByRole("button", { name: "Viajes especiales", pressed: true })).toBeVisible();
+  await expect(page.getByLabel("Desde", { exact: true })).toHaveValue(lugar);
+  await expect(page.getByLabel("Hacia", { exact: true })).toHaveValue(traful.name);
+  await page.getByRole("button", { name: "Transporte público", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Desde", exact: true })).toContainText("Elegir origen");
+  await expect(page.getByRole("button", { name: "Hacia", exact: true })).toContainText(traful.name);
+});
+
+test("una ruta activa sin horarios sigue siendo regular y un tramo sin ruta pasa a especial", async ({ page }) => {
+  await page.goto("/admin/reservas/nueva?" + new URLSearchParams({
+    servicio: "regular", origenLugar: baseSinSalidas, destinoLugar: destinoSinSalidas
+  }));
+  await expect(page.getByRole("button", { name: "Transporte público", pressed: true })).toBeVisible();
+  await page.getByRole("button", { name: "Hacia", exact: true }).click();
+  await page.getByRole("combobox", { name: "Buscar destino" }).fill("Traful");
+  await page.getByRole("option", { name: "Villa Traful Viaje especial", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Viajes especiales", pressed: true })).toBeVisible();
+  await expect(page.getByLabel("Desde", { exact: true })).toHaveValue(baseSinSalidas);
+  await expect(page.getByLabel("Hacia", { exact: true })).toHaveValue(traful.name);
+  await page.getByRole("button", { name: "Transporte público", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Hacia", exact: true })).toContainText("Elegir destino");
+
+  await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ origenLugar: baseSinSalidas, destinoLugar: traful.name }));
+  await expect(page.getByRole("button", { name: "Viajes especiales", pressed: true })).toBeVisible();
+  await expect(page.getByLabel("Hacia", { exact: true })).toHaveValue(traful.name);
 });
 
 test("el viaje especial conserva el tramo base y permite elegir después el hotel del retiro", async ({ page }) => {

@@ -167,6 +167,12 @@
   }
 }
 
+@container (max-width: 480px) {
+  .itineraryBar[data-new] > [data-trip-place-control] {
+    grid-column: 1 / -1;
+  }
+}
+
 @container (max-width: 380px) {
   .itineraryBar :global(.trip-search-field) {
     padding-inline: 8px;

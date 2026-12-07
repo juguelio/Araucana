@@ -26,8 +26,8 @@ export async function OtherServiceForm({ service, from, to, params }: Props) {
     const hacia = params.hacia?.trim().slice(0, 500);
     const regreso = salida && desde && hacia
       ? { origen: desde, destino: hacia, salida, nave: params.nave ?? "", chofer: params.chofer ?? "" } : undefined;
-    const origen = regreso?.origen ?? from?.name ?? "";
-    const destino = regreso?.destino ?? to?.name ?? "";
+    const origen = regreso?.origen ?? from?.name ?? params.origenEspecial?.trim().slice(0, 500) ?? "";
+    const destino = regreso?.destino ?? to?.name ?? params.destinoEspecial?.trim().slice(0, 500) ?? "";
     return <TripEditPage embedded initialDate={date} clienteInicial={params.cliente?.trim().slice(0, 500)}
       regreso={regreso} initialLeg={{ origin: origen, destination: destino, departure: salida }} />;
   }

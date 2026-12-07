@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { airport, airportEndpoints, baseChoices, creatorHref, farePlace, matchingBases, readCreatorPlace, routePlace, sanMartin, serviceKey } from "./creator-places";
+import { airport, airportEndpoints, baseChoices, creatorHref, farePlace, matchingBases, matchingCreatorChoices, readCreatorPlace, routePlace, sanMartin, serviceKey } from "./creator-places";
 
 const bases = baseChoices([
   { nombre: airport.name, salidas: 0 },
@@ -19,6 +19,18 @@ describe("bases del creador de reservas", () => {
       expect(matchingBases(texto, bases)).toEqual([]);
       expect(readCreatorPlace(texto, bases)).toBeUndefined();
     }
+  });
+
+  it("prioriza las bases habilitadas y ofrece un viaje especial para los demás lugares buscados", () => {
+    expect(matchingCreatorChoices("", bases, bases)).toEqual(bases);
+    const neuquen = { nombre: "Neuquén", salidas: 0 };
+    expect(matchingCreatorChoices("nqn", bases, bases)[0]).toMatchObject({ nombre: neuquen.nombre, special: true });
+    const options = matchingCreatorChoices("neuquen", [neuquen], bases);
+    expect(options.map(({ nombre, special }) => [nombre, !!special])).toEqual([
+      ["Neuquén", false], ["Aeropuerto de Neuquén", true]
+    ]);
+    expect(matchingCreatorChoices("río", [], bases)).toMatchObject([{ nombre: "Río Hermoso", special: true }]);
+    expect(matchingCreatorChoices("neuquen", bases)).toEqual([]);
   });
 
   it("combina las variantes de la misma base y conserva el nombre que usa la salida", () => {

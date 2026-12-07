@@ -71,10 +71,14 @@ export default async function NewReservationPage({ searchParams }: {
   const allowed = origin ? destinosDesde(salidas, origin, rutas) : [];
   const destination = farePlace(to, allowed);
   // En «Hacia» la cantidad corresponde al tramo desde el origen seleccionado.
-  const otherDestinations = explicit === "regular" && origin ? [] : allPlaces.map(place => ({ ...place, salidas: 0 }));
+  const filterByOrigin = from && from.kind !== "airport" && (!explicit || explicit === "regular");
+  const otherDestinations = filterByOrigin ? [] : allPlaces.map(place => ({ ...place, salidas: 0 }));
   const destinations = explicit === "regular" ? baseChoices(allowed, otherDestinations, airportBase)
     : baseChoices(airportBase, allowed, otherDestinations);
   const direction = airportDirection(from, to);
+  if ((!explicit || explicit === "regular") && from && to && !direction && !destination) {
+    redirect(creatorHref(new URLSearchParams(params), { from, to }, "especial"));
+  }
   const service = explicit ?? (direction ? "aeropuerto" : origin && destination ? "regular" : undefined);
   const query = new URLSearchParams(params);
   query.delete("date");
@@ -84,7 +88,7 @@ export default async function NewReservationPage({ searchParams }: {
   // Invertir el mismo par conserva la carga del privado. Otra base inicia un nuevo retiro.
   const transferBase = direction === "ARRIVAL" ? to : from;
 
-  let booking = <BookingRoutePanel />;
+  let booking = service === "especial" ? null : <BookingRoutePanel />;
   if (service === "aeropuerto" && direction) {
     booking = (
       <AeropuertoAlta key={transferBase?.name ?? sma} unified agencia={params.agencia} creatorHref={creatorHref(query, endpoints, "aeropuerto")}
@@ -103,15 +107,12 @@ export default async function NewReservationPage({ searchParams }: {
       <section className="admin-section alta-pagina">
         <AirportSwapGuard>
           <CreatorSearch {...endpoints} service={service} explicit={explicit} origins={allPlaces}
-            destinations={destinations}>
+            destinations={destinations} hasRegularRoute={Boolean(destination)}>
             {booking}
             {service === "aeropuerto" && !direction && <p role="status">Elegí Aeropuerto Chapelco como origen o destino para ver los vuelos.</p>}
-            {service === "regular" && (!origin || !destination) && <p role="status">{from && to
-              ? "No hay un recorrido regular que cubra este tramo. Podés elegir otro servicio."
-              : "Elegí el origen y el destino para ver las salidas regulares."}</p>}
+            {service === "regular" && !destination && <p role="status">Elegí el origen y el destino para ver las salidas regulares.</p>}
             {(service === "especial" || service === "excursion" || service === "concesion") &&
               <OtherServiceForm key={formKey} service={service} {...endpoints} params={params} />}
-            {!service && from && to && <p role="status">No hay un servicio regular para este recorrido. Elegí un servicio para continuar.</p>}
           </CreatorSearch>
         </AirportSwapGuard>
       </section>
