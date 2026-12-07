@@ -90,6 +90,15 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   }
   if (vehicleId) exportParams.set("vehicleId", vehicleId);
   const exportHref = `${BASE}/export?${exportParams}`;
+  // El paquete del contador: el mismo mes, más las hojas de anulados y adelantos (#572).
+  const paqueteParams = new URLSearchParams();
+  if (hayRango) {
+    paqueteParams.set("from", desde);
+    paqueteParams.set("to", hasta);
+  } else {
+    paqueteParams.set("month", mes);
+  }
+  const paqueteHref = `${BASE}/paquete?${paqueteParams}`;
 
   // Cifras por moneda, cada una con la variación contra el período anterior.
   const totales = totalsByCurrency(report);
@@ -162,6 +171,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       action={<div className="inline-actions">
         <Link className="ghost-button" href={`/admin/contabilidad?month=${hayRango ? desde.slice(0, 7) : mes}`}>Contabilidad del mes</Link>
         <a className="button" href={exportHref} download>Descargar Excel</a>
+        <a className="ghost-button" href={paqueteHref} download>Paquete del contador</a>
       </div>}
     >
       <SelectorDeVista

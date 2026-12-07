@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { buildExportSheets, type ExportCell, type ExportMeta } from "./export-rows";
+import { buildExportSheets, type ExportCell, type ExportMeta, type ExportSheet } from "./export-rows";
 import type { AccountingReport } from "./types";
 
 const NUMBER_FORMATS: Record<string, string> = {
@@ -26,14 +26,21 @@ function escribirCelda(cell: ExcelJS.Cell, origen: ExportCell) {
   }
 }
 
-/** Genera el .xlsx del reporte contable con las hojas Resumen, Ingresos, Gastos, Sueldos y Por nave. */
-export async function buildAccountingWorkbook(report: AccountingReport, meta: ExportMeta): Promise<Buffer> {
+/**
+ * Genera el .xlsx del reporte contable con las hojas Resumen, Ingresos, Gastos, Sueldos y Por nave.
+ * `extra` suma hojas al final (el paquete del contador agrega Anulados y Adelantos).
+ */
+export async function buildAccountingWorkbook(
+  report: AccountingReport,
+  meta: ExportMeta,
+  extra: ExportSheet[] = []
+): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "La Araucana Viajes";
   workbook.created = meta.generatedAt;
   workbook.modified = meta.generatedAt;
 
-  for (const sheet of buildExportSheets(report, meta)) {
+  for (const sheet of [...buildExportSheets(report, meta), ...extra]) {
     const worksheet = workbook.addWorksheet(sheet.name, {
       views: [{ state: "frozen", ySplit: sheet.header ? 1 : 0 }],
       properties: { defaultRowHeight: 16 }

@@ -45,15 +45,15 @@ export function centsToAmount(cents: number) {
   return Math.round(cents) / 100;
 }
 
-const money = (cents: number): ExportCell => ({ v: centsToAmount(cents), fmt: "money" });
-const date = (value: Date): ExportCell => ({
+export const money = (cents: number): ExportCell => ({ v: centsToAmount(cents), fmt: "money" });
+export const date = (value: Date): ExportCell => ({
   v: new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate())),
   fmt: "date"
 });
-const int = (value: number): ExportCell => ({ v: value, fmt: "int" });
-const text = (value: string | null | undefined): ExportCell => ({ v: value ?? "" });
+export const int = (value: number): ExportCell => ({ v: value, fmt: "int" });
+export const text = (value: string | null | undefined): ExportCell => ({ v: value ?? "" });
 
-function categoria(value: string) {
+export function categoria(value: string) {
   return ACCOUNTING_CATEGORY_LABELS[value as AccountingCategory] ?? value;
 }
 
