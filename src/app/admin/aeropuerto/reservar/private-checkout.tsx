@@ -129,8 +129,7 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
   }
 
   function renderForm(search: ReactNode, legs: PrivateAirportLeg[], flightError: string) {
-    return <form onSubmit={event => submit(event, legs)} inert={pending} className="private-transfer-form">
-      <h2 className="route-title">Traslado privado de aeropuerto</h2>
+    return <form onSubmit={event => submit(event, legs)} inert={pending} className="private-transfer-form" aria-label="Traslado privado de aeropuerto">
       <BookingRoutePanel privateRoute>
         <PrivateAirportChoiceContext.Provider value={<div className="airport-flight-tools">
           {choice}

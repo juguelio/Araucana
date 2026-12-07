@@ -15,6 +15,9 @@
   gap: var(--route-field-gap);
   grid-column: 1 / -1;
   min-width: 0;
+}
+.booking-route-panel.trip-search-bar { grid-template-columns: minmax(0, 1fr); }
+.booking-route-panel:not(.trip-search-bar) {
   padding: 1rem;
   border: 1px solid #d7e3df;
   border-radius: 14px;

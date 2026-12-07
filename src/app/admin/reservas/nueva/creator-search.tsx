@@ -213,7 +213,9 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
     <div ref={servicesRef} className={styles.services} role="group" aria-label="Servicios" aria-busy={pending}>
       {Object.entries(creatorServices).map(([key, label]) => (
         <button type="button" key={key} className="ghost-button" aria-pressed={service === key}
-          disabled={pending} onClick={() => chooseService(key as CreatorService)}>{label}</button>
+          disabled={pending} onClick={() => chooseService(key as CreatorService)}>
+          {label}{key === "aeropuerto" && service === key && <span className={styles.privateLabel}>Privado</span>}
+        </button>
       ))}
     </div>
     <BookingRouteFieldsContext.Provider value={{ fields, airportField, pending, swap, onSpecialRoute }}>

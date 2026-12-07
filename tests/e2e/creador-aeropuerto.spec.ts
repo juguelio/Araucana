@@ -267,9 +267,13 @@ test("el traslado se hace privado al elegir Villa Traful en cualquiera de los ex
   await elegirLugar(page, "hacia", "SMA", "San Martín de los Andes");
   await expect(mode).not.toBeChecked();
   await expect(mode).toBeEnabled();
+  const privado = page.getByRole("button", { name: "Aeropuerto Privado", exact: true, pressed: true });
+  await expect(privado).toHaveCount(0);
   await mode.check();
+  await expect(privado).toBeVisible();
   await expect(page.getByRole("button", { name: "Crear reserva privada" })).toBeVisible();
   await mode.uncheck();
+  await expect(privado).toHaveCount(0);
 
   await elegirLugar(page, "hacia", "Bariloche", "San Carlos de Bariloche");
   await expect(mode).toBeDisabled();
@@ -278,17 +282,23 @@ test("el traslado se hace privado al elegir Villa Traful en cualquiera de los ex
   await page.getByRole("combobox", { name: "Buscar destino" }).fill("Paraje sin base registrada");
   await page.getByRole("button", { name: "Otra localidad Traslado privado de aeropuerto" }).click();
   await expect(page.getByRole("button", { name: "Hacia", exact: true })).toContainText("Otra localidad");
-  await expect(page.getByRole("button", { name: "Aeropuerto", exact: true, pressed: true })).toBeVisible();
+  await expect(privado).toBeVisible();
   await expect(mode).toBeChecked();
 });
 
 for (const direction of directions) {
   test(`reemplaza Chapelco directamente en el traslado privado de ${direction}`, async ({ page }) => {
     const arrives = direction === "ARRIVAL";
+    if (arrives) await page.setViewportSize({ width: 390, height: 844 });
     const from = arrives ? "CPC" : "San Carlos de Bariloche";
     const to = arrives ? "San Carlos de Bariloche" : "CPC";
     const params = new URLSearchParams({ servicio: "aeropuerto", origenLugar: from, destinoLugar: to, date: day });
     await page.goto("/admin/reservas/nueva?" + params);
+    const services = page.locator(".alta-pagina").getByRole("group", { name: "Servicios", exact: true });
+    await expect(services.getByRole("button", { name: "Aeropuerto Privado", pressed: true })).toBeVisible();
+    const privatePanel = page.getByRole("region", { name: "Recorrido y servicio" });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    const topGap = (await privatePanel.boundingBox())!.y - (await services.boundingBox())!.y;
     const airportButton = page.getByRole("button", { name: arrives ? "Desde" : "Hacia", exact: true });
     await expect(airportButton).toContainText("Aeropuerto Chapelco");
     await airportButton.click();
@@ -300,6 +310,11 @@ for (const direction of directions) {
     await search.fill("Neuquén");
     await page.getByRole("option", { name: /^Neuquén/ }).click();
     await expect(page.getByRole("button", { name: "Viajes especiales", pressed: true })).toBeVisible();
+    await expect(services.getByText("Privado", { exact: true })).toBeHidden();
+    const specialPanel = page.getByRole("region", { name: "Fechas e itinerario" });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    const nextGap = (await specialPanel.boundingBox())!.y - (await services.boundingBox())!.y;
+    expect(Math.abs(nextGap - topGap)).toBeLessThanOrEqual(2);
     await expect(page.getByRole("combobox", { name: "Desde", exact: true })).toHaveValue(arrives ? "Neuquén" : from);
     await expect(page.getByRole("combobox", { name: "Hacia", exact: true })).toHaveValue(arrives ? to : "Neuquén");
     await expect(page.locator(".trip-search-leg")).toHaveCount(0);
@@ -388,7 +403,8 @@ for (const direction of directions) {
     if (arrives) await page.getByRole("option", { name: brc, exact: true }).click();
     else await to.press("Tab");
     await expect(page.getByRole("button", { name: "Aeropuerto", pressed: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Traslado privado de aeropuerto" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Traslado privado de aeropuerto" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Aeropuerto Privado", pressed: true })).toBeVisible();
     await expect(page.getByRole("checkbox", { name: /nave exclusiva/ })).toBeDisabled();
     await expect(page.locator("[data-private-panel='paradas-ida']")).toContainText(brc);
     await page.reload();
