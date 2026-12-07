@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { claveDeLugar } from "@/lib/booking/place-names";
+import { airportPickupPointSchema } from "@/lib/airport/pickup-point-schema";
 import { airportSearchLocality } from "@/lib/airport/place-search-area";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import { routeStopPoint } from "@/lib/booking/route-stops";
@@ -19,7 +20,7 @@ export type CreatorService = keyof typeof creatorServices;
 export const creatorPath = "/admin/reservas/nueva";
 export const sma = airportSearchLocality;
 export type CreatorPlace = {
-  kind: "airport" | "locality" | "stop";
+  kind: "airport" | "locality" | "stop" | "private-stop";
   name: string;
   point?: PickupPoint;
 };
@@ -126,6 +127,28 @@ export function airportEndpoints(from?: CreatorPlace, to?: CreatorPlace, previou
   return arrival ? { from: airport, to: to ?? sanMartin } : { from: from ?? sanMartin, to: airport };
 }
 
+const privateStopPlace = z.object({
+  kind: z.literal("private-stop"), name: z.string().trim().min(1).max(200), point: airportPickupPointSchema.optional()
+});
+
+export function readPrivateStop(raw?: string) {
+  if (!raw?.startsWith("{") || raw.length > 2500) return;
+  try { return privateStopPlace.safeParse(JSON.parse(raw)).data; } catch { return; }
+}
+
+export function specialAirportRoute(origin: string, destination: string, originPoint?: PickupPoint | null, destinationPoint?: PickupPoint | null) {
+  if (!origin.trim() || !destination.trim()) return;
+  // Los geocodificadores suelen añadir la localidad después del nombre del aeropuerto.
+  const arrives = routePlace(origin.split(",")[0]).kind === "airport";
+  const departs = routePlace(destination.split(",")[0]).kind === "airport";
+  if (arrives === departs) return;
+  const name = (arrives ? destination : origin).trim();
+  const base = routePlace(name, (arrives ? destinationPoint : originPoint) ?? undefined);
+  const ground: CreatorPlace = base.name === sma ? sanMartin :
+    { kind: "private-stop", name: name.slice(0, 200), point: base.point };
+  return arrives ? { from: airport, to: ground } : { from: ground, to: airport };
+}
+
 export type CreatorNavigation = {
   keep?: ("tramos" | "vuelo" | "abrir")[];
   swap?: boolean;
@@ -154,7 +177,7 @@ export function creatorHref(params: URLSearchParams, places: { from?: CreatorPla
   if (service === "aeropuerto" && openFirstFlight) query.set("abrir", "ida");
   if (service) query.set("servicio", service);
   for (const [key, place] of [["origenLugar", places.from], ["destinoLugar", places.to]] as const) {
-    if (place && !(service === "regular" && place.kind === "airport")) query.set(key, place.name);
+    if (place && !(service === "regular" && place.kind === "airport")) query.set(key, service === "aeropuerto" && place.kind === "private-stop" ? JSON.stringify(place) : place.name);
   }
   if (service === "especial" && specialPlace) query.set(specialPlace.field, specialPlace.name);
   return creatorPath + (query.size ? "?" + query.toString() : "");

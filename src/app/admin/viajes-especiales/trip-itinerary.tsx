@@ -5,6 +5,7 @@ import { emptyLeg, MAX_TRIP_POINTS, pointsForLeg, timezones, type Leg, type Trip
 import styles from "./trip-form.module.css";
 
 type Props = {
+  onConfirmRoute?: (leg: Leg) => boolean;
   isNew: boolean;
   legs: Leg[];
   setLegs: (legs: Leg[]) => void;
@@ -16,7 +17,7 @@ type Props = {
   showDescriptions: boolean;
 };
 
-export function TripItinerary({ isNew, legs, setLegs, serviceDate, endDate, setServiceDate, setEndDate, currency, showDescriptions }: Props) {
+export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDate, endDate, setServiceDate, setEndDate, currency, showDescriptions }: Props) {
   const [activePlace, setActivePlace] = useState<string | null>(null);
 
   function mapPanel(key: string) {
@@ -41,6 +42,9 @@ export function TripItinerary({ isNew, legs, setLegs, serviceDate, endDate, setS
     return <InlinePlacePicker {...mapPanel(`leg-${index}-${field}`)} label={label} value={legs[index][field]} point={legs[index][pin]}
       className={primary ? "trip-search-field" : undefined} locationLabel={`del ${description}`} mapActionLabel={`Ubicar el ${description} en el mapa`}
       placeholder={primary ? "Buscá ciudad, dirección o lugar" : undefined}
+      onConfirm={primary && onConfirmRoute
+        ? (name, point) => onConfirmRoute({ ...legs[0], [field]: name, [pin]: point })
+        : undefined}
       onChange={(name, point) => changeLeg(index, { [field]: name, [pin]: point })} />;
   }
 

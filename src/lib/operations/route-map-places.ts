@@ -26,7 +26,7 @@ const references: MapReference[] = [
   ["Acceso Catritre", [-40.1754, -71.3952], ["Catritre", "Catrite"]],
   ["Cerro Chapelco", [-40.1994, -71.3277], ["Base Cerro Chapelco", "Base del Cerro Chapelco"]],
   ["Aeropuerto Chapelco", [AEROPUERTO_CHAPELCO.latitude, AEROPUERTO_CHAPELCO.longitude],
-    ["CPC", "Aeropuerto de Chapelco", "Aeropuerto Aviador Carlos Campos", "Aeropuerto Chapelco (CPC)"]],
+    ["CPC", "Aeropuerto de Chapelco", "Aeropuerto Aviador Carlos Campos", "Aeropuerto Chapelco (CPC)", "Aeropuerto de San Martín de los Andes"]],
   ["Aeropuerto de Neuquén", [-38.9489, -68.1558], ["Aeropuerto NQN", "Aeropuerto Neuquén", "Aeropuerto Presidente Perón"]],
   ["Aeropuerto de Bariloche", [-41.15, -71.1667], ["Aeropuerto Bariloche", "Aeropuerto BRC"]],
   ["Temuco", [-38.74, -72.59]],

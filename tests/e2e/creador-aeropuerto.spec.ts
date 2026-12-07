@@ -246,3 +246,38 @@ test("una parada elegida fuera de la base antes del vuelo se guarda en su tramo 
     });
   }
 });
+
+for (const direction of directions) {
+  test(`desde Viajes especiales reconoce Bariloche y Chapelco como privado de ${direction}`, async ({ page }) => {
+    await page.route("**/api/v1/airport/address", route => route.fulfill({ json: { matches: [] } }));
+    await page.goto(`/admin/reservas/nueva?servicio=especial&date=${day}`);
+    const from = page.getByRole("combobox", { name: "Desde", exact: true });
+    const to = page.getByRole("combobox", { name: "Hacia", exact: true });
+    const arrives = direction === "ARRIVAL";
+    const brc = "Aeropuerto de Bariloche";
+    await from.fill(arrives ? "CPC" : brc);
+    await page.getByRole("option", { name: arrives ? "Aeropuerto Chapelco" : brc, exact: true }).click();
+    await to.fill(arrives ? brc : "Aeropuerto de San Martín de los Andes");
+    if (arrives) await page.getByRole("option", { name: brc, exact: true }).click();
+    else await to.press("Tab");
+    await expect(page.getByRole("button", { name: "Aeropuerto", pressed: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Traslado privado de aeropuerto" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: /nave exclusiva/ })).toBeDisabled();
+    await expect(page.locator("[data-private-panel='paradas-ida']")).toContainText(brc);
+    await page.reload();
+    await page.locator(`[data-campo="${direction}"]`).click();
+    await page.locator(".trip-search-flight").filter({ hasText: numbers[direction] }).click();
+    await expect(page.locator("[data-private-panel='paradas-ida']")).toContainText(brc);
+    await page.getByLabel(/Precio total del tramo de ida/).fill("85000");
+    await page.getByLabel("Nombre", { exact: true }).fill("Prueba");
+    await page.getByLabel("Apellido", { exact: true }).fill("Bariloche");
+    await page.getByLabel("Codigo de pais").selectOption("+54");
+    await page.getByLabel("Telefono", { exact: true }).fill("9 294 400 0000");
+    await page.getByRole("button", { name: "Crear reserva privada" }).click();
+    await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
+    const code = new URL(page.url()).pathname.split("/").at(-1)!;
+    const saved = await db.reservation.findUniqueOrThrow({ where: { code }, include: { airportDetails: true } });
+    expect(saved.airportDetails).toMatchObject({ isPrivate: true, direction, flightNumber: numbers[direction],
+      privateStops: [{ destination: brc, passengers: 1, point: [-41.15, -71.1667] }] });
+  });
+}

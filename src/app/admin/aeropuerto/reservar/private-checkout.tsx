@@ -18,10 +18,10 @@ import "./private-transfer.css";
 import type { AirportFares } from "@/lib/airport/fares";
 import { otherAirportBase, type CreatorPlace } from "../../reservas/nueva/creator-places";
 
-function initialLeg() {
+function initialLeg(place?: CreatorPlace) {
   return {
     manualFor: "", number: "", time: "", price: "", crew: [] as CrewPair[],
-    stops: [{ destination: "", passengers: 1 }] as PrivateStop[]
+    stops: [{ destination: place?.name ?? "", point: place?.point, passengers: 1 }] as PrivateStop[]
   };
 }
 type Draft = ReturnType<typeof initialLeg>;
@@ -51,7 +51,7 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
   const router = useRouter();
   const [privateSelected, setPrivateSelected] = useState(false);
   const privada = Boolean(privateBase) || privateSelected;
-  const [first, setFirst] = useState(initialLeg);
+  const [first, setFirst] = useState(() => initialLeg(privateBase?.kind === "private-stop" ? privateBase : undefined));
   const [second, setSecond] = useState(initialLeg);
   const [passenger, setPassenger] = useState(initialPassenger);
   const [errors, setErrors] = useState<PassengerFieldErrors>({});

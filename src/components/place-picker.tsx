@@ -118,9 +118,10 @@ export function PlacePicker({ label, locationLabel, mapActionLabel, value, point
 }
 
 /** El itinerario despliega un solo mapa debajo de los campos del recorrido. */
-export function InlinePlacePicker({ label, locationLabel, mapActionLabel, value, point, onChange, open, onOpenChange,
+export function InlinePlacePicker({ label, locationLabel, mapActionLabel, value, point, onChange, open, onOpenChange, onConfirm,
   className, placeholder, required, maxLength = 500 }: Omit<PlacePickerProps, "name" | "scope"> & {
   open: boolean; onOpenChange: (open: boolean) => void;
+  onConfirm?: (name: string, point?: PickupPoint | null) => void;
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -163,9 +164,16 @@ export function InlinePlacePicker({ label, locationLabel, mapActionLabel, value,
   }
   return <>
     <div data-trip-place-control className={className ?? styles.placeControl}
-      onFocusCapture={event => { if (event.target instanceof HTMLInputElement) show(); }}>
+      onFocusCapture={event => { if (event.target instanceof HTMLInputElement) show(); }}
+      onBlurCapture={event => {
+        if (event.target instanceof HTMLInputElement && !document.getElementById(id)?.contains(event.relatedTarget)) onConfirm?.(value, point);
+      }}>
       <PlaceSearchInput label={label} value={value} hasPoint={Boolean(point)}
-        onChange={update} required={required} placeholder={placeholder} maxLength={maxLength} />
+        onSelect={option => {
+          const name = option.label.slice(0, maxLength);
+          update(name, option.point, option.approximate);
+          onConfirm?.(name, option.point);
+        }} onChange={update} required={required} placeholder={placeholder} maxLength={maxLength} />
       <button ref={trigger} type="button" className={styles.pointLink} aria-expanded={open}
         aria-controls={open ? id : undefined} aria-label={open ? `Ocultar mapa ${locationLabel}` : point ? `Editar ubicación ${locationLabel}` : mapActionLabel}
         onClick={() => { if (open) close();
@@ -177,7 +185,7 @@ export function InlinePlacePicker({ label, locationLabel, mapActionLabel, value,
         mark={(coords, level) => update(nameForPoint(coords), coords, level === 15)}
         setLatitude={next => updateCoordinates(next, longitude)} setLongitude={next => updateCoordinates(latitude, next)} />
       <div className={styles.pointActions}>
-        <button type="button" className="button" disabled={Boolean((latitude || longitude) && !point)} onClick={close}>Listo</button>
+        <button type="button" className="button" disabled={Boolean((latitude || longitude) && !point)} onClick={() => { close(); onConfirm?.(value, point); }}>Listo</button>
         <button type="button" className="ghost-button" onClick={() => {
           onChange(original.current.value, original.current.point ?? null); close();
         }}>Cancelar</button>

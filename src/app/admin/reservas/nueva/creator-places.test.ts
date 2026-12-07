@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { airport, airportEndpoints, airportGroundBases, baseChoices, creatorHref, farePlace, matchingBases, matchingCreatorChoices, otherAirportBase, readCreatorPlace, routePlace, sanMartin, serviceKey } from "./creator-places";
+import { airport, airportEndpoints, airportGroundBases, baseChoices, creatorHref, farePlace, matchingBases, matchingCreatorChoices, otherAirportBase, readCreatorPlace, routePlace, sanMartin, serviceKey, specialAirportRoute } from "./creator-places";
 
 const bases = baseChoices([
   { nombre: airport.name, salidas: 0 },
@@ -50,6 +50,16 @@ describe("bases del creador de reservas", () => {
     expect(readCreatorPlace("CPC", grounds)).toBeUndefined();
     expect(readCreatorPlace("Hotel Paraíso", grounds)).toBeUndefined();
     expect(grounds.filter(place => place.nombre === "Villa Traful")).toHaveLength(1);
+  });
+
+  it("sólo usa Chapelco como aeropuerto del vuelo y conserva la parada privada elegida", () => {
+    expect(specialAirportRoute("Cerro Chapelco", "Aeropuerto de Bariloche")).toBeUndefined();
+    expect(specialAirportRoute("Aeropuerto de Bariloche", "Aeropuerto de Neuquén")).toBeUndefined();
+    expect(specialAirportRoute("CPC", "Aeropuerto Chapelco")).toBeUndefined();
+    expect(specialAirportRoute("CPC", "")).toBeUndefined();
+    expect(specialAirportRoute("SMA", "CPC")).toEqual({ from: sanMartin, to: airport });
+    const result = specialAirportRoute("CPC", "Hostería del lago", null, [-40.8, -71.6]);
+    expect(result).toEqual({ from: airport, to: { kind: "private-stop", name: "Hostería del lago", point: [-40.8, -71.6] } });
   });
 
   it("en los enlaces antiguos sólo recupera una localidad que figure en el catálogo", () => {

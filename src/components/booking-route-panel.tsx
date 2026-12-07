@@ -1,8 +1,14 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
+import type { Leg } from "@/lib/special-trips/data";
 
-export const BookingRouteFieldsContext = createContext<{ fields: ReactNode; pending: boolean; swap: () => void } | null>(null);
+export const BookingRouteFieldsContext = createContext<{
+  fields: ReactNode;
+  pending: boolean;
+  swap: () => void;
+  onSpecialRoute: (leg: Leg, date: string) => boolean;
+} | null>(null);
 
 export function BookingRoutePanel({ children, privateRoute = false }: { children?: ReactNode; privateRoute?: boolean }) {
   const route = useContext(BookingRouteFieldsContext);

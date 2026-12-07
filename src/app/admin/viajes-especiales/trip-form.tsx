@@ -1,10 +1,11 @@
 "use client";
 
+import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
 import { TemporalField } from "@/components/temporal/temporal-field";
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useContext, useState } from "react";
 import Link from "next/link";
 import {
-  billingModes, emptyLeg, localInput, localDateTime, MAX_TRIP_PAYMENTS, parseMoney, paymentKinds, statuses,
+  billingModes, emptyLeg, localInput, localDateTime, MAX_TRIP_PAYMENTS, parseMoney, pointsForLeg, paymentKinds, statuses,
   tripPaymentTotals, type AssignmentInput, type PaymentInput, type Leg
 } from "@/lib/special-trips/data";
 import { matchClientByName, type ClientOption } from "@/lib/clients/referral-clients";
@@ -28,6 +29,7 @@ type Draft = {
 };
 
 export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }: { sugerencia?: Pick<AssignmentInput, "vehicleId" | "driverId">; draft: Draft; vehicles: Option[]; drivers: Option[]; clients?: ClientOption[] }) {
+  const creator = useContext(BookingRouteFieldsContext);
   const [creationId] = useState(draft.creationId);
   const [legs, setLegs] = useState(draft.legs.length ? draft.legs : [emptyLeg]);
   const [assignments, setAssignments] = useState(draft.assignments);
@@ -80,6 +82,9 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
   };
   const showDescriptions = Boolean(draft.id && draft.legs.some((leg) => leg.description && (!leg.origin || !leg.destination)));
 
+  const confirmRoute = creator && !draft.id && legs.length === 1 && !pointsForLeg(legs[0]).length
+    ? (leg: Leg) => creator.onSpecialRoute(leg, serviceDate) : undefined;
+
   function addPayment(kind: NonNullable<PaymentInput["kind"]>) {
     setPayments((items) => [...items, { date: localInput(new Date()).slice(0, 10), amount: "", note: "", kind }]);
   }
@@ -87,7 +92,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
   return (
     <form onSubmit={(event) => {
       event.preventDefault();
-      if (savingAssignments || pending) return;
+      if (savingAssignments || pending || confirmRoute?.(legs[0])) return;
       if (tripToCancel) {
         const reason = event.currentTarget.elements.namedItem("cancellationReason");
         if (!(reason instanceof HTMLTextAreaElement) || !reason.reportValidity()) return;
@@ -104,7 +109,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
     }}>
       {creationId && <input type="hidden" name="creationId" value={creationId} />}
       <fieldset disabled={pending} className={styles.form}>
-        <TripItinerary isNew={!draft.id} legs={legs} setLegs={setLegs} serviceDate={serviceDate} endDate={endDate}
+        <TripItinerary onConfirmRoute={confirmRoute} isNew={!draft.id} legs={legs} setLegs={setLegs} serviceDate={serviceDate} endDate={endDate}
           setServiceDate={setServiceDate} setEndDate={setEndDate} currency={currency} showDescriptions={showDescriptions} />
         <div className="checkout-layout">
           <div className="checkout-main">
