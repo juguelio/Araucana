@@ -15,7 +15,7 @@ import {
 import { createMonthPeriod, createRangePeriod, getAccountingReport } from "@/lib/accounting/service";
 import { mesVecino } from "@/lib/accounting/sueldos";
 import { plata as formatCurrency } from "../clientes/corporativos/formato";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentAccountingReaderOrRedirect } from "@/lib/auth/admin";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { prisma } from "@/lib/db/prisma";
 import "./reportes.css";
@@ -50,7 +50,7 @@ const esDia = (valor?: string) => Boolean(valor && /^\d{4}-\d{2}-\d{2}$/.test(va
 const porcentaje = (valor: number | null) => (valor === null ? "—" : `${valor.toLocaleString("es-AR", { maximumFractionDigits: 1 })} %`);
 
 export default async function ReportsPage({ searchParams }: ReportsPageProps) {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentAccountingReaderOrRedirect();
   const params = (await searchParams) ?? {};
   const hoy = argentinaDateKey(new Date());
   const mesDeHoy = hoy.slice(0, 7);

@@ -1,7 +1,7 @@
 import { buildAccountingWorkbook } from "@/lib/accounting/export";
 import { exportFileName } from "@/lib/accounting/export-rows";
 import { createMonthPeriod, createRangePeriod, getAccountingReport } from "@/lib/accounting/service";
-import { AuthorizationError, requireAdminUser } from "@/lib/auth/service";
+import { AuthorizationError, requireAccountingUser } from "@/lib/auth/service";
 import { prisma } from "@/lib/db/prisma";
 import { recordDownload } from "@/lib/audit/download";
 
@@ -10,11 +10,11 @@ export const dynamic = "force-dynamic";
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-/** Descarga del reporte contable con los mismos filtros de la pantalla. Sólo ADMIN. */
+/** Descarga del reporte contable con los mismos filtros de la pantalla. ADMIN y contador (sólo lectura). */
 export async function GET(request: Request) {
   let downloader;
   try {
-    downloader = await requireAdminUser(request);
+    downloader = await requireAccountingUser(request);
   } catch (error) {
     if (error instanceof AuthorizationError) {
       return new Response("No autorizado", { status: 401 });

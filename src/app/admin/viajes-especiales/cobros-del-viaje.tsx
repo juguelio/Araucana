@@ -17,7 +17,7 @@ import { TripPaymentForm } from "./trip-payment-form";
 const formatear = (cents: number, currency: string) =>
   new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 2 }).format(cents / 100);
 
-export function CobrosDelViaje({ viaje, cuenta, hoy, compacto, hrefIngresos }: {
+export function CobrosDelViaje({ viaje, cuenta, hoy, compacto, hrefIngresos, soloLectura = false }: {
   viaje: {
     id: string;
     currency: string;
@@ -32,6 +32,8 @@ export function CobrosDelViaje({ viaje, cuenta, hoy, compacto, hrefIngresos }: {
   compacto?: boolean;
   /** En Contabilidad, cada cobro puede abrirse en Ingresos del día para cruzarlo con la caja. */
   hrefIngresos?: (cobro: { date: string }) => string;
+  /** El contador mira, no cobra: sin alta, sin corregir y sin borrar. */
+  soloLectura?: boolean;
 }) {
   const guardados = z.array(paymentSchema).safeParse(viaje.payments);
   const cobros = guardados.success ? guardados.data : [];
@@ -52,7 +54,7 @@ export function CobrosDelViaje({ viaje, cuenta, hoy, compacto, hrefIngresos }: {
     return (
       <>
         <span className="muted">Sin pagos</span>
-        {cobrable ? formulario("alta") : null}
+        {cobrable && !soloLectura ? formulario("alta") : null}
       </>
     );
   }
@@ -76,7 +78,7 @@ export function CobrosDelViaje({ viaje, cuenta, hoy, compacto, hrefIngresos }: {
             {hrefIngresos && cobro.date && (parseMoney(cobro.amount) ?? 0) > 0 ? (
               <a className="table-link" href={hrefIngresos({ date: cobro.date })}>Ver en ingresos</a>
             ) : null}
-            {cobro.id ? (
+            {soloLectura ? null : cobro.id ? (
               <span className="viaje-cobro-acciones">
                 <CobroEditar tripId={viaje.id} cobro={cobro} currency={viaje.currency} cuenta={cuenta} />
                 <form action={eliminarCobroAction} className="viaje-cobro-eliminar">
@@ -92,7 +94,7 @@ export function CobrosDelViaje({ viaje, cuenta, hoy, compacto, hrefIngresos }: {
           </li>
         ))}
       </ul>
-      {cobrable ? formulario(`alta-${cobros.length}`) : cobros.length >= MAX_TRIP_PAYMENTS
+      {soloLectura ? null : cobrable ? formulario(`alta-${cobros.length}`) : cobros.length >= MAX_TRIP_PAYMENTS
         ? <small className="muted">El viaje alcanzó el límite de cobros registrados.</small>
         : null}
     </>

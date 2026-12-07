@@ -1,4 +1,4 @@
-export const appRoles = ["SUPERADMIN", "ADMIN", "SECRETARY", "DRIVER", "USER"] as const;
+export const appRoles = ["SUPERADMIN", "ADMIN", "SECRETARY", "ACCOUNTANT", "DRIVER", "USER"] as const;
 
 export type AppRole = (typeof appRoles)[number];
 
@@ -19,6 +19,19 @@ export function isSuperAdminRole(role: string | null | undefined) {
   return role === "SUPERADMIN";
 }
 
+/**
+ * Contador (7-dic): entra a la plataforma a mirar y bajar los números del mes, no a cambiarlos.
+ * Ve Contabilidad y Reportes; no puede cargar, corregir, anular ni pagar nada.
+ */
+export function isAccountantRole(role: string | null | undefined) {
+  return role === "ACCOUNTANT";
+}
+
+/** Quién puede ver la contabilidad: administración (que además edita) y el contador (sólo lectura). */
+export function isAccountingRole(role: string | null | undefined) {
+  return isAdminRole(role) || isAccountantRole(role);
+}
+
 /** Personal de oficina: quienes operan reservas desde el panel. */
 export function isOfficeRole(role: string | null | undefined) {
   return isAdminRole(role) || role === "SECRETARY";
@@ -31,6 +44,10 @@ export function getDefaultPathForRole(role: AppRole) {
 
   if (role === "SECRETARY") {
     return "/admin/reservas";
+  }
+
+  if (role === "ACCOUNTANT") {
+    return "/admin/contabilidad";
   }
 
   if (role === "DRIVER") {

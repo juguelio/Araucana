@@ -64,8 +64,8 @@ const grupos: Array<{ titulo: string | null; enlaces: EnlaceDelPanel[]; pie?: bo
   {
     titulo: "Administración",
     enlaces: [
-      { href: "/admin/contabilidad", label: "Contabilidad", roles: ["ADMIN"] },
-      { href: "/admin/reportes", label: "Reportes", roles: ["ADMIN"] },
+      { href: "/admin/contabilidad", label: "Contabilidad", roles: ["ADMIN", "ACCOUNTANT"] },
+      { href: "/admin/reportes", label: "Reportes", roles: ["ADMIN", "ACCOUNTANT"] },
       { href: "/admin/auditoria", label: "Auditoría", roles: ["SUPERADMIN"] }
     ]
   },
@@ -76,7 +76,7 @@ const grupos: Array<{ titulo: string | null; enlaces: EnlaceDelPanel[]; pie?: bo
     titulo: null,
     pie: true,
     enlaces: [
-      { href: "/perfil", label: "Mi cuenta · Salir", roles: ["ADMIN", "SECRETARY"] },
+      { href: "/perfil", label: "Mi cuenta · Salir", roles: ["ADMIN", "SECRETARY", "ACCOUNTANT"] },
       { href: "/", label: "Ver la web pública", roles: ["ADMIN", "SECRETARY"], externo: true }
     ]
   }

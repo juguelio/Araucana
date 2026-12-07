@@ -24,6 +24,14 @@ export async function getCurrentAdminOrRedirect() {
   return getCurrentEmployeeOrRedirect(["ADMIN"]);
 }
 
+/**
+ * Lectura de contabilidad y reportes: administración (que además edita) y el contador, que sólo mira
+ * y descarga. Toda acción que cambia plata sigue pidiendo `getCurrentAdminOrRedirect`.
+ */
+export async function getCurrentAccountingReaderOrRedirect() {
+  return getCurrentEmployeeOrRedirect(["ADMIN", "ACCOUNTANT"]);
+}
+
 /** Sólo el rol SUPERADMIN. Un administrador común vuelve al panel. */
 export async function getCurrentSuperAdminOrRedirect() {
   return getCurrentEmployeeOrRedirect(["SUPERADMIN"]);

@@ -26,8 +26,8 @@ const urlDeCuenta = (cambios: Record<string, string | undefined>) => {
 };
 
 export async function ViajesEspecialesEnContabilidad({
-  mes, anio: anioPedido, q, orden: ordenPedido, cliente: clientePedido
-}: { mes: string; anio?: string; q?: string; orden?: string; cliente?: string }) {
+  mes, anio: anioPedido, q, orden: ordenPedido, cliente: clientePedido, soloLectura = false
+}: { mes: string; anio?: string; q?: string; orden?: string; cliente?: string; soloLectura?: boolean }) {
   const anual = Boolean(anioPedido);
   const anio = anual ? leerAnio(anioPedido) : Number(mes.slice(0, 4));
   const numeroMes = anual ? undefined : Number(mes.slice(5));
@@ -152,7 +152,7 @@ export async function ViajesEspecialesEnContabilidad({
                         {pagos.length ? (
                           <details>
                             <summary>{plata(p.cobrado, v.currency)} · {pagos.length} {pagos.length === 1 ? "registro" : "registros"}</summary>
-                            <CobrosDelViaje viaje={v} cuenta={enlace().split("?")[1]} hoy={argentinaDateKey()} compacto
+                            <CobrosDelViaje viaje={v} cuenta={enlace().split("?")[1]} hoy={argentinaDateKey()} compacto soloLectura={soloLectura}
                               hrefIngresos={({ date }) => `/admin/contabilidad?${new URLSearchParams({
                                 seccion: "ingresos", vista: "dia", dia: date, month: date.slice(0, 7), qIngresos: v.client
                               })}`} />
@@ -160,7 +160,7 @@ export async function ViajesEspecialesEnContabilidad({
                           </details>
                         ) : (
                           <>
-                            <CobrosDelViaje viaje={v} cuenta={enlace().split("?")[1]} hoy={argentinaDateKey()} compacto
+                            <CobrosDelViaje viaje={v} cuenta={enlace().split("?")[1]} hoy={argentinaDateKey()} compacto soloLectura={soloLectura}
                               hrefIngresos={({ date }) => `/admin/contabilidad?${new URLSearchParams({
                                 seccion: "ingresos", vista: "dia", dia: date, month: date.slice(0, 7), qIngresos: v.client
                               })}`} />

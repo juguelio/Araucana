@@ -38,7 +38,7 @@ import {
   hrefDePagina, leerOrden, leerPagina, ordenarEnMemoria, paginar, type OrdenDeListado
 } from "@/lib/admin/list-order";
 import { plata as formatCurrency } from "../clientes/corporativos/formato";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentAccountingReaderOrRedirect } from "@/lib/auth/admin";
 import { argentinaDateKey, argentinaDayStart } from "@/lib/booking/admin-filters";
 import { prisma } from "@/lib/db/prisma";
 import { terminalDe } from "@/lib/public-service/board";
@@ -125,7 +125,9 @@ function fechaCorta(date: Date) {
  * Los agrupados por nave y la exportación a Excel siguen en Reportes.
  */
 export default async function AccountingPage({ searchParams }: AccountingPageProps) {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentAccountingReaderOrRedirect();
+  // El contador entra a mirar y descargar: ve los mismos números, sin los botones que cambian plata.
+  const soloLectura = sessionUser.role === "ACCOUNTANT";
   const params = (await searchParams) ?? {};
   const texto = (valor: string | string[] | undefined) => typeof valor === "string" ? valor : undefined;
   // Cambia con cada guardado (ver noticeRedirect): el modal abierto se cierra al volver.
@@ -491,10 +493,14 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
     <AdminShell role={sessionUser.role} title="Contabilidad" eyebrow="Administración" notice={texto(params.notice)}
       action={<div className="inline-actions">
         <Link className="ghost-button" href={`/admin/reportes?month=${mes}`}>Reporte y Excel</Link>
-        <NuevoEgreso action={createExpenseAction} vehicles={vehicles} mes={mes} fecha={fechaSugerida} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion} />
-        {usuariosParaPago.length ? (
-          <PagoDeSueldo action={createSalaryPaymentAction} users={usuariosParaPago} mes={mes} fecha={fechaSugerida} trigger="Registrar pago de sueldo" triggerClassName="button" closeKey={modalKey} seccion={seccion} />
-        ) : null}
+        {soloLectura ? null : (
+          <>
+            <NuevoEgreso action={createExpenseAction} vehicles={vehicles} mes={mes} fecha={fechaSugerida} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion} />
+            {usuariosParaPago.length ? (
+              <PagoDeSueldo action={createSalaryPaymentAction} users={usuariosParaPago} mes={mes} fecha={fechaSugerida} trigger="Registrar pago de sueldo" triggerClassName="button" closeKey={modalKey} seccion={seccion} />
+            ) : null}
+          </>
+        )}
       </div>}>
       <SelectorDeVista
         opciones={SECCIONES.filter((id) => id !== "dia").map((id) => ({ id, etiqueta: ETIQUETA_SECCION[id], href: hrefSeccion(id) }))}
@@ -534,7 +540,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       </div>}
 
       {seccion === "viajes" ? (
-        <ViajesEspecialesEnContabilidad mes={mes}
+        <ViajesEspecialesEnContabilidad mes={mes} soloLectura={soloLectura}
           anio={typeof params.anio === "string" ? params.anio : undefined}
           q={typeof params.q === "string" ? params.q : undefined}
           orden={typeof params.orden === "string" ? params.orden : undefined}
@@ -586,7 +592,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                       ) : (
                         <>
                           <strong className="cont-num">{formatCurrency(fila.pendienteCents ?? 0, fila.moneda)}</strong>
-                          {pagoDe(fila, "Pagar")}
+                          {soloLectura ? null : pagoDe(fila, "Pagar")}
                         </>
                       )}
                     </li>
@@ -908,7 +914,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                   <tr key={fila.userId} data-estado={fila.estado}>
                     {setColumnasLiquidaciones.has("persona") ? (
                       <td data-label="Persona">
-                        <Link href={fila.rol === "DRIVER" ? `/admin/contabilidad/choferes?chofer=${fila.userId}&month=${mes}` : fichaDe(fila)}>{fila.nombre}</Link>
+                        {soloLectura ? fila.nombre : <Link href={fila.rol === "DRIVER" ? `/admin/contabilidad/choferes?chofer=${fila.userId}&month=${mes}` : fichaDe(fila)}>{fila.nombre}</Link>}
                         <small>{fila.rol === "DRIVER" ? "Chofer" : "Secretaria"}{fila.activo ? "" : " · inactivo"}</small>
                       </td>
                     ) : null}
@@ -922,7 +928,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                       <td data-label="Horas" className="cont-num">{fila.base ? formatoHoras(fila.base.horas) : <span className="muted">—</span>}</td>
                     ) : null}
                     {setColumnasLiquidaciones.has("sueldo") ? (
-                      <td data-label="Sueldo" className="cont-num">{fila.sueldoCents ? formatCurrency(fila.sueldoCents, fila.moneda) : <Link className="cont-falta-dato" href={fichaDe(fila)}>Cargar en la ficha</Link>}</td>
+<td data-label="Sueldo" className="cont-num">{fila.sueldoCents ? formatCurrency(fila.sueldoCents, fila.moneda) : soloLectura ? <span className="muted">sin sueldo</span> : <Link className="cont-falta-dato" href={fichaDe(fila)}>Cargar en la ficha</Link>}</td>
                     ) : null}
                     {setColumnasLiquidaciones.has("pagado") ? (
                       <td data-label="Pagado" className="cont-num">
@@ -931,7 +937,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                       </td>
                     ) : null}
                     {setColumnasLiquidaciones.has("adelantos") ? (
-                      <td data-label="Adelantos" className="cont-num">{fila.adelantoCents ? formatCurrency(fila.adelantoCents, fila.moneda) : "—"}</td>
+<td data-label="Adelantos" className="cont-num">{fila.adelantoCents ? formatCurrency(fila.adelantoCents, fila.moneda) : "—"}</td>
                     ) : null}
                     {setColumnasLiquidaciones.has("falta") ? (
                       <td data-label="Falta" className="cont-num"><strong>{fila.pendienteCents ? formatCurrency(fila.pendienteCents, fila.moneda) : fila.pendienteCents === 0 ? "—" : "?"}</strong></td>
@@ -941,8 +947,8 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                     ) : null}
                     <td className="cont-accion">
                       <div className="inline-actions">
-                        {fila.activo ? pagoDe(fila, fila.estado === "pagado" || fila.estado === "de-mas" ? "Otro pago" : "Pagar") : null}
-                        {fila.activo && fila.rol === "DRIVER" ? (
+                        {soloLectura ? null : fila.activo ? pagoDe(fila, fila.estado === "pagado" || fila.estado === "de-mas" ? "Otro pago" : "Pagar") : null}
+                        {!soloLectura && fila.activo && fila.rol === "DRIVER" ? (
                           <AdelantoDeChofer action={createAdvanceAction} persona={{ id: fila.userId, nombre: fila.nombre }}
                             mes={mes} mesLabel={mesLabel} fecha={fechaSugerida} closeKey={modalKey} seccion={seccion} />
                         ) : null}
@@ -980,6 +986,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
             <p className="muted">
               El combustible del reporte de YPF entra solo, con su fecha. Cargá a mano sólo lo que no venga del reporte.
             </p>
+            {soloLectura ? null : (
             <form action={importarReporteYpfAction} className="cont-importar-ypf">
               <label>
                 Reporte de YPF (.xlsx)
@@ -995,6 +1002,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                 El mismo archivo que en Naves → Consumos. Si ya se subió, no se duplica.
               </small>
             </form>
+            )}
             {egresosPorMedio.length ? (
               <p className="muted cont-por-medio">
                 {egresosPorMedio.map((total) => `${total.label}: ${formatCurrency(total.cents, total.currency)}`).join(" · ")}
@@ -1029,7 +1037,9 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               {totalesCombustible.map((total) => (
                 <strong key={total.moneda} className="cont-importe-combustible">{importeConMoneda(total.centavos, total.moneda)}</strong>
               ))}
-              <NuevoEgreso combustible action={createExpenseAction} vehicles={vehicles} mes={mes} fecha={fechaSugerida} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion} />
+              {soloLectura ? null : (
+                <NuevoEgreso combustible action={createExpenseAction} vehicles={vehicles} mes={mes} fecha={fechaSugerida} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion} />
+              )}
             </div>
           </div>
         ) : null}
@@ -1066,7 +1076,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                   <td data-label="Persona" className="cont-c-persona">{entry.user?.name ?? entry.user?.email ?? <span className="muted">—</span>}</td>
                   <td data-label="Nota" className="cont-c-nota">{entry.notes ?? <span className="muted">—</span>}</td>
                   <td data-label="Acciones" className="cont-c-acciones">
-                    {entry.source === "ypf" || entry.category === "DRIVER_ADVANCE" ? (
+                    {soloLectura || entry.source === "ypf" || entry.category === "DRIVER_ADVANCE" ? (
                       <span className="muted" title={entry.source === "ypf" ? "El combustible sale del reporte de YPF: se corrige volviendo a subirlo" : "El adelanto se carga y se corrige desde Sueldos"}>—</span>
                     ) : (
                       <div className="inline-actions">
