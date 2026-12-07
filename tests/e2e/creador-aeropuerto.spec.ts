@@ -60,8 +60,13 @@ for (const direction of directions) {
     await page.route("**/api/v1/airport/address", route => route.fulfill({ json: { matches: [] } }));
     await page.goto(`/admin/reservas/nueva?date=${day}`);
     const header = page.getByRole("region", { name: "Recorrido y servicio" });
+    await expect(header.locator('[data-campo="desde"]')).toContainText("San Martín de los Andes");
+    await expect(header.locator('[data-campo="hacia"]')).toContainText("Aeropuerto Chapelco");
+    await expect(header.locator('[data-campo="DEPARTURE"]')).toBeVisible();
+    if (arrives) await header.getByRole("button", { name: "Invertir origen y destino" }).click();
     const local = arrives ? "hacia" : "desde";
     const hotelSearch = page.getByRole("combobox", { name: "Hotel, cabaña o dirección" });
+    await expect(header.locator(`[data-campo="${local}"]`)).toContainText("San Martín de los Andes");
     await header.locator(`[data-campo="${local}"]`).click();
     const baseSearch = header.getByRole("combobox");
     await baseSearch.fill(arrives ? "Hotel Paraíso" : "Los Notros 195");
@@ -69,9 +74,7 @@ for (const direction of directions) {
     await expect(header.getByRole("option")).toHaveCount(0);
     await baseSearch.press("Enter");
     await baseSearch.press("Escape");
-    await expect(header.locator(`[data-campo="${local}"]`)).toContainText(arrives ? "Elegir destino" : "Elegir origen");
-    await elegirLugar(page, arrives ? "desde" : "hacia", "Aeropuerto Chapelco", "Aeropuerto Chapelco");
-    await elegirLugar(page, local, "San Martín", "San Martín de los Andes");
+    await expect(header.locator(`[data-campo="${local}"]`)).toContainText("San Martín de los Andes");
     await expect(hotelSearch).toHaveCount(0);
 
     await expect(page.getByRole("list", { name: "Pasos de la reserva" })).toHaveCount(0);

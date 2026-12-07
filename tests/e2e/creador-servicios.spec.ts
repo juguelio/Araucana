@@ -58,7 +58,9 @@ test("los cinco servicios siguen visibles al recorrer el formulario en escritori
   const services = page.getByRole("group", { name: "Servicios", exact: true });
   const buttons = services.getByRole("button");
   await expect(buttons).toHaveText(["Aeropuerto", "Transporte público", "Viajes especiales", "Excursiones", "Concesiones"]);
-  await expect(services.getByRole("button", { pressed: true })).toHaveCount(0);
+  await expect(services.getByRole("button", { name: "Aeropuerto", pressed: true })).toBeVisible();
+  await expect(page.locator('[data-campo="desde"]')).toContainText("San Martín de los Andes");
+  await expect(page.locator('[data-campo="hacia"]')).toContainText("Aeropuerto Chapelco");
   await services.getByRole("button", { name: "Viajes especiales" }).click();
   await expect(services.getByRole("button", { name: "Viajes especiales", pressed: true })).toBeVisible();
 

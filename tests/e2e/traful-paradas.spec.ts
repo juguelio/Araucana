@@ -226,6 +226,7 @@ test("un enlace anterior de transporte público con el aeropuerto deja libre ese
 test("el mostrador selecciona la subida y la bajada en Desde y Hacia", async ({ page }) => {
   await entrarAlMostrador(page);
   await page.goto("/admin/reservas/nueva");
+  await page.getByRole("button", { name: "Transporte público", exact: true }).click();
   await elegirLugar(page, "desde", "Río Hermoso", /Río Hermoso/);
   await elegirLugar(page, "hacia", "Falkner", /Falkner/);
   const recorrido = page.getByRole("region", { name: "Recorrido y servicio" });
@@ -257,6 +258,7 @@ test("el mostrador selecciona la subida y la bajada en Desde y Hacia", async ({ 
 test("desde la base de San Martín muestra salidas antes de confirmar la terminal y la imprime en el boleto", async ({ page }) => {
   await entrarAlMostrador(page);
   await page.goto("/admin/reservas/nueva");
+  await page.getByRole("button", { name: "Transporte público", exact: true }).click();
   await elegirLugar(page, "desde", origin, /San Martín de los Andes/);
   await elegirLugar(page, "hacia", "Villa Traful", /Villa Traful/);
 

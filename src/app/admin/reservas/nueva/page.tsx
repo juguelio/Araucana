@@ -48,12 +48,13 @@ export default async function NewReservationPage({ searchParams }: {
   const { salidas, rutas } = unificarLugares(salidasCrudas, rutasCrudas);
 
   const origins = origenes(salidas, rutas);
-  const explicit = serviceKey(params.servicio);
+  const rawFrom = params.origenLugar ?? params.desde;
+  const rawTo = params.destinoLugar ?? params.hacia;
+  const defaultService = !rawFrom && !rawTo ? "aeropuerto" : undefined;
+  const explicit = serviceKey(params.servicio || defaultService);
   const airportBase = [{ nombre: airport.name, salidas: 0 }];
   const routeBases = [origins, rutas.map(r => ({ nombre: r.to, salidas: 0 })), [{ nombre: sma, salidas: 0 }]];
   const allPlaces = explicit === "regular" ? baseChoices(...routeBases, airportBase) : baseChoices(airportBase, ...routeBases);
-  const rawFrom = params.origenLugar ?? params.desde;
-  const rawTo = params.destinoLugar ?? params.hacia;
   let from = readCreatorPlace(rawFrom, allPlaces);
   let to = readCreatorPlace(rawTo, allPlaces);
   const airportBases = airportGroundBases(allPlaces);
