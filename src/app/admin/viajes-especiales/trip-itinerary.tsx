@@ -51,7 +51,7 @@ export function TripItinerary({ isNew, legs, setLegs, serviceDate, endDate, setS
         {place("Hacia", legs.length - 1, "destination", true)}
         {isNew ? <>
           <TemporalField className="trip-search-field" label={<span className="trip-search-label">Salida</span>}
-            kind="datetime-local" aria-label="Salida" required initialDate={serviceDate} value={legs[0].departure}
+            kind="datetime-local" aria-label="Salida" required initialDate={serviceDate} onPartialDateChange={setServiceDate} value={legs[0].departure}
             onValueChange={next => {
               if (next) setServiceDate(next.slice(0, 10));
               changeLeg(0, { departure: next });

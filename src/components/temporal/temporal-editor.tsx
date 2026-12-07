@@ -16,6 +16,8 @@ type EditorProps = {
   label: string;
   limits: TemporalLimits;
   required?: boolean;
+  partial?: TemporalDraft;
+  onPartialChange: (draft: TemporalDraft) => void;
   onValueChange: (value: string) => void;
   onClose: () => void;
 };
@@ -54,22 +56,22 @@ function MonthGrid({ value, focus, onFocus, onSelect, limits }: {
   </>;
 }
 
-type Draft = { day: CalendarDate | null; hour: string; minute: string };
+export type TemporalDraft = { day: CalendarDate | null; hour: string; minute: string };
 
-function draftValue(kind: TemporalKind, { day, hour, minute }: Draft) {
+function draftValue(kind: TemporalKind, { day, hour, minute }: TemporalDraft) {
   if (kind === "date") return day?.toString() ?? "";
   if (!hour || !minute) return "";
   if (kind === "time") return `${hour}:${minute}`;
   return day ? `${day}T${hour}:${minute}` : "";
 }
 
-export function TemporalEditor({ kind, value, initialDate, label, required, limits, onValueChange, onClose }: EditorProps) {
+export function TemporalEditor({ kind, value, initialDate, label, required, limits, partial, onPartialChange, onValueChange, onClose }: EditorProps) {
   const copy = useTemporalCopy();
   const hasDay = kind === "date" || kind === "datetime-local";
   const hasTime = kind === "time" || kind === "datetime-local";
   const initialDay = validDay(kind === "month" && value ? value + "-01" : value) ?? validDay(initialDate);
   const [initialHour = "", initialMinute = ""] = (kind === "time" ? value : value.split("T")[1] ?? "").split(":");
-  const [draft, setDraft] = useState<Draft>({
+  const [draft, setDraft] = useState<TemporalDraft>(partial ?? {
     day: kind === "date" ? validDay(value) : initialDay, hour: initialHour, minute: initialMinute
   });
   const { day, hour, minute } = draft;
@@ -79,7 +81,7 @@ export function TemporalEditor({ kind, value, initialDate, label, required, limi
   const first = validDay(kind === "month" && firstOffered ? firstOffered + "-01" : firstOffered);
   const earliest = validDay(kind === "month" && limits.min ? limits.min + "-01" : limits.min);
   const latest = validDay(kind === "month" && limits.max ? limits.max + "-01" : limits.max);
-  const [focus, setFocus] = useState(initialDay ?? first ??
+  const [focus, setFocus] = useState(partial?.day ?? initialDay ?? first ??
     (earliest && current.compare(earliest) < 0 ? earliest : latest && current.compare(latest) > 0 ? latest : current));
   const selected = draftValue(kind, draft);
 
@@ -89,10 +91,12 @@ export function TemporalEditor({ kind, value, initialDate, label, required, limi
     if (close) onClose();
   }
 
-  function change(parts: Partial<Draft>, close: boolean) {
+  function change(parts: Partial<TemporalDraft>, close: boolean) {
     const next = { ...draft, ...parts };
     setDraft(next);
-    commit(draftValue(kind, next), close);
+    const complete = draftValue(kind, next);
+    if (complete) commit(complete, close);
+    else onPartialChange(next);
   }
 
   function chooseDay(next: CalendarDate | null, fromCalendar: boolean) {
@@ -142,7 +146,7 @@ export function TemporalEditor({ kind, value, initialDate, label, required, limi
       {kind === "month" && <MonthGrid value={value} focus={focus} onFocus={setFocus} onSelect={month => commit(month, true)} limits={limits} />}
       {selected && !isOffered(selected, limits) && <p className={styles.error} role="status">{copy.unavailable}</p>}
       <div className={styles.actions}>
-        {!required && value && <Button type="button" onPress={() => { onValueChange(""); onClose(); }}>{copy.clear}</Button>}
+        {!required && (value || partial) && <Button type="button" onPress={() => { onValueChange(""); onClose(); }}>{copy.clear}</Button>}
         <Button type="button" onPress={onClose}>{copy.close}</Button>
       </div>
     </Dialog>

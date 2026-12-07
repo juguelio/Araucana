@@ -129,10 +129,46 @@ test("un horario vacío permite elegir medianoche y conserva el valor enviado", 
   await field.press("Alt+ArrowDown");
   const dialog = page.getByRole("dialog", { name: "Hora de inicio del recorrido" });
   await dialog.getByRole("combobox", { name: "Minutos" }).selectOption("00");
-  await expect(field).toHaveValue("");
-  await expect(dialog).toBeVisible();
+  await expect(field).toHaveValue("HH:00");
+  await page.mouse.click(3, 3);
+  await expect(dialog).toBeHidden();
+  await field.press("Alt+ArrowDown");
+  await expect(dialog.getByRole("combobox", { name: "Minutos" })).toHaveValue("00");
   await dialog.getByRole("combobox", { name: "Hora", exact: true }).selectOption("00");
   await expect(dialog).toBeHidden();
   await expect(field).toHaveValue("00:00");
   expect(await field.evaluate(el => new FormData((el as HTMLInputElement).form!).get("startTime"))).toBe("00:00");
+});
+
+test("Salida conserva cada parte elegida al hacer clic fuera del calendario", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/reservas/nueva?servicio=especial&date=2026-12-07");
+  const field = page.getByRole("textbox", { name: "Salida", exact: true });
+  const open = page.getByRole("button", { name: "Abrir selector · Salida" });
+  const dialog = page.getByRole("dialog", { name: "Salida" });
+  const hour = dialog.getByRole("combobox", { name: "Hora", exact: true });
+  const minute = dialog.getByRole("combobox", { name: "Minutos" });
+
+  await open.click();
+  await dialog.getByRole("gridcell").getByText("11", { exact: true }).click();
+  await page.mouse.click(3, 3);
+  await expect(dialog).toBeHidden();
+  await expect(field).toHaveValue("11/12/2026 HH:MM");
+  await expect(page.locator('input[name="serviceDate"]')).toHaveValue("2026-12-11");
+
+  await open.click();
+  await expect(dialog.locator(".react-aria-CalendarCell[data-selected]")).toHaveText("11");
+  await expect(hour).toHaveValue("");
+  await hour.selectOption("08");
+  await page.mouse.click(3, 3);
+  await expect(dialog).toBeHidden();
+  await expect(field).toHaveValue("11/12/2026 08:MM");
+  expect(await field.evaluate(el => (el as HTMLInputElement).validity.valid)).toBe(false);
+
+  await open.click();
+  await expect(hour).toHaveValue("08");
+  await minute.selectOption("17");
+  await expect(dialog).toBeHidden();
+  await expect(field).toHaveValue("11/12/2026 08:17");
+  expect(await field.evaluate(el => (el as HTMLInputElement).validity.valid)).toBe(true);
 });

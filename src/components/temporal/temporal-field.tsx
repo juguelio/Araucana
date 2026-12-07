@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type AriaAttributes, type ReactNode } from "react";
 import { Button, DialogTrigger, Popover } from "react-aria-components";
-import { TemporalEditor } from "./temporal-editor";
+import { TemporalEditor, type TemporalDraft } from "./temporal-editor";
 import { useTemporalCopy } from "./locale";
 import { displayTemporal, isOffered, parseTemporal, type TemporalKind, type TemporalLimits } from "./values";
 import styles from "./temporal.module.css";
@@ -17,6 +17,7 @@ type Props = TemporalLimits & Pick<AriaAttributes, "aria-label" | "aria-invalid"
   defaultValue?: string;
   onValueChange?: (value: string) => void;
   initialDate?: string;
+  onPartialDateChange?: (day: string) => void;
   emptyAction?: string;
   pickerLabel?: string;
   label?: ReactNode;
@@ -33,23 +34,23 @@ function PickerIcon({ time }: { time: boolean }) {
 }
 
 export function TemporalField({ kind, id, name, value, defaultValue = "", onValueChange, required, disabled,
-  initialDate, emptyAction, pickerLabel, label: caption, className, children, min, max, availableValues, ...aria }: Props) {
+  initialDate, onPartialDateChange, emptyAction, pickerLabel, label: caption, className, children, min, max, availableValues, ...aria }: Props) {
   const copy = useTemporalCopy();
   const fieldId = useId();
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [local, setLocal] = useState<string>();
   const committed = value ?? local ?? defaultValue;
-  const [edit, setEdit] = useState<{ original: string; published: string; text: string } | null>(null);
+  const [edit, setEdit] = useState<{ original: string; published: string; text: string; partial?: TemporalDraft } | null>(null);
   const [touched, setTouched] = useState(false);
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState("");
   const [container, setContainer] = useState<Element>();
-  const text = edit && (edit.original === committed || edit.published === committed)
-    ? edit.text : displayTemporal(kind, committed);
+  const activeEdit = edit && (edit.original === committed || edit.published === committed) ? edit : null;
+  const text = activeEdit?.text ?? displayTemporal(kind, committed);
   const parsed = parseTemporal(kind, text);
   const limits = { min, max, availableValues };
-  const error = parsed === null ? copy.invalid : parsed && !isOffered(parsed, limits) ? copy.unavailable : "";
+  const error = activeEdit?.partial ? copy.incomplete : parsed === null ? copy.invalid : parsed && !isOffered(parsed, limits) ? copy.unavailable : "";
   const hint = kind === "time" ? "HH:MM" : kind === "month" ? copy.monthHint :
     kind === "date" ? copy.dateHint : `${initialDate ? displayTemporal("date", initialDate) : copy.dateHint} HH:MM`;
 
@@ -79,6 +80,17 @@ export function TemporalField({ kind, id, name, value, defaultValue = "", onValu
     publish(published);
   }
 
+  function keepPartial(partial: TemporalDraft) {
+    const day = partial.day?.toString();
+    const clock = `${partial.hour || "HH"}:${partial.minute || "MM"}`;
+    const hasSelection = Boolean(day || partial.hour || partial.minute);
+    const dateText = day ? displayTemporal("date", day) : copy.dateHint;
+    const text = kind === "time" ? clock : kind === "date" ? dateText : `${dateText} ${clock}`;
+    setEdit(hasSelection ? { original: committed, published: "", text, partial } : null);
+    publish("");
+    if (day) onPartialDateChange?.(day);
+  }
+
   function toggle(visible: boolean) {
     if (visible) {
       const owner = input.current?.labels?.[0];
@@ -106,11 +118,12 @@ export function TemporalField({ kind, id, name, value, defaultValue = "", onValu
     <DialogTrigger isOpen={open} onOpenChange={toggle}>
       <Button ref={trigger} id={actionOnly || pickerLabel ? id ?? fieldId : undefined} type="button" isDisabled={disabled} className={styles.trigger}
         aria-label={pickerLabel || (actionOnly ? emptyAction : `${copy.open} · ${aria["aria-label"] || copy[kind]}`)}>
-        {actionOnly ? emptyAction : <PickerIcon time={kind === "time"} />}{pickerLabel}
+        {actionOnly ? emptyAction : <PickerIcon time={kind === "time"} />}{pickerLabel && activeEdit?.partial ? text : pickerLabel}
       </Button>
       <Popover placement="bottom start" offset={5} containerPadding={8} className={styles.popover}
         UNSTABLE_portalContainer={container}>
         <TemporalEditor kind={kind} value={parsed ?? committed} initialDate={initialDate} label={label}
+          partial={activeEdit?.partial} onPartialChange={keepPartial}
           required={required || Boolean(pickerLabel)} limits={limits} onClose={() => setOpen(false)} onValueChange={next => {
             publish(next);
             setEdit(null);
