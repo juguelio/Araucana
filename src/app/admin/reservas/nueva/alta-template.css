@@ -17,13 +17,10 @@
   min-width: 0;
 }
 .booking-route-panel.trip-search-bar { grid-template-columns: minmax(0, 1fr); }
-.booking-route-panel:not(.trip-search-bar) {
-  padding: 1rem;
-  border: 1px solid #d7e3df;
-  border-radius: 14px;
-  background: var(--surface, #fff);
-  color: #163c32;
-}
+.booking-route-panel .trip-search-chip { min-height: 48px; font-size: 15px; }
+.booking-route-panel .trip-search-label { font-size: 13px; }
+.booking-route-panel .trip-search-flight { background: var(--surface); }
+.booking-route-panel .trip-search-flight:is(:hover, [aria-pressed="true"]) { background: var(--primary-soft); }
 .booking-route-panel .trip-search-bar {
   padding: 0;
   border: 0;

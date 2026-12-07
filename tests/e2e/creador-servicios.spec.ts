@@ -75,6 +75,35 @@ test("los cinco servicios siguen visibles al recorrer el formulario en escritori
   }
 });
 
+test("los cinco servicios comparten el estilo de Desde y Hacia", async ({ page }) => {
+  await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ servicio: "regular", origenLugar: sma.name, date }));
+  const services = page.locator(".alta-pagina").getByRole("group", { name: "Servicios", exact: true });
+  const panel = page.getByRole("region", { name: "Recorrido y servicio" });
+  const origin = panel.getByRole("button", { name: "Desde", exact: true });
+  const destination = panel.getByRole("button", { name: "Hacia", exact: true });
+  const chip = (field: typeof origin) => field.locator(".trip-search-chip");
+  const expectedColor = await services.getByRole("button", { name: "Transporte público", pressed: true })
+    .evaluate(button => getComputedStyle(button).backgroundColor);
+  await expect(chip(origin)).toHaveCSS("background-color", expectedColor);
+  await expect(chip(destination)).toHaveText("Elegir destino");
+  await expect(chip(destination)).toHaveCSS("background-color", expectedColor);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await destination.click();
+  const search = panel.getByRole("combobox", { name: "Buscar destino" });
+  await expect(search).toBeFocused();
+  await search.fill("Traful");
+  await search.press("ArrowDown");
+  await expect(panel.getByRole("option", { selected: true })).toContainText(traful.name);
+  await search.press("Enter");
+  await expect(chip(destination)).toHaveText(traful.name);
+  for (const service of ["Excursiones", "Concesiones", "Viajes especiales", "Aeropuerto"]) {
+    await services.getByRole("button", { name: service, exact: true }).click();
+    await expect(services.getByRole("button", { name: service, pressed: true })).toBeVisible();
+    const fields = service === "Viajes especiales" ? page.getByRole("region", { name: "Fechas e itinerario" }) : panel;
+    await expect(fields.locator(".trip-search-chip").first()).toHaveCSS("background-color", expectedColor);
+  }
+});
+
 test("al reemplazar Chapelco por Villa Traful en un privado desde San Martín ofrece el servicio regular", async ({ page }) => {
   for (const direction of ["ARRIVAL", "DEPARTURE"]) {
     await db.travelRoute.create({ data: { slug: `privado-regular-${direction.toLowerCase()}-${token}`, bookingMode: "AIRPORT",

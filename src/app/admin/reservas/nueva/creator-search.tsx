@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, useTransition, type Ke
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAirportSwapGuard } from "../../aeropuerto/reservar/airport-swap-guard";
 import { BookingRouteFieldsContext, type AirportEndpointProps } from "@/components/booking-route-panel";
+import { IconoAvion, IconoPin } from "@/components/route-place-icons";
 import { RoutePlacePicker } from "@/components/route-place-picker";
 import { airport, airportDirection, airportEndpoints, creatorHref, creatorServices, matchingCreatorChoices, otherAirportBase, routePlace, sma, specialAirportRoute, type CreatorChoice, type CreatorNavigation, type CreatorPlace, type CreatorService } from "./creator-places";
 import type { Leg } from "@/lib/special-trips/data";
@@ -71,11 +72,17 @@ function Endpoint({ side, selected, choices, specialBases, airportGround, pendin
   }
 
   return <div ref={container} className={children ? styles.airportEndpoint : `trip-search-place ${styles.endpoint}`}>
-    <button ref={trigger} className={children ? "trip-search-field trip-search-place" : styles.field} type="button" data-campo={campo}
+    <button ref={trigger} className="trip-search-field trip-search-place" data-abierto={open || undefined} type="button" data-campo={campo}
       aria-label={title} aria-describedby={id + "-value"}
       aria-expanded={open} disabled={pending} onClick={() => setOpen(!open)}>
       {children ? <><span className="sr-only" id={id + "-value"}>{selected?.name}</span>{children}</> :
-        <><span>{title}</span><strong id={id + "-value"}>{selected?.name ?? (side === "from" ? "Elegir origen" : "Elegir destino")}</strong></>}
+        <>
+          <span className="trip-search-label">{title}</span>
+          <span className="trip-search-chip">
+            {selected?.kind === "airport" ? <IconoAvion /> : <IconoPin />}
+            <span id={id + "-value"}>{selected?.name ?? (side === "from" ? "Elegir origen" : "Elegir destino")}</span>
+          </span>
+        </>}
     </button>
     {open && <div className={styles.popover} onBlur={e => {
       if (e.relatedTarget && !container.current?.contains(e.relatedTarget as Node)) setOpen(false);
@@ -88,18 +95,21 @@ function Endpoint({ side, selected, choices, specialBases, airportGround, pendin
       <div className={styles.list} role="listbox" id={id} aria-label={title}>
         {options.map((base, index) => <button type="button" role="option" id={id + "-" + index}
           tabIndex={-1} onMouseDown={e => e.preventDefault()} aria-selected={index === active} key={base.nombre}
-          className={styles.option} onClick={() => choose(base)}>
-          <strong>{base.nombre}</strong>
+          className={styles.option} data-current={base.nombre === selected?.name || undefined} onClick={() => choose(base)}>
+          <span className="trip-search-option-icon">{base.nombre === airport.name ? <IconoAvion /> : <IconoPin />}</span>
+          <span className="trip-search-option-text"><strong>{base.nombre}</strong>
           <small>{airportGround ? (base.nombre === sma ? "Compartido o privado" : "Traslado privado de aeropuerto")
             : base.special ? "Viaje especial" : base.nombre === airport.name ? "Vuelos de Chapelco" : base.salidas
-            ? `${base.salidas} ${base.salidas === 1 ? "salida con lugar" : "salidas con lugar"}` : "Base del recorrido"}</small>
+            ? `${base.salidas} ${base.salidas === 1 ? "salida con lugar" : "salidas con lugar"}` : "Base del recorrido"}</small></span>
+          {base.nombre === selected?.name && <span className="trip-search-tick" aria-hidden="true">✓</span>}
         </button>)}
       </div>
       {!options.length && <small role="status">No hay bases que coincidan.</small>}
       {!options.length && specialBases && term.trim() && <button type="button" className={styles.option}
         onClick={() => choose(airportGround ? { nombre: otherAirportBase, salidas: 0 } : { nombre: term.trim(), salidas: 0, special: true })}>
-        <strong>{airportGround ? otherAirportBase : `Usar «${term.trim()}»`}</strong>
-        <small>{airportGround ? "Traslado privado de aeropuerto" : "Viaje especial"}</small>
+        <span className="trip-search-option-icon"><IconoPin /></span>
+        <span className="trip-search-option-text"><strong>{airportGround ? otherAirportBase : `Usar «${term.trim()}»`}</strong>
+        <small>{airportGround ? "Traslado privado de aeropuerto" : "Viaje especial"}</small></span>
       </button>}
       {selected && <button type="button" className={styles.action} onClick={() => choose(undefined)}>Quitar {side === "from" ? "origen" : "destino"}</button>}
     </div>}

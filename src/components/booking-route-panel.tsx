@@ -25,7 +25,7 @@ export function BookingRoutePanel({ children, privateRoute = false }: { children
   const [editingBase, setEditingBase] = useState(false);
   if (!route) return <>{children}</>;
   return (
-    <section className={privateRoute ? "booking-route-panel trip-search-bar" : "booking-route-panel"} aria-label="Recorrido y servicio" aria-busy={route.pending}>
+    <section className="booking-route-panel trip-search-bar" aria-label="Recorrido y servicio" aria-busy={route.pending}>
       {(!privateRoute || editingBase) && route.fields}
       {(!privateRoute || !editingBase) && children}
       {privateRoute && <button type="button" className="private-place-map-action" aria-expanded={editingBase}
