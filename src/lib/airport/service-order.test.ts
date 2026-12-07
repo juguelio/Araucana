@@ -226,6 +226,31 @@ describe("orden de servicio del aeropuerto", () => {
     expect(textos.some((t) => t.startsWith("Cobrar"))).toBe(false);
   });
 
+  it("la banda del vuelo muestra la cantidad de pasajeros más grande que el importe", async () => {
+    // Pedido del cliente (7-dic): en el mostrador se lee primero cuántos suben.
+    const blocks = buildServiceOrderBlocks([reserva({ passengerCount: 5 })]);
+    const buffer = await buildServiceOrderWorkbook({ date: "2026-12-07", generatedAt: new Date("2026-12-07T12:00:00Z") }, blocks);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+    const sheet = workbook.getWorksheet("Orden de servicio");
+
+    let banda: { runs: Array<{ font?: { size?: number; bold?: boolean }; text?: string }>; fuente?: { size?: number } } | null = null;
+    sheet?.eachRow((row) => row.eachCell((cell) => {
+      const valor = cell.value as { richText?: Array<{ font?: { size?: number; bold?: boolean }; text?: string }> } | null;
+      if (valor?.richText?.some((run) => (run.text ?? "").includes("pasajeros"))) {
+        banda = { runs: valor.richText, fuente: (cell.font ?? undefined) as { size?: number } };
+      }
+    }));
+
+    expect(banda).not.toBeNull();
+    const [cantidad, resto] = banda!.runs;
+    expect(cantidad.text).toBe("5");
+    expect(cantidad.font?.size).toBe(13);
+    expect(cantidad.font?.bold).toBe(true);
+    expect(resto.text).toContain("pasajeros");
+    expect(resto.font?.size ?? 10).toBeLessThan(13);
+  });
+
   it("con saldo a cobrar la celda dice el monto y la agencia, sin la palabra voucher", async () => {
     const agencia = "Agencia de Viajes El Claro";
     const blocks = buildServiceOrderBlocks([reserva({ totalCents: 475000, paymentStatus: "PENDING", referredBy: agencia })]);

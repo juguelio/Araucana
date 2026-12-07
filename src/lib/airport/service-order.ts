@@ -1045,10 +1045,21 @@ export async function buildServiceOrderWorkbook(
     celdaBanda.alignment = { vertical: "middle", wrapText: true };
     const lugaresDelBloque = block.passengers.reduce((total, pasajero) => total + pasajero.seats, 0);
     const celdaBandaMonto = banda.getCell(6);
-    celdaBandaMonto.value = `${lugaresDelBloque} ${lugaresDelBloque === 1 ? "pasajero" : "pasajeros"} · ${plata(
-      block.totalCents,
-      block.passengers[0]?.currency ?? "ARS"
-    )}`;
+    // Cuántos suben, en grande y primero; el importe queda al lado, más chico (pedido del 7-dic:
+    // en el mostrador lo que se lee de lejos es la cantidad de pasajeros).
+    celdaBandaMonto.value = {
+      richText: [
+        { font: { bold: true, size: 13, color: { argb: "FFFFFFFF" } }, text: `${lugaresDelBloque}` },
+        {
+          font: { size: 10, color: { argb: "FFD5E1DC" } },
+          text: ` ${lugaresDelBloque === 1 ? "pasajero" : "pasajeros"} · `
+        },
+        {
+          font: { size: 10, color: { argb: "FFD5E1DC" } },
+          text: plata(block.totalCents, block.passengers[0]?.currency ?? "ARS")
+        }
+      ]
+    };
     celdaBandaMonto.font = { bold: true, size: 10, color: { argb: "FFD5E1DC" } };
     celdaBandaMonto.alignment = { vertical: "middle", horizontal: "right" };
     pintarFila(sheet, { fila, desde: 1, hasta: SERVICE_ORDER_COLUMNS.length }, VERDE);
@@ -1065,7 +1076,7 @@ export async function buildServiceOrderWorkbook(
       const celdaCant = renglon.getCell(2);
       celdaCant.value = pasajero.seats;
       celdaCant.numFmt = "0";
-      celdaCant.font = { bold: true, size: 10, color: { argb: TINTA } };
+      celdaCant.font = { bold: true, size: 11, color: { argb: TINTA } };
       celdaCant.alignment = { horizontal: "center" };
 
       const celdaDni = renglon.getCell(3);
