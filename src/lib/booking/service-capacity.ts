@@ -83,6 +83,10 @@ export async function lugarEnVuelo(tx: Tx, flightId: string, pedido: Pedido, pri
     const extras = await getAirportExtras(tx);
     const cerrado = motivoNoReservable(vuelo, 1, pedido.ahora, extras.arrivalCutoffMinutes, extras.departureCutoffMinutes);
     if (cerrado) throw new BookingError("SERVICE_ALREADY_STARTED", cerrado);
+  } else if (vuelo.source === "ESTIMADO" && vueloYaPaso(vuelo, pedido.ahora)) {
+    // La excepción es por horario, no por datos: sin horario real no se sabe si el pasajero llega.
+    throw new BookingError("SERVICE_ALREADY_STARTED",
+      "Ese vuelo sólo tiene un horario estimado: no se puede pasar la reserva hasta que tenga horario real.");
   }
   if (!privada) {
     const { capacidad, ocupados, disponibles } = await leerCupoDeRecorrida(tx, vuelo, pedido.excluir);

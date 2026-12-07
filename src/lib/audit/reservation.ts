@@ -29,6 +29,12 @@ const PASSENGER_FIELDS = ["firstName", "lastName", "email", "phone", "documentTy
 const PICKUP_FIELDS = ["pickupName", "pickupAddress", "pickupLatitude", "pickupLongitude", "pickupNotes"] as const;
 /** Adicionales editables del aeropuerto (#267): sin esto, un cambio de equipaje no dejaba fila. */
 const AIRPORT_FIELDS = ["sportsLuggageCount"] as const;
+/**
+ * El servicio al que está atada la reserva: sin esto, moverla de salida o de vuelo (#577) cambiaba
+ * el día de la recorrida y no dejaba fila en la auditoría.
+ */
+const SERVICE_FIELDS = ["scheduleId"] as const;
+const FLIGHT_FIELDS = ["flightNumber", "direction", "serviceDate"] as const;
 
 export function reservationAuditSnapshot(reservation: Loose): Record<string, unknown> | null {
   if (!reservation) return null;
@@ -37,7 +43,9 @@ export function reservationAuditSnapshot(reservation: Loose): Record<string, unk
     ...pick(reservation.payment as Loose, PAYMENT_FIELDS, "payment"),
     ...pick(reservation.passenger as Loose, PASSENGER_FIELDS, "passenger"),
     ...pick((reservation.airportDetails ?? reservation.chapelcoDetails) as Loose, PICKUP_FIELDS, "pickup"),
-    ...pick(reservation.airportDetails as Loose, AIRPORT_FIELDS, "airport")
+    ...pick(reservation.airportDetails as Loose, AIRPORT_FIELDS, "airport"),
+    ...pick(reservation, SERVICE_FIELDS, ""),
+    ...pick(reservation.airportDetails as Loose, FLIGHT_FIELDS, "flight")
   };
 }
 

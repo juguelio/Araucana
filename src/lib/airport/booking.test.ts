@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { butacasParaAeropuerto, capacidadDeVuelo, combisSugeridas, motivoNoReservable, pasajerosOcupados, rangoDelDia } from "./booking";
+import { butacasParaAeropuerto, capacidadDeVuelo, combisSugeridas, motivoNoReservable, pasajerosOcupados, rangoDelDia, vueloYaEmpezado } from "./booking";
 import { defaultAirportExtras } from "./extras";
 
 const vuelo = (status: string, iso = "2030-01-01T12:00:00Z") => ({ status, scheduledAt: new Date(iso) });
@@ -175,5 +175,37 @@ describe("corte de reservas de salidas", () => {
 describe("oferta de vuelos con programación fechada", () => {
   it.each(["ESTIMADO", "RETIRADO", "REVISAR"])("bloquea reservas de una fila %s aun con cupo", (source) => {
     expect(motivoNoReservable({ source, status: "SCHEDULED", scheduledAt: new Date("2030-01-01T12:00:00Z") }, 10, ahora)).not.toBeNull();
+  });
+});
+
+describe("vuelo ya empezado (mover la reserva desde el panel, #577)", () => {
+  const ahora = new Date("2026-12-07T13:00:00.000Z"); // 10:00 ART
+  const partida = (extra: Record<string, unknown> = {}) => ({
+    status: "SCHEDULED", source: "API", direction: "DEPARTURE",
+    scheduledAt: new Date("2026-12-07T12:00:00.000Z"), ...extra
+  });
+
+  it("marca el vuelo que ya salió", () => {
+    expect(vueloYaEmpezado(partida(), ahora)).toBe(true);
+  });
+
+  it("marca la recorrida que ya arrancó aunque el vuelo todavía no salió", () => {
+    // Vuelo 12:15 ART, recorrida 2 h 30 antes: 9:45 ART.
+    expect(vueloYaEmpezado(partida({ scheduledAt: new Date("2026-12-07T15:15:00.000Z") }), ahora)).toBe(true);
+  });
+
+  it("no marca un vuelo futuro ni un arribo por llegar", () => {
+    expect(vueloYaEmpezado(partida({ scheduledAt: new Date("2026-12-07T20:15:00.000Z") }), ahora)).toBe(false);
+    expect(vueloYaEmpezado(partida({ direction: "ARRIVAL", scheduledAt: new Date("2026-12-07T15:00:00.000Z") }), ahora)).toBe(false);
+  });
+
+  it("no marca un arribo que ya aterrizó, aunque haya pasado el horario", () => {
+    expect(vueloYaEmpezado(partida({ direction: "ARRIVAL", status: "LANDED" }), ahora)).toBe(false);
+  });
+
+  it("no marca cancelados, desviados ni horarios proyectados: eso no se mueve", () => {
+    expect(vueloYaEmpezado(partida({ status: "CANCELLED" }), ahora)).toBe(false);
+    expect(vueloYaEmpezado(partida({ status: "DIVERTED" }), ahora)).toBe(false);
+    expect(vueloYaEmpezado(partida({ source: "ESTIMADO" }), ahora)).toBe(false);
   });
 });
