@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_CATEGORIES, EXPENSE_METHODS, EXPENSE_METHOD_LABELS } from "@/lib/accounting/types";
+import { IVA_RATES } from "@/lib/accounting/iva-tasas";
 import { AdminFormAlert, AdminSubmitButton } from "../form-ui";
 import { initialAdminFormState, type AdminFormState } from "../form-state";
 
@@ -27,6 +28,8 @@ export type EgresoEditable = {
   vendor: string | null;
   method: string | null;
   notes: string | null;
+  /** IVA informativo discriminado cuando se cargó («21», «10.5», «27»). */
+  ivaRate?: string | null;
 };
 
 type ExpenseFormProps = {
@@ -46,9 +49,11 @@ type ExpenseFormProps = {
   inicial?: EgresoEditable;
   /** Texto del botón (por defecto, «Guardar egreso»). */
   etiquetaGuardar?: string;
+  /** Modo IVA informativo prendido: muestra la alícuota. Apagado, el formulario queda como siempre. */
+  ivaActivo?: boolean;
 };
 
-export function ExpenseForm({ combustible, action, vehicles, mes, fecha, seccion, inicial, etiquetaGuardar }: ExpenseFormProps) {
+export function ExpenseForm({ combustible, action, vehicles, mes, fecha, seccion, inicial, etiquetaGuardar, ivaActivo = false }: ExpenseFormProps) {
   const [state, formAction] = useActionState(action, initialAdminFormState);
   const today = fecha ?? new Date().toISOString().slice(0, 10);
 
@@ -94,6 +99,17 @@ export function ExpenseForm({ combustible, action, vehicles, mes, fecha, seccion
           ))}
         </select>
       </label>
+      {ivaActivo ? (
+        <label>
+          IVA incluido
+          <select name="ivaRate" defaultValue={inicial?.ivaRate ?? "0"}>
+            {IVA_RATES.map((alicuota) => (
+              <option key={alicuota.value} value={alicuota.value}>{alicuota.label}</option>
+            ))}
+          </select>
+          <small className="muted">Informativo: no cambia el importe ni el saldo.</small>
+        </label>
+      ) : null}
       <label>
         Nave
         <select name="vehicleId" defaultValue={inicial?.vehicleId ?? ""}>

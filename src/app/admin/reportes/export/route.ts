@@ -1,4 +1,5 @@
 import { buildAccountingWorkbook } from "@/lib/accounting/export";
+import { buildIvaSheet, ivaInformativoActivo } from "@/lib/accounting/iva";
 import { exportFileName } from "@/lib/accounting/export-rows";
 import { createMonthPeriod, createRangePeriod, getAccountingReport } from "@/lib/accounting/service";
 import { AuthorizationError, requireAccountingUser } from "@/lib/auth/service";
@@ -43,7 +44,9 @@ export async function GET(request: Request) {
     generatedAt: new Date()
   };
 
-  const workbook = await buildAccountingWorkbook(report, meta);
+  // Con el modo prendido, el libro suma la hoja de IVA informativo (no cambia ningún total).
+  const extra = (await ivaInformativoActivo()) ? [buildIvaSheet(report.expenses)] : [];
+  const workbook = await buildAccountingWorkbook(report, meta, extra);
 
   await recordDownload(request, downloader, {
     entity: "ACCOUNTING_ENTRY", entityLabel: `Reporte contable · ${period.label}${vehicle ? ` · ${vehicle.name}` : ""}`,

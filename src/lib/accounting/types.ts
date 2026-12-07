@@ -104,6 +104,9 @@ export type AccountingExpenseRecord = {
   /** `EXPENSE_METHODS`; nulo en egresos que no pasan por el formulario (YPF) o cargados antes. */
   method: string | null;
   notes: string | null;
+  /** IVA informativo discriminado al cargar el egreso (nulo si no se discriminó). */
+  ivaRate?: string | null;
+  ivaCents?: number | null;
   vehicle: {
     id: string;
     name: string;
@@ -178,4 +181,8 @@ export type AccountingEntryInput = {
   vendor?: string;
   method?: ExpenseMethod;
   notes?: string;
+  /** Alícuota de IVA **informativo** incluida en el importe («21», «10.5», «27»). Sólo con el modo prendido. */
+  ivaRate?: string;
+  /** Se calcula al guardar: `amountCents × alícuota / (100 + alícuota)`. */
+  ivaCents?: number;
 };

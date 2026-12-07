@@ -46,6 +46,8 @@ import { terminalDe } from "@/lib/public-service/board";
 import { formatoHoras, resumenPorChofer } from "@/lib/public-service/workdays";
 import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
 import { instantesEnHusoArgentino } from "@/lib/accounting/fuel";
+import { ivaInformativoActivo } from "@/lib/accounting/iva";
+import { setIvaInformativoAction } from "./actions";
 import { cerrarMesAction, createAdvanceAction, createExpenseAction, createSalaryPaymentAction, importarReporteYpfAction, reabrirMesAction, updateAdvanceAction, updateExpenseAction, updateSalaryAction, voidAdvanceAction, voidExpenseAction } from "./actions";
 import { DiaDeContabilidad } from "./dia-de-contabilidad";
 import { ComprobantesDeMovimiento } from "./comprobantes-de-movimiento";
@@ -264,6 +266,9 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   );
   const mesLabel = mesFormatter.format(period.from);
   // Mes cerrado: el número que bajó el contador no cambia. Se reabre con motivo, y eso queda auditado.
+  // IVA informativo: es un modo que se prende y se apaga. Apagado, la pantalla y el formulario son
+  // exactamente los de antes; prendido, aparece la alícuota y la columna de IVA.
+  const ivaActivo = await ivaInformativoActivo();
   const cierre = await cierreDelMes(mes);
   const cerrado = estaCerrado(cierre);
   // Reabierto con vencimiento: la pantalla lo dice con hora, porque a esa hora vuelve a cerrarse solo.
@@ -516,12 +521,24 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
     <AdminShell role={sessionUser.role} title="Contabilidad" eyebrow="Administración" notice={texto(params.notice)}
       action={<div className="inline-actions">
         <Link className="ghost-button" href={`/admin/reportes?month=${mes}`}>Reporte y Excel</Link>
+        {/* IVA informativo: un interruptor, porque no entra en ningún total. Apagado, la pantalla es
+            la de siempre; prendido, los egresos nuevos pueden discriminar IVA. */}
+        {soloLectura ? null : (
+          <form action={setIvaInformativoAction}>
+            <input type="hidden" name="volver" value={hrefSeccion(seccion as Seccion)} />
+            <input type="hidden" name="on" value={ivaActivo ? "off" : "on"} />
+            <button className="ghost-button" type="submit"
+              title={ivaActivo ? "Apagar: vuelve a cargarse sin IVA discriminado (no borra lo cargado)" : "Prender: permite discriminar el IVA incluido, sólo informativo"}>
+              IVA informativo: {ivaActivo ? "sí" : "no"}
+            </button>
+          </form>
+        )}
         {soloLectura ? null : cerrado
           ? <ReabrirMes action={reabrirMesAction} mes={mes} mesLabel={mesLabel} seccion={seccion} closeKey={modalKey} />
           : <CerrarMes action={cerrarMesAction} mes={mes} mesLabel={mesLabel} seccion={seccion} closeKey={modalKey} />}
         {bloqueado ? null : (
           <>
-            <NuevoEgreso action={createExpenseAction} vehicles={vehicles} mes={mes} fecha={fechaSugerida} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion} />
+            <NuevoEgreso action={createExpenseAction} vehicles={vehicles} mes={mes} fecha={fechaSugerida} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion} ivaActivo={ivaActivo} />
             {usuariosParaPago.length ? (
               <PagoDeSueldo action={createSalaryPaymentAction} users={usuariosParaPago} mes={mes} fecha={fechaSugerida} trigger="Registrar pago de sueldo" triggerClassName="button" closeKey={modalKey} seccion={seccion} />
             ) : null}
@@ -1136,6 +1153,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                 {encabezado("Nave", "nave")}
                 {encabezado("Persona", "persona")}
                 {encabezado("Nota", "nota")}
+                {ivaActivo ? <th scope="col">IVA</th> : null}
                 <th scope="col">Acciones</th>
               </tr>
             </thead>
@@ -1156,6 +1174,11 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                   </td>
                   <td data-label="Persona" className="cont-c-persona">{entry.user?.name ?? entry.user?.email ?? <span className="muted">—</span>}</td>
                   <td data-label="Nota" className="cont-c-nota">{entry.notes ?? <span className="muted">—</span>}</td>
+                  {ivaActivo ? (
+                    <td data-label="IVA" className="cont-num" title={entry.ivaRate ? `IVA incluido al ${entry.ivaRate}%` : "Sin IVA discriminado"}>
+                      {entry.ivaCents ? formatCurrency(entry.ivaCents, entry.currency) : <span className="muted">—</span>}
+                    </td>
+                  ) : null}
                   <td data-label="Acciones" className="cont-c-acciones">
                     <ComprobantesDeMovimiento target="ENTRY" targetId={entry.id}
                       comprobantes={comprobantesPorEgreso.get(entry.id) ?? []}
@@ -1165,7 +1188,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                     ) : (
                       <div className="inline-actions">
                         <EditarEgreso action={updateExpenseAction} vehicles={vehicles} mes={mes} mesLabel={mesLabel}
-                          closeKey={modalKey} seccion={seccion} egreso={egresoEditable(entry)} />
+                          closeKey={modalKey} seccion={seccion} egreso={egresoEditable(entry)} ivaActivo={ivaActivo} />
                         <AnularEgreso action={voidExpenseAction} egreso={egresoEditable(entry)} mes={mes}
                           seccion={seccion} closeKey={modalKey} />
                       </div>
@@ -1175,7 +1198,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               ))}
               {egresos.length === 0 ? (
                 <tr>
-                  <td colSpan={9}>Todavía no hay {soloCombustible ? "gastos de combustible" : "egresos"} cargados en {mesLabel}.</td>
+                  <td colSpan={ivaActivo ? 10 : 9}>Todavía no hay {soloCombustible ? "gastos de combustible" : "egresos"} cargados en {mesLabel}.</td>
                 </tr>
               ) : null}
             </tbody>

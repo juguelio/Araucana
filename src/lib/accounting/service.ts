@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { diffRecords } from "@/lib/audit/diff";
 import { recordAudit, type AuditActor } from "@/lib/audit/record";
 import { assertMesAbierto, estaCerrado, mesDeFecha, nombreDelMes } from "./cierre";
+import { esAlícuotaValida, ivaDeImporte } from "./iva-tasas";
 import { cargasAEgresos, instantesEnHusoArgentino } from "./fuel";
 import { createMonthPeriod, createRangePeriod, isWithinPeriod } from "./period";
 import {
@@ -197,6 +198,7 @@ export function parseAccountingEntryInput(input: {
   vendor?: string;
   method?: string;
   notes?: string;
+  ivaRate?: string;
 }): AccountingEntryInput {
   const category = input.category?.trim() ?? "";
 
@@ -223,6 +225,17 @@ export function parseAccountingEntryInput(input: {
     method: metodo ? (metodo as ExpenseMethod) : undefined,
     notes: input.notes?.trim() || undefined
   };
+
+  // IVA informativo: si viene la alícuota, se guarda con el importe ya calculado. Sin alícuota (o con
+  // «0») el egreso queda igual que antes: sin IVA discriminado.
+  const alicuota = input.ivaRate?.trim();
+  if (alicuota && alicuota !== "0") {
+    if (!esAlícuotaValida(alicuota)) {
+      throw new Error("Elegí la alícuota de IVA: 21%, 10,5% o 27%.");
+    }
+    parsed.ivaRate = alicuota;
+    parsed.ivaCents = ivaDeImporte(parsed.amountCents, alicuota);
+  }
 
   if (SALARY_CATEGORIES.has(category)) {
     if (!parsed.userId) {

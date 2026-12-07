@@ -243,6 +243,13 @@ model AccountingEntry {
   voidedAt     DateTime?
   /// Por qué se anuló, en palabras del que lo anuló («era de otro mes», «cargado dos veces»).
   voidedReason String?
+  /// IVA **informativo** incluido en el importe (7-dic): «10.5», «21», «27». No suma ni resta en
+  /// ningún total; existe para que el contador vea cuánto IVA hay adentro de cada gasto. Sólo se
+  /// completa con el modo IVA informativo prendido (AppSetting `accounting.iva.informativo`).
+  ivaRate      String?
+  /// Ese IVA, ya calculado sobre el importe (importe × alícuota / (100 + alícuota)). Se guarda para
+  /// que el número no cambie si mañana cambia la alícuota de la fila.
+  ivaCents     Int?
   /// Daños que se dieron por reparados con este arreglo (ficha de la nave → Reparaciones).
   repairedDamages VehicleDamage[]
   /// Si el movimiento es un adelanto a un chofer, acá está el registro que lo descuenta del sueldo.

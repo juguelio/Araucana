@@ -6,6 +6,7 @@ import { SECCIONES } from "@/lib/accounting/secciones";
 import { cerrarMes, fechaYHora, reabrirMes } from "@/lib/accounting/cierre";
 import { createAccountingEntry, createDriverAdvance, parseAccountingEntryInput, settleDriverAdvances, updateAccountingEntry, updateDriverAdvance, updateUserSalary, voidAccountingEntry, voidDriverAdvance } from "@/lib/accounting/service";
 import { mesDelReporteYpf } from "@/lib/accounting/fuel";
+import { setIvaInformativo } from "@/lib/accounting/iva";
 import { adjuntarComprobante, borrarComprobante, type AttachmentTarget } from "@/lib/accounting/attachments";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -49,7 +50,8 @@ export async function createExpenseAction(_state: AdminFormState, formData: Form
       vehicleId: value(formData, "vehicleId"),
       vendor: value(formData, "vendor"),
       method: value(formData, "method"),
-      notes: value(formData, "notes")
+      notes: value(formData, "notes"),
+      ivaRate: value(formData, "ivaRate")
     });
 
     await createAccountingEntry(input, actor);
@@ -76,7 +78,8 @@ export async function updateExpenseAction(_state: AdminFormState, formData: Form
       vehicleId: value(formData, "vehicleId"),
       vendor: value(formData, "vendor"),
       method: value(formData, "method"),
-      notes: value(formData, "notes")
+      notes: value(formData, "notes"),
+      ivaRate: value(formData, "ivaRate")
     });
 
     await updateAccountingEntry(id, input, actor);
@@ -410,4 +413,21 @@ export async function deleteReceiptAction(formData: FormData): Promise<void> {
 
   revalidateAccountingPaths();
   volverCon("Comprobante eliminado.", volver);
+}
+
+/**
+ * Prende o apaga el IVA informativo. No toca ningún egreso cargado: apagarlo sólo esconde el campo.
+ */
+export async function setIvaInformativoAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const volver = value(formData, "volver") || "/admin/contabilidad";
+
+  try {
+    await setIvaInformativo(value(formData, "on") === "on", actor);
+  } catch (error) {
+    volverCon(error instanceof Error ? error.message : "No pudimos cambiar el modo IVA.", volver);
+  }
+
+  revalidateAccountingPaths();
+  volverCon(value(formData, "on") === "on" ? "IVA informativo prendido." : "IVA informativo apagado.", volver);
 }

@@ -1,4 +1,5 @@
 import { buildAccountingWorkbook } from "@/lib/accounting/export";
+import { buildIvaSheet, ivaInformativoActivo } from "@/lib/accounting/iva";
 import { exportFileName } from "@/lib/accounting/export-rows";
 import { buildPaqueteDelContador } from "@/lib/accounting/package";
 import { createMonthPeriod, createRangePeriod, getAccountingReport } from "@/lib/accounting/service";
@@ -35,7 +36,11 @@ export async function GET(request: Request) {
 
   const period = from && to ? createRangePeriod(from, to) : createMonthPeriod(month);
   const report = await getAccountingReport({ period });
-  const extra = await buildPaqueteDelContador(period);
+  // La hoja de IVA informativo va con el paquete cuando el modo está prendido.
+  const extra = [
+    ...(await buildPaqueteDelContador(period)),
+    ...((await ivaInformativoActivo()) ? [buildIvaSheet(report.expenses)] : [])
+  ];
 
   const meta = {
     periodLabel: period.label,

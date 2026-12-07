@@ -9,7 +9,7 @@ import { SalaryPaymentForm } from "./salary-payment-form";
 type Accion = (state: AdminFormState, formData: FormData) => Promise<AdminFormState>;
 
 /** «Agregar egreso» como modal (antes un desplegable al medio de la página). */
-export function NuevoEgreso({ combustible = false, action, vehicles, mes, fecha, mesLabel, closeKey, seccion }: {
+export function NuevoEgreso({ combustible = false, action, vehicles, mes, fecha, mesLabel, closeKey, seccion, ivaActivo = false }: {
   combustible?: boolean;
   /** La sección de Contabilidad a la que se vuelve al guardar. */
   seccion?: string;
@@ -19,12 +19,14 @@ export function NuevoEgreso({ combustible = false, action, vehicles, mes, fecha,
   fecha: string;
   mesLabel: string;
   closeKey?: string;
+  /** Modo IVA informativo prendido: el formulario muestra la alícuota. */
+  ivaActivo?: boolean;
 }) {
   const trigger = combustible ? "Cargar combustible" : "Agregar egreso";
   return (
     <RowModal trigger={trigger} triggerLabel={trigger} triggerClassName="ghost-button" modalClassName="cont-modal" closeKey={closeKey}
       eyebrow="Contabilidad" title={combustible ? "Gasto de combustible" : "Nuevo egreso"} subtitle={`Se suma a ${mesLabel} si la fecha cae en ese mes.`}>
-      <ExpenseForm combustible={combustible} action={action} vehicles={vehicles} mes={mes} fecha={fecha} seccion={seccion} />
+      <ExpenseForm combustible={combustible} action={action} vehicles={vehicles} mes={mes} fecha={fecha} seccion={seccion} ivaActivo={ivaActivo} />
     </RowModal>
   );
 }
@@ -33,7 +35,7 @@ export function NuevoEgreso({ combustible = false, action, vehicles, mes, fecha,
  * «Corregir» un egreso cargado: el mismo formulario del alta, con lo que ya tiene. Sin esto, un cero de
  * más en el importe sólo se arreglaba borrando la fila a mano en la base.
  */
-export function EditarEgreso({ action, vehicles, mes, mesLabel, closeKey, seccion, egreso }: {
+export function EditarEgreso({ action, vehicles, mes, mesLabel, closeKey, seccion, egreso, ivaActivo = false }: {
   action: Accion;
   vehicles: { id: string; name: string }[];
   mes: string;
@@ -41,12 +43,13 @@ export function EditarEgreso({ action, vehicles, mes, mesLabel, closeKey, seccio
   closeKey?: string;
   seccion?: string;
   egreso: EgresoEditable;
+  ivaActivo?: boolean;
 }) {
   return (
     <RowModal trigger="Corregir" triggerLabel={`Corregir el egreso de ${mesLabel}`} triggerClassName="ghost-button"
       modalClassName="cont-modal" closeKey={closeKey} eyebrow="Contabilidad" title="Corregir egreso"
       subtitle="Queda registrado en la auditoría quién lo cambió y qué cambió.">
-      <ExpenseForm action={action} vehicles={vehicles} mes={mes} seccion={seccion} inicial={egreso} etiquetaGuardar="Guardar cambios" />
+      <ExpenseForm action={action} vehicles={vehicles} mes={mes} seccion={seccion} inicial={egreso} etiquetaGuardar="Guardar cambios" ivaActivo={ivaActivo} />
     </RowModal>
   );
 }
