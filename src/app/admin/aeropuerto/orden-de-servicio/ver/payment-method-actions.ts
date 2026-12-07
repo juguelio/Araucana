@@ -9,13 +9,14 @@ import { rangoDelDia } from "@/lib/airport/booking";
 import { getAirportServiceOrderBlocks } from "@/lib/airport/service-order-data";
 import { leerTokenDeOrden } from "@/lib/airport/service-order-link";
 import { canCorrectManualPayment, canRegisterManualPayment } from "@/lib/booking/admin-price";
+import { MEDIOS_DE_PAGO_NOMBRES } from "@/lib/booking/payment-methods";
 
 const destino = z.union([
   z.object({ token: z.string().min(1).max(2048), reservationId: z.string().min(1).max(128) }),
   z.object({ date: z.iso.date(), code: z.string().min(1).max(64) })
 ]);
 const schema = z.object({
-  destino, operation: z.enum(["register", "edit"]), method: z.enum(["", "Efectivo", "Transferencia"]),
+  destino, operation: z.enum(["register", "edit"]), method: z.enum(["", "Efectivo", "Transferencia", "Tarjeta"]),
   amountCents: z.number().int().positive(), currency: z.string().min(1).max(8)
 });
 

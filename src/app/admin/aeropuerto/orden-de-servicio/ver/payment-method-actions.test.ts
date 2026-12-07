@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 
 describe("cobros desde la orden", () => {
-  it.each(["Efectivo", "Transferencia"] as const)("registra y audita el importe de la reserva mediante %s", async method => {
+  it.each(["Efectivo", "Transferencia", "Tarjeta"] as const)("registra y audita el importe de la reserva mediante %s", async method => {
     expect(await guardarFormaDePagoAction({ ...input, method })).toEqual({ ok: "Cobro registrado." });
     const data = { amountCents: input.amountCents, currency: "ARS", method, status: "APPROVED" };
     expect(mocks.upsert).toHaveBeenCalledWith({ where: { reservationId: "r1" }, update: data,

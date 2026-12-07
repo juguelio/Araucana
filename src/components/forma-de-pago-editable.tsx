@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { guardarFormaDePagoAction } from "@/app/admin/aeropuerto/orden-de-servicio/ver/payment-method-actions";
 import { FormaDePagoOrden } from "./forma-de-pago-orden";
+import { MEDIOS_DE_PAGO, esMedioDePago, normalizarMedioDePago } from "@/lib/booking/payment-methods";
 
 type Pago = Parameters<typeof guardarFormaDePagoAction>[0];
 type Props = Omit<Pago, "method"> & { nombre: string; metodo: string };
@@ -11,11 +12,10 @@ export function FormaDePagoEditable({ destino, operation, nombre, metodo, amount
   const [pendiente, startTransition] = useTransition();
   const [estado, setEstado] = useState<{ error?: string; ok?: string } | null>(null);
   const [draft, setDraft] = useState<Pago["method"] | null>(null);
-  const normalizado = metodo.trim().toLowerCase();
-  const valor = ["efectivo", "ef"].includes(normalizado) ? "Efectivo" : ["transferencia", "tr"].includes(normalizado) ? "Transferencia" : metodo;
+  const valor = normalizarMedioDePago(metodo) ?? metodo;
   const elegido = draft ?? valor;
   const registrar = operation === "register";
-  const metodoValido = elegido === "Efectivo" || elegido === "Transferencia";
+  const metodoValido = esMedioDePago(elegido);
   const puedeGuardar = registrar ? metodoValido : elegido !== valor && (metodoValido || elegido === "");
   return (
     <>
@@ -23,9 +23,8 @@ export function FormaDePagoEditable({ destino, operation, nombre, metodo, amount
         <select aria-label={`Forma de pago de ${nombre}`} value={elegido} disabled={pendiente}
           onChange={(evento) => { setDraft(evento.target.value as Pago["method"]); setEstado(null); }}>
           <option value="">Sin indicar</option>
-          <option value="Efectivo">Efectivo</option>
-          <option value="Transferencia">Transferencia</option>
-          {valor && valor !== "Efectivo" && valor !== "Transferencia" ? <option value={valor}>{valor}</option> : null}
+          {MEDIOS_DE_PAGO.map(({ nombre }) => <option key={nombre} value={nombre}>{nombre}</option>)}
+          {valor && !esMedioDePago(valor) ? <option value={valor}>{valor}</option> : null}
         </select>
         <button type="button" disabled={pendiente || !puedeGuardar}
           onClick={() => startTransition(async () => {
