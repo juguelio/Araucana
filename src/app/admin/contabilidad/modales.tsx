@@ -130,6 +130,152 @@ export function AnularEgreso({ action, egreso, mes, seccion, closeKey }: {
   );
 }
 
+/** Monto en pesos tal como lo escribe la gente: 500.000 (los puntos son miles, la coma decimales). */
+function montoEditable(cents: number) {
+  const pesos = cents / 100;
+  return pesos.toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+/** El sueldo pactado se carga y se corrige desde la fila de Sueldos, no desde Usuarios. */
+export function EditarSueldo({ action, persona, mes, mesLabel, seccion, closeKey }: {
+  action: (formData: FormData) => Promise<void>;
+  persona: { id: string; nombre: string; sueldoCents: number | null; moneda: string };
+  mes: string;
+  mesLabel: string;
+  seccion?: string;
+  closeKey?: string;
+}) {
+  const tiene = persona.sueldoCents != null;
+  return (
+    <RowModal trigger={tiene ? "Cambiar" : "Cargar sueldo"} triggerLabel={tiene ? `Cambiar el sueldo de ${persona.nombre}` : `Cargar el sueldo de ${persona.nombre}`}
+      triggerClassName={tiene ? "ghost-button" : "cont-falta-dato"} modalClassName="cont-modal" closeKey={closeKey}
+      eyebrow="Sueldos" title={`Sueldo de ${persona.nombre}`}
+      subtitle={`Es el sueldo mensual contra el que se mide lo pagado y lo adelantado de ${mesLabel}. Dejalo vacío para sacarlo.`}>
+      <form className="admin-form-grid" action={action}>
+        <input type="hidden" name="userId" value={persona.id} />
+        <input type="hidden" name="volverA" value={mes} />
+        {seccion ? <input type="hidden" name="volverSeccion" value={seccion} /> : null}
+        <label>
+          Sueldo mensual
+          <input name="amount" inputMode="decimal" placeholder="Ej: 500.000" defaultValue={tiene ? montoEditable(persona.sueldoCents!) : ""} />
+        </label>
+        <label>
+          Moneda
+          <select name="currency" defaultValue={persona.moneda}>
+            <option value="ARS">Pesos</option>
+            <option value="USD">Dólares</option>
+          </select>
+        </label>
+        <div className="form-actions span-2">
+          <button className="button" type="submit">Guardar sueldo</button>
+        </div>
+      </form>
+    </RowModal>
+  );
+}
+
+/** Corregir un adelanto: importe, fecha, medio o nota. Mueve también el egreso que lo respalda. */
+export function EditarAdelanto({ action, adelanto, mes, seccion, closeKey }: {
+  action: (formData: FormData) => Promise<void>;
+  adelanto: { id: string; driverId: string; nombre: string; amountCents: number; occurredAt: string; method: string | null; notes: string | null };
+  mes: string;
+  seccion?: string;
+  closeKey?: string;
+}) {
+  return (
+    <RowModal trigger="Corregir" triggerLabel={`Corregir el adelanto de ${adelanto.nombre}`} triggerClassName="ghost-button"
+      modalClassName="cont-modal" closeKey={closeKey} eyebrow="Sueldos" title={`Adelanto a ${adelanto.nombre}`}
+      subtitle="Queda registrado en la auditoría quién lo cambió y qué cambió.">
+      <form className="admin-form-grid" action={action}>
+        <input type="hidden" name="id" value={adelanto.id} />
+        <input type="hidden" name="driverId" value={adelanto.driverId} />
+        <input type="hidden" name="volverA" value={mes} />
+        {seccion ? <input type="hidden" name="volverSeccion" value={seccion} /> : null}
+        <label>
+          Monto
+          <input name="amount" inputMode="decimal" required defaultValue={montoEditable(adelanto.amountCents)} />
+        </label>
+        <label>
+          Fecha
+          <input name="occurredAt" type="date" required defaultValue={adelanto.occurredAt} />
+        </label>
+        <label>
+          Con qué se pagó
+          <select name="method" required defaultValue={adelanto.method ?? ""}>
+            <option value="" disabled>Elegí una opción</option>
+            {EXPENSE_METHODS.map((method) => (
+              <option key={method} value={method}>{EXPENSE_METHOD_LABELS[method]}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Nota
+          <input name="notes" maxLength={120} defaultValue={adelanto.notes ?? ""} placeholder="Motivo o detalle" />
+        </label>
+        <div className="form-actions span-2">
+          <button className="button" type="submit">Guardar cambios</button>
+        </div>
+      </form>
+    </RowModal>
+  );
+}
+
+/** Anular un adelanto: deja de descontarse del sueldo y el egreso sale de los totales, con el motivo. */
+export function AnularAdelanto({ action, adelanto, mes, seccion, closeKey }: {
+  action: (formData: FormData) => Promise<void>;
+  adelanto: { id: string; nombre: string; amountCents: number; moneda: string };
+  mes: string;
+  seccion?: string;
+  closeKey?: string;
+}) {
+  return (
+    <RowModal trigger="Anular" triggerLabel={`Anular el adelanto de ${adelanto.nombre}`} triggerClassName="ghost-button"
+      modalClassName="cont-modal" closeKey={closeKey} eyebrow="Sueldos" title="Anular adelanto"
+      subtitle="Deja de descontarse del sueldo y el egreso deja de sumar en los totales. Queda la fila con el motivo.">
+      <form className="admin-form-grid" action={action}>
+        <input type="hidden" name="id" value={adelanto.id} />
+        <input type="hidden" name="volverA" value={mes} />
+        {seccion ? <input type="hidden" name="volverSeccion" value={seccion} /> : null}
+        <label className="span-2">
+          Por qué se anula
+          <input name="motivo" required minLength={3} maxLength={120} placeholder="Ej: se cargó dos veces, era un pago de sueldo" />
+        </label>
+        <div className="form-actions span-2">
+          <button className="button" type="submit">Anular el adelanto</button>
+        </div>
+      </form>
+    </RowModal>
+  );
+}
+
+type Persona = { id: string; name: string | null; email: string; role: string; monthlySalaryCents: number | null };
+
+/**
+ * «Registrar pago»: desde la cabecera (elegís a la persona) o desde su fila de «Sueldos del mes», con
+ * la persona, el período y lo que falta pagar ya puestos.
+ */
+export function PagoDeSueldo({ action, users, mes, fecha, userId, montoCents, trigger, triggerClassName, nombre, closeKey, seccion }: {
+  action: Accion;
+  /** La sección de Contabilidad a la que se vuelve al guardar. */
+  seccion?: string;
+  users: Persona[];
+  mes: string;
+  fecha: string;
+  userId?: string;
+  montoCents?: number | null;
+  trigger: string;
+  triggerClassName: string;
+  nombre?: string;
+  closeKey?: string;
+}) {
+  return (
+    <RowModal trigger={trigger} triggerLabel={nombre ? `Registrar pago de sueldo a ${nombre}` : "Registrar pago de sueldo"} triggerClassName={triggerClassName} closeKey={closeKey}
+      modalClassName="cont-modal" eyebrow="Pago de sueldo" title={nombre ?? "Registrar pago"} subtitle="El período es el mes del sueldo, aunque se pague a principio del siguiente.">
+      <SalaryPaymentForm action={action} users={users} userId={userId} periodo={mes} fecha={fecha} montoCents={montoCents} seccion={seccion} />
+    </RowModal>
+  );
+}
+
 /** Cerrar el mes: desde ahí no se toca nada con fecha de ese mes. */
 export function CerrarMes({ action, mes, mesLabel, seccion, closeKey }: {
   action: (formData: FormData) => Promise<void>;
@@ -182,34 +328,6 @@ export function ReabrirMes({ action, mes, mesLabel, seccion, closeKey }: {
           <button className="button" type="submit">Reabrir {mesLabel}</button>
         </div>
       </form>
-    </RowModal>
-  );
-}
-
-type Persona = { id: string; name: string | null; email: string; role: string; monthlySalaryCents: number | null };
-
-/**
- * «Registrar pago»: desde la cabecera (elegís a la persona) o desde su fila de «Sueldos del mes», con
- * la persona, el período y lo que falta pagar ya puestos.
- */
-export function PagoDeSueldo({ action, users, mes, fecha, userId, montoCents, trigger, triggerClassName, nombre, closeKey, seccion }: {
-  action: Accion;
-  /** La sección de Contabilidad a la que se vuelve al guardar. */
-  seccion?: string;
-  users: Persona[];
-  mes: string;
-  fecha: string;
-  userId?: string;
-  montoCents?: number | null;
-  trigger: string;
-  triggerClassName: string;
-  nombre?: string;
-  closeKey?: string;
-}) {
-  return (
-    <RowModal trigger={trigger} triggerLabel={nombre ? `Registrar pago de sueldo a ${nombre}` : "Registrar pago de sueldo"} triggerClassName={triggerClassName} closeKey={closeKey}
-      modalClassName="cont-modal" eyebrow="Pago de sueldo" title={nombre ?? "Registrar pago"} subtitle="El período es el mes del sueldo, aunque se pague a principio del siguiente.">
-      <SalaryPaymentForm action={action} users={users} userId={userId} periodo={mes} fecha={fecha} montoCents={montoCents} seccion={seccion} />
     </RowModal>
   );
 }

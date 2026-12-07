@@ -192,3 +192,17 @@
   color: #6b2a1a;
   font-size: 13px;
 }
+
+/* Sueldo: el importe y el botón para cambiarlo viven en la misma celda. */
+.cont-sueldo-celda { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.cont-sueldo-celda .ghost-button,
+.cont-sueldo-celda .cont-falta-dato { font-size: 12px; padding: 2px 8px; }
+
+/* Adelantos del mes: el total en la celda y, al abrir, cada adelanto con corregir y anular. */
+.cont-adelantos summary { cursor: pointer; font-size: 13px; }
+.cont-adelantos summary::marker { color: var(--ink-muted); }
+.cont-adelantos ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; text-align: left; }
+.cont-adelantos li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; }
+.cont-adelanto-dato { color: var(--ink-muted); }
+.cont-adelanto-dato small { color: var(--ink-muted); font-weight: 700; }
+.cont-adelantos .inline-actions { flex-wrap: nowrap; gap: 4px; }

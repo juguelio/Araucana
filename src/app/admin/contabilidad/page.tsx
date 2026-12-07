@@ -46,9 +46,9 @@ import { terminalDe } from "@/lib/public-service/board";
 import { formatoHoras, resumenPorChofer } from "@/lib/public-service/workdays";
 import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
 import { instantesEnHusoArgentino } from "@/lib/accounting/fuel";
-import { cerrarMesAction, createAdvanceAction, createExpenseAction, createSalaryPaymentAction, importarReporteYpfAction, reabrirMesAction, updateExpenseAction, voidExpenseAction } from "./actions";
+import { cerrarMesAction, createAdvanceAction, createExpenseAction, createSalaryPaymentAction, importarReporteYpfAction, reabrirMesAction, updateAdvanceAction, updateExpenseAction, updateSalaryAction, voidAdvanceAction, voidExpenseAction } from "./actions";
 import { DiaDeContabilidad } from "./dia-de-contabilidad";
-import { AdelantoDeChofer, AnularEgreso, CerrarMes, EditarEgreso, NuevoEgreso, PagoDeSueldo, ReabrirMes } from "./modales";
+import { AdelantoDeChofer, AnularAdelanto, AnularEgreso, CerrarMes, EditarAdelanto, EditarEgreso, EditarSueldo, NuevoEgreso, PagoDeSueldo, ReabrirMes } from "./modales";
 import { PendientesPorServicio } from "./pendientes-por-servicio";
 import { ViajesEspecialesEnContabilidad } from "./viajes-especiales";
 import "./contabilidad.css";
@@ -182,7 +182,11 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   // Adelantos dados en el mes: se descuentan del sueldo. Lista chica (una o dos por chofer por mes).
   const adelantosDelMes = prisma.driverAdvance.findMany({
     where: { occurredAt: { gte: period.from, lt: period.to } },
-    select: { driverId: true, amountCents: true, currency: true, settledAt: true }
+    orderBy: { occurredAt: "asc" },
+    select: {
+      id: true, driverId: true, amountCents: true, currency: true, occurredAt: true,
+      method: true, notes: true, settledAt: true, voidedAt: true
+    }
   });
   const [report, incomeReport, vehicles, personas, pagos, cargasYpfDelMes, mesRows, anulados, adelantos] = await Promise.all([
     informeDelMes,
@@ -219,6 +223,13 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
     anuladosDelMes,
     adelantosDelMes
   ]);
+
+  // Un adelanto anulado no descuenta ni se cuenta: queda en la lista con su motivo, para explicarlo.
+  const adelantosVigentes = adelantos.filter((adelanto) => !adelanto.voidedAt);
+  const adelantosPorPersona = new Map<string, typeof adelantosVigentes>();
+  for (const adelanto of adelantosVigentes) {
+    adelantosPorPersona.set(adelanto.driverId, [...(adelantosPorPersona.get(adelanto.driverId) ?? []), adelanto]);
+  }
 
   // La vista diaria consulta sólo su día; el resto de las secciones sigue con el mes.
   const reporteDelDia = seccion === "dia" ? await getAccountingDay(fechaDelDia) : null;
@@ -318,7 +329,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
     conSueldo,
     pagos.map((pago) => ({ userId: pago.userId!, amountCents: pago.amountCents, currency: pago.currency })),
     resumenMes.map((chofer) => ({ driverId: chofer.driverId, dias: chofer.dias.length, salidas: chofer.salidas, horas: chofer.horas })),
-    adelantos.map((adelanto) => ({ userId: adelanto.driverId, amountCents: adelanto.amountCents, currency: adelanto.currency }))
+    adelantos.map((adelanto) => ({ userId: adelanto.driverId, amountCents: adelanto.amountCents, currency: adelanto.currency, voidedAt: adelanto.voidedAt }))
   );
   const totalesSueldos = totalesDeSueldos(sueldos);
   const usuariosParaPago = personas
@@ -942,7 +953,15 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                       <td data-label="Horas" className="cont-num">{fila.base ? formatoHoras(fila.base.horas) : <span className="muted">—</span>}</td>
                     ) : null}
                     {setColumnasLiquidaciones.has("sueldo") ? (
-<td data-label="Sueldo" className="cont-num">{fila.sueldoCents ? formatCurrency(fila.sueldoCents, fila.moneda) : soloLectura ? <span className="muted">sin sueldo</span> : <Link className="cont-falta-dato" href={fichaDe(fila)}>Cargar en la ficha</Link>}</td>
+<td data-label="Sueldo" className="cont-num">
+                        <div className="cont-sueldo-celda">
+                          <span>{fila.sueldoCents ? formatCurrency(fila.sueldoCents, fila.moneda) : <span className="muted">sin sueldo</span>}</span>
+                          {soloLectura ? null : (
+                            <EditarSueldo action={updateSalaryAction} mes={mes} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion}
+                              persona={{ id: fila.userId, nombre: fila.nombre, sueldoCents: fila.sueldoCents, moneda: fila.moneda }} />
+                          )}
+                        </div>
+                      </td>
                     ) : null}
                     {setColumnasLiquidaciones.has("pagado") ? (
                       <td data-label="Pagado" className="cont-num">
@@ -951,7 +970,40 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                       </td>
                     ) : null}
                     {setColumnasLiquidaciones.has("adelantos") ? (
-<td data-label="Adelantos" className="cont-num">{fila.adelantoCents ? formatCurrency(fila.adelantoCents, fila.moneda) : "—"}</td>
+
+                      <td data-label="Adelantos" className="cont-num cont-adelantos-celda">
+                        {(fila.adelantoCents || (adelantosPorPersona.get(fila.userId) ?? []).length > 0) ? (
+                          <details className="cont-adelantos">
+                            <summary>
+                              {fila.adelantoCents ? formatCurrency(fila.adelantoCents, fila.moneda) : "otra moneda"}
+                              {" · "}{(adelantosPorPersona.get(fila.userId) ?? []).length}
+                              {" "}{(adelantosPorPersona.get(fila.userId) ?? []).length === 1 ? "adelanto" : "adelantos"}
+                            </summary>
+                            <ul>
+                              {(adelantosPorPersona.get(fila.userId) ?? []).map((adelanto) => {
+                                const fecha = fechaCorta(adelanto.occurredAt);
+                                const cerrado = Boolean(adelanto.settledAt);
+                                return (
+                                  <li key={adelanto.id}>
+                                    <span className="cont-adelanto-dato">
+                                      {fecha} · {formatCurrency(adelanto.amountCents, adelanto.currency)} · {adelanto.method ? EXPENSE_METHOD_LABELS[adelanto.method as keyof typeof EXPENSE_METHOD_LABELS] ?? adelanto.method : "sin medio"}
+                                      {cerrado ? <small> · ya descontado del sueldo</small> : null}
+                                    </span>
+                                    {cerrado || soloLectura ? null : (
+                                      <span className="inline-actions">
+                                        <EditarAdelanto action={updateAdvanceAction} mes={mes} seccion={seccion} closeKey={modalKey}
+                                          adelanto={{ id: adelanto.id, driverId: adelanto.driverId, nombre: fila.nombre, amountCents: adelanto.amountCents, occurredAt: adelanto.occurredAt.toISOString().slice(0, 10), method: adelanto.method, notes: adelanto.notes }} />
+                                        <AnularAdelanto action={voidAdvanceAction} mes={mes} seccion={seccion} closeKey={modalKey}
+                                          adelanto={{ id: adelanto.id, nombre: fila.nombre, amountCents: adelanto.amountCents, moneda: adelanto.currency }} />
+                                      </span>
+                                    )}
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </details>
+                        ) : "—"}
+                      </td>
                     ) : null}
                     {setColumnasLiquidaciones.has("falta") ? (
                       <td data-label="Falta" className="cont-num"><strong>{fila.pendienteCents ? formatCurrency(fila.pendienteCents, fila.moneda) : fila.pendienteCents === 0 ? "—" : "?"}</strong></td>

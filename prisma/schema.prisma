@@ -276,10 +276,15 @@ model DriverAdvance {
   /// Cuándo se descontó y de qué mes de sueldo (YYYY-MM).
   settledAt     DateTime?
   settledPeriod String?
+  /// Anulado (7-dic): deja de descontarse del sueldo y su egreso sale de los totales, pero la fila
+  /// queda con el motivo. Un adelanto ya descontado no se anula: se corrige la liquidación.
+  voidedAt      DateTime?
+  voidedReason  String?
   createdAt     DateTime @default(now())
 
   @@index([driverId, occurredAt])
   @@index([settledAt])
+  @@index([voidedAt])
 }
 
 /// Mes cerrado (7-dic): una vez cerrado, no se carga, corrige ni anula nada con fecha de ese mes. Es lo

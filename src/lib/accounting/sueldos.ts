@@ -19,8 +19,12 @@ export type PersonaConSueldo = {
 
 export type PagoDeSueldo = { userId: string; amountCents: number; currency: string };
 
-/** Un adelanto dado a esa persona en el mes: plata que ya salió y hay que descontar del sueldo. */
-export type AdelantoDeSueldo = { userId: string; amountCents: number; currency: string };
+/**
+ * Un adelanto dado a esa persona en el mes: plata que ya salió y hay que descontar del sueldo.
+ * Si está anulado (`voidedAt`), no descuenta ni cuenta: la fila queda para poder explicarla, pero la
+ * cuenta la ignora acá, sin depender de que el que llama se acuerde de filtrarla.
+ */
+export type AdelantoDeSueldo = { userId: string; amountCents: number; currency: string; voidedAt?: Date | null };
 
 export type BaseDeChofer = { driverId: string; dias: number; salidas: number; horas: number };
 
@@ -76,7 +80,7 @@ export function sueldosDelMes(
 ): FilaDeSueldo[] {
   const basePorChofer = new Map(base.map((b) => [b.driverId, b]));
   const adelantosPorPersona = new Map<string, AdelantoDeSueldo[]>();
-  for (const adelanto of adelantos) {
+  for (const adelanto of adelantos.filter((a) => !a.voidedAt)) {
     adelantosPorPersona.set(adelanto.userId, [...(adelantosPorPersona.get(adelanto.userId) ?? []), adelanto]);
   }
   const pagosPorPersona = new Map<string, PagoDeSueldo[]>();

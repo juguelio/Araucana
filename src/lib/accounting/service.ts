@@ -384,10 +384,136 @@ export async function settleDriverAdvances(driverId: string, salaryPeriod: strin
   const desde = new Date(Date.UTC(anio, numero - 1, 1));
   const hasta = new Date(Date.UTC(anio, numero, 1));
   const { count } = await prisma.driverAdvance.updateMany({
-    where: { driverId, settledAt: null, occurredAt: { gte: desde, lt: hasta } },
+    where: { driverId, settledAt: null, voidedAt: null, occurredAt: { gte: desde, lt: hasta } },
     data: { settledAt: new Date(), settledPeriod: salaryPeriod }
   });
   return count;
+}
+
+/**
+ * Corregir un adelanto (7-dic): el importe mal tipeado, la fecha o el medio. Se mueven juntos el egreso
+ * —la plata que salió— y el registro del adelanto —lo que se descuenta del sueldo—, y queda auditado.
+ * Un adelanto ya descontado no se edita: eso cambiaría una liquidación cerrada.
+ */
+export async function updateDriverAdvance(id: string, input: DriverAdvanceInput, actor?: AuditActor | null) {
+  if (!Number.isFinite(input.amountCents) || input.amountCents <= 0) {
+    throw new Error("El adelanto tiene que ser mayor a cero.");
+  }
+  return prisma.$transaction(async (tx) => {
+    const antes = await tx.driverAdvance.findUnique({ where: { id }, include: { entry: true } });
+    if (!antes) throw new Error("Ese adelanto ya no existe.");
+    if (antes.voidedAt) throw new Error("Ese adelanto está anulado: no se puede corregir.");
+    if (antes.settledAt) {
+      throw new Error(`Ese adelanto ya se descontó del sueldo de ${antes.settledPeriod ?? "ese mes"}: no se edita una liquidación cerrada.`);
+    }
+    const entry = await tx.accountingEntry.update({
+      where: { id: antes.entryId },
+      data: {
+        amountCents: input.amountCents,
+        currency: input.currency,
+        occurredAt: input.occurredAt,
+        method: input.method,
+        notes: input.notes
+      }
+    });
+    const advance = await tx.driverAdvance.update({
+      where: { id },
+      data: {
+        amountCents: input.amountCents,
+        currency: input.currency,
+        occurredAt: input.occurredAt,
+        method: input.method,
+        notes: input.notes
+      }
+    });
+    await recordAudit(tx, {
+      actor,
+      action: "UPDATE",
+      entity: "ACCOUNTING_ENTRY",
+      entityId: entry.id,
+      entityLabel: etiquetaDeCategoria("DRIVER_ADVANCE"),
+      summary: "Adelanto corregido.",
+      changes: diffRecords(camposDelEgreso(antes.entry), camposDelEgreso(entry))
+    });
+    return { entry, advance };
+  });
+}
+
+/**
+ * Anular un adelanto: sale de los totales y deja de descontarse del sueldo, con su motivo. Si ya se
+ * descontó, la plata ya se movió en una liquidación: hay que corregir el pago del sueldo, no borrar
+ * el rastro del adelanto.
+ */
+export async function voidDriverAdvance(id: string, razon: string, actor?: AuditActor | null) {
+  const motivo = razon.trim().slice(0, 120);
+  if (motivo.length < 3) throw new Error("Contá por qué se anula (al menos 3 letras).");
+  return prisma.$transaction(async (tx) => {
+    const antes = await tx.driverAdvance.findUnique({ where: { id }, include: { entry: true } });
+    if (!antes) throw new Error("Ese adelanto ya no existe.");
+    if (antes.voidedAt) throw new Error("Ese adelanto ya estaba anulado.");
+    if (antes.settledAt) {
+      throw new Error(`Ese adelanto ya se descontó del sueldo de ${antes.settledPeriod ?? "ese mes"}: para corregirlo hay que tocar el pago del sueldo.`);
+    }
+    const ahora = new Date();
+    const entry = await tx.accountingEntry.update({
+      where: { id: antes.entryId },
+      data: { voidedAt: ahora, voidedReason: motivo }
+    });
+    const advance = await tx.driverAdvance.update({
+      where: { id },
+      data: { voidedAt: ahora, voidedReason: motivo }
+    });
+    await recordAudit(tx, {
+      actor,
+      action: "CANCEL",
+      entity: "ACCOUNTING_ENTRY",
+      entityId: entry.id,
+      entityLabel: etiquetaDeCategoria("DRIVER_ADVANCE"),
+      summary: `Adelanto anulado: ${motivo}`,
+      changes: diffRecords(camposDelEgreso(antes.entry), camposDelEgreso(entry))
+    });
+    return { entry, advance };
+  });
+}
+
+/**
+ * Sueldo pactado de una persona (7-dic): se carga desde Contabilidad, en la fila de Sueldos, sin ir a
+ * Usuarios. Es el número contra el que se mide lo pagado y lo adelantado, así que cada cambio queda
+ * auditado con el antes y el después.
+ */
+export async function updateUserSalary(userId: string, amount: string, currency: string, actor?: AuditActor | null) {
+  const user = await prisma.user.findFirst({
+    where: { id: userId, role: { in: ["DRIVER", "SECRETARY"] } },
+    select: { id: true, name: true, monthlySalaryCents: true, salaryCurrency: true }
+  });
+  if (!user) throw new Error("Esa persona no es chofer ni secretaria: no tiene sueldo mensual.");
+
+  const limpio = amount.trim();
+  const amountCents = limpio === "" ? null : parseCurrencyToCents(limpio);
+  if (amountCents !== null && (!Number.isFinite(amountCents) || amountCents <= 0)) {
+    throw new Error("Poné un sueldo mayor a cero, o dejalo vacío para sacarle el sueldo.");
+  }
+  const moneda = currency === "USD" ? "USD" : "ARS";
+
+  return prisma.$transaction(async (tx) => {
+    const after = await tx.user.update({
+      where: { id: user.id },
+      data: { monthlySalaryCents: amountCents, salaryCurrency: moneda }
+    });
+    await recordAudit(tx, {
+      actor,
+      action: "UPDATE",
+      entity: "USER",
+      entityId: user.id,
+      entityLabel: user.name,
+      summary: amountCents === null ? "Sueldo quitado desde Contabilidad." : "Sueldo actualizado desde Contabilidad.",
+      changes: diffRecords(
+        { monthlySalaryCents: user.monthlySalaryCents, salaryCurrency: user.salaryCurrency },
+        { monthlySalaryCents: after.monthlySalaryCents, salaryCurrency: after.salaryCurrency }
+      )
+    });
+    return after;
+  });
 }
 
 /**

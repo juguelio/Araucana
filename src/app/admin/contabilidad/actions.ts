@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { SECCIONES } from "@/lib/accounting/secciones";
 import { cerrarMes, reabrirMes } from "@/lib/accounting/cierre";
-import { createAccountingEntry, createDriverAdvance, parseAccountingEntryInput, settleDriverAdvances, updateAccountingEntry, voidAccountingEntry } from "@/lib/accounting/service";
+import { createAccountingEntry, createDriverAdvance, parseAccountingEntryInput, settleDriverAdvances, updateAccountingEntry, updateDriverAdvance, updateUserSalary, voidAccountingEntry, voidDriverAdvance } from "@/lib/accounting/service";
 import { mesDelReporteYpf } from "@/lib/accounting/fuel";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -179,6 +179,73 @@ export async function createAdvanceAction(formData: FormData): Promise<void> {
     notice = `Adelanto registrado: se descuenta del sueldo${mes ? ` de ${mes}` : ""}.`;
   } catch (error) {
     notice = error instanceof Error ? error.message : "No pudimos registrar el adelanto.";
+  }
+
+  revalidateAccountingPaths();
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
+}
+
+/** Corregir un adelanto: mueve el egreso y el descuento del sueldo juntos, y queda en la auditoría. */
+export async function updateAdvanceAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const mes = value(formData, "volverA");
+  let notice = "Adelanto corregido.";
+
+  try {
+    const input = parseAccountingEntryInput({
+      category: "DRIVER_ADVANCE",
+      amount: value(formData, "amount"),
+      occurredAt: value(formData, "occurredAt"),
+      method: value(formData, "method"),
+      notes: value(formData, "notes")
+    });
+
+    await updateDriverAdvance(
+      value(formData, "id"),
+      {
+        driverId: value(formData, "driverId"),
+        amountCents: input.amountCents,
+        currency: input.currency,
+        occurredAt: input.occurredAt,
+        method: input.method ?? null,
+        notes: input.notes ?? null
+      },
+      actor
+    );
+  } catch (error) {
+    notice = error instanceof Error ? error.message : "No pudimos corregir el adelanto.";
+  }
+
+  revalidateAccountingPaths();
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
+}
+
+/** Anular un adelanto: deja de descontarse del sueldo y su egreso sale de los totales, con motivo. */
+export async function voidAdvanceAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const mes = value(formData, "volverA");
+  let notice = "Adelanto anulado: dejó de descontarse del sueldo.";
+
+  try {
+    await voidDriverAdvance(value(formData, "id"), value(formData, "motivo"), actor);
+  } catch (error) {
+    notice = error instanceof Error ? error.message : "No pudimos anular el adelanto.";
+  }
+
+  revalidateAccountingPaths();
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
+}
+
+/** El sueldo pactado se carga y se corrige acá, en la fila de Sueldos, sin abrir Usuarios. */
+export async function updateSalaryAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const mes = value(formData, "volverA");
+  let notice = "Sueldo actualizado.";
+
+  try {
+    await updateUserSalary(value(formData, "userId"), value(formData, "amount"), value(formData, "currency"), actor);
+  } catch (error) {
+    notice = error instanceof Error ? error.message : "No pudimos guardar el sueldo.";
   }
 
   revalidateAccountingPaths();

@@ -124,6 +124,32 @@ describe("adelantos en los sueldos", () => {
     expect(beto.estado).toBe("parcial");
   });
 
+it("un adelanto anulado no descuenta el sueldo", () => {
+    const filas = sueldosDelMes(
+      personas,
+      [],
+      [],
+      [{ userId: "ana", amountCents: 40_000_00, currency: "ARS", voidedAt: new Date("2026-12-07T10:00:00Z") }]
+    );
+    const ana = filas.find((f) => f.userId === "ana")!;
+    expect(ana.adelantoCents).toBe(0);
+    expect(ana.pendienteCents).toBe(100_000_00);
+    expect(ana.estado).toBe("pendiente");
+  });
+
+  it("si el único adelanto del mes está anulado, se descuenta como sin adelantos", () => {
+    const filas = sueldosDelMes(
+      personas,
+      [{ userId: "ana", amountCents: 30_000_00, currency: "ARS" }],
+      [],
+      [{ userId: "ana", amountCents: 40_000_00, currency: "ARS", voidedAt: new Date() }]
+    );
+    const ana = filas.find((f) => f.userId === "ana")!;
+    expect(ana.adelantoCents).toBe(0);
+    expect(ana.pendienteCents).toBe(70_000_00);
+    expect(ana.estado).toBe("parcial");
+  });
+
   it("un adelanto en otra moneda no descuenta el sueldo", () => {
     const filas = sueldosDelMes(personas, [], [], [{ userId: "gabi", amountCents: 500_00, currency: "ARS" }]);
     const gabi = filas.find((fila) => fila.userId === "gabi")!;
