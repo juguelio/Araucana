@@ -154,6 +154,39 @@ test("ida y vuelta guarda la dirección elegida después de los vuelos en ambos 
   }
 });
 
+test("cargar un vuelo en el modal conserva la elección al cancelar y actualiza el resumen al guardar", async ({ page }) => {
+  await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=DEPARTURE&date=${day}`);
+  await page.locator('[data-campo="DEPARTURE"]').click();
+  await page.locator(".trip-search-flight").filter({ hasText: numbers.DEPARTURE }).click();
+  const choice = page.getByRole("checkbox", { name: /Privada · nave exclusiva/ });
+  const trigger = page.getByRole("button", { name: "Mi vuelo no está en la lista (vuelo privado)" });
+  const labelBox = await page.locator("label").filter({ has: choice }).boundingBox();
+  const buttonBox = await trigger.boundingBox();
+  expect(buttonBox!.x).toBeGreaterThanOrEqual(labelBox!.x + labelBox!.width);
+  expect(buttonBox!.y).toBeLessThan(labelBox!.y + labelBox!.height);
+  await trigger.click();
+  const modal = page.getByRole("dialog", { name: "Vuelo privado", exact: true });
+  const number = modal.getByLabel("Número de vuelo o matrícula");
+  await expect(number).toBeFocused();
+  await number.fill("LV-ABC");
+  await page.keyboard.press("Escape");
+  await expect(modal).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(page.locator(".checkout-summary")).toContainText(numbers.DEPARTURE);
+
+  await trigger.click();
+  await expect(number).toHaveValue("");
+  await number.fill("LV-ABC");
+  await modal.getByRole("textbox", { name: "Hora de salida" }).fill("1430");
+  await modal.getByLabel("A dónde va (opcional)").fill("Mendoza");
+  await modal.getByRole("button", { name: "Guardar vuelo" }).click();
+  await expect(modal).toBeHidden();
+  await expect(choice).not.toBeChecked();
+  await expect(page.locator(".checkout-summary")).toContainText("LV-ABC");
+  await expect(page.locator(".checkout-summary")).toContainText("14:30");
+  await expect(page.locator(".checkout-summary")).toContainText("Mendoza");
+});
+
 test("al activar el privado permite elegir un punto fuera del país antes del vuelo", async ({ page }) => {
   await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
   await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();
@@ -164,9 +197,12 @@ test("al activar el privado permite elegir un punto fuera del país antes del vu
   await expect(page.locator(".leaflet-marker-icon")).toBeVisible();
   await page.getByRole("button", { name: "Listo", exact: true }).click();
   await expect(page.locator('[data-private-panel="paradas-ida"]')).toContainText("Temuco");
-  await page.getByRole("button", { name: "Cargar vuelo fuera de la lista" }).click();
+  await page.getByRole("button", { name: "Mi vuelo no está en la lista (vuelo privado)" }).click();
   await page.getByLabel("Número de vuelo o matrícula").fill("LV-ABC");
-  await page.getByRole("textbox", { name: "Hora del vuelo" }).fill("1430");
+  await page.getByRole("textbox", { name: "Hora de llegada" }).fill("1430");
+  await page.getByRole("button", { name: "Guardar vuelo" }).click();
+  await page.getByRole("button", { name: "Editar vuelo privado · LV-ABC · 14:30" }).click();
+  await expect(page.getByLabel("Número de vuelo o matrícula")).toHaveValue("LV-ABC");
   await page.getByRole("button", { name: "Volver a elegir de la lista" }).click();
   await expect(page.locator('[data-private-panel="paradas-ida"]')).toContainText("Temuco");
 });

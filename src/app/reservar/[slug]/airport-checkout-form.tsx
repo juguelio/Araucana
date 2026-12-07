@@ -1,6 +1,6 @@
 "use client";
 
-import { TemporalField } from "@/components/temporal/temporal-field";
+import { emptyFlight, ManualFlightButton, type ManualFlight } from "./manual-flight-button";
 import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { PickupMapSection } from "@/components/pickup-map-section";
 
@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { avisoItinerario } from "@/lib/airport/data-quality";
 import { aeropuertoLabel, tramoDeVuelo } from "@/lib/airport/airports";
-import { PrivateAirportContext } from "./private-airport-context";
+import { PrivateAirportChoiceContext, PrivateAirportContext } from "./private-airport-context";
 import { useAirportSearch, type FlightOption } from "./airport-search";
 import { statusLabel } from "@/lib/airport/flights";
 import { AIRPORT_PICKUP_COPY, airportPickupDateTime, airportPickupStart } from "@/lib/airport/pickup-start";
@@ -188,6 +188,7 @@ function formatPrice(cents: number, currency: string) {
 }
 
 export function AirportCheckoutForm({ route, fares, initialDirection, initialDate, initialFlights, coverage, extras, officePickup = null, fromAdmin = false, roundTripHref, startAtFlights = false, openFirstFlight, initialFlightId, lugaresExtra, locale, unified = false, initialAgency = "" }: AirportCheckoutFormProps) {
+  const privateChoice = useContext(PrivateAirportChoiceContext);
   const privateCheckout = useContext(PrivateAirportContext);
   const router = useRouter();
   const [fullFareCount, setFullFareCount] = useState(1);
@@ -238,11 +239,9 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
 
   // Vuelo privado: charter o avión particular que no figura en la lista del día. Lo carga el
   // pasajero y queda marcado como "privado" para que la operación lo revise.
-  const [esPrivado, setEsPrivado] = useState(false);
-  const [privadoNumero, setPrivadoNumero] = useState("");
-  const [privadoOperador, setPrivadoOperador] = useState("");
-  const [privadoOrigen, setPrivadoOrigen] = useState("");
-  const [privadoHora, setPrivadoHora] = useState("");
+  const [manualFlight, setManualFlight] = useState<ManualFlight | null>(null);
+  const esPrivado = Boolean(manualFlight);
+  const { number: privadoNumero, airline: privadoOperador, origin: privadoOrigen, time: privadoHora } = manualFlight ?? emptyFlight;
 
   const vueloRef = useRef<HTMLDivElement>(null);
   const lugaresRef = useRef<HTMLElement>(null);
@@ -554,11 +553,21 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
 
   const flightSearch = (
     <div ref={vueloRef}>
-      {searchBar(() => {
-        useAddress();
-        setPickupAddress("");
-        setEsPrivado(false);
-      }, () => setEsPrivado(false))}
+      <PrivateAirportChoiceContext.Provider value={<div className="airport-flight-tools">
+        {privateChoice}
+        <ManualFlightButton direction={sentido} value={manualFlight} onChange={flight => {
+          setManualFlight(flight);
+          setSelectedId("");
+          setError("");
+          setFieldErrors(current => ({ ...current, flight: undefined }));
+        }} />
+      </div>}>
+        {searchBar(() => {
+          useAddress();
+          setPickupAddress("");
+          setManualFlight(null);
+        }, () => setManualFlight(null))}
+      </PrivateAirportChoiceContext.Provider>
     </div>
   );
 
@@ -597,55 +606,6 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
           {!unified && flightSearch}
           {fieldErrors.flight ? <p className="field-error" role="alert">{fieldErrors.flight}</p> : null}
 
-
-          <div className="private-flight" data-open={esPrivado}>
-            <button
-              type="button"
-              className="ghost-button private-flight-toggle"
-              onClick={() => {
-                setEsPrivado((actual) => !actual);
-                setSelectedId("");
-                setError("");
-              }}
-            >
-              {esPrivado ? "← Elegir un vuelo de la lista" : "Mi vuelo no está en la lista (vuelo privado)"}
-            </button>
-
-            {esPrivado ? (
-              <div className="checkout-fields private-flight-fields">
-                <p className="muted">
-                  Charter, avión particular o taxi aéreo: si no figura en la lista, cargalo con los datos que
-                  tengas. Lo sumamos al día y la operación lo revisa antes del traslado.
-                </p>
-                <label>
-                  Número de vuelo o matrícula
-                  <input
-                    value={privadoNumero}
-                    placeholder="Ej. LV-BET"
-                    autoComplete="off"
-                    onChange={(e) => setPrivadoNumero(e.target.value)}
-                  />
-                </label>
-                <TemporalField label={<>Hora {sentido === "ARRIVAL" ? "de llegada" : "de salida"}</>} kind="time" value={privadoHora} onValueChange={setPrivadoHora} />
-                <label>
-                  Aerolínea u operador (opcional)
-                  <input
-                    value={privadoOperador}
-                    placeholder="Ej. Fly Patagonia"
-                    onChange={(e) => setPrivadoOperador(e.target.value)}
-                  />
-                </label>
-                <label>
-                  {sentido === "ARRIVAL" ? "Desde dónde viene (opcional)" : "A dónde va (opcional)"}
-                  <input
-                    value={privadoOrigen}
-                    placeholder="Ej. Buenos Aires"
-                    onChange={(e) => setPrivadoOrigen(e.target.value)}
-                  />
-                </label>
-              </div>
-            ) : null}
-          </div>
 
           {/* Con el vuelo elegido aparecen los lugares, sin apretar «Continuar». */}
           {lugaresAbiertos ? (
