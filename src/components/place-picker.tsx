@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AirportDraggableMap } from "./airport-draggable-map";
-import { PlaceSearchInput } from "./place-search-input";
+import { PlaceSearchInput, type PlaceSearchOption } from "./place-search-input";
 import { resolveMapPlace } from "@/lib/operations/route-map-places";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import styles from "./place-picker.module.css";
@@ -118,8 +118,9 @@ export function PlacePicker({ label, locationLabel, mapActionLabel, value, point
 }
 
 /** El itinerario despliega un solo mapa debajo de los campos del recorrido. */
-export function InlinePlacePicker({ label, locationLabel, mapActionLabel, value, point, onChange, open, onOpenChange, onConfirm,
+export function InlinePlacePicker({ label, locationLabel, mapActionLabel, value, point, onChange, open, onOpenChange, onConfirm, routeOptions,
   className, placeholder, required, maxLength = 500 }: Omit<PlacePickerProps, "name" | "scope"> & {
+  routeOptions?: PlaceSearchOption[];
   open: boolean; onOpenChange: (open: boolean) => void;
   onConfirm?: (name: string, point?: PickupPoint | null) => void;
 }) {
@@ -168,7 +169,7 @@ export function InlinePlacePicker({ label, locationLabel, mapActionLabel, value,
       onBlurCapture={event => {
         if (event.target instanceof HTMLInputElement && !document.getElementById(id)?.contains(event.relatedTarget)) onConfirm?.(value, point);
       }}>
-      <PlaceSearchInput label={label} value={value} hasPoint={Boolean(point)}
+      <PlaceSearchInput label={label} value={value} hasPoint={Boolean(point)} routeOptions={routeOptions}
         onSelect={option => {
           const name = option.label.slice(0, maxLength);
           update(name, option.point, option.approximate);

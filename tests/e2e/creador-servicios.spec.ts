@@ -261,6 +261,44 @@ test("una ruta activa sin horarios sigue siendo regular y un tramo sin ruta pasa
   await expect(page.getByLabel("Hacia", { exact: true })).toHaveValue(traful.name);
 });
 
+test("desde Viajes especiales se puede reservar Falkner como viaje especial", async ({ page }) => {
+  await page.route("**/api/v1/airport/address", route => route.fulfill({ json: { matches: [] } }));
+  await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ servicio: "especial", origenLugar: sma.name, date }));
+  const destination = page.getByRole("combobox", { name: "Hacia", exact: true });
+  await destination.focus();
+  await expect(page.getByRole("option", { name: "Falkner · Transporte público" })).toBeVisible();
+  await destination.fill("falkner");
+  await expect(page.getByRole("listbox", { name: "Sugerencias de lugares" }).getByRole("option").first()).toHaveAccessibleName("Falkner · Transporte público");
+  await page.getByRole("option", { name: "Falkner · Viaje especial" }).click();
+  await expect(destination).toHaveValue("Falkner");
+  await expect(page.getByRole("button", { name: "Viajes especiales", pressed: true })).toBeVisible();
+  await page.getByRole("textbox", { name: "Salida", exact: true }).fill(date + "T22:15");
+  const client = name + " Falkner";
+  await page.getByLabel("Cliente o grupo").fill(client);
+  await page.getByRole("button", { name: "Guardar viaje" }).click();
+  await expect(page).toHaveURL(/guardado=1/);
+  const trip = await db.specialTrip.findFirstOrThrow({ where: { client } });
+  expect(trip.legs).toMatchObject([{ origin: sma.name, destination: "Falkner", departure: date + "T22:15" }]);
+});
+
+test("elegir primero Falkner y luego San Martín abre las salidas sólo al seleccionar Transporte público", async ({ page }) => {
+  await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ servicio: "especial", date }));
+  const destination = page.getByRole("combobox", { name: "Hacia", exact: true });
+  await destination.fill("falk");
+  await page.getByRole("option", { name: "Falkner · Parada del recorrido" }).click();
+  await expect(destination).toHaveValue("Falkner");
+  const origin = page.getByRole("combobox", { name: "Desde", exact: true });
+  await origin.fill("San Martin");
+  await expect(page.getByRole("button", { name: "Viajes especiales", pressed: true })).toBeVisible();
+  await expect(page.getByRole("option", { name: sma.name + " · Transporte público" })).toBeVisible();
+  await origin.press("ArrowDown");
+  await origin.press("Enter");
+  await expect(page.getByRole("button", { name: "Transporte público", pressed: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Desde", exact: true })).toContainText(sma.name);
+  await expect(page.getByRole("button", { name: "Hacia", exact: true })).toContainText("Falkner");
+  await expect(page.locator(".trip-search-flight").first()).toBeVisible();
+});
+
 test("el viaje especial conserva el tramo base y permite elegir después el hotel del retiro", async ({ page }) => {
   await page.goto("/admin/reservas/nueva?" + new URLSearchParams({
     servicio: "regular", origenLugar: JSON.stringify(sma), destinoLugar: JSON.stringify(traful)

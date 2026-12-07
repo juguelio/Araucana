@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
+import type { PlaceSearchOption } from "./place-search-input";
 import type { Leg } from "@/lib/special-trips/data";
 import type { PrivateStop } from "@/lib/airport/private-transfer";
 
@@ -17,6 +18,7 @@ export const BookingRouteFieldsContext = createContext<{
   airportField: (props: AirportEndpointProps) => ReactNode;
   pending: boolean;
   swap: () => void;
+  specialPlaceOptions: (field: "origin" | "destination", query: string, opposite: string, date: string, allowRegular: boolean) => PlaceSearchOption[];
   onSpecialRoute: (leg: Leg, date: string) => boolean;
 } | null>(null);
 

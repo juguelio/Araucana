@@ -6,14 +6,17 @@ import { useAirportSwapGuard } from "../../aeropuerto/reservar/airport-swap-guar
 import { BookingRouteFieldsContext, type AirportEndpointProps } from "@/components/booking-route-panel";
 import { IconoAvion, IconoPin } from "@/components/route-place-icons";
 import { RoutePlacePicker } from "@/components/route-place-picker";
-import { airport, airportDirection, airportEndpoints, creatorHref, creatorServices, matchingCreatorChoices, otherAirportBase, routePlace, sma, specialAirportRoute, type CreatorChoice, type CreatorNavigation, type CreatorPlace, type CreatorService } from "./creator-places";
+import { airport, airportDirection, airportEndpoints, creatorHref, creatorServices, baseChoices, matchingBases, matchingCreatorChoices, otherAirportBase, routePlace, sma, specialAirportRoute, type CreatorChoice, type CreatorNavigation, type CreatorPlace, type CreatorService } from "./creator-places";
 import type { Leg } from "@/lib/special-trips/data";
+import type { PlaceSearchOption } from "@/components/place-search-input";
+import { mismoLugar } from "@/lib/booking/place-names";
 import type { Lugar } from "./viaje-utils";
 import styles from "./creator-search.module.css";
 
 type Side = "from" | "to";
 type Props = {
   from?: CreatorPlace; to?: CreatorPlace; service?: CreatorService; explicit?: CreatorService;
+  regularConnections: { origin: Lugar; destinations: Lugar[] }[];
   origins: Lugar[]; destinations: Lugar[]; hasRegularRoute: boolean; children: ReactNode;
 };
 function Endpoint({ side, selected, choices, specialBases, airportGround, pending, open, showMap, onOpenChange, onSelect, onSpecial, children }: {
@@ -122,7 +125,7 @@ function Endpoint({ side, selected, choices, specialBases, airportGround, pendin
   </div>;
 }
 
-export function CreatorSearch({ from, to, service, explicit, origins, destinations, hasRegularRoute, children }: Props) {
+export function CreatorSearch({ from, to, service, explicit, origins, destinations, regularConnections, hasRegularRoute, children }: Props) {
   const router = useRouter();
   const { requestSwap } = useAirportSwapGuard();
   const params = useSearchParams();
@@ -171,6 +174,28 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
     start(() => router.push(creatorHref(query, places, "aeropuerto"), { scroll: false }));
     return true;
   }
+  function specialPlaceOptions(field: "origin" | "destination", query: string, opposite: string, date: string, allowRegular: boolean): PlaceSearchOption[] {
+    const isOrigin = field === "origin";
+    const other = routePlace(opposite);
+    const candidates = regularConnections.flatMap(({ origin, destinations }) => {
+      if (!isOrigin) return !opposite.trim() || mismoLugar(routePlace(origin.nombre).name, other.name) ? destinations : [];
+      return !opposite.trim() || destinations.some(stop => mismoLugar(stop.nombre, other.name)) ? [origin] : [];
+    });
+    const paired = Boolean(opposite.trim()) && allowRegular;
+    return matchingBases(query, baseChoices(candidates)).flatMap(base => {
+      const place = routePlace(base.nombre, base.point);
+      const special: PlaceSearchOption = { label: base.nombre, point: place.point ?? null, source: "route",
+        approximate: true, detail: paired ? "Viaje especial" : "Parada del recorrido" };
+      if (!paired) return [special];
+      return [{ ...special, detail: "Transporte público", activate: () => {
+        const search = new URLSearchParams(params);
+        if (date) search.set("date", date);
+        const places = isOrigin ? { from: place, to: other } : { from: other, to: place };
+        start(() => router.push(creatorHref(search, places, "regular"), { scroll: false }));
+      } }, special];
+    });
+  }
+
   function chooseSpecial(side: Side, name: string) {
     const isOrigin = side === "from";
     go(isOrigin ? undefined : from, isOrigin ? to : undefined, "especial", {
@@ -228,7 +253,7 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
         </button>
       ))}
     </div>
-    <BookingRouteFieldsContext.Provider value={{ fields, airportField, pending, swap, onSpecialRoute }}>
+    <BookingRouteFieldsContext.Provider value={{ fields, airportField, pending, swap, onSpecialRoute, specialPlaceOptions }}>
       {children}
     </BookingRouteFieldsContext.Provider>
   </>;

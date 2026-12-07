@@ -1,5 +1,6 @@
 import { TemporalField } from "@/components/temporal/temporal-field";
-import { useState } from "react";
+import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
+import { useContext, useState } from "react";
 import { RouteSwapButton } from "@/components/route-swap-button";
 import { InlinePlacePicker } from "@/components/place-picker";
 import { emptyLeg, MAX_TRIP_POINTS, pointsForLeg, timezones, type Leg, type TripPoint } from "@/lib/special-trips/data";
@@ -19,6 +20,7 @@ type Props = {
 };
 
 export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDate, endDate, setServiceDate, setEndDate, currency, showDescriptions }: Props) {
+  const creator = useContext(BookingRouteFieldsContext);
   const [activePlace, setActivePlace] = useState<string | null>(null);
 
   function mapPanel(key: string) {
@@ -54,6 +56,8 @@ export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDat
     const description = primary ? endpoint : `${endpoint} del recorrido ${index + 1}`;
     return <InlinePlacePicker {...mapPanel(`leg-${index}-${field}`)} label={label} value={legs[index][field]} point={legs[index][pin]}
       className={primary ? "trip-search-field" : undefined} locationLabel={`del ${description}`} mapActionLabel={`Ubicar el ${description} en el mapa`}
+      routeOptions={isNew && primary ? creator?.specialPlaceOptions(field, legs[index][field],
+        field === "origin" ? last.destination : first.origin, serviceDate, Boolean(onConfirmRoute)) : undefined}
       placeholder={primary ? "Buscá ciudad, dirección o lugar" : undefined}
       onConfirm={primary && onConfirmRoute
         ? (name, point) => onConfirmRoute({ ...legs[0], [field]: name, [pin]: point })

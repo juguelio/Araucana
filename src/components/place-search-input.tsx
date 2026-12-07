@@ -9,6 +9,7 @@ import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import styles from "./place-picker.module.css";
 
 type Props = {
+  routeOptions?: PlaceSearchOption[];
   label: string;
   value: string;
   hasPoint: boolean;
@@ -23,7 +24,7 @@ type Props = {
   onChange: (name: string, point: PickupPoint | null, approximate?: boolean) => void;
 };
 
-export type PlaceSearchOption = { label: string; point: PickupPoint | null; source: AirportPlaceSuggestion["source"] | "reference"; approximate: boolean; lodgingId?: string };
+export type PlaceSearchOption = { label: string; point: PickupPoint | null; source: AirportPlaceSuggestion["source"] | "reference" | "route"; detail?: string; activate?: () => void; approximate: boolean; lodgingId?: string };
 type Remote = { query: string; options: PlaceSearchOption[]; failed?: boolean };
 
 function sameSuggestion(existing: PlaceSearchOption, incoming: PlaceSearchOption) {
@@ -39,7 +40,7 @@ function sameSuggestion(existing: PlaceSearchOption, incoming: PlaceSearchOption
   ) <= 50;
 }
 
-export function PlaceSearchInput({ label, value, hasPoint, inline = false, required, disabled, placeholder, name, scope = "worldwide", maxLength = 500, onChange, onSelect }: Props) {
+export function PlaceSearchInput({ label, value, hasPoint, inline = false, required, disabled, placeholder, name, scope = "worldwide", maxLength = 500, onChange, onSelect, routeOptions }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const popup = useRef<HTMLDivElement>(null);
@@ -50,14 +51,19 @@ export function PlaceSearchInput({ label, value, hasPoint, inline = false, requi
   const term = editing ? value.trim() : "";
   const searching = term.length >= 3 && (inline || term.length <= 160);
   const result = remote?.query === term ? remote : null;
-  const options: PlaceSearchOption[] = searching && scope === "worldwide" ? suggestRouteMapPlaces(term).slice(0, 4).map((place) => ({
+  const references: PlaceSearchOption[] = searching && scope === "worldwide" ? suggestRouteMapPlaces(term).slice(0, 4).map((place) => ({
     label: place.name, point: place.coords, source: "reference", approximate: true
   })) : [];
+  const options = editing && routeOptions ? [...routeOptions] : [];
+  for (const reference of references) {
+    if (!options.some(existing => sameSuggestion(existing, reference))) options.push(reference);
+  }
   if (searching && scope === "worldwide") options.push(...suggestMunicipalLodgings(term));
   for (const option of result?.options ?? []) {
     if (!options.some(existing => sameSuggestion(existing, option))) options.push(option);
   }
-  const hasOptions = searching && options.length > 0;
+  const hasOptions = editing && options.length > 0;
+  const showPopup = searching || hasOptions;
 
   useEffect(() => {
     if (!searching) return;
@@ -75,7 +81,7 @@ export function PlaceSearchInput({ label, value, hasPoint, inline = false, requi
 
   // El formulario tiene varias grillas y paneles. Anclar la lista al campo en el viewport evita que la recorten.
   useLayoutEffect(() => {
-    if (!searching || inline) return;
+    if (!showPopup || inline) return;
     function position() {
       if (!input.current || !popup.current) return;
       // Mantener a la vista tanto el buscador como su acción «Ubicar en el mapa».
@@ -108,7 +114,7 @@ export function PlaceSearchInput({ label, value, hasPoint, inline = false, requi
       window.visualViewport?.removeEventListener("resize", position);
       window.visualViewport?.removeEventListener("scroll", position);
     };
-  }, [searching, inline]);
+  }, [showPopup, inline]);
 
   useEffect(() => {
     if (hasOptions && active >= 0) list.current?.children[active]?.scrollIntoView({ block: "nearest" });
@@ -118,13 +124,14 @@ export function PlaceSearchInput({ label, value, hasPoint, inline = false, requi
     if (input.current?.matches(":disabled")) return;
     setEditing(false);
     setActive(-1);
+    if (option.activate) { option.activate(); return; }
     if (onSelect) { onSelect(option); return; }
     onChange(option.label.slice(0, maxLength), option.point, option.approximate);
   }
 
   function handleKey(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
-    if (event.key === "Escape" && searching) {
+    if (event.key === "Escape" && showPopup) {
       event.preventDefault();
       setEditing(false);
     } else if (event.key === "Enter") {
@@ -139,25 +146,25 @@ export function PlaceSearchInput({ label, value, hasPoint, inline = false, requi
   const field = <input id={id} ref={input} type="text" disabled={disabled} role="combobox" aria-autocomplete="list" aria-expanded={hasOptions}
     aria-controls={hasOptions ? id + "-options" : undefined} aria-activedescendant={hasOptions && active >= 0 ? id + "-" + active : undefined}
     maxLength={maxLength} name={name} autoComplete="off" value={value} placeholder={placeholder ?? "Buscá ciudad, dirección o lugar"} required={required}
-    onFocus={() => { if (inline || !hasPoint) { setEditing(true); setActive(-1); } }}
+    onFocus={() => { if (inline || !hasPoint || routeOptions?.length) { setEditing(true); setActive(-1); } }}
     onBlur={event => {
       const group = event.currentTarget.closest("[data-place-search-group]");
       if (!group?.contains(event.relatedTarget)) setEditing(false);
     }} onKeyDown={handleKey} onChange={(e) => {
       setEditing(true); setActive(-1); setRemote(null); onChange(e.target.value, null);
     }} />;
-  const suggestions = searching && (
+  const suggestions = showPopup && (
     <div className={inline ? styles.inlinePopup + " " + styles.placePopup : styles.placePopup} ref={popup} onMouseDown={(e) => e.preventDefault()}>
       {hasOptions && <ul className={styles.placeOptions} role="listbox" aria-label="Sugerencias de lugares" id={id + "-options"} ref={list}>
-        {options.map((o, i) => <li key={o.lodgingId ?? `${o.label}|${o.point?.join(",")}`} id={id + "-" + i} role="option" aria-selected={i === active}
-          aria-label={o.label} onClick={() => choose(o)}>
-          {o.label}{o.approximate && <small>{!o.point ? "Sin marcador" : o.source === "reference" ? "Referencia de localidad" : "Ubicación aproximada"}</small>}
+        {options.map((o, i) => <li key={o.lodgingId ?? `${o.source}|${o.label}|${o.point?.join(",")}|${o.detail ?? ""}`} id={id + "-" + i} role="option" aria-selected={i === active}
+          aria-label={o.detail ? `${o.label} · ${o.detail}` : o.label} onClick={() => choose(o)}>
+          {o.label}{o.detail ? <small>{o.detail}</small> : o.approximate && <small>{!o.point ? "Sin marcador" : o.source === "reference" ? "Referencia de localidad" : "Ubicación aproximada"}</small>}
         </li>)}
       </ul>}
       {!hasOptions && <p role="status">{!result ? "Buscando lugares…" : result.failed
         ? "No se pudo completar la búsqueda. Podés marcar el punto en el mapa."
         : "Sin coincidencias. Probá con otra dirección o marcá el punto en el mapa."}</p>}
-      {options.some(o => o.source !== "reference") && <p className={styles.placeSources}>
+      {options.some(o => o.source !== "reference" && o.source !== "route") && <p className={styles.placeSources}>
         {options.some((o) => o.source === "locationiq") && <a href="https://locationiq.com" target="_blank" rel="noreferrer">LocationIQ</a>}
         {options.some(o => o.source === "municipal" && !o.lodgingId?.startsWith("nqn-")) && <a href="https://sanmartindelosandes.gob.ar/alojamientos/" target="_blank" rel="noreferrer">Turismo San Martín de los Andes</a>}
         {options.some(o => o.lodgingId?.startsWith("nqn-")) && <a href="https://turismo.neuquen.gob.ar/alojamientos/" target="_blank" rel="noreferrer">Turismo Neuquén</a>}

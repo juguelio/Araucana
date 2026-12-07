@@ -122,6 +122,9 @@ export default async function NewReservationPage({ searchParams }: {
           <CreatorSearch {...endpoints} service={service} explicit={explicit}
             origins={service === "aeropuerto" && to?.kind === "airport" ? airportBases : allPlaces}
             destinations={service === "aeropuerto" && from?.kind === "airport" ? airportBases : destinations}
+            regularConnections={service === "especial" ? origins.map(origin => ({
+              origin, destinations: baseChoices(destinosDesde(salidas, origin.nombre, rutas))
+            })) : []}
             hasRegularRoute={Boolean(destination)}>
             {booking}
             {service === "aeropuerto" && !direction && <p role="status">Elegí Aeropuerto Chapelco como origen o destino para ver los vuelos.</p>}
