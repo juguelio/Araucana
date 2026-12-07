@@ -56,8 +56,15 @@ export async function lugarEnSalida(tx: Tx, scheduleId: string, pedido: Pedido) 
   return { schedule, seatId: seat?.id ?? null, seatNumber: seat?.number ?? null };
 }
 
-/** Vuelo no cancelado, todavía reservable y con lugar en las naves asignadas. */
-export async function lugarEnVuelo(tx: Tx, flightId: string, pedido: Pedido, privada = false) {
+/**
+ * Vuelo no cancelado, todavía reservable y con lugar en las naves asignadas.
+ *
+ * `permitirYaSalido` es la excepción de la oficina (#577): el pasajero se adelanta a un vuelo
+ * que ya está por salir y la reserva tiene que viajar con él. No toca el cupo ni las bajas: eso
+ * se sigue midiendo igual.
+ */
+export async function lugarEnVuelo(tx: Tx, flightId: string, pedido: Pedido, privada = false,
+  opciones: { permitirYaSalido?: boolean } = {}) {
   const vuelo = await tx.flight.findUnique({
     where: { id: flightId },
     include: incluirCupoDelVuelo
@@ -66,15 +73,17 @@ export async function lugarEnVuelo(tx: Tx, flightId: string, pedido: Pedido, pri
   if (vuelo.status === "CANCELLED" || vuelo.status === "DIVERTED") {
     throw new BookingError("FLIGHT_NOT_BOOKABLE", `El vuelo está cancelado o desviado: no se puede ${pedido.accion}.`);
   }
-  if (vueloYaPaso(vuelo, pedido.ahora)) {
-    throw new BookingError(
-      "SERVICE_ALREADY_STARTED",
-      vuelo.direction === "ARRIVAL" ? `El vuelo ya llegó: no se puede ${pedido.accion}.` : `El vuelo ya salió: no se puede ${pedido.accion}.`
-    );
+  if (!opciones.permitirYaSalido) {
+    if (vueloYaPaso(vuelo, pedido.ahora)) {
+      throw new BookingError(
+        "SERVICE_ALREADY_STARTED",
+        vuelo.direction === "ARRIVAL" ? `El vuelo ya llegó: no se puede ${pedido.accion}.` : `El vuelo ya salió: no se puede ${pedido.accion}.`
+      );
+    }
+    const extras = await getAirportExtras(tx);
+    const cerrado = motivoNoReservable(vuelo, 1, pedido.ahora, extras.arrivalCutoffMinutes, extras.departureCutoffMinutes);
+    if (cerrado) throw new BookingError("SERVICE_ALREADY_STARTED", cerrado);
   }
-  const extras = await getAirportExtras(tx);
-  const cerrado = motivoNoReservable(vuelo, 1, pedido.ahora, extras.arrivalCutoffMinutes, extras.departureCutoffMinutes);
-  if (cerrado) throw new BookingError("SERVICE_ALREADY_STARTED", cerrado);
   if (!privada) {
     const { capacidad, ocupados, disponibles } = await leerCupoDeRecorrida(tx, vuelo, pedido.excluir);
     if (!hayLugar(capacidad, ocupados, pedido.pasajeros)) {

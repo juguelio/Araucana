@@ -208,7 +208,11 @@ export function ReservationEditForm({ cobros, action, code, passenger, privateAi
     if (boardingChanged) changes.set("boardingStop", boarding);
     if (dropoffChanged) changes.set("dropoffStop", dropoff);
     if (move?.mode === "SEATED") changes.set("moveScheduleId", move.scheduleId);
-    if (move?.mode === "AIRPORT") changes.set("moveFlightId", move.flightId);
+    if (move?.mode === "AIRPORT") {
+      changes.set("moveFlightId", move.flightId);
+      if (move.allowStarted) changes.set("moveAllowStarted", "on");
+      else changes.delete("moveAllowStarted");
+    }
     if (move?.mode === "CHAPELCO") {
       changes.set("moveServiceDate", move.serviceDate);
       changes.set("moveAscentSlot", move.ascentSlot);

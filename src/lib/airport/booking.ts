@@ -72,6 +72,8 @@ export type AirportFlightOption = {
   privateBookable?: boolean;
   bookable: boolean;
   reason: string | null;
+  /** El vuelo o su recorrida ya arrancaron: reservar no, pero la oficina puede mover una reserva con confirmación (#577). */
+  started: boolean;
   vehicles: Array<{ id: string; name: string; seats: number; driver: string | null }>;
 };
 
@@ -186,6 +188,8 @@ export async function listAirportFlights(input: { date: string; direction?: Flig
       privateBookable: motivoNoReservable(v, 1, ahora, arrivalCutoffMinutes, departureCutoffMinutes) === null,
       bookable: motivo === null,
       reason: motivo,
+      // Con cupo de sobra sólo puede quedar un motivo de horario o de estado: si es de horario, ya arrancó.
+      started: motivoNoReservable(v, 9999, ahora, arrivalCutoffMinutes, departureCutoffMinutes) !== null,
       vehicles: compartidas.map((a) => ({
         id: a.id,
         name: a.vehicle.name,

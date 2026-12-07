@@ -127,6 +127,19 @@ describe("pasar la reserva a otro servicio desde el panel", () => {
     }), expect.anything());
   });
 
+  it("manda el visto bueno cuando el operador mueve a un vuelo que ya salió (#577)", async () => {
+    await updateReservationAction(initial, form({ code, moveFlightId: "vuelo-2", moveAllowStarted: "on" }));
+    expect(m.manage).toHaveBeenLastCalledWith(code, expect.objectContaining({
+      move: { mode: "AIRPORT", flightId: "vuelo-2", allowStarted: true }
+    }), expect.anything());
+
+    // Sin la casilla el cambio viaja igual, pero sin permiso para un vuelo que ya arrancó.
+    await updateReservationAction(initial, form({ code, moveFlightId: "vuelo-3" }));
+    expect(m.manage).toHaveBeenLastCalledWith(code, expect.objectContaining({
+      move: { mode: "AIRPORT", flightId: "vuelo-3" }
+    }), expect.anything());
+  });
+
   it("devuelve el error de cupo del servicio nuevo en el campo del servicio", async () => {
     m.manage.mockRejectedValueOnce(new BookingError("CAPACITY_FULL", "No hay lugar en esa salida: quedan 0 lugares y la reserva quedaría con 2."));
     expect(await updateReservationAction(initial, form({ code, moveScheduleId: "salida-2" })))
