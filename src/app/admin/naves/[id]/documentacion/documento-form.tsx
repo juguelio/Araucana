@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { useActionState, useRef, useState } from "react";
 import { DOCUMENTO_TIPOS_ACEPTADOS, type TipoDeDocumento } from "@/lib/vehicles/documents";
 import { AdminFormAlert, AdminSubmitButton, FieldError } from "../../../form-ui";
@@ -45,10 +46,7 @@ export function DocumentoForm({ action, vehicleId, kind, etiqueta }: {
             onChange={(evento) => setNombreDelArchivo(evento.target.files?.[0]?.name ?? "")}
           />
         </label>
-        <label className="documento-form-fecha">
-          <span>Vence (opcional)</span>
-          <input type="date" name="expiresAt" />
-        </label>
+        <TemporalField label={<span>Vence (opcional)</span>} className="documento-form-fecha" kind="date" name="expiresAt" />
         <AdminSubmitButton>{state.status === "success" ? "Subir otro" : "Subir papel"}</AdminSubmitButton>
       </div>
       {nombreDelArchivo ? <p className="muted documento-form-nombre">{nombreDelArchivo}</p> : null}

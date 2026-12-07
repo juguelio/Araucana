@@ -83,7 +83,7 @@
 
 @container (min-width: 721px) {
   .itineraryBar[data-new] {
-    grid-template-columns: repeat(2, minmax(0, 1.4fr)) repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1.25fr)) minmax(0, 1.1fr) minmax(0, 1fr);
   }
 }
 
@@ -168,7 +168,8 @@
 }
 
 @container (max-width: 480px) {
-  .itineraryBar[data-new] > [data-trip-place-control] {
+  .itineraryBar[data-new] > [data-trip-place-control],
+  .itineraryBar[data-new] > :has([data-temporal-kind]) {
     grid-column: 1 / -1;
   }
 }

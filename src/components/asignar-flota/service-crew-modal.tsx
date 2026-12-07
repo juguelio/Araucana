@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { useState } from "react";
 import type { MapAssignment, MapCrewUnit, MapMovement } from "@/lib/operations/route-map";
 import { FleetAssignmentForm } from "@/app/admin/fleet-assignment-form";
@@ -128,8 +129,8 @@ function CrewEditor({ movement, assignment, unit, options, hour, returnTo, initi
       <input type="hidden" name="startDay" value={firstDay} />
       <input type="hidden" name="endDay" value={lastDay} />
       <div className="rt-assignment-hours">
-        <label>Desde · {dayLabel(firstDay)}<input name="from" type="time" required value={from} onChange={event => setFrom(event.target.value)} /></label>
-        <label>Hasta · {dayLabel(lastDay)}<input name="to" type="time" required value={to} onChange={event => setTo(event.target.value)} /></label>
+        <TemporalField label={<>Desde · {dayLabel(firstDay)}</>} name="from" kind="time" required value={from} onValueChange={setFrom} />
+        <TemporalField label={<>Hasta · {dayLabel(lastDay)}</>} name="to" kind="time" required value={to} onValueChange={setTo} />
       </div>
     </>}
     {fields}

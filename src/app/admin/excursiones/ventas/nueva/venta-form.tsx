@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { startTransition, useActionState, useState } from "react";
 import { BookingLocationFields } from "@/components/booking-location-fields";
 import { FieldError } from "@/app/admin/form-ui";
@@ -45,16 +46,12 @@ export function VentaDeExcursionForm({ excursiones, bookingCode, porDefecto }: {
           </select>
           <FieldError id="excursionId-error" message={state.fieldErrors.excursionId} />
         </label>
-        <label>
-          Fecha de la salida
-          <input name="date" type="date" defaultValue={porDefecto.date ?? ""} required />
+        <TemporalField label="Fecha de la salida" name="date" kind="date" defaultValue={porDefecto.date ?? ""} required>
           <FieldError id="date-error" message={state.fieldErrors.date} />
-        </label>
-        <label>
-          Hora de la salida
-          <input name="time" type="time" defaultValue="09:00" required />
+        </TemporalField>
+        <TemporalField label="Hora de la salida" name="time" kind="time" defaultValue="09:00" required>
           <FieldError id="time-error" message={state.fieldErrors.time} />
-        </label>
+        </TemporalField>
         <label>
           Cantidad de lugares
           <input name="passengerCount" type="number" min="1" max="60" defaultValue="1" required />

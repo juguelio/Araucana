@@ -154,7 +154,12 @@ test("un vuelo privado manual habilita el buscador detallado de paradas del grup
   await page.getByRole("button", { name: "Cargar vuelo fuera de la lista" }).click();
   await page.getByLabel("Número de vuelo o matrícula").fill("LV-ABC");
   await expect(paradas).toHaveCount(0);
-  await page.getByLabel("Hora del vuelo").fill("14:30");
+  const hora = page.getByRole("textbox", { name: "Hora del vuelo" });
+  await hora.fill("1430");
+  await expect(paradas).toBeVisible();
+  await hora.fill("25:75");
+  await expect(paradas).toHaveCount(0);
+  await hora.fill("14:30");
   await paradas.click();
   await expect(page.getByRole("combobox", { name: "Destino 1" })).toBeVisible();
   await page.getByRole("button", { name: "Volver a elegir de la lista" }).click();

@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Paginador } from "@/components/admin-list/paginador";
@@ -93,8 +94,8 @@ export default async function DriverActivityPage({ params, searchParams }: {
             </select>
           </label>
           {period !== "hoy" && <>
-            <label>Desde<input type="date" name="desde" defaultValue={from} /></label>
-            <label>Hasta<input type="date" name="hasta" defaultValue={to} /></label>
+            <TemporalField label="Desde" kind="date" name="desde" defaultValue={from} />
+            <TemporalField label="Hasta" kind="date" name="hasta" defaultValue={to} />
           </>}
           <div className="form-actions">
             <button className="ghost-button" type="submit">Filtrar</button>

@@ -120,7 +120,7 @@ test("Secretaría sigue una llegada nocturna, consulta el hueco en Neuquén y vu
   await expect(panel.getByRole("button", { name: /Int\. 243/ })).toBeVisible();
   await expect(panel.getByRole("link", { name: "Salida hacia San Martín" })).toHaveCount(0);
   await page.getByRole("button", { name: "Semana siguiente" }).click();
-  await expect(page.getByLabel("Ir a fecha")).toHaveValue("2032-05-01");
+  await expect(page.getByLabel("Ir a fecha")).toHaveValue("01/05/2032");
   await expect(page.getByLabel("Localidad", { exact: true }).locator("option:checked")).toHaveText("San Martín de los Andes");
   await expect(panel.getByRole("button", { name: /Int\. 243/ })).toBeVisible();
 });
@@ -266,7 +266,7 @@ test("un destino marcado en un especial se proyecta al llegar y pierde el pin al
   await expect(picker).not.toBeVisible();
 
   await page.getByText("Recorridos, horarios y otras opciones", { exact: true }).click();
-  await page.getByLabel("Hora de salida", { exact: true }).fill("09:00");
+  await page.getByRole("textbox", { name: "Salida", exact: true }).fill(day + "T09:00");
   await page.getByLabel("Llegada", { exact: true }).fill(`${day}T15:00`);
   await page.getByRole("button", { name: "Guardar viaje", exact: true }).click();
   await expect(page.getByRole("link", { name: "Editar viaje", exact: true })).toBeVisible();
@@ -322,10 +322,8 @@ test("Secretaría elige sugerencias internacionales en Desde y Hacia y conserva 
   });
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
   await page.goto("/admin/viajes-especiales/nuevo");
-  const departureDay = page.getByLabel("Día de salida", { exact: true });
-  const departureTime = page.getByLabel("Hora de salida", { exact: true });
-  await expect(departureDay).toHaveValue("");
-  await expect(departureTime).toHaveValue("");
+  const departure = page.getByRole("textbox", { name: "Salida", exact: true });
+  await expect(departure).toHaveValue("");
   await page.getByLabel(/Cliente o grupo/).fill(clientWithSuggestions);
 
   const fromField = page.getByRole("combobox", { name: "Desde", exact: true });
@@ -346,11 +344,11 @@ test("Secretaría elige sugerencias internacionales en Desde y Hacia y conserva 
 
   const save = page.getByRole("button", { name: "Guardar viaje", exact: true });
   await save.click();
-  await expect(departureDay).toBeFocused();
-  await departureDay.fill(day);
+  await expect(departure).toBeFocused();
+  await departure.fill(day);
   await save.click();
-  await expect(departureTime).toBeFocused();
-  await departureTime.fill("09:35");
+  await expect(departure).toBeFocused();
+  await departure.fill(day + "T09:35");
   await page.getByText("Recorridos, horarios y otras opciones", { exact: true }).click();
   await page.getByLabel("Llegada", { exact: true }).fill(`${day}T15:00`);
   await page.getByRole("button", { name: "Guardar viaje", exact: true }).click();
@@ -417,7 +415,7 @@ test("la rueda lateral recorre horas y carga más días con sus salidas", async 
 
   // Un solo gesto atraviesa el extremo incluso cuando la semana todavía se está cargando.
   await page.mouse.wheel(weekWidth, 0);
-  await expect(date).toHaveValue("2032-05-04");
+  await expect(date).toHaveValue("04/05/2032");
   await expect(time).toHaveValue("11:27");
   await expect(days).toHaveCount(14);
   await expect(departures.locator(`a[href*="salida=${scheduleId}#"]`)).toHaveText("Neuquén → Junín de los Andes");
@@ -428,10 +426,10 @@ test("la rueda lateral recorre horas y carga más días con sus salidas", async 
   const right = await rail.evaluate(node => { node.scrollLeft = node.scrollWidth; return node.scrollLeft; });
   await expect(days).toHaveCount(21);
   await expect.poll(() => rail.evaluate(node => node.scrollLeft)).toBe(right);
-  await expect(date).toHaveValue("2032-05-04");
+  await expect(date).toHaveValue("04/05/2032");
   await rail.hover();
   await page.mouse.wheel(-weekWidth, 0);
-  await expect(date).toHaveValue("2032-04-27");
+  await expect(date).toHaveValue("27/04/2032");
   await expect(slider).toHaveAttribute("aria-valuetext", /11:27/);
 });
 

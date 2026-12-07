@@ -1,6 +1,8 @@
 "use client";
 
-import { startTransition, useActionState, type ReactNode } from "react";
+import { startTransition, useActionState, useId, useState, type ReactNode } from "react";
+import { TemporalField } from "@/components/temporal/temporal-field";
+import { parseTemporal } from "@/components/temporal/values";
 import { saveSchoolRun } from "./actions";
 
 export function SchoolRunForm({ children }: { children: ReactNode }) {
@@ -16,4 +18,18 @@ export function SchoolRunForm({ children }: { children: ReactNode }) {
       {children}
     </fieldset>
   </form>;
+}
+
+export function ShiftField({ initial }: { initial: string }) {
+  const id = useId();
+  const [shift, setShift] = useState(initial);
+  const time = parseTemporal("time", shift);
+  return <div className="school-shift">
+    <label htmlFor={id}>Turno u horario</label>
+    <div className="school-shift-controls">
+      <input id={id} name="shift" required maxLength={100} value={shift} onChange={event => setShift(event.target.value)}
+        onBlur={() => { if (time) setShift(time); }} />
+      <TemporalField kind="time" aria-label="Hora del servicio" value={time ?? ""} pickerLabel="Elegir hora" onValueChange={setShift} />
+    </div>
+  </div>;
 }

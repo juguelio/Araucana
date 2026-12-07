@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { startTransition, useActionState, useState } from "react";
 import Link from "next/link";
 import {
@@ -130,12 +131,11 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
                   onChange={(event) => setContactName(event.target.value)} /></label>
                 <label>Teléfono de contacto<input name="contactPhone" type="tel" maxLength={32} autoComplete="tel" value={contactPhone}
                   onChange={(event) => setContactPhone(event.target.value)} /></label>
-                <label>Hora de inicio del recorrido
-                  <input name="startTime" type="time" defaultValue={horaDeMinutos(draft.startMinutes)} />
+                <TemporalField label="Hora de inicio del recorrido" name="startTime" kind="time" defaultValue={horaDeMinutos(draft.startMinutes)}>
                   <small className="muted" style={{ display: "block", marginTop: 4 }}>
                     Es la hora del viaje, no la del turno de la nave. Va impresa en la orden de servicio.
                   </small>
-                </label>
+                </TemporalField>
                 <label>Pasajeros<input name="passengers" type="number" min="1" max="100000" defaultValue={draft.passengers ?? ""} /></label>
                 <label>Estado<select name="status" value={status} onChange={(e) => setStatus(e.target.value)}>{Object.entries(statuses).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
                 {status === "CANCELLED" && <CancellationReasonField initialReason={draft.cancellationReason} />}
@@ -169,7 +169,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
                 const change = (patch: Partial<PaymentInput>) => setPayments(payments.map((item, i) => i === index ? { ...item, ...patch } : item));
                 return <fieldset className="admin-form-grid" key={payment.id ?? index}>
                   <legend>{payment.kind ? paymentKinds[payment.kind] : "Cobro"} {index + 1}</legend>
-                  <label>Fecha<input type="date" required={Boolean(payment.kind)} value={payment.date} onChange={(e) => change({ date: e.target.value })} /></label>
+                  <TemporalField label="Fecha" kind="date" required={Boolean(payment.kind)} value={payment.date} onValueChange={next => change({ date: next })} />
                   <label>Importe<input required inputMode="decimal" value={payment.amount} onChange={(e) => change({ amount: e.target.value })} /></label>
                   <label className="span-2">Referencia del cobro<input maxLength={500} value={payment.note} onChange={(e) => change({ note: e.target.value })} /></label>
                   <button type="button" className="ghost-button" onClick={() => setPayments(payments.filter((_, i) => i !== index))}>Quitar cobro {index + 1}</button>
@@ -184,7 +184,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
                 <div className="admin-form-grid">
                   <label>Proveedor<input name="supplier" defaultValue={draft.supplier ?? ""} /></label>
                   <label>Factura<input name="invoice" defaultValue={draft.invoice ?? ""} /></label>
-                  <label>Fecha de factura<input name="invoiceDate" type="date" defaultValue={draft.invoiceDate} /></label>
+                  <TemporalField label="Fecha de factura" name="invoiceDate" kind="date" defaultValue={draft.invoiceDate} />
                   <label>Nota de pago<input name="paymentStatus" defaultValue={draft.paymentStatus ?? ""} /></label>
                 </div>
               </details>

@@ -162,3 +162,7 @@
 }
 /* «Por día · Por chofer» arriba del calendario, a la derecha (patrón común, 24-nov). */
 .cn-agrupar { justify-content: flex-end; margin: -4px 0 10px; }
+
+.school-shift { display: grid; gap: 7px; min-width: 0; }
+.school-shift-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.school-shift-controls input { flex: 1 1 8rem; min-width: 0; }

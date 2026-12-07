@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import "./modulo.css";
@@ -77,10 +78,7 @@ export function BarraDelDia({
       {/* Siempre las dos flechas, para ir de un día al otro sin volver a «hoy». */}
       <form className="flights-date" method="get" action={accion}>
         <Link className="ghost-button flights-dia-paso" href={anterior} aria-label="Día anterior">‹ Anterior</Link>
-        <label>
-          Día
-          <input type="date" name={nombre} defaultValue={fecha} />
-        </label>
+        <TemporalField label="Día" kind="date" name={nombre} defaultValue={fecha} />
         {Object.entries(ocultos).map(([clave, valor]) => (valor ? <input key={clave} type="hidden" name={clave} value={valor} /> : null))}
         <button className="button" type="submit">Ver</button>
         <Link className="ghost-button flights-dia-paso" href={siguiente} aria-label="Día siguiente">Siguiente ›</Link>
@@ -156,10 +154,7 @@ export function BarraDeSemana({
     <section className="flights-toolbar modulo-barra">
       <form className="flights-date" method="get" action={accion}>
         <Link className="ghost-button flights-dia-paso" href={anterior} aria-label="Semana anterior">‹ Anterior</Link>
-        <label>
-          Semana
-          <input type="date" name="semana" defaultValue={lunes} />
-        </label>
+        <TemporalField label="Semana" kind="date" name="semana" defaultValue={lunes} />
         {Object.entries(ocultos).map(([clave, valor]) => (valor ? <input key={clave} type="hidden" name={clave} value={valor} /> : null))}
         <button className="button" type="submit">Ver</button>
         <strong className="modulo-rango">{rango}</strong>
@@ -200,10 +195,7 @@ export function BarraDelMes({
     <section className="flights-toolbar modulo-barra">
       <form className="flights-date" method="get" action={accion}>
         <Link className="ghost-button flights-dia-paso" href={anterior} aria-label="Mes anterior">‹ Anterior</Link>
-        <label>
-          Mes
-          <input type="month" name={nombre} defaultValue={mes} />
-        </label>
+        <TemporalField label="Mes" kind="month" name={nombre} defaultValue={mes} />
         {Object.entries(ocultos).map(([clave, valor]) => (valor ? <input key={clave} type="hidden" name={clave} value={valor} /> : null))}
         <button className="button" type="submit">Ver</button>
         <Link className="ghost-button flights-dia-paso" href={siguiente} aria-label="Mes siguiente">Siguiente ›</Link>

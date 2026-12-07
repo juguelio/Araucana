@@ -76,6 +76,12 @@ test("distingue las llegadas y salidas del mes argentino y vuelve a la fecha edi
   await expect(modal.getByText("JetSMART", { exact: true })).toBeVisible();
   await expect.poll(() => modal.locator("img").evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(page).toHaveURL(/aeropuerto\/rutas\?mes=2032-01&editar=/);
+  await modal.getByRole("button", { name: "Abrir selector · Fecha y hora" }).click();
+  const picker = modal.getByRole("dialog", { name: /Fecha y hora estimada/ });
+  await expect(picker.getByRole("grid")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await expect(modal).toBeVisible();
   await modal.getByLabel("Fecha y hora estimada").fill("2032-01-31T11:00");
   await modal.getByRole("button", { name: "Cancelar" }).click();
   await expect(modal).toHaveCount(0);
@@ -92,7 +98,7 @@ test("distingue las llegadas y salidas del mes argentino y vuelve a la fecha edi
   await expect(day.getByRole("link").first()).toHaveAccessibleName(/Est\. 10:40/);
   await expect(day.getByRole("link").first()).toHaveAccessibleName(/Demorado/);
   await day.getByRole("link").first().click();
-  await expect(modal.getByLabel("Fecha y hora estimada")).toHaveValue("2032-01-31T10:40");
+  await expect(modal.getByLabel("Fecha y hora estimada")).toHaveValue("31/01/2032 10:40");
   await db.flight.update({ where: { id: prefix + "0" }, data: { status: "CANCELLED" } });
   await modal.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(modal.getByText(/El vuelo cambió mientras lo editabas/)).toBeVisible();

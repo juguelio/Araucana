@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { useEffect, useMemo, useState } from "react";
 import type { ServicioApp } from "@/lib/driver/jornada-app-types";
 import { borrarCopia } from "./almacen";
@@ -82,6 +83,7 @@ export function MiJornada({ identidad }: { identidad: string | null }) {
       {datos && ahora && chofer && <DriverLocationPanel servicios={servicios} ahora={ahora} hoja={hoja} alDia={alDia} chofer={chofer} />}
       {datos && (hoja ? <HojaServicio key={claveHoja} servicio={hoja} marcas={marcas} hoy={hoja.fecha === hoy} alDia={alDia} marcar={marcar} /> : <>
         {claveHoja && <p className="jc-aviso">Operaciones actualizó tu asignación. Elegí una hoja de tu jornada.</p>}
+        <TemporalField kind="date" value={dia} min={dias[0]} max={dias.at(-1)} availableValues={dias} pickerLabel="Ver calendario de la agenda" onValueChange={setElegido} />
         <nav className="jc-dias" aria-label="Días de la agenda">{dias.map(d => <button key={d} aria-pressed={d === dia}
           onClick={() => { setElegido(d); setClaveHoja(""); }}><span>{d === hoy ? "Hoy" : diaFmt.format(new Date(d + "T12:00:00Z")).replace(".", "")}</span><b>{d.slice(-2)}</b></button>)}</nav>
         {destacada && <section className="jc-destacada"><div className="jc-entre"><b>{actual ? "En horario" : dia !== hoy ? "Primera salida" : proxima?.salida ? "Próxima salida" : "Servicio asignado"}</b><span className="jc-tipo">{destacada.tipo}</span></div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { avisoItinerario } from "@/lib/airport/data-quality";
 import { useEffect, useState } from "react";
 import { FieldError } from "../../form-ui";
@@ -111,20 +112,17 @@ function VueloFields({ service, disabled, error, onChange }: Props & { service: 
   return (
     <>
       <p className="reservation-edit-wide muted">Vuelo actual: <strong>{service.currentLabel}</strong></p>
-      <label>
-        Día del vuelo
-        <input type="date" value={date} disabled={disabled}
+      <TemporalField label="Día del vuelo" kind="date" value={date} disabled={disabled}
           aria-invalid={Boolean(dateError)} aria-describedby={dateError ? "reservation-flight-date-error" : undefined}
-          onChange={(event) => {
-            const nextDate = event.target.value;
+          onValueChange={nextDate => {
             setDate(nextDate);
             setFlights([]);
             setLoadError("");
             setLoading(Boolean(nextDate));
             elegir("", nextDate);
-          }} />
+          }}>
         <FieldError id="reservation-flight-date-error" message={dateError} />
-      </label>
+      </TemporalField>
       <label>
         Vuelo
         <select name="moveFlightId" value={flights.some((item) => item.id === flightId) ? flightId : ""} disabled={disabled || loading}
@@ -162,13 +160,11 @@ function ChapelcoFields({ service, disabled, error, dateError, slotError, onChan
   const slots = service.slots.includes(service.ascentSlot) ? service.slots : [service.ascentSlot, ...service.slots];
   return (
     <>
-      <label>
-        Fecha del servicio
-        <input type="date" name="moveServiceDate" value={serviceDate} disabled={disabled}
+      <TemporalField label="Fecha del servicio" kind="date" name="moveServiceDate" value={serviceDate} disabled={disabled}
           aria-invalid={Boolean(fechaError)} aria-describedby={fechaError ? "reservation-service-date-error" : undefined}
-          onChange={(event) => { setServiceDate(event.target.value); avisar(event.target.value, ascentSlot); }} />
+          onValueChange={next => { setServiceDate(next); avisar(next, ascentSlot); }}>
         <FieldError id="reservation-service-date-error" message={fechaError} />
-      </label>
+      </TemporalField>
       <label>
         Franja de subida
         <select name="moveAscentSlot" value={ascentSlot} disabled={disabled}

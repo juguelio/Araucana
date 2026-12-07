@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import type { ChapelcoAvailabilityDto } from "@/lib/chapelco/types";
 import { updateChapelcoSeasonAction } from "./actions";
 
@@ -62,14 +63,8 @@ export function OperationBoard({
         <form className="admin-form-grid" action={updateChapelcoSeasonAction}>
           <input type="hidden" name="routeId" value={routeId} />
           <input type="hidden" name="serviceDate" value={serviceDate} />
-          <label>
-            Fecha inicio
-            <input name="serviceStartDate" type="date" defaultValue={dateInputValue(serviceStartDate)} required />
-          </label>
-          <label>
-            Fecha fin
-            <input name="serviceEndDate" type="date" defaultValue={dateInputValue(serviceEndDate)} required />
-          </label>
+          <TemporalField label="Fecha inicio" name="serviceStartDate" kind="date" defaultValue={dateInputValue(serviceStartDate)} required />
+          <TemporalField label="Fecha fin" name="serviceEndDate" kind="date" defaultValue={dateInputValue(serviceEndDate)} required />
           <div className="form-actions span-2">
             <button className="button" type="submit">
               Guardar temporada
@@ -81,10 +76,7 @@ export function OperationBoard({
       <section className="plain-card admin-section">
         <h2>Dia consultado</h2>
         <form className="admin-form-grid" action="/admin/chapelco" method="get">
-          <label>
-            Fecha
-            <input name="date" type="date" defaultValue={serviceDate} required />
-          </label>
+          <TemporalField label="Fecha" name="date" kind="date" defaultValue={serviceDate} required />
           <div className="form-actions">
             <button className="ghost-button" type="submit">
               Ver dia

@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { CrewDraft } from "@/components/asignar-flota/crew-draft";
 import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
 import type { ChoferOpcion } from "@/components/asignar-flota/selector-nave-chofer";
@@ -103,18 +104,14 @@ export function ScheduleForm({ action, routes, vehicles, drivers, schedule, subm
       </> : <CrewDraft title="Nueva salida" naves={vehicles.filter(v => v.isActive).map(v => ({ ...v, seats: v._count.seats }))}
         choferes={drivers} initial={[]} />}
       <FieldError id="vehicleId-error" message={errors.vehicleId} />
-      <label>
-        Fecha y hora
-        <input
-          name="departureAt"
-          type="datetime-local"
+      <TemporalField label="Fecha y hora" name="departureAt"
+          kind="datetime-local"
           defaultValue={formatDateTimeInput(schedule?.departureAt)}
           required
           aria-invalid={Boolean(errors.departureAt)}
-          aria-describedby={errors.departureAt ? "departureAt-error" : undefined}
-        />
+          aria-describedby={errors.departureAt ? "departureAt-error" : undefined}>
         <FieldError id="departureAt-error" message={errors.departureAt} />
-      </label>
+      </TemporalField>
       <label>
         Estado
         <select

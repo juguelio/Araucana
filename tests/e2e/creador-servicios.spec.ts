@@ -85,9 +85,9 @@ test("elegir Neuquén desde San Martín abre y guarda el viaje especial con un s
   await page.reload();
   await expect(page.getByLabel("Desde", { exact: true })).toHaveValue(sma.name);
   await expect(page.getByLabel("Hacia", { exact: true })).toHaveValue("Neuquén");
-  await expect(page.getByLabel("Día de salida")).toHaveValue(date);
+  await expect(page.locator('input[name="serviceDate"]')).toHaveValue(date);
   const client = name + " Neuquén";
-  await page.getByLabel("Hora de salida").fill("09:30");
+  await page.getByRole("textbox", { name: "Salida", exact: true }).fill(date + "T09:30");
   await page.getByLabel("Cliente o grupo").fill(client);
   await page.getByRole("button", { name: "Guardar viaje" }).click();
   await expect(page).toHaveURL(/\/admin\/viajes-especiales\/[^/?]+\?guardado=1/);
@@ -147,7 +147,7 @@ test("el mapa busca el destino escrito, permite afinarlo y guarda el punto confi
   await dialog.getByRole("button", { name: "Cancelar" }).click();
   await expect(destination).toHaveValue(muelle.label);
   const client = name + " Moquehue";
-  await page.getByLabel("Hora de salida").fill("09:30");
+  await page.getByRole("textbox", { name: "Salida", exact: true }).fill(date + "T09:30");
   await page.getByLabel("Cliente o grupo").fill(client);
   await page.getByRole("button", { name: "Guardar viaje" }).click();
   await expect(page).toHaveURL(/\/admin\/viajes-especiales\/[^/?]+\?guardado=1/);
@@ -206,8 +206,7 @@ test("el viaje especial conserva el tramo base y permite elegir después el hote
   await page.getByRole("option", { name: new RegExp(hotel.name) }).click();
   const hotelLabel = await pickup.inputValue();
   await expect(form.getByRole("combobox", { name: "Hacia", exact: true })).toHaveValue(traful.name);
-  await form.getByLabel("Día de salida").fill(date);
-  await form.getByLabel("Hora de salida").fill("10:15");
+  await form.getByRole("textbox", { name: "Salida", exact: true }).fill(date + "T10:15");
   await form.getByLabel(/Cliente o grupo/).fill(name);
   await form.getByRole("button", { name: "Guardar viaje" }).click();
   await expect(page).toHaveURL(/\/admin\/viajes-especiales\/[^/?]+\?guardado=1/);
@@ -226,8 +225,7 @@ test("el acceso de regreso conserva los parámetros del panel y el cliente corpo
   const form = page.locator("form").filter({ has: page.getByLabel(/Cliente o grupo/) });
   await expect(form.getByLabel(/Cliente o grupo/)).toHaveValue(name);
   await expect(form.getByRole("combobox", { name: "Desde", exact: true })).toHaveValue("Hotel del muelle, Villa Traful");
-  await expect(form.getByLabel("Día de salida")).toHaveValue(date);
-  await expect(form.getByLabel("Hora de salida")).toHaveValue("17:15");
+  await expect(form.getByRole("textbox", { name: "Salida", exact: true })).toHaveValue(date.split("-").reverse().join("/") + " 17:15");
   await expect(page.getByText(/Nave sugerida:/)).toContainText(name);
 });
 
@@ -294,7 +292,7 @@ test("concesión de personal aeropuerto conserva el tipo y la nave al corregir e
   await page.goto(`/admin/escolares/nuevo?tipo=personal-aeropuerto&fecha=${date}`);
   await expect(page).toHaveURL(/\/admin\/reservas\/nueva\?.*servicio=concesion/);
   await expect(page.getByLabel("Tipo de servicio")).toHaveValue("personal-aeropuerto");
-  await expect(page.getByLabel("Fecha", { exact: true })).toHaveValue(date);
+  await expect(page.getByLabel("Fecha", { exact: true })).toHaveValue(date.split("-").reverse().join("/"));
   await page.getByLabel("Nombre del servicio").fill(name);
   await page.getByRole("button", { name: /Asignar nave y chofer/ }).click();
   const dialog = page.getByRole("dialog");
@@ -315,4 +313,20 @@ test("concesión de personal aeropuerto conserva el tipo y la nave al corregir e
   const runs = await db.schoolRun.findMany({ where: { routeName: name } });
   expect(runs).toHaveLength(1);
   expect(runs[0]).toMatchObject({ kind: "personal-aeropuerto", shift: "Mañana", vehicleId });
+});
+
+test("el calendario del transporte público ofrece sólo los días con salida y vuelve a la lista de horarios", async ({ page }) => {
+  await page.goto("/admin/reservas/nueva?" + new URLSearchParams({
+    servicio: "regular", origenLugar: sma.name, destinoLugar: traful.name, date
+  }));
+  const toggle = page.getByRole("button", { name: "Ver calendario", exact: true });
+  if (!await toggle.isVisible()) await page.locator('[data-campo="ida"]').click();
+  await toggle.click();
+  const picker = page.getByRole("dialog", { name: "Fecha", exact: true });
+  await expect(picker.getByRole("grid")).toBeVisible();
+  await expect(picker.getByRole("button", { name: "Hoy", exact: true })).toBeDisabled();
+  await picker.getByRole("button", { name: "Aplicar" }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(toggle).toBeVisible();
+  await expect(page.locator(".viaje-dia[aria-pressed=true]")).toContainText(String(Number(date.slice(-2))));
 });

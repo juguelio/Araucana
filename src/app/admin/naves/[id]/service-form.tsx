@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 import {
@@ -71,12 +72,10 @@ export function ServiceCardForm({ action, vehicleId, nave, ultimo, imprimirHref 
           <span className="svc-etiqueta">Planilla de service</span>
           <strong>{nave}</strong>
         </div>
-        <label className="svc-campo">
-          <span className="svc-etiqueta">Fecha</span>
-          <input name="servicedAt" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} required
-            aria-invalid={Boolean(errors.servicedAt)} aria-describedby={errors.servicedAt ? "svc-fecha-error" : undefined} />
+        <TemporalField label={<span className="svc-etiqueta">Fecha</span>} className="svc-campo" name="servicedAt" kind="date" value={fecha} onValueChange={setFecha} required
+            aria-invalid={Boolean(errors.servicedAt)} aria-describedby={errors.servicedAt ? "svc-fecha-error" : undefined}>
           <FieldError id="svc-fecha-error" message={errors.servicedAt} />
-        </label>
+        </TemporalField>
         <label className="svc-campo svc-campo-km">
           <span className="svc-etiqueta">Kilometraje</span>
           <input name="odometerKm" inputMode="numeric" autoComplete="off" value={km} onChange={(e) => setKm(e.target.value)}

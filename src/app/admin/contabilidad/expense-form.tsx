@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { useActionState } from "react";
 import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_CATEGORIES } from "@/lib/accounting/types";
 import { AdminFormAlert, AdminSubmitButton } from "../form-ui";
@@ -45,10 +46,7 @@ export function ExpenseForm({ combustible, action, vehicles, mes, fecha, seccion
         Monto
         <input name="amount" inputMode="decimal" placeholder="Ej: 85000" required />
       </label>
-      <label>
-        Fecha
-        <input name="occurredAt" type="date" defaultValue={today} required />
-      </label>
+      <TemporalField label="Fecha" name="occurredAt" kind="date" defaultValue={today} required />
       <label>
         Nave
         <select name="vehicleId">

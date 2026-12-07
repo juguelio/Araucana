@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { fechaLocal, LIMITE_VELOCIDAD_KMH, minutosAHoras, PARADA_MINIMA_MINUTOS } from "@/lib/driver/jornada";
 import type { DiaDeFlota } from "@/lib/driver/dia";
@@ -65,7 +66,7 @@ export function ResumenDelDia({
           <form className="dia-buscar" method="get" action="/admin/naves/en-vivo">
             <input type="hidden" name="vista" value="dia" />
             <label htmlFor="dia-fecha">Fecha</label>
-            <input id="dia-fecha" type="date" name="fecha" defaultValue={dia.fecha} max={hoy} />
+            <TemporalField id="dia-fecha" kind="date" name="fecha" defaultValue={dia.fecha} max={hoy} />
             <button type="submit" className="ghost-button">Ver</button>
           </form>
         </div>

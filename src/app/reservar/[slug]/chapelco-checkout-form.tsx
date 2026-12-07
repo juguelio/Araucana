@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { PlacePicker } from "@/components/place-picker";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
@@ -194,18 +195,14 @@ export function ChapelcoCheckoutForm({ route, initialAvailability }: ChapelcoChe
             <p className="eyebrow">Chapelco</p>
             <h2 className="route-title">Dia y horario</h2>
           </div>
-          <label>
-            Fecha
-            <input
-              type="date"
+          <TemporalField label="Fecha" kind="date"
               value={serviceDate}
               min={minServiceDate}
               max={route.serviceEndDate ?? undefined}
-              onChange={(event) => setServiceDate(event.target.value)}
-              disabled={isSubmitting}
-            />
+              onValueChange={setServiceDate}
+              disabled={isSubmitting}>
             {fieldError(fieldErrors, "serviceDate")}
-          </label>
+          </TemporalField>
           {!availability.isServiceActive ? (
             <p className="muted">
               Servicio activo del {availability.serviceStartDate ?? "inicio no configurado"} al{" "}

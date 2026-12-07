@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
 import { ServiceCrewModal } from "@/components/asignar-flota/service-crew-modal";
 import { TripCancellation } from "../viajes-especiales/trip-cancellation";
@@ -185,7 +186,7 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
           <Link className={`ghost-button${dateKey === shiftDateKey(today, 1) ? " is-active" : ""}`} href={dayHref(shiftDateKey(today, 1))}>Mañana</Link>
           <Link className="ghost-button" href={dayHref(shiftDateKey(dateKey, 1))} aria-label="Día siguiente">›</Link>
           <form className="sd-date" action="/admin/salidas-del-dia">
-            <input type="date" name="date" defaultValue={dateKey} aria-label="Fecha" />
+            <TemporalField kind="date" name="date" defaultValue={dateKey} aria-label="Fecha" />
             {falta ? <input type="hidden" name="falta" value={falta} /> : null}
             <button className="ghost-button" type="submit">Ver</button>
           </form>
@@ -252,7 +253,7 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
                     {routeOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
                   </select>
                 </label>
-                <label><span>Sale</span><input type="time" name="time" required /></label>
+                <TemporalField label={<span>Sale</span>} kind="time" name="time" required />
                 <CrewDraft title="Nueva salida de ruta" naves={crew.vehicles} choferes={crew.drivers} initial={[]} />
                 <button className="button" type="submit">Crear salida</button>
               </FleetAssignmentForm>

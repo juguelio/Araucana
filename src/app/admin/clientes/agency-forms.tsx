@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { startTransition, useActionState, useState, type ReactNode } from "react";
 import { airportNetUnitCents, currencies } from "@/lib/clients/agency-account";
 import { useCloseAgencyModal } from "./agency-modal";
@@ -61,7 +62,7 @@ export function MovementForm({ action, agency, bps, catalog, bookings, today }: 
       <option value="OUR_SERVICE">Otro servicio de Araucana con comisión</option>
       <option value="AGENCY_SERVICE">{agency} presta el servicio</option>
     </select></label>
-    <label>Fecha<input type="date" name="date" defaultValue={today} required /></label>
+    <TemporalField label="Fecha" kind="date" name="date" defaultValue={today} required />
     {(transfer || kind === "OUR_SERVICE") && availableBookings.length > 0 && <label>Reserva derivada<select name="reservationId" value={bookingId} onChange={e => setBookingId(e.target.value)}>
       <option value="">Sin vincular a una reserva</option>
       {availableBookings.map(b => <option key={b.id} value={b.id}>{b.shortCode} · {transfer ? `${b.passengerCount} ${b.passengerCount === 1 ? "pasajero" : "pasajeros"}` : plata(b.totalCents, b.currency)}</option>)}
@@ -100,7 +101,7 @@ export function SettlementForm({ action, kind, balances, partial, provisional, t
   const qualifier = currency === "ARS" && partial ? " parcial" : currency === "ARS" && provisional ? " provisorio" : "";
   return <AccountForm action={action} submit={receipt ? "Guardar cobro" : "Guardar pago"}>
     <input type="hidden" name="kind" value={kind} />
-    <label>Fecha<input name="date" type="date" defaultValue={today} required /></label>
+    <TemporalField label="Fecha" name="date" kind="date" defaultValue={today} required />
     <label>Moneda<select name="currency" value={currency} onChange={e => setCurrency(e.target.value)}>
       {currencies.map(unit => <option key={unit}>{unit}</option>)}
     </select></label>

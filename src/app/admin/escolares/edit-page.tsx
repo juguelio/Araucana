@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,7 +10,7 @@ import { dateOnly, localInput } from "@/lib/special-trips/data";
 import { etiquetaDeConcesion, normalizarTipoDeConcesion, SCHOOL_RUN_KINDS } from "@/lib/school-runs/kinds";
 import { CrewDraft } from "@/components/asignar-flota/crew-draft";
 
-import { SchoolRunForm } from "./school-run-form";
+import { SchoolRunForm, ShiftField } from "./school-run-form";
 import "./escolares.css";
 import { papelesDeChofer } from "@/lib/fleet/papeles";
 
@@ -31,9 +32,9 @@ export async function SchoolEditPage({ id, fecha, tipo, aviso, embedded }: { id?
       <input type="hidden" name="id" value={run?.id ?? randomUUID()} /><input type="hidden" name="revision" value={run?.revision ?? ""} />
       <section className="plain-card admin-section"><h2>Recorrido</h2><div className="admin-form-grid">
         <label className="span-2">Nombre del servicio<input name="routeName" required maxLength={400} defaultValue={run?.routeName} /></label>
-        <label>Fecha<input type="date" name="date" required defaultValue={date} /></label>
+        <TemporalField label="Fecha" kind="date" name="date" required defaultValue={date} />
         <label>Tipo de servicio<select name="kind" defaultValue={kind}>{SCHOOL_RUN_KINDS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-        <label>Turno u horario<input name="shift" required maxLength={100} defaultValue={run?.shift} /></label>
+        <ShiftField initial={run?.shift ?? ""} />
       </div></section>
       <section className="plain-card admin-section"><h2>Chofer y nave</h2><div className="school-pickers">
         <CrewDraft title={run?.routeName ?? "Nuevo servicio"} naves={vehicles}

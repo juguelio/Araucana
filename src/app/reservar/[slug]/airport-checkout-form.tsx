@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { PickupMapSection } from "@/components/pickup-map-section";
 
@@ -628,10 +629,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                     onChange={(e) => setPrivadoNumero(e.target.value)}
                   />
                 </label>
-                <label>
-                  Hora {sentido === "ARRIVAL" ? "de llegada" : "de salida"}
-                  <input type="time" value={privadoHora} onChange={(e) => setPrivadoHora(e.target.value)} />
-                </label>
+                <TemporalField label={<>Hora {sentido === "ARRIVAL" ? "de llegada" : "de salida"}</>} kind="time" value={privadoHora} onValueChange={setPrivadoHora} />
                 <label>
                   Aerolínea u operador (opcional)
                   <input

@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ReferralAgencyField } from "@/components/referral-agency-field";
@@ -141,7 +142,7 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
             {manual && <>
               <label>Número de vuelo o matrícula<input required minLength={3} maxLength={24} value={draft.number}
                 onChange={e => change({ ...draft, number: e.target.value })} /></label>
-              <label>Hora del vuelo<input type="time" required value={draft.time} onChange={e => change({ ...draft, time: e.target.value })} /></label>
+              <TemporalField label="Hora del vuelo" kind="time" required value={draft.time} onValueChange={next => change({ ...draft, time: next })} />
             </>}
             <CrewDraft title={`Traslado privado · ${i === 0 ? "Ida" : "Vuelta"}`} naves={vehicles.filter(v => (v.seats ?? 0) > 0)}
               choferes={drivers} initial={draft.crew} onChange={crew => change(current => ({ ...current, crew }))} />

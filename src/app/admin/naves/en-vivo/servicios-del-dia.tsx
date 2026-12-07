@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { Paginador } from "@/components/admin-list/paginador";
 import type { NaveEnVivo } from "@/lib/driver/en-vivo";
@@ -130,7 +131,7 @@ export function ServiciosDelDia({
           <form className="dia-buscar" method="get" action="/admin/naves/en-vivo">
             <input type="hidden" name="vista" value="servicios" />
             <label htmlFor="srv-fecha-input">Fecha</label>
-            <input id="srv-fecha-input" type="date" name="fecha" defaultValue={fecha} />
+            <TemporalField id="srv-fecha-input" kind="date" name="fecha" defaultValue={fecha} />
             <button type="submit" className="ghost-button">Ver</button>
           </form>
         </div>

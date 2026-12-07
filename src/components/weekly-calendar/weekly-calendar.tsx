@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { calendarDayDistance, calendarWindow, type CalendarWeek } from "@/lib/admin/weekly-calendar";
@@ -173,10 +174,7 @@ export function WeeklyCalendar({ start, today, initial, dataUrl, label, singular
       <nav className="flights-toolbar modulo-barra weekly-calendar-nav" aria-label="Navegación del calendario">
         <div className="flights-date">
           <button className="ghost-button flights-dia-paso" type="button" onClick={() => goTo(sumarDias(visibleWeek, -7))} aria-label="Semana anterior">‹ Anterior</button>
-          <label>
-            Semana
-            <input type="date" value={visibleWeek} onChange={(event) => { if (fechaUTC(event.target.value)) goTo(lunesDe(event.target.value)); }} />
-          </label>
+          <TemporalField label="Semana" kind="date" value={visibleWeek} onValueChange={next => { if (fechaUTC(next)) goTo(lunesDe(next)); }} />
           <strong className="weekly-calendar-rango">{etiquetaDeSemana(visibleWeek)}</strong>
           <button className="ghost-button flights-dia-paso" type="button" onClick={() => goTo(sumarDias(visibleWeek, 7))} aria-label="Semana siguiente">Siguiente ›</button>
           {visibleWeek !== todayWeek && <button className="ghost-button flights-dia-paso" type="button" onClick={() => goTo(todayWeek)}>Esta semana</button>}

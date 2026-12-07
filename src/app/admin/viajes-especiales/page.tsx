@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { NavesPendientes } from "./naves-pendientes";
@@ -176,7 +177,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
         {value("semana") && <input type="hidden" name="semana" value={value("semana")} />}
         {/* Filtrar no pierde un orden elegido a mano; sin él, manda el sentido de la vista. */}
         {ordenElegido && <OrdenOculto orden={orden} />}
-        {mes && <input type="hidden" name="mes" value={mes} />}
+        <TemporalField label="Mes del viaje" kind="month" name="mes" defaultValue={mes} />
         <label>Cliente, destino o contacto<input name="q" defaultValue={q} placeholder="Buscar…" /></label>
         <label>Estado<select name="estado" defaultValue={status}><option value="">Todos</option>{Object.entries(statuses).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
         <label>Nave<select name="nave" defaultValue={vehicleId}><option value="">Todas</option>{vehicles.map((v) => <option value={v.id} key={v.id}>{v.name}</option>)}</select></label>
@@ -251,7 +252,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
         </div>
         <form method="get" className="inline-actions">
           <input type="hidden" name="modo" value="listado" />
-          <label>Empezar la semana el <input type="date" name="semana" defaultValue={weekKey(0)} required /></label>
+          <TemporalField label="Empezar la semana el" kind="date" name="semana" defaultValue={weekKey(0)} required />
           {claves.filter((k) => k !== "semana" && k !== "pagina").map((key) => <input key={key} type="hidden" name={key} value={value(key)} />)}
           <button className="ghost-button">Ver semana</button>
         </form>

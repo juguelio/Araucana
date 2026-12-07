@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import { RoutePlacePicker } from "@/components/route-place-picker";
@@ -475,7 +476,10 @@ export function TripSearchBar({
         <p className="trip-search-panel-title">{tramo.titulo}</p>
         <p className="trip-search-panel-help">{tramo.pregunta}</p>
 
-        <p className="trip-search-step">1. El día</p>
+        <div className="trip-day-heading"><p className="trip-search-step">1. El día</p>
+          <TemporalField kind="date" value={tramo.fecha} min={minimo} pickerLabel={t("Ver calendario", "View calendar", "Ver calendário")}
+            onValueChange={dia => { mover(dia); if (dia !== tramo.fecha) onFecha(tramo.sentido, dia); }} />
+        </div>
         <div className="trip-search-days">
           <button type="button" className="trip-search-arrow" aria-label="Días anteriores" disabled={!puedeVolver}
             onClick={() => mover(minimo && anterior < minimo ? minimo : anterior)}>‹<span className="trip-search-arrow-text"> Días anteriores</span></button>
@@ -649,7 +653,7 @@ export function TripSearchBar({
         <div
           // La clave cambia con el campo: al pasar de la ida a la vuelta el panel vuelve a entrar, con su animación.
           key={abierto}
-          className="trip-search-panel"
+          className="trip-search-panel" data-temporal-overlay-root
           id={panelId}
           role="group"
           data-paso={recienPaso && abierto === recienPaso ? "siguiente" : undefined}

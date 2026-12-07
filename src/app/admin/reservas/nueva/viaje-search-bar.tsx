@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { RoutePlacePicker } from "@/components/route-place-picker";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
@@ -148,7 +149,7 @@ export function ViajeSearchBar({
       if (raiz.current && !raiz.current.contains(event.target as Node)) setAbierto(null);
     }
     function tecla(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       const campo = abierto;
       setAbierto(null);
       raiz.current?.querySelector<HTMLButtonElement>(`[data-campo="${campo}"]`)?.focus();
@@ -378,7 +379,11 @@ export function ViajeSearchBar({
           {tramo.clave === "ida" ? t("¿Qué día viaja y en qué salida?", "Choose a day and departure.", "Escolha um dia e uma saída.") : t("¿Qué día vuelve? Sólo se ofrecen las salidas posteriores a la ida.", "Choose a return after your outbound trip.", "Escolha uma volta posterior à ida.")}
         </p>
 
-        <p className="trip-search-step">{t("1. El día", "1. Day", "1. Dia")}</p>
+        <div className="trip-day-heading"><p className="trip-search-step">{t("1. El día", "1. Day", "1. Dia")}</p>
+          <TemporalField kind="date" value={tramo.dia} min={conServicio[0]} max={conServicio.at(-1)} availableValues={conServicio}
+            pickerLabel={t("Ver calendario", "View calendar", "Ver calendário")} disabled={!conServicio.length}
+            onValueChange={dia => { mover(dia); if (dia !== tramo.dia) onDia(tramo.clave, dia); }} />
+        </div>
         <div className="trip-search-days">
           <button type="button" className="trip-search-arrow" aria-label="Días anteriores" disabled={!tira.hayAntes}
             onClick={() => mover(conServicio[Math.max(0, tira.base - 7)] ?? inicio)}>‹<span className="trip-search-arrow-text"> Días anteriores</span></button>
@@ -489,7 +494,7 @@ export function ViajeSearchBar({
       {abierto ? (
         <div
           key={abierto}
-          className="trip-search-panel"
+          className="trip-search-panel" data-temporal-overlay-root
           id={panelId}
           role="group"
           data-paso={recienPaso && abierto === recienPaso ? "siguiente" : undefined}

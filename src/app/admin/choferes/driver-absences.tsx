@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { prisma } from "@/lib/db/prisma";
 import { absenceKinds, absenceLabel, displayAbsenceDay } from "@/lib/driver/absences";
 import { saveDriverAbsence } from "./absence-actions";
@@ -14,8 +15,8 @@ export async function DriverAbsences({ driverId }: { driverId: string }) {
       <form action={action} className={styles.controls}>
         <input type="hidden" name="operation" value="create" />
         <label>Motivo<select name="kind">{absenceKinds.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label>Desde<input name="from" type="date" required /></label>
-        <label>Hasta<input name="to" type="date" required /></label>
+        <TemporalField label="Desde" name="from" kind="date" required />
+        <TemporalField label="Hasta" name="to" kind="date" required />
         <button className="button" type="submit">Agregar</button>
       </form>
       {absences.length ? <ul className={styles.rows}>{absences.map((absence) => (

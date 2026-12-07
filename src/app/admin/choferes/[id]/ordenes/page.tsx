@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { AvisoLlegadaOrden } from "@/components/aviso-llegada-orden";
 import { MarcasDelServicio } from "@/components/marcas-del-servicio";
 import { cargarJornadaApp } from "@/lib/driver/jornada-app";
@@ -145,7 +146,7 @@ export default async function DriverOrdersPage({ params, searchParams }: {
       <div className="driver-orders">
         <div className="driver-orders-controls inline-actions no-print">
           <form action={`${driverHref}/ordenes`} className="inline-actions">
-            <label>Fecha del servicio<input type="date" name="fecha" defaultValue={date} required /></label>
+            <TemporalField label="Fecha del servicio" kind="date" name="fecha" defaultValue={date} required />
             <button className="ghost-button" type="submit">Ver órdenes</button>
           </form>
         </div>

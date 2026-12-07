@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { auditActionLabels, auditChangeLines, auditEntityLabels, auditRoleLabel, formatAuditDate } from "@/lib/audit/labels";
@@ -63,14 +64,8 @@ export default async function AuditPage({ searchParams }: AuditPageProps) {
             {auditActions.map((action) => <option key={action} value={action}>{auditActionLabels[action]}</option>)}
           </select>
         </label>
-        <label>
-          Desde
-          <input name="from" type="date" defaultValue={filters.from} />
-        </label>
-        <label>
-          Hasta
-          <input name="to" type="date" defaultValue={filters.to} />
-        </label>
+        <TemporalField label="Desde" name="from" kind="date" defaultValue={filters.from} />
+        <TemporalField label="Hasta" name="to" kind="date" defaultValue={filters.to} />
         <button className="ghost-button" type="submit">Filtrar</button>
         {filtered ? <Link className="ghost-button" href="/admin/auditoria">Limpiar</Link> : null}
       </form>

@@ -41,7 +41,7 @@ describe("excursiones: contrato de la interfaz del panel", () => {
 
   it("serializa hasta cien fechas locales sin reinterpretarlas con el huso del navegador", () => {
     const form = ui("excursion-form.tsx");
-    expect(form).toContain('type="datetime-local"');
+    expect(form).toContain('kind="datetime-local"');
     expect(form).toContain("JSON.stringify(departures)");
     expect(form).toContain("departures.length >= 100");
     expect(form).toContain("Hora argentina (UTC−3)");

@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import "@/components/modulo/modulo.css";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -54,8 +55,8 @@ function AssignmentDialog({ id, version, client, start, end, vehicles, drivers, 
             naves={vehicles.map(v => ({ ...v, internalNumber: v.internalNumber ?? null, licensePlate: v.licensePlate ?? null }))}
             choferes={drivers.map(d => ({ id: d.id, label: d.name, email: d.email ?? d.name }))} />
           <div className="admin-form-grid">
-            <label className="span-2">Desde<input type="datetime-local" name={"start-" + key} defaultValue={range.start} required /></label>
-            <label className="span-2">Hasta<input type="datetime-local" name={"end-" + key} defaultValue={range.end} required /></label>
+            <TemporalField label="Desde" className="span-2" kind="datetime-local" name={"start-" + key} defaultValue={range.start} required />
+            <TemporalField label="Hasta" className="span-2" kind="datetime-local" name={"end-" + key} defaultValue={range.end} required />
           </div>
           {rows.length > 1 && <button type="button" className="table-link" onClick={() => setRows(rows.filter(row => row !== key))}>Quitar unidad {i + 1}</button>}
         </fieldset>)}

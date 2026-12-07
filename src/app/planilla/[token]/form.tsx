@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -145,10 +146,7 @@ export function PlanillaCarga({ token, kind, countries, pasajeros, esperados, pr
               ))}
             </select>
           </label>
-          <label>
-            Fecha de nacimiento
-            <input type="date" name="birthDate" required min="1900-01-01" />
-          </label>
+          <TemporalField label="Fecha de nacimiento" kind="date" name="birthDate" required min="1900-01-01" />
           <label>
             Nacionalidad
             <input

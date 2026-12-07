@@ -1,0 +1,121 @@
+"use client";
+
+import { useState } from "react";
+import { Button, Calendar, CalendarCell, CalendarGrid, DateField, DateInput, DateSegment,
+  Dialog, Heading, I18nProvider, Label, TimeField } from "react-aria-components";
+import { CalendarDate, parseDate, parseTime, today, type Time } from "@internationalized/date";
+import { ZONA_OPERATIVA } from "@/lib/booking/schedule-days";
+import { useTemporalCopy } from "./locale";
+import { isOffered, type TemporalKind, type TemporalLimits } from "./values";
+import styles from "./temporal.module.css";
+
+type EditorProps = {
+  kind: TemporalKind;
+  value: string;
+  initialDate?: string;
+  label: string;
+  limits: TemporalLimits;
+  required?: boolean;
+  onApply: (value: string) => void;
+  onCancel: () => void;
+};
+
+function validDay(raw?: string) {
+  try { return raw ? parseDate(raw.slice(0, 10)) : null; } catch { return null; }
+}
+
+function validTime(raw?: string) {
+  try { return raw ? parseTime(raw) : null; } catch { return null; }
+}
+
+function MonthGrid({ value, focus, onFocus, onSelect, limits }: {
+  value: string; focus: CalendarDate; onFocus: (date: CalendarDate) => void;
+  onSelect: (value: string) => void; limits: TemporalLimits;
+}) {
+  const copy = useTemporalCopy();
+  const monthFormat = new Intl.DateTimeFormat(copy.tag, { month: "short", timeZone: "UTC" });
+  const canVisit = (year: number) => year >= 1 && year <= 9999 &&
+    (!limits.min || year >= Number(limits.min.slice(0, 4))) && (!limits.max || year <= Number(limits.max.slice(0, 4)));
+  return <>
+    <div className={styles.navigation}>
+      <Button type="button" aria-label={copy.previous} isDisabled={!canVisit(focus.year - 1)}
+        onPress={() => onFocus(focus.subtract({ years: 1 }))}>‹</Button>
+      <strong aria-live="polite">{focus.year}</strong>
+      <Button type="button" aria-label={copy.next} isDisabled={!canVisit(focus.year + 1)}
+        onPress={() => onFocus(focus.add({ years: 1 }))}>›</Button>
+    </div>
+    <div className={styles.months} role="group" aria-label={copy.month}>
+      {Array.from({ length: 12 }, (_, index) => {
+        const month = focus.set({ month: index + 1 }).toString().slice(0, 7);
+        return <Button key={month} type="button" aria-pressed={month === value} isDisabled={!isOffered(month, limits)}
+          onPress={() => onSelect(month)}>{monthFormat.format(new Date(Date.UTC(2000, index, 1)))}</Button>;
+      })}
+    </div>
+  </>;
+}
+
+export function TemporalEditor({ kind, value, initialDate, label, required, limits, onApply, onCancel }: EditorProps) {
+  const copy = useTemporalCopy();
+  const hasDay = kind === "date" || kind === "datetime-local";
+  const hasTime = kind === "time" || kind === "datetime-local";
+  const initialDay = validDay(kind === "month" && value ? value + "-01" : value) ?? validDay(initialDate);
+  const [day, setDay] = useState(initialDay);
+  const [time, setTime] = useState<Time | null>(() => validTime(kind === "time" ? value : value.split("T")[1]));
+  const [month, setMonth] = useState(kind === "month" ? value : "");
+  const current = today(ZONA_OPERATIVA);
+  const dayLimits = { min: limits.min?.slice(0, 10), max: limits.max?.slice(0, 10), availableValues: limits.availableValues };
+  const firstOffered = limits.availableValues?.[0];
+  const first = validDay(kind === "month" && firstOffered ? firstOffered + "-01" : firstOffered);
+  const earliest = validDay(kind === "month" && limits.min ? limits.min + "-01" : limits.min);
+  const latest = validDay(kind === "month" && limits.max ? limits.max + "-01" : limits.max);
+  const [focus, setFocus] = useState(initialDay ?? first ??
+    (earliest && current.compare(earliest) < 0 ? earliest : latest && current.compare(latest) > 0 ? latest : current));
+  const timeString = time?.toString().slice(0, 5) ?? "";
+  const selected = kind === "month" ? month : kind === "date" ? day?.toString() :
+    kind === "time" ? timeString : day && timeString ? `${day}T${timeString}` : "";
+  const offered = Boolean(selected && isOffered(selected, limits));
+
+  function chooseDay(date: CalendarDate | null) {
+    setDay(date);
+    if (date) setFocus(date);
+  }
+
+  return <I18nProvider locale={copy.tag}>
+    <Dialog className={styles.dialog} aria-label={label || copy[kind]}>
+      <Heading slot="title" className={styles.title}>{label || copy[kind]}</Heading>
+      {(hasDay || hasTime) && <div className={styles.fields}>
+        {hasDay && <DateField value={day} onChange={chooseDay} granularity="day" shouldForceLeadingZeros className={styles.part}>
+          <Label>{copy.date}</Label>
+          <DateInput>{segment => <DateSegment segment={segment} />}</DateInput>
+        </DateField>}
+        {hasTime && <TimeField value={time} onChange={setTime} hourCycle={24} granularity="minute" className={styles.part}>
+          <Label>{copy.time}</Label>
+          <DateInput>{segment => <DateSegment segment={segment} />}</DateInput>
+        </TimeField>}
+      </div>}
+      {hasDay && <>
+        <div className={styles.shortcuts}>
+          {[current, current.add({ days: 1 })].map((d, index) => <Button key={d.toString()} type="button"
+            isDisabled={!isOffered(d.toString(), dayLimits)} onPress={() => chooseDay(d)}>{index ? copy.tomorrow : copy.today}</Button>)}
+        </div>
+        <Calendar aria-label={copy.date} value={day} onChange={chooseDay} focusedValue={focus} onFocusChange={setFocus}
+          firstDayOfWeek="mon" minValue={earliest ?? undefined} maxValue={latest ?? undefined}
+          isDateUnavailable={date => !isOffered(date.toString(), dayLimits)} className={styles.calendar}>
+          <div className={styles.navigation}>
+            <Button type="button" slot="previous" aria-label={copy.previous}>‹</Button>
+            <Heading />
+            <Button type="button" slot="next" aria-label={copy.next}>›</Button>
+          </div>
+          <CalendarGrid>{date => <CalendarCell date={date} />}</CalendarGrid>
+        </Calendar>
+      </>}
+      {kind === "month" && <MonthGrid value={month} focus={focus} onFocus={setFocus} onSelect={setMonth} limits={limits} />}
+      {selected && !offered && <p className={styles.error} role="status">{copy.unavailable}</p>}
+      <div className={styles.actions}>
+        {!required && value && <Button type="button" onPress={() => onApply("")}>{copy.clear}</Button>}
+        <Button type="button" onPress={onCancel}>{copy.cancel}</Button>
+        <Button type="button" className={styles.apply} isDisabled={!offered} onPress={() => selected && onApply(selected)}>{copy.apply}</Button>
+      </div>
+    </Dialog>
+  </I18nProvider>;
+}

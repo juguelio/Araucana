@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
@@ -52,7 +53,7 @@ export default async function ControlChoferes({ searchParams }: {
                 ))}
               </select>
             </label>
-            <label>Mes<input required type="month" name="month" defaultValue={month} /></label>
+            <TemporalField label="Mes" required kind="month" name="month" defaultValue={month} />
             <button className="button" type="submit">Consultar sueldo</button>
           </form>
           <section className="plain-card admin-section">

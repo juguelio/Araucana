@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { EncabezadoOrdenable } from "@/components/admin-list/encabezado-ordenable";
@@ -627,15 +628,15 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
           <input type="hidden" name="month" value={mes} />
           <div className="cont-filtros-campos">
             {periodoIngresos.vista === "semana" ? (
-              <label>Semana de<input type="date" name="semana" defaultValue={periodoIngresos.semana} /></label>
+              <TemporalField label="Semana de" kind="date" name="semana" defaultValue={periodoIngresos.semana} />
             ) : null}
             {periodoIngresos.vista === "dia" ? (
-              <label>Día<input type="date" name="dia" defaultValue={periodoIngresos.dia} /></label>
+              <TemporalField label="Día" kind="date" name="dia" defaultValue={periodoIngresos.dia} />
             ) : null}
             {periodoIngresos.vista === "rango" ? (
               <>
-                <label>Desde<input type="date" name="desde" defaultValue={periodoIngresos.desde} /></label>
-                <label>Hasta<input type="date" name="hasta" defaultValue={periodoIngresos.hasta} /></label>
+                <TemporalField label="Desde" kind="date" name="desde" defaultValue={periodoIngresos.desde} />
+                <TemporalField label="Hasta" kind="date" name="hasta" defaultValue={periodoIngresos.hasta} />
               </>
             ) : null}
             <label>Buscar<input type="search" name="qIngresos" defaultValue={texto(params.qIngresos)} placeholder="Código, chofer o ruta" /></label>

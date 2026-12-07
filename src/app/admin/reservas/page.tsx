@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
@@ -497,10 +498,10 @@ export default async function AdminReservationsPage({ searchParams }: AdminReser
           {parsed.success && parsed.data.vista ? <input type="hidden" name="vista" value={parsed.data.vista} /> : null}
           {params?.scheduleId ? <input type="hidden" name="scheduleId" value={params.scheduleId} /> : null}
           {params?.code ? <input type="hidden" name="code" value={params.code} /> : null}
-          <label>Viaja desde el<input type="date" name="date" defaultValue={params?.date} /></label>
-          <label>Hasta el<input type="date" name="until" defaultValue={params?.until} /></label>
-          <label>Cargada desde el<input type="date" name="cargada" defaultValue={params?.cargada} /></label>
-          <label>Cargada hasta el<input type="date" name="cargadaHasta" defaultValue={params?.cargadaHasta} /></label>
+          <TemporalField label="Viaja desde el" kind="date" name="date" defaultValue={params?.date} />
+          <TemporalField label="Hasta el" kind="date" name="until" defaultValue={params?.until} />
+          <TemporalField label="Cargada desde el" kind="date" name="cargada" defaultValue={params?.cargada} />
+          <TemporalField label="Cargada hasta el" kind="date" name="cargadaHasta" defaultValue={params?.cargadaHasta} />
           <label>Vuelo<input name="flight" defaultValue={params?.flight} maxLength={20} placeholder="AR-3184" /></label>
           <label>Ruta o lugar<input name="route" defaultValue={params?.route} maxLength={100} placeholder="Traful, Hua Hum, Aeropuerto…" /></label>
           <label>

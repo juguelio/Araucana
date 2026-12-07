@@ -2554,8 +2554,7 @@ a.wizard-option { text-decoration: none; }
 .flight-actions summary::-webkit-details-marker { display: none; }
 .flight-actions[open] summary { border-color: var(--accent); color: var(--accent); }
 .flight-actions-body { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
-.flight-actions-body select,
-.flight-actions-body input[type="datetime-local"] { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font: inherit; font-size: 13px; color: var(--ink); }
+.flight-actions-body select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font: inherit; font-size: 13px; color: var(--ink); }
 .events-list { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; font-size: 13px; }
 @media (max-width: 760px) {
   .flight-main { grid-template-columns: 64px 1fr; grid-template-areas: "time id" "estado pax"; row-gap: 10px; }
@@ -2821,3 +2820,6 @@ a.wizard-option { text-decoration: none; }
 .booking-search-card .booking-card-top { margin-bottom: 12px; }
 .public-trip-search { display: grid; min-width: 0; gap: 16px; }
 .public-trip-search > .button { justify-self: start; }
+
+.trip-day-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.trip-day-heading .trip-search-step { margin-block: 0; }

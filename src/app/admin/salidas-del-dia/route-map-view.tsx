@@ -1,5 +1,6 @@
 "use client";
 
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -355,8 +356,8 @@ export function RouteMapView({ crew: baseCrew, data: baseData, dateKey, now, ini
             <button type="button" aria-label="Semana siguiente" onClick={() => goTo(at + 7 * DAY)}>›</button>
           </div>
           <div className="rt-inputs">
-            <label className="rt-date"><span>Ir a fecha</span><input type="date" value={day} onChange={(e) => goTo(localInstant(e.target.value, clock.format(at)))} /></label>
-            <label className="rt-date"><span>Hora</span><input type="time" value={clock.format(at)} onChange={(e) => goTo(localInstant(day, e.target.value))} /></label>
+            <TemporalField label={<span>Ir a fecha</span>} className="rt-date" kind="date" value={day} onValueChange={next => goTo(localInstant(next, clock.format(at)))} />
+            <TemporalField label={<span>Hora</span>} className="rt-date" kind="time" value={clock.format(at)} onValueChange={next => goTo(localInstant(day, next))} />
           </div>
         </div>
         <div className="rt-time-scroll" ref={rail} role="region" aria-label="Navegación horizontal por días y horas"

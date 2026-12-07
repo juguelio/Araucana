@@ -1,3 +1,4 @@
+import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentDriverManagerOrRedirect } from "@/lib/auth/admin";
@@ -95,7 +96,7 @@ export default async function DriverCalendarPage({ searchParams }: {
           <Link className="ghost-button" href={href(today)}>Hoy</Link>
           <form method="get" action={path} className={styles.controls}>
             <input type="hidden" name="vista" value={view} />
-            <label>Ir a fecha<input name="dia" type="date" defaultValue={selected} required /></label>
+            <TemporalField label="Ir a fecha" name="dia" kind="date" defaultValue={selected} required />
             <button className="ghost-button">Ir</button>
           </form>
         </div>
