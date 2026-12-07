@@ -18,6 +18,7 @@ import { AIRPORT_PICKUP_COPY, airportPickupDateTime, airportPickupStart } from "
 import type { LugarDeOtroServicio } from "./ida-y-vuelta/trip-search-bar";
 import { reservationPriceOverride, reservationPriceError } from "@/lib/booking/admin-price";
 import { nuevaClaveDeIdempotencia } from "@/lib/booking/idempotency";
+import { horaArgentina } from "@/lib/booking/voucher";
 import { halfFareCents } from "@/lib/booking/passenger-fares";
 import { airportLegQuote } from "@/lib/airport/leg-quote";
 import { MapPointAddress } from "@/components/map-point-address";
@@ -268,11 +269,8 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
   const pickupStartLabel = !esPrivado && selected?.pickupStartCoordinated ? "Inicio de recorrida" : "Inicio estimado de recorrida";
   const mostrarRecorrida = sentidoDelVuelo === "DEPARTURE" && (esPrivado ? privadoListo : Boolean(selected));
   const horaDeRecorrida = normalPickupStart && Number.isFinite(normalPickupStart.getTime())
-    ? airportPickupDateTime.format(normalPickupStart)
+    ? horaArgentina(normalPickupStart)
     : null;
-  const resumenRecorrida = mostrarRecorrida && (
-    <span>{horaDeRecorrida ? pickupStartLabel : "Inicio de recorrida"}: <strong>{horaDeRecorrida ?? "A confirmar"}</strong></span>
-  );
   // La tarifa es la de la ruta canónica de ese sentido: la misma que graba la reserva.
   const tarifa = fares[sentidoDelVuelo] ?? null;
   const moneda = tarifa?.currency ?? route.currency;
@@ -597,7 +595,6 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
           ) : null}
 
           {!unified && flightSearch}
-          {resumenRecorrida && <p className="trip-search-hint" aria-live="polite">{resumenRecorrida}</p>}
           {fieldErrors.flight ? <p className="field-error" role="alert">{fieldErrors.flight}</p> : null}
 
 
@@ -791,10 +788,10 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                 </p>
               </div>
 
-              {pickupStart && Number.isFinite(pickupStart.getTime()) ? (
+              {esPaihuen && pickupStart && Number.isFinite(pickupStart.getTime()) ? (
                 <div className="plain-card ticket-summary">
-                  <strong>{esPaihuen ? "Retiro en Paihuén" : pickupStartLabel}: {airportPickupDateTime.format(pickupStart)}</strong>
-                  <p className="muted">{esPaihuen ? "Te buscamos en Paihuén, la primera parada del recorrido." : AIRPORT_PICKUP_COPY}</p>
+                  <strong>Retiro en Paihuén: {airportPickupDateTime.format(pickupStart)}</strong>
+                  <p className="muted">Te buscamos en Paihuén, la primera parada del recorrido.</p>
                 </div>
               ) : null}
               <PassengerFields
@@ -880,7 +877,10 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
           <span>{sentidoDelVuelo === "ARRIVAL" ? "Origen" : "Destino"}: <strong>{esPrivado ? privadoOrigen.trim() || "—" : selected ? aeropuertoLabel(selected.origin) ?? "—" : "—"}</strong></span>
           <span>Vuelo: <strong>{esPrivado ? privadoNumero.trim().toUpperCase() || "—" : selected ? selected.number : "—"}</strong></span>
           <span>Horario del vuelo: <strong>{esPrivado ? privadoHora || "—" : selected ? hhmm(selected.estimatedAt ?? selected.scheduledAt) : "—"}</strong></span>
-          {resumenRecorrida}
+          {mostrarRecorrida && <>
+            <span aria-live="polite"><strong>{horaDeRecorrida ? pickupStartLabel : "Inicio de recorrida"}: {horaDeRecorrida ?? "A confirmar"}</strong></span>
+            {datosAbiertos && horaDeRecorrida && !esPaihuen && <p className="muted">{AIRPORT_PICKUP_COPY}</p>}
+          </>}
           <span>Estado: <strong>{esPrivado ? "Privado" : selected ? estadoDe(selected) : "—"}</strong></span>
           <span>Lugares: <strong>{passengerCount}</strong></span>
           {halfFareCount > 0 ? <span>Menores con media tarifa: <strong>{halfFareCount}{overrideTotalCents == null ? ` · ${formatPrice(halfFareCents(precioPorPersona), moneda)} cada uno` : ""}</strong></span> : null}

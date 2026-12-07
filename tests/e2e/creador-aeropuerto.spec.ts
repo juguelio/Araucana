@@ -99,6 +99,11 @@ for (const direction of directions) {
     const entrada = page.getByRole("checkbox", { name: /Confirmo que el mapa/ });
     await expect(entrada).not.toBeChecked();
     await entrada.check();
+    if (!arrives) {
+      await expect(page.getByLabel("Apellido", { exact: true })).toBeVisible();
+      await expect(page.getByText(/^Inicio estimado de recorrida:/)).toHaveCount(1);
+      await expect(page.locator("aside strong").filter({ hasText: /^Inicio estimado de recorrida: \d{2}:\d{2}$/ })).toBeVisible();
+    }
     await page.getByLabel("Nombre", { exact: true }).fill("Prueba");
     await page.getByLabel("Apellido", { exact: true }).fill("Creador");
     await page.getByLabel("Codigo de pais").selectOption("+54");

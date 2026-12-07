@@ -68,12 +68,13 @@ test("al elegir una salida muestra la recorrida antes de elegir el lugar y respe
     await page.goto(`/admin/aeropuerto/reservar?date=${day}&sentido=DEPARTURE&vuelo=${vuelo.id}`);
     const summary = page.locator(".checkout-summary");
     await expect(summary).toContainText(/Horario del vuelo:.*09:57/);
-    await expect(summary).toContainText(/Inicio estimado de recorrida:.*07:27/);
-    await expect(page.locator(".trip-search-hint").filter({ hasText: "07:27" })).toBeVisible();
+    await expect(summary.locator("strong").filter({ hasText: /^Inicio estimado de recorrida: 07:27$/ })).toBeVisible();
+    await expect(page.getByText(/^Inicio estimado de recorrida:/)).toHaveCount(1);
     await expect(summary.getByRole("button", { name: "Falta elegir el lugar" })).toBeVisible();
     await db.flight.update({ where: { id: vuelo.id }, data: { pickupStartOverrideAt: new Date(day + "T07:10:00-03:00") } });
     await page.reload();
-    await expect(summary).toContainText(/Inicio de recorrida:.*07:10/);
+    await expect(summary.locator("strong").filter({ hasText: /^Inicio de recorrida: 07:10$/ })).toBeVisible();
+    await expect(page.getByText(/^Inicio de recorrida:/)).toHaveCount(1);
     await page.goto(`/admin/aeropuerto/reservar?date=${day}&sentido=ARRIVAL&vuelo=${arrivalId}`);
     await expect(summary).not.toContainText(/recorrida/i);
   } finally {
