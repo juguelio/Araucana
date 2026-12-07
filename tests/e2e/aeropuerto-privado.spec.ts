@@ -26,7 +26,7 @@ async function anotarDireccion(page: Page, campo: string, direccion: string) {
   await row.getByRole("button", { name: "Anotar dirección", exact: true }).click();
 }
 
-test("cinco pasajeros en tres alojamientos con una orden privada y una nave asignada después", async ({ page }) => {
+test("cinco pasajeros en tres alojamientos con una orden privada y una nave asignada después", { tag: "@alta-privado" }, async ({ page }) => {
   const suffix = randomUUID().slice(0, 8);
   const email = `privada-${suffix}@example.com`;
   const password = `Test-${suffix}`;
@@ -155,7 +155,7 @@ test("ida y vuelta privada conserva la tarifa de cada tramo y permite asignar la
   expect((await retry.json()).roundTrip.id).toBe(roundTrip.id);
 });
 
-test("el selector privado invierte el recorrido, cambia de día y reserva los vuelos elegidos", async ({ page }) => {
+test("el selector privado invierte el recorrido, cambia de día y reserva los vuelos elegidos", { tag: "@alta-privado" }, async ({ page }) => {
   const browserErrors: string[] = [];
   page.on("pageerror", error => browserErrors.push(error.message));
   const suffix = randomUUID().slice(0, 8);

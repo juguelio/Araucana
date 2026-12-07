@@ -969,7 +969,8 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
         destination: tramo.dropoffStop ?? schedule.route.to,
         serviceDate: schedule.departureAt,
         departureAt: schedule.departureAt,
-        fareCents: disabilityFare ? 0 : (tarifaPorPasajero[index] ?? Math.round(totalCents / Math.max(pasajeros.length, 1))),
+        // En mostrador se puede cargar sólo el titular. Su boleto cubre todos los lugares y el precio pactado.
+        fareCents: pasajeros.length === 1 ? totalCents : (tarifaPorPasajero[index] ?? Math.round(totalCents / pasajeros.length)),
         currency: schedule.route.currency,
         issuedById: tramo.creator?.id ?? null,
         issuedByName: tramo.creator ? tramo.creator.name?.trim() || tramo.creator.email : null

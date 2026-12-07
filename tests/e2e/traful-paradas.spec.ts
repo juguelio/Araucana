@@ -223,7 +223,7 @@ test("un enlace anterior de transporte público con el aeropuerto deja libre ese
   await expect(page.locator(".trip-search-flight").first()).toBeVisible();
 });
 
-test("el mostrador selecciona la subida y la bajada en Desde y Hacia", async ({ page }) => {
+test("el mostrador selecciona la subida y la bajada en Desde y Hacia", { tag: "@alta-regular" }, async ({ page }) => {
   await entrarAlMostrador(page);
   await page.goto("/admin/reservas/nueva");
   await page.getByRole("button", { name: "Transporte público", exact: true }).click();
@@ -255,7 +255,7 @@ test("el mostrador selecciona la subida y la bajada en Desde y Hacia", async ({ 
     .toMatchObject({ boardingStop: "Falkner", dropoffStop: "Río Hermoso", totalCents: 600000 });
 });
 
-test("desde la base de San Martín muestra salidas antes de confirmar la terminal y la imprime en el boleto", async ({ page }) => {
+test("desde la base de San Martín muestra salidas antes de confirmar la terminal y la imprime en el boleto", { tag: "@alta-regular" }, async ({ page }) => {
   await entrarAlMostrador(page);
   await page.goto("/admin/reservas/nueva");
   await page.getByRole("button", { name: "Transporte público", exact: true }).click();

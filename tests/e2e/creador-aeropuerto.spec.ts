@@ -53,12 +53,23 @@ async function elegirLugar(page: Page, campo: "desde" | "hacia", consulta: strin
   await expect(trigger).toContainText(nombre);
 }
 
+async function vueloConTresLugares(direction: "ARRIVAL" | "DEPARTURE") {
+  const number = "FAM" + randomUUID().slice(0, 6).toUpperCase();
+  const vehicle = await db.vehicle.create({ data: { name: number, seats: { create: Array.from({ length: 7 },
+    (_, i) => ({ number: String(i + 1), row: i + 1, column: 1 })) } } });
+  await db.flight.create({ data: { number, direction, origin: "Aeroparque", source: "MANUAL",
+    scheduledAt: new Date(day + (direction === "ARRIVAL" ? "T10:00:00-03:00" : "T18:00:00-03:00")),
+    assignments: { create: { vehicleId: vehicle.id } } } });
+  return number;
+}
+
 for (const direction of directions) {
   const arrives = direction === "ARRIVAL";
   const pickupName = arrives ? hotel : "Lugar del Sol";
   const pickupAddress = arrives ? "PJE. DEL PARAISO 180" : "Antu Hue 401";
   const point = arrives ? [-40.1509743, -71.3353727] : [-40.1632691, -71.3535194];
-  test(`reserva ${arrives ? "desde" : "hacia"} Aeropuerto con bases en el recorrido y el hotel después del vuelo`, async ({ page }) => {
+  test(`reserva ${arrives ? "desde" : "hacia"} Aeropuerto con bases en el recorrido y el hotel después del vuelo`, { tag: "@alta-aeropuerto" }, async ({ page }) => {
+    const flightNumber = arrives ? numbers.ARRIVAL : await vueloConTresLugares("DEPARTURE");
     // El catálogo y los vuelos de la prueba son locales aunque no haya geocoder externo disponible.
     await page.route("**/api/v1/airport/address", route => route.fulfill({ json: { matches: [] } }));
     await page.goto(`/admin/reservas/nueva?date=${day}`);
@@ -84,7 +95,7 @@ for (const direction of directions) {
     await expect(page.getByRole("heading", { name: arrives ? "Llegada a Chapelco" : "Salida desde San Martín" })).toHaveCount(0);
     await page.locator(`[data-campo="${direction}"]`).click();
     await expect(page.locator(".trip-search-flight").filter({ hasText: numbers[arrives ? "DEPARTURE" : "ARRIVAL"] })).toHaveCount(0);
-    await page.locator(".trip-search-flight").filter({ hasText: numbers[direction] }).click();
+    await page.locator(".trip-search-flight").filter({ hasText: flightNumber }).click();
 
     if (arrives) {
       await page.getByRole("link", { name: /Agregar vuelta/ }).click();
@@ -114,6 +125,11 @@ for (const direction of directions) {
     await expect(entrada).not.toBeChecked();
     await entrada.check();
     if (!arrives) {
+      for (const label of [/media tarifa/, /sin cargo/]) {
+        await page.getByRole("group", { name: label }).getByRole("button", { name: "Sumar uno" }).click();
+      }
+      await expect(page.getByRole("group", { name: "Pasajeros con tarifa completa" })
+        .getByRole("button", { name: "Sumar uno" })).toBeDisabled();
       await expect(page.getByLabel("Apellido", { exact: true })).toBeVisible();
       await expect(page.getByText(/^Inicio estimado de recorrida:/)).toHaveCount(1);
       await expect(page.locator("aside strong").filter({ hasText: /^Inicio estimado de recorrida: \d{2}:\d{2}$/ })).toBeVisible();
@@ -126,14 +142,16 @@ for (const direction of directions) {
     await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
     const code = new URL(page.url()).pathname.split("/").at(-1)!;
     const saved = await db.reservation.findUniqueOrThrow({ where: { code }, include: { airportDetails: true } });
+    if (!arrives) expect(saved).toMatchObject({ passengerCount: 3, halfFareCount: 1, freeFareCount: 1 });
     expect(saved.airportDetails).toMatchObject({
-      isPrivate: false, direction, flightNumber: numbers[direction], pickupName, pickupAddress: expect.stringContaining(pickupAddress),
+      isPrivate: false, direction, flightNumber, pickupName, pickupAddress: expect.stringContaining(pickupAddress),
       pickupLatitude: point[0], pickupLongitude: point[1]
     });
   });
 }
 
-test("ida y vuelta guarda la dirección elegida después de los vuelos en ambos tramos", async ({ page }) => {
+test("ida y vuelta guarda la dirección elegida después de los vuelos en ambos tramos", { tag: "@alta-aeropuerto" }, async ({ page }) => {
+  const arrivalNumber = await vueloConTresLugares("ARRIVAL");
   const address = "Los Notros 195, San Martín de los Andes";
   const point = [-40.1525642, -71.3388901];
   await page.route("**/api/v1/airport/address", route => route.fulfill({ json: {
@@ -141,7 +159,7 @@ test("ida y vuelta guarda la dirección elegida después de los vuelos en ambos 
   } }));
   await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
   await page.locator('[data-campo="ARRIVAL"]').click();
-  await page.locator(".trip-search-flight").filter({ hasText: numbers.ARRIVAL }).click();
+  await page.locator(".trip-search-flight").filter({ hasText: arrivalNumber }).click();
   await page.getByRole("link", { name: /Agregar vuelta/ }).click();
   await page.locator(".trip-search-flight").filter({ hasText: numbers.DEPARTURE }).click();
 
@@ -150,6 +168,10 @@ test("ida y vuelta guarda la dirección elegida después de los vuelos en ambos 
   await page.getByRole("option", { name: /Los Notros 195/ }).click();
   await page.getByRole("button", { name: "Confirmar el punto de este tramo" }).click();
   await page.getByRole("button", { name: /Sí, el mismo lugar/ }).click();
+  for (const label of [/media tarifa/, /sin cargo/, /Equipaje deportivo/]) {
+    await page.getByRole("group", { name: label }).getByRole("button", { name: "Sumar uno" }).click();
+  }
+  await expect(page.getByRole("group", { name: "Adultos", exact: true }).getByRole("button", { name: "Sumar uno" })).toBeDisabled();
   await page.getByLabel("Nombre", { exact: true }).fill("Sol");
   await page.getByLabel("Apellido", { exact: true }).fill("Creador");
   await page.getByLabel("Codigo de pais").selectOption("+54");
@@ -162,13 +184,16 @@ test("ida y vuelta guarda la dirección elegida después de los vuelos en ambos 
   const legs = await db.reservation.findMany({ where: { roundTripId: roundTripId! }, include: { airportDetails: true } });
   expect(legs).toHaveLength(2);
   for (const direction of directions) {
+    expect(legs.find(leg => leg.airportDetails?.direction === direction)).toMatchObject({
+      passengerCount: 3, halfFareCount: 1, freeFareCount: 1, airportDetails: { sportsLuggageCount: 1 }
+    });
     expect(legs.find(leg => leg.airportDetails?.direction === direction)?.airportDetails).toMatchObject({
-      flightNumber: numbers[direction], pickupAddress: address, pickupLatitude: point[0], pickupLongitude: point[1]
+      flightNumber: direction === "ARRIVAL" ? arrivalNumber : numbers.DEPARTURE, pickupAddress: address, pickupLatitude: point[0], pickupLongitude: point[1]
     });
   }
 });
 
-test("la sucursal se guarda como destino y también como origen al volver desde el mismo lugar", async ({ page }) => {
+test("la sucursal se guarda como destino y también como origen al volver desde el mismo lugar", { tag: "@alta-aeropuerto" }, async ({ page }) => {
   await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
   await page.locator('[data-campo="ARRIVAL"]').click();
   await page.locator(".trip-search-flight").filter({ hasText: numbers.ARRIVAL }).click();
@@ -194,7 +219,7 @@ test("la sucursal se guarda como destino y también como origen al volver desde 
   }
 });
 
-test("cargar un vuelo en el modal conserva la elección al cancelar y actualiza el resumen al guardar", async ({ page }) => {
+test("cargar un vuelo en el modal conserva la elección al cancelar y actualiza el resumen al guardar", { tag: "@alta-aeropuerto" }, async ({ page }) => {
   await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=DEPARTURE&date=${day}`);
   await page.locator('[data-campo="DEPARTURE"]').click();
   await page.locator(".trip-search-flight").filter({ hasText: numbers.DEPARTURE }).click();
@@ -352,7 +377,7 @@ test("cambia el aeropuerto de la vuelta y conserva la parada elegida para ese tr
   await expect(page.getByRole("combobox", { name: "Hacia", exact: true })).toHaveValue(destination);
 });
 
-test("una parada elegida fuera de la base antes del vuelo se guarda en su tramo privado", async ({ page }) => {
+test("una parada elegida fuera de la base antes del vuelo se guarda en su tramo privado", { tag: "@alta-privado" }, async ({ page }) => {
   const stops = { ARRIVAL: "Hostería del lago, Pucón, Chile", DEPARTURE: "Muelle de Villa Traful" };
   const point = [-39.277, -71.975];
   await page.route("**/api/v1/airport/address", route => {
@@ -435,4 +460,66 @@ for (const direction of directions) {
     expect(saved.airportDetails).toMatchObject({ isPrivate: true, direction, flightNumber: numbers[direction],
       privateStops: [{ destination: brc, passengers: 1, point: [-41.15, -71.1667] }] });
   });
+}
+
+for (const direction of directions) {
+  const departure = direction === "DEPARTURE";
+  test(departure ? "privado de madrugada coordina la recorrida el día anterior" : "arribo privado por agencia admite reintentar una respuesta perdida",
+    { tag: "@alta-privado" }, async ({ page }) => {
+      const place = departure ? "Muelle de Quila Quina" : "Cabañas del Lago, Aluminé";
+      const agency = "Agencia " + run;
+      const number = ("LV-" + run.slice(0, 5) + direction[0]).toUpperCase();
+      if (!departure) await db.referralAgency.create({ data: { name: agency, nameKey: agency.toLowerCase() } });
+      await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ servicio: "aeropuerto", sentido: direction, date: day }));
+      await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();
+      await page.getByRole("button", { name: /Mi vuelo no está en la lista/ }).click();
+      const modal = page.getByRole("dialog", { name: "Vuelo privado", exact: true });
+      await modal.getByLabel("Número de vuelo o matrícula").fill(number);
+      await modal.getByRole("textbox", { name: departure ? "Hora de salida" : "Hora de llegada" }).fill("0120");
+      const pickup = modal.getByRole("textbox", { name: "Coordinar recorrida" });
+      if (departure) await pickup.fill("2345");
+      else await expect(pickup).toHaveCount(0);
+      await modal.getByRole("button", { name: "Guardar vuelo" }).click();
+
+      await page.getByLabel("Nombre", { exact: true }).fill("Mar");
+      await page.getByLabel("Apellido", { exact: true }).fill(number);
+      await page.getByLabel("Codigo de pais").selectOption("+54");
+      await page.getByLabel("Telefono", { exact: true }).fill("9 294 400 0000");
+      const save = page.getByRole("button", { name: "Crear reserva privada" });
+      await save.click();
+      await expect(page.getByText(/Elegí el lugar de cada parada/)).toBeVisible();
+      await page.getByRole("combobox", { name: departure ? "Origen 1" : "Destino 1" }).fill(place);
+      await page.getByRole("button", { name: "Anotar dirección", exact: true }).click();
+      await page.getByRole("button", { name: "Listo", exact: true }).click();
+      if (departure) await page.getByLabel(/Precio total del tramo de ida/).fill("18000,01");
+      else await page.getByLabel("Derivado por (opcional)").selectOption({ label: agency });
+      const keys: string[] = [];
+      if (!departure) {
+        await page.route("**/api/v1/airport/reservations?source=admin", async route => {
+          keys.push(route.request().postDataJSON().idempotencyKey);
+          if (keys.length > 1) return route.continue();
+          const response = await route.fetch();
+          expect(response.ok(), await response.text()).toBe(true);
+          await route.fulfill({ status: 503, json: { error: { message: "Respuesta interrumpida" } } });
+        });
+        await save.click();
+        await expect(page.getByText("Respuesta interrumpida")).toBeVisible();
+      }
+      await save.click();
+      await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
+      const bookings = await db.reservation.findMany({ where: { passenger: { lastName: number } }, include: { payment: true, airportDetails: { include: { flight: true } } } });
+      const cents = departure ? 1800001 : 0;
+      expect(bookings).toHaveLength(1);
+      expect(bookings[0]).toMatchObject({ totalCents: cents, referredBy: departure ? null : agency, airportDetails: {
+        direction, isPrivate: true, flightNumber: number, privateStops: [{ destination: place, passengers: 1 }]
+      } });
+      if (departure) {
+        const previousNight = new Date(new Date(day + "T23:45:00-03:00").getTime() - 86400000);
+        expect(bookings[0].airportDetails?.flight?.pickupStartOverrideAt).toEqual(previousNight);
+      } else {
+        expect(keys).toHaveLength(2);
+        expect(keys[0]).toBeTruthy();
+        expect(keys[1]).toBe(keys[0]);
+      }
+    });
 }

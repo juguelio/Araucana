@@ -783,7 +783,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                   label="Pasajeros con tarifa completa"
                   value={fullFareCount}
                   min={1}
-                  max={maxSeats - halfFareCount}
+                  max={maxSeats - halfFareCount - freeFareCount}
                   disabled={isSubmitting}
                   onChange={setFullFareCount}
                 />

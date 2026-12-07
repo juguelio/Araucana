@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPrice } from "@/app/reservas/[code]/presentation";
 import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { ReferralAgencyField } from "@/components/referral-agency-field";
 
@@ -54,10 +55,6 @@ const tarifas = [
   { tipo: "half", campo: "halfFareCount", etiqueta: "Menores de 4 a 8 años · media tarifa", minimo: 0 },
   { tipo: "free", campo: "freeFareCount", etiqueta: "Menores de 4 años · sin cargo", minimo: 0 }
 ] as const;
-
-function formatPrice(cents: number, currency = "ARS") {
-  return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
-}
 
 type NuevaReservaProps = {
   submissionKey: string;
@@ -132,6 +129,9 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
   const [pasajerosPorTarifa, setPasajerosPorTarifa] = useState<FareCounts>({ full: 1, half: 0, free: 0 });
   const { half: media, free: sinCargo } = pasajerosPorTarifa;
   const lugares = seatsFromFares(pasajerosPorTarifa);
+  const [solicitaGratuidad, setSolicitaGratuidad] = useState(false);
+  const admiteGratuidad = salidaIda?.bookingMode === "SEATED" && lugares === 1 && !media && !sinCargo;
+  const sinCosto = admiteGratuidad && solicitaGratuidad;
 
 
   // Lugares: nunca más que los libres de las salidas elegidas.
@@ -147,6 +147,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
   }, [maxLugares]);
 
   function actualizarCantidad(tipo: keyof FareCounts, valor: number) {
+    setSolicitaGratuidad(false);
     setPasajerosPorTarifa((actual) => ({ ...actual, [tipo]: valor }));
     setErrores((actual) => {
       if (!tarifas.some(({ campo }) => actual[campo])) return actual;
@@ -161,7 +162,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
     ...(salidaVuelta ? [{ salida: salidaVuelta, parada: paradaVuelta }] : [])
   ];
   const total = totalDelViaje(tramosDelPrecio, { lugares, media, sinCargo });
-  const precioManual = reservationPriceOverride(draft.customPrice, draft.referredBy);
+  const precioManual = sinCosto ? 0 : reservationPriceOverride(draft.customPrice, draft.referredBy);
   const precioAjustado = precioManual !== undefined;
 
   const campo = (name: keyof Draft) => ({
@@ -291,7 +292,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
                             onClick={() => tramo.cambiar(opcion.name)}
                           >
                             <b>{opcion.label}</b>
-                            <small>{opcion.name ? "Parada en el camino" : "Destino final"} · {formatPrice(opcion.priceCents, tramo.salida.currency)}</small>
+                            <small>{opcion.name ? "Parada en el camino" : "Destino final"} · {formatPrice(opcion.priceCents, tramo.salida.currency ?? moneda)}</small>
                           </button>
                         ))}
                       </div>
@@ -336,9 +337,9 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
                     ? `Quedan ${salidaIda?.availableSeats} libres en la ida y ${salidaVuelta.availableSeats} en la vuelta.`
                     : `Quedan ${salidaIda?.availableSeats} libres en esta salida.`} Los menores de 4 no pagan pero ocupan lugar.
                 </p>
-                {salidaIda?.bookingMode === "SEATED" && lugares === 1 && !media && !sinCargo ? (
+                {admiteGratuidad ? (
                   <label className="checkbox-row">
-                    <input type="checkbox" name="requestDisabilityFare" />
+                    <input type="checkbox" name="requestDisabilityFare" checked={solicitaGratuidad} onChange={event => setSolicitaGratuidad(event.target.checked)} />
                     Solicitar viaje gratuito por discapacidad
                   </label>
                 ) : null}
@@ -368,7 +369,8 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
                     setDraft(current => ({ ...current, referredBy: name }))} />
                   <label id="campo-customPrice">
                     Precio total {vuelta.activa ? "del ida y vuelta" : "de la reserva"} ({moneda})
-                    <input placeholder={draft.referredBy ? "0" : formatPrice(total, moneda)} inputMode="decimal" disabled={pending} {...campo("customPrice")} />
+                    <input {...campo("customPrice")} value={sinCosto ? "" : draft.customPrice}
+                      placeholder={draft.referredBy || sinCosto ? "0" : formatPrice(total, moneda)} inputMode="decimal" disabled={pending || sinCosto} />
                     {vuelta.activa && <small>El importe se reparte entre los dos tramos.</small>}
                     <FieldError id="error-customPrice" message={errores.customPrice} />
                   </label>
@@ -400,7 +402,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
               {salidaVuelta ? ` · ${formatPrice(precioDelTramo(salidaVuelta, paradaVuelta), moneda)} la vuelta` : ""}, por persona
             </strong></span>
           ) : null}
-          {precioAjustado ? <span>Precio total ajustado por administración</span> : null}
+          {sinCosto ? <span>Viaje gratuito por discapacidad</span> : precioAjustado ? <span>Precio total ajustado por administración</span> : null}
         </div>
         <strong className="price">{salidaIda && precioManual !== null ? formatPrice(precioManual ?? total, moneda) : "—"}</strong>
         {!salidaIda ? (

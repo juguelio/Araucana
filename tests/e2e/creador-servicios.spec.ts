@@ -127,7 +127,7 @@ test("al reemplazar Chapelco por Villa Traful en un privado desde San Martín of
   await expect(page.locator('[data-campo="hacia"]')).toContainText(traful.name);
 });
 
-test("elegir Neuquén desde San Martín abre y guarda el viaje especial con un solo recorrido", async ({ page }) => {
+test("elegir Neuquén desde San Martín abre y guarda el viaje especial con un solo recorrido", { tag: "@alta-especial" }, async ({ page }) => {
   await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ servicio: "regular", origenLugar: sma.name, date }));
   await page.getByRole("button", { name: "Hacia", exact: true }).click();
   const search = page.getByRole("combobox", { name: "Buscar destino" });
@@ -162,7 +162,7 @@ test("elegir Neuquén desde San Martín abre y guarda el viaje especial con un s
   expect(trips[0].legs).toMatchObject([{ origin: sma.name, destination: "Neuquén" }]);
 });
 
-test("el mapa busca el destino escrito, permite afinarlo y guarda el punto confirmado", async ({ page }) => {
+test("el mapa busca el destino escrito, permite afinarlo y guarda el punto confirmado", { tag: "@alta-especial" }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const localidad = { label: "Moquehue, Villa Pehuenia, Neuquén", point: [-38.9428851, -71.3280847], approximate: true };
   const calle = { label: "Moquehue, Zapala, Neuquén", point: [-38.9012214, -70.0779133], approximate: true };
@@ -267,7 +267,7 @@ test("una ruta activa sin horarios sigue siendo regular y un tramo sin ruta pasa
   await expect(page.getByLabel("Hacia", { exact: true })).toHaveValue(traful.name);
 });
 
-test("desde Viajes especiales se puede reservar Falkner como viaje especial", async ({ page }) => {
+test("desde Viajes especiales se puede reservar Falkner como viaje especial", { tag: "@alta-especial" }, async ({ page }) => {
   await page.route("**/api/v1/airport/address", route => route.fulfill({ json: { matches: [] } }));
   await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ servicio: "especial", origenLugar: sma.name, date }));
   const destination = page.getByRole("combobox", { name: "Hacia", exact: true });
@@ -305,7 +305,7 @@ test("elegir primero Falkner y luego San Martín abre las salidas sólo al selec
   await expect(page.locator(".trip-search-flight").first()).toBeVisible();
 });
 
-test("el viaje especial conserva el tramo base y permite elegir después el hotel del retiro", async ({ page }) => {
+test("el viaje especial conserva el tramo base y permite elegir después el hotel del retiro", { tag: "@alta-especial" }, async ({ page }) => {
   await page.goto("/admin/reservas/nueva?" + new URLSearchParams({
     servicio: "regular", origenLugar: JSON.stringify(sma), destinoLugar: JSON.stringify(traful)
   }));
@@ -331,15 +331,50 @@ test("el viaje especial conserva el tramo base y permite elegir después el hote
   expect(await db.reservation.count({ where: { scheduleId } })).toBe(0);
 });
 
-test("el acceso de regreso conserva los parámetros del panel y el cliente corporativo", async ({ page }) => {
-  const params = new URLSearchParams({ fecha: date, desde: "Hotel del muelle, Villa Traful", hacia: "San Martín de los Andes", hora: "17:15", nave: vehicleId, cliente: name });
+test("el acceso de regreso conserva los parámetros del panel y el cliente corporativo", { tag: "@alta-especial" }, async ({ page }) => {
+  const params = new URLSearchParams({ fecha: date, desde: "Hotel del muelle, Villa Traful", hacia: "San Martín de los Andes", hora: "17:15", nave: vehicleId, cliente: name + " regreso" });
   await page.goto("/admin/viajes-especiales/nuevo?" + params);
   await expect(page).toHaveURL(/\/admin\/reservas\/nueva\?.*servicio=especial/);
   const form = page.locator("form").filter({ has: page.getByLabel(/Cliente o grupo/) });
-  await expect(form.getByLabel(/Cliente o grupo/)).toHaveValue(name);
+  await expect(form.getByLabel(/Cliente o grupo/)).toHaveValue(name + " regreso");
   await expect(form.getByRole("combobox", { name: "Desde", exact: true })).toHaveValue("Hotel del muelle, Villa Traful");
   await expect(form.getByRole("textbox", { name: "Salida", exact: true })).toHaveValue(date.split("-").reverse().join("/") + " 17:15");
   await expect(page.getByText(/Nave sugerida:/)).toContainText(name);
+  await form.getByRole("button", { name: "Agregar punto intermedio" }).click();
+  const point = form.getByRole("group", { name: "Punto 1" });
+  await point.getByRole("combobox", { name: "Lugar" }).fill("Mirador del lago");
+  await point.getByLabel(/Importe opcional/).fill("12,50");
+  await form.getByText("Recorridos, horarios y otras opciones", { exact: true }).click();
+  await form.getByLabel("Incluido en el paquete").check();
+  const nextDay = new Date(Date.parse(date) + 86400000).toISOString().slice(0, 10);
+  await form.getByRole("button", { name: "+ Agregar fecha de fin" }).click();
+  const calendar = page.getByRole("dialog", { name: "Fecha de fin" });
+  if (nextDay.slice(0, 7) !== date.slice(0, 7)) await calendar.getByRole("button", { name: /Siguiente/ }).click();
+  await calendar.getByRole("gridcell").getByText(String(Number(nextDay.slice(-2))), { exact: true }).click();
+  await form.getByLabel("Pasajeros", { exact: true }).fill("7");
+  await form.locator('select[name="status"]').selectOption("CONFIRMED");
+  await form.getByRole("textbox", { name: "Importe acordado", exact: true }).fill("250,50");
+  await form.locator('select[name="currency"]').selectOption("USD");
+  await form.getByRole("button", { name: "Cargar seña" }).click();
+  await form.getByRole("group", { name: "Seña 1" }).getByLabel("Importe").fill("50");
+  await form.getByRole("button", { name: "Agregar pago" }).click();
+  await form.getByRole("group", { name: "Pago 2" }).getByLabel("Importe").fill("200,50");
+  await form.getByText("Datos de facturación", { exact: true }).click();
+  await form.getByLabel("Factura", { exact: true }).fill("E2E-" + token);
+  const phone = form.getByLabel("Teléfono de contacto");
+  await phone.fill("incorrecto");
+  await form.getByRole("button", { name: "Guardar viaje" }).click();
+  await expect(form.getByRole("alert")).toContainText("Ingresá un teléfono de contacto válido");
+  expect(await db.specialTrip.count({ where: { client: name + " regreso" } })).toBe(0);
+  await phone.fill("+54 294 4123456");
+  await form.getByRole("button", { name: "Guardar viaje" }).click();
+  await expect(page).toHaveURL(/guardado=1/);
+  const trips = await db.specialTrip.findMany({ where: { client: name + " regreso" } });
+  expect(trips).toHaveLength(1);
+  expect(trips[0]).toMatchObject({ passengers: 7, status: "CONFIRMED", invoice: "E2E-" + token,
+    currency: "USD", totalCents: 25050, billingMode: "FIXED",
+    endDate: new Date(nextDay), payments: [{ kind: "DEPOSIT", amount: "50" }, { kind: "PAYMENT", amount: "200,50" }],
+    legs: [{ departure: date + "T17:15", included: true, points: [{ name: "Mirador del lago", amount: "12,50" }] }] });
 });
 
 for (const withPickup of [false, true]) {
@@ -463,3 +498,59 @@ test("el calendario del transporte público ofrece sólo los días con salida y 
   await expect(toggle).toBeVisible();
   await expect(page.locator(".viaje-dia[aria-pressed=true]")).toContainText(String(Number(date.slice(-2))));
 });
+
+for (const sale of ["familia", "discapacidad", "agencia"] as const) {
+  test("transporte público guarda la tarifa y los pasajeros de una venta por " + sale, { tag: "@alta-regular" }, async ({ page }) => {
+    const from = "Base " + sale + " " + token.slice(0, 8);
+    const to = "Cabecera " + sale + " " + token.slice(0, 8);
+    const vehicle = await db.vehicle.create({ data: { name: from, seats: { create: [1, 2, 3].map(n => ({ number: String(n), row: n, column: 1 })) } } });
+    const schedule = await db.schedule.create({ data: { vehicle: { connect: { id: vehicle.id } },
+      departureAt: new Date(date + "T15:00:00Z"), arrivalAt: new Date(date + "T17:00:00Z"),
+      route: { create: { from, to, via: "Directo", slug: sale + "-" + token, category: "Argentina",
+        description: "Servicio de prueba", durationMin: 120, priceCents: 1000000, stops: [{ name: "Mirador", priceCents: 650000 }] } }
+    } });
+    if (sale === "agencia") await db.referralAgency.create({ data: { name: from, nameKey: from.toLowerCase() } });
+    await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ servicio: "regular", origenLugar: from, destinoLugar: to, date }));
+    await page.locator(".trip-search-flight").click();
+    if (sale === "familia") {
+      await page.getByRole("radio", { name: /Mirador/ }).click();
+      for (const label of [/media tarifa/, /sin cargo/]) {
+        await page.getByRole("group", { name: label }).getByRole("button", { name: "Sumar uno" }).click();
+      }
+      await expect(page.getByRole("group", { name: /tarifa completa/ }).getByRole("button", { name: "Sumar uno" })).toBeDisabled();
+    } else if (sale === "discapacidad") {
+      await page.getByRole("checkbox", { name: /Solicitar viaje gratuito/ }).check();
+      await expect(page.locator("aside .price")).toHaveText(/^\$\s*0(?:,00)?$/);
+    } else {
+      await page.getByLabel("Derivado por (opcional)").selectOption({ label: from });
+      await page.getByLabel(/Precio total de la reserva/).fill("2500,01");
+      await expect(page.locator("aside .price")).toContainText(/2\.?500,01/);
+    }
+    await page.getByLabel("Nombre", { exact: true }).fill("Luz");
+    await page.getByLabel("Apellido", { exact: true }).fill(sale);
+    await page.getByLabel("Codigo de pais").selectOption("+54");
+    await page.getByLabel("Telefono", { exact: true }).fill("9 294 400 0000");
+    await page.getByRole("button", { name: "Crear reserva", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
+    const bookings = await db.reservation.findMany({ where: { scheduleId: schedule.id }, include: { payment: true, ticket: true, serviceTickets: true } });
+    expect(bookings).toHaveLength(1);
+    const booking = bookings[0];
+    const cents = sale === "familia" ? 975000 : sale === "agencia" ? 250001 : 0;
+    expect(booking).toMatchObject({ totalCents: cents, passengerCount: sale === "familia" ? 3 : 1,
+      halfFareCount: sale === "familia" ? 1 : 0, freeFareCount: sale === "familia" ? 1 : 0,
+      referredBy: sale === "agencia" ? from : null, payment: { amountCents: cents } });
+    if (sale === "familia") expect(booking.dropoffStop).toBe("Mirador");
+    if (sale === "discapacidad") {
+      expect(booking).toMatchObject({ status: "DOCUMENTATION_PENDING", payment: { provider: "DISABILITY_DOCUMENT" } });
+      expect(booking.ticket).toBeNull();
+      expect(booking.serviceTickets).toMatchObject([{ fareCents: 0 }]);
+    } else {
+      expect(booking.serviceTickets.length).toBeGreaterThan(0);
+      const ticketCents = booking.serviceTickets.reduce((sum, ticket) => sum + ticket.fareCents, 0);
+      expect(ticketCents).toBe(booking.totalCents);
+      await page.getByRole("link", { name: "Abrir boleto" }).click();
+      const printedPrice = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 0 }).format(cents / 100);
+      await expect(page.locator(".boleto")).toContainText(printedPrice);
+    }
+  });
+}
