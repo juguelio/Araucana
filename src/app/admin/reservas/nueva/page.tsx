@@ -125,7 +125,7 @@ export default async function NewReservationPage({ searchParams }: {
   }
 
   return (
-    <AdminShell title="Crear reserva" eyebrow="Reservas" notice={params.notice ?? params.aviso} role={user.role}>
+    <AdminShell title="RESERVAR" eyebrow="NUEVA RESERVA." notice={params.notice ?? params.aviso} role={user.role}>
       <section className="admin-section alta-pagina">
         <AirportSwapGuard>
           <CreatorSearch {...endpoints} service={service} explicit={explicit}
