@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { SECCIONES } from "@/lib/accounting/secciones";
+import { cerrarMes, reabrirMes } from "@/lib/accounting/cierre";
 import { createAccountingEntry, createDriverAdvance, parseAccountingEntryInput, settleDriverAdvances, updateAccountingEntry, voidAccountingEntry } from "@/lib/accounting/service";
 import { mesDelReporteYpf } from "@/lib/accounting/fuel";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
@@ -102,6 +103,43 @@ export async function voidExpenseAction(formData: FormData): Promise<void> {
 
   revalidateAccountingPaths();
   noticeRedirect("/admin/contabilidad", notice, value(formData, "volverA"), value(formData, "volverSeccion"));
+}
+
+/**
+ * Cerrar el mes (7-dic): desde ahí no se carga, corrige ni anula nada con fecha de ese mes. Es lo que
+ * hace que el Excel que bajó el contador siga siendo el número que mandó.
+ */
+export async function cerrarMesAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const mes = value(formData, "volverA");
+  let notice = "Mes cerrado.";
+
+  try {
+    await cerrarMes(value(formData, "period"), value(formData, "note"), actor);
+    notice = "Mes cerrado: lo que sigue entra como ajuste del mes siguiente.";
+  } catch (error) {
+    notice = error instanceof Error ? error.message : "No pudimos cerrar el mes.";
+  }
+
+  revalidateAccountingPaths();
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
+}
+
+/** Reabrir es una decisión con motivo, y queda en la auditoría. No borra el cierre. */
+export async function reabrirMesAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const mes = value(formData, "volverA");
+  let notice = "Mes reabierto.";
+
+  try {
+    await reabrirMes(value(formData, "period"), value(formData, "motivo"), actor);
+    notice = "Mes reabierto: se puede corregir de nuevo.";
+  } catch (error) {
+    notice = error instanceof Error ? error.message : "No pudimos reabrir el mes.";
+  }
+
+  revalidateAccountingPaths();
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
 }
 
 /**

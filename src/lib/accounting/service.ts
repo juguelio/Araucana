@@ -2,6 +2,7 @@ import { cobrosDeViajes } from "./cobros-de-viajes";
 import { prisma } from "@/lib/db/prisma";
 import { diffRecords } from "@/lib/audit/diff";
 import { recordAudit, type AuditActor } from "@/lib/audit/record";
+import { assertMesAbierto, estaCerrado, mesDeFecha, nombreDelMes } from "./cierre";
 import { cargasAEgresos, instantesEnHusoArgentino } from "./fuel";
 import { createMonthPeriod, createRangePeriod, isWithinPeriod } from "./period";
 import {
@@ -267,6 +268,7 @@ const etiquetaDeCategoria = (category: string) =>
   ACCOUNTING_CATEGORY_LABELS[category as AccountingCategory] ?? category;
 
 export async function createAccountingEntry(input: AccountingEntryInput, actor?: AuditActor | null) {
+  await assertMesAbierto(input.occurredAt);
   // El movimiento y su auditoría van juntos: no queda un egreso sin saber quién lo cargó.
   return prisma.$transaction(async (tx) => {
     const entry = await tx.accountingEntry.create({ data: input });
@@ -288,6 +290,7 @@ export async function createAccountingEntry(input: AccountingEntryInput, actor?:
  * Se audita con el antes y el después, y un egreso anulado no se puede editar: primero se restaura.
  */
 export async function updateAccountingEntry(id: string, input: AccountingEntryInput, actor?: AuditActor | null) {
+  await assertMesAbierto(input.occurredAt);
   return prisma.$transaction(async (tx) => {
     const antes = await tx.accountingEntry.findUnique({ where: { id } });
     if (!antes) throw new Error("Ese egreso ya no existe.");
@@ -304,6 +307,15 @@ export async function updateAccountingEntry(id: string, input: AccountingEntryIn
     });
     return entry;
   });
+}
+
+/** Chequeo de mes cerrado con la transacción abierta: el cierre y el egreso van juntos o no van. */
+async function mesCerradoEnTransaccion(
+  tx: { accountingPeriodClose: { findUnique: (args: { where: { period: string } }) => Promise<{ closedAt: Date; reopenedAt: Date | null } | null> } },
+  fecha: Date
+) {
+  const cierre = await tx.accountingPeriodClose.findUnique({ where: { period: mesDeFecha(fecha) } });
+  return estaCerrado(cierre);
 }
 
 export type DriverAdvanceInput = {
@@ -325,6 +337,7 @@ export async function createDriverAdvance(input: DriverAdvanceInput, actor?: Aud
   if (!Number.isFinite(input.amountCents) || input.amountCents <= 0) {
     throw new Error("El adelanto tiene que ser mayor a cero.");
   }
+  await assertMesAbierto(input.occurredAt);
   return prisma.$transaction(async (tx) => {
     const entry = await tx.accountingEntry.create({
       data: {
@@ -387,6 +400,9 @@ export async function voidAccountingEntry(id: string, razon: string, actor?: Aud
   return prisma.$transaction(async (tx) => {
     const antes = await tx.accountingEntry.findUnique({ where: { id } });
     if (!antes) throw new Error("Ese egreso ya no existe.");
+    if (await mesCerradoEnTransaccion(tx, antes.occurredAt)) {
+      throw new Error(`${nombreDelMes(mesDeFecha(antes.occurredAt))} está cerrado: no se anula un egreso de un mes cerrado.`);
+    }
     if (antes.voidedAt) throw new Error("Ese egreso ya estaba anulado.");
     const entry = await tx.accountingEntry.update({ where: { id }, data: { voidedAt: new Date(), voidedReason: motivo } });
     await recordAudit(tx, {

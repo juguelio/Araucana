@@ -282,6 +282,24 @@ model DriverAdvance {
   @@index([settledAt])
 }
 
+/// Mes cerrado (7-dic): una vez cerrado, no se carga, corrige ni anula nada con fecha de ese mes. Es lo
+/// que hace que el Excel que bajó el contador siga siendo el número que mandó. Reabrir deja el motivo
+/// en la auditoría; no se borra la fila.
+model AccountingPeriodClose {
+  id          String   @id @default(cuid())
+  /// "YYYY-MM", el mismo período del reporte.
+  period      String   @unique
+  closedAt    DateTime
+  closedById  String?
+  closedByName String?
+  note        String?
+  reopenedAt  DateTime?
+  reopenedByName String?
+  reopenedReason String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 /// Un daño de una nave (choque, rotura, falla): se anota desde la ficha de la unidad y queda
 /// pendiente hasta que se repara. El arreglo es un egreso de contabilidad (categoría REPAIR).
 model VehicleDamage {

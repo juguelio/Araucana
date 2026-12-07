@@ -5,6 +5,7 @@ import { Paginador } from "@/components/admin-list/paginador";
 import { BarraDelDia, BarraDelMes, ChipsDeFiltro, Cifras, SelectorDeVista, type Cifra } from "@/components/modulo/modulo";
 import { totalsByCurrency } from "@/lib/accounting/export-rows";
 import { createMonthPeriod, getAccountingReport } from "@/lib/accounting/service";
+import { cierreDelMes, estaCerrado } from "@/lib/accounting/cierre";
 import { diaVecino, fechaDeLaUrl, getAccountingDay } from "@/lib/accounting/dia";
 import {
   COLUMNAS_DE_INGRESOS,
@@ -45,9 +46,9 @@ import { terminalDe } from "@/lib/public-service/board";
 import { formatoHoras, resumenPorChofer } from "@/lib/public-service/workdays";
 import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
 import { instantesEnHusoArgentino } from "@/lib/accounting/fuel";
-import { createAdvanceAction, createExpenseAction, createSalaryPaymentAction, importarReporteYpfAction, updateExpenseAction, voidExpenseAction } from "./actions";
+import { cerrarMesAction, createAdvanceAction, createExpenseAction, createSalaryPaymentAction, importarReporteYpfAction, reabrirMesAction, updateExpenseAction, voidExpenseAction } from "./actions";
 import { DiaDeContabilidad } from "./dia-de-contabilidad";
-import { AdelantoDeChofer, AnularEgreso, EditarEgreso, NuevoEgreso, PagoDeSueldo } from "./modales";
+import { AdelantoDeChofer, AnularEgreso, CerrarMes, EditarEgreso, NuevoEgreso, PagoDeSueldo, ReabrirMes } from "./modales";
 import { PendientesPorServicio } from "./pendientes-por-servicio";
 import { ViajesEspecialesEnContabilidad } from "./viajes-especiales";
 import "./contabilidad.css";
@@ -249,6 +250,11 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       })
   );
   const mesLabel = mesFormatter.format(period.from);
+  // Mes cerrado: el número que bajó el contador no cambia. Se reabre con motivo, y eso queda auditado.
+  const cierre = await cierreDelMes(mes);
+  const cerrado = estaCerrado(cierre);
+  // El contador no edita nunca; el mes cerrado no se edita hasta reabrirlo.
+  const bloqueado = soloLectura || cerrado;
   // Si el mes elegido no tiene reporte subido, mostramos el último que sí: decir «sin cargas» cuando el
   // cliente acaba de subir el de noviembre es peor que mostrar el de noviembre y aclararlo.
   let cargasYpf = cargasYpfDelMes;
@@ -493,7 +499,10 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
     <AdminShell role={sessionUser.role} title="Contabilidad" eyebrow="Administración" notice={texto(params.notice)}
       action={<div className="inline-actions">
         <Link className="ghost-button" href={`/admin/reportes?month=${mes}`}>Reporte y Excel</Link>
-        {soloLectura ? null : (
+        {soloLectura ? null : cerrado
+          ? <ReabrirMes action={reabrirMesAction} mes={mes} mesLabel={mesLabel} seccion={seccion} closeKey={modalKey} />
+          : <CerrarMes action={cerrarMesAction} mes={mes} mesLabel={mesLabel} seccion={seccion} closeKey={modalKey} />}
+        {bloqueado ? null : (
           <>
             <NuevoEgreso action={createExpenseAction} vehicles={vehicles} mes={mes} fecha={fechaSugerida} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion} />
             {usuariosParaPago.length ? (
@@ -502,6 +511,11 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
           </>
         )}
       </div>}>
+      {cerrado ? (
+        <p className="cont-cerrado" role="status">
+          <strong>{mesConMayuscula}</strong> está cerrado{cierre?.closedByName ? ` por ${cierre.closedByName}` : ""}. Para corregir algo de este mes hay que reabrirlo.
+        </p>
+      ) : null}
       <SelectorDeVista
         opciones={SECCIONES.filter((id) => id !== "dia").map((id) => ({ id, etiqueta: ETIQUETA_SECCION[id], href: hrefSeccion(id) }))}
         actual={seccion}
@@ -540,7 +554,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       </div>}
 
       {seccion === "viajes" ? (
-        <ViajesEspecialesEnContabilidad mes={mes} soloLectura={soloLectura}
+        <ViajesEspecialesEnContabilidad mes={mes} soloLectura={bloqueado}
           anio={typeof params.anio === "string" ? params.anio : undefined}
           q={typeof params.q === "string" ? params.q : undefined}
           orden={typeof params.orden === "string" ? params.orden : undefined}
@@ -592,7 +606,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                       ) : (
                         <>
                           <strong className="cont-num">{formatCurrency(fila.pendienteCents ?? 0, fila.moneda)}</strong>
-                          {soloLectura ? null : pagoDe(fila, "Pagar")}
+                          {bloqueado ? null : pagoDe(fila, "Pagar")}
                         </>
                       )}
                     </li>
@@ -947,8 +961,8 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                     ) : null}
                     <td className="cont-accion">
                       <div className="inline-actions">
-                        {soloLectura ? null : fila.activo ? pagoDe(fila, fila.estado === "pagado" || fila.estado === "de-mas" ? "Otro pago" : "Pagar") : null}
-                        {!soloLectura && fila.activo && fila.rol === "DRIVER" ? (
+                        {bloqueado ? null : fila.activo ? pagoDe(fila, fila.estado === "pagado" || fila.estado === "de-mas" ? "Otro pago" : "Pagar") : null}
+                        {!bloqueado && fila.activo && fila.rol === "DRIVER" ? (
                           <AdelantoDeChofer action={createAdvanceAction} persona={{ id: fila.userId, nombre: fila.nombre }}
                             mes={mes} mesLabel={mesLabel} fecha={fechaSugerida} closeKey={modalKey} seccion={seccion} />
                         ) : null}
@@ -986,7 +1000,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
             <p className="muted">
               El combustible del reporte de YPF entra solo, con su fecha. Cargá a mano sólo lo que no venga del reporte.
             </p>
-            {soloLectura ? null : (
+            {bloqueado ? null : (
             <form action={importarReporteYpfAction} className="cont-importar-ypf">
               <label>
                 Reporte de YPF (.xlsx)
@@ -1037,7 +1051,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               {totalesCombustible.map((total) => (
                 <strong key={total.moneda} className="cont-importe-combustible">{importeConMoneda(total.centavos, total.moneda)}</strong>
               ))}
-              {soloLectura ? null : (
+              {bloqueado ? null : (
                 <NuevoEgreso combustible action={createExpenseAction} vehicles={vehicles} mes={mes} fecha={fechaSugerida} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion} />
               )}
             </div>
@@ -1076,7 +1090,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                   <td data-label="Persona" className="cont-c-persona">{entry.user?.name ?? entry.user?.email ?? <span className="muted">—</span>}</td>
                   <td data-label="Nota" className="cont-c-nota">{entry.notes ?? <span className="muted">—</span>}</td>
                   <td data-label="Acciones" className="cont-c-acciones">
-                    {soloLectura || entry.source === "ypf" || entry.category === "DRIVER_ADVANCE" ? (
+                    {bloqueado || entry.source === "ypf" || entry.category === "DRIVER_ADVANCE" ? (
                       <span className="muted" title={entry.source === "ypf" ? "El combustible sale del reporte de YPF: se corrige volviendo a subirlo" : "El adelanto se carga y se corrige desde Sueldos"}>—</span>
                     ) : (
                       <div className="inline-actions">

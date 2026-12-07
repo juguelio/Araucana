@@ -32,7 +32,7 @@ export function CobrosDelViaje({ viaje, cuenta, hoy, compacto, hrefIngresos, sol
   compacto?: boolean;
   /** En Contabilidad, cada cobro puede abrirse en Ingresos del día para cruzarlo con la caja. */
   hrefIngresos?: (cobro: { date: string }) => string;
-  /** El contador mira, no cobra: sin alta, sin corregir y sin borrar. */
+  /** El contador mira y el mes cerrado no se toca: sin alta, sin corregir y sin borrar. */
   soloLectura?: boolean;
 }) {
   const guardados = z.array(paymentSchema).safeParse(viaje.payments);

@@ -130,6 +130,62 @@ export function AnularEgreso({ action, egreso, mes, seccion, closeKey }: {
   );
 }
 
+/** Cerrar el mes: desde ahí no se toca nada con fecha de ese mes. */
+export function CerrarMes({ action, mes, mesLabel, seccion, closeKey }: {
+  action: (formData: FormData) => Promise<void>;
+  mes: string;
+  mesLabel: string;
+  seccion?: string;
+  closeKey?: string;
+}) {
+  return (
+    <RowModal trigger="Cerrar mes" triggerLabel={`Cerrar ${mesLabel}`} triggerClassName="ghost-button"
+      modalClassName="cont-modal" closeKey={closeKey} eyebrow="Contabilidad" title={`Cerrar ${mesLabel}`}
+      subtitle={`Desde el cierre no se puede cargar, corregir ni anular nada con fecha de ${mesLabel}. Lo que falte entra como ajuste del mes siguiente.`}>
+      <form className="admin-form-grid" action={action}>
+        <input type="hidden" name="period" value={mes} />
+        <input type="hidden" name="volverA" value={mes} />
+        {seccion ? <input type="hidden" name="volverSeccion" value={seccion} /> : null}
+        <label className="span-2">
+          Nota del cierre (opcional)
+          <input name="note" maxLength={120} placeholder="Ej: cerrado para el contador" />
+        </label>
+        <div className="form-actions span-2">
+          <button className="button" type="submit">Cerrar {mesLabel}</button>
+        </div>
+      </form>
+    </RowModal>
+  );
+}
+
+/** Reabrir con motivo: queda en la auditoría y no borra el cierre. */
+export function ReabrirMes({ action, mes, mesLabel, seccion, closeKey }: {
+  action: (formData: FormData) => Promise<void>;
+  mes: string;
+  mesLabel: string;
+  seccion?: string;
+  closeKey?: string;
+}) {
+  return (
+    <RowModal trigger="Reabrir" triggerLabel={`Reabrir ${mesLabel}`} triggerClassName="ghost-button"
+      modalClassName="cont-modal" closeKey={closeKey} eyebrow="Contabilidad" title={`Reabrir ${mesLabel}`}
+      subtitle="Se puede volver a corregir, pero queda registrado quién lo reabrió y por qué.">
+      <form className="admin-form-grid" action={action}>
+        <input type="hidden" name="period" value={mes} />
+        <input type="hidden" name="volverA" value={mes} />
+        {seccion ? <input type="hidden" name="volverSeccion" value={seccion} /> : null}
+        <label className="span-2">
+          Por qué se reabre
+          <input name="motivo" required minLength={3} maxLength={120} placeholder="Ej: faltó cargar los peajes de diciembre" />
+        </label>
+        <div className="form-actions span-2">
+          <button className="button" type="submit">Reabrir {mesLabel}</button>
+        </div>
+      </form>
+    </RowModal>
+  );
+}
+
 type Persona = { id: string; name: string | null; email: string; role: string; monthlySalaryCents: number | null };
 
 /**
