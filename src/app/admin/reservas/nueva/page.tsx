@@ -11,7 +11,7 @@ import { AirportSwapGuard } from "../../aeropuerto/reservar/airport-swap-guard";
 import { AeropuertoAlta } from "../../aeropuerto/reservar/aeropuerto-alta";
 import { NuevaReservaForm } from "./nueva-reserva-form";
 import { CreatorSearch } from "./creator-search";
-import { airport, airportDirection, airportEndpoints, baseChoices, creatorHref, farePlace, readCreatorPlace, serviceKey, sma } from "./creator-places";
+import { airport, airportDirection, airportEndpoints, airportGroundBases, baseChoices, creatorHref, farePlace, readCreatorPlace, serviceKey, sma } from "./creator-places";
 import { OtherServiceForm } from "./other-service-form";
 import { destinosDesde, origenes, serviciosDeRutas, unificarLugares } from "./viaje-utils";
 
@@ -52,8 +52,15 @@ export default async function NewReservationPage({ searchParams }: {
   const airportBase = [{ nombre: airport.name, salidas: 0 }];
   const routeBases = [origins, rutas.map(r => ({ nombre: r.to, salidas: 0 })), [{ nombre: sma, salidas: 0 }]];
   const allPlaces = explicit === "regular" ? baseChoices(...routeBases, airportBase) : baseChoices(airportBase, ...routeBases);
-  let from = readCreatorPlace(params.origenLugar ?? params.desde, allPlaces);
-  let to = readCreatorPlace(params.destinoLugar ?? params.hacia, allPlaces);
+  const rawFrom = params.origenLugar ?? params.desde;
+  const rawTo = params.destinoLugar ?? params.hacia;
+  let from = readCreatorPlace(rawFrom, allPlaces);
+  let to = readCreatorPlace(rawTo, allPlaces);
+  const airportBases = airportGroundBases(allPlaces);
+  if (!explicit || explicit === "aeropuerto") {
+    if (to?.kind === "airport" && !from) from = readCreatorPlace(rawFrom, airportBases);
+    if (from?.kind === "airport" && !to) to = readCreatorPlace(rawTo, airportBases);
+  }
   if (explicit === "regular" && (from?.kind === "airport" || to?.kind === "airport")) {
     redirect(creatorHref(new URLSearchParams(params), { from, to }, explicit));
   }
@@ -92,6 +99,7 @@ export default async function NewReservationPage({ searchParams }: {
   if (service === "aeropuerto" && direction) {
     booking = (
       <AeropuertoAlta key={transferBase?.name ?? sma} unified agencia={params.agencia} creatorHref={creatorHref(query, endpoints, "aeropuerto")}
+        privateBase={transferBase && !mismoLugar(transferBase.name, sma) ? transferBase : undefined}
         date={params.date} tramos={params.tramos} sentido={direction} vuelo={params.vuelo}
         sentidoPorDefecto={direction} abrir={params.abrir} />
     );
@@ -106,8 +114,10 @@ export default async function NewReservationPage({ searchParams }: {
     <AdminShell title="Crear reserva" eyebrow="Reservas" notice={params.notice ?? params.aviso} role={user.role}>
       <section className="admin-section alta-pagina">
         <AirportSwapGuard>
-          <CreatorSearch {...endpoints} service={service} explicit={explicit} origins={allPlaces}
-            destinations={destinations} hasRegularRoute={Boolean(destination)}>
+          <CreatorSearch {...endpoints} service={service} explicit={explicit}
+            origins={service === "aeropuerto" && to?.kind === "airport" ? airportBases : allPlaces}
+            destinations={service === "aeropuerto" && from?.kind === "airport" ? airportBases : destinations}
+            hasRegularRoute={Boolean(destination)}>
             {booking}
             {service === "aeropuerto" && !direction && <p role="status">Elegí Aeropuerto Chapelco como origen o destino para ver los vuelos.</p>}
             {service === "regular" && !destination && <p role="status">Elegí el origen y el destino para ver las salidas regulares.</p>}

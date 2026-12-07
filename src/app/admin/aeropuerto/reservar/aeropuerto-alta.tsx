@@ -10,6 +10,7 @@ import { getAirportCoverage } from "@/lib/airport/pickup-zone-settings";
 import { getAirportOfficePickup, officePickupReady } from "@/lib/airport/office-pickup";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import type { LugarDeOtroServicio } from "@/app/reservar/[slug]/ida-y-vuelta/trip-search-bar";
+import type { CreatorPlace } from "../../reservas/nueva/creator-places";
 
 /** Dónde vive el alta de aeropuerto: la pantalla única de «Reservar», con el aeropuerto elegido. */
 export const ALTA_AEROPUERTO = "/admin/reservas/nueva?servicio=aeropuerto";
@@ -21,8 +22,9 @@ export type ParametrosAltaAeropuerto = { date?: string; tramos?: string; sentido
  * pantalla única de «Reservar» (pedido de Jugue, 19-nov: «que todo se pueda hacer desde la misma
  * pantalla»). Es lo que antes era `/admin/aeropuerto/reservar`, que ahora redirige acá.
  */
-export async function AeropuertoAlta({ date, tramos, sentido, vuelo, abrir, lugaresExtra, sentidoPorDefecto, agencia, unified = false, creatorHref = ALTA_AEROPUERTO }: ParametrosAltaAeropuerto & {
+export async function AeropuertoAlta({ date, tramos, sentido, vuelo, abrir, lugaresExtra, sentidoPorDefecto, agencia, privateBase, unified = false, creatorHref = ALTA_AEROPUERTO }: ParametrosAltaAeropuerto & {
   agencia?: string;
+  privateBase?: CreatorPlace;
   unified?: boolean;
   creatorHref?: string;
   /** Sin sentido en el link: «Reservar» abre en San Martín → Aeropuerto (salida), sin bajar sola. */
@@ -54,7 +56,7 @@ export async function AeropuertoAlta({ date, tramos, sentido, vuelo, abrir, luga
 
   const initialAgency = agencia?.trim().slice(0, 120);
   return (
-    <AirportTransferChoice initialAgency={initialAgency} slug={route.slug} fares={fares} vehicles={fleet.naves} drivers={fleet.choferes}>
+    <AirportTransferChoice initialAgency={initialAgency} privateBase={privateBase} slug={route.slug} fares={fares} vehicles={fleet.naves} drivers={fleet.choferes}>
       {idaYVuelta ? (
         <RoundTripCheckoutForm
           key={unified ? initialDirection : undefined}

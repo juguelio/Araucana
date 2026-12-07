@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAirportSwapGuard } from "../../aeropuerto/reservar/airport-swap-guard";
 import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
 import { RoutePlacePicker } from "@/components/route-place-picker";
-import { airport, airportDirection, airportEndpoints, creatorHref, creatorServices, matchingCreatorChoices, routePlace, type CreatorChoice, type CreatorNavigation, type CreatorPlace, type CreatorService } from "./creator-places";
+import { airport, airportDirection, airportEndpoints, creatorHref, creatorServices, matchingCreatorChoices, otherAirportBase, routePlace, sma, type CreatorChoice, type CreatorNavigation, type CreatorPlace, type CreatorService } from "./creator-places";
 import type { Lugar } from "./viaje-utils";
 import styles from "./creator-search.module.css";
 
@@ -14,8 +14,8 @@ type Props = {
   from?: CreatorPlace; to?: CreatorPlace; service?: CreatorService; explicit?: CreatorService;
   origins: Lugar[]; destinations: Lugar[]; hasRegularRoute: boolean; children: ReactNode;
 };
-function Endpoint({ side, selected, choices, specialBases, pending, open, showMap, onOpenChange, onSelect, onSpecial }: {
-  side: Side; selected?: CreatorPlace; choices: Lugar[]; specialBases?: Lugar[]; pending: boolean;
+function Endpoint({ side, selected, choices, specialBases, airportGround, pending, open, showMap, onOpenChange, onSelect, onSpecial }: {
+  side: Side; selected?: CreatorPlace; choices: Lugar[]; specialBases?: Lugar[]; airportGround: boolean; pending: boolean;
   open: boolean; showMap: boolean; onOpenChange: (side: Side | null) => void;
   onSelect: (place: CreatorPlace | undefined) => void;
   onSpecial: (side: Side, name: string) => void;
@@ -31,7 +31,7 @@ function Endpoint({ side, selected, choices, specialBases, pending, open, showMa
   const trigger = useRef<HTMLButtonElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const id = useId();
-  const options = open ? matchingCreatorChoices(term, choices, specialBases) : [];
+  const options = open ? matchingCreatorChoices(term, choices, airportGround ? undefined : specialBases) : [];
   const campo = side === "from" ? "desde" : "hacia";
   const title = side === "from" ? "Desde" : "Hacia";
 
@@ -86,14 +86,16 @@ function Endpoint({ side, selected, choices, specialBases, pending, open, showMa
           tabIndex={-1} onMouseDown={e => e.preventDefault()} aria-selected={index === active} key={base.nombre}
           className={styles.option} onClick={() => choose(base)}>
           <strong>{base.nombre}</strong>
-          <small>{base.special ? "Viaje especial" : base.nombre === airport.name ? "Vuelos de Chapelco" : base.salidas
+          <small>{airportGround ? (base.nombre === sma ? "Compartido o privado" : "Traslado privado de aeropuerto")
+            : base.special ? "Viaje especial" : base.nombre === airport.name ? "Vuelos de Chapelco" : base.salidas
             ? `${base.salidas} ${base.salidas === 1 ? "salida con lugar" : "salidas con lugar"}` : "Base del recorrido"}</small>
         </button>)}
       </div>
       {!options.length && <small role="status">No hay bases que coincidan.</small>}
       {!options.length && specialBases && term.trim() && <button type="button" className={styles.option}
-        onClick={() => choose({ nombre: term.trim(), salidas: 0, special: true })}>
-        <strong>Usar «{term.trim()}»</strong><small>Viaje especial</small>
+        onClick={() => choose(airportGround ? { nombre: otherAirportBase, salidas: 0 } : { nombre: term.trim(), salidas: 0, special: true })}>
+        <strong>{airportGround ? otherAirportBase : `Usar «${term.trim()}»`}</strong>
+        <small>{airportGround ? "Traslado privado de aeropuerto" : "Viaje especial"}</small>
       </button>}
       {selected && <button type="button" className={styles.action} onClick={() => choose(undefined)}>Quitar {side === "from" ? "origen" : "destino"}</button>}
     </div>}
@@ -170,9 +172,11 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
   const fields = (
     <div className={styles.fields}>
       <Endpoint side="from" selected={from} choices={origins} specialBases={specialBases} onSpecial={chooseSpecial} pending={pending} showMap={showMap}
+        airportGround={service === "aeropuerto" && to?.kind === "airport"}
         open={!pending && openSide === "from"} onOpenChange={setOpenSide} onSelect={p => chooseEndpoint(p, to)} />
       <button className={styles.swap} type="button" aria-label="Invertir origen y destino" disabled={pending || (!from && !to)} onClick={swap}>⇄</button>
       <Endpoint side="to" selected={to} choices={destinations} specialBases={specialBases} onSpecial={chooseSpecial} pending={pending} showMap={showMap}
+        airportGround={service === "aeropuerto" && from?.kind === "airport"}
         open={!pending && openSide === "to"} onOpenChange={setOpenSide} onSelect={p => chooseEndpoint(from, p)} />
     </div>
   );

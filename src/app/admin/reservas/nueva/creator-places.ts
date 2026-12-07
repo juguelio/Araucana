@@ -4,7 +4,7 @@ import { airportSearchLocality } from "@/lib/airport/place-search-area";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import { routeStopPoint } from "@/lib/booking/route-stops";
 import { terminalConocida } from "@/lib/booking/terminals";
-import { resolveMapPlace, suggestRouteMapPlaces } from "@/lib/operations/route-map-places";
+import { regionalBases, resolveMapPlace, suggestRouteMapPlaces } from "@/lib/operations/route-map-places";
 import type { Lugar } from "./viaje-utils";
 
 export const creatorServices = {
@@ -34,6 +34,7 @@ export function routePlace(name: string, point?: CreatorPlace["point"]): Creator
 
 export const airport = routePlace("Aeropuerto Chapelco");
 export const sanMartin = routePlace(sma);
+export const otherAirportBase = "Otra localidad";
 
 export function serviceKey(value?: string): CreatorService | undefined {
   return value && Object.hasOwn(creatorServices, value) ? value as CreatorService : undefined;
@@ -60,6 +61,11 @@ export function matchingBases(query: string, choices: Lugar[]) {
     claveDeLugar(nombre).includes(term) || aliases.has(claveDeLugar(nombre)) ||
     claveDeLugar(terminalConocida(nombre) ?? "").includes(term)
   );
+}
+
+export function airportGroundBases(bases: Lugar[]) {
+  return baseChoices(bases, regionalBases.map(({ name, coords }) => ({ nombre: name, point: coords, salidas: 0 })),
+    [{ nombre: otherAirportBase, salidas: 0 }]).filter(base => base.nombre !== airport.name);
 }
 
 export type CreatorChoice = Lugar & { special?: true };

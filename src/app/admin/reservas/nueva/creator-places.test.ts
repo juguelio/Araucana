@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { airport, airportEndpoints, baseChoices, creatorHref, farePlace, matchingBases, matchingCreatorChoices, readCreatorPlace, routePlace, sanMartin, serviceKey } from "./creator-places";
+import { airport, airportEndpoints, airportGroundBases, baseChoices, creatorHref, farePlace, matchingBases, matchingCreatorChoices, otherAirportBase, readCreatorPlace, routePlace, sanMartin, serviceKey } from "./creator-places";
 
 const bases = baseChoices([
   { nombre: airport.name, salidas: 0 },
@@ -38,6 +38,18 @@ describe("bases del creador de reservas", () => {
     expect(readCreatorPlace("SMA", bases)).toEqual(sanMartin);
     expect(farePlace(sanMartin, [{ nombre: "SMA", salidas: 1 }])).toBe("SMA");
     expect(routePlace("Acceso Chapelco").kind).toBe("stop");
+  });
+
+  it("ofrece las bases regionales para el traslado de Chapelco aunque no tengan salidas regulares", () => {
+    const grounds = airportGroundBases(bases);
+    expect(readCreatorPlace("Bariloche", grounds)?.name).toBe("San Carlos de Bariloche");
+    for (const alias of ["SMA", "San Martin", "Terminal de Ómnibus de San Martín de los Andes"]) {
+      expect(readCreatorPlace(alias, grounds)).toEqual(sanMartin);
+    }
+    expect(readCreatorPlace(otherAirportBase, grounds)?.point).toBeUndefined();
+    expect(readCreatorPlace("CPC", grounds)).toBeUndefined();
+    expect(readCreatorPlace("Hotel Paraíso", grounds)).toBeUndefined();
+    expect(grounds.filter(place => place.nombre === "Villa Traful")).toHaveLength(1);
   });
 
   it("en los enlaces antiguos sólo recupera una localidad que figure en el catálogo", () => {

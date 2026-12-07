@@ -12,7 +12,7 @@ type MapReference = [name: string, coords: Coordinates, aliases?: string[]];
 // Referencias regionales: https://www.argentina.gob.ar/normativa/274618_res3687-2_pdf/archivo
 // Neuquén capital: https://ungegn.un.org/dashboard/cities/details?id=3058
 const references: MapReference[] = [
-  ["San Martín de los Andes", [-40.1579, -71.3534], ["SMA", "S. M. Andes", "San Martín de los Andes (SMA)", "Terminal SMA"]],
+  ["San Martín de los Andes", [-40.1579, -71.3534], ["SMA", "San Martín", "S. M. Andes", "San Martín de los Andes (SMA)", "Terminal SMA", "Terminal de Ómnibus de San Martín de los Andes"]],
   ["Neuquén", [-38.95, -68.067], ["NQN", "Neuquén capital", "Ciudad de Neuquén", "Neuquén (NQN)"]],
   ["Villa Traful", [-40.652, -71.407], ["Traful"]],
   ["Villa La Angostura", [-40.763, -71.645], ["VLA", "Villa Angostura"]],
@@ -35,6 +35,7 @@ const references: MapReference[] = [
 ];
 
 type LocatedPlace = MapPlace & { coords: Coordinates };
+export const regionalBases = references.map(([name, coords]) => ({ name, coords }));
 const byName = new Map<string, LocatedPlace>();
 for (const [name, coords, aliases = []] of references) {
   const place = { key: normalizePlaceText(name), name, coords };

@@ -105,7 +105,7 @@ for (const direction of directions) {
     const code = new URL(page.url()).pathname.split("/").at(-1)!;
     const saved = await db.reservation.findUniqueOrThrow({ where: { code }, include: { airportDetails: true } });
     expect(saved.airportDetails).toMatchObject({
-      direction, flightNumber: numbers[direction], pickupName, pickupAddress: expect.stringContaining(pickupAddress),
+      isPrivate: false, direction, flightNumber: numbers[direction], pickupName, pickupAddress: expect.stringContaining(pickupAddress),
       pickupLatitude: point[0], pickupLongitude: point[1]
     });
   });
@@ -165,4 +165,91 @@ test("un vuelo privado manual habilita el buscador detallado de paradas del grup
   await page.getByRole("button", { name: "Volver a elegir de la lista" }).click();
   await expect(paradas).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Destino 1" })).toHaveCount(0);
+});
+
+test("el traslado se hace privado al elegir Villa Traful en cualquiera de los extremos", async ({ page }) => {
+  await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&date=${day}`);
+  const mode = page.getByRole("checkbox", { name: /nave exclusiva/ });
+  await expect(mode).not.toBeChecked();
+  await elegirLugar(page, "desde", "Traful", "Villa Traful");
+  await expect(mode).toBeChecked();
+  await expect(mode).toBeDisabled();
+  await expect(page.locator('[data-campo="DEPARTURE"]')).toBeVisible();
+  await expect(page.getByRole("link", { name: /Agregar vuelta/ })).not.toContainText("por persona");
+  await page.getByRole("button", { name: "Invertir origen y destino" }).click();
+  await expect(page.getByRole("button", { name: "Hacia", exact: true })).toContainText("Villa Traful");
+  await expect(page.locator('[data-campo="ARRIVAL"]')).toBeVisible();
+  await page.reload();
+  await expect(mode).toBeChecked();
+  await expect(mode).toBeDisabled();
+
+  await elegirLugar(page, "hacia", "SMA", "San Martín de los Andes");
+  await expect(mode).not.toBeChecked();
+  await expect(mode).toBeEnabled();
+  await mode.check();
+  await expect(page.getByRole("button", { name: "Crear reserva privada" })).toBeVisible();
+  await mode.uncheck();
+
+  await elegirLugar(page, "hacia", "Bariloche", "San Carlos de Bariloche");
+  await expect(mode).toBeDisabled();
+  await page.getByRole("button", { name: "Hacia", exact: true }).click();
+  await page.getByRole("combobox", { name: "Buscar destino" }).fill("Paraje sin base registrada");
+  await page.getByRole("button", { name: "Otra localidad Traslado privado de aeropuerto" }).click();
+  await expect(page.getByRole("button", { name: "Hacia", exact: true })).toContainText("Otra localidad");
+  await expect(page.getByRole("button", { name: "Aeropuerto", exact: true, pressed: true })).toBeVisible();
+  await expect(mode).toBeChecked();
+});
+
+test("Chapelco y Villa Traful guardan la ida y la vuelta como traslados privados con los vuelos elegidos", async ({ page }) => {
+  const stops = { ARRIVAL: "Hostería del lago, Villa Traful", DEPARTURE: "Muelle de Villa Traful" };
+  const point = [-40.65, -71.4];
+  await page.route("**/api/v1/airport/address", route => {
+    const query = route.request().postDataJSON();
+    const matches = query.scope === "private" && query.address === "Hostería del lago, Villa Traful"
+      ? [{ source: "photon", label: stops.ARRIVAL, point, precision: "exact", approximate: false }] : [];
+    return route.fulfill({ json: { matches } });
+  });
+  const params = new URLSearchParams({ origenLugar: "CPC", destinoLugar: "Traful", date: day });
+  await page.goto("/admin/reservas/nueva?" + params);
+  await page.locator('[data-campo="ARRIVAL"]').click();
+  await page.locator(".trip-search-flight").filter({ hasText: numbers.ARRIVAL }).click();
+  await page.getByRole("link", { name: /Agregar vuelta/ }).click();
+  await page.locator(".trip-search-flight").filter({ hasText: numbers.DEPARTURE }).click();
+  for (const direction of directions) {
+    const arrives = direction === "ARRIVAL";
+    const panel = page.locator(`[data-private-panel="paradas-${arrives ? "ida" : "vuelta"}"]`);
+    await expect(panel).toContainText("Villa Traful");
+    await panel.click();
+    const stop = page.getByRole("combobox", { name: arrives ? "Destino 1" : "Origen 1" });
+    await expect(stop).toHaveValue("");
+    if (arrives) {
+      await stop.fill("Hostería del lago");
+      await page.getByRole("option", { name: stops.ARRIVAL, exact: true }).click();
+    } else {
+      await stop.fill(stops.DEPARTURE);
+      await page.getByRole("button", { name: "Anotar dirección", exact: true }).click();
+    }
+    await page.getByRole("button", { name: "Listo", exact: true }).click();
+  }
+  await page.getByLabel(/Precio total del tramo de ida/).fill("80000");
+  await page.getByLabel(/Precio total del tramo de vuelta/).fill("90000");
+  await page.getByLabel("Nombre", { exact: true }).fill("Prueba");
+  await page.getByLabel("Apellido", { exact: true }).fill("Traful");
+  await page.getByLabel("Codigo de pais").selectOption("+54");
+  await page.getByLabel("Telefono", { exact: true }).fill("9 294 400 0000");
+  await page.getByRole("button", { name: "Crear reserva privada" }).click();
+  await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
+  const code = new URL(page.url()).pathname.split("/").at(-1)!;
+  const { roundTripId } = await db.reservation.findUniqueOrThrow({ where: { code } });
+  expect(roundTripId).toBeTruthy();
+  const legs = await db.reservation.findMany({ where: { roundTripId: roundTripId! }, include: { airportDetails: true } });
+  expect(legs).toHaveLength(2);
+  for (const direction of directions) {
+    expect(legs.find(leg => leg.airportDetails?.direction === direction)).toMatchObject({
+      totalCents: direction === "ARRIVAL" ? 8000000 : 9000000,
+      airportDetails: { isPrivate: true, flightNumber: numbers[direction], privateStops: [{
+        destination: stops[direction], passengers: 1, ...(direction === "ARRIVAL" && { point })
+      }] }
+    });
+  }
 });

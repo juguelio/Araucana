@@ -16,6 +16,7 @@ import { CrewDraft, type CrewPair } from "@/components/asignar-flota/crew-draft"
 import type { ChoferOpcion, NaveOpcion } from "@/components/asignar-flota/selector-nave-chofer";
 import "./private-transfer.css";
 import type { AirportFares } from "@/lib/airport/fares";
+import { otherAirportBase, type CreatorPlace } from "../../reservas/nueva/creator-places";
 
 function initialLeg() {
   return {
@@ -42,12 +43,14 @@ function legPayload(leg: PrivateAirportLeg, draft: Draft, agency: string) {
   };
 }
 
-export function AirportTransferChoice({ children, fares, vehicles, drivers, slug, initialAgency = "" }: {
+export function AirportTransferChoice({ children, fares, vehicles, drivers, slug, privateBase, initialAgency = "" }: {
   initialAgency?: string;
+  privateBase?: CreatorPlace;
   children: ReactNode; fares: AirportFares; vehicles: NaveOpcion[]; drivers: ChoferOpcion[]; slug: string
 }) {
   const router = useRouter();
-  const [privada, setPrivada] = useState(false);
+  const [privateSelected, setPrivateSelected] = useState(false);
+  const privada = Boolean(privateBase) || privateSelected;
   const [first, setFirst] = useState(initialLeg);
   const [second, setSecond] = useState(initialLeg);
   const [passenger, setPassenger] = useState(initialPassenger);
@@ -172,7 +175,10 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
   function placeLabel(index: number, direction: PrivateAirportLeg["direction"]) {
     const { stops } = index === 0 ? first : second;
     const place = stops[0].destination.trim();
-    if (!place) return direction === "ARRIVAL" ? "Buscar destino" : "Buscar origen";
+    if (!place) {
+      const prompt = direction === "ARRIVAL" ? "Buscar destino" : "Buscar origen";
+      return privateBase ? `${prompt} · ${privateBase.name}` : prompt;
+    }
     return stops.length > 1 ? `${place} +${stops.length - 1}` : place;
   }
 
@@ -182,14 +188,15 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
       setDraft(current => ({ ...current, stops }));
       setError("");
     }
-    return <PrivatePlacesEditor stops={draft.stops} onChange={updateStops} direction={direction} disabled={pending} />;
+    return <PrivatePlacesEditor stops={draft.stops} onChange={updateStops} direction={direction} disabled={pending}
+      base={privateBase?.name === otherAirportBase ? undefined : privateBase} />;
   }
 
   const choice = (
     <label className="checkbox-row trip-search-private">
-      <input type="checkbox" checked={privada} disabled={pending}
-        onChange={e => { setPrivada(e.target.checked); setError(""); }} />
-      Privada · nave exclusiva para el grupo
+      <input type="checkbox" checked={privada} disabled={pending || Boolean(privateBase)}
+        onChange={e => { setPrivateSelected(e.target.checked); setError(""); }} />
+      {privateBase ? "Traslado privado · este recorrido lleva una nave exclusiva" : "Privada · nave exclusiva para el grupo"}
     </label>
   );
   return <PrivateAirportContext.Provider value={privada ? { hasManualFlight, placeLabel, renderPlaces, renderForm } : null}>

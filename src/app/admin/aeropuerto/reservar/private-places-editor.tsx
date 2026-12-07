@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent } from "react";
 import { municipalLodgingsSource, suggestMunicipalLodgings } from "@/lib/airport/lodging-catalogue";
+import { splitPlaceQuery } from "@/lib/airport/place-search-area";
 import type { AirportPlaceSuggestion } from "@/lib/airport/place-suggestions";
 import { fetchPlaceSuggestions } from "@/lib/airport/client-place-suggestions";
 import { privatePassengerCount, type PrivateStop } from "@/lib/airport/private-transfer";
@@ -11,12 +12,13 @@ import { googlePickupConfigured } from "@/lib/airport/google-maps";
 import { AirportDraggableMap } from "@/components/airport-draggable-map";
 import { AirportGooglePickup } from "@/components/airport-google-pickup";
 import { MapPointAddress } from "@/components/map-point-address";
+import type { CreatorPlace } from "../../reservas/nueva/creator-places";
 import "./private-places-editor.css";
 
 type Place = AirportPlaceSuggestion | GoogleSuggestion;
 
-function StopPlaceInput({ label, value, point, disabled, mapOpen, showMap, onChange }: {
-  label: string; value: string; point?: PickupPoint | null; disabled: boolean; mapOpen: boolean;
+function StopPlaceInput({ label, value, point, base, disabled, mapOpen, showMap, onChange }: {
+  label: string; value: string; point?: PickupPoint | null; base?: CreatorPlace; disabled: boolean; mapOpen: boolean;
   showMap: () => void; onChange: (destination: string, point?: PickupPoint) => void;
 }) {
   const id = useId();
@@ -34,6 +36,8 @@ function StopPlaceInput({ label, value, point, disabled, mapOpen, showMap, onCha
   const token = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const term = editing && mode === "map" ? query.trim() : "";
+  const withLocality = base && !splitPlaceQuery(term).context ? `${term}, ${base.name}` : term;
+  const searchTerm = withLocality.length <= 160 ? withLocality : term;
   const canSearch = term.length >= 3 && term.length <= 160;
   const open = canSearch && matches.length > 0;
 
@@ -41,16 +45,16 @@ function StopPlaceInput({ label, value, point, disabled, mapOpen, showMap, onCha
     if (!canSearch) return;
     const controller = new AbortController();
     const { signal } = controller;
-    const local = suggestMunicipalLodgings(term).slice(0, 8);
+    const local = suggestMunicipalLodgings(searchTerm).slice(0, 8);
     setMatches(local);
     setSearching(true);
     const timer = setTimeout(async () => {
       try {
         let remote: Place[] = [];
-        if (google) remote = await searchGoogleAirportPlaces(term, token, signal, "private").catch(() => []);
+        if (google) remote = await searchGoogleAirportPlaces(searchTerm, token, signal, "private").catch(() => []);
         if (signal.aborted) return;
         if (!remote.length) {
-          remote = await fetchPlaceSuggestions(term, "private", signal);
+          remote = await fetchPlaceSuggestions(searchTerm, "private", signal);
         }
         if (!signal.aborted) {
           setMatches([...new Map([...local, ...remote].map(place => [place.label, place])).values()].slice(0, 10));
@@ -63,7 +67,7 @@ function StopPlaceInput({ label, value, point, disabled, mapOpen, showMap, onCha
       }
     }, 350);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [canSearch, term, google]);
+  }, [canSearch, searchTerm, google]);
 
   const resolved = useEffectEvent((name: string, location: PickupPoint | null, approximateLocation: boolean) => {
     setApproximate(approximateLocation);
@@ -215,9 +219,10 @@ function StopPlaceInput({ label, value, point, disabled, mapOpen, showMap, onCha
       <button type="button" className="private-place-map-action" disabled={disabled} onClick={() => changeMode("manual")}>Anotar dirección</button>
       {point && approximate && <small role="status">Ubicación aproximada. Podés ajustar el marcador hasta la entrada.</small>}
       {mapOpen ? <div className="private-place-map">
-        {google ? <AirportGooglePickup coverage={initialAirportCoverage} point={point ?? null} reference={null}
+        {google ? <AirportGooglePickup coverage={initialAirportCoverage} point={point ?? null} reference={null} initialCenter={base?.point}
           approximate={approximate} disabled={disabled} onPoint={mark} onUnavailable={() => setGoogle(false)} />
-        : <AirportDraggableMap point={point ?? null} approximate={approximate} pointHint="Arrastrá el marcador o tocá el mapa para ajustar el punto." disabled={disabled}
+        : <AirportDraggableMap point={point ?? null} initialView={base?.point && { center: base.point, zoom: 14 }}
+            approximate={approximate} pointHint="Arrastrá el marcador o tocá el mapa para ajustar el punto." disabled={disabled}
             onMove={location => { mark(location); return true; }} onSelect={mark} />}
         {point && reversePoint === point && <MapPointAddress scope="private" point={point} onResult={address => {
           if (address) { const name = address.slice(0, 200); setQuery(name); onChange(name, point); }
@@ -227,8 +232,8 @@ function StopPlaceInput({ label, value, point, disabled, mapOpen, showMap, onCha
   </div>;
 }
 
-export function PrivatePlacesEditor({ stops, direction, disabled, onChange }: {
-  stops: PrivateStop[]; direction: "ARRIVAL" | "DEPARTURE"; disabled: boolean; onChange: (stops: PrivateStop[]) => void;
+export function PrivatePlacesEditor({ stops, direction, disabled, base, onChange }: {
+  stops: PrivateStop[]; direction: "ARRIVAL" | "DEPARTURE"; disabled: boolean; base?: CreatorPlace; onChange: (stops: PrivateStop[]) => void;
 }) {
   const total = privatePassengerCount(stops);
   const rows = useRef<HTMLDivElement>(null);
@@ -249,7 +254,7 @@ export function PrivatePlacesEditor({ stops, direction, disabled, onChange }: {
     <div className="private-place-rows" ref={rows}>
       {stops.map((stop, i) => <div className="private-place-row" key={keys[i]}>
         <StopPlaceInput label={`${direction === "ARRIVAL" ? "Destino" : "Origen"} ${i + 1}`}
-          value={stop.destination} point={stop.point} disabled={disabled} mapOpen={mapRow === keys[i]} showMap={() => setMapRow(keys[i])}
+          value={stop.destination} point={stop.point} base={base} disabled={disabled} mapOpen={mapRow === keys[i]} showMap={() => setMapRow(keys[i])}
           onChange={(destination, point) => update(i, { destination, point })} />
         <label className="private-place-pax">Pasajeros
           <input aria-label={`Pasajeros en la parada ${i + 1}`} type="number" inputMode="numeric" min={1} max={24}

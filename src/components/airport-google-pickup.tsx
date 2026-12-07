@@ -15,6 +15,7 @@ function toLatLng([lat, lng]: PickupPoint) {
 type AirportGooglePickupProps = {
   coverage: AirportCoverage;
   point: PickupPoint | null;
+  initialCenter?: PickupPoint;
   reference: { point: PickupPoint; approximate: boolean } | null;
   approximate: boolean;
   disabled: boolean;
@@ -23,9 +24,10 @@ type AirportGooglePickupProps = {
 };
 
 export function AirportGooglePickup({
-  coverage, point, reference, approximate, disabled, onPoint, onUnavailable
+  coverage, point, reference, initialCenter, approximate, disabled, onPoint, onUnavailable
 }: AirportGooglePickupProps) {
   const mapHost = useRef<HTMLDivElement>(null);
+  const firstCenter = useRef(initialCenter ? toLatLng(initialCenter) : airportSearchCenter);
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const marker = useRef<google.maps.marker.AdvancedMarkerElement | null>(null);
   const pick = useEffectEvent((location: google.maps.LatLng | null) => {
@@ -42,7 +44,7 @@ export function AirportGooglePickup({
     void Promise.all([loadGoogleLibrary("maps"), loadGoogleLibrary("marker")]).then(([maps, markers]) => {
       if (!active) return;
       const instance = new maps.Map(host, {
-        center: airportSearchCenter, zoom: 13, mapId: googlePickupMapId, gestureHandling: "cooperative",
+        center: firstCenter.current, zoom: 13, mapId: googlePickupMapId, gestureHandling: "cooperative",
         mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false
       });
       marker.current = new markers.AdvancedMarkerElement({ title: "Punto marcado para el traslado", gmpDraggable: true });
