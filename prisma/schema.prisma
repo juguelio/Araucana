@@ -257,6 +257,28 @@ model AccountingEntry {
   @@index([salaryPeriod])
 }
 
+/// Comprobante adjunto a un movimiento de plata: la factura de un egreso, o el comprobante de un cobro
+/// de un viaje especial (que vive dentro del JSON `SpecialTrip.payments`, por eso no hay relación).
+/// Va en tabla aparte y no en un campo del egreso porque un gasto puede tener varias fotos —la factura
+/// y el remito— y porque el contador las pide después del Excel: «¿y esto con qué lo pagaste?».
+model AccountingAttachment {
+  id             String   @id @default(cuid())
+  /// ENTRY (egreso de contabilidad) · TRIP_PAYMENT (cobro de un viaje especial)
+  target         String
+  /// Id del egreso, o `<tripId>:<paymentId>` cuando es un cobro de viaje especial.
+  targetId       String
+  /// Dónde está el archivo: pathname del blob privado, o `local/...` cuando no hay Blob configurado.
+  storageKey     String
+  fileName       String
+  contentType    String
+  size           Int
+  uploadedAt     DateTime @default(now())
+  uploadedById   String?
+  uploadedByName String?
+
+  @@index([target, targetId])
+}
+
 /// Adelanto a un chofer (6-dic): plata que se le da antes de la liquidación del mes. Es un egreso real
 /// —tiene su `AccountingEntry`— y además queda acá para saber cuánto descontarle del sueldo. Al
 /// registrar el pago del sueldo de ese mes se marca como descontado: no se puede descontar dos veces.

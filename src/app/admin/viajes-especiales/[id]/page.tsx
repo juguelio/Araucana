@@ -18,6 +18,7 @@ import { cadenaDeDias, cantidadDias, esDeVariosDias, estadoDelDia, etiquetaRango
 import { dateOnly, localInput } from "@/lib/special-trips/data";
 import { unirViajesAction } from "../unir-actions";
 import { CobrosDelViaje } from "../cobros-del-viaje";
+import { claveDeCobro, comprobantesDe, type ComprobanteGuardado } from "@/lib/accounting/attachments";
 import { marcarViajePagadoAction } from "../actions";
 import { TripCancellation } from "../trip-cancellation";
 import "./ficha.css";
@@ -82,6 +83,10 @@ export default async function TripPage({ params, searchParams }: { params: Promi
     legs: parseTripLegs(trip.legs)
   });
   const payments = z.array(paymentSchema).safeParse(trip.payments).data ?? [];
+  // Comprobantes de cada cobro (la foto de la transferencia): se piden acá y se pasan ya armados.
+  const comprobantes = Object.fromEntries(
+    (await comprobantesDe("TRIP_PAYMENT", payments.filter((p) => p.id).map((p) => claveDeCobro(trip.id, p.id!)))).entries()
+  ) as Record<string, ComprobanteGuardado[]>;
   const money = new Intl.NumberFormat("es-AR", { style: "currency", currency: trip.currency });
   const total = trip.totalCents === null ? "Por confirmar" : money.format(trip.totalCents / 100);
   const { paid, balance } = tripPaymentTotals(trip.totalCents, payments);
@@ -271,6 +276,8 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                   totalCents: trip.totalCents, payments: trip.payments
                 }}
                 hoy={hoy.toISOString().slice(0, 10)}
+                comprobantes={comprobantes}
+                volver={`/admin/viajes-especiales/${trip.id}`}
               />
             ) : null}
             {trip.status !== "CANCELLED" && trip.billingMode !== "INCLUDED" && balance !== null && balance > 0 ? (

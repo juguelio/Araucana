@@ -19,6 +19,23 @@
 /* Acciones de cada egreso (corregir / anular) y los anulados del mes, que no suman. */
 .cont-tabla-egresos .cont-c-acciones .inline-actions { flex-wrap: nowrap; gap: 4px; }
 .cont-tabla-egresos .cont-c-acciones .ghost-button { padding: 2px 8px; font-size: 12px; }
+/* Comprobantes (7-dic): la factura del egreso y la foto del cobro, pegadas al movimiento. */
+.cont-comprobantes { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.cont-comprobante-chip {
+  display: inline-flex; align-items: center; gap: 3px; max-width: 14rem;
+  padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: 999px;
+  background: #fff; color: var(--ink); font-size: 11px; text-decoration: none;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cont-comprobante-chip:hover { border-color: var(--ink); }
+.cont-comprobante-subir summary {
+  cursor: pointer; font-size: 11px; color: var(--ink-muted);
+  border: 1px dashed var(--line-strong); border-radius: 999px; padding: 1px 7px;
+}
+.cont-comprobante-subir form { display: grid; gap: 6px; margin: 6px 0 0; font-size: 12px; }
+.cont-comprobante-subir input[type="file"] { max-width: 14rem; font-size: 11px; }
+.cont-comprobante-borrar { display: grid; gap: 4px; margin-top: 6px; }
+
 .cont-anulados { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--line-strong); border-radius: 10px; }
 .cont-anulados summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--ink-muted); }
 .cont-anulados ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }

@@ -106,5 +106,7 @@
 /* Cobros dentro de la cuenta del cliente: es el mismo componente que la ficha del viaje
    (`CobrosDelViaje`), así que hereda las mismas acciones y no arma una lista paralela. */
 .cc-tabla .viaje-cobros { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+/* El comprobante del cobro, en su propia línea. */
+.cc-tabla .viaje-cobros .cont-comprobantes { grid-column: 1 / -1; }
 .cc-tabla .viaje-cobros li { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
 .cc-tabla .viaje-cobros summary { cursor: pointer; }

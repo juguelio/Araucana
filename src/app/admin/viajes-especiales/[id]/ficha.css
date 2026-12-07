@@ -60,6 +60,8 @@
 }
 
 /* Cobro cargado por error: se elimina desde la lista de cobros (antes había que editar el viaje entero). */
+/* El comprobante del cobro va en su propia línea: entre «Eliminar» y el importe quedaba apretado. */
+.viaje-cobros li .cont-comprobantes { grid-column: 1 / -1; margin-top: 2px; }
 .viaje-cobros li .viaje-cobro-eliminar { grid-column: 3; justify-self: end; }
 .viaje-cobros li .viaje-cobro-eliminar button { font-size: 12px; padding: .1rem .5rem; }
 .viaje-marcar-pagado { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: end; margin-top: .75rem; }

@@ -4,6 +4,8 @@ import { MAX_TRIP_PAYMENTS, paymentKinds, paymentSchema, parseMoney, sePuedeCobr
 import { eliminarCobroAction } from "./actions";
 import { CobroEditar } from "./cobro-editar";
 import { TripPaymentForm } from "./trip-payment-form";
+import { ComprobantesDeMovimiento } from "@/app/admin/contabilidad/comprobantes-de-movimiento";
+import { claveDeCobro, type ComprobanteGuardado } from "@/lib/accounting/attachments";
 
 /**
  * Los cobros de un viaje especial, en un solo lugar (7-dic). Lo usan la ficha del viaje y la cuenta del
@@ -17,7 +19,7 @@ import { TripPaymentForm } from "./trip-payment-form";
 const formatear = (cents: number, currency: string) =>
   new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 2 }).format(cents / 100);
 
-export function CobrosDelViaje({ viaje, cuenta, hoy, compacto, hrefIngresos, soloLectura = false }: {
+export function CobrosDelViaje({ viaje, cuenta, hoy, compacto, hrefIngresos, soloLectura = false, comprobantes, volver }: {
   viaje: {
     id: string;
     currency: string;
@@ -34,6 +36,10 @@ export function CobrosDelViaje({ viaje, cuenta, hoy, compacto, hrefIngresos, sol
   hrefIngresos?: (cobro: { date: string }) => string;
   /** El contador mira y el mes cerrado no se toca: sin alta, sin corregir y sin borrar. */
   soloLectura?: boolean;
+  /** Comprobantes de cada cobro, por `claveDeCobro(tripId, paymentId)`. */
+  comprobantes?: Record<string, ComprobanteGuardado[]>;
+  /** A dónde volver después de subir o borrar un comprobante. Sin esto, no se muestra la carga. */
+  volver?: string;
 }) {
   const guardados = z.array(paymentSchema).safeParse(viaje.payments);
   const cobros = guardados.success ? guardados.data : [];
@@ -91,6 +97,11 @@ export function CobrosDelViaje({ viaje, cuenta, hoy, compacto, hrefIngresos, sol
             ) : (
               <small className="muted">Cobro viejo sin id: no se puede corregir, borralo y cargalo de nuevo.</small>
             )}
+            {cobro.id && volver ? (
+              <ComprobantesDeMovimiento target="TRIP_PAYMENT" targetId={claveDeCobro(viaje.id, cobro.id)}
+                comprobantes={comprobantes?.[claveDeCobro(viaje.id, cobro.id)] ?? []}
+                volver={volver} soloLectura={soloLectura} />
+            ) : null}
           </li>
         ))}
       </ul>

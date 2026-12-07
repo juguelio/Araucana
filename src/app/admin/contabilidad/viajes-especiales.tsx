@@ -1,5 +1,6 @@
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { CobrosDelViaje } from "../viajes-especiales/cobros-del-viaje";
+import { claveDeCobro, comprobantesDe, type ComprobanteGuardado } from "@/lib/accounting/attachments";
 
 import { PlataDeViajes } from "../clientes/corporativos/plata-de-viajes";
 import Link from "next/link";
@@ -50,6 +51,11 @@ export async function ViajesEspecialesEnContabilidad({
   const fichaAbierta = fichas.find((f) => claveDeCliente(f.name) === claveAbierta);
   const abierto = claveAbierta ? { nombre: fichaAbierta?.name ?? clientePedido!.trim(), ficha: fichaAbierta } : null;
   const viajesDelAbierto = abierto ? viajes.filter((v) => claveDeCliente(v.client) === claveAbierta) : [];
+  // Comprobantes de los cobros de esta cuenta (la foto de la transferencia de la agencia).
+  const clavesDeCobro = viajesDelAbierto.flatMap((v) =>
+    pagosDelViaje(v.payments).filter((pago) => pago.id).map((pago) => claveDeCobro(v.id, pago.id!))
+  );
+  const comprobantes = Object.fromEntries((await comprobantesDe("TRIP_PAYMENT", clavesDeCobro)).entries()) as Record<string, ComprobanteGuardado[]>;
 
   const total = plataPorMoneda(abierto ? viajesDelAbierto : viajes);
   const mayor = Math.max(1, ...todos.map((c) => enPesos(c.plata)?.facturado ?? 0));
@@ -152,7 +158,7 @@ export async function ViajesEspecialesEnContabilidad({
                         {pagos.length ? (
                           <details>
                             <summary>{plata(p.cobrado, v.currency)} · {pagos.length} {pagos.length === 1 ? "registro" : "registros"}</summary>
-                            <CobrosDelViaje viaje={v} cuenta={enlace().split("?")[1]} hoy={argentinaDateKey()} compacto soloLectura={soloLectura}
+                            <CobrosDelViaje viaje={v} cuenta={enlace().split("?")[1]} hoy={argentinaDateKey()} compacto soloLectura={soloLectura} comprobantes={comprobantes} volver={enlace()}
                               hrefIngresos={({ date }) => `/admin/contabilidad?${new URLSearchParams({
                                 seccion: "ingresos", vista: "dia", dia: date, month: date.slice(0, 7), qIngresos: v.client
                               })}`} />
@@ -160,7 +166,7 @@ export async function ViajesEspecialesEnContabilidad({
                           </details>
                         ) : (
                           <>
-                            <CobrosDelViaje viaje={v} cuenta={enlace().split("?")[1]} hoy={argentinaDateKey()} compacto soloLectura={soloLectura}
+                            <CobrosDelViaje viaje={v} cuenta={enlace().split("?")[1]} hoy={argentinaDateKey()} compacto soloLectura={soloLectura} comprobantes={comprobantes} volver={enlace()}
                               hrefIngresos={({ date }) => `/admin/contabilidad?${new URLSearchParams({
                                 seccion: "ingresos", vista: "dia", dia: date, month: date.slice(0, 7), qIngresos: v.client
                               })}`} />

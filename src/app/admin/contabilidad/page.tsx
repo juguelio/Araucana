@@ -48,6 +48,8 @@ import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
 import { instantesEnHusoArgentino } from "@/lib/accounting/fuel";
 import { cerrarMesAction, createAdvanceAction, createExpenseAction, createSalaryPaymentAction, importarReporteYpfAction, reabrirMesAction, updateAdvanceAction, updateExpenseAction, updateSalaryAction, voidAdvanceAction, voidExpenseAction } from "./actions";
 import { DiaDeContabilidad } from "./dia-de-contabilidad";
+import { ComprobantesDeMovimiento } from "./comprobantes-de-movimiento";
+import { comprobantesDe } from "@/lib/accounting/attachments";
 import { AdelantoDeChofer, AnularAdelanto, AnularEgreso, CerrarMes, EditarAdelanto, EditarEgreso, EditarSueldo, NuevoEgreso, PagoDeSueldo, ReabrirMes } from "./modales";
 import { PendientesPorServicio } from "./pendientes-por-servicio";
 import { ViajesEspecialesEnContabilidad } from "./viajes-especiales";
@@ -435,6 +437,8 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
     nota: (entry) => entry.notes
   });
   const pagina = paginar(egresos, leerPagina(params.page), POR_PAGINA);
+  // Comprobantes de los egresos visibles: la factura del taller, el ticket del peaje. Una sola consulta.
+  const comprobantesPorEgreso = await comprobantesDe("ENTRY", pagina.items.map((entry) => entry.id));
   // Cuánto salió con cada medio: es lo que se cruza contra la caja y el banco. Lo que no tiene medio
   // (gasoil del reporte de YPF, sueldos, filas cargadas antes de este campo) va como «Sin especificar»
   // para que la suma de los medios cierre con el total de Egresos del mes.
@@ -1153,6 +1157,9 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                   <td data-label="Persona" className="cont-c-persona">{entry.user?.name ?? entry.user?.email ?? <span className="muted">—</span>}</td>
                   <td data-label="Nota" className="cont-c-nota">{entry.notes ?? <span className="muted">—</span>}</td>
                   <td data-label="Acciones" className="cont-c-acciones">
+                    <ComprobantesDeMovimiento target="ENTRY" targetId={entry.id}
+                      comprobantes={comprobantesPorEgreso.get(entry.id) ?? []}
+                      volver={hrefSeccion(seccion as Seccion)} soloLectura={soloLectura} />
                     {bloqueado || entry.source === "ypf" || entry.category === "DRIVER_ADVANCE" ? (
                       <span className="muted" title={entry.source === "ypf" ? "El combustible sale del reporte de YPF: se corrige volviendo a subirlo" : "El adelanto se carga y se corrige desde Sueldos"}>—</span>
                     ) : (

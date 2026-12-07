@@ -6,6 +6,7 @@ import { SECCIONES } from "@/lib/accounting/secciones";
 import { cerrarMes, fechaYHora, reabrirMes } from "@/lib/accounting/cierre";
 import { createAccountingEntry, createDriverAdvance, parseAccountingEntryInput, settleDriverAdvances, updateAccountingEntry, updateDriverAdvance, updateUserSalary, voidAccountingEntry, voidDriverAdvance } from "@/lib/accounting/service";
 import { mesDelReporteYpf } from "@/lib/accounting/fuel";
+import { adjuntarComprobante, borrarComprobante, type AttachmentTarget } from "@/lib/accounting/attachments";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { recordAudit } from "@/lib/audit/record";
@@ -354,4 +355,59 @@ export async function importarReporteYpfAction(formData: FormData): Promise<void
     `${resumen.sinUnidad ? ` · ${resumen.sinUnidad} sin unidad` : ""}.`;
   // Se abre el mes del reporte, no el que se estaba mirando: el archivo suele ser del mes anterior.
   noticeRedirect("/admin/contabilidad", aviso, mesDelReporteYpf(filas) ?? undefined, "egresos");
+}
+
+/**
+ * Volver a la pantalla exacta desde donde se subió el comprobante (Contabilidad, la cuenta de un
+ * cliente o la ficha de un viaje), con el aviso. `volver` ya viene con su `?cliente=…&month=…`.
+ */
+function volverCon(aviso: string, volver: string): never {
+  let url: URL;
+  try {
+    url = new URL(volver, "http://araucana.local");
+  } catch {
+    url = new URL("/admin/contabilidad", "http://araucana.local");
+  }
+  url.searchParams.set("notice", aviso);
+  url.searchParams.set("n", Date.now().toString(36));
+  redirect(`${url.pathname}?${url.searchParams.toString()}`);
+}
+
+/**
+ * Adjuntar la factura de un egreso o el comprobante de un cobro de viaje especial. Se puede aunque el
+ * mes esté cerrado: adjuntar evidencia no cambia ningún número (borrarla sí está bloqueado).
+ */
+export async function attachReceiptAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const volver = value(formData, "volver") || "/admin/contabilidad";
+  const target = value(formData, "target") as AttachmentTarget;
+
+  try {
+    const archivo = formData.get("file");
+    if (!(archivo instanceof File) || archivo.size === 0) {
+      throw new Error("No llegó el archivo. Elegí de nuevo el comprobante (PDF, JPG o la foto del celular).");
+    }
+    if (target !== "ENTRY" && target !== "TRIP_PAYMENT") throw new Error("¿A qué movimiento se lo adjuntamos?");
+
+    await adjuntarComprobante({ target, targetId: value(formData, "targetId"), file: archivo, actor });
+  } catch (error) {
+    volverCon(error instanceof Error ? error.message : "No pudimos adjuntar el comprobante.", volver);
+  }
+
+  revalidateAccountingPaths();
+  volverCon("Comprobante adjuntado.", volver);
+}
+
+export async function deleteReceiptAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const volver = value(formData, "volver") || "/admin/contabilidad";
+
+  try {
+    await borrarComprobante(value(formData, "id"), actor);
+  } catch (error) {
+    volverCon(error instanceof Error ? error.message : "No pudimos borrar el comprobante.", volver);
+  }
+
+  revalidateAccountingPaths();
+  volverCon("Comprobante eliminado.", volver);
 }
