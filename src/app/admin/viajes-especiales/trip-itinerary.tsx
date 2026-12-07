@@ -1,5 +1,6 @@
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { useState } from "react";
+import { RouteSwapButton } from "@/components/route-swap-button";
 import { InlinePlacePicker } from "@/components/place-picker";
 import { emptyLeg, MAX_TRIP_POINTS, pointsForLeg, timezones, type Leg, type TripPoint } from "@/lib/special-trips/data";
 import styles from "./trip-form.module.css";
@@ -28,6 +29,18 @@ export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDat
     setLegs(legs.map((leg, i) => i === index ? { ...leg, ...changes } : leg));
   }
 
+  const first = legs[0];
+  const last = legs[legs.length - 1];
+
+  function swapEndpoints() {
+    setActivePlace(null);
+    setLegs(legs.map((leg, index) => ({
+      ...leg,
+      ...(index === 0 && { origin: last.destination, originPoint: last.destinationPoint }),
+      ...(index === legs.length - 1 && { destination: first.origin, destinationPoint: first.originPoint })
+    })));
+  }
+
   function removeLeg(index: number) {
     setActivePlace(null);
     const remaining = legs.filter((_, i) => i !== index);
@@ -52,6 +65,7 @@ export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDat
     <section className={styles.itinerary} aria-label="Fechas e itinerario">
       <div className={`trip-search-bar ${styles.itineraryBar}`} data-new={isNew || undefined}>
         {place("Desde", 0, "origin", true)}
+        <RouteSwapButton disabled={!first.origin && !last.destination && !first.originPoint && !last.destinationPoint} onClick={swapEndpoints} />
         {place("Hacia", legs.length - 1, "destination", true)}
         {isNew ? <>
           <TemporalField className="trip-search-field" label={<span className="trip-search-label">Salida</span>}

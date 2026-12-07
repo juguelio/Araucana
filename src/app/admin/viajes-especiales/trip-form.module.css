@@ -78,7 +78,25 @@
 }
 
 .itinerary .itineraryBar {
+  --itinerary-gap: 10px;
+  position: relative;
+  gap: var(--itinerary-gap);
   grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* Anchor the swap to the origin grid cell so opening a full-width map never shifts it. */
+.itineraryBar > :global(.trip-search-swap) {
+  grid-area: 1 / 1 / 2 / 2;
+  left: calc(100% + var(--itinerary-gap) / 2);
+  right: auto;
+  transform: translate(-50%, -50%);
+}
+.itineraryBar > :global(.trip-search-swap):hover {
+  transform: translate(-50%, -50%) rotate(180deg);
+}
+.itineraryBar > :global(.trip-search-swap):disabled {
+  opacity: .5;
+  cursor: default;
 }
 
 @container (min-width: 993px) {
@@ -175,7 +193,18 @@
 @container (max-width: 480px) {
   .itineraryBar > :not([data-trip-place-control]):not(section) { order: 2; }
 
-  .itineraryBar[data-new] > [data-trip-place-control],
+  .itineraryBar > :global(.trip-search-swap) {
+    grid-column: 1 / -1;
+    top: calc(100% + var(--itinerary-gap) / 2);
+    left: auto;
+    right: 12px;
+    transform: translateY(-50%) rotate(90deg);
+  }
+  .itineraryBar > :global(.trip-search-swap):hover {
+    transform: translateY(-50%) rotate(270deg);
+  }
+
+  .itineraryBar > [data-trip-place-control],
   .itineraryBar[data-new] > :has([data-temporal-kind]) {
     grid-column: 1 / -1;
   }

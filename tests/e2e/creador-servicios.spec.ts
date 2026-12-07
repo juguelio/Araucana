@@ -134,6 +134,18 @@ test("elegir Neuquén desde San Martín abre y guarda el viaje especial con un s
   await expect(page.getByLabel("Desde", { exact: true })).toHaveValue(sma.name);
   await expect(page.getByLabel("Hacia", { exact: true })).toHaveValue("Neuquén");
   await expect(page.locator('input[name="serviceDate"]')).toHaveValue(date);
+  const swap = page.getByRole("button", { name: "Invertir origen y destino" });
+  const from = page.getByLabel("Desde", { exact: true });
+  const to = page.getByLabel("Hacia", { exact: true });
+  const [fromBox, toBox, swapBox] = await Promise.all([from.boundingBox(), to.boundingBox(), swap.boundingBox()]);
+  const centerX = swapBox!.x + swapBox!.width / 2;
+  expect(centerX).toBeGreaterThan(fromBox!.x + fromBox!.width);
+  expect(centerX).toBeLessThan(toBox!.x);
+  await swap.focus();
+  await swap.press("Enter");
+  await expect(from).toHaveValue("Neuquén");
+  await expect(to).toHaveValue(sma.name);
+  await swap.click();
   const client = name + " Neuquén";
   await page.getByRole("textbox", { name: "Salida", exact: true }).fill(date + "T09:30");
   await page.getByLabel("Cliente o grupo").fill(client);
@@ -194,13 +206,22 @@ test("el mapa busca el destino escrito, permite afinarlo y guarda el punto confi
   await expect(page.getByText("No se pudo completar la búsqueda. Podés marcar el punto en el mapa.")).toBeVisible();
   await panel.getByRole("button", { name: "Cancelar" }).click();
   await expect(destination).toHaveValue(muelle.label);
+  const swap = page.getByRole("button", { name: "Invertir origen y destino" });
+  const from = page.getByRole("combobox", { name: "Desde", exact: true });
+  const [fromBox, toBox, swapBox] = await Promise.all([from.boundingBox(), destination.boundingBox(), swap.boundingBox()]);
+  const centerY = swapBox!.y + swapBox!.height / 2;
+  expect(centerY).toBeGreaterThan(fromBox!.y + fromBox!.height);
+  expect(centerY).toBeLessThan(toBox!.y);
+  await swap.click();
+  await expect(from).toHaveValue(muelle.label);
+  await expect(destination).toHaveValue(sma.name);
   const client = name + " Moquehue";
   await page.getByRole("textbox", { name: "Salida", exact: true }).fill(date + "T09:30");
   await page.getByLabel("Cliente o grupo").fill(client);
   await page.getByRole("button", { name: "Guardar viaje" }).click();
   await expect(page).toHaveURL(/\/admin\/viajes-especiales\/[^/?]+\?guardado=1/);
   const trip = await db.specialTrip.findFirstOrThrow({ where: { client }, select: { legs: true } });
-  expect(trip.legs).toMatchObject([{ origin: sma.name, destination: muelle.label, destinationPoint: adjusted }]);
+  expect(trip.legs).toMatchObject([{ origin: muelle.label, originPoint: adjusted, destination: sma.name }]);
 });
 
 test("un lugar fuera del catálogo se elige como especial y conserva el otro extremo", async ({ page }) => {

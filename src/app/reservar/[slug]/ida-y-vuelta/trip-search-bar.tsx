@@ -6,6 +6,7 @@ import { TemporalField } from "@/components/temporal/temporal-field";
 import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import { IconoAvion, IconoPin } from "@/components/route-place-icons";
+import { RouteSwapButton } from "@/components/route-swap-button";
 import { RoutePlacePicker } from "@/components/route-place-picker";
 import Link from "next/link";
 import "./private-trip-search.css";
@@ -540,22 +541,15 @@ export function TripSearchBar({
 
   function botonInvertir() {
     return onPedirOrden ? (
-      <button
-        type="button"
-        className="trip-search-swap"
-        aria-label={unified ? "Invertir origen y destino" : "Invertir: cambiar desde y hacia"}
+      <RouteSwapButton
+        label={unified ? "Invertir origen y destino" : "Invertir: cambiar desde y hacia"}
         disabled={routeFields?.pending}
-        title="Invertir"
         onClick={() => {
           setAbierto(null);
           if (unified && routeFields) routeFields.swap();
           else onPedirOrden(sentidoBase === "ARRIVAL" ? "DEPARTURE" : "ARRIVAL");
         }}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 8h11" /><path d="m14 5 3 3-3 3" /><path d="M18 16H7" /><path d="m10 13-3 3 3 3" />
-        </svg>
-      </button>
+      />
     ) : null;
   }
 
