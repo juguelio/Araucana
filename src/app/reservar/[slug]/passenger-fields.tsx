@@ -35,7 +35,7 @@ export const initialPassenger: PassengerForm = {
   phone: "",
   documentType: "DNI",
   documentId: "",
-  nationality: ""
+  nationality: "Argentina"
 };
 
 const nationalityOptionsCache = getCountryOptions();

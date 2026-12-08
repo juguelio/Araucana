@@ -75,7 +75,7 @@ export function ChapelcoCheckoutForm({ route, initialAvailability }: ChapelcoChe
   const [pickupPoint, setPickupPoint] = useState<PickupPoint | null>(null);
   const pickupName = nameOverride || (pickupPoint ? pickupAddress.split(",")[0].trim().slice(0, 120) : "");
   const [pickupNotes, setPickupNotes] = useState("");
-  const [passenger, setPassenger] = useState<PassengerForm>(initialPassenger);
+  const [passenger, setPassenger] = useState<PassengerForm>({ ...initialPassenger, nationality: "" });
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const formRef = useRef<HTMLFormElement>(null);
 

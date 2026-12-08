@@ -531,15 +531,24 @@ for (const sale of ["familia", "discapacidad", "agencia"] as const) {
       await page.getByLabel(/Precio total de la reserva/).fill("2500,01");
       await expect(page.locator("aside .price")).toContainText(/2\.?500,01/);
     }
+    const nationality = page.getByRole("combobox", { name: /Nacionalidad/ });
+    await expect(nationality).toHaveValue("Argentina");
+    if (sale === "agencia") {
+      await nationality.fill("Chile");
+      await page.getByRole("option", { name: "Chile", exact: true }).click();
+    }
+    if (sale === "discapacidad") await nationality.fill("");
     await page.getByLabel("Nombre", { exact: true }).fill("Luz");
     await page.getByLabel("Apellido", { exact: true }).fill(sale);
     await page.getByLabel("Codigo de pais").selectOption("+54");
     await page.getByLabel("Telefono", { exact: true }).fill("9 294 400 0000");
     await page.getByRole("button", { name: "Crear reserva", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
-    const bookings = await db.reservation.findMany({ where: { scheduleId: schedule.id }, include: { payment: true, ticket: true, serviceTickets: true } });
+    const bookings = await db.reservation.findMany({ where: { scheduleId: schedule.id }, include: { passenger: true, payment: true, ticket: true, serviceTickets: true } });
     expect(bookings).toHaveLength(1);
     const booking = bookings[0];
+    const nationalities = { familia: "Argentina", agencia: "Chile", discapacidad: null };
+    expect(booking.passenger.nationality).toBe(nationalities[sale]);
     const cents = sale === "familia" ? 975000 : sale === "agencia" ? 250001 : 0;
     expect(booking).toMatchObject({ totalCents: cents, passengerCount: sale === "familia" ? 3 : sale === "agencia" ? 28 : 1,
       halfFareCount: sale === "familia" ? 1 : 0, freeFareCount: sale === "familia" ? 1 : 0,
