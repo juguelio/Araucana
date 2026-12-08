@@ -62,11 +62,12 @@ for (const ancho of [1280, 390]) {
     const row = page.locator(".reservas-fila").filter({ hasText: "Fila Click" });
     const opciones = row.getByLabel(/^Más opciones de/);
     await opciones.click();
-    const editar = row.getByRole("link", { name: "Editar reserva" });
-    await expect(editar).toBeVisible();
+    const menu = row.locator(".menu-fila-lista");
+    await expect(menu).toBeVisible();
+    await expect(menu.getByText(/^(Ver reserva|Editar reserva|Subir comprobante)$/)).toHaveCount(0);
+    await menu.getByRole("button", { name: "Cancelar reserva" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page).toHaveURL(listado);
-    await editar.click();
-    await expect(page).toHaveURL(`/admin/reservas/${code}/editar`);
   });
 }
 

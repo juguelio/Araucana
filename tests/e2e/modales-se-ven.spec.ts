@@ -96,8 +96,6 @@ test("los modales de Reservas flotan, entran en la ventana y se cierran", async 
   await expect(fila).toHaveCount(1);
   await abreYSeVe(page, fila.getByRole("button", { name: /Ver estado y pago/ }), "estado-y-pago");
   await abreYSeVe(page, fila.getByRole("button", { name: "Registrar pago" }), "registrar-pago");
-  for (const [nombre, boton] of [["comprobante", /Subir comprobante|Ver comprobante/], ["cancelar", "Cancelar reserva"]] as const) {
-    await fila.locator("summary.menu-fila-boton").click();
-    await abreYSeVe(page, fila.getByRole("button", { name: boton }), nombre);
-  }
+  await fila.locator("summary.menu-fila-boton").click();
+  await abreYSeVe(page, fila.getByRole("button", { name: "Cancelar reserva" }), "cancelar");
 });

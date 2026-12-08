@@ -33,16 +33,6 @@ describe("estadoDeFila: una etiqueta y una acción por reserva (listado del 20-n
     expect(estadoDeFila({ ...base, paymentStatus: "APPROVED" }, { esAdmin: false })).toMatchObject({ etiqueta: "Pagada · sin confirmar", accion: "confirmar" });
   });
 
-  it("pagada sin comprobante: la fila ofrece subirlo aunque el pago ya esté registrado", () => {
-    const estado = estadoDeFila({ ...base, paymentStatus: "APPROVED" }, { esAdmin: false });
-    expect(estado).toMatchObject({ etiqueta: "Pagada · sin confirmar", accion: "confirmar", puedeSubirComprobante: true });
-    expect(estadoDeFila({ ...base, status: "CONFIRMED", paymentStatus: "APPROVED" }, { esAdmin: false }).puedeSubirComprobante).toBe(true);
-  });
-
-  it("con el comprobante ya validado no se ofrece reemplazarlo", () => {
-    expect(estadoDeFila({ ...base, status: "CONFIRMED", paymentStatus: "APPROVED", hasReceipt: true }, { esAdmin: false }).puedeSubirComprobante).toBe(false);
-  });
-
   it("confirmada y pagada: la acción es mandar el voucher por WhatsApp", () => {
     expect(estadoDeFila({ ...base, status: "CONFIRMED", paymentStatus: "APPROVED" }, { esAdmin: false })).toMatchObject({
       etiqueta: "Pagada",
@@ -62,7 +52,7 @@ describe("estadoDeFila: una etiqueta y una acción por reserva (listado del 20-n
   it("tarifa sin cargo: la documentación la revisa sólo un admin", () => {
     const docs = { ...base, status: "DOCUMENTATION_PENDING", paymentProvider: "DISABILITY_DOCUMENT", hasReceipt: true, receiptUploadedAt: new Date() };
     expect(estadoDeFila(docs, { esAdmin: true })).toMatchObject({ etiqueta: "Documentación por revisar", accion: "aprobar-documentacion" });
-    expect(estadoDeFila(docs, { esAdmin: false })).toMatchObject({ etiqueta: "Docs pendientes", canViewReceipt: false, puedeSubirComprobante: false });
+    expect(estadoDeFila(docs, { esAdmin: false })).toMatchObject({ etiqueta: "Docs pendientes", canViewReceipt: false });
   });
 });
 

@@ -30,6 +30,7 @@ import { MenuFila } from "@/components/admin-list/menu-fila";
 import { estadoDeFila, etiquetaDeAccion, motivoDeCancelacion, type EstadoDeFila } from "./estado-fila";
 import { ComprobanteViewer, fechaDeSubida } from "./comprobante-viewer";
 import { ReceiptUploadForm } from "./receipt-upload-form";
+import { politicaDeComprobante } from "@/lib/payments/receipt-policy";
 import "@/components/admin-list/pagination.css";
 import "./reservas.css";
 import { isAdminRole } from "@/lib/auth/roles";
@@ -168,7 +169,7 @@ function RegistrarPagoForm({ reservation, listQuery }: { reservation: AdminReser
       <input type="hidden" name="operation" value="payment" />
       <input type="hidden" name="expectedTotalCents" value={reservation.totalCents} />
       <p>Registrá el pago cuando hayas recibido el total de <strong>{formatTotal(reservation)}</strong>.</p>
-      <FormaDePagoCampo />
+      <FormaDePagoCampo tarjetas />
       <label>Referencia (opcional)<input name="reference" maxLength={120} /></label>
       <label>
         Comprobante (opcional)
@@ -217,17 +218,20 @@ function RevisarDocumentacionForm({ reservation, listQuery }: { reservation: Adm
 function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: AdminReservationRowDto; estado: EstadoDeFila; listQuery: string }) {
   const detailPath = `/admin/reservas/${reservation.code}`;
   const muestraPagoAprobado = estado.pagada && !estado.cancelada && estado.canViewReceipt;
-  const puedeQuitarPago = canCorrectManualPayment(reservation.status, {
+  const pago = {
     provider: reservation.paymentProvider ?? "",
-    status: reservation.paymentStatus ?? ""
-  });
+    status: reservation.paymentStatus ?? "",
+    hasReceipt: reservation.hasReceipt
+  };
+  const puedeQuitarPago = canCorrectManualPayment(reservation.status, pago);
+  const puedeAdjuntar = politicaDeComprobante(reservation.status, pago) === "adjuntar";
   const tieneComprobanteAprobado = muestraPagoAprobado && reservation.hasReceipt;
   const modalClassName = tieneComprobanteAprobado
     ? "reservas-modal-pago-aprobado"
     : estado.validaPagoManual ? "reservas-modal-comprobante" : undefined;
   return (
     <RowModal
-      key={reservation.paymentStatus}
+      key={`${reservation.status}-${reservation.paymentStatus}`}
       triggerLabel={`${estado.etiqueta}${tieneComprobanteAprobado ? " con comprobante" : ""}. Ver estado y pago`}
       trigger={<span className="pill pill-estado pill-tabla" data-tono={tieneComprobanteAprobado ? "pagada-con-comprobante" : estado.tono}>{estado.etiqueta}</span>}
       eyebrow="Estado y pago"
@@ -239,7 +243,9 @@ function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: Adm
         <ComprobanteViewer href={`${detailPath}/comprobante`} fileName={reservation.receiptFileName} subido={fechaDeSubida(reservation.receiptUploadedAt)} />
       ) : null}
       <div className="reservas-modal-acciones-estado">
-        {muestraPagoAprobado && !tieneComprobanteAprobado ? <p className="muted">Este pago no tiene un comprobante adjunto.</p> : null}
+        {puedeAdjuntar ? (
+          <ReceiptUploadForm code={reservation.code} replace={false} />
+        ) : muestraPagoAprobado && !tieneComprobanteAprobado ? <p className="muted">Este pago no tiene un comprobante adjunto.</p> : null}
         {estado.validaPagoManual ? <ValidarPagoForm reservation={reservation} listQuery={listQuery} /> : null}
         {estado.revisaDocumentacion ? <RevisarDocumentacionForm reservation={reservation} listQuery={listQuery} /> : null}
         {/* Con comprobante subido la acción es validarlo: «Registrar pago» ahí confunde. */}
@@ -258,7 +264,7 @@ function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: Adm
         ) : null}
         {!estado.validaPagoManual && !estado.revisaDocumentacion && !estado.puedeRegistrarPago && reservation.status !== "PENDING_PAYMENT" ? (
           <p className="muted">
-            {estado.pagada ? "El pago está aprobado. Para corregir la forma de pago o el precio, editá la reserva." : "No hay acciones de pago disponibles para esta reserva."}
+            {estado.pagada && reservation.status === "CONFIRMED" ? "Reserva confirmada y pago aprobado." : "No hay acciones de pago disponibles para esta reserva."}
           </p>
         ) : null}
         {puedeQuitarPago && reservation.paymentUpdatedAt && (
@@ -269,7 +275,15 @@ function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: Adm
           </details>
         )}
         {!estado.cancelada ? (
-          <CancelarForm code={reservation.code} listQuery={listQuery} />
+          <details>
+            <summary className="danger-button reservas-accion-cancelar">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <circle cx="12" cy="12" r="9" /><path d="m6 6 12 12" />
+              </svg>
+              Cancelar reserva
+            </summary>
+            <CancelarForm code={reservation.code} listQuery={listQuery} submitLabel="Confirmar cancelación" />
+          </details>
         ) : (
           <form className="reservas-modal-form" action={manageReservationAction}>
             <Ocultos code={reservation.code} listQuery={listQuery} />
@@ -277,7 +291,9 @@ function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: Adm
             <button className="button" type="submit">Restituir reserva</button>
           </form>
         )}
-        <Link className="ghost-button" href={`${detailPath}/editar`}>Editar reserva</Link>
+        {!(reservation.hasReceipt && estado.canViewReceipt) && (
+          <Link className="ghost-button" href={`${detailPath}/editar`}>Editar reserva</Link>
+        )}
       </div>
     </RowModal>
   );
@@ -308,7 +324,6 @@ function FilaDeReserva({
     comprobanteMessage({ firstName: reservation.passenger.split(" ")[0], shortCode: codigo, kind: comprobante, url: comprobanteUrl })
   );
   const companero = reservation.roundTripPartner;
-  const conComprobante = estado.puedeSubirComprobante || (reservation.hasReceipt && estado.canViewReceipt);
   const pideAtencion = estado.accion === "validar-pago" || estado.accion === "aprobar-documentacion";
   const motivo = motivoDeCancelacion(reservation);
   const accion = etiquetaDeAccion(estado.accion);
@@ -377,8 +392,6 @@ function FilaDeReserva({
       </div>
       <div className="reservas-fila-menu">
         <MenuFila etiqueta={`Más opciones de ${subtitulo}`}>
-          <Link className="menu-fila-item" href={detailPath}>Ver reserva</Link>
-          <Link className="menu-fila-item" href={`${detailPath}/editar`}>Editar reserva</Link>
           {whatsappUrl && estado.accion !== "whatsapp" ? (
             <a className="menu-fila-item" href={whatsappUrl} rel="noopener noreferrer" target="_blank">Enviar {comprobanteNombre} por WhatsApp</a>
           ) : null}
@@ -386,24 +399,11 @@ function FilaDeReserva({
           <span className="menu-fila-copiar" data-mantener>
             <CopiarVoucher url={comprobanteUrl} kind={comprobante} />
           </span>
-          {conComprobante ? (
-            <RowModal
-              triggerLabel={reservation.hasReceipt && estado.canViewReceipt ? "Ver comprobante" : "Subir comprobante"}
-              triggerClassName="menu-fila-item"
-              trigger={reservation.hasReceipt && estado.canViewReceipt ? "Ver comprobante" : "Subir comprobante"}
-              eyebrow="Comprobante"
-              title={reservation.hasReceipt ? (reservation.receiptFileName ?? "Comprobante cargado") : "Sin comprobante"}
-              subtitle={subtitulo}
-              modalClassName="reservas-modal-comprobante"
-            >
-              {reservation.hasReceipt && estado.canViewReceipt ? (
-                <ComprobanteViewer href={`${detailPath}/comprobante`} fileName={reservation.receiptFileName} subido={fechaDeSubida(reservation.receiptUploadedAt)} />
-              ) : null}
-              {estado.puedeSubirComprobante ? (
-                <ReceiptUploadForm code={reservation.code} replace={reservation.hasReceipt} />
-              ) : (
-                <p className="muted">El pago ya no admite un comprobante nuevo.</p>
-              )}
+          {reservation.hasReceipt && estado.canViewReceipt ? (
+            <RowModal trigger="Ver comprobante" triggerLabel="Ver comprobante" triggerClassName="menu-fila-item"
+              eyebrow="Comprobante" title={reservation.receiptFileName ?? "Comprobante cargado"}
+              subtitle={subtitulo} modalClassName="reservas-modal-comprobante">
+              <ComprobanteViewer href={`${detailPath}/comprobante`} fileName={reservation.receiptFileName} subido={fechaDeSubida(reservation.receiptUploadedAt)} />
             </RowModal>
           ) : null}
           {!estado.cancelada ? (

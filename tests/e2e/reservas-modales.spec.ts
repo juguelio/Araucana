@@ -14,23 +14,24 @@ const db = new PrismaClient({ datasourceUrl: process.env.E2E_DATABASE_URL });
 const suffix = randomUUID();
 const email = `modales-${suffix}@example.com`;
 const password = `Test-${suffix}`;
-const codes = { pago: "", estado: "", comprobante: "", borrar: "", editar: "", pagada: "", pagadaSinArchivo: "", quitarPago: "", cancelar: "" };
+const codes = { pago: "", estado: "", comprobante: "", borrar: "", editar: "", pagada: "", pagadaSinArchivo: "", pagadaPorConfirmar: "", quitarPago: "", cancelar: "" };
 
 test.beforeAll(async () => {
   await db.user.create({ data: { email, name: "Admin modales", role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(password, 10) } });
   const route = await db.travelRoute.create({ data: { slug: `modales-${suffix}`, from: "Origen", to: "Destino", via: "Directo", durationMin: 60, priceCents: 1500000, category: "Argentina", description: "Prueba aislada", stops: [] } });
-  const vehicle = await db.vehicle.create({ data: { name: `Modales ${suffix}`, seats: { create: Array.from({ length: 8 }, (_, i) => ({ number: String(i + 1), row: i + 1, column: 1 })) } } });
+  const vehicle = await db.vehicle.create({ data: { name: `Modales ${suffix}`, seats: { create: Object.keys(codes).map((_, i) => ({ number: String(i + 1), row: i + 1, column: 1 })) } } });
   const day = new Date(Date.now() + 86400000 * 12).toISOString().slice(0, 10);
   const schedule = await db.schedule.create({ data: { routeId: route.id, vehicleId: vehicle.id, departureAt: new Date(`${day}T12:00:00-03:00`), arrivalAt: new Date(`${day}T13:00:00-03:00`), status: "OPEN" } });
   for (const key of Object.keys(codes) as Array<keyof typeof codes>) {
     const code = `ARC-2611-${randomUUID().replaceAll("-", "").toUpperCase()}`;
     const conComprobante = key === "pagada" || key === "quitarPago";
-    const pagada = conComprobante || key === "pagadaSinArchivo";
+    const confirmada = conComprobante || key === "pagadaSinArchivo";
+    const pagada = confirmada || key === "pagadaPorConfirmar";
     codes[key] = code;
     await db.reservation.create({ data: {
       code, shortCode: createReservationShortCode(), route: { connect: { id: route.id } }, schedule: { connect: { id: schedule.id } },
       bookingMode: key === "quitarPago" ? "CHARTER" : "SEATED",
-      passengerCount: 1, status: pagada ? "CONFIRMED" : "PENDING_PAYMENT", totalCents: 1500000, currency: "ARS",
+      passengerCount: 1, status: confirmada ? "CONFIRMED" : "PENDING_PAYMENT", totalCents: 1500000, currency: "ARS",
       passenger: { create: { firstName: "Modal", lastName: key, email: "modal@example.com", phone: "+5492944000000", documentType: "DNI", documentId: "30111222" } },
       payment: { create: {
         provider: "MANUAL", status: pagada ? "APPROVED" : "PENDING", amountCents: 1500000, currency: "ARS",
@@ -66,7 +67,10 @@ test("«Registrar pago» abre el modal y registra el pago", async ({ page }) => 
   await row.getByRole("button", { name: "Registrar pago" }).click();
   const modal = page.getByRole("dialog");
   await expect(modal).toContainText("$ 15.000");
-  await modal.getByLabel("Forma de pago").selectOption("Tarjeta");
+  const medios = modal.getByRole("group", { name: "Forma de pago" });
+  await expect(medios.getByRole("radio", { name: "Sin indicar" })).toBeChecked();
+  await medios.getByText("Tarjeta", { exact: true }).click();
+  await expect(medios.getByRole("radio", { name: "Tarjeta" })).toBeChecked();
   await modal.getByRole("button", { name: "Registrar pago" }).click();
   await expect(page.getByText("Pago registrado.")).toBeVisible();
   const saved = await db.reservation.findUniqueOrThrow({ where: { code: codes.pago }, include: { payment: true } });
@@ -80,7 +84,13 @@ test("«Pagada» muestra el comprobante y permite quitar el pago desde el listad
   await expect(etiquetaSinArchivo).not.toHaveCSS("background-color", "rgb(62, 91, 62)");
   const receiptPath = `/admin/reservas/${codes.pagada}/comprobante`;
   await page.route(receiptPath, (route) => route.fulfill({ path: "public/logo.png", contentType: "image/png" }));
-  await page.goto(`/admin/reservas?code=${codes.pagada}`);
+  const row = await fila(page, codes.pagada);
+  await row.getByLabel(/^Más opciones de/).click();
+  await row.getByRole("button", { name: "Ver comprobante" }).click();
+  const adjunto = page.getByRole("dialog");
+  await expect(adjunto.getByRole("img", { name: "Comprobante pago.png" })).toBeVisible();
+  await expect(adjunto.locator('input[type="file"]')).toHaveCount(0);
+  await adjunto.getByRole("button", { name: "Cerrar" }).click();
   const pagada = page.getByRole("button", { name: "Pagada con comprobante. Ver estado y pago" });
   await expect(pagada.getByText("Pagada")).toHaveCSS("background-color", "rgb(62, 91, 62)");
   await expect(pagada.getByText("Pagada")).toHaveCSS("color", "rgb(255, 255, 255)");
@@ -89,10 +99,14 @@ test("«Pagada» muestra el comprobante y permite quitar el pago desde el listad
   const modal = page.getByRole("dialog", { name: /^Pagada/ });
   const receipt = modal.getByRole("img", { name: "Comprobante pago.png" });
   const reason = modal.getByLabel("Motivo de la cancelación");
+  await expect(modal.getByRole("link", { name: "Editar reserva" })).toHaveCount(0);
+  await expect(modal.getByText("Quitar pago", { exact: true })).toBeVisible();
   await expect(receipt).toHaveAttribute("src", receiptPath);
   await expect(receipt).toBeVisible();
+  await expect(reason).toBeHidden();
+  await modal.getByText("Cancelar reserva", { exact: true }).click();
   await expect(reason).toBeVisible();
-  await expect(modal.getByRole("button", { name: "Cancelar reserva" })).toBeVisible();
+  await expect(modal.getByRole("button", { name: "Confirmar cancelación" })).toBeVisible();
 
   const receiptDesktop = (await receipt.boundingBox())!;
   const reasonDesktop = (await reason.boundingBox())!;
@@ -114,6 +128,36 @@ test("«Pagada» muestra el comprobante y permite quitar el pago desde el listad
   await expect(page.getByRole("button", { name: "Confirmada · pago pendiente. Ver estado y pago" })).toBeVisible();
   const reserva = await db.reservation.findUniqueOrThrow({ where: { code: codes.pagada }, include: { payment: true } });
   expect(reserva).toMatchObject({ status: "CONFIRMED", payment: { status: "PENDING", receiptBlobPathname: "local/pago.png" } });
+});
+
+test("una reserva pagada sin archivo permite adjuntar, confirmar y cancelar con motivo", async ({ page }) => {
+  const code = codes.pagadaPorConfirmar;
+  const row = await fila(page, code);
+  await row.getByRole("button", { name: "Pagada · sin confirmar. Ver estado y pago" }).click();
+  const modal = page.getByRole("dialog");
+  await expect(modal.getByRole("link", { name: "Editar reserva" })).toBeVisible();
+  await expect(modal.getByLabel("Archivo del comprobante")).toBeVisible();
+  await modal.getByRole("button", { name: "Confirmar reserva", exact: true }).click();
+  await expect(modal).toHaveCount(0);
+  await row.getByRole("button", { name: "Pagada. Ver estado y pago" }).click();
+  await expect(modal.getByText("Reserva confirmada y pago aprobado.")).toBeVisible();
+  await modal.getByLabel("Archivo del comprobante").setInputFiles({
+    name: "pago.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%prueba\n")
+  });
+  await modal.getByRole("button", { name: "Subir comprobante" }).click();
+  await expect(modal.getByRole("alert")).toContainText(/carga de comprobantes no está disponible/);
+  const motivo = modal.getByLabel("Motivo de la cancelación");
+  await expect(motivo).toBeHidden();
+  await modal.getByText("Cancelar reserva", { exact: true }).click();
+  await modal.getByRole("button", { name: "Confirmar cancelación" }).click();
+  await expect(motivo).toBeFocused();
+  expect((await db.reservation.findUniqueOrThrow({ where: { code } })).status).toBe("CONFIRMED");
+  await motivo.fill("El pasajero canceló el viaje");
+  await modal.getByRole("button", { name: "Confirmar cancelación" }).click();
+  await expect(row.getByRole("button", { name: "Cancelada. Ver estado y pago" })).toBeVisible();
+  expect(await db.reservation.findUniqueOrThrow({ where: { code } })).toMatchObject({
+    status: "CANCELLED", cancellationReason: "El pasajero canceló el viaje"
+  });
 });
 
 test("Editar y Ver reserva permiten quitar un cobro manual y el voucher reúne las opciones para compartir", async ({ page }) => {
@@ -170,10 +214,13 @@ test("la etiqueta «Por cobrar» abre el modal de estado: registrar pago, cancel
   const row = await fila(page, codes.estado);
   await row.getByRole("button", { name: "Por cobrar. Ver estado y pago" }).click();
   const modal = page.getByRole("dialog");
-  await expect(modal.getByLabel("Forma de pago")).toBeVisible();
+  await expect(modal.getByRole("group", { name: "Forma de pago" })).toBeVisible();
   await expect(modal.getByRole("button", { name: "Confirmar reserva" })).toBeDisabled();
+  await expect(modal.getByLabel("Motivo de la cancelación")).toBeHidden();
+  await expect(modal.getByRole("button", { name: "Confirmar cancelación" })).toBeHidden();
+  await modal.getByText("Cancelar reserva", { exact: true }).click();
   await modal.getByLabel("Motivo de la cancelación").fill("El pasajero no viaja");
-  await modal.getByRole("button", { name: "Cancelar reserva" }).click();
+  await modal.getByRole("button", { name: "Confirmar cancelación" }).click();
   await expect(page.getByText("Reserva cancelada.")).toBeVisible();
   const cancelada = await db.reservation.findUniqueOrThrow({ where: { code: codes.estado } });
   expect(cancelada.status).toBe("CANCELLED");
@@ -185,26 +232,26 @@ test("la etiqueta «Por cobrar» abre el modal de estado: registrar pago, cancel
   expect((await db.reservation.findUniqueOrThrow({ where: { code: codes.estado } })).status).not.toBe("CANCELLED");
 });
 
-test("la etiqueta del pago abre sus opciones", async ({ page }) => {
+test("Por cobrar permite elegir Otro o un medio de pago desde las tarjetas en celular", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   const row = await fila(page, codes.comprobante);
-  await row.getByRole("button", { name: /^Pago: Pendiente/ }).click();
+  await row.getByRole("button", { name: "Por cobrar. Ver estado y pago" }).click();
   const modal = page.getByRole("dialog");
-  await expect(modal.getByRole("heading", { name: /Pendiente · \$ 15\.000/ })).toBeVisible();
-  await expect(modal.getByLabel("Forma de pago")).toBeVisible();
-  await page.screenshot({ path: "/tmp/araucana-reservas-modal-pago.png" });
-  await modal.getByRole("button", { name: "Cerrar" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const medios = modal.getByRole("group", { name: "Forma de pago" });
+  await expect(medios.getByRole("radio")).toHaveCount(5);
+  await medios.getByText("Otro", { exact: true }).click();
+  await modal.getByLabel("Otra forma de pago").fill("Cheque");
+  await medios.getByText("Transferencia", { exact: true }).click();
+  await expect(modal.getByLabel("Otra forma de pago")).toHaveCount(0);
+  await expect(medios.getByRole("radio", { name: "Transferencia" })).toBeChecked();
 });
 
-test("«Subir comprobante» abre el modal y muestra el resultado ahí mismo", async ({ page }) => {
-  const row = await fila(page, codes.comprobante);
-  await row.getByRole("button", { name: "Subir comprobante" }).click();
-  const modal = page.getByRole("dialog");
-  await modal.getByLabel("Archivo del comprobante").setInputFiles({ name: "comprobante.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%prueba\n") });
-  await modal.getByRole("button", { name: "Subir comprobante" }).click();
-  // Sin almacenamiento de archivos en la base aislada: la subida responde con el motivo, dentro del modal.
-  await expect(modal.getByRole("alert")).toContainText(/carga de comprobantes no está disponible/);
-  await expect(page.getByRole("dialog")).toHaveCount(1);
+test("Editar permite subir el comprobante y muestra el resultado en esa sección", async ({ page }) => {
+  await page.goto(`/admin/reservas/${codes.comprobante}/editar`);
+  const seccion = page.getByRole("region", { name: "Comprobante", exact: true });
+  await seccion.getByLabel("Archivo del comprobante").setInputFiles({ name: "comprobante.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%prueba\n") });
+  await seccion.getByRole("button", { name: "Subir comprobante" }).click();
+  await expect(seccion.getByRole("alert")).toContainText(/carga de comprobantes no está disponible/);
 });
 
 test("Editar permite cancelar con motivo desde un modal", async ({ page }) => {

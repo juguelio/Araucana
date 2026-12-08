@@ -1,6 +1,5 @@
 import { canRegisterManualPayment } from "@/lib/booking/admin-price";
 import { DISABILITY_DOCUMENT_PROVIDER, DISABILITY_PENDING_STATUS } from "@/lib/booking/disability-fare";
-import { politicaDeComprobante } from "@/lib/payments/receipt-policy";
 import type { AdminReservationRowDto } from "@/lib/booking/types";
 
 export type TonoDeEstado = "ok" | "atencion" | "grave" | "normal";
@@ -34,7 +33,6 @@ export type EstadoDeFila = {
   disabilityFare: boolean;
   canViewReceipt: boolean;
   puedeRegistrarPago: boolean;
-  puedeSubirComprobante: boolean;
   validaPagoManual: boolean;
   revisaDocumentacion: boolean;
   cancelada: boolean;
@@ -56,11 +54,6 @@ export function estadoDeFila(reserva: Fila, { esAdmin }: { esAdmin: boolean }): 
   const canViewReceipt = !disabilityFare || esAdmin;
   const pago = reserva.paymentProvider && reserva.paymentStatus ? { provider: reserva.paymentProvider, status: reserva.paymentStatus } : null;
   const puedeRegistrarPago = canRegisterManualPayment(reserva.status, reserva.totalCents, pago);
-  // Misma regla que el guard del servidor (receipt-policy): esperando comprobante, o adjuntarlo a un
-  // pago ya registrado que quedó sin archivo. Reemplazar uno validado sigue cerrado.
-  const puedeSubirComprobante = politicaDeComprobante(reserva.status, pago
-    ? { provider: pago.provider, status: pago.status, hasReceipt: reserva.hasReceipt }
-    : null) !== "bloqueado" && (!disabilityFare || esAdmin);
   const validaPagoManual = !disabilityFare && reserva.hasReceipt && reserva.status === "PENDING_PAYMENT" && reserva.paymentStatus === "PENDING";
   const revisaDocumentacion = disabilityFare && canViewReceipt && reserva.hasReceipt && reserva.status === DISABILITY_PENDING_STATUS &&
     reserva.paymentStatus === "PENDING" && Boolean(reserva.receiptUploadedAt);
@@ -89,7 +82,7 @@ export function estadoDeFila(reserva: Fila, { esAdmin }: { esAdmin: boolean }): 
   else if (reserva.status === "PENDING_PAYMENT" && pagada) accion = "confirmar";
   else if (!cancelada && reserva.passengerPhone.trim()) accion = "whatsapp";
 
-  return { etiqueta, tono, accion, disabilityFare, canViewReceipt, puedeRegistrarPago, puedeSubirComprobante, validaPagoManual, revisaDocumentacion, cancelada, pagada };
+  return { etiqueta, tono, accion, disabilityFare, canViewReceipt, puedeRegistrarPago, validaPagoManual, revisaDocumentacion, cancelada, pagada };
 }
 
 /**
