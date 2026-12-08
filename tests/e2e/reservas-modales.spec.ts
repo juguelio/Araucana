@@ -85,7 +85,7 @@ test("«Registrar pago» abre el modal y registra el pago", async ({ page }) => 
   expect(saved.payment?.method).toBe("Tarjeta");
 });
 
-test("«Pagada» muestra el comprobante y permite quitar el pago desde el listado", async ({ page }) => {
+test("«Pagada» muestra el comprobante y permite editar la reserva o quitar el pago desde el listado", async ({ page }) => {
   const sinArchivo = await fila(page, codes.pagadaSinArchivo);
   const etiquetaSinArchivo = sinArchivo.getByRole("button", { name: "Pagada. Ver estado y pago" }).getByText("Pagada");
   await expect(etiquetaSinArchivo).not.toHaveCSS("background-color", "rgb(62, 91, 62)");
@@ -106,7 +106,11 @@ test("«Pagada» muestra el comprobante y permite quitar el pago desde el listad
   const modal = page.getByRole("dialog", { name: /^Pagada/ });
   const receipt = modal.getByRole("img", { name: "Comprobante pago.png" });
   const reason = modal.getByLabel("Motivo de la cancelación");
-  await expect(modal.getByRole("link", { name: "Editar reserva" })).toHaveCount(0);
+  await modal.getByRole("link", { name: "Editar reserva" }).click();
+  await expect(page).toHaveURL(new RegExp(`/admin/reservas/${codes.pagada}/editar$`));
+  await expect(page.getByRole("heading", { name: "Editar reserva", exact: true })).toBeVisible();
+  await fila(page, codes.pagada);
+  await pagada.click();
   await expect(modal.getByText("Quitar pago", { exact: true })).toBeVisible();
   await expect(receipt).toHaveAttribute("src", receiptPath);
   await expect(receipt).toBeVisible();

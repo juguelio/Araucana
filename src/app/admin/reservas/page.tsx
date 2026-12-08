@@ -292,9 +292,7 @@ function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: Adm
               <button className="button" type="submit">Restituir reserva</button>
             </form>
           )}
-          {!(reservation.hasReceipt && estado.canViewReceipt) && (
-            <Link className="reservas-accion-secundaria" href={`${detailPath}/editar`}>Editar reserva</Link>
-          )}
+          <Link className="reservas-accion-secundaria" href={`${detailPath}/editar`}>Editar reserva</Link>
           {tieneArchivo && registraPago && (
             <details name="acciones-de-reserva">
               <summary className="reservas-accion-secundaria"><span>Ver comprobante</span><span className="reservas-volver">Volver</span></summary>
