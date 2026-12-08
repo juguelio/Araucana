@@ -26,7 +26,9 @@ export type PagoDeSueldo = { userId: string; amountCents: number; currency: stri
  */
 export type AdelantoDeSueldo = { userId: string; amountCents: number; currency: string; voidedAt?: Date | null };
 
-export type BaseDeChofer = { driverId: string; dias: number; salidas: number; horas: number };
+export type BaseDeChofer = { driverId: string; dias: number; salidas: number; horas: number;
+  /** Horas extras del mes (8-dic). Sólo viene cuando las horas salen de la Jornada (pestaña Sueldos). */
+  extras?: number; diasConExtras?: number };
 
 export type EstadoDeSueldo = "pagado" | "parcial" | "pendiente" | "de-mas" | "sin-sueldo";
 
@@ -119,7 +121,7 @@ export function sueldosDelMes(
         // El estado también cuenta los adelantos: si ya cobró todo, no está «parcial».
         estado: estadoDeSueldo(sueldoCents, pagadoCents + adelantoCents),
         base: delChofer
-          ? { dias: delChofer.dias, salidas: delChofer.salidas, horas: delChofer.horas }
+          ? { dias: delChofer.dias, salidas: delChofer.salidas, horas: delChofer.horas, extras: delChofer.extras, diasConExtras: delChofer.diasConExtras }
           : persona.rol === "DRIVER"
             ? { dias: 0, salidas: 0, horas: 0 }
             : null

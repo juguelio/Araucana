@@ -153,7 +153,7 @@ export function filtrarLiquidaciones(filas: readonly FilaDeSueldo[], filtros: Fi
   });
 }
 
-export const ORDEN_DE_LIQUIDACIONES = ["persona", "dias", "salidas", "horas", "sueldo", "pagado", "adelantos", "falta", "estado"] as const;
+export const ORDEN_DE_LIQUIDACIONES = ["persona", "dias", "salidas", "horas", "extras", "sueldo", "pagado", "adelantos", "falta", "estado"] as const;
 export type OrdenDeLiquidacion = (typeof ORDEN_DE_LIQUIDACIONES)[number];
 export const ORDEN_DE_LIQUIDACIONES_POR_DEFECTO: OrdenDeListado<OrdenDeLiquidacion> = { columna: "persona", direccion: "asc" };
 
@@ -163,6 +163,7 @@ export function ordenarLiquidaciones(filas: readonly FilaDeSueldo[], orden: Orde
     dias: (fila) => fila.base?.dias ?? null,
     salidas: (fila) => fila.base?.salidas ?? null,
     horas: (fila) => fila.base?.horas ?? null,
+    extras: (fila) => fila.base?.extras ?? null,
     // Monedas distintas no se comparan entre sí: primero la moneda, después el importe.
     sueldo: (fila) => fila.sueldoCents === null ? null : `${fila.moneda} ${String(fila.sueldoCents).padStart(15, "0")}`,
     pagado: (fila) => `${fila.moneda} ${String(fila.pagadoCents).padStart(15, "0")}`,
@@ -175,8 +176,9 @@ export function ordenarLiquidaciones(filas: readonly FilaDeSueldo[], orden: Orde
 export const COLUMNAS_DE_LIQUIDACIONES = [
   { id: "persona", etiqueta: "Persona" },
   { id: "dias", etiqueta: "Días" },
-  { id: "salidas", etiqueta: "Salidas" },
+  { id: "salidas", etiqueta: "Servicios" },
   { id: "horas", etiqueta: "Horas" },
+  { id: "extras", etiqueta: "Extras" },
   { id: "sueldo", etiqueta: "Sueldo" },
   { id: "pagado", etiqueta: "Pagado" },
   { id: "adelantos", etiqueta: "Adelantos" },
@@ -185,7 +187,11 @@ export const COLUMNAS_DE_LIQUIDACIONES = [
 ] as const;
 
 export type ColumnaDeLiquidacion = (typeof COLUMNAS_DE_LIQUIDACIONES)[number]["id"];
-export const COLUMNAS_DE_LIQUIDACIONES_POR_DEFECTO = COLUMNAS_DE_LIQUIDACIONES.map((columna) => columna.id);
+// Días y servicios van como renglón chico dentro de «Horas» (8-dic): con «Extras» la tabla no entraba
+// a 1280 y «Falta» quedaba fuera de la vista. Siguen disponibles como columnas en «Columnas».
+const OPCIONALES_DE_LIQUIDACIONES = new Set<string>(["dias", "salidas"]);
+export const COLUMNAS_DE_LIQUIDACIONES_POR_DEFECTO = COLUMNAS_DE_LIQUIDACIONES
+  .filter((columna) => !OPCIONALES_DE_LIQUIDACIONES.has(columna.id)).map((columna) => columna.id);
 
 export function leerColumnasDeLiquidaciones(valor: string | string[] | undefined): ColumnaDeLiquidacion[] {
   const texto = Array.isArray(valor) ? valor.join(",") : valor;

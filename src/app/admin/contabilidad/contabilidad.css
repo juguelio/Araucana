@@ -74,6 +74,19 @@
 .cont-sueldos-tabla .cont-estado { font-size: 11px; }
 .cont-sueldos-tabla td[data-label="Persona"] a { font-weight: 800; }
 .cont-sueldos-tabla td small { display: block; color: var(--ink-muted); font-size: 12px; }
+/* Sueldos: horas extras (8-dic). */
+.cont-aviso-horas { margin: 8px 0 6px; padding: 8px 12px; border-left: 4px solid #d9a441; border-radius: 6px; background: color-mix(in srgb, #d9a441 12%, var(--surface)); font-size: 13px; }
+.cont-extras-plata { color: var(--primary-deep) !important; font-weight: 700; }
+.cont-fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cont-fieldset legend { font-weight: 700; padding: 0 4px; }
+.cont-form-ancho { grid-column: 1 / -1; }
+.cont-fieldset p { grid-column: 1 / -1; margin: 0; font-size: 13px; }
+@media (max-width: 760px) { .cont-fieldset { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  /* En la tarjeta del celular, el detalle de horas y extras va debajo del número, a la derecha. */
+  .cont-sueldos-tabla td[data-label="Horas"], .cont-sueldos-tabla td[data-label="Extras"] { flex-wrap: wrap; }
+  .cont-sueldos-tabla td[data-label="Horas"] small, .cont-sueldos-tabla td[data-label="Extras"] small { flex-basis: 100%; text-align: right; }
+}
 .cont-sueldos-tabla tr[data-estado="pendiente"] td:first-child, .cont-sueldos-tabla tr[data-estado="parcial"] td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
 .cont-sueldos-tabla tr[data-estado="sin-sueldo"] td:first-child { box-shadow: inset 4px 0 0 #d9a441; }
 .cont-estado { display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--primary-soft); color: var(--primary-deep); font-size: 12px; font-weight: 800; white-space: nowrap; }

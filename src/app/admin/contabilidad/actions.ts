@@ -7,6 +7,7 @@ import { cerrarMes, fechaYHora, reabrirMes } from "@/lib/accounting/cierre";
 import { createAccountingEntry, createDriverAdvance, parseAccountingEntryInput, registrarPagoDeSueldo, updateAccountingEntry, updateDriverAdvance, updateUserSalary, voidAccountingEntry, voidDriverAdvance } from "@/lib/accounting/service";
 import { mesDelReporteYpf } from "@/lib/accounting/fuel";
 import { setIvaInformativo } from "@/lib/accounting/iva";
+import { setConfigHorasExtras } from "@/lib/accounting/horas-extras-config";
 import { adjuntarComprobante, borrarComprobante, type AttachmentTarget } from "@/lib/accounting/attachments";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -519,4 +520,43 @@ export async function importarDatosFiscalesAction(formData: FormData): Promise<v
 
   // El motivo del error ya viene con punto final: no se le agrega otro.
   noticeRedirect("/admin/contabilidad", `${partes.join(" · ").replace(/\.+$/, "")}.`, mes, "viajes");
+}
+
+/**
+ * Horas extras (8-dic): cómo se cuentan los viajes largos, desde cuántas horas por día son extras y,
+ * si se cargan, el divisor del sueldo y el recargo para ver la plata. Queda auditado.
+ */
+export async function saveHorasExtrasAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const volver = value(formData, "volver") || "/admin/contabilidad?seccion=sueldos";
+  const numero = (clave: string) => {
+    const crudo = value(formData, clave).replace(",", ".");
+    if (!crudo) return null;
+    const n = Number(crudo);
+    return Number.isFinite(n) ? n : Number.NaN;
+  };
+  try {
+    const modo = value(formData, "criterio");
+    const tope = numero("tope");
+    const umbral = numero("umbral");
+    const divisor = numero("divisor");
+    const recargo = numero("recargo");
+    if (modo === "tope-diario" && (tope == null || Number.isNaN(tope) || tope < 1 || tope > 24)) {
+      throw new Error("Con tope diario, cargá cuántas horas por día suma el viaje largo (de 1 a 24).");
+    }
+    if (umbral == null || Number.isNaN(umbral) || umbral < 1 || umbral > 24) throw new Error("Las extras empiezan entre 1 y 24 horas por día.");
+    if (divisor != null && (Number.isNaN(divisor) || divisor < 1 || divisor > 744)) throw new Error("El divisor son las horas del mes: entre 1 y 744.");
+    if (recargo != null && (Number.isNaN(recargo) || recargo < 0 || recargo > 300)) throw new Error("El recargo va de 0 a 300 %.");
+    if ((divisor == null) !== (recargo == null)) throw new Error("Para ver la plata hacen falta los dos: el divisor y el recargo. Dejá los dos vacíos para ver sólo horas.");
+    await setConfigHorasExtras({
+      criterio: modo === "punta-a-punta" ? { modo: "punta-a-punta" } : modo === "tope-diario" ? { modo: "tope-diario", topeHoras: tope! } : null,
+      umbralDiario: umbral,
+      divisorMensual: divisor,
+      recargoPct: recargo
+    }, actor);
+  } catch (error) {
+    volverCon(error instanceof Error ? error.message : "No pudimos guardar las horas extras.", volver);
+  }
+  revalidateAccountingPaths();
+  volverCon("Horas extras guardadas.", volver);
 }

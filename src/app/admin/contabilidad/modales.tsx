@@ -5,6 +5,7 @@ import { TemporalField } from "@/components/temporal/temporal-field";
 import { RowModal } from "@/app/admin/reservas/row-modal";
 import type { AdminFormState } from "../form-state";
 import { EXPENSE_METHODS, EXPENSE_METHOD_LABELS } from "@/lib/accounting/types";
+import type { ConfigHorasExtras } from "@/lib/accounting/horas-de-choferes";
 import { ExpenseForm, type EgresoEditable } from "./expense-form";
 import { SalaryPaymentForm } from "./salary-payment-form";
 
@@ -336,6 +337,60 @@ export function ReabrirMes({ action, mes, mesLabel, seccion, closeKey }: {
         </label>
         <div className="form-actions span-2">
           <button className="button" type="submit">Reabrir {mesLabel}</button>
+        </div>
+      </form>
+    </RowModal>
+  );
+}
+
+/**
+ * Horas extras (8-dic): cómo se cuentan los viajes largos (todavía no definido por la empresa), desde
+ * cuántas horas por día son extras y, si se quiere ver la plata, el divisor del sueldo y el recargo.
+ */
+export function ConfigurarHorasExtras({ action, config, volver, closeKey }: {
+  action: (formData: FormData) => Promise<void>;
+  config: ConfigHorasExtras;
+  volver: string;
+  closeKey?: string;
+}) {
+  const modo = config.criterio?.modo ?? "";
+  return (
+    <RowModal trigger="Horas extras" triggerLabel="Configurar cómo se cuentan las horas extras" triggerClassName="ghost-button"
+      modalClassName="cont-modal" closeKey={closeKey} eyebrow="Sueldos" title="Cómo se cuentan las horas extras"
+      subtitle="Las horas salen de todos los servicios de la Jornada. Cambiar esto no toca ningún pago: sólo cómo se cuentan y se muestran las horas.">
+      <form className="admin-form-grid" action={action}>
+        <input type="hidden" name="volver" value={volver} />
+        <label className="cont-form-ancho">
+          Viajes largos (los que pasan de un día a otro)
+          <select name="criterio" defaultValue={modo}>
+            <option value="">Sin definir (de punta a punta)</option>
+            <option value="punta-a-punta">De punta a punta (noche incluida)</option>
+            <option value="tope-diario">Con tope por día (la noche no suma)</option>
+          </select>
+        </label>
+        <label>
+          Tope por día de viaje largo (horas)
+          <input name="tope" inputMode="decimal" placeholder="Ej: 12" defaultValue={config.criterio?.modo === "tope-diario" ? String(config.criterio.topeHoras) : ""} />
+          <small className="muted">Sólo con «Con tope por día».</small>
+        </label>
+        <label>
+          Extras desde (horas por día)
+          <input name="umbral" inputMode="decimal" required defaultValue={String(config.umbralDiario)} />
+        </label>
+        <fieldset className="cont-form-ancho cont-fieldset">
+          <legend>Para ver la plata (opcional)</legend>
+          <p className="muted">Valor hora = sueldo mensual ÷ divisor. La hora extra vale el valor hora más el recargo. Los dos los define el contador; vacíos, se ven sólo las horas.</p>
+          <label>
+            Divisor (horas del mes)
+            <input name="divisor" inputMode="decimal" defaultValue={config.divisorMensual ? String(config.divisorMensual) : ""} />
+          </label>
+          <label>
+            Recargo (%)
+            <input name="recargo" inputMode="decimal" defaultValue={config.recargoPct != null ? String(config.recargoPct) : ""} />
+          </label>
+        </fieldset>
+        <div className="form-actions cont-form-ancho">
+          <button className="button" type="submit">Guardar</button>
         </div>
       </form>
     </RowModal>

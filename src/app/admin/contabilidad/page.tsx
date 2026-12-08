@@ -48,17 +48,19 @@ import { argentinaDateKey, argentinaDayStart } from "@/lib/booking/admin-filters
 import { prisma } from "@/lib/db/prisma";
 import { terminalDe } from "@/lib/public-service/board";
 import { formatoHoras, resumenPorChofer } from "@/lib/public-service/workdays";
+import { horasExtrasDelMes } from "@/lib/accounting/horas-extras-config";
+import { plataDeExtras } from "@/lib/accounting/horas-de-choferes";
 import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
 import { instantesEnHusoArgentino, reporteDeOtroMes } from "@/lib/accounting/fuel";
 import { ivaInformativoActivo } from "@/lib/accounting/iva";
 import { egresosRecurrentes, etiquetaDeMes, mesesDelRango } from "@/lib/accounting/recurring";
 import { Recurrentes } from "./recurrentes";
-import { setIvaInformativoAction } from "./actions";
+import { saveHorasExtrasAction, setIvaInformativoAction } from "./actions";
 import { cerrarMesAction, createAdvanceAction, createExpenseAction, createSalaryPaymentAction, importarReporteYpfAction, reabrirMesAction, updateAdvanceAction, updateExpenseAction, updateSalaryAction, voidAdvanceAction, voidExpenseAction } from "./actions";
 import { DiaDeContabilidad } from "./dia-de-contabilidad";
 import { ComprobantesDeMovimiento } from "./comprobantes-de-movimiento";
 import { comprobantesDe } from "@/lib/accounting/attachments";
-import { AdelantoDeChofer, AnularAdelanto, AnularEgreso, CerrarMes, EditarAdelanto, EditarEgreso, EditarSueldo, NuevoEgreso, PagoDeSueldo, ReabrirMes } from "./modales";
+import { ConfigurarHorasExtras, AdelantoDeChofer, AnularAdelanto, AnularEgreso, CerrarMes, EditarAdelanto, EditarEgreso, EditarSueldo, NuevoEgreso, PagoDeSueldo, ReabrirMes } from "./modales";
 import { PendientesPorServicio } from "./pendientes-por-servicio";
 import { ViajesEspecialesEnContabilidad } from "./viajes-especiales";
 import "./contabilidad.css";
@@ -369,10 +371,23 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       conSueldo.push({ id: chofer.driverId, nombre: chofer.driverName, rol: "DRIVER", activo: false, sueldoCents: null, moneda: "ARS" });
     }
   }
+  // Pestaña Sueldos (8-dic): las horas salen de la Jornada, con todos los servicios (también los viajes
+  // largos), y se marcan las extras. Fuera de esta pestaña la base no se muestra y no se calcula.
+  const horasDelMes = seccion === "sueldos" ? await horasExtrasDelMes(mes) : null;
+  if (horasDelMes) {
+    const faltan = horasDelMes.choferes.map((c) => c.driverId).filter((id) => !conSueldo.some((persona) => persona.id === id));
+    if (faltan.length) {
+      for (const usuario of await prisma.user.findMany({ where: { id: { in: faltan } }, select: { id: true, name: true, email: true } })) {
+        conSueldo.push({ id: usuario.id, nombre: usuario.name?.trim() || usuario.email, rol: "DRIVER", activo: false, sueldoCents: null, moneda: "ARS" });
+      }
+    }
+  }
   const sueldos = sueldosDelMes(
     conSueldo,
     pagos.flatMap((pago) => pago.userId ? [{ ...pago, userId: pago.userId }] : []),
-    resumenMes.map((chofer) => ({ driverId: chofer.driverId, dias: chofer.dias.length, salidas: chofer.salidas, horas: chofer.horas })),
+    horasDelMes
+      ? horasDelMes.choferes.map((c) => ({ driverId: c.driverId, dias: c.dias, salidas: c.servicios, horas: c.horas, extras: c.extras, diasConExtras: c.diasConExtras }))
+      : resumenMes.map((chofer) => ({ driverId: chofer.driverId, dias: chofer.dias.length, salidas: chofer.salidas, horas: chofer.horas })),
     adelantos.map((adelanto) => ({ userId: adelanto.driverId, amountCents: adelanto.amountCents, currency: adelanto.currency, voidedAt: adelanto.voidedAt }))
   );
   const pagosPorPersona = new Map<string, Array<(typeof pagos)[number]>>();
@@ -984,9 +999,20 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
             <h2 id="cont-sueldos-titulo">Sueldos de {mesLabel}</h2>
             <p className="muted">
               Lo pactado es el sueldo mensual de la ficha; lo pagado, los pagos con período {mesLabel}, aunque se hayan hecho
-              después; los adelantos, la plata que ya se le entregó y se descuenta de ese sueldo. Días, salidas y horas: base
-              para liquidación, sólo servicio público.
+              después; los adelantos, la plata que ya se le entregó y se descuenta de ese sueldo. Días, servicios y horas salen
+              de todos los servicios del mes (también los viajes especiales); son extras las horas por encima de{" "}
+              {horasDelMes?.config.umbralDiario ?? 8} h en un día.
             </p>
+            {horasDelMes && !horasDelMes.config.criterio ? (
+              <p className="cont-aviso-horas" role="note">
+                <strong>Criterio provisorio:</strong> todavía no está definido cómo se cuentan los viajes largos. Mientras tanto
+                cuentan de punta a punta (noche incluida).
+              </p>
+            ) : null}
+            {!soloLectura && horasDelMes ? (
+              <ConfigurarHorasExtras action={saveHorasExtrasAction} config={horasDelMes.config} closeKey={modalKey}
+                volver={`/admin/contabilidad?seccion=sueldos&month=${mes}`} />
+            ) : null}
           </div>
           {totalesSueldos.map((total) => (
             <div key={total.moneda} className="cont-sueldos-total">
@@ -1061,8 +1087,9 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                 <tr>
                   {setColumnasLiquidaciones.has("persona") ? encabezadoLiquidacion("Persona", "persona") : null}
                   {setColumnasLiquidaciones.has("dias") ? encabezadoLiquidacion("Días", "dias") : null}
-                  {setColumnasLiquidaciones.has("salidas") ? encabezadoLiquidacion("Salidas", "salidas") : null}
+                  {setColumnasLiquidaciones.has("salidas") ? encabezadoLiquidacion("Servicios", "salidas") : null}
                   {setColumnasLiquidaciones.has("horas") ? encabezadoLiquidacion("Horas", "horas") : null}
+                  {setColumnasLiquidaciones.has("extras") ? encabezadoLiquidacion("Extras", "extras") : null}
                   {setColumnasLiquidaciones.has("sueldo") ? encabezadoLiquidacion("Sueldo", "sueldo") : null}
                   {setColumnasLiquidaciones.has("pagado") ? encabezadoLiquidacion("Pagado", "pagado") : null}
                   {setColumnasLiquidaciones.has("adelantos") ? encabezadoLiquidacion("Adelantos", "adelantos") : null}
@@ -1084,10 +1111,29 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                       <td data-label="Días" className="cont-num">{fila.base ? <strong>{fila.base.dias}</strong> : <span className="muted">—</span>}</td>
                     ) : null}
                     {setColumnasLiquidaciones.has("salidas") ? (
-                      <td data-label="Salidas" className="cont-num">{fila.base ? fila.base.salidas : <span className="muted">—</span>}</td>
+                      <td data-label="Servicios" className="cont-num">{fila.base ? fila.base.salidas : <span className="muted">—</span>}</td>
                     ) : null}
                     {setColumnasLiquidaciones.has("horas") ? (
-                      <td data-label="Horas" className="cont-num">{fila.base ? formatoHoras(fila.base.horas) : <span className="muted">—</span>}</td>
+                      <td data-label="Horas" className="cont-num">
+                        {fila.base ? formatoHoras(fila.base.horas) : <span className="muted">—</span>}
+                        {fila.base && !setColumnasLiquidaciones.has("dias") && !setColumnasLiquidaciones.has("salidas") && fila.base.dias ? (
+                          <small>{fila.base.dias} {fila.base.dias === 1 ? "día" : "días"} · {fila.base.salidas} {fila.base.salidas === 1 ? "servicio" : "servicios"}</small>
+                        ) : null}
+                      </td>
+                    ) : null}
+                    {setColumnasLiquidaciones.has("extras") ? (
+                      <td data-label="Extras" className="cont-num">
+                        {fila.base?.extras ? (
+                          <>
+                            <strong>{formatoHoras(fila.base.extras)}</strong>
+                            <small>{fila.base.diasConExtras} {fila.base.diasConExtras === 1 ? "día" : "días"}</small>
+                            {(() => {
+                              const plata = horasDelMes ? plataDeExtras(fila.base.extras, fila.sueldoCents, horasDelMes.config) : null;
+                              return plata ? <small className="cont-extras-plata">{formatCurrency(plata, fila.moneda)}<br />a liquidar</small> : null;
+                            })()}
+                          </>
+                        ) : <span className="muted">—</span>}
+                      </td>
                     ) : null}
                     {setColumnasLiquidaciones.has("sueldo") ? (
 <td data-label="Sueldo" className="cont-num">
