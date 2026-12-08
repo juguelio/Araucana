@@ -31,6 +31,7 @@ model User {
   chapelcoDuties ChapelcoVehicleDuty[]
   airportDuties AirportVehicleAssignment[]
   specialTripAssignments SpecialTripAssignment[]
+  agencyWidgetMemberships AgencyWidgetMember[]
   specialTripCoAssignments SpecialTripAssignment[] @relation("SpecialTripCoDriver")
   scheduleDuties Schedule[]
   scheduleUnitDuties ScheduleUnit[]
@@ -82,6 +83,7 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+  agencyWidgetGrants AgencyWidgetGrant[]
 
   @@index([userId])
   @@index([expiresAt])
@@ -682,6 +684,7 @@ model ReferralAgency {
   services AgencyService[]
   movements AgencyMovement[]
   historySheets AgencyHistorySheet[]
+  webIntegration AgencyIntegration?
 
   @@index([cuit])
 }
@@ -693,6 +696,75 @@ model AgencyService {
   name String
   nameKey String
   @@unique([agencyName, nameKey])
+}
+
+model AgencyIntegration {
+  id          String @id @default(cuid())
+  agencyName  String @unique
+  agency      ReferralAgency @relation(fields: [agencyName], references: [name], onDelete: Restrict, onUpdate: Cascade)
+  tokenHash   String? @unique
+  tokenIssuedAt DateTime?
+  members     AgencyWidgetMember[]
+  trips       AgencyTripLink[]
+}
+
+model AgencyWidgetMember {
+  id            String @id @default(cuid())
+  integrationId String
+  integration   AgencyIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grants        AgencyWidgetGrant[]
+
+  @@unique([integrationId, userId])
+  @@index([userId])
+}
+
+model AgencyWidgetGrant {
+  tokenHash String @id
+  memberId  String
+  member    AgencyWidgetMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  sessionId String
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+
+  @@index([memberId])
+  @@index([sessionId])
+  @@index([expiresAt])
+}
+
+model AgencyTripLink {
+  tripId        String @id
+  trip          SpecialTrip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  integrationId String
+  integration   AgencyIntegration @relation(fields: [integrationId], references: [id], onDelete: Restrict)
+  reference     String
+  changes       AgencyPassengerChange[]
+
+  @@unique([integrationId, reference])
+}
+
+enum AgencyChangeStatus {
+  PENDING
+  APPLIED
+  SUPERSEDED
+  REJECTED
+}
+
+model AgencyPassengerChange {
+  id          String @id @default(cuid())
+  tripId      String
+  link        AgencyTripLink @relation(fields: [tripId], references: [tripId], onDelete: Cascade)
+  requestKey  String
+  passengers  Int
+  status      AgencyChangeStatus
+  requestedBy String?
+  resolvedBy  String?
+  createdAt   DateTime @default(now())
+  resolvedAt  DateTime?
+
+  @@unique([tripId, requestKey])
+  @@index([tripId, createdAt])
 }
 
 model AgencyHistorySheet {
@@ -1060,6 +1132,9 @@ model SpecialTrip {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   assignments   SpecialTripAssignment[]
+  /// Se registra en la base al guardar la primera nave, incluso cuando luego se retiran todas.
+  firstVehicleAssignedAt DateTime?
+  agencyLink AgencyTripLink?
   sources       SpecialTripSource[]
   departureSheets DepartureSheet[]
 

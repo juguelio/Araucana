@@ -1,0 +1,19 @@
+.panel {
+  margin: 0 auto;
+  max-width: 48rem;
+  padding: clamp(1rem, 4vw, 2rem);
+  display: grid;
+  gap: 1rem;
+  color: var(--ink, #192d34);
+  background: white;
+}
+.panel h1, .panel h2, .panel h3, .panel p { margin: 0; }
+.panel h1 { font-size: clamp(1.6rem, 5vw, 2.2rem); }
+.panel button { justify-self: start; }
+.panel form, .panel section, .panel fieldset { display: grid; gap: .75rem; min-width: 0; }
+.panel fieldset { padding: 1rem; border: 1px solid #bdc9c9; border-radius: .6rem; }
+.panel label { display: grid; gap: .25rem; }
+.panel input, .panel select, .panel textarea { max-width: 100%; }
+.panel ol, .panel ul { margin: 0; padding-inline-start: 1.5rem; }
+.panel output { overflow-wrap: anywhere; }
+.panel .summary { border-block: 1px solid #bdc9c9; padding-block: 1rem; }

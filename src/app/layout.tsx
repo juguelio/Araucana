@@ -36,7 +36,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [{ locale, dict }, user] = await Promise.all([getI18n(), getAppUserFromToken()]);
+  const [{ locale, dict }, path] = await Promise.all([getI18n(), currentPath()]);
+  if (path.startsWith("/agencias/widget/")) {
+    return <html lang={LOCALE_TAGS[locale]}><body className={poppins.variable}>
+      <TemporalLocaleProvider locale={locale}>{children}</TemporalLocaleProvider>
+    </body></html>;
+  }
+  const user = await getAppUserFromToken();
   const nav = dict.nav;
   const accountName = user?.name?.trim() || user?.email;
   const links = [

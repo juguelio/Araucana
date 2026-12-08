@@ -14,6 +14,8 @@ import { listDepartureSheetsForSpecialTrip } from "@/lib/departure-sheets/reposi
 import { clientFiscalText, getClient } from "@/lib/clients/referral-clients";
 import { CopyFiscalButton } from "@/app/admin/clientes/copy-fiscal-button";
 import { PlanillasSection } from "./planillas-section";
+import { PassengerReview } from "./passenger-review";
+import { isAdminRole } from "@/lib/auth/roles";
 import { cadenaDeDias, cantidadDias, esDeVariosDias, estadoDelDia, etiquetaRango, etiquetaRangoLarga, motivoParaNoUnir, ultimoDia } from "@/lib/special-trips/rango";
 import { dateOnly, localInput } from "@/lib/special-trips/data";
 import { unirViajesAction } from "../unir-actions";
@@ -46,6 +48,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
   const trip = await prisma.specialTrip.findUnique({
     where: { id },
     include: {
+      agencyLink: { include: { integration: { select: { agencyName: true } }, changes: { orderBy: [{ createdAt: "desc" }, { id: "desc" }] } } },
       assignments: {
         orderBy: { startsAt: "asc" },
         include: { vehicle: { select: { name: true } }, driver: { select: { name: true, email: true } }, coDriver: { select: { name: true, email: true } } }
@@ -172,6 +175,9 @@ export default async function TripPage({ params, searchParams }: { params: Promi
 
       <div className="viaje-columnas">
         <div className="viaje-principal">
+          {trip.agencyLink && <PassengerReview tripId={id} reference={trip.agencyLink.reference}
+            agency={trip.agencyLink.integration.agencyName} passengers={trip.passengers} changes={trip.agencyLink.changes}
+            canReview={isAdminRole(user.role)} />}
           <section className="plain-card admin-section" id="itinerario">
             <h2>Itinerario</h2>
             {legs.length ? (

@@ -3,8 +3,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { getDefaultPathForRole, type AppRole } from "@/lib/auth/roles";
+import { widgetAuthorizationPath } from "@/lib/agency-trips/widget-link";
 
-export function LoginForm({ googleLoginEnabled }: { googleLoginEnabled: boolean }) {
+export function LoginForm({ googleLoginEnabled, widgetId }: { googleLoginEnabled: boolean; widgetId?: string }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -27,13 +28,22 @@ export function LoginForm({ googleLoginEnabled }: { googleLoginEnabled: boolean 
         body: JSON.stringify({ email: form.get("email"), password: form.get("password") })
       });
       if (!response.ok) {
-        const payload = await response.json().catch(() => null) as { error?: { code?: string } } | null;
+        const payload = await response.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
+        if (response.status === 429) {
+          setError(payload?.error?.message ?? "Hubo varios intentos de ingreso. Esperá unos minutos y volvé a intentar.");
+          return;
+        }
         setError(payload?.error?.code === "PENDING_APPROVAL"
           ? "Tu cuenta está pendiente de aprobación."
           : "No pudimos iniciar sesión con esos datos.");
         return;
       }
       const payload = await response.json() as { user?: { role?: AppRole }; isActive?: boolean };
+      const widgetPath = widgetAuthorizationPath(widgetId);
+      if (payload.isActive && widgetPath) {
+        window.location.replace(widgetPath);
+        return;
+      }
       router.push(payload.isActive ? getDefaultPathForRole(payload.user?.role ?? "USER") : "/acceso-pendiente");
       router.refresh();
     } catch {
@@ -43,12 +53,12 @@ export function LoginForm({ googleLoginEnabled }: { googleLoginEnabled: boolean 
     }
   }
 
-  return <form className="form-panel" onSubmit={handleSubmit}>
+  return <form className="form-panel" method="post" onSubmit={handleSubmit}>
     <p className="eyebrow">Acceso seguro</p>
     <h2>Ingresá a tu cuenta</h2>
     <p className="muted">Usá Google o tu email y contraseña. Las cuentas nuevas necesitan aprobación para acceder al sistema.</p>
     {googleLoginEnabled ? <>
-      <a className="google-login-button" href="/api/v1/auth/google">
+      <a className="google-login-button" href={widgetAuthorizationPath(widgetId) ? `/api/v1/auth/google?widget=${widgetId}` : "/api/v1/auth/google"}>
         <svg aria-hidden="true" viewBox="0 0 48 48" width="20" height="20"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.72 7.18l7.62 5.91c4.45-4.11 7.14-10.17 7.14-17.56Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.75-4.59l-7.98-6.19A23.95 23.95 0 0 0 0 24c0 3.88.93 7.55 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.89l-7.62-5.91c-2.12 1.42-4.84 2.27-8.28 2.27-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg>
         Continuar con Google
       </a>

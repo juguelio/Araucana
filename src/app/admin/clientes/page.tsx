@@ -9,6 +9,7 @@ import { clientFiscalText, getClient, listClients } from "@/lib/clients/referral
 import { CrmNavigation } from "../crm-navigation";
 import { AgencyAccount, AgencyServices, BalanceSummary, listAgencyBalances } from "./agency-account";
 import { AgencyModal } from "./agency-modal";
+import { AgencyIntegration } from "./agency-integration";
 import { AgencyReservations } from "./agency-reservations";
 import "@/components/concesiones-nav.css";
 import { BuscarClienteExistente } from "./buscar-cliente-existente";
@@ -75,7 +76,8 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
     ...(verPlata ? [{ id: "cuenta", label: "Cuenta corriente" }] : []),
     { id: "reservas", label: `Reservas (${editing?.reservations ?? 0})` },
     { id: "servicios", label: verPlata ? "Servicios y tarifas" : "Servicios" },
-    { id: "datos", label: "Datos de agencia" }
+    { id: "datos", label: "Datos de agencia" },
+    ...(verPlata ? [{ id: "integracion", label: "Integración web" }] : [])
   ];
   const vista = tabs.find(tab => tab.id === text(params.vista))?.id ?? (verPlata ? "cuenta" : "datos");
   const notice = text(params.guardado) === "1" ? "Agencia guardada." : undefined;
@@ -192,6 +194,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
       {editing && verPlata && vista === "cuenta" && <AgencyAccount agency={editing.name} bps={editing.commissionBps} />}
       {editing && vista === "servicios" && <AgencyServices agency={editing.name} bps={editing.commissionBps} showMoney={verPlata} />}
       {editing && vista === "reservas" && <AgencyReservations agencyName={editing.name} />}
+      {editing && verPlata && vista === "integracion" && <AgencyIntegration agencyName={editing.name} />}
       {editing && vista === "datos" && <section className="plain-card admin-section cc-seccion" aria-label="Datos de la agencia">
         <header className="agencia-cabecera"><h2>Contacto y datos fiscales</h2>
           <AgencyModal label="Editar datos de la agencia" agency={editing.name}><ClientForm client={editing} /></AgencyModal>

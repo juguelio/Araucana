@@ -1,3 +1,5 @@
+import { agencyTripPaths } from "@/lib/agency-trips/openapi";
+
 type OpenApiSpec = {
   openapi: "3.1.0";
   info: {
@@ -48,6 +50,7 @@ export function getOpenApiSpec(baseUrl = "https://araucana.app"): OpenApiSpec {
     },
     servers: [{ url: baseUrl }],
     paths: {
+      ...agencyTripPaths,
       "/api/v1/auth/register": {
         post: {
           summary: "Registra una cuenta pendiente con email y contraseña.",
@@ -240,6 +243,7 @@ export function getOpenApiSpec(baseUrl = "https://araucana.app"): OpenApiSpec {
     },
     components: {
       securitySchemes: {
+        agencyToken: { type: "http", scheme: "bearer", description: "Token privado del servidor de la agencia, emitido desde su ficha del CRM." },
         bearerAuth: {
           type: "http",
           scheme: "bearer",

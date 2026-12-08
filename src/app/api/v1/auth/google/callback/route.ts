@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { setSessionCookie } from "@/lib/auth/cookie";
 import {
   exchangeGoogleIdentity,
+  googleWidgetId,
   getGoogleStateCookieName,
   googleRequestBaseUrl,
   isGoogleLoginStateValid
@@ -10,6 +11,7 @@ import { createSessionForUser } from "@/lib/auth/service";
 import { getDefaultPathForRole, toPublicRole } from "@/lib/auth/roles";
 import { recordAuditBestEffort, requestOrigin } from "@/lib/audit/record";
 import { prisma } from "@/lib/db/prisma";
+import { widgetAuthorizationPath } from "@/lib/agency-trips/widget-link";
 
 export const runtime = "nodejs";
 
@@ -62,7 +64,7 @@ export async function GET(request: Request) {
       summary: user.isActive ? "Inicio de sesión con Google." : "Inicio de sesión con Google (cuenta pendiente de aprobación).",
       ...requestOrigin(request)
     });
-    const destination = user.isActive ? getDefaultPathForRole(toPublicRole(user.role)) : "/acceso-pendiente";
+    const destination = user.isActive ? widgetAuthorizationPath(googleWidgetId(request)) ?? getDefaultPathForRole(toPublicRole(user.role)) : "/acceso-pendiente";
     const response = NextResponse.redirect(new URL(destination, googleRequestBaseUrl(request)), 302);
     setSessionCookie(response, session);
     response.cookies.set(getGoogleStateCookieName(), "", {
