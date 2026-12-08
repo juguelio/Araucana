@@ -40,6 +40,16 @@ type Adelanto = {
   driver: { name: string | null; email: string } | null;
 };
 
+type ViajeSinPrecio = {
+  serviceDate: Date;
+  endDate: Date | null;
+  client: string;
+  destinationSearch: string;
+  status: string;
+  currency: string;
+  totalCents: number | null;
+};
+
 function medioDePago(method: string | null) {
   if (!method) return "";
   return EXPENSE_METHOD_LABELS[method as keyof typeof EXPENSE_METHOD_LABELS] ?? method;
@@ -49,7 +59,11 @@ function persona(user: { name: string | null; email: string } | null) {
   return user?.name || user?.email || "";
 }
 
-export function buildPaqueteSheets(entries: EntryAnulada[], adelantos: Adelanto[]): ExportSheet[] {
+export function buildPaqueteSheets(
+  entries: EntryAnulada[],
+  adelantos: Adelanto[],
+  viajesSinPrecio: ViajeSinPrecio[] = []
+): ExportSheet[] {
   const anulados = entries.map((entry) => [
     date(entry.occurredAt),
     text(categoria(entry.category)),
@@ -81,6 +95,17 @@ export function buildPaqueteSheets(entries: EntryAnulada[], adelantos: Adelanto[
     text(adelanto.voidedReason ?? adelanto.notes ?? "")
   ]);
 
+  // Un viaje sin precio no suma en ningún total: si no se enseña, el contador nunca sabe que falta.
+  const filasViajes = viajesSinPrecio.map((viaje) => [
+    date(viaje.serviceDate),
+    viaje.endDate ? date(viaje.endDate) : text(""),
+    text(viaje.client),
+    text(viaje.destinationSearch.split("\n").filter(Boolean).join(" · ") || "Sin destino"),
+    text(viaje.status),
+    text(viaje.currency || "ARS"),
+    text("Falta el precio total: no suma en ingresos")
+  ]);
+
   return [
     {
       name: "Anulados",
@@ -95,13 +120,20 @@ export function buildPaqueteSheets(entries: EntryAnulada[], adelantos: Adelanto[
       widths: [12, 30, 14, 10, 14, 22, 16, 44],
       rows: filasAdelantos,
       rightColumns: [2]
+    },
+    {
+      name: "Viajes sin precio",
+      header: ["Salida", "Regreso", "Cliente", "Destino", "Estado", "Moneda", "Qué falta"],
+      widths: [12, 12, 30, 46, 14, 10, 44],
+      rows: filasViajes,
+      rightColumns: []
     }
   ];
 }
 
 /** Trae los anulados del período y los adelantos (también los anulados y los ya descontados). */
 export async function buildPaqueteDelContador(period: AccountingPeriod): Promise<ExportSheet[]> {
-  const [entries, adelantos] = await Promise.all([
+  const [entries, viajesSinPrecio, adelantos] = await Promise.all([
     prisma.accountingEntry.findMany({
       where: { occurredAt: { gte: period.from, lt: period.to }, voidedAt: { not: null } },
       select: {
@@ -111,6 +143,19 @@ export async function buildPaqueteDelContador(period: AccountingPeriod): Promise
         user: { select: { name: true, email: true } }
       },
       orderBy: { occurredAt: "asc" }
+    }),
+    // Sin precio, el viaje no genera ningún ingreso: es un faltante, no un dato faltante de adorno.
+    prisma.specialTrip.findMany({
+      where: {
+        serviceDate: { gte: period.from, lt: period.to },
+        totalCents: null,
+        NOT: { status: "CANCELLED" }
+      },
+      select: {
+        serviceDate: true, endDate: true, client: true, destinationSearch: true,
+        status: true, currency: true, totalCents: true
+      },
+      orderBy: [{ serviceDate: "asc" }, { client: "asc" }]
     }),
     prisma.driverAdvance.findMany({
       where: { occurredAt: { gte: period.from, lt: period.to } },
@@ -123,5 +168,5 @@ export async function buildPaqueteDelContador(period: AccountingPeriod): Promise
     })
   ]);
 
-  return buildPaqueteSheets(entries, adelantos);
+  return buildPaqueteSheets(entries, adelantos, viajesSinPrecio);
 }

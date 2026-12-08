@@ -28,9 +28,9 @@ const adelanto = {
 };
 
 describe("buildPaqueteSheets", () => {
-  it("arma las dos hojas del paquete: anulados y adelantos", () => {
+  it("arma las hojas del paquete en orden: anulados, adelantos y viajes sin precio", () => {
     const hojas = buildPaqueteSheets([anulada], [adelanto]);
-    expect(hojas.map((hoja) => hoja.name)).toEqual(["Anulados", "Adelantos"]);
+    expect(hojas.map((hoja) => hoja.name)).toEqual(["Anulados", "Adelantos", "Viajes sin precio"]);
   });
 
   it("el anulado va con su motivo y sus datos, no desaparece", () => {
@@ -60,5 +60,35 @@ describe("buildPaqueteSheets", () => {
     const hojas = buildPaqueteSheets([], []);
     expect(hojas.every((hoja) => hoja.rows.length === 0)).toBe(true);
     expect(hojas.every((hoja) => hoja.header !== null)).toBe(true);
+  });
+
+  // #572: un viaje sin precio no suma en ingresos. Si el paquete no lo lista, el contador no se entera.
+  it("lista los viajes sin precio del período, con salida, cliente y destino", () => {
+    const viajes = buildPaqueteSheets([], [], [
+      {
+        serviceDate: new Date("2026-11-14T00:00:00.000Z"),
+        endDate: null,
+        client: "Colegio San José",
+        destinationSearch: "San Martín de los Andes\nChapelco",
+        status: "CONFIRMED",
+        currency: "ARS",
+        totalCents: null
+      },
+      {
+        serviceDate: new Date("2026-11-20T00:00:00.000Z"),
+        endDate: new Date("2026-11-22T00:00:00.000Z"),
+        client: "Turismo del Sur",
+        destinationSearch: "",
+        status: "PENDING",
+        currency: "ARS",
+        totalCents: null
+      }
+    ]);
+
+    const hoja = viajes.find((h) => h.name === "Viajes sin precio")!;
+    expect(hoja.rows.map((fila) => fila.map((c) => c.v))).toEqual([
+      [new Date("2026-11-14T00:00:00.000Z"), "", "Colegio San José", "San Martín de los Andes · Chapelco", "CONFIRMED", "ARS", "Falta el precio total: no suma en ingresos"],
+      [new Date("2026-11-20T00:00:00.000Z"), new Date("2026-11-22T00:00:00.000Z"), "Turismo del Sur", "Sin destino", "PENDING", "ARS", "Falta el precio total: no suma en ingresos"]
+    ]);
   });
 });
