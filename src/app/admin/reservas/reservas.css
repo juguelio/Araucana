@@ -168,6 +168,7 @@
 .reservas-fila input,
 .reservas-fila select,
 .reservas-fila textarea,
+.reservas-fila summary,
 .reservas-fila [role="button"] {
   position: relative;
   z-index: 3;

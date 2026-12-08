@@ -54,6 +54,22 @@ test.beforeEach(async ({ page }) => {
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
 });
 
+for (const ancho of [1280, 390]) {
+  test(`los tres puntos abren las opciones de la reserva a ${ancho}px`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    const listado = `/admin/reservas?code=${code}`;
+    await page.goto(listado);
+    const row = page.locator(".reservas-fila").filter({ hasText: "Fila Click" });
+    const opciones = row.getByLabel(/^Más opciones de/);
+    await opciones.click();
+    const editar = row.getByRole("link", { name: "Editar reserva" });
+    await expect(editar).toBeVisible();
+    await expect(page).toHaveURL(listado);
+    await editar.click();
+    await expect(page).toHaveURL(`/admin/reservas/${code}/editar`);
+  });
+}
+
 test("click en la fila abre la reserva y los controles no navegan", async ({ page }) => {
   await page.goto(`/admin/reservas?code=${code}`);
   const row = page.locator(".reservas-fila").filter({ hasText: "Fila Click" });
