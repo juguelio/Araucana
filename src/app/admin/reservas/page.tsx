@@ -221,8 +221,8 @@ function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: Adm
     : estado.validaPagoManual ? "reservas-modal-comprobante" : undefined;
   return (
     <RowModal
-      triggerLabel={`${estado.etiqueta}. Ver estado y pago`}
-      trigger={<span className="pill pill-estado pill-tabla" data-tono={estado.tono}>{estado.etiqueta}</span>}
+      triggerLabel={`${estado.etiqueta}${tieneComprobanteAprobado ? " con comprobante" : ""}. Ver estado y pago`}
+      trigger={<span className="pill pill-estado pill-tabla" data-tono={tieneComprobanteAprobado ? "pagada-con-comprobante" : estado.tono}>{estado.etiqueta}</span>}
       eyebrow="Estado y pago"
       title={estado.disabilityFare ? `${estado.etiqueta}` : `${estado.etiqueta} · ${formatTotal(reservation)}`}
       subtitle={`${reservation.passenger} · ${formatShortCode(reservation.shortCode)} · cargada por ${reservation.creatorLabel}`}

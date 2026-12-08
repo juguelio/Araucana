@@ -14,7 +14,7 @@ const db = new PrismaClient({ datasourceUrl: process.env.E2E_DATABASE_URL });
 const suffix = randomUUID();
 const email = `modales-${suffix}@example.com`;
 const password = `Test-${suffix}`;
-const codes = { pago: "", estado: "", comprobante: "", borrar: "", editar: "", pagada: "", quitarPago: "", cancelar: "" };
+const codes = { pago: "", estado: "", comprobante: "", borrar: "", editar: "", pagada: "", pagadaSinArchivo: "", quitarPago: "", cancelar: "" };
 
 test.beforeAll(async () => {
   await db.user.create({ data: { email, name: "Admin modales", role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(password, 10) } });
@@ -24,7 +24,8 @@ test.beforeAll(async () => {
   const schedule = await db.schedule.create({ data: { routeId: route.id, vehicleId: vehicle.id, departureAt: new Date(`${day}T12:00:00-03:00`), arrivalAt: new Date(`${day}T13:00:00-03:00`), status: "OPEN" } });
   for (const key of Object.keys(codes) as Array<keyof typeof codes>) {
     const code = `ARC-2611-${randomUUID().replaceAll("-", "").toUpperCase()}`;
-    const pagada = key === "pagada" || key === "quitarPago";
+    const conComprobante = key === "pagada" || key === "quitarPago";
+    const pagada = conComprobante || key === "pagadaSinArchivo";
     codes[key] = code;
     await db.reservation.create({ data: {
       code, shortCode: createReservationShortCode(), route: { connect: { id: route.id } }, schedule: { connect: { id: schedule.id } },
@@ -33,7 +34,7 @@ test.beforeAll(async () => {
       passenger: { create: { firstName: "Modal", lastName: key, email: "modal@example.com", phone: "+5492944000000", documentType: "DNI", documentId: "30111222" } },
       payment: { create: {
         provider: "MANUAL", status: pagada ? "APPROVED" : "PENDING", amountCents: 1500000, currency: "ARS",
-        ...(pagada ? { receiptBlobPathname: "local/pago.png", receiptFileName: "pago.png", receiptUploadedAt: new Date() } : {})
+        ...(conComprobante ? { receiptBlobPathname: "local/pago.png", receiptFileName: "pago.png", receiptUploadedAt: new Date() } : {})
       } }
     } });
   }
@@ -74,10 +75,16 @@ test("«Registrar pago» abre el modal y registra el pago", async ({ page }) => 
 });
 
 test("«Pagada» muestra el comprobante junto al formulario de cancelación", async ({ page }) => {
+  const sinArchivo = await fila(page, codes.pagadaSinArchivo);
+  const etiquetaSinArchivo = sinArchivo.getByRole("button", { name: "Pagada. Ver estado y pago" }).getByText("Pagada");
+  await expect(etiquetaSinArchivo).not.toHaveCSS("background-color", "rgb(62, 91, 62)");
   const receiptPath = `/admin/reservas/${codes.pagada}/comprobante`;
   await page.route(receiptPath, (route) => route.fulfill({ path: "public/logo.png", contentType: "image/png" }));
   await page.goto(`/admin/reservas?code=${codes.pagada}`);
-  await page.getByRole("button", { name: "Pagada. Ver estado y pago" }).click();
+  const pagada = page.getByRole("button", { name: "Pagada con comprobante. Ver estado y pago" });
+  await expect(pagada.getByText("Pagada")).toHaveCSS("background-color", "rgb(62, 91, 62)");
+  await expect(pagada.getByText("Pagada")).toHaveCSS("color", "rgb(255, 255, 255)");
+  await pagada.click();
 
   const modal = page.getByRole("dialog", { name: /^Pagada/ });
   const receipt = modal.getByRole("img", { name: "Comprobante pago.png" });

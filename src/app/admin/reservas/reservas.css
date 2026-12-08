@@ -192,6 +192,11 @@
 .reservas-fila-accion .table-action { min-height: 34px; padding: 0 12px; font-size: 12px; white-space: nowrap; }
 .reservas-fila-menu { grid-area: menu; display: flex; justify-content: flex-end; }
 .pill-tabla { padding: 4px 10px; font-size: 11px; }
+.pill-tabla[data-tono="pagada-con-comprobante"] {
+  background-color: var(--moss);
+  border-color: var(--moss);
+  color: #fff;
+}
 
 /* Cancelada (#108): se sigue viendo, apagada. */
 .reservas-row-cancelled { background: #efece5; }
