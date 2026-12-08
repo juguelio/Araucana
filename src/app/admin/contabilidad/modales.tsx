@@ -254,7 +254,7 @@ type Persona = { id: string; name: string | null; email: string; role: string; m
  * «Registrar pago»: desde la cabecera (elegís a la persona) o desde su fila de «Sueldos del mes», con
  * la persona, el período y lo que falta pagar ya puestos.
  */
-export function PagoDeSueldo({ action, users, mes, fecha, userId, montoCents, trigger, triggerClassName, nombre, closeKey, seccion }: {
+export function PagoDeSueldo({ action, users, mes, fecha, userId, trigger, triggerClassName, nombre, closeKey, seccion }: {
   action: Accion;
   /** La sección de Contabilidad a la que se vuelve al guardar. */
   seccion?: string;
@@ -262,7 +262,6 @@ export function PagoDeSueldo({ action, users, mes, fecha, userId, montoCents, tr
   mes: string;
   fecha: string;
   userId?: string;
-  montoCents?: number | null;
   trigger: string;
   triggerClassName: string;
   nombre?: string;
@@ -271,7 +270,7 @@ export function PagoDeSueldo({ action, users, mes, fecha, userId, montoCents, tr
   return (
     <RowModal trigger={trigger} triggerLabel={nombre ? `Registrar pago de sueldo a ${nombre}` : "Registrar pago de sueldo"} triggerClassName={triggerClassName} closeKey={closeKey}
       modalClassName="cont-modal" eyebrow="Pago de sueldo" title={nombre ?? "Registrar pago"} subtitle="El período es el mes del sueldo, aunque se pague a principio del siguiente.">
-      <SalaryPaymentForm action={action} users={users} userId={userId} periodo={mes} fecha={fecha} montoCents={montoCents} seccion={seccion} />
+      <SalaryPaymentForm action={action} users={users} userId={userId} periodo={mes} fecha={fecha} seccion={seccion} />
     </RowModal>
   );
 }

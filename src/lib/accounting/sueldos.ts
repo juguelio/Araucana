@@ -62,6 +62,15 @@ export const ETIQUETA_ESTADO_SUELDO: Record<EstadoDeSueldo, string> = {
   "sin-sueldo": "Sin sueldo en la ficha"
 };
 
+/** Pesos o dólares escritos con coma decimal y puntos de miles opcionales. */
+export function centavosDePago(texto: string): number | null {
+  const valor = texto.trim();
+  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(valor)) return null;
+  const [entero, fraccion = ""] = valor.replace(/\./g, "").split(",");
+  const cents = Number(entero) * 100 + Number(fraccion.padEnd(2, "0"));
+  return Number.isSafeInteger(cents) && cents > 0 && cents <= 2147483647 ? cents : null;
+}
+
 export function estadoDeSueldo(sueldoCents: number | null, pagadoCents: number): EstadoDeSueldo {
   if (!sueldoCents) return "sin-sueldo";
   if (pagadoCents === 0) return "pendiente";

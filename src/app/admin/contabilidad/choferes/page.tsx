@@ -2,11 +2,12 @@ import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
+import { saldoSalarial } from "@/lib/accounting/saldo-salarial";
 import { createMonthPeriod } from "@/lib/accounting/period";
 import { horasExtrasDelMes } from "@/lib/accounting/horas-extras-config";
 import { plataDeExtras } from "@/lib/accounting/horas-de-choferes";
 import { formatoHoras } from "@/lib/public-service/workdays";
-import { ETIQUETA_ESTADO_SUELDO, estadoDeSueldo, fechaPorDefecto } from "@/lib/accounting/sueldos";
+import { ETIQUETA_ESTADO_SUELDO, estadoDeSueldo } from "@/lib/accounting/sueldos";
 import { formatExpiryDay, todayInArgentina } from "@/lib/admin/driver-documents";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -38,20 +39,22 @@ export default async function ControlChoferes({ searchParams }: {
   const driver = typeof query.chofer === "string" ? drivers.find((item) => item.id === query.chofer) : drivers[0];
   if (query.chofer && !driver) notFound();
   const payments = driver ? await prisma.accountingEntry.findMany({
-    where: { userId: driver.id, salaryPeriod: month, category: { in: ["DRIVER_SALARY", "SECRETARY_SALARY"] } },
+    where: { userId: driver.id, voidedAt: null, salaryPeriod: month, category: { in: ["DRIVER_SALARY", "SECRETARY_SALARY"] } },
     select: { id: true, occurredAt: true, currency: true, amountCents: true, notes: true },
     orderBy: [{ occurredAt: "asc" }, { id: "asc" }]
   }) : [];
   // Horas del mes día por día (8-dic): todos los servicios de la Jornada, con las extras marcadas.
   const horas = driver ? await horasExtrasDelMes(month) : null;
   const suyas = horas?.choferes.find((chofer) => chofer.driverId === driver?.id) ?? null;
-  const paid = driver ? payments.filter((pago) => pago.currency === driver.salaryCurrency).reduce((sum, pago) => sum + pago.amountCents, 0) : 0;
-  const salary = driver?.monthlySalaryCents ?? null;
-  const saldo = salary === null ? null : salary - paid;
+  const resumen = driver ? await saldoSalarial(driver.id, month) : null;
+  const paid = resumen?.pagado ?? 0;
+  const adelantado = resumen?.adelantado ?? 0;
+  const salary = resumen?.sueldo ?? null;
+  const cubierto = paid + adelantado;
 
   return (
     <AdminShell role={actor.role} eyebrow="Contabilidad" title="Sueldos de choferes" action={
-      <Link className="ghost-button" href={`/admin/contabilidad?month=${month}#sueldos`}>Volver a sueldos</Link>}>
+      <Link className="ghost-button" href={`/admin/contabilidad?month=${month}&seccion=sueldos`}>Volver a sueldos</Link>}>
       {driver ? (
         <>
           <form action={base} className="plain-card admin-form-grid">
@@ -67,11 +70,11 @@ export default async function ControlChoferes({ searchParams }: {
           </form>
           <section className="plain-card admin-section">
             <h2>Sueldo de {period.label.toLowerCase()}</h2>
-            <p>{ETIQUETA_ESTADO_SUELDO[estadoDeSueldo(salary, paid)]} · Pagado {money(paid, driver.salaryCurrency)}</p>
+            <p>{ETIQUETA_ESTADO_SUELDO[estadoDeSueldo(salary, cubierto)]} · Pagado {money(paid, driver.salaryCurrency)} · Adelantos {money(adelantado, driver.salaryCurrency)}</p>
             {salary !== null ? (
               <p>
-                Sueldo vigente en ficha {money(salary, driver.salaryCurrency)} · {paid > salary ? "Excedente" : "Saldo pendiente"}{" "}
-                {money(Math.abs(salary - paid), driver.salaryCurrency)}
+                Sueldo vigente en ficha {money(salary, driver.salaryCurrency)} · {cubierto > salary ? "Excedente" : "Saldo pendiente"}{" "}
+                {money(Math.abs(salary - cubierto), driver.salaryCurrency)}
               </p>
             ) : <p className="muted">La ficha no tiene sueldo mensual cargado.</p>}
             {payments.length ? (
@@ -81,16 +84,15 @@ export default async function ControlChoferes({ searchParams }: {
                 ))}
               </ul>
             ) : <p>Sin pagos registrados para este período.</p>}
-            {driver.isActive && driver.salaryCurrency === "ARS" && (salary === null || paid < salary) ? (
+            {driver.isActive && (salary === null || cubierto < salary) ? (
               <PagoDeSueldo
                 action={createSalaryPaymentAction}
                 users={[{ id: driver.id, name: driver.name, email: driver.email, role: driver.role, monthlySalaryCents: driver.monthlySalaryCents }]}
                 userId={driver.id}
                 mes={month}
-                fecha={fechaPorDefecto(month, today)}
-                montoCents={saldo !== null && saldo > 0 ? saldo : null}
+                fecha={today}
                 nombre={driver.name || driver.email}
-                trigger="Registrar pago en ARS"
+                trigger="Registrar pago"
                 triggerClassName="button"
               />
             ) : null}

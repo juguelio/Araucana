@@ -1,3 +1,4 @@
+import { saldoSalarial } from "./saldo-salarial";
 import { cobrosDeViajes } from "./cobros-de-viajes";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
@@ -471,10 +472,20 @@ export async function aplicarAdelantosAlPago(
  * operaciones y un fallo en el medio dejaba el pago registrado sin descontar el adelanto —o al
  * revés—, que es exactamente cómo se paga dos veces.
  */
-export async function registrarPagoDeSueldo(input: AccountingEntryInput, actor?: AuditActor | null) {
+export async function registrarPagoDeSueldo(input: AccountingEntryInput, actor?: AuditActor | null,
+  revision?: { version: string; aceptaExcedente: boolean }) {
   await assertMesAbierto(input.occurredAt);
   return prisma.$transaction(async (tx) => {
-    const entry = await tx.accountingEntry.create({ data: input });
+    let moneda = input.currency;
+    if (revision) {
+      const saldo = await saldoSalarial(input.userId ?? "", input.salaryPeriod ?? "", tx);
+      if (!saldo.activo || saldo.version !== revision.version) throw new Error("El saldo cambió. Actualizá el saldo antes de guardar.");
+      if (saldo.pendiente !== null && input.amountCents > saldo.pendiente && !(revision.aceptaExcedente && input.notes)) {
+        throw new Error("Revisá el excedente e indicá el motivo del pago.");
+      }
+      moneda = saldo.moneda;
+    }
+    const entry = await tx.accountingEntry.create({ data: { ...input, currency: moneda } });
     await recordAudit(tx, {
       actor,
       action: "CREATE",
@@ -495,7 +506,7 @@ export async function registrarPagoDeSueldo(input: AccountingEntryInput, actor?:
       : { adelantos: 0, aplicadoCents: 0 };
 
     return { entry, ...aplicado };
-  });
+  }, { isolationLevel: "Serializable" });
 }
 
 

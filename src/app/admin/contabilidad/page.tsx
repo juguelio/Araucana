@@ -576,8 +576,8 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const navesDeCombustible = [...porNave.values()].sort((a, b) => a.moneda.localeCompare(b.moneda) || b.centavos - a.centavos);
   const ver = (texto: string, destino: Seccion) => <Link className="cont-ver-todo" href={hrefSeccion(destino)}>{texto} →</Link>;
   const pagoDe = (fila: (typeof sueldos)[number], trigger: string, triggerClassName = "ghost-button modulo-asignar") => (
-    <PagoDeSueldo action={createSalaryPaymentAction} users={usuariosParaPago} mes={mes} fecha={fechaSugerida}
-      userId={fila.userId} montoCents={fila.pendienteCents} nombre={fila.nombre} closeKey={modalKey}
+    <PagoDeSueldo action={createSalaryPaymentAction} users={usuariosParaPago} mes={mes} fecha={hoy}
+      userId={fila.userId} nombre={fila.nombre} closeKey={modalKey}
       trigger={trigger} triggerClassName={triggerClassName} seccion={seccion} />
   );
   const mesConMayuscula = mesLabel.replace(/^./, (letra) => letra.toUpperCase());
@@ -605,7 +605,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
           <>
             <NuevoEgreso action={createExpenseAction} vehicles={vehicles} mes={mes} fecha={fechaSugerida} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion} ivaActivo={ivaActivo} />
             {usuariosParaPago.length ? (
-              <PagoDeSueldo action={createSalaryPaymentAction} users={usuariosParaPago} mes={mes} fecha={fechaSugerida} trigger="Registrar pago de sueldo" triggerClassName="button" closeKey={modalKey} seccion={seccion} />
+              <PagoDeSueldo action={createSalaryPaymentAction} users={usuariosParaPago} mes={mes} fecha={hoy} trigger="Registrar pago de sueldo" triggerClassName="button" closeKey={modalKey} seccion={seccion} />
             ) : null}
           </>
         )}

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { saldoSalarial } from "./saldo-salarial";
 import { prisma } from "@/lib/db/prisma";
 import { createDriverAdvance, registrarPagoDeSueldo } from "./service";
 
@@ -119,4 +120,17 @@ describe.skipIf(!activo)("pago de sueldo y adelantos (#607)", () => {
     const despues = await prisma.driverAdvance.findUnique({ where: { id: adelanto.advance.id } });
     expect(despues?.appliedCents).toBe(30_000_00);
   });
+  it("dos operadores con el mismo saldo sólo pueden confirmar una vez", async () => {
+    const mes = "2026-06";
+    const saldo = await saldoSalarial(choferId, mes);
+    const revision = { version: saldo.version, aceptaExcedente: false };
+    const pago = { ...pagoDeSueldo(choferId, mes, 1500), method: "TRANSFER" as const };
+    const resultados = await Promise.allSettled([
+      registrarPagoDeSueldo(pago, null, revision), registrarPagoDeSueldo(pago, null, revision)
+    ]);
+    expect(resultados.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await saldoSalarial(choferId, mes)).toMatchObject({ pagado: 1500, pendiente: saldo.sueldo! - 1500 });
+    await expect(registrarPagoDeSueldo(pago, null, revision)).rejects.toThrow("El saldo cambió");
+  });
+
 });

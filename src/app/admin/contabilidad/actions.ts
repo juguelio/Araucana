@@ -2,6 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { plata } from "../clientes/corporativos/formato";
+import { centavosDePago } from "@/lib/accounting/sueldos";
+import { saldoSalarial } from "@/lib/accounting/saldo-salarial";
 import { SECCIONES } from "@/lib/accounting/secciones";
 import { cerrarMes, fechaYHora, reabrirMes } from "@/lib/accounting/cierre";
 import { createAccountingEntry, createDriverAdvance, parseAccountingEntryInput, registrarPagoDeSueldo, updateAccountingEntry, updateDriverAdvance, updateUserSalary, voidAccountingEntry, voidDriverAdvance } from "@/lib/accounting/service";
@@ -261,9 +264,14 @@ export async function updateSalaryAction(formData: FormData): Promise<void> {
   noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
 }
 
+export async function consultarSaldoParaPago(userId: string, mes: string) {
+  await getCurrentAdminOrRedirect();
+  return saldoSalarial(userId, mes);
+}
+
 export async function createSalaryPaymentAction(_state: AdminFormState, formData: FormData): Promise<AdminFormState> {
   const actor = await getCurrentAdminOrRedirect();
-  let descontados = 0;
+  let aviso = "Pago de sueldo registrado.";
 
   try {
     const userId = value(formData, "userId");
@@ -291,23 +299,30 @@ export async function createSalaryPaymentAction(_state: AdminFormState, formData
       occurredAt: value(formData, "occurredAt"),
       userId: user.id,
       salaryPeriod: value(formData, "salaryPeriod"),
+      method: value(formData, "method"),
       notes: value(formData, "notes")
     });
 
     // Pago y adelantos en una sola transacción (#607): si falla la aplicación, no queda el pago
     // registrado sin descontar —que es cómo se termina pagando dos veces.
-    const { adelantos, aplicadoCents } = await registrarPagoDeSueldo(input, actor);
-    descontados = adelantos;
-    if (aplicadoCents && descontados === 0) descontados = 1;
+    if (centavosDePago(value(formData, "amount")) !== input.amountCents) throw new Error("Revisá el importe. Usá coma para los centavos.");
+    if (!input.method) throw new Error("Elegí el medio de pago para el arqueo.");
+    const { entry, aplicadoCents } = await registrarPagoDeSueldo(input, actor, {
+      version: value(formData, "version"), aceptaExcedente: value(formData, "excedente") === "si"
+    });
+    if (aplicadoCents) aviso += ` Se aplicaron ${plata(aplicadoCents, entry.currency)} de adelantos.`;
   } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "P2034") {
+      return errorState("Hubo otro movimiento mientras guardabas. Actualizá el saldo y revisá el importe.");
+    }
     return errorState(error instanceof Error ? error.message : "No pudimos registrar el pago.");
   }
 
   revalidateAccountingPaths();
   noticeRedirect(
     "/admin/contabilidad",
-    descontados ? `Pago de sueldo registrado. ${descontados === 1 ? "1 adelanto descontado" : `${descontados} adelantos descontados`}.` : "Pago de sueldo registrado.",
-    value(formData, "volverA"),
+    aviso,
+    value(formData, "salaryPeriod"),
     value(formData, "volverSeccion")
   );
 }
