@@ -17,6 +17,10 @@ export function readBookingLocations(value: unknown): BookingLocations {
   return result.success ? result.data : {};
 }
 
-export function locationMapUrl(point: [number, number]) {
-  return `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: point.join(",") })}`;
+export function locationMapUrl(location: [latitude: number, longitude: number] | string) {
+  if (typeof location === "string") {
+    return `https://www.openstreetmap.org/search?${new URLSearchParams({ query: location })}`;
+  }
+  const [latitude, longitude] = location;
+  return `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=17/${latitude}/${longitude}`;
 }

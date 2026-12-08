@@ -141,10 +141,13 @@ test("editar la cantidad de pasajeros por parada conserva el precio del traslado
   const response = await page.request.post("/api/v1/airport/reservations?source=admin", { headers, data: {
     routeSlug, serviceDate, flightNumber, direction: "ARRIVAL", passengerCount: 3,
     passenger: { firstName: "Ana", lastName: "Díaz", phone: "+5492944123456", email: "", documentType: "DNI", documentId: "" },
-    privateTransfer: { totalCents: 900000, stops: [{ destination: "River House", passengers: 1 }, { destination: "Centro", passengers: 2 }] }
+    privateTransfer: { totalCents: 900000, stops: [{ destination: "River House", passengers: 1, point: [-40.15, -71.35] }, { destination: "Centro", passengers: 2 }] }
   } });
   expect(response.ok(), await response.text()).toBe(true);
   const { reservation } = await response.json();
+  await page.goto(`/admin/reservas/${reservation.code}`);
+  const map = page.getByRole("region", { name: "Mapa del punto del traslado" });
+  await expect(map.getByRole("link", { name: "OpenStreetMap" })).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
   await page.goto(`/admin/reservas/${reservation.code}/editar`);
   const first = page.getByLabel("Pasajeros en la parada 1", { exact: true });
   await expect(first).toHaveValue("1");

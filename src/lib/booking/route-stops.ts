@@ -1,4 +1,5 @@
 import { claveDeLugar } from "./place-names";
+import { locationMapUrl } from "./map-locations";
 import { lugarDeTerminal } from "./terminals";
 import { fareStopName } from "./segment-fares";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
@@ -66,6 +67,5 @@ export function routeStopPoint(name: string, configured?: Record<string, PickupP
 
 export function routeStopMapUrl(name: string, stops?: unknown) {
   const point = routeStopPoint(name, configuredStopPoints([{ stops }]));
-  const query = point ? point.join(",") : lugarDeTerminal(name);
-  return `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query })}`;
+  return locationMapUrl(point ?? lugarDeTerminal(name));
 }

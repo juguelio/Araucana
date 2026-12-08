@@ -10,6 +10,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { SiteFooter } from "@/components/site-footer";
 import { getReservationByCode } from "@/lib/booking/repository";
+import { locationMapUrl } from "@/lib/booking/map-locations";
 import { formatShortCode } from "@/lib/booking/codes";
 import { absoluteUrl, whatsappShareUrl } from "@/lib/booking/voucher";
 import { comprobanteDe, comprobanteMessage, comprobantePath } from "@/lib/booking/comprobante";
@@ -48,7 +49,7 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
   const airport = reservation.airportDetails;
   const pickup = airport ?? reservation.chapelcoDetails;
   const pickupMapUrl = pickup?.pickupLatitude != null && pickup.pickupLongitude != null
-    ? `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: `${pickup.pickupLatitude},${pickup.pickupLongitude}` })}`
+    ? locationMapUrl([pickup.pickupLatitude, pickup.pickupLongitude])
     : null;
   const retiroPaihuen = airport?.direction === "DEPARTURE" && isPaihuenReservation(airport);
   const pickupStart = airport?.flight && reservation.status !== "CANCELLED"
