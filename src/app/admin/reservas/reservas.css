@@ -194,6 +194,12 @@
 .reservas-tramo:hover, .reservas-tramo:focus-visible { text-decoration: underline; }
 .reservas-fila-estado { grid-area: estado; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
 .reservas-fila-total { color: var(--ink-soft); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.reservas-precio-boton {
+  min-width: 36px; min-height: 32px; padding: 2px 4px; border: 0; border-radius: 4px; background: transparent; cursor: pointer;
+  color: var(--primary); text-decoration: underline dotted; text-underline-offset: 4px;
+}
+.reservas-precio-boton:hover { background: var(--surface-2); text-decoration-style: solid; }
+.reservas-precio-boton:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .reservas-fila-accion { grid-area: accion; display: flex; justify-content: flex-end; }
 .reservas-fila-accion .table-action { min-height: 34px; padding: 0 12px; font-size: 12px; white-space: nowrap; }
 .reservas-fila-menu { grid-area: menu; display: flex; justify-content: flex-end; }
@@ -264,6 +270,12 @@
 
 
 .reservas-modal { width: min(520px, 100%); }
+.reservas-modal.reservas-modal-precio { width: min(390px, 100%); }
+.reservas-modal-precio .reservas-precio-form { padding: 0; border: 0; gap: 16px; }
+.reservas-modal-precio input[name="customPrice"] { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.reservas-precio-form input[name="customPrice"]:focus-visible { outline-color: var(--primary); }
+.reservas-precio-form input[name="customPrice"][aria-invalid="true"] { border-color: var(--accent); outline-color: var(--accent); }
+.reservas-precio-acciones { display: flex; justify-content: flex-end; gap: 8px; }
 .reservas-modal.reservas-modal-estado {
   --alto-comprobante: min(48dvh, 540px);
   width: min(700px, 100%);

@@ -13,7 +13,7 @@ const db = new PrismaClient({ datasourceUrl: process.env.E2E_DATABASE_URL });
 const suffix = randomUUID();
 const email = `modales-${suffix}@example.com`;
 const password = `Test-${suffix}`;
-const codes = { pago: "", estado: "", comprobante: "", porValidar: "", borrar: "", editar: "", pagada: "", pagadaSinArchivo: "", pagadaPorConfirmar: "", quitarPago: "", cancelar: "", documentacion: "" };
+const codes = { pago: "", estado: "", comprobante: "", porValidar: "", borrar: "", editar: "", pagada: "", pagadaSinArchivo: "", pagadaPorConfirmar: "", quitarPago: "", cancelar: "", documentacion: "", precio: "", precioCero: "", precioSimultaneo: "" };
 
 test.beforeAll(async () => {
   await db.user.create({ data: { email, name: "Admin modales", role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(password, 10) } });
@@ -30,9 +30,9 @@ test.beforeAll(async () => {
     await db.reservation.create({ data: {
       code, shortCode: createReservationShortCode(), route: { connect: { id: route.id } }, schedule: { connect: { id: schedule.id } },
       bookingMode: key === "quitarPago" ? "CHARTER" : "SEATED",
-      passengerCount: 1, status: confirmada ? "CONFIRMED" : "PENDING_PAYMENT", totalCents: 1500000, currency: "ARS",
+      passengerCount: 1, status: confirmada || key === "precioCero" ? "CONFIRMED" : "PENDING_PAYMENT", totalCents: key === "precioCero" ? 0 : 1500000, currency: "ARS",
       passenger: { create: { firstName: "Modal", lastName: key, email: "modal@example.com", phone: "+5492944000000", documentType: "DNI", documentId: "30111222" } },
-      payment: { create: {
+      payment: key === "precioCero" ? undefined : { create: {
         provider: "MANUAL", status: pagada ? "APPROVED" : "PENDING", amountCents: 1500000, currency: "ARS",
         ...(key === "pagada" ? { method: "Transferencia", externalRef: "OP-2481" } : {}),
         ...(conComprobante ? { receiptBlobPathname: "local/pago.png", receiptFileName: "pago.png", receiptUploadedAt: new Date() } : {})
@@ -59,6 +59,76 @@ async function comprobarSinScroll(modal: Locator) {
   expect(await modal.evaluate(el => ({ vertical: el.scrollHeight - el.clientHeight, horizontal: el.scrollWidth - el.clientWidth })))
     .toEqual({ vertical: 0, horizontal: 0 });
 }
+
+test("el precio se edita desde la fila, conserva los filtros y actualiza el importe pendiente", async ({ page }) => {
+  const row = await fila(page, codes.precio);
+  const trigger = row.getByRole("button", { name: /^Editar precio/ });
+  await trigger.press("Enter");
+  const modal = page.getByRole("dialog", { name: "Editar precio" });
+  const input = modal.getByRole("textbox", { name: "Precio total (ARS)" });
+  const guardar = modal.getByRole("button", { name: "Guardar precio" });
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("15000");
+  await expect(guardar).toBeDisabled();
+  await comprobarSinScroll(modal);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await comprobarSinScroll(modal);
+  await input.fill("-10");
+  await expect(modal.getByRole("alert")).toContainText("Ingresá un precio válido");
+  await expect(guardar).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(input).toHaveValue("15000");
+  await input.fill("17500,75");
+  await guardar.click();
+  await expect(modal).toHaveCount(0);
+  await expect(trigger).toHaveText(/17\.500,75/);
+  await expect(page.getByRole("status").filter({ hasText: "Precio actualizado." })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("code")).toBe(codes.precio);
+  expect(await db.reservation.findUniqueOrThrow({ where: { code: codes.precio }, include: { payment: true } }))
+    .toMatchObject({ status: "PENDING_PAYMENT", totalCents: 1750075, payment: { status: "PENDING", amountCents: 1750075 } });
+});
+
+test("una reserva confirmada en cero puede recibir un precio sin registrar un cobro", async ({ page }) => {
+  const row = await fila(page, codes.precioCero);
+  const trigger = row.getByRole("button", { name: /^Editar precio/ });
+  await expect(trigger).toHaveText(/\$\s*0$/);
+  await trigger.click();
+  const modal = page.getByRole("dialog", { name: "Editar precio" });
+  await modal.getByRole("textbox").fill("12000");
+  await modal.getByRole("button", { name: "Guardar precio" }).click();
+  await expect(trigger).toHaveText(/12\.000/);
+  expect(await db.reservation.findUniqueOrThrow({ where: { code: codes.precioCero }, include: { payment: true } }))
+    .toMatchObject({ status: "CONFIRMED", totalCents: 1200000, payment: null });
+});
+
+test("un precio modificado o un pago aprobado por otro operador quedan protegidos", async ({ page }) => {
+  const where = { code: codes.precioSimultaneo };
+  const row = await fila(page, where.code);
+  const trigger = row.getByRole("button", { name: /^Editar precio/ });
+  const modal = page.getByRole("dialog", { name: "Editar precio" });
+  const input = modal.getByRole("textbox");
+  const guardar = modal.getByRole("button", { name: "Guardar precio" });
+  await trigger.click();
+  await input.fill("13000");
+  await db.reservation.update({ where, data: { totalCents: 1600000, payment: { update: { amountCents: 1600000 } } } });
+  await guardar.click();
+  await expect(modal.getByRole("alert")).toContainText("El precio cambió mientras editabas");
+  await modal.getByRole("button", { name: "Cancelar" }).click();
+  await expect(trigger).toHaveText(/16\.000/);
+  await trigger.click();
+  await expect(input).toHaveValue("16000");
+  await input.fill("12500");
+  await db.reservation.update({ where, data: { payment: { update: { status: "APPROVED" } } } });
+  await guardar.click();
+  await expect(modal.getByRole("alert")).toContainText("pago aprobado");
+  await modal.getByRole("button", { name: "Cerrar" }).click();
+  await expect(trigger).toHaveCount(0);
+  await expect(row.locator(".reservas-fila-total")).toHaveText(/16\.000/);
+  expect(await db.reservation.findUniqueOrThrow({ where, include: { payment: true } }))
+    .toMatchObject({ totalCents: 1600000, payment: { status: "APPROVED", amountCents: 1600000 } });
+});
 
 test("el nombre abre el pasajero y la fila conserva el acceso al detalle por teclado", async ({ page }) => {
   const row = await fila(page, codes.pago);
@@ -158,6 +228,7 @@ test("un cambio sin cupo conserva la cantidad y los datos del pasajero", async (
 
 test("con un comprobante pendiente se puede corregir el titular y se explica el bloqueo de cantidades", async ({ page }) => {
   const row = await fila(page, codes.porValidar);
+  await expect(row.getByRole("button", { name: /^Editar precio/ })).toHaveCount(0);
   await row.getByRole("button", { name: /^Editar pasajero y cantidades/ }).click();
   const modal = page.getByRole("dialog", { name: "Editar pasajero" });
   await expect(modal.getByText(/Validá el comprobante pendiente/)).toBeVisible();

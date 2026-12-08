@@ -342,6 +342,7 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
   const financial = priceChanged || paymentChanged ? {
     operation: value(formData, "financialOperation"),
     totalCents,
+    expectedTotalCents: formData.has("expectedTotalCents") ? Number(value(formData, "expectedTotalCents")) : undefined,
     method: formData.has("method") ? value(formData, "method") : undefined,
     reference: formData.has("reference") ? value(formData, "reference") : undefined
   } : undefined;
@@ -404,9 +405,10 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
     return field ? errorState("", { [field]: error.message }) : errorState(error.message);
   }
 
-  for (const path of ["/admin/reservas", `/admin/reservas/${code}`, `/admin/reservas/${code}/editar`, `/reservas/${code}`, "/admin/aeropuerto", "/admin/chapelco", "/chofer", "/admin/contabilidad", "/admin/clientes", "/admin/reportes"]) {
+  for (const path of ["/admin/reservas", `/admin/reservas/${code}`, `/admin/reservas/${code}/editar`, `/admin/reservas/${code}/pago`, `/reservas/${code}`, "/admin/aeropuerto", "/admin/chapelco", "/chofer", "/admin/contabilidad", "/admin/clientes", "/admin/reportes"]) {
     revalidatePath(path);
   }
+  if (value(formData, "origin") === "price-row") return successState("Precio actualizado.");
   if (["passenger-row", "flight-row"].includes(value(formData, "origin"))) return successState("Cambios guardados.");
   if (formData.has("listQuery")) {
     const { path, query } = listadoDeVuelta(formData);

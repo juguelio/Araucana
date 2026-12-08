@@ -25,6 +25,8 @@ import { reservationRowClassName } from "./row-style";
 import { RowModal } from "./row-modal";
 import { VueloDeFila } from "./vuelo-de-fila";
 import { PasajeroDeFila } from "./pasajero-de-fila";
+import { PrecioDeFila } from "./precio-de-fila";
+import { formatPrice } from "@/app/reservas/[code]/presentation";
 import { canCorrectManualPayment } from "@/lib/booking/admin-price";
 import { ConfirmarQuitarPago } from "./[code]/quitar-pago";
 import { CancelarForm } from "./cancelar-form";
@@ -64,7 +66,7 @@ type Pestana = "pending-payment" | "receipt-pending" | "documentation-pending" |
 const COLAS: Pestana[] = ["pending-payment", "receipt-pending", "documentation-pending"];
 
 function formatTotal(reservation: Pick<AdminReservationRowDto, "currency" | "totalCents">) {
-  return new Intl.NumberFormat("es-AR", { style: "currency", currency: reservation.currency, maximumFractionDigits: 0 }).format(reservation.totalCents / 100);
+  return formatPrice(reservation.totalCents, reservation.currency);
 }
 
 /** Link de página que arrastra los filtros activos (menos `notice`, que es un mensaje de una acción). */
@@ -388,7 +390,10 @@ function FilaDeReserva({
       </PasajeroDeFila>
       <div className="reservas-fila-estado">
         <EstadoYPagoModal reservation={reservation} estado={estado} listQuery={listQuery} />
-        {estado.disabilityFare ? null : <span className="reservas-fila-total">{formatTotal(reservation)}</span>}
+        {reservation.canEditTotal ? (
+          <PrecioDeFila code={reservation.code} subtitle={subtitulo} totalCents={reservation.totalCents}
+            currency={reservation.currency} listQuery={listQuery} />
+        ) : !estado.disabilityFare && <span className="reservas-fila-total">{formatTotal(reservation)}</span>}
       </div>
       <div className="reservas-fila-accion">
         {estado.accion === "validar-pago" ? (

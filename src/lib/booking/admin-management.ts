@@ -31,6 +31,12 @@ const paymentFields = {
   reference: z.string().trim().max(120)
 };
 
+const priceChange = z.object({
+  operation: z.literal("price"),
+  totalCents: reservationPriceCents,
+  expectedTotalCents: reservationPriceCents.optional()
+});
+
 // Motivo de la cancelación (#108): el cliente pidió que cancelar pida una descripción del porqué.
 // Se exige en el servidor (no sólo en el botón) para que la cancelación nunca quede sin motivo.
 const cancellationReason = z
@@ -56,7 +62,7 @@ export const reservationManagementSchema = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("undoPayment"), expectedPaymentUpdatedAt: z.iso.datetime() }),
   z.object({ operation: z.literal("payment"), expectedTotalCents: reservationPriceCents.optional(), ...paymentFields }),
   z.object({ operation: z.literal("correctPayment"), ...paymentFields, totalCents: reservationPriceCents }),
-  z.object({ operation: z.literal("price"), totalCents: reservationPriceCents }),
+  priceChange,
   z.object({
     operation: z.literal("edit"),
     passenger: adminPassengerPatchSchema,
@@ -124,7 +130,7 @@ export const reservationManagementSchema = z.discriminatedUnion("operation", [
     acknowledgeTotalChange: z.boolean().optional(),
     confirmedTotals: z.string().regex(/^\d+:\d+$/).optional(),
     financial: z.discriminatedUnion("operation", [
-      z.object({ operation: z.literal("price"), totalCents: reservationPriceCents }),
+      priceChange,
       z.object({
         operation: z.literal("correctPayment"),
         totalCents: reservationPriceCents.optional(),
@@ -358,6 +364,9 @@ export async function manageReservation(code: string, command: ReservationOperat
           if (financial?.operation === "price") {
             if (!canEditReservationTotal(status, payment)) {
               throw new BookingError("PAYMENT_LOCKED", "El precio sólo se puede cambiar mientras no haya plata registrada: si ya hay un pago aprobado, corregí el pago.");
+            }
+            if (financial.expectedTotalCents !== undefined && financial.expectedTotalCents !== reservation.totalCents) {
+              throw new BookingError("BOOKING_BUSY", "El precio cambió mientras editabas. Volvé a abrir el importe para ver el valor actualizado.");
             }
             await tx.reservation.update({ where: { id }, data: { totalCents: financial.totalCents } });
             if (payment) await tx.payment.update({ where: { reservationId: id }, data: { amountCents: financial.totalCents } });

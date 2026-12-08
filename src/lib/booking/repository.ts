@@ -18,7 +18,7 @@ import {
   ScheduleOptionDto,
   SeatMapDto
 } from "./types";
-import { reservationPriceCents, reservationAmountOutOfRange } from "./admin-price";
+import { canEditReservationTotal, reservationPriceCents, reservationAmountOutOfRange } from "./admin-price";
 import { fareCounts, reservationTotalCents, seatsFromFares } from "./passenger-fares";
 import { adminPassengerSchema, adminReservationSchema, adminRouteRoundTripSchema, createReservationSchema, type AdminReservationInput, type AdminRouteRoundTripInput, type CreateReservationInput, type PassengerIdentityInput, type PassengerInput } from "./validation";
 import { manualPaymentProvider } from "@/lib/payments/manual-provider";
@@ -1637,6 +1637,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
           paymentMethod: reservation.payment?.method ?? null,
           paymentReference: reservation.payment?.externalRef ?? null,
           paymentUpdatedAt: reservation.payment?.updatedAt ?? null,
+          canEditTotal: canEditReservationTotal(reservation.status, reservation.payment),
           totalCents: reservation.totalCents,
           currency: reservation.currency,
           hasReceipt: Boolean(reservation.payment?.receiptBlobPathname),
