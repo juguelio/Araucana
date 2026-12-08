@@ -24,6 +24,7 @@ import { approveDisabilityDocumentAction, rejectDisabilityDocumentAction, approv
 import { reservationRowClassName } from "./row-style";
 import { RowModal } from "./row-modal";
 import { VueloDeFila } from "./vuelo-de-fila";
+import { PasajeroDeFila } from "./pasajero-de-fila";
 import { canCorrectManualPayment } from "@/lib/booking/admin-price";
 import { ConfirmarQuitarPago } from "./[code]/quitar-pago";
 import { CancelarForm } from "./cancelar-form";
@@ -361,7 +362,7 @@ function FilaDeReserva({
 
   return (
     <li className={`reservas-fila ${reservationRowClassName(reservation.status) ?? ""}`} data-atencion={pideAtencion || undefined}>
-      <Link className="reservas-fila-hit" href={detailPath} aria-hidden="true" tabIndex={-1} />
+      <Link className="reservas-fila-hit" href={detailPath} aria-label={`Ver reserva de ${subtitulo}`} />
       {reservation.bookingMode === "AIRPORT" ? (
         <VueloDeFila key={reservation.airportTransfer?.flightId ?? reservation.code} code={reservation.code}
           flightNumber={reservation.flightNumber} transfer={reservation.airportTransfer} time={reservation.travelTime}
@@ -375,16 +376,16 @@ function FilaDeReserva({
           {notasDelViaje}
         </div>
       </>}
-      <div className="reservas-fila-pasajero">
-        <Link className="reservas-fila-nombre" href={detailPath} title="Ver la reserva">{reservation.passenger}</Link>
+      <PasajeroDeFila code={reservation.code} codigo={codigo} nombre={reservation.passenger} listQuery={listQuery}>
+        <span className="reservas-fila-nombre">{reservation.passenger}</span>
         <span className="reservas-fila-extra">
           <span className="reservas-fila-codigo">{codigo}</span>
           <span>{lugares(reservation)}</span>
           {faltaDocumento(reservation, hoy) ? (
-            <span className="pill pill-estado pill-tabla" data-tono="atencion" title="Se cargó sin DNI: se completa desde «Editar reserva».">Falta documento</span>
+            <span className="pill pill-estado pill-tabla" data-tono="atencion">Falta documento</span>
           ) : null}
         </span>
-      </div>
+      </PasajeroDeFila>
       <div className="reservas-fila-estado">
         <EstadoYPagoModal reservation={reservation} estado={estado} listQuery={listQuery} />
         {estado.disabilityFare ? null : <span className="reservas-fila-total">{formatTotal(reservation)}</span>}

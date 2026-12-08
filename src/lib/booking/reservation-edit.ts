@@ -28,6 +28,25 @@ export type ReservationPriceBasis = {
   sportsLuggageUnitCents: number;
 };
 
+export function reservationPriceBasis(reservation: {
+  passengerCount: number; halfFareCount?: number; freeFareCount?: number;
+  route: Parameters<typeof tarifaPorPersona>[0]; boardingStop?: string | null; dropoffStop?: string | null;
+  airportDetails?: Partial<Pick<ReservationPriceBasis, "zoneExtraCents" | "paihuenUnitCents" | "paihuenFareCents" | "sportsLuggageCount" | "sportsLuggageUnitCents">> | null;
+}): ReservationPriceBasis {
+  const airport = reservation.airportDetails;
+  return {
+    priceCents: tarifaPorPersona(reservation.route, reservation.dropoffStop, reservation.boardingStop),
+    passengerCount: reservation.passengerCount,
+    halfFareCount: reservation.halfFareCount ?? 0,
+    freeFareCount: reservation.freeFareCount ?? 0,
+    paihuenFareCents: airport?.paihuenFareCents ?? 0,
+    paihuenUnitCents: airport?.paihuenUnitCents ?? 0,
+    zoneExtraCents: airport?.zoneExtraCents ?? 0,
+    sportsLuggageCount: airport?.sportsLuggageCount ?? 0,
+    sportsLuggageUnitCents: airport?.sportsLuggageUnitCents ?? 0
+  };
+}
+
 /** El total que sale de los datos de la reserva: tarifa por pasajero con menores más adicionales. */
 export function totalDerivadoCents(basis: ReservationPriceBasis) {
   const tarifas = fareCounts(basis.passengerCount, basis.halfFareCount, basis.freeFareCount);

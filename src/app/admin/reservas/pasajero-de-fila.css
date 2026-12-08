@@ -1,0 +1,38 @@
+.reservas-pasajero-boton {
+  display: grid; gap: 3px; width: 100%; min-width: 0; min-height: 36px; align-content: center;
+  padding: 2px 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.reservas-pasajero-boton:hover .reservas-fila-nombre { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.reservas-pasajero-boton:focus-visible, .reservas-fila-hit:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.fleet-docs-modal.reservas-modal-pasajero { width: min(640px, 100%); max-height: calc(100dvh - 36px); }
+.pasajero-form { display: grid; gap: 16px; }
+.pasajero-seccion { min-width: 0; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.pasajero-seccion legend { padding: 0 5px; color: var(--ink); font-size: 15px; font-weight: 750; }
+.pasajero-datos-grid, .pasajero-cantidades-grid, .pasajero-paradas { display: grid; gap: 10px 12px; }
+.pasajero-datos-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: end; }
+.pasajero-datos-grid > label { grid-column: span 3; }
+.pasajero-datos-grid > label:nth-child(n+5) { grid-column: span 2; }
+.pasajero-cantidades-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pasajero-seccion label { display: grid; align-content: start; gap: 4px; min-width: 0; color: var(--ink-soft); font-size: 13px; font-weight: 700; }
+.pasajero-seccion input { width: 100%; min-height: 39px; padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 500; }
+.pasajero-seccion input:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.pasajero-seccion input[aria-invalid="true"] { border-color: var(--accent); }
+.pasajero-seccion .pasajero-ayuda { margin: 7px 0 0; color: var(--ink-muted); font-size: 12px; }
+.pasajero-seccion legend + .pasajero-ayuda { margin: 0; }
+.pasajero-paradas label { grid-template-columns: 1fr 80px; align-items: center; }
+.pasajero-confirmar { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; }
+.pasajero-confirmar input { flex: none; accent-color: var(--primary); }
+.pasajero-pie { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.pasajero-pie > span { display: grid; gap: 2px; color: var(--ink-muted); font-size: 12px; }
+.pasajero-pie strong { color: var(--ink); font-size: 17px; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .fleet-docs-modal.reservas-modal-pasajero { padding: 16px; }
+  .pasajero-form { gap: 10px; }
+  .pasajero-seccion { padding: 7px 9px 10px; }
+  .pasajero-datos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pasajero-datos-grid > label, .pasajero-datos-grid > label:nth-child(n+5) { grid-column: auto; }
+  .pasajero-datos-grid > label:last-child { grid-column: 1 / -1; }
+  .pasajero-cantidades-grid { gap: 6px; align-items: end; }
+  .pasajero-seccion label { font-size: 12px; }
+  .pasajero-seccion input { font-size: 16px; }
+}

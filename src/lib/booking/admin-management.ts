@@ -2,6 +2,7 @@ import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
 import { editedAirportCharges } from "@/lib/airport/leg-quote";
 import { getAirportExtras } from "@/lib/airport/extras-settings";
 import { MAX_SPORTS_LUGGAGE } from "@/lib/airport/extras";
+import { privateDestination, privatePassengerCount, privateStopsSchema } from "@/lib/airport/private-transfer";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { getAirportCoverage } from "@/lib/airport/pickup-zone-settings";
@@ -11,7 +12,7 @@ import { DISABILITY_DOCUMENT_PROVIDER } from "./disability-fare";
 import { canCorrectManualPayment, canEditReservationTotal, canRegisterManualPayment, reservationPriceCents, reservationAmountOutOfRange } from "./admin-price";
 import { BookingError, firstAvailableSeat } from "./repository";
 import { extraUnitsSeatsInclude, scheduleSeatCount, scheduleSeatPool } from "./schedule-units";
-import { errorDeMenores, tarifaPorPersona, totalAlEditar } from "./reservation-edit";
+import { errorDeMenores, reservationPriceBasis, tarifaPorPersona, totalAlEditar } from "./reservation-edit";
 import { segmentPrice } from "./segment-fares";
 import { lugarEnChapelco, lugarEnSalida, lugarEnVuelo } from "./service-capacity";
 import { adminPassengerPatchSchema, referredBySchema } from "./validation";
@@ -78,6 +79,9 @@ export const reservationManagementSchema = z.discriminatedUnion("operation", [
      */
     passengerCount: z.coerce.number().int().min(1, "La reserva necesita al menos un pasajero.")
       .max(MAX_STORED_PASSENGERS, `La cantidad de pasajeros no puede superar ${MAX_STORED_PASSENGERS}.`).optional(),
+    privateStopCounts: z.array(z.object({
+      destination: z.string().min(1).max(200), previous: z.int32().positive(), passengers: z.int32().positive()
+    })).min(1).optional(),
     /**
      * Menores (media tarifa de 4 a 8 años y sin cargo menores de 4). Van dentro de
      * `passengerCount`: no ocupan lugares aparte, sólo cambian el precio.
@@ -374,16 +378,31 @@ export async function manageReservation(code: string, command: ReservationOperat
           }
 
           if (command.operation !== "edit") break;
-          const { pickup, notes, passenger, referredBy, passengerCount, sportsLuggageCount, halfFareCount, freeFareCount, boardingStop, dropoffStop, pickupName, move } = command;
+          const { pickup, notes, passenger, referredBy, privateStopCounts, sportsLuggageCount, halfFareCount, freeFareCount, boardingStop, dropoffStop, pickupName, move } = command;
+          let passengerCount = command.passengerCount;
           const mediasAhora = reservation.halfFareCount ?? 0;
           const sinCargoAhora = reservation.freeFareCount ?? 0;
 
           // Cantidad de pasajeros (#267): es lo que imprime la orden de servicio y lo que descuenta
           // lugares, así que se edita con la misma guarda de cupo que un alta. Una reserva cancelada
           // ya liberó su lugar: cambiarle la cantidad descuadraría un servicio que no va a existir.
-          const cambiaCantidad = passengerCount !== undefined && passengerCount !== reservation.passengerCount;
           const privada = reservation.airportDetails?.isPrivate;
-          if (privada && (cambiaCantidad || pickup || pickupName !== undefined)) {
+          if (privateStopCounts) {
+            if (!privada || status === "CANCELLED" || !reservation.airportDetails?.flightId) {
+              throw new BookingError("RESERVATION_LOCKED", "El traslado privado ya no está disponible para editar.");
+            }
+            const current = privateStopsSchema.safeParse(reservation.airportDetails.privateStops);
+            if (!current.success || current.data.length !== privateStopCounts.length || current.data.some((stop, i) =>
+              stop.destination !== privateStopCounts[i].destination || stop.passengers !== privateStopCounts[i].previous)) {
+              throw new BookingError("BOOKING_BUSY", "Las paradas cambiaron. Volvé a abrir el modal para ver las cantidades actuales.");
+            }
+            const stops = current.data.map((stop, i) => ({ ...stop, passengers: privateStopCounts[i].passengers }));
+            passengerCount = privatePassengerCount(stops);
+            if (passengerCount > MAX_STORED_PASSENGERS) throw new BookingError("INVALID_PASSENGER_COUNT", "Revisá la cantidad total de pasajeros.");
+            await tx.airportReservationDetails.update({ where: { reservationId: id }, data: { privateStops: stops, pickupAddress: privateDestination(stops) } });
+          }
+          const cambiaCantidad = passengerCount !== undefined && passengerCount !== reservation.passengerCount;
+          if (privada && ((cambiaCantidad && !privateStopCounts) || pickup || pickupName !== undefined)) {
             throw new BookingError("RESERVATION_LOCKED", "Editá las paradas y sus pasajeros desde la ficha del traslado privado.");
           }
           const cambiaEquipaje = sportsLuggageCount !== undefined && sportsLuggageCount !== (reservation.airportDetails?.sportsLuggageCount ?? 0);
@@ -656,14 +675,7 @@ export async function manageReservation(code: string, command: ReservationOperat
           );
           if (!privada && !precioEscrito && editaPrecioAutomatico && rutaDeLaReserva && rutaFinal) {
             const total = totalAlEditar({
-              basis: {
-                priceCents: tarifaPorPersona(rutaDeLaReserva, reservation.dropoffStop, reservation.boardingStop),
-                passengerCount: reservation.passengerCount,
-                halfFareCount: mediasAhora,
-                freeFareCount: sinCargoAhora,
-                ...previousCharges,
-                sportsLuggageCount: reservation.airportDetails?.sportsLuggageCount ?? 0
-              },
+              basis: reservationPriceBasis({ ...reservation, route: rutaDeLaReserva }),
               totalCents: reservation.totalCents,
               passengerCount,
               sportsLuggageCount,

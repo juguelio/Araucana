@@ -1,7 +1,7 @@
 import { initialAirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
 import { getAirportCoverage } from "@/lib/airport/pickup-zone-settings";
 import { getAirportExtras } from "@/lib/airport/extras-settings";
-import { tarifaPorPersona } from "@/lib/booking/reservation-edit";
+import { reservationPriceBasis } from "@/lib/booking/reservation-edit";
 import { DISABILITY_DOCUMENT_PROVIDER } from "@/lib/booking/disability-fare";
 import type { ReservationDetailDto } from "@/lib/booking/types";
 import { updateReservationAction } from "../../actions";
@@ -22,17 +22,6 @@ export async function EditarFicha({ reserva: reservation, ficha, pago, cobros }:
     airport ? getAirportExtras() : null,
     serviceMoveFor(reservation)
   ]);
-  const priceBasis = {
-    priceCents: tarifaPorPersona(reservation.route, reservation.dropoffStop, reservation.boardingStop),
-    passengerCount: reservation.passengerCount,
-    halfFareCount: reservation.halfFareCount ?? 0,
-    freeFareCount: reservation.freeFareCount ?? 0,
-    paihuenFareCents: airport?.paihuenFareCents ?? 0,
-    paihuenUnitCents: airport?.paihuenUnitCents ?? 0,
-    zoneExtraCents: airport?.zoneExtraCents ?? 0,
-    sportsLuggageCount: airport?.sportsLuggageCount ?? 0,
-    sportsLuggageUnitCents: airport?.sportsLuggageUnitCents ?? 0
-  };
 
   return (
     <ReservationEditForm cobros={cobros} ficha={ficha} action={updateReservationAction} code={reservation.code} passenger={reservation.passenger}
@@ -40,7 +29,7 @@ export async function EditarFicha({ reserva: reservation, ficha, pago, cobros }:
       service={service ?? undefined}
       airport={reservation.bookingMode === "AIRPORT"}
       counts={airport?.isPrivate || reservation.status === "CANCELLED" ? undefined : {
-        price: priceBasis,
+        price: reservationPriceBasis(reservation),
         totalCents: reservation.totalCents,
         currency: reservation.currency,
         airport: Boolean(airport),

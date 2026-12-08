@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { BookingError, createBookingRepository } from "./repository";
+import { BookingError, createBookingRepository, pasajerosDeReserva } from "./repository";
 import { adminScheduleWhere } from "./admin-filters";
 import type { CreateReservationInput } from "./validation";
 
@@ -593,6 +593,14 @@ function createTestRepository(
 }
 
 describe("booking repository", () => {
+  it("usa la identidad actual del titular y conserva los acompañantes de la reserva", () => {
+    const anterior = { firstName: "Clara", lastName: "Lago", documentType: "DNI", documentId: "" };
+    const corregida = { ...anterior, firstName: "Clara Ana", documentId: "12345678" };
+    const acompanante = { firstName: "Sol", lastName: "Lago", documentType: "DNI", documentId: "23456789" };
+    expect(pasajerosDeReserva({ passenger: corregida, passengers: [anterior, acompanante] })).toEqual([corregida, acompanante]);
+    expect(pasajerosDeReserva({ passenger: corregida, passengers: null })).toEqual([corregida]);
+  });
+
   it.each([
     { creator: null, label: "Huésped" },
     { creator: { id: "admin-1", name: "Ana", email: "admin@example.com", role: "ADMIN" } as const, label: "Ana · Administrador" },

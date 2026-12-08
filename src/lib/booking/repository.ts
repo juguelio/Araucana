@@ -417,20 +417,18 @@ export function pasajerosDeReserva(reservation: {
   passenger: PassengerIdentityRecord;
   passengers?: unknown;
 }): PassengerIdentityRecord[] {
-  if (Array.isArray(reservation.passengers)) {
-    const pasajeros = reservation.passengers.filter((item): item is PassengerIdentityRecord => {
-      if (!item || typeof item !== "object") return false;
-      const fila = item as Record<string, unknown>;
-      return typeof fila.firstName === "string" && typeof fila.lastName === "string";
-    });
-    if (pasajeros.length) return pasajeros;
-  }
-  return [{
+  const titular = {
     firstName: reservation.passenger.firstName,
     lastName: reservation.passenger.lastName,
     documentType: reservation.passenger.documentType,
     documentId: reservation.passenger.documentId
-  }];
+  };
+  if (!Array.isArray(reservation.passengers)) return [titular];
+  // El primer elemento es una copia de la identidad al reservar. Las correcciones del titular
+  // también deben llegar al boleto y a los carteles, incluso en un ida y vuelta.
+  const acompanantes = reservation.passengers.slice(1).filter((item): item is PassengerIdentityRecord =>
+    item && typeof item.firstName === "string" && typeof item.lastName === "string");
+  return [titular, ...acompanantes];
 }
 
 function mapServiceTicket(ticket: ServiceTicketSummaryRecord) {

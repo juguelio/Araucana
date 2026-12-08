@@ -5,8 +5,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { createReservationShortCode } from "../../src/lib/booking/codes";
 
 /**
- * Listado de reservas: el nombre abre el detalle (ya no hay «Ver»), «Borrar» está dentro de Editar,
- * y estado, pago y comprobante abren un modal con sus opciones.
+ * Accesos directos del listado de reservas y sus modales de edición.
  */
 if (!process.env.E2E_DATABASE_URL || process.env.E2E_ISOLATED_DATABASE !== "1") throw new Error("Requires isolated E2E database");
 if (!["localhost", "127.0.0.1"].includes(new URL(process.env.E2E_DATABASE_URL).hostname)) throw new Error("Local database only");
@@ -61,12 +60,130 @@ async function comprobarSinScroll(modal: Locator) {
     .toEqual({ vertical: 0, horizontal: 0 });
 }
 
-test("el nombre abre el detalle y la fila ya no tiene Ver ni Borrar", async ({ page }) => {
+test("el nombre abre el pasajero y la fila conserva el acceso al detalle por teclado", async ({ page }) => {
   const row = await fila(page, codes.pago);
   await expect(row.getByRole("link", { name: "Ver", exact: true })).toHaveCount(0);
   await expect(row.getByRole("button", { name: /Borrar/ })).toHaveCount(0);
-  await row.getByRole("link", { name: "Modal pago" }).click();
+  const pasajero = row.getByRole("button", { name: /^Editar pasajero y cantidades/ });
+  await pasajero.getByText("Modal pago", { exact: true }).click();
+  const modal = page.getByRole("dialog", { name: "Editar pasajero" });
+  await expect(modal.getByLabel("Nombre", { exact: true })).toHaveValue("Modal");
+  await page.keyboard.press("Escape");
+  await expect(pasajero).toBeFocused();
+  await row.getByRole("link", { name: /^Ver reserva de Modal pago/ }).press("Enter");
   await expect(page).toHaveURL(new RegExp(`/admin/reservas/${codes.pago}$`));
+});
+
+async function reservaDeAeropuertoParaPasajeros(privada = false) {
+  const token = randomUUID();
+  const dia = new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10);
+  const route = await db.travelRoute.create({ data: {
+    slug: "pasajeros-" + token, from: "Aeropuerto Chapelco (CPC)", to: "San Martín", via: "Directo", durationMin: 45,
+    priceCents: 1200000, category: "Argentina", description: "Prueba aislada", stops: [], bookingMode: "AIRPORT", specialType: "ARRIVAL"
+  } });
+  const flight = await db.flight.create({ data: {
+    number: "AR" + token.slice(0, 4).toUpperCase(), origin: "Aeroparque (AEP)", scheduledAt: new Date(dia + "T11:00:00-03:00")
+  } });
+  const stops = [{ destination: "Hotel Centro", passengers: 1, point: [-40.15, -71.35] }, { destination: "Cabañas del Lago", passengers: 1 }];
+  return db.reservation.create({ data: {
+    code: "ARC-TEST-" + token.toUpperCase(), shortCode: createReservationShortCode(), route: { connect: { id: route.id } },
+    bookingMode: "AIRPORT", status: "CONFIRMED", passengerCount: privada ? 2 : 1, totalCents: 1200000,
+    passenger: { create: { firstName: "Elena", lastName: "Lago", email: "", phone: "", documentType: "DNI", documentId: "" } },
+    airportDetails: { create: { flightId: flight.id, flightNumber: flight.number, direction: "ARRIVAL", serviceDate: new Date(dia),
+      ...(privada && { isPrivate: true, privateStops: stops }) } },
+    payment: { create: { provider: "MANUAL", status: "APPROVED", amountCents: 1200000, currency: "ARS" } }
+  } });
+}
+
+test("completa el DNI y ajusta las cantidades y el pago desde el listado filtrado", async ({ page }) => {
+  const { id, code, passengerId } = await reservaDeAeropuertoParaPasajeros();
+  const row = await fila(page, code);
+  await row.getByText("Falta documento", { exact: true }).click();
+  const modal = page.getByRole("dialog", { name: "Editar pasajero" });
+  const documento = modal.getByLabel(/Número de documento/);
+  const guardar = modal.getByRole("button", { name: "Guardar cambios" });
+  await expect(documento).toBeFocused();
+  await expect(guardar).toBeDisabled();
+  await comprobarSinScroll(modal);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await comprobarSinScroll(modal);
+  await documento.fill("12");
+  await guardar.click();
+  await expect(modal.getByText("Ingresá un DNI de 7 u 8 dígitos.")).toBeVisible();
+  await documento.fill("12.345.678");
+  await modal.getByLabel("Nombre", { exact: true }).fill("Elena María");
+  await modal.getByLabel(/Teléfono/).fill("+5492944000000");
+  await modal.getByLabel(/Media tarifa/).fill("1");
+  await expect(modal.getByRole("alert")).toContainText("al menos un pasajero de tarifa entera");
+  await expect(guardar).toBeDisabled();
+  await modal.getByLabel("Total de pasajeros").fill("3");
+  await modal.getByLabel(/Sin cargo/).fill("1");
+  const confirmar = modal.getByRole("checkbox", { name: /12.000.*18.000/ });
+  await expect(confirmar).toBeVisible();
+  await expect(guardar).toBeDisabled();
+  await confirmar.check();
+  await guardar.click();
+  await expect(modal).toHaveCount(0);
+  await expect(row.getByText("Elena María Lago", { exact: true })).toBeVisible();
+  await expect(row.getByText("Falta documento")).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Cambios guardados." })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("code")).toBe(code);
+  expect(await db.reservation.findUniqueOrThrow({ where: { id }, include: { passenger: true, airportDetails: true, payment: true } }))
+    .toMatchObject({ passengerCount: 3, halfFareCount: 1, freeFareCount: 1, totalCents: 1800000,
+      passenger: { documentId: "12345678", firstName: "Elena María", phone: "+5492944000000" },
+      airportDetails: { halfFareCount: 1 }, payment: { status: "APPROVED", amountCents: 1800000 } });
+  expect((await db.auditLog.findFirstOrThrow({ where: { entity: "RESERVATION", entityId: id, action: "UPDATE" } })).changes)
+    .toMatchObject({ passengerCount: { before: 1, after: 3 }, halfFareCount: { before: 0, after: 1 }, freeFareCount: { before: 0, after: 1 } });
+  await row.getByText("3 lugares", { exact: true }).click();
+  await expect(documento).toHaveValue("12345678");
+  await modal.getByLabel(/Email/).fill("elena@example.com");
+  await guardar.click();
+  await expect(modal).toHaveCount(0);
+  expect((await db.passenger.findUniqueOrThrow({ where: { id: passengerId } })).email).toBe("elena@example.com");
+});
+
+test("un cambio sin cupo conserva la cantidad y los datos del pasajero", async ({ page }) => {
+  const row = await fila(page, codes.estado);
+  await row.getByText("1 lugar", { exact: true }).click();
+  const modal = page.getByRole("dialog", { name: "Editar pasajero" });
+  await modal.getByLabel("Apellido", { exact: true }).fill("Prueba");
+  await modal.getByLabel("Total de pasajeros").fill("20");
+  await modal.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(modal.getByText(/No hay lugar en esa salida/)).toBeVisible();
+  await modal.getByRole("button", { name: "Cerrar" }).click();
+  await row.getByText("Modal estado", { exact: true }).click();
+  await expect(modal.getByLabel("Total de pasajeros")).toHaveValue("1");
+  await expect(modal.getByLabel("Apellido", { exact: true })).toHaveValue("estado");
+});
+
+test("con un comprobante pendiente se puede corregir el titular y se explica el bloqueo de cantidades", async ({ page }) => {
+  const row = await fila(page, codes.porValidar);
+  await row.getByRole("button", { name: /^Editar pasajero y cantidades/ }).click();
+  const modal = page.getByRole("dialog", { name: "Editar pasajero" });
+  await expect(modal.getByText(/Validá el comprobante pendiente/)).toBeVisible();
+  await expect(modal.getByRole("spinbutton")).toHaveCount(0);
+  await modal.getByLabel("Nacionalidad").fill("Argentina");
+  await modal.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(modal).toHaveCount(0);
+  expect(await db.reservation.findUniqueOrThrow({ where: { code: codes.porValidar }, include: { passenger: true, payment: true } }))
+    .toMatchObject({ passengerCount: 1, passenger: { nationality: "Argentina" }, payment: { status: "PENDING" } });
+});
+
+test("un traslado privado conserva sus paradas, las coordenadas y el precio al ajustar el grupo", async ({ page }) => {
+  const { code } = await reservaDeAeropuertoParaPasajeros(true);
+  const row = await fila(page, code);
+  await row.getByText("2 lugares", { exact: true }).click();
+  const modal = page.getByRole("dialog", { name: "Editar pasajero" });
+  await expect(modal.getByLabel("Hotel Centro")).toHaveValue("1");
+  await modal.getByLabel("Cabañas del Lago").fill("3");
+  await modal.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(row.getByText("4 lugares", { exact: true })).toBeVisible();
+  expect(await db.reservation.findUniqueOrThrow({ where: { code }, include: { airportDetails: true } }))
+    .toMatchObject({ passengerCount: 4, totalCents: 1200000, airportDetails: {
+      pickupAddress: "Hotel Centro (1 pax) · Cabañas del Lago (3 pax)",
+      privateStops: [{ destination: "Hotel Centro", passengers: 1, point: [-40.15, -71.35] }, { destination: "Cabañas del Lago", passengers: 3 }]
+    } });
 });
 
 test("«Registrar pago» abre el modal y registra el pago", async ({ page }) => {
