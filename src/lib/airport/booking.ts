@@ -183,7 +183,7 @@ export function rangoDelDia(fecha: string) {
  * Vuelos de un día con su cupo, para el front público y el panel.
  * Sin `direction` devuelve **todos** los del día (arribos y salidas), que es lo que ve el pasajero.
  */
-export async function listAirportFlights(input: { date: string; direction?: FlightDirection }): Promise<AirportFlightOption[]> {
+export async function listAirportFlights(input: { date: string; direction?: FlightDirection; excludeReservationId?: string }): Promise<AirportFlightOption[]> {
   const { desde, hasta } = rangoDelDia(input.date);
   const ahora = new Date();
   const { arrivalCutoffMinutes, departureCutoffMinutes } = await getAirportExtras();
@@ -206,7 +206,7 @@ export async function listAirportFlights(input: { date: string; direction?: Flig
   const miembros = await cargarMiembrosDeRecorridas(prisma, vuelos);
   return vuelos.sort((a, b) => +horaEfectivaDelVuelo(a) - +horaEfectivaDelVuelo(b)).map((v) => {
     const compartidas = v.assignments.filter(a => !a.privateReservationId);
-    const { ocupados, capacidad, disponibles: disponible } = cupoDeRecorrida(miembros(v));
+    const { ocupados, capacidad, disponibles: disponible } = cupoDeRecorrida(miembros(v), input.excludeReservationId);
     const motivo = motivoNoReservable(v, disponible, ahora, arrivalCutoffMinutes, departureCutoffMinutes);
     return {
       id: v.id,

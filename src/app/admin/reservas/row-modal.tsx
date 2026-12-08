@@ -48,7 +48,7 @@ export function RowModal({ trigger, triggerLabel, triggerClassName = "reservas-c
   useEffect(() => {
     if (!abierto) return;
     const alPresionar = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setAbierto(false);
+      if (event.key === "Escape" && !event.defaultPrevented) setAbierto(false);
     };
     document.addEventListener("keydown", alPresionar);
     const overflowPrevio = document.body.style.overflow;

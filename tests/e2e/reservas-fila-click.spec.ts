@@ -64,7 +64,8 @@ for (const ancho of [1280, 390]) {
     await opciones.click();
     const menu = row.locator(".menu-fila-lista");
     await expect(menu).toBeVisible();
-    await expect(menu.getByText(/^(Ver reserva|Editar reserva|Subir comprobante)$/)).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: "Editar reserva" })).toHaveAttribute("href", `/admin/reservas/${code}/editar`);
+    await expect(menu.getByText(/^(Ver reserva|Subir comprobante)$/)).toHaveCount(0);
     await menu.getByRole("button", { name: "Cancelar reserva" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page).toHaveURL(listado);
@@ -89,4 +90,92 @@ test("click en la fila abre la reserva y los controles no navegan", async ({ pag
   await rowAgain.getByRole("button", { name: /Ver estado y pago/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/admin/reservas\\?code=${code}`));
+});
+
+test("editar reserva desde los tres puntos abre la ficha de edición", async ({ page }) => {
+  await page.goto(`/admin/reservas?code=${code}`);
+  const row = page.locator(".reservas-fila");
+  await row.getByLabel(/^Más opciones de/).click();
+  await row.getByRole("link", { name: "Editar reserva" }).click();
+  await expect(page).toHaveURL(new RegExp(`/admin/reservas/${code}/editar$`));
+});
+
+test("cambiar el día de un vuelo e invertir un traslado pagado desde la fila", async ({ page }) => {
+  const airportCode = `ARC-TEST-${randomUUID().toUpperCase()}`;
+  const common = { bookingMode: "AIRPORT" as const, via: "Directo", durationMin: 30, category: "Argentina", description: "Prueba aislada", stops: [] };
+  const departureRoute = await db.travelRoute.findFirst({
+    where: { bookingMode: "AIRPORT", specialType: "DEPARTURE", isActive: true }, orderBy: { createdAt: "asc" }
+  }) ?? await db.travelRoute.create({ data: {
+    ...common, slug: `fila-out-${suffix}`, from: "San Martín", to: "Aeropuerto Chapelco (CPC)", specialType: "DEPARTURE", priceCents: 1400000
+  } });
+  const arrivalRoute = await db.travelRoute.create({ data: {
+    ...common, slug: `fila-in-${suffix}`, from: "Aeropuerto Chapelco (CPC)", to: "San Martín", specialType: "ARRIVAL", priceCents: departureRoute.priceCents + 100000
+  } });
+  const days = [24, 25].map(offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10));
+  const stamp = suffix.slice(0, 4).toUpperCase();
+  const flight = (direction: string, day: string, time: string, number: string) => db.flight.create({ data: {
+    direction, scheduledAt: new Date(`${day}T${time}:00-03:00`), number: `JA${number}${stamp}`, origin: "AEP", airline: "JA"
+  } });
+  const [original, later, departure, grouped] = await Promise.all([
+    flight("ARRIVAL", days[0], "10:20", "1"), flight("ARRIVAL", days[1], "11:45", "2"), flight("DEPARTURE", days[1], "13:12", "3"),
+    flight("ARRIVAL", days[0], "10:35", "4")
+  ]);
+  // La única plaza de la recorrida ya la ocupa este pasajero. Debe poder elegir el otro arribo del grupo.
+  const vehicle = await db.vehicle.create({ data: { name: `Recorrida ${suffix}`,
+    seats: { create: Array.from({ length: 5 }, (_, i) => ({ number: String(i + 1), row: i + 1, column: 1 })) } } });
+  await db.flight.updateMany({ where: { id: { in: [original.id, grouped.id] } }, data: { pickupGroupId: suffix } });
+  await db.airportVehicleAssignment.create({ data: { vehicleId: vehicle.id, flightId: original.id } });
+  await db.reservation.create({ data: {
+    code: airportCode, shortCode: createReservationShortCode(), bookingMode: "AIRPORT", route: { connect: { id: arrivalRoute.id } },
+    status: "CONFIRMED", passengerCount: 1, totalCents: arrivalRoute.priceCents, currency: "ARS",
+    passenger: { create: { firstName: "Vuelo", lastName: "Listado", email: "vuelo@example.com", phone: "+5492990000000", documentType: "DNI", documentId: "30222333" } },
+    airportDetails: { create: { flightId: original.id, flightNumber: original.number, direction: "ARRIVAL", serviceDate: original.scheduledAt, pickupName: "Hotel de prueba" } },
+    payment: { create: { provider: "MANUAL", status: "APPROVED", amountCents: arrivalRoute.priceCents, currency: "ARS" } }
+  } });
+  try {
+    const row = page.locator(".reservas-fila");
+    const modal = page.getByRole("dialog", { name: "Cambiar vuelo" });
+    await page.goto(`/admin/reservas?code=${airportCode}`);
+    await expect(row.locator(".reservas-fila-viaje")).toHaveText(original.number);
+    await row.getByRole("button", { name: /^10:20 · Cambiar vuelo/ }).click();
+    await expect(modal.locator(".trip-search-flight", { hasText: original.number })).toHaveAttribute("aria-pressed", "true");
+    await expect(modal.locator(".trip-search-flight", { hasText: grouped.number })).toContainText("1 lugar");
+    await modal.locator(".trip-search-day").nth(1).click();
+    await expect(modal.locator(".trip-search-flight", { hasText: departure.number })).toHaveCount(0);
+    await modal.locator(".trip-search-flight", { hasText: later.number }).click();
+    await modal.getByRole("button", { name: "Guardar cambio" }).click();
+    await expect(modal).toHaveCount(0);
+    await expect(row.getByRole("button", { name: /^11:45 · Cambiar vuelo/ })).toBeVisible();
+    await expect(page).toHaveURL(url => url.pathname === "/admin/reservas" && url.searchParams.get("code") === airportCode && url.searchParams.has("notice"));
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const open = row.getByRole("button", { name: new RegExp(`^Cambiar vuelo ${later.number} · Llegada a CPC`) });
+    await open.click();
+    await modal.getByRole("button", { name: /Invertir/ }).click();
+    await expect(modal.getByRole("button", { name: /Hacia Aeropuerto Chapelco/ })).toBeVisible();
+    await expect(modal.locator(".trip-search-flight", { hasText: later.number })).toHaveCount(0);
+    await modal.locator(".trip-search-flight", { hasText: departure.number }).click();
+    await modal.getByRole("button", { name: "Cerrar", exact: true }).click();
+    await expect(open).toBeVisible();
+    await open.click();
+    await modal.getByRole("button", { name: /Invertir/ }).click();
+    await modal.locator(".trip-search-flight", { hasText: departure.number }).click();
+    await expect(modal).toBeInViewport({ ratio: 1 });
+    await modal.getByRole("button", { name: "Guardar cambio" }).click();
+    await expect(modal.getByRole("alert")).toContainText("El pago aprobado pasa de");
+    const before = await db.airportReservationDetails.findFirstOrThrow({ where: { reservation: { code: airportCode } } });
+    expect(before.flightId).toBe(later.id);
+    await modal.getByLabel("Confirmo el nuevo importe del pago").check();
+    await modal.getByRole("button", { name: "Guardar cambio" }).click();
+    await expect(modal).toHaveCount(0);
+    await expect(row.getByRole("button", { name: new RegExp(`^Cambiar vuelo ${departure.number} · Salida de CPC`) })).toBeVisible();
+    const saved = await db.reservation.findUniqueOrThrow({ where: { code: airportCode }, include: { airportDetails: true, payment: true } });
+    expect(saved).toMatchObject({ routeId: departureRoute.id, totalCents: departureRoute.priceCents, payment: { amountCents: departureRoute.priceCents },
+      airportDetails: { flightId: departure.id, direction: "DEPARTURE", pickupName: "Hotel de prueba" } });
+  } finally {
+    await db.reservation.deleteMany({ where: { code: airportCode } });
+    await db.flight.deleteMany({ where: { id: { in: [original.id, later.id, departure.id, grouped.id] } } });
+    await db.vehicle.delete({ where: { id: vehicle.id } });
+    await db.travelRoute.deleteMany({ where: { slug: { in: [`fila-in-${suffix}`, `fila-out-${suffix}`] } } });
+  }
 });

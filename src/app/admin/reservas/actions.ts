@@ -323,6 +323,7 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
   const move = formData.has("moveScheduleId") ? { mode: "SEATED", scheduleId: value(formData, "moveScheduleId") }
     : formData.has("moveFlightId") ? {
       mode: "AIRPORT", flightId: value(formData, "moveFlightId"),
+      ...(formData.has("previousFlightId") ? { previousFlightId: value(formData, "previousFlightId") || null } : {}),
       ...(formData.get("moveAllowStarted") === "on" ? { allowStarted: true } : {})
     }
       : formData.has("moveServiceDate") ? { mode: "CHAPELCO", serviceDate: value(formData, "moveServiceDate"), ascentSlot: value(formData, "moveAscentSlot") }
@@ -342,7 +343,8 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
   const command = reservationManagementSchema.safeParse({
     operation: "edit", passenger, pickup, notes, referredBy, financial,
     passengerCount, sportsLuggageCount, halfFareCount, freeFareCount, boardingStop, dropoffStop, pickupName, move,
-    acknowledgeTotalChange: formData.get("acknowledgeTotalChange") === "on"
+    acknowledgeTotalChange: formData.get("acknowledgeTotalChange") === "on",
+    confirmedTotals: value(formData, "confirmedTotals") || undefined
   });
   if (!command.success) {
     const errors = fieldErrorsFromZodError(command.error);
@@ -359,6 +361,7 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
     await manageReservation(code, command.data, actor);
   } catch (error) {
     if (!(error instanceof BookingError)) return errorState("No pudimos guardar los cambios. Intentalo de nuevo.");
+    if (error.confirmation) return { ...errorState("", { totalChange: error.message }), confirmation: error.confirmation };
     let field: string | undefined;
     switch (error.code) {
       case "INVALID_PASSENGER_DOCUMENT": field = "documentId"; break;
@@ -389,6 +392,10 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
 
   for (const path of ["/admin/reservas", `/admin/reservas/${code}`, `/admin/reservas/${code}/editar`, `/reservas/${code}`, "/admin/aeropuerto", "/admin/chapelco", "/chofer", "/admin/contabilidad", "/admin/clientes", "/admin/reportes"]) {
     revalidatePath(path);
+  }
+  if (formData.has("listQuery")) {
+    const { path, query } = listadoDeVuelta(formData);
+    redirect(reservationNotice(path, "Cambios guardados.", query));
   }
   redirect(volverACobros(value(formData, "cobros"), "Cambios guardados.") ?? reservationNotice(`/admin/reservas/${code}`, "Cambios guardados."));
 }

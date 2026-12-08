@@ -1,6 +1,6 @@
 import { privateStopsSchema } from "@/lib/airport/private-transfer";
 import { camposHorarioDeVuelo, type HorarioDeVuelo } from "@/lib/airport/effective-time";
-import { reliableEstimate } from "@/lib/airport/data-quality";
+import { airportLocalDay, reliableEstimate } from "@/lib/airport/data-quality";
 import { randomUUID } from "node:crypto";
 import { mismoLugar } from "./place-names";
 import { extraUnitsCountInclude, extraUnitsSeatsInclude, scheduleSeatCount, scheduleSeatPool } from "./schedule-units";
@@ -287,7 +287,8 @@ const MAX_RESERVATION_CODE_ATTEMPTS = 3;
 export class BookingError extends Error {
   constructor(
     public code: string,
-    message: string
+    message: string,
+    public readonly confirmation?: string
   ) {
     super(message);
     this.name = "BookingError";
@@ -628,8 +629,21 @@ function adminReservationListInclude() {
     passenger: { select: { firstName: true, lastName: true, phone: true, documentId: true } },
     payment: { select: { provider: true, status: true, method: true, externalRef: true, updatedAt: true, receiptBlobPathname: true, receiptFileName: true, receiptUploadedAt: true } },
     chapelcoDetails: { select: { serviceDate: true, pickupName: true, ascentSlot: true } },
-    airportDetails: { select: { serviceDate: true, flightNumber: true, flight: { select: camposHorarioDeVuelo } } }
+    airportDetails: { select: { serviceDate: true, flightId: true, flightNumber: true, direction: true, isPrivate: true, pickupName: true, pickupAddress: true, flight: { select: camposHorarioDeVuelo } } }
   };
+}
+
+function airportTransferForList({ bookingMode, airportDetails, route }: ReservationRecord) {
+  if (bookingMode !== "AIRPORT" || !airportDetails) return null;
+  const { direction, flight, flightId, serviceDate, isPrivate, pickupName, pickupAddress } = airportDetails;
+  if (direction !== "ARRIVAL" && direction !== "DEPARTURE") return null;
+  const place = isPrivate ? pickupAddress : pickupName || pickupAddress;
+  return {
+    direction,
+    flightId: flightId ?? null,
+    flightDay: airportLocalDay(flight?.scheduledAt ?? serviceDate),
+    otherPlace: place || (direction === "ARRIVAL" ? route?.to : route?.from) || "Domicilio"
+  } as const;
 }
 
 /** Lo mínimo para ordenar el listado por día y hora del viaje (`admin-travel-order.ts`). */
@@ -1618,6 +1632,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
           chapelcoPickupName: reservation.chapelcoDetails?.pickupName ?? null,
           chapelcoAscentSlot: reservation.chapelcoDetails?.ascentSlot ?? null,
           flightNumber: reservation.airportDetails?.flightNumber ?? null,
+          airportTransfer: airportTransferForList(reservation),
           status: reservation.status,
           paymentStatus: reservation.payment?.status ?? null,
           paymentProvider: reservation.payment?.provider ?? null,

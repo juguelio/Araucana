@@ -4,7 +4,7 @@ import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
 
 import { horaEfectivaDelVuelo, horarioVisibleDelVuelo } from "@/lib/airport/effective-time";
 import { TemporalField } from "@/components/temporal/temporal-field";
-import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import { IconoAvion, IconoPin } from "@/components/route-place-icons";
 import { RouteSwapButton } from "@/components/route-swap-button";
@@ -148,14 +148,16 @@ export type LugarDeOtroServicio = { nombre: string; detalle: string; href: strin
 export function TripSearchBar({
   orden, tramos, routeSlug, confirmarCambio = false,
   onPedirOrden, onConfirmarCambio, onCancelarCambio, onFecha, onVuelo, agregarVuelta, quitarVueltaHref, lugaresExtra,
-  onAbrirVuelos, locale = "es", abrirLaVuelta = false, openFirstFlight = false, unified = false
+  onAbrirVuelos, locale = "es", abrirLaVuelta = false, openFirstFlight = false, unified = false, edicionDeVuelo
 }: {
+  /** En una reserva existente, se elige el vuelo desde la punta CPC y se conserva el domicilio. */
+  edicionDeVuelo?: { lugar: string; errorDeCarga?: ReactNode };
   unified?: boolean;
   /** El sentido del viaje: define Desde/Hacia. Sin esto (un solo tramo) sale del único tramo. */
   orden?: Orden;
   /** Los tramos en el orden del viaje: uno (reserva simple) o dos (ida y vuelta). */
   tramos: TramoDeLaBarra[];
-  routeSlug: string;
+  routeSlug?: string;
   locale?: "es" | "en" | "pt";
   /** Pedir un orden: si cambia y ya hay vuelos elegidos, el formulario pregunta antes. */
   onPedirOrden?: (orden: Orden) => void;
@@ -222,12 +224,13 @@ export function TripSearchBar({
    * la reserva de un tramo también: es el mismo recuadro que el ida y vuelta, con las mismas flechas.
    */
   const lugaresFijos = !onPedirOrden && !lugaresExtra;
+  const editandoVuelo = Boolean(edicionDeVuelo);
 
   // Al cerrar el panel, los controles de abajo se mueven. Esperar al clic permite activarlos con ese mismo toque.
   useEffect(() => {
     if (!abierto) return;
     function afuera(event: MouseEvent) {
-      if (raiz.current && !raiz.current.contains(event.target as Node)) setAbierto(null);
+      if (!editandoVuelo && raiz.current && !raiz.current.contains(event.target as Node)) setAbierto(null);
     }
     function tecla(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -242,7 +245,7 @@ export function TripSearchBar({
       document.removeEventListener("click", afuera, true);
       document.removeEventListener("keydown", tecla);
     };
-  }, [abierto]);
+  }, [abierto, editandoVuelo]);
 
   // Al abrir un panel, el foco va a lo que está elegido (o a lo primero), para seguir con el teclado.
   useEffect(() => {
@@ -281,6 +284,7 @@ export function TripSearchBar({
 
   function elegirVuelo(tramo: TramoDeLaBarra, vueloId: string) {
     onVuelo(tramo.sentido, vueloId);
+    if (edicionDeVuelo) return;
     // Después de la ida se abre la vuelta, si todavía no tiene vuelo; si no (o si es un solo
     // tramo), se cierra.
     const otro = tramos.find((t) => t.sentido !== tramo.sentido);
@@ -295,17 +299,28 @@ export function TripSearchBar({
 
   function campoLugar(campo: "desde" | "hacia") {
     const lugar = campo === "desde" ? desde : hacia;
+    const esCampoVuelo = Boolean(edicionDeVuelo) && lugar === "CPC";
+    const vuelo = esCampoVuelo ? tramos[0].opciones.find(opcion => opcion.id === tramos[0].elegido) : null;
     const contenido = (
       <>
         <span className="trip-search-label">{campo === "desde" ? t("Desde", "From", "Origem") : t("Hacia", "To", "Destino")}</span>
         <span className="trip-search-chip">
           {lugar === "CPC" ? <IconoAvion /> : <IconoPin />}
-          {LUGARES[lugar].nombre}
+          {edicionDeVuelo && lugar === "SMA"
+            ? <span className="trip-search-transfer-place" title={edicionDeVuelo.lugar}>{edicionDeVuelo.lugar}</span>
+            : LUGARES[lugar].nombre}
         </span>
+        {esCampoVuelo && <small className="trip-search-airport-flight">{vuelo
+          ? `${vuelo.number} · ${horarioVisibleDelVuelo(vuelo, { indicarEstimada: true })}` : "Elegir vuelo"} ▾</small>}
       </>
     );
     // Sin `onPedirOrden` el sentido no se puede cambiar acá: el lugar se muestra como dato del viaje.
-    if (lugaresFijos) {
+    if (esCampoVuelo) {
+      return <button type="button" className="trip-search-field trip-search-place" data-campo={sentidoBase}
+        data-abierto={abierto === sentidoBase || undefined} aria-expanded={abierto === sentidoBase}
+        aria-controls={panelId} onClick={() => alternar(sentidoBase)}>{contenido}</button>;
+    }
+    if (lugaresFijos || edicionDeVuelo) {
       return (
         <div className="trip-search-field trip-search-place" data-campo={campo} data-fijo="true">
           {contenido}
@@ -470,11 +485,11 @@ export function TripSearchBar({
           </p>
         ) : null}
         <p className="trip-search-panel-title">{tramo.titulo}</p>
-        <p className="trip-search-panel-help">{tramo.pregunta}</p>
+        {tramo.pregunta && <p className="trip-search-panel-help">{tramo.pregunta}</p>}
 
         <div className="trip-day-heading"><p className="trip-search-step">1. El día</p>
           <TemporalField kind="date" value={tramo.fecha} min={minimo} pickerLabel={t("Ver calendario", "View calendar", "Ver calendário")}
-            onValueChange={dia => { mover(dia); if (dia !== tramo.fecha) onFecha(tramo.sentido, dia); }} />
+            onValueChange={dia => { if (dia) { mover(dia); if (dia !== tramo.fecha) onFecha(tramo.sentido, dia); } }} />
         </div>
         <div className="trip-search-days">
           <button type="button" className="trip-search-arrow" aria-label="Días anteriores" disabled={!puedeVolver}
@@ -503,11 +518,11 @@ export function TripSearchBar({
         </div>
 
         <p className="trip-search-step">2. El vuelo del {diaLargo(tramo.fecha)}</p>
-        {tramo.cargando ? (
+        {edicionDeVuelo?.errorDeCarga ?? (tramo.cargando ? (
           <p className="trip-search-empty" role="status">Buscando vuelos…</p>
         ) : tramo.opciones.length === 0 ? (
           <p className="trip-search-empty">
-            {tramos.length === 1 || privateCheckout
+            {tramos.length === 1 || privateCheckout || !routeSlug
               ? "No hay vuelos para reservar ese día. Probá otro día."
               : <>
                   No hay vuelos para reservar ese día. Probá otro día, o si su vuelo no figura, reservá ese tramo solo desde{" "}
@@ -547,7 +562,7 @@ export function TripSearchBar({
               );
             })}
           </div>
-        )}
+        ))}
       </>
     );
   }
@@ -628,10 +643,10 @@ export function TripSearchBar({
           </div>}
           {!unified && privateChoice}
           {/* Siempre dos fechas, mitad y mitad: ida y vuelta, o la ida y la vuelta para agregar. */}
-          <div className="trip-search-dates">
+          {!edicionDeVuelo && <div className="trip-search-dates">
             {tramos.map((tramo, indice) => campoTramo(tramo, indice === 1 ? quitarVueltaHref : undefined))}
             {tramos.length === 1 && agregarVuelta ? campoAgregarVuelta(agregarVuelta) : null}
-          </div>
+          </div>}
           {unified && privateChoice}
         </div>
       )}
@@ -656,7 +671,7 @@ export function TripSearchBar({
           data-paso={recienPaso && abierto === recienPaso ? "siguiente" : undefined}
           aria-label={tituloParadas || (tramoAbierto ? tramoAbierto.titulo : abierto === "desde" ? t("Desde", "From", "Origem") : t("Hacia", "To", "Destino"))}
         >
-          <button type="button" className="trip-search-close" aria-label="Cerrar" onClick={() => setAbierto(null)}>✕</button>
+          {!edicionDeVuelo && <button type="button" className="trip-search-close" aria-label="Cerrar" onClick={() => setAbierto(null)}>✕</button>}
           {tramoPrivado && privateCheckout ? (
             <>
               <p className="trip-search-panel-title">{tituloParadas}</p>

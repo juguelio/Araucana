@@ -98,6 +98,7 @@ export const reservationManagementSchema = z.discriminatedUnion("operation", [
       z.object({ mode: z.literal("SEATED"), scheduleId: z.string().min(1, "Elegí la salida.") }),
       z.object({
         mode: z.literal("AIRPORT"), flightId: z.string().min(1, "Elegí el vuelo."),
+        previousFlightId: z.string().nullable().optional(),
         /** El operador confirmó mover la reserva a un vuelo o recorrida que ya arrancó (#577). */
         allowStarted: z.boolean().optional()
       }),
@@ -115,6 +116,7 @@ export const reservationManagementSchema = z.discriminatedUnion("operation", [
      * ya está aprobado: el monto del pago no se toca sin que alguien lo haya confirmado.
      */
     acknowledgeTotalChange: z.boolean().optional(),
+    confirmedTotals: z.string().regex(/^\d+:\d+$/).optional(),
     financial: z.discriminatedUnion("operation", [
       z.object({ operation: z.literal("price"), totalCents: reservationPriceCents }),
       z.object({
@@ -441,6 +443,9 @@ export async function manageReservation(code: string, command: ReservationOperat
               movida = true;
             } else if (move.mode === "AIRPORT" && move.flightId !== reservation.airportDetails?.flightId) {
               if (!reservation.airportDetails) throw new BookingError("RESERVATION_LOCKED", "La reserva no tiene los datos del vuelo.");
+              if (move.previousFlightId !== undefined && move.previousFlightId !== reservation.airportDetails.flightId) {
+                throw new BookingError("BOOKING_BUSY", "El vuelo cambió mientras editabas. Actualizá el listado y volvé a elegir.");
+              }
               const vuelo = await lugarEnVuelo(tx, move.flightId, pedido, privada, { permitirYaSalido: move.allowStarted === true });
               if (privada) await tx.airportVehicleAssignment.deleteMany({ where: { privateReservationId: id } });
               // Otro sentido = otra tarifa: la ruta del sentido del vuelo manda, igual que en el alta.
@@ -678,8 +683,12 @@ export async function manageReservation(code: string, command: ReservationOperat
               }
               // Con plata cobrada, el monto del pago no se mueve sin que el operador haya visto la
               // diferencia: el formulario se la muestra y manda esta confirmación.
-              if (payment?.status === "APPROVED" && command.acknowledgeTotalChange !== true) {
-                throw new BookingError("PAYMENT_LOCKED", "El pago ya está aprobado: confirmá la diferencia del total antes de guardar.");
+              const totals = `${reservation.totalCents}:${total.totalCents}`;
+              if (payment?.status === "APPROVED" && (!command.acknowledgeTotalChange ||
+                (command.confirmedTotals !== undefined && command.confirmedTotals !== totals))) {
+                const money = new Intl.NumberFormat("es-AR", { style: "currency", currency: reservation.currency, minimumFractionDigits: 0, maximumFractionDigits: 2 });
+                throw new BookingError("PAYMENT_LOCKED",
+                  `El pago aprobado pasa de ${money.format(reservation.totalCents / 100)} a ${money.format(total.totalCents / 100)}. Confirmá la diferencia para guardar.`, totals);
               }
               await tx.reservation.update({ where: { id }, data: { totalCents: total.totalCents } });
               if (payment) await tx.payment.update({ where: { reservationId: id }, data: { amountCents: total.totalCents } });

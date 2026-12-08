@@ -262,6 +262,12 @@ export type AdminReservationRowDto = {
   chapelcoPickupName?: string | null;
   chapelcoAscentSlot?: string | null;
   flightNumber: string | null;
+  airportTransfer?: {
+    flightId: string | null;
+    direction: "ARRIVAL" | "DEPARTURE";
+    flightDay: string;
+    otherPlace: string;
+  } | null;
   status: string;
   paymentStatus: string | null;
   paymentProvider?: string | null;

@@ -23,6 +23,7 @@ import { siteOrigin } from "@/lib/site-origin";
 import { approveDisabilityDocumentAction, rejectDisabilityDocumentAction, approveManualPaymentAction, rejectManualPaymentAction, manageReservationAction } from "./actions";
 import { reservationRowClassName } from "./row-style";
 import { RowModal } from "./row-modal";
+import { VueloDeFila } from "./vuelo-de-fila";
 import { canCorrectManualPayment } from "@/lib/booking/admin-price";
 import { ConfirmarQuitarPago } from "./[code]/quitar-pago";
 import { CancelarForm } from "./cancelar-form";
@@ -351,23 +352,29 @@ function FilaDeReserva({
   const pideAtencion = estado.accion === "validar-pago" || estado.accion === "aprobar-documentacion";
   const motivo = motivoDeCancelacion(reservation);
   const accion = etiquetaDeAccion(estado.accion);
+  const notasDelViaje = (companero || motivo) && <span className="reservas-fila-extra">
+    {companero && <Link className="reservas-tramo" href={`/admin/reservas/${companero.code}`} title={companero.isReturn ? "Ver la vuelta de este viaje" : "Ver la ida de este viaje"}>
+      ⇄ {companero.isReturn ? "Vuelta" : "Ida"} {diaYHoraCortos(companero.travelDay, companero.travelTime)}{companero.estimatedFlightTime ? " (est.)" : ""}
+    </Link>}
+    {motivo && <span className="reservas-fila-motivo" title={`Cancelada: ${motivo}`}>Cancelada: {motivo}</span>}
+  </span>;
 
   return (
     <li className={`reservas-fila ${reservationRowClassName(reservation.status) ?? ""}`} data-atencion={pideAtencion || undefined}>
       <Link className="reservas-fila-hit" href={detailPath} aria-hidden="true" tabIndex={-1} />
-      <span className="reservas-fila-hora">{reservation.travelTime ?? (reservation.bookingMode === "CHAPELCO" ? "Chapelco" : "—")}{reservation.estimatedFlightTime && <small className="reservas-fila-extra">Estimada</small>}</span>
-      <div className="reservas-fila-viaje">
-        <span className="reservas-fila-ruta">{rutaCorta(reservation.route)}</span>
-        <span className="reservas-fila-extra">
-          {reservation.flightNumber ? <span>Vuelo {reservation.flightNumber}</span> : null}
-          {companero ? (
-            <Link className="reservas-tramo" href={`/admin/reservas/${companero.code}`} title={companero.isReturn ? "Ver la vuelta de este viaje" : "Ver la ida de este viaje"}>
-              ⇄ {companero.isReturn ? "Vuelta" : "Ida"} {diaYHoraCortos(companero.travelDay, companero.travelTime)}{companero.estimatedFlightTime ? " (est.)" : ""}
-            </Link>
-          ) : null}
-          {motivo ? <span className="reservas-fila-motivo" title={`Cancelada: ${motivo}`}>Cancelada: {motivo}</span> : null}
-        </span>
-      </div>
+      {reservation.bookingMode === "AIRPORT" ? (
+        <VueloDeFila key={reservation.airportTransfer?.flightId ?? reservation.code} code={reservation.code}
+          flightNumber={reservation.flightNumber} transfer={reservation.airportTransfer} time={reservation.travelTime}
+          estimated={reservation.estimatedFlightTime} cancelled={estado.cancelada} subtitle={subtitulo} listQuery={listQuery}>
+          {notasDelViaje}
+        </VueloDeFila>
+      ) : <>
+        <span className="reservas-fila-hora">{reservation.travelTime ?? (reservation.bookingMode === "CHAPELCO" ? "Chapelco" : "—")}</span>
+        <div className="reservas-fila-viaje">
+          <span className="reservas-fila-ruta">{rutaCorta(reservation.route)}</span>
+          {notasDelViaje}
+        </div>
+      </>}
       <div className="reservas-fila-pasajero">
         <Link className="reservas-fila-nombre" href={detailPath} title="Ver la reserva">{reservation.passenger}</Link>
         <span className="reservas-fila-extra">
@@ -418,6 +425,7 @@ function FilaDeReserva({
       </div>
       <div className="reservas-fila-menu">
         <MenuFila etiqueta={`Más opciones de ${subtitulo}`}>
+          <Link className="menu-fila-item" href={`${detailPath}/editar`}>Editar reserva</Link>
           {whatsappUrl && estado.accion !== "whatsapp" ? (
             <a className="menu-fila-item" href={whatsappUrl} rel="noopener noreferrer" target="_blank">Enviar {comprobanteNombre} por WhatsApp</a>
           ) : null}

@@ -1,0 +1,31 @@
+.fleet-docs-modal.reservas-modal-vuelo { width: min(680px, 100%); max-height: calc(100dvh - 36px); }
+.reserva-vuelo-editor, .reserva-vuelo-campos, .reserva-vuelo-guardar { display: grid; gap: 12px; min-width: 0; }
+.reserva-vuelo-campos { margin: 0; padding: 0; border: 0; }
+.reserva-vuelo-editor .trip-search-bar { display: block; padding: 0; border: 0; box-shadow: none; background: transparent; }
+.reserva-vuelo-editor .trip-search-places-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.reserva-vuelo-editor .trip-search-places-row > .trip-search-place { min-height: 76px; padding: 9px 20px; gap: 3px; border-width: 1px; }
+.reserva-vuelo-editor .trip-search-chip { min-height: 0; padding: 0; color: var(--ink); background: transparent; font-size: 15px; overflow-wrap: anywhere; }
+.reserva-vuelo-editor .trip-search-chip svg { width: 16px; height: 16px; }
+.trip-search-transfer-place { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.reserva-vuelo-editor .trip-search-airport-flight { font-size: 12px; font-weight: 700; color: var(--primary); }
+.reserva-vuelo-editor .trip-search-swap { left: 50%; right: auto; transform: translate(-50%, -50%); width: 32px; height: 32px; }
+.reserva-vuelo-editor .trip-search-panel { gap: 8px; padding: 14px; border: 1px solid var(--line-strong); box-shadow: none; }
+.reserva-vuelo-editor .trip-search-panel-title { padding: 0; font-size: 17px; }
+.reserva-vuelo-editor .trip-search-day { min-height: 52px; }
+.reserva-vuelo-editor .trip-search-flight { min-height: 54px; padding: 7px 10px; border-width: 1px; }
+.reserva-vuelo-editor .trip-search-flight-text b { font-size: 16px; }
+.reserva-vuelo-editor .trip-search-flight-text small, .reserva-vuelo-editor .trip-search-flight-seats { font-size: 13px; }
+.reserva-vuelo-editor .trip-search-flights { max-height: min(32dvh, 270px); overflow-y: auto; overscroll-behavior: contain; padding: 3px; }
+.reserva-vuelo-check { display: flex; align-items: center; gap: 8px; color: var(--ink-soft); font-size: 14px; cursor: pointer; }
+.reserva-vuelo-check input { flex: none; accent-color: var(--primary); }
+.reserva-vuelo-guardar { border-top: 1px solid var(--line); padding-top: 12px; }
+.reserva-vuelo-guardar .button { justify-self: end; }
+.reserva-vuelo-error { margin: 0; color: var(--accent); }
+@media (max-width: 620px) {
+  .fleet-docs-modal.reservas-modal-vuelo { padding: 15px; }
+  .reserva-vuelo-editor .trip-search-day-list { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+  .reserva-vuelo-editor .trip-search-arrow { height: 32px; }
+  .reserva-vuelo-editor .trip-search-places-row > .trip-search-place { padding: 8px 14px; }
+  .reserva-vuelo-editor .trip-search-chip { font-size: 14px; gap: 4px; }
+  .reserva-vuelo-editor .trip-search-panel { padding: 10px; }
+}

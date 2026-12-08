@@ -710,7 +710,9 @@ describe("cantidad de pasajeros y adicionales en la edición (#267)", () => {
     tx.travelRoute.findUnique.mockResolvedValue({ priceCents: 55000 });
 
     await expect(manageReservation(code, { operation: "edit", passenger: {}, sportsLuggageCount: 3 }))
-      .rejects.toMatchObject({ code: "PAYMENT_LOCKED", message: expect.stringContaining("diferencia") });
+      .rejects.toMatchObject({ code: "PAYMENT_LOCKED", message: expect.stringContaining("diferencia"), confirmation: "140000:160000" });
+    await expect(manageReservation(code, { operation: "edit", passenger: {}, sportsLuggageCount: 3,
+      acknowledgeTotalChange: true, confirmedTotals: "140000:150000" })).rejects.toMatchObject({ code: "PAYMENT_LOCKED", confirmation: "140000:160000" });
     expect(tx.reservation.update).not.toHaveBeenCalled();
     expect(tx.payment.update).not.toHaveBeenCalled();
 
@@ -950,6 +952,16 @@ describe("pasar la reserva a otro servicio", () => {
     tx.reservation.findUnique.mockResolvedValue(seated);
     await expect(manageReservation(code, { operation: "edit", passenger: {}, move: { mode: "AIRPORT", flightId: "f" } }))
       .rejects.toMatchObject({ code: "RESERVATION_LOCKED" });
+  });
+
+  it("pide revisar el vuelo si otro operador cambió la reserva con el selector abierto", async () => {
+    tx.reservation.findUnique.mockResolvedValue({
+      ...pending, bookingMode: "AIRPORT", airportDetails: { flightId: "vuelo-corregido", direction: "ARRIVAL" }
+    });
+    await expect(manageReservation(code, { operation: "edit", passenger: {},
+      move: { mode: "AIRPORT", previousFlightId: "vuelo-anterior", flightId: "vuelo-elegido" } }))
+      .rejects.toMatchObject({ code: "BOOKING_BUSY" });
+    expect(tx.airportReservationDetails.update).not.toHaveBeenCalled();
   });
 
   it("pasa una reserva del aeropuerto a un vuelo del otro sentido con la tarifa de ese sentido", async () => {

@@ -179,6 +179,12 @@
 .reservas-fila-hora { grid-area: hora; color: var(--ink); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .reservas-fila-viaje { grid-area: viaje; display: grid; gap: 2px; min-width: 0; }
 .reservas-fila-ruta { font-size: 14px; font-weight: 700; color: var(--ink); }
+.reservas-vuelo-boton { justify-self: start; padding: 4px 0; border: 0; border-radius: 4px; background: transparent; text-align: left; cursor: pointer; }
+.reservas-vuelo-boton:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.reservas-vuelo-boton:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.reservas-vuelo-numero { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.reservas-vuelo-icono { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--primary); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
+.reservas-row-cancelled .reservas-vuelo-numero { color: var(--ink-muted); }
 .reservas-fila-pasajero { grid-area: pasajero; display: grid; gap: 2px; min-width: 0; }
 .reservas-fila-nombre { color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
 .reservas-fila-nombre:hover, .reservas-fila-nombre:focus-visible { color: var(--primary); text-decoration: underline; }
