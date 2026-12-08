@@ -97,6 +97,7 @@ type PassengerRecord = {
 };
 
 type PaymentRecord = {
+  updatedAt?: Date;
   provider: string;
   status: string;
   amountCents: number;
@@ -514,6 +515,7 @@ function mapReservation(reservation: ReservationRecord): ReservationDetailDto {
     },
     payment: reservation.payment
       ? {
+          updatedAt: reservation.payment.updatedAt,
           provider: reservation.payment.provider,
           status: reservation.payment.status,
           amountCents: reservation.payment.amountCents,

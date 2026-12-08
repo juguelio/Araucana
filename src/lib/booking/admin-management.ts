@@ -52,6 +52,7 @@ export const reservationManagementSchema = z.discriminatedUnion("operation", [
     // Quién restituyó, armado por el server action desde la sesión (no viaja por el formulario).
     restoredBy: z.string().trim().max(120).optional()
   }),
+  z.object({ operation: z.literal("undoPayment"), expectedPaymentUpdatedAt: z.iso.datetime() }),
   z.object({ operation: z.literal("payment"), expectedTotalCents: reservationPriceCents.optional(), ...paymentFields }),
   z.object({ operation: z.literal("correctPayment"), ...paymentFields, totalCents: reservationPriceCents }),
   z.object({ operation: z.literal("price"), totalCents: reservationPriceCents }),
@@ -135,6 +136,7 @@ const auditOfOperation: Record<ReservationOperation["operation"], { action: Audi
   delete: { action: "DELETE", summary: "Reserva borrada." },
   confirm: { action: "CONFIRM", summary: "Reserva confirmada." },
   payment: { action: "PAYMENT_REGISTERED", summary: "Pago registrado a mano." },
+  undoPayment: { action: "PAYMENT_REVERSED", summary: "Cobro manual quitado. El importe vuelve a quedar pendiente." },
   correctPayment: { action: "UPDATE", summary: "Datos del pago corregidos." },
   price: { action: "UPDATE", summary: "Precio de la reserva modificado." },
   edit: { action: "UPDATE", summary: "Datos de la reserva editados." }
@@ -329,6 +331,16 @@ export async function manageReservation(code: string, command: ReservationOperat
             where: { reservationId: id },
             update: paymentData,
             create: { ...paymentData, reservationId: id, provider: "MANUAL" }
+          });
+          break;
+        case "undoPayment":
+          if (!payment || !canCorrectManualPayment(status, payment) ||
+              payment.updatedAt.toISOString() !== command.expectedPaymentUpdatedAt) {
+            throw new BookingError("PAYMENT_LOCKED", "El cobro cambió o ya no está pagado. Revisá el estado actual de la reserva.");
+          }
+          await tx.payment.update({
+            where: { reservationId: id },
+            data: { status: "PENDING", approvedAt: null, method: null, externalRef: null }
           });
           break;
         case "correctPayment":

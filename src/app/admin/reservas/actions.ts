@@ -398,6 +398,7 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
 export async function manageReservationAction(formData: FormData) {
   const command = reservationManagementSchema.safeParse({
     operation: value(formData, "operation"),
+    expectedPaymentUpdatedAt: value(formData, "expectedPaymentUpdatedAt"),
     expectedTotalCents: formData.has("expectedTotalCents") ? Number(value(formData, "expectedTotalCents")) : undefined,
     reason: value(formData, "reason"),
     totalCents: parseReservationPrice(value(formData, "customPrice")),
@@ -458,7 +459,12 @@ export async function manageReservationAction(formData: FormData) {
     revalidatePath(path);
   }
 
+  if (command.data.operation === "undoPayment") {
+    revalidatePath("/admin/aeropuerto/orden-de-servicio/ver");
+    revalidatePath("/orden/[token]", "page");
+  }
   const notices = {
+    undoPayment: "Pago quitado. El importe quedó pendiente de cobro.",
     cancel: "Reserva cancelada.",
     restore: "Reserva restituida.",
     delete: receiptCleanupFailed ? "Reserva borrada. No pudimos eliminar el archivo del comprobante." : "Reserva borrada.",

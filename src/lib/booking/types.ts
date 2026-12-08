@@ -73,6 +73,7 @@ export type PassengerDto = {
 };
 
 export type PaymentDto = {
+  updatedAt?: Date;
   provider: string;
   status: string;
   amountCents: number;

@@ -14,7 +14,7 @@ const db = new PrismaClient({ datasourceUrl: process.env.E2E_DATABASE_URL });
 const suffix = randomUUID();
 const email = `modales-${suffix}@example.com`;
 const password = `Test-${suffix}`;
-const codes = { pago: "", estado: "", comprobante: "", borrar: "", editar: "", pagada: "", cancelar: "" };
+const codes = { pago: "", estado: "", comprobante: "", borrar: "", editar: "", pagada: "", quitarPago: "", cancelar: "" };
 
 test.beforeAll(async () => {
   await db.user.create({ data: { email, name: "Admin modales", role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(password, 10) } });
@@ -24,7 +24,7 @@ test.beforeAll(async () => {
   const schedule = await db.schedule.create({ data: { routeId: route.id, vehicleId: vehicle.id, departureAt: new Date(`${day}T12:00:00-03:00`), arrivalAt: new Date(`${day}T13:00:00-03:00`), status: "OPEN" } });
   for (const key of Object.keys(codes) as Array<keyof typeof codes>) {
     const code = `ARC-2611-${randomUUID().replaceAll("-", "").toUpperCase()}`;
-    const pagada = key === "pagada";
+    const pagada = key === "pagada" || key === "quitarPago";
     codes[key] = code;
     await db.reservation.create({ data: {
       code, shortCode: createReservationShortCode(), route: { connect: { id: route.id } }, schedule: { connect: { id: schedule.id } },
@@ -94,6 +94,31 @@ test("«Pagada» muestra el comprobante junto al formulario de cancelación", as
   const receiptMobile = (await receipt.boundingBox())!;
   const reasonMobile = (await reason.boundingBox())!;
   expect(receiptMobile.y + receiptMobile.height).toBeLessThan(reasonMobile.y);
+});
+
+test("Editar permite quitar un cobro manual y volver a registrarlo", async ({ page }) => {
+  const code = codes.quitarPago;
+  const path = `/admin/reservas/${code}/editar`;
+  await page.goto(path);
+  const quitar = page.getByRole("button", { name: "Quitar pago", exact: true });
+  await quitar.click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await quitar.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Confirmar y dejar pendiente" }).click();
+  await expect(page.getByRole("status")).toContainText("Pago quitado");
+  const reserva = await db.reservation.findUniqueOrThrow({ where: { code }, include: { payment: true } });
+  expect(reserva).toMatchObject({ status: "CONFIRMED", totalCents: 1500000, payment: {
+    status: "PENDING", amountCents: 1500000, method: null, approvedAt: null, externalRef: null, receiptBlobPathname: "local/pago.png"
+  } });
+  expect(await db.auditLog.count({ where: { entityId: reserva.id, action: "PAYMENT_REVERSED", actorEmail: email } })).toBe(1);
+  await page.goto(path);
+  await expect(quitar).toHaveCount(0);
+  await page.getByLabel("Forma de pago", { exact: true }).fill("Efectivo");
+  await page.getByRole("button", { name: "Registrar pago", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Pago registrado");
+  const pago = await db.payment.findUniqueOrThrow({ where: { reservationId: reserva.id } });
+  expect(pago).toMatchObject({ status: "APPROVED", method: "Efectivo", amountCents: 1500000 });
 });
 
 test("la etiqueta «Por cobrar» abre el modal de estado: registrar pago, cancelar con motivo y restituir", async ({ page }) => {

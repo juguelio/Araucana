@@ -107,6 +107,22 @@ export default async function EditReservationPage({ params, searchParams }: { pa
           <RegistrarPagoForm code={reservation.code} total={total} totalCents={reservation.totalCents} cobros={vuelta ? cobros : undefined} />
         </section>
       ) : null}
+      {correctPayment && reservation.payment?.updatedAt && (
+        <div className="inline-actions">
+          <RowModal trigger="Quitar pago" triggerLabel="Quitar pago" triggerClassName="ghost-button"
+            eyebrow={reservation.shortCode} title="¿Quitar el pago registrado?">
+            <p>El saldo de <strong>{total}</strong> volverá a quedar pendiente de cobro. La reserva conserva su lugar.</p>
+            {tieneComprobante && <p>El comprobante seguirá adjunto a la reserva.</p>}
+            <form action={manageReservationAction}>
+              <input type="hidden" name="code" value={reservation.code} />
+              <input type="hidden" name="operation" value="undoPayment" />
+              <input type="hidden" name="expectedPaymentUpdatedAt" value={reservation.payment.updatedAt.toISOString()} />
+              {vuelta && <input type="hidden" name="cobros" value={cobros} />}
+              <button type="submit" className="danger-button">Confirmar y dejar pendiente</button>
+            </form>
+          </RowModal>
+        </div>
+      )}
       {tieneComprobante || puedeSubirComprobante ? (
         <section className="plain-card admin-section" aria-labelledby="comprobante">
           <h2 id="comprobante">{esDocumentacion ? "Documentación" : "Comprobante"}</h2>

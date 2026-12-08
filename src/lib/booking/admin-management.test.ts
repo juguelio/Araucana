@@ -98,6 +98,22 @@ describe("administración de reservas", () => {
     expect(tx.payment.update).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ["CONFIRMED", "MANUAL", "PENDING", false],
+    ["CANCELLED", "MANUAL", "APPROVED", false],
+    ["CONFIRMED", "MERCADO_PAGO", "APPROVED", false],
+    ["CONFIRMED", "DISABILITY_DOCUMENT", "APPROVED", false],
+    ["PENDING_PAYMENT", "MANUAL", "APPROVED", true]
+  ] as const)("protege el cobro al quitar un pago (%s, %s, %s, versión anterior %s)", async (status, provider, paymentStatus, stale) => {
+    const updatedAt = new Date("2026-12-08T12:00:00.000Z");
+    tx.reservation.findUnique.mockResolvedValue({ ...pending, status, payment: { status: paymentStatus, provider, updatedAt } });
+    await expect(manageReservation(code, {
+      operation: "undoPayment", expectedPaymentUpdatedAt: stale ? "2026-12-07T12:00:00.000Z" : updatedAt.toISOString()
+    })).rejects.toMatchObject({ code: "PAYMENT_LOCKED" });
+    expect(tx.payment.update).not.toHaveBeenCalled();
+    expect(tx.auditLog.create).not.toHaveBeenCalled();
+  });
+
   it("exige el pago antes de confirmar una reserva con cargo", async () => {
     await expect(manageReservation(code, { operation: "confirm" })).rejects.toMatchObject({ code: "RESERVATION_LOCKED" });
     tx.reservation.findUnique.mockResolvedValue({ ...pending, payment: { ...pending.payment, status: "APPROVED" } });

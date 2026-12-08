@@ -19,6 +19,7 @@ export const auditActionLabels: Record<AuditAction, string> = {
   CANCEL: "Cancelación",
   RESTORE: "Restitución",
   CONFIRM: "Confirmación",
+  PAYMENT_REVERSED: "Cobro quitado",
   PAYMENT_REGISTERED: "Pago registrado",
   PAYMENT_APPROVED: "Pago validado",
   PAYMENT_REJECTED: "Pago rechazado",
