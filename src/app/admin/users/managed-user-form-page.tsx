@@ -7,9 +7,9 @@ import { toPublicRole } from "@/lib/auth/roles";
 import { isSuperAdmin } from "@/lib/auth/super-admin";
 import { prisma } from "@/lib/db/prisma";
 import { EXPIRY_LABELS, dayKey, expiryDaysLabel, expiryStatus, formatExpiryDay, todayInArgentina } from "@/lib/admin/driver-documents";
-import { createManagedUserAction, deleteManagedUserAction, setManagedUserActiveAction, updateManagedUserAction } from "./actions";
+import { createManagedUserAction, deleteManagedUserAction, resetDriverPasswordAction, setManagedUserActiveAction, updateManagedUserAction } from "./actions";
 import { ConfirmVehicleButton } from "../naves/[id]/confirm-vehicle-button";
-import { ManagedUserForm } from "./user-form";
+import { DriverPasswordForm, ManagedUserForm } from "./user-form";
 import { DriverAbsences } from "../choferes/driver-absences";
 import "./users.css";
 
@@ -93,11 +93,11 @@ export async function EditManagedUserPage({ id, driversOnly = false, notice }: {
           backHref={driversOnly ? "/admin/choferes" : managedUsersBasePath(actor.role)}
         />
       </section>
-      {driversOnly && <DriverAbsences driverId={user.id} />}
-      {driversOnly && (
+      {user.role === "DRIVER" && (
         <section className="plain-card admin-section">
           <h2>Acceso a la cuenta</h2>
-          <div className="inline-actions">
+          <DriverPasswordForm action={resetDriverPasswordAction.bind(null, user.id)} />
+          {driversOnly && <div className="inline-actions">
             <span className={`status-pill ${user.isActive ? "active" : "inactive"}`}>{user.isActive ? "Activo" : "Inactivo"}</span>
             <form action={setManagedUserActiveAction}>
               <input type="hidden" name="driverEdit" value="1" />
@@ -113,9 +113,10 @@ export async function EditManagedUserPage({ id, driversOnly = false, notice }: {
                   pregunta={`¿Eliminar la cuenta de ${user.name ?? user.email}? No se puede deshacer.`} />
               </form>
             )}
-          </div>
+          </div>}
         </section>
       )}
+      {driversOnly && <DriverAbsences driverId={user.id} />}
     </AdminShell>
   );
 }

@@ -6,7 +6,7 @@ import { startTransition, useActionState, useState } from "react";
 import { suggestInitialPassword } from "@/lib/admin/user-draft";
 import type { ManagedUserRole } from "@/lib/admin/users";
 import { getManagedUserRoleName, getManagedUserPath, managedUserRoles } from "@/lib/admin/users";
-import { AdminFormAlert, FieldError } from "../form-ui";
+import { AdminFormAlert, AdminSubmitButton, FieldError } from "../form-ui";
 import { initialAdminFormState, type AdminFormState } from "../form-state";
 import { LICENSE_SCOPES } from "@/lib/admin/driver-documents";
 
@@ -89,31 +89,33 @@ export function ManagedUserForm({ action, user, canAssignSuperAdmin = false, fix
       ) : (
         <label>Email<input type="email" value={user.email} readOnly /></label>
       )}
-      <label className="span-2">
-        {creando ? "Contraseña inicial" : "Nueva contraseña (opcional)"}
-        <span className="password-field">
-          <input
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            minLength={12}
-            maxLength={72}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            aria-invalid={Boolean(errors.password)}
-            aria-describedby={errors.password ? "password-error" : undefined}
-          />
-          <button className="ghost-button" onClick={() => setPassword(suggestInitialPassword())} type="button">
-            Generar
-          </button>
-        </span>
-        <small>
-          {creando
-            ? "Mínimo 12 caracteres. Copiala antes de guardar: no se vuelve a mostrar."
-            : "Si la cambiás, las sesiones de esa cuenta se cerrarán."}
-        </small>
-        <FieldError id="password-error" message={errors.password} />
-      </label>
+      {user?.role !== "DRIVER" && (
+        <label className="span-2">
+          {creando ? "Contraseña inicial" : "Nueva contraseña (opcional)"}
+          <span className="password-field">
+            <input
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              minLength={12}
+              maxLength={72}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              aria-invalid={Boolean(errors.password)}
+              aria-describedby={errors.password ? "password-error" : undefined}
+            />
+            <button className="ghost-button" onClick={() => setPassword(suggestInitialPassword())} type="button">
+              Generar
+            </button>
+          </span>
+          <small>
+            {creando
+              ? "Mínimo 12 caracteres. Copiala antes de guardar: no se vuelve a mostrar."
+              : "Si la cambiás, las sesiones de esa cuenta se cerrarán."}
+          </small>
+          <FieldError id="password-error" message={errors.password} />
+        </label>
+      )}
       {fixedRole ? (
         <label>
           Rol
@@ -202,4 +204,27 @@ function DocField({ label, name, error, ...input }: {
     <input name={name} {...input} aria-invalid={Boolean(error)} aria-describedby={describedBy} />
     {fieldError}
   </label>;
+}
+
+export function DriverPasswordForm({ action }: { action: UserFormAction }) {
+  const [state, formAction] = useActionState(action, initialAdminFormState);
+
+  return (
+    <details>
+      <summary>Cambiar contraseña</summary>
+      <form className="admin-form-grid" action={formAction}>
+        <p className="muted span-2">Usá al menos 12 caracteres. Al guardar, el chofer tendrá que volver a iniciar sesión.</p>
+        <label>
+          Nueva contraseña
+          <input type="password" name="newPassword" autoComplete="new-password" minLength={12} maxLength={72} required />
+        </label>
+        <label>
+          Repetir nueva contraseña
+          <input type="password" name="confirmation" autoComplete="new-password" minLength={12} maxLength={72} required />
+        </label>
+        <AdminSubmitButton>Guardar contraseña</AdminSubmitButton>
+        <AdminFormAlert state={state} />
+      </form>
+    </details>
+  );
 }

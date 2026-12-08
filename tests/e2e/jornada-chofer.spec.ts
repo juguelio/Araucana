@@ -172,3 +172,37 @@ test("comparte la planilla entre las naves asignadas, señala la diferencia y pa
     await db.vehicle.delete({ where: { id: extra.id } });
   }
 });
+
+test("cambiar la contraseña del chofer requiere confirmación y renueva el acceso", async ({ context, page, browser, baseURL }) => {
+  const cuenta = "clave-" + email;
+  const nueva = "Nueva-" + randomUUID();
+  const chofer = await db.user.create({ data: {
+    email: cuenta, passwordHash: await bcrypt.hash(password, 4), role: "DRIVER", isActive: true
+  } });
+  const sesion = await browser.newContext({ baseURL });
+  try {
+    await loginLocal(sesion, cuenta);
+    await loginLocal(context, "admin-" + email);
+    await page.goto(`/admin/choferes/${chofer.id}`);
+    await page.getByText("Cambiar contraseña", { exact: true }).click();
+    const primera = page.getByLabel("Nueva contraseña", { exact: true });
+    const segunda = page.getByLabel("Repetir nueva contraseña", { exact: true });
+    const guardar = page.getByRole("button", { name: "Guardar contraseña" });
+    await primera.fill(nueva);
+    await segunda.fill(nueva + "x");
+    await guardar.click();
+    await expect(page.getByText("Las contraseñas no coinciden.")).toBeVisible();
+    expect((await sesion.request.get("/api/v1/driver/jornada")).status()).toBe(200);
+    await primera.fill(nueva);
+    await segunda.fill(nueva);
+    await guardar.click();
+    await expect(page.getByText(/Contraseña actualizada\./)).toBeVisible();
+    expect((await sesion.request.get("/api/v1/driver/jornada")).status()).toBe(401);
+    const login = (clave: string) => sesion.request.post("/api/v1/auth/login", { data: { email: cuenta, password: clave } });
+    expect((await login(password)).status()).toBe(401);
+    expect((await login(nueva)).status()).toBe(200);
+  } finally {
+    await sesion.close();
+    await db.user.delete({ where: { id: chofer.id } });
+  }
+});

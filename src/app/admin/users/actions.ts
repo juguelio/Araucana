@@ -14,7 +14,7 @@ import { diffRecords, hasChanges, HIDDEN_VALUE } from "@/lib/audit/diff";
 import { recordAudit } from "@/lib/audit/record";
 import { isAdminRole, isSuperAdminRole } from "@/lib/auth/roles";
 import { canAssignRole, canManageAccount, PROTECTED_ACCOUNT_MESSAGE, SUPERADMIN_ROLE_MESSAGE } from "@/lib/auth/super-admin";
-import { errorState, type AdminFormState } from "../form-state";
+import { errorState, successState, type AdminFormState } from "../form-state";
 import { driverDocumentsAudit, validateDriverDocuments, type DriverDocuments } from "@/lib/admin/driver-documents";
 
 /** Los datos de una cuenta que entran a la auditoría. La contraseña nunca: sólo que cambió. */
@@ -176,6 +176,7 @@ export async function updateManagedUserAction(_state: AdminFormState, formData: 
       if (!canManageAccount(actor, before)) throw new Error(PROTECTED_ACCOUNT_MESSAGE);
       // La secretaría sólo abre fichas de chofer: el id de una cuenta de administración en la URL no alcanza.
       if ((driverEdit && before.role !== "DRIVER") || !canManageManagedUser(actor.role, before.role)) throw new Error("Esa cuenta no es de un chofer.");
+      if (password && before.role === "DRIVER") throw new Error("Usá Cambiar contraseña en la ficha del chofer.");
       const isActive = driverEdit ? before.isActive : requestedActive;
       await ensureAdminRemains(tx, id, role, isActive);
       // Si el actor no ve el sueldo, el campo no viaja en el formulario: se conserva el que ya tenía.
@@ -221,6 +222,38 @@ export async function updateManagedUserAction(_state: AdminFormState, formData: 
 
   refreshUsers();
   notice("Cuenta actualizada.", actor.role, driverEdit ? "/admin/choferes" : undefined);
+}
+
+export async function resetDriverPasswordAction(id: string, _state: AdminFormState, formData: FormData): Promise<AdminFormState> {
+  const actor = await getCurrentDriverManagerOrRedirect();
+  const password = formData.get("newPassword");
+  if (typeof password !== "string" || !isValidPassword(password)) {
+    return errorState("La contraseña debe tener al menos 12 caracteres y no superar 72 bytes UTF-8.");
+  }
+  if (password !== formData.get("confirmation")) return errorState("Las contraseñas no coinciden.");
+
+  try {
+    const passwordHash = await hashPassword(password);
+    await prisma.$transaction(async (tx) => {
+      const driver = await tx.user.update({
+        where: { id, role: "DRIVER" },
+        data: { passwordHash },
+        select: { email: true }
+      });
+      await tx.session.deleteMany({ where: { userId: id } });
+      await recordAudit(tx, {
+        actor, action: "UPDATE", entity: "USER", entityId: id, entityLabel: driver.email,
+        summary: "Se cambió la contraseña del chofer.",
+        changes: { password: { before: HIDDEN_VALUE, after: HIDDEN_VALUE } }
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      return errorState("No encontramos la cuenta de chofer.");
+    }
+    return errorState("No pudimos cambiar la contraseña. Volvé a intentarlo.");
+  }
+  return successState("Contraseña actualizada. Se cerraron las sesiones anteriores del chofer.");
 }
 
 export async function setManagedUserActiveAction(formData: FormData) {
