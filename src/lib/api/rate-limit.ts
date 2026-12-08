@@ -18,6 +18,12 @@ export const cuposDeReserva: CupoDePedidos[] = [
   { nombre: "reserva-hora", limite: 20, ventanaSegundos: 3600 }
 ];
 
+/** Pedido de viaje especial desde la web: nadie pide más de un par de combis seguidas. */
+export const cuposDePedidoEspecial: CupoDePedidos[] = [
+  { nombre: "pedido-especial-corta", limite: 3, ventanaSegundos: 600 },
+  { nombre: "pedido-especial-hora", limite: 8, ventanaSegundos: 3600 }
+];
+
 export const cuposDeAcceso: CupoDePedidos[] = [
   { nombre: "acceso-corta", limite: 10, ventanaSegundos: 600 },
   { nombre: "acceso-hora", limite: 30, ventanaSegundos: 3600 }

@@ -12,6 +12,8 @@ import { getAirportFares } from "@/lib/airport/fares";
 import { diaKey } from "@/lib/booking/schedule-days";
 import { servicioDeRutas, serviciosWeb, type ServicioWeb } from "./servicio";
 import { ReservaWebProvider } from "@/components/reserva-web";
+import { pedidosEspecialesHabilitados } from "@/lib/special-trips/pedido-web";
+import { PedidoEspecialForm } from "./pedido-especial";
 import styles from "./rutas.module.css";
 
 export const revalidate = 300;
@@ -67,17 +69,17 @@ export default async function RoutesPage({ searchParams }: RoutesPageProps) {
         </div>
         <ReservaWebProvider confirmable={publicBookingEnabled} locale={locale}>
           <section id="buscador" className={styles.reserva} aria-label={{es: "Reservar", en: "Book", pt: "Reservar"}[locale]}>
-            {airportRoute && (
-              <nav className={styles.servicios} aria-label={{es: "Servicio", en: "Service", pt: "Serviço"}[locale]}>
-                {(Object.keys(serviciosWeb) as ServicioWeb[]).map((key) => (
-                  <Link key={key} className="ghost-button" aria-current={servicio === key ? "page" : undefined}
-                    href={localizePath(`/rutas?servicio=${key}`, locale) + "#buscador"} scroll={false}>
-                    {serviciosWeb[key][locale]}
-                  </Link>
-                ))}
-              </nav>
-            )}
-            {servicio === "aeropuerto" && airportRoute ? (
+            <nav className={styles.servicios} aria-label={{es: "Servicio", en: "Service", pt: "Serviço"}[locale]}>
+              {(Object.keys(serviciosWeb) as ServicioWeb[]).filter((key) => key !== "aeropuerto" || airportRoute).map((key) => (
+                <Link key={key} className="ghost-button" aria-current={servicio === key ? "page" : undefined}
+                  href={localizePath(`/rutas?servicio=${key}`, locale) + "#buscador"} scroll={false}>
+                  {serviciosWeb[key][locale]}
+                </Link>
+              ))}
+            </nav>
+            {servicio === "especial" ? (
+              <PedidoEspecialForm habilitado={pedidosEspecialesHabilitados()} initialDate={fecha} />
+            ) : servicio === "aeropuerto" && airportRoute ? (
               <PublicAirportCheckout key={JSON.stringify([idaYVuelta, sentido, vuelo, fecha, params?.abrir])} route={{...airportRoute, specialType: fares.DEPARTURE ? "DEPARTURE" : "ARRIVAL"}} fares={fares} catalog={catalog} fecha={fecha}
                 sentido={sentido} vuelo={vuelo} locale={locale}
                 idaYVuelta={idaYVuelta} abrirVuelta={params?.abrir === "vuelta"}

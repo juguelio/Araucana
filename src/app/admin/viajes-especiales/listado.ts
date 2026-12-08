@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { statuses } from "@/lib/special-trips/data";
 import { ultimoDia, whereNoTerminado, whereSolapa, whereVigenteEn } from "@/lib/special-trips/rango";
+import { esPedidoWeb } from "@/lib/special-trips/pedido-web";
 
 /**
  * Lógica pura del listado de viajes especiales: vistas rápidas, meses con viajes,
@@ -89,12 +90,16 @@ export { rangoMes } from "@/lib/admin/monthly-calendar";
 export type Tono = "normal" | "curso" | "ok" | "atencion" | "grave";
 
 /** Qué tan urgente es la fila: lo que necesita acción se marca, lo que ya pasó no. */
-export function tonoFila(trip: { status: string; serviceDate: Date; endDate?: Date | null }, tieneNave: boolean, hoy: Date): { tono: Tono; label: string } {
+export function tonoFila(trip: { status: string; serviceDate: Date; endDate?: Date | null; notes?: string | null }, tieneNave: boolean, hoy: Date): { tono: Tono; label: string } {
   const label = statuses[trip.status as keyof typeof statuses] ?? trip.status;
   // Un viaje que está afuera todavía no venció: cuenta el día de la vuelta.
   const futuro = +ultimoDia(trip) >= +hoy;
   if (trip.status === "CANCELLED") return { tono: "normal", label };
   if (trip.status === "COMPLETED") return { tono: "ok", label };
+  // El pedido que dejó un pasajero en la web todavía no tiene precio: la oficina lo cotiza.
+  if (trip.status === "PENDING" && esPedidoWeb({ notes: trip.notes ?? null })) {
+    return futuro ? { tono: "atencion", label: "Pedido web · a cotizar" } : { tono: "grave", label: "Pedido web vencido" };
+  }
   if (trip.status === "PENDING") return futuro ? { tono: "atencion", label } : { tono: "grave", label: "Pendiente vencido" };
   if (trip.status === "CONFIRMED") return futuro && !tieneNave ? { tono: "atencion", label: "Confirmado · sin nave" } : { tono: "curso", label };
   return { tono: "normal", label };

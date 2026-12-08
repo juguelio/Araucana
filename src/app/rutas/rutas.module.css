@@ -15,3 +15,14 @@
 @media (max-width: 620px) {
   .servicios a { flex: 1 1 0; justify-content: center; padding-inline: .6rem; }
 }
+
+/* Pestaña «Viaje especial»: el pedido de combi privada. */
+.pedido { display: grid; gap: 18px; min-width: 0; }
+.trampa { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.enviado { display: grid; gap: 10px; padding: clamp(20px, 4vw, 32px); scroll-margin-top: 110px; }
+.enviado h2 { margin: 0; }
+.enviado p { margin: 0; }
+.codigo { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: .04em; color: var(--primary); }
+.datos { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+.datos :global(.span-2) { grid-column: 1 / -1; }
+@media (max-width: 620px) { .datos { grid-template-columns: minmax(0, 1fr); } }

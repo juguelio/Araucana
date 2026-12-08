@@ -50,6 +50,11 @@ describe("listado de viajes especiales", () => {
   it("marca lo que necesita acción: pendientes, confirmados sin nave y pendientes vencidos", () => {
     expect(tonoFila({ status: "PENDING", serviceDate: dia("2026-11-20") }, false, hoy)).toEqual({ tono: "atencion", label: "Pendiente" });
     expect(tonoFila({ status: "PENDING", serviceDate: dia("2026-11-01") }, false, hoy)).toEqual({ tono: "grave", label: "Pendiente vencido" });
+    // Pedido que dejó un pasajero en la web: todavía no tiene precio.
+    const web = "Pedido web PED-00ABCD · recibido 2026-11-10 12:00 · importe a cotizar.";
+    expect(tonoFila({ status: "PENDING", serviceDate: dia("2026-11-20"), notes: web }, false, hoy)).toEqual({ tono: "atencion", label: "Pedido web · a cotizar" });
+    expect(tonoFila({ status: "PENDING", serviceDate: dia("2026-11-01"), notes: web }, false, hoy)).toEqual({ tono: "grave", label: "Pedido web vencido" });
+    expect(tonoFila({ status: "CONFIRMED", serviceDate: dia("2026-11-20"), notes: web }, true, hoy).label).toBe("Confirmado");
     expect(tonoFila({ status: "CONFIRMED", serviceDate: dia("2026-11-20") }, false, hoy)).toEqual({ tono: "atencion", label: "Confirmado · sin nave" });
     expect(tonoFila({ status: "CONFIRMED", serviceDate: dia("2026-11-20") }, true, hoy)).toEqual({ tono: "curso", label: "Confirmado" });
     expect(tonoFila({ status: "CONFIRMED", serviceDate: dia("2026-10-20") }, false, hoy)).toEqual({ tono: "curso", label: "Confirmado" });

@@ -119,7 +119,7 @@ export function PlacePicker({ label, locationLabel, mapActionLabel, value, point
 
 /** El itinerario despliega un solo mapa debajo de los campos del recorrido. */
 export function InlinePlacePicker({ label, locationLabel, mapActionLabel, value, point, onChange, open, onOpenChange, onConfirm, routeOptions,
-  className, placeholder, required, maxLength = 500 }: Omit<PlacePickerProps, "name" | "scope"> & {
+  className, placeholder, required, maxLength = 500, scope = "worldwide" }: Omit<PlacePickerProps, "name"> & {
   routeOptions?: PlaceSearchOption[];
   open: boolean; onOpenChange: (open: boolean) => void;
   onConfirm?: (name: string, point?: PickupPoint | null) => void;
@@ -169,7 +169,7 @@ export function InlinePlacePicker({ label, locationLabel, mapActionLabel, value,
       onBlurCapture={event => {
         if (event.target instanceof HTMLInputElement && !document.getElementById(id)?.contains(event.relatedTarget)) onConfirm?.(value, point);
       }}>
-      <PlaceSearchInput label={label} value={value} hasPoint={Boolean(point)} routeOptions={routeOptions}
+      <PlaceSearchInput label={label} value={value} hasPoint={Boolean(point)} routeOptions={routeOptions} scope={scope}
         onSelect={option => {
           const name = option.label.slice(0, maxLength);
           update(name, option.point, option.approximate);
@@ -182,7 +182,7 @@ export function InlinePlacePicker({ label, locationLabel, mapActionLabel, value,
     </div>
     {open && <section id={id} className={styles.inlineMap} aria-label={`Ubicación ${locationLabel}`}>
       <h3>Ubicación {locationLabel}</h3>
-      <MapFields name={value} latitude={latitude} longitude={longitude} point={point ?? null} focusZoom={zoom} scope="worldwide"
+      <MapFields name={value} latitude={latitude} longitude={longitude} point={point ?? null} focusZoom={zoom} scope={scope}
         mark={(coords, level) => update(nameForPoint(coords), coords, level === 15)}
         setLatitude={next => updateCoordinates(next, longitude)} setLongitude={next => updateCoordinates(latitude, next)} />
       <div className={styles.pointActions}>

@@ -3,7 +3,10 @@ import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
 import { useContext, useState } from "react";
 import { RouteSwapButton } from "@/components/route-swap-button";
 import { InlinePlacePicker } from "@/components/place-picker";
-import { emptyLeg, MAX_TRIP_POINTS, pointsForLeg, timezones, type Leg, type TripPoint } from "@/lib/special-trips/data";
+import type { PlaceSearchOption } from "@/components/place-search-input";
+import { suggestMunicipalLodgings } from "@/lib/airport/lodging-catalogue";
+import { suggestRouteMapPlaces } from "@/lib/operations/route-map-places";
+import { emptyLeg, MAX_PUBLIC_TRIP_POINTS, MAX_TRIP_POINTS, pointsForLeg, timezones, type Leg, type TripPoint } from "@/lib/special-trips/data";
 import styles from "./trip-form.module.css";
 
 type Props = {
@@ -17,9 +20,25 @@ type Props = {
   setEndDate: (date: string) => void;
   currency: string;
   showDescriptions: boolean;
+  /**
+   * Pedido de viaje especial desde la web (`/rutas`): el mismo recuadro del panel, pero el buscador de
+   * lugares no usa el geocodificador mundial (es sólo del personal) y no se muestran importes ni las
+   * opciones de recorridos, zonas horarias y paquete.
+   */
+  publico?: boolean;
 };
 
-export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDate, endDate, setServiceDate, setEndDate, currency, showDescriptions }: Props) {
+/** Lugares de la zona y alojamientos que la app ya conoce: no consultan ningún servicio externo. */
+function referenciasLocales(term: string): PlaceSearchOption[] {
+  const texto = term.trim();
+  if (texto.length < 3) return [];
+  return [
+    ...suggestRouteMapPlaces(texto).slice(0, 4).map((place) => ({ label: place.name, point: place.coords, source: "reference" as const, approximate: true })),
+    ...suggestMunicipalLodgings(texto)
+  ];
+}
+
+export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDate, endDate, setServiceDate, setEndDate, currency, showDescriptions, publico = false }: Props) {
   const creator = useContext(BookingRouteFieldsContext);
   const [activePlace, setActivePlace] = useState<string | null>(null);
 
@@ -56,7 +75,8 @@ export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDat
     const description = primary ? endpoint : `${endpoint} del recorrido ${index + 1}`;
     return <InlinePlacePicker {...mapPanel(`leg-${index}-${field}`)} label={label} value={legs[index][field]} point={legs[index][pin]}
       className={primary ? "trip-search-field" : undefined} locationLabel={`del ${description}`} mapActionLabel={`Ubicar el ${description} en el mapa`}
-      routeOptions={isNew && primary ? creator?.specialPlaceOptions(field, legs[index][field],
+      scope={publico ? "shared" : undefined}
+      routeOptions={publico ? referenciasLocales(legs[index][field]) : isNew && primary ? creator?.specialPlaceOptions(field, legs[index][field],
         field === "origin" ? last.destination : first.origin, serviceDate, Boolean(onConfirmRoute)) : undefined}
       placeholder={primary ? "Buscá ciudad, dirección o lugar" : undefined}
       onConfirm={primary && onConfirmRoute
@@ -104,7 +124,8 @@ export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDat
 
       <div className={`plain-card admin-section ${styles.section}`}>
         <h2>Puntos intermedios</h2>
-        <p className={`muted ${styles.pointHint}`}>El importe de cada punto es informativo. El total del viaje se carga en «Precio y cobros».</p>
+        <p className={`muted ${styles.pointHint}`}>{publico ? "Si el viaje pasa por otro lugar (buscar a alguien, una parada), agregalo acá."
+          : "El importe de cada punto es informativo. El total del viaje se carga en «Precio y cobros»."}</p>
         {legs.map((leg, legIndex) => {
           const points = pointsForLeg(leg);
           const savePoints = (next: TripPoint[]) => changeLeg(legIndex, { points: next, stops: "" });
@@ -114,21 +135,22 @@ export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDat
               const change = (patch: Partial<TripPoint>) => savePoints(points.map((item, i) => i === index ? { ...item, ...patch } : item));
               return <div className={`admin-form-grid ${styles.pointRow}`} key={index} role="group" aria-label={`Punto ${index + 1}`}>
                 <InlinePlacePicker {...mapPanel(`stop-${legIndex}-${index}`)} label="Lugar" required value={point.name} point={point.point}
+                  scope={publico ? "shared" : undefined} routeOptions={publico ? referenciasLocales(point.name) : undefined}
                   locationLabel={`de la parada ${index + 1} del recorrido ${legIndex + 1}`}
                   mapActionLabel={`Ubicar la parada ${index + 1} del recorrido ${legIndex + 1} en el mapa`}
                   onChange={(name, location) => change({ name, point: location })} />
                 <TemporalField label="Fecha (opcional)" kind="date" value={point.date} onValueChange={next => change({ date: next })} />
-                <label>Importe opcional ({currency})<input inputMode="decimal" value={point.amount} onChange={(event) => change({ amount: event.target.value })} /></label>
+                {!publico && <label>Importe opcional ({currency})<input inputMode="decimal" value={point.amount} onChange={(event) => change({ amount: event.target.value })} /></label>}
                 <button className="ghost-button" type="button" aria-label={`Quitar punto ${index + 1}`} onClick={() => { setActivePlace(null); savePoints(points.filter((_, i) => i !== index)); }}>Quitar</button>
               </div>;
             })}
-            <button className={`trip-search-field trip-search-add ${styles.addPoint}`} type="button" disabled={points.length >= MAX_TRIP_POINTS}
+            <button className={`trip-search-field trip-search-add ${styles.addPoint}`} type="button" disabled={points.length >= (publico ? MAX_PUBLIC_TRIP_POINTS : MAX_TRIP_POINTS)}
               onClick={() => savePoints([...points, { name: "", date: "", amount: "", point: null }])}>
               <span className="trip-search-value"><span className="trip-search-add-icon" aria-hidden="true">+</span>Agregar punto intermedio</span>
             </button>
           </div>;
         })}
-        <details className={styles.legDetails} open={legs.length > 1 || undefined}>
+        {!publico && <details className={styles.legDetails} open={legs.length > 1 || undefined}>
           <summary>Recorridos, horarios y otras opciones</summary>
           {legs.map((leg, index) => {
             const change = (patch: Partial<Leg>) => changeLeg(index, patch);
@@ -152,7 +174,7 @@ export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDat
             const last = legs.at(-1)!;
             setLegs([...legs, { ...emptyLeg, origin: last.destination, originPoint: last.destinationPoint, zone: last.arrivalZone ?? last.zone, country: last.country }]);
           }}>Agregar recorrido</button>
-        </details>
+        </details>}
       </div>
     </section>
   );

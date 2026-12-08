@@ -20,4 +20,9 @@ describe("servicioDeRutas", () => {
   it("ignora una pestaña que no existe en la web", () => {
     expect(servicioDeRutas({ hayAeropuerto: true, pedido: "excursion", query: {} })).toBe("aeropuerto");
   });
+  it("el viaje especial se abre sólo si el link lo pide, haya o no aeropuerto", () => {
+    expect(servicioDeRutas({ hayAeropuerto: true, pedido: "especial", query: {} })).toBe("especial");
+    expect(servicioDeRutas({ hayAeropuerto: false, pedido: "especial", query: {} })).toBe("especial");
+    expect(servicioDeRutas({ hayAeropuerto: true, query: { from: "Bariloche" } })).toBe("transporte");
+  });
 });

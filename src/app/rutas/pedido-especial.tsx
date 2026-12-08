@@ -1,0 +1,136 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { TripItinerary } from "@/app/admin/viajes-especiales/trip-itinerary";
+import { emptyLeg, type Leg } from "@/lib/special-trips/data";
+import { cantidadDias } from "@/lib/special-trips/rango";
+import tripStyles from "@/app/admin/viajes-especiales/trip-form.module.css";
+import styles from "./rutas.module.css";
+
+const whatsapp = "5492944649049";
+
+function fechaLegible(departure: string) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(departure)) return "";
+  const [dia, hora] = departure.split("T");
+  const [y, m, d] = dia.split("-");
+  return `${d}/${m}/${y} · ${hora} h`;
+}
+
+/**
+ * Pestaña «Viaje especial» de `/rutas`: la combi privada se pide con el mismo recuadro de «Viajes
+ * especiales» del panel (desde y hacia con dirección y mapa, salida, fecha de fin, puntos intermedios).
+ * No reserva ni cobra: deja un pedido que la oficina cotiza. Con el interruptor apagado
+ * (`PUBLIC_SPECIAL_REQUESTS_ENABLED`) no hay botón para enviarlo: queda el aviso con WhatsApp.
+ */
+export function PedidoEspecialForm({ habilitado, initialDate }: { habilitado: boolean; initialDate: string }) {
+  const [creationId] = useState(() => crypto.randomUUID());
+  const [legs, setLegs] = useState<Leg[]>([emptyLeg]);
+  const [serviceDate, setServiceDate] = useState(initialDate);
+  const [endDate, setEndDate] = useState("");
+  const [passengers, setPassengers] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState("");
+  const [enviado, setEnviado] = useState<{ code: string; phone: string } | null>(null);
+  const confirmacion = useRef<HTMLElement>(null);
+  // El formulario se achica al enviar: la confirmación queda a la vista y con el foco.
+  useEffect(() => {
+    if (!enviado) return;
+    confirmacion.current?.scrollIntoView({ block: "start" });
+    confirmacion.current?.focus({ preventScroll: true });
+  }, [enviado]);
+
+  const leg = legs[0];
+  const dias = serviceDate ? cantidadDias({ serviceDate: new Date(serviceDate + "T00:00:00Z"), endDate: endDate ? new Date(endDate + "T00:00:00Z") : null }) : 1;
+  const resumenWhatsApp = [
+    "Hola, quiero pedir un viaje especial.",
+    leg.origin && `Desde: ${leg.origin}`, leg.destination && `Hacia: ${leg.destination}`,
+    leg.departure && `Salida: ${fechaLegible(leg.departure)}`, endDate && `Vuelta: ${endDate.split("-").reverse().join("/")}`,
+    passengers && `Pasajeros: ${passengers}`
+  ].filter(Boolean).join("\n");
+
+  async function enviar(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!habilitado || enviando) return;
+    const form = new FormData(event.currentTarget);
+    const value = (name: string) => String(form.get(name) ?? "").trim();
+    setError("");
+    setEnviando(true);
+    try {
+      const response = await fetch("/api/v1/special-requests", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          creationId,
+          origin: leg.origin, originPoint: leg.originPoint ?? null,
+          destination: legs.at(-1)!.destination, destinationPoint: legs.at(-1)!.destinationPoint ?? null,
+          departure: leg.departure, endDate,
+          points: (leg.points ?? []).map(({ name, point, date }) => ({ name, point: point ?? null, date })),
+          name: value("name"), phone: value("phone"), email: value("email"),
+          passengers: Number(passengers), notes: value("notes"), website: value("website")
+        })
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.error?.message ?? "No pudimos enviar el pedido. Probá de nuevo o escribinos por WhatsApp.");
+      setEnviado({ code: body.code, phone: value("phone") });
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "No pudimos enviar el pedido.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  if (enviado) return (
+    <section ref={confirmacion} tabIndex={-1} className={`plain-card ${styles.enviado}`} aria-live="polite">
+      <p className="eyebrow">Pedido enviado</p>
+      <h2>Recibimos tu pedido</h2>
+      <p className={styles.codigo}>{enviado.code}</p>
+      <p>Todavía no es un viaje confirmado. La oficina revisa la disponibilidad, arma el precio y te escribe por WhatsApp al <strong>{enviado.phone}</strong> en horario de oficina.</p>
+      <p className="muted">No se cobra nada ahora: el viaje se confirma recién cuando aceptás el precio. Guardá el código por si nos escribís.</p>
+    </section>
+  );
+
+  return (
+    <form className={styles.pedido} onSubmit={enviar} noValidate={!habilitado}>
+      <TripItinerary publico isNew legs={legs} setLegs={setLegs} serviceDate={serviceDate} endDate={endDate}
+        setServiceDate={setServiceDate} setEndDate={setEndDate} currency="ARS" showDescriptions={false} />
+      <div className="checkout-layout">
+        <div className="checkout-main">
+          <section className={`plain-card admin-section ${tripStyles.section}`}>
+            <h2>Tus datos</h2>
+            <p className="muted">La oficina te escribe a este teléfono con el precio del viaje.</p>
+            <div className={`admin-form-grid ${styles.datos}`}>
+              <label className="span-2">Nombre y apellido<input name="name" required maxLength={120} autoComplete="name" /></label>
+              <label>Teléfono (con código de área)<input name="phone" required maxLength={32} inputMode="tel" autoComplete="tel" placeholder="+54 9 2972 …" /></label>
+              <label>Email (opcional)<input name="email" type="email" maxLength={200} autoComplete="email" /></label>
+              <label>Pasajeros<input name="passengers" required inputMode="numeric" value={passengers}
+                onChange={(event) => setPassengers(event.target.value.replace(/\D/g, "").slice(0, 3))} /></label>
+              <label className="span-2">Observaciones (opcional)
+                <textarea name="notes" maxLength={2000} rows={3} placeholder="Equipaje, sillas para chicos, horario de vuelta, lo que tengamos que saber." /></label>
+              <label className={styles.trampa} aria-hidden="true">No completar<input name="website" tabIndex={-1} autoComplete="off" /></label>
+            </div>
+          </section>
+        </div>
+        <aside className="checkout-summary plain-card">
+          <h2 className="route-title">Resumen del viaje</h2>
+          <div className="summary-list" aria-live="polite">
+            <div><span>Desde</span><strong>{leg.origin || "Por definir"}</strong></div>
+            <div><span>Hacia</span><strong>{legs.at(-1)!.destination || "Por definir"}</strong></div>
+            <div><span>Salida</span><strong>{fechaLegible(leg.departure) || "Por definir"}</strong></div>
+            <div><span>Duración</span><strong>{dias} {dias === 1 ? "día" : "días"}</strong></div>
+            <div><span>Pasajeros</span><strong>{passengers || "Por definir"}</strong></div>
+            <div><span>Importe</span><strong>A cotizar</strong></div>
+          </div>
+          <p className="muted">Es un viaje en combi privada: el precio depende del recorrido y la oficina te lo manda antes de confirmar.</p>
+          {error && <p className="form-alert error" role="alert">{error}</p>}
+          {habilitado ? (
+            <button className="button checkout-submit" type="submit" disabled={enviando}>{enviando ? "Enviando…" : "Pedir cotización"}</button>
+          ) : (
+            <p className="reserva-en-prueba" role="note">
+              Pedidos online en prueba: todavía no se pueden enviar desde la web.{" "}
+              <a href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(resumenWhatsApp)}`} target="_blank" rel="noreferrer">Pedilo por WhatsApp ↗</a>
+            </p>
+          )}
+        </aside>
+      </div>
+    </form>
+  );
+}

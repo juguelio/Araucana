@@ -56,6 +56,8 @@ const line = z.string().trim().max(500);
 const tripCoordinates = z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]);
 export type TripCoordinates = z.infer<typeof tripCoordinates>;
 export const MAX_TRIP_POINTS = 50;
+/** Puntos intermedios que acepta un pedido desde la web. */
+export const MAX_PUBLIC_TRIP_POINTS = 8;
 export const tripPointSchema = z.object({
   name: line.min(1),
   point: tripCoordinates.nullish(),
