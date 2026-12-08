@@ -1,3 +1,4 @@
+import { abarcaMesesCompletos, hojaPagosPorPeriodo, pagosDelPeriodoSalarial } from "@/lib/accounting/pagos-de-sueldos";
 import { buildAccountingWorkbook } from "@/lib/accounting/export";
 import { buildIvaSheet, ivaInformativoActivo } from "@/lib/accounting/iva";
 import { exportFileName } from "@/lib/accounting/export-rows";
@@ -50,6 +51,9 @@ export async function GET(request: Request) {
     generatedAt: new Date()
   };
 
+  if (abarcaMesesCompletos(period)) {
+    extra.push(hojaPagosPorPeriodo(await pagosDelPeriodoSalarial(period), report.expenses));
+  }
   const workbook = await buildAccountingWorkbook(report, meta, extra);
   const nombre = exportFileName(meta).replace("araucana-contabilidad-", "araucana-paquete-contador-");
 

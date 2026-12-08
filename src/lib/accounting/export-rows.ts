@@ -154,6 +154,8 @@ export function buildExportSheets(report: AccountingReport, meta: ExportMeta): E
 
   resumen.push([text("Criterio de ingresos"), text(INCOME_CRITERION)]);
 
+  resumen.push([text("Criterio de sueldos"), text("Sueldos agrupa los pagos por fecha de salida. Gastos incluye también los adelantos. En meses completos, Pagos por período detalla pagos y adelantos por mes salarial, incluso si se pagaron después. Esos importes ya están en caja en su fecha de pago.")]);
+
   const ingresos: ExportCell[][] = report.incomes
     .slice()
     .sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime())
@@ -247,7 +249,7 @@ export function buildExportSheets(report: AccountingReport, meta: ExportMeta): E
     },
     {
       name: "Sueldos",
-      header: ["Persona", "Total", "Moneda", "Pagos", "Períodos"],
+      header: ["Persona", "Pagado en el rango", "Moneda", "Pagos", "Meses salariales"],
       widths: [30, 16, 10, 10, 24],
       rows: sueldos,
       rightColumns: [1, 3]

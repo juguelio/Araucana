@@ -69,6 +69,12 @@ describe("filtros de ingresos", () => {
     expect(filtrarIngresos(filas, { driverId: "sin-chofer" }).map((fila) => fila.id)).toEqual(["r3"]);
   });
 
+  it("un cobro de viaje especial sin chofer individualizado no es una reserva pendiente de asignar", () => {
+    const cobro = ingreso({ source: "special-trip", driverId: null });
+    expect(filtrarIngresos([cobro], { driverId: "sin-chofer" })).toEqual([]);
+    expect(filtrarIngresos([cobro], {})).toEqual([cobro]);
+  });
+
   it("ordena por monto dentro de la misma moneda y pagina el resultado", () => {
     const ordenadas = ordenarIngresos(filas, { columna: "monto", direccion: "desc" });
     expect(ordenadas.map((fila) => fila.id)).toEqual(["r2", "r1", "r3"]);

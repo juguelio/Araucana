@@ -1,3 +1,4 @@
+import { cajaDeSueldos, pagosDelPeriodoSalarial } from "@/lib/accounting/pagos-de-sueldos";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
@@ -5,7 +6,7 @@ import { EncabezadoOrdenable } from "@/components/admin-list/encabezado-ordenabl
 import { Paginador } from "@/components/admin-list/paginador";
 import { BarraDelDia, BarraDelMes, ChipsDeFiltro, Cifras, SelectorDeVista, type Cifra } from "@/components/modulo/modulo";
 import { totalsByCurrency } from "@/lib/accounting/export-rows";
-import { createMonthPeriod, getAccountingReport } from "@/lib/accounting/service";
+import { buildAccountingReport, createMonthPeriod, getAccountingReport } from "@/lib/accounting/service";
 import { fechaDelIngreso } from "@/lib/accounting/period";
 import { cierreDelMes, estaCerrado, excepcionHasta, fechaYHora } from "@/lib/accounting/cierre";
 import { diaVecino, fechaDeLaUrl, getAccountingDay } from "@/lib/accounting/dia";
@@ -18,6 +19,7 @@ import {
   ORDEN_DE_LIQUIDACIONES_POR_DEFECTO,
   TAMANOS_DE_PAGINA,
   filtrarIngresos,
+  reservaSinChofer,
   filtrarLiquidaciones,
   leerColumnasDeIngresos,
   leerColumnasDeLiquidaciones,
@@ -146,19 +148,18 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const texto = (valor: string | string[] | undefined) => typeof valor === "string" ? valor : undefined;
   // Cambia con cada guardado (ver noticeRedirect): el modal abierto se cierra al volver.
   const modalKey = texto(params.n) ?? texto(params.notice) ?? "";
-  const period = createMonthPeriod(texto(params.month));
+  const hoy = argentinaDateKey();
+  const seccion = seccionDeContabilidad(params);
+  const fechaDelDia = fechaDeLaUrl(texto(params.fecha), hoy);
+  const period = createMonthPeriod(seccion === "dia" ? fechaDelDia.slice(0, 7) : texto(params.month));
   const mes = period.from.toISOString().slice(0, 7);
   // La consulta de cargas de YPF va en hora argentina: el mes del cliente no es el mes UTC.
   const limiteYpf = instantesEnHusoArgentino(period);
-  const hoy = argentinaDateKey();
   const mesDeHoy = hoy.slice(0, 7);
   // El filtro de Contabilidad es un mes UTC; para los días trabajados usamos el día argentino,
   // igual que Servicio público, así una salida de las 22:30 cuenta en el día que salió.
   const mesInicio = period.from.toISOString().slice(0, 10);
   const mesSiguiente = period.to.toISOString().slice(0, 10);
-  const seccion = seccionDeContabilidad(params);
-  // Vista diaria: la fecha del día que se está mirando (por defecto, hoy en Argentina).
-  const fechaDelDia = fechaDeLaUrl(texto(params.fecha), hoy);
   const hrefDia = (fecha: string) => `${BASE}?seccion=dia&fecha=${fecha}`;
   const hrefSeccion = (destino: Seccion, mesDestino = mes) =>
     `${BASE}?month=${mesDestino}${destino === "resumen" ? "" : `&seccion=${destino}`}`;
@@ -179,7 +180,10 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   }
   const fichaDeIngreso = (code: string) => `/admin/reservas/${encodeURIComponent(code)}?cobros=${encodeURIComponent(filtrosDeIngreso.toString())}`;
   const periodoIngresos = periodoDeIngresos(params);
-  const informeDelMes = getAccountingReport({ period });
+  const muestraCifrasDelMes = seccion !== "viajes" && seccion !== "dia";
+  const informeDelMes = muestraCifrasDelMes
+    ? getAccountingReport({ period })
+    : buildAccountingReport({ reservations: [], expenses: [] });
   const mismoPeriodo = +period.from === +periodoIngresos.period.from && +period.to === +periodoIngresos.period.to;
   // Los anulados no suman, pero se muestran abajo de la tabla: si desaparecen sin rastro, el que cargó
   // el egreso no sabe si lo anuló él, otro, o si nunca se guardó.
@@ -203,7 +207,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   });
   const [report, incomeReport, vehicles, personas, pagos, cargasYpfDelMes, mesRows, anulados, adelantos] = await Promise.all([
     informeDelMes,
-    mismoPeriodo ? informeDelMes : getAccountingReport({ period: periodoIngresos.period }),
+    seccion !== "ingresos" || mismoPeriodo ? informeDelMes : getAccountingReport({ period: periodoIngresos.period }),
     prisma.vehicle.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.user.findMany({
       where: { role: { in: ["DRIVER", "SECRETARY"] } },
@@ -211,17 +215,14 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       select: { id: true, name: true, email: true, role: true, isActive: true, monthlySalaryCents: true, salaryCurrency: true }
     }),
     // Los pagos del período del sueldo, no de la fecha de pago: el de noviembre se paga en diciembre.
-    prisma.accountingEntry.findMany({
-      where: { category: { in: ["DRIVER_SALARY", "SECRETARY_SALARY"] }, salaryPeriod: mes, userId: { not: null }, voidedAt: null },
-      select: { userId: true, amountCents: true, currency: true }
-    }),
+    muestraCifrasDelMes ? pagosDelPeriodoSalarial(period) : [],
     // Cargas del reporte de YPF del mes: el dato real de combustible, no lo que se carga a mano.
-    prisma.fuelLoad.findMany({
+    seccion === "resumen" ? prisma.fuelLoad.findMany({
       // Hora argentina: la carga de las 22:30 del último día es de ese mes en el calendario del cliente.
       where: { occurredAt: { gte: limiteYpf.desde, lt: limiteYpf.hasta } },
       select: { vehicleId: true, plate: true, liters: true, amountArs: true, odometerKm: true, occurredAt: true, vehicle: { select: { id: true, name: true, internalNumber: true } } }
-    }),
-    prisma.schedule.findMany({
+    }) : [],
+    muestraCifrasDelMes ? prisma.schedule.findMany({
       where: {
         departureAt: { gte: argentinaDayStart(mesInicio), lt: argentinaDayStart(mesSiguiente) },
         OR: [{ driverId: { not: null } }, { extraUnits: { some: { driverId: { not: null } } } }],
@@ -232,9 +233,9 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
         departureAt: true, arrivalAt: true, driver: { select: { id: true, name: true, email: true } },
         extraUnits: { select: { driver: { select: { id: true, name: true, email: true } } } }, route: { select: { from: true } }
       }
-    }),
-    anuladosDelMes,
-    adelantosDelMes
+    }) : [],
+    seccion === "egresos" ? anuladosDelMes : [],
+    muestraCifrasDelMes ? adelantosDelMes : []
   ]);
 
   // Un adelanto anulado no descuenta ni se cuenta: queda en la lista con su motivo, para explicarlo.
@@ -316,7 +317,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   // Mes (argentino) del reporte que se está mostrando: el enlace a egresos tiene que abrir ése, no el
   // que estaba elegido arriba cuando se cayó al último reporte subido.
   let periodoYpfMes = mes;
-  if (cargasYpf.length === 0) {
+  if (seccion === "resumen" && cargasYpf.length === 0) {
     const ultima = await prisma.fuelLoad.findFirst({ orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });
     if (ultima) {
       periodoYpfMes = argentinaDateKey(ultima.occurredAt).slice(0, 7);
@@ -370,10 +371,18 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   }
   const sueldos = sueldosDelMes(
     conSueldo,
-    pagos.map((pago) => ({ userId: pago.userId!, amountCents: pago.amountCents, currency: pago.currency })),
+    pagos.flatMap((pago) => pago.userId ? [{ ...pago, userId: pago.userId }] : []),
     resumenMes.map((chofer) => ({ driverId: chofer.driverId, dias: chofer.dias.length, salidas: chofer.salidas, horas: chofer.horas })),
     adelantos.map((adelanto) => ({ userId: adelanto.driverId, amountCents: adelanto.amountCents, currency: adelanto.currency, voidedAt: adelanto.voidedAt }))
   );
+  const pagosPorPersona = new Map<string, Array<(typeof pagos)[number]>>();
+  for (const pago of pagos) {
+    if (!pago.userId) continue;
+    const lista = pagosPorPersona.get(pago.userId);
+    if (lista) lista.push(pago);
+    else pagosPorPersona.set(pago.userId, [pago]);
+  }
+  const cajaSalarial = seccion === "sueldos" ? cajaDeSueldos(report.expenses) : [];
   const totalesSueldos = totalesDeSueldos(sueldos);
   const usuariosParaPago = personas
     .filter((persona) => persona.isActive)
@@ -408,7 +417,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       .filter((ingreso) => ingreso.driverId)
       .map((ingreso) => [ingreso.driverId!, ingreso.driverName ?? "Chofer sin nombre"])
   ).entries()].sort((a, b) => a[1].localeCompare(b[1], "es"));
-  const hayIngresosSinChofer = incomeReport.incomes.some((ingreso) => !ingreso.driverId);
+  const hayIngresosSinChofer = incomeReport.incomes.some(reservaSinChofer);
   const totalesIngresos = totalsByCurrency(incomeReport);
 
   // Liquidaciones: el mes sigue siendo el período del sueldo; la tabla se ordena, filtra y pagina.
@@ -548,7 +557,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   // Los egresos del mes, ordenados por peso. El Resumen mostraba sólo barras por categoría: para saber
   // qué era cada cosa (y ver el combustible) había que ir a la tabla y filtrar (pedido del 7-dic).
   const ultimosEgresos = [...report.expenses].sort((a, b) => b.amountCents - a.amountCents).slice(0, 8);
-  const ingresosSinChofer = report.incomes.filter((ingreso) => !ingreso.driverId).length;
+  const ingresosSinChofer = report.incomes.filter(reservaSinChofer).length;
   const navesDeCombustible = [...porNave.values()].sort((a, b) => a.moneda.localeCompare(b.moneda) || b.centavos - a.centavos);
   const ver = (texto: string, destino: Seccion) => <Link className="cont-ver-todo" href={hrefSeccion(destino)}>{texto} →</Link>;
   const pagoDe = (fila: (typeof sueldos)[number], trigger: string, triggerClassName = "ghost-button modulo-asignar") => (
@@ -633,7 +642,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
           />
         )}
       </div>
-      {seccion !== "viajes" && seccion !== "dia" && <div className="cont-cifras">
+      {muestraCifrasDelMes && <div className="cont-cifras">
         {monedas.map((moneda) => <Cifras key={moneda} etiqueta={`Resumen de ${mesLabel}${varias ? ` en ${moneda}` : ""}`} cifras={cifrasDe(moneda)} />)}
       </div>}
 
@@ -710,7 +719,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               </header>
               <p className="cont-bloque-dato">
                 {report.incomes.length} movimientos · {report.incomes.filter((i) => i.source === "special-trip").length} cobros de viajes especiales
-                {ingresosSinChofer ? <> · <span className="muted">{ingresosSinChofer} sin chofer</span></> : null}
+                {ingresosSinChofer ? <> · <span className="muted">{ingresosSinChofer} {ingresosSinChofer === 1 ? "reserva sin chofer" : "reservas sin chofer"}</span></> : null}
               </p>
               {ultimosIngresos.length ? (
                 <ul className="cont-lista" role="list" aria-label="Últimos ingresos">
@@ -889,7 +898,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               <select name="driverId" defaultValue={texto(params.driverId) ?? ""}>
                 <option value="">Todos</option>
                 {choferesDeIngresos.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
-                {hayIngresosSinChofer ? <option value="sin-chofer">Sin chofer</option> : null}
+                {hayIngresosSinChofer ? <option value="sin-chofer">Reservas sin chofer</option> : null}
               </select>
             </label>
           </div>
@@ -937,7 +946,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                   {setColumnasIngresos.has("ruta") ? <td data-label="Ruta" className="cont-c-ruta" title={ingreso.routeLabel}>{rutaCorta(ingreso.routeFrom, ingreso.routeTo)}</td> : null}
                   {setColumnasIngresos.has("chofer") ? (
                     <td data-label="Chofer" className="cont-c-chofer">
-                      {ingreso.driverId ? <Link href={`/admin/choferes/${ingreso.driverId}`}>{ingreso.driverName ?? "Chofer sin nombre"}</Link> : <span className="muted">Sin chofer</span>}
+                      {ingreso.driverId ? <Link href={`/admin/choferes/${ingreso.driverId}`}>{ingreso.driverName ?? "Chofer sin nombre"}</Link> : <span className="muted">{reservaSinChofer(ingreso) ? "Sin chofer" : "Sin individualizar"}</span>}
                     </td>
                   ) : null}
                   {setColumnasIngresos.has("nave") ? (
@@ -989,6 +998,18 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
             </div>
           ))}
         </header>
+
+        <div className="cont-bloque">
+          <strong>Salida de caja por sueldos en {mesLabel}</strong>
+          {cajaSalarial.length ? cajaSalarial.map(([moneda, caja]) => (
+            <p key={moneda}>{formatCurrency(caja.pagos, moneda)} en pagos · {formatCurrency(caja.adelantos, moneda)} en adelantos</p>
+          )) : <p>En este mes no se registraron pagos de sueldo ni adelantos por fecha de salida.</p>}
+          <p className="muted">
+            En el Excel, «Pagos por período» detalla los pagos y adelantos de {mesLabel}.
+            La hoja «Sueldos» muestra los pagos que salieron de caja durante ese mes.{" "}
+            <a className="cont-ver-todo" href={`/admin/reportes/export?month=${mes}`} download>Descargar Excel del mes</a>
+          </p>
+        </div>
 
         <form className="cont-filtros cont-filtros-sueldos" action={BASE} method="get">
           <CamposOcultos params={params} omitir={["seccion", "month", "qSueldos", "rolSueldo", "estadoSueldo", "pageSueldos"]} />
@@ -1081,7 +1102,16 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                     ) : null}
                     {setColumnasLiquidaciones.has("pagado") ? (
                       <td data-label="Pagado" className="cont-num">
-                        {fila.pagadoCents ? formatCurrency(fila.pagadoCents, fila.moneda) : "—"}
+                        {pagosPorPersona.has(fila.userId) ? (
+                          <details className="cont-adelantos">
+                            <summary>{fila.pagadoCents ? formatCurrency(fila.pagadoCents, fila.moneda) : "Pagos en otra moneda"}</summary>
+                            <ul>
+                              {pagosPorPersona.get(fila.userId)?.map((pago) => (
+                                <li key={pago.id}>{formatDate(pago.occurredAt)} · {formatCurrency(pago.amountCents, pago.currency)}</li>
+                              ))}
+                            </ul>
+                          </details>
+                        ) : "—"}
                         {fila.pagosEnOtraMoneda.map((otro) => <small key={otro.currency}>+ {formatCurrency(otro.amountCents, otro.currency)} en otra moneda</small>)}
                       </td>
                     ) : null}

@@ -101,6 +101,10 @@ export const ORDEN_DE_INGRESOS = ["fecha", "reserva", "chofer", "ruta", "nave", 
 export type OrdenDeIngreso = (typeof ORDEN_DE_INGRESOS)[number];
 export const ORDEN_DE_INGRESOS_POR_DEFECTO: OrdenDeListado<OrdenDeIngreso> = { columna: "fecha", direccion: "desc" };
 
+export function reservaSinChofer(ingreso: AccountingIncomeItem) {
+  return ingreso.source === "reservation" && !ingreso.driverId;
+}
+
 export function filtrarIngresos(
   ingresos: readonly AccountingIncomeItem[],
   filtros: { q?: string; driverId?: string }
@@ -108,7 +112,7 @@ export function filtrarIngresos(
   const texto = normalizar(filtros.q ?? "");
   return ingresos.filter((ingreso) => {
     if (filtros.driverId) {
-      const id = ingreso.driverId ?? "sin-chofer";
+      const id = reservaSinChofer(ingreso) ? "sin-chofer" : ingreso.driverId;
       if (id !== filtros.driverId) return false;
     }
     if (!texto) return true;

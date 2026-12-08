@@ -1,3 +1,4 @@
+import { abarcaMesesCompletos, hojaPagosPorPeriodo, pagosDelPeriodoSalarial } from "@/lib/accounting/pagos-de-sueldos";
 import { buildAccountingWorkbook } from "@/lib/accounting/export";
 import { buildIvaSheet, ivaInformativoActivo } from "@/lib/accounting/iva";
 import { egresosRecurrentes, hojaRecurrentes, mesesDelRango } from "@/lib/accounting/recurring";
@@ -56,6 +57,9 @@ export async function GET(request: Request) {
     // El IVA de la hoja sigue al interruptor: si está apagado, el libro no muestra una columna que la
     // pantalla esconde.
     extra.push(hojaRecurrentes(egresosRecurrentes(report.expenses, mesesExport), mesesExport, period.label, { ivaActivo }));
+  }
+  if (abarcaMesesCompletos(period)) {
+    extra.push(hojaPagosPorPeriodo(await pagosDelPeriodoSalarial(period, vehicleId), report.expenses));
   }
   const workbook = await buildAccountingWorkbook(report, meta, extra);
 
