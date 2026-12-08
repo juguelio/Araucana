@@ -320,6 +320,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
                   {tarifas.map(({ tipo, campo, etiqueta, minimo }) => (
                     <QuantityPicker
                       key={tipo}
+                      icon={tipo}
                       id={`campo-${campo}`}
                       label={etiqueta}
                       value={pasajerosPorTarifa[tipo]}

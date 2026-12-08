@@ -780,6 +780,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
               />
               <div className="checkout-fields">
                 <QuantityPicker
+                  icon="full"
                   label="Pasajeros con tarifa completa"
                   value={fullFareCount}
                   min={1}
@@ -788,6 +789,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                   onChange={setFullFareCount}
                 />
                 <QuantityPicker
+                  icon="half"
                   label="Menores de 4 a 8 años · media tarifa"
                   value={halfFareCount}
                   min={0}
@@ -796,6 +798,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                   onChange={setHalfFareCount}
                 />
                 <QuantityPicker
+                  icon="free"
                   label="Menores de 4 años · sin cargo"
                   value={freeFareCount}
                   min={0}
@@ -811,6 +814,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                 {ofreceEquipaje ? (
                   <>
                     <QuantityPicker
+                      icon="sports"
                       label={paihuenFareCents ? "Equipaje deportivo incluido (bultos)" : `Equipaje deportivo · ${formatPrice(extras.sportsLuggageCents, moneda)} por bulto`}
                       value={sportsLuggageCount}
                       min={0}

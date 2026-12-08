@@ -218,6 +218,7 @@ export function CheckoutForm({ route, selectedSchedule, vuelta, boardingStop = "
           </div>
           <div className="fare-pickers">
             <QuantityPicker
+              icon="full"
               label="Adultos (9 años o más)"
               value={passengerCount}
               max={Math.max(lugaresLibres - halfFareCount - freeFareCount, 1)}
@@ -226,6 +227,7 @@ export function CheckoutForm({ route, selectedSchedule, vuelta, boardingStop = "
               onChange={setPassengerCount}
             />
             <QuantityPicker
+              icon="half"
               label="Menores de 4 a 8 años · media tarifa"
               value={halfFareCount}
               min={0}
@@ -235,6 +237,7 @@ export function CheckoutForm({ route, selectedSchedule, vuelta, boardingStop = "
               onChange={setHalfFareCount}
             />
             <QuantityPicker
+              icon="free"
               label="Menores de 4 años · sin cargo"
               value={freeFareCount}
               min={0}

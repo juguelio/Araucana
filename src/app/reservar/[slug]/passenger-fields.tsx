@@ -434,7 +434,15 @@ export function PassengerFields({ passenger, fieldErrors, disabled = false, opti
   );
 }
 
+const quantityIcons = {
+  full: <><circle cx="12" cy="7" r="3.5" /><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2" /></>,
+  half: <><circle cx="12" cy="5.5" r="2.5" /><path d="m5 9 4 3h6l4-3m-9 3v4l-2 5m6-9v4l2 5" /></>,
+  free: <><circle cx="12" cy="12.5" r="8.5" /><path d="M10 4.3c0 3.1 4.5 4 4.5 1.1M8.5 12h.1m6.8 0h.1M9 16q3 3 6 0" /></>,
+  sports: <><circle cx="5.5" cy="16.5" r="4" /><circle cx="18.5" cy="16.5" r="4" /><path d="m5.5 16.5 4-8 4 8h-8l9-7m4 7-4-12H12M7 8.5h4" /></>
+};
+
 type QuantityPickerProps = {
+  icon: keyof typeof quantityIcons;
   label: string;
   value: number;
   id?: string;
@@ -447,11 +455,16 @@ type QuantityPickerProps = {
 };
 
 /** Selector − n + de cantidad, el mismo en los dos checkouts. */
-export function QuantityPicker({ label, value, id, error, min = 1, max, disabled = false, help, onChange }: QuantityPickerProps) {
+export function QuantityPicker({ icon, label, value, id, error, min = 1, max, disabled = false, help, onChange }: QuantityPickerProps) {
   const errorId = error && id ? `${id}-error` : undefined;
   return (
     <div className="quantity-field">
-      <span className="quantity-label">{label}</span>
+      <span className="quantity-label">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+          {quantityIcons[icon]}
+        </svg>
+        {label}
+      </span>
       <span
         id={id}
         className="quantity-picker"

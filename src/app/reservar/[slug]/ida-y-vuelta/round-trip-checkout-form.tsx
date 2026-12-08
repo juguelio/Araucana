@@ -871,16 +871,16 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
               <div className="checkout-fields">
                 {/* Un solo rótulo por contador: antes se leía «Adultos» dos veces (label adentro de label). */}
                 <div>
-                  <QuantityPicker label="Adultos" value={fullFareCount} min={1} max={maxSeats - halfFareCount - freeFareCount} onChange={setFullFareCount} />
+                  <QuantityPicker icon="full" label="Adultos" value={fullFareCount} min={1} max={maxSeats - halfFareCount - freeFareCount} onChange={setFullFareCount} />
                 </div>
                 <div>
-                  <QuantityPicker label="Menores de 4 a 8 años (media tarifa)" value={halfFareCount} min={0} max={maxSeats - fullFareCount - freeFareCount} onChange={setHalfFareCount} />
+                  <QuantityPicker icon="half" label="Menores de 4 a 8 años (media tarifa)" value={halfFareCount} min={0} max={maxSeats - fullFareCount - freeFareCount} onChange={setHalfFareCount} />
                 </div>
                 <div>
-                  <QuantityPicker label="Menores de 4 años (sin cargo)" value={freeFareCount} min={0} max={maxSeats - fullFareCount - halfFareCount} onChange={setFreeFareCount} />
+                  <QuantityPicker icon="free" label="Menores de 4 años (sin cargo)" value={freeFareCount} min={0} max={maxSeats - fullFareCount - halfFareCount} onChange={setFreeFareCount} />
                 </div>
                 <div>
-                  <QuantityPicker label="Equipaje deportivo (esquí, snowboard, bici)" value={sportsLuggageCount} min={0} max={24} onChange={setSportsLuggageCount} />
+                  <QuantityPicker icon="sports" label="Equipaje deportivo (esquí, snowboard, bici)" value={sportsLuggageCount} min={0} max={24} onChange={setSportsLuggageCount} />
                   <span className="muted">
                     {resumenTramos.map(({ label, value }) => {
                       const unit = value.quote.extras.sportsLuggageUnitCents;
