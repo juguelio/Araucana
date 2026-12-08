@@ -2,6 +2,7 @@
 
 import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
 
+import { horaEfectivaDelVuelo, horarioVisibleDelVuelo } from "@/lib/airport/effective-time";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
@@ -11,7 +12,7 @@ import { RoutePlacePicker } from "@/components/route-place-picker";
 import Link from "next/link";
 import "./private-trip-search.css";
 import { PrivateAirportChoiceContext, PrivateAirportContext } from "../private-airport-context";
-import { avisoItinerario } from "@/lib/airport/data-quality";
+import { airportLocalDay, avisoItinerario, reliableEstimate } from "@/lib/airport/data-quality";
 import { tramoDeVuelo } from "@/lib/airport/airports";
 import { airlineName } from "@/lib/airport/airlines";
 import { AirlineBadge } from "@/components/airline-badge";
@@ -109,6 +110,14 @@ function diaLargo(dia: string) {
 /** Hora de Argentina (UTC−3, sin horario de verano). */
 export function hora(iso: string) {
   return new Date(new Date(iso).getTime() - 3 * 3600 * 1000).toISOString().slice(11, 16);
+}
+
+function resumenDelVuelo(vuelo: VueloOpcion) {
+  const vigente = horaEfectivaDelVuelo(vuelo);
+  return {
+    dia: diaCorto(airportLocalDay(new Date(vigente))),
+    horario: `${hora(vigente)}${reliableEstimate(vuelo) ? " (est.)" : ""} ${vuelo.number}`
+  };
 }
 
 function hoyEnArgentina() {
@@ -332,6 +341,7 @@ export function TripSearchBar({
 
   function campoTramo(tramo: TramoDeLaBarra, quitarHref?: string) {
     const vuelo = tramo.opciones.find((opcion) => opcion.id === tramo.elegido) ?? null;
+    const resumen = vuelo && resumenDelVuelo(vuelo);
     return (
       <div key={tramo.sentido} className="trip-search-leg-slot">
         <button
@@ -351,10 +361,10 @@ export function TripSearchBar({
             {/* Con el vuelo elegido, el logo de la aerolínea dice más que el calendario. */}
             {vuelo ? <AirlineBadge code={vuelo.airline} size={28} /> : <IconoCalendario />}
             <span>
-              {diaCorto(tramo.fecha)}
+              {resumen?.dia ?? diaCorto(tramo.fecha)}
               {/* El « · » se esconde en el celular, donde la hora y el vuelo van en su propio renglón. */}
-              {vuelo
-                ? <b><span className="trip-search-sep"> · </span>{hora(vuelo.estimatedAt ?? vuelo.scheduledAt)} {vuelo.number}</b>
+              {resumen
+                ? <b><span className="trip-search-sep"> · </span>{resumen.horario}</b>
                 : <em><span className="trip-search-sep"> · </span>{t("elegir vuelo", "choose flight", "escolher voo")}</em>}
             </span>
           </span>
@@ -441,22 +451,22 @@ export function TripSearchBar({
     const indice = tramos.indexOf(tramo);
     const previo = indice > 0 ? tramos[indice - 1] : null;
     const vueloPrevio = previo?.opciones.find((opcion) => opcion.id === previo.elegido) ?? null;
-    const recienLlegado = recienPaso === tramo.sentido && previo && vueloPrevio;
+    const resumenPrevio = recienPaso === tramo.sentido && vueloPrevio ? resumenDelVuelo(vueloPrevio) : null;
     return (
       <>
         {/* Con la ida recién elegida, la vuelta se anuncia: lo que ya quedó listo y lo que sigue. */}
-        {recienLlegado ? (
+        {previo && resumenPrevio ? (
           <div className="trip-search-handoff" role="status">
             <span className="trip-search-handoff-check" aria-hidden="true">✓</span>
             <span className="trip-search-handoff-text">
               <b>{previo.etapa} lista</b>
-              <span>{diaCorto(previo.fecha)} · {hora(vueloPrevio.estimatedAt ?? vueloPrevio.scheduledAt)} {vueloPrevio.number}</span>
+              <span>{resumenPrevio.dia} · {resumenPrevio.horario}</span>
             </span>
           </div>
         ) : null}
         {tramos.length > 1 ? (
           <p className="trip-search-panel-kicker">
-            {recienLlegado ? `Ahora, la ${tramo.etapa.toLowerCase()}` : `Tramo ${indice + 1} de ${tramos.length} · ${tramo.etapa}`}
+            {resumenPrevio ? `Ahora, la ${tramo.etapa.toLowerCase()}` : `Tramo ${indice + 1} de ${tramos.length} · ${tramo.etapa}`}
           </p>
         ) : null}
         <p className="trip-search-panel-title">{tramo.titulo}</p>
@@ -509,7 +519,10 @@ export function TripSearchBar({
             {tramo.opciones.map((vuelo) => {
               const elegido = vuelo.id === tramo.elegido;
               // `origin` es el otro extremo del vuelo en los dos sentidos: «desde Aeroparque» / «hacia Aeroparque».
-              const detalle = [airlineName(vuelo.airline), tramoDeVuelo({ direction: tramo.sentido, origin: vuelo.origin })]
+              const detalle = [
+                reliableEstimate(vuelo) && t("Hora estimada", "Estimated time", "Horário estimado"),
+                airlineName(vuelo.airline), tramoDeVuelo({ direction: tramo.sentido, origin: vuelo.origin })
+              ]
                 .filter(Boolean).join(" · ");
               return (
                 <button
@@ -519,7 +532,7 @@ export function TripSearchBar({
                   aria-pressed={elegido}
                   onClick={() => elegirVuelo(tramo, vuelo.id)}
                 >
-                  <b className="trip-search-flight-time">{hora(vuelo.estimatedAt ?? vuelo.scheduledAt)}</b>
+                  <b className="trip-search-flight-time">{horarioVisibleDelVuelo(vuelo)}</b>
                   {/* Logo de la aerolínea (pedido de Jugue, 17-nov): se reconoce antes que el número. */}
                   <AirlineBadge code={vuelo.airline} size={44} />
                   <span className="trip-search-flight-text">

@@ -10,6 +10,7 @@
  * Todo es puro (sin base de datos) para poder probarlo.
  */
 
+import { horaEfectivaDelVuelo, type HorarioDeVuelo } from "@/lib/airport/effective-time";
 import { extremoDelVuelo } from "@/lib/airport/airports";
 import { statusLabel as estadoDeVuelo } from "@/lib/airport/flights";
 import { statuses as ESTADO_VIAJE_ESPECIAL } from "@/lib/special-trips/data";
@@ -87,7 +88,7 @@ export type FuentesDeRecorridos = {
   aeropuerto: Array<{
     id: string;
     driver?: Chofer;
-    flight: { id: string; number: string; airline: string | null; origin: string; destination: string; direction: string; scheduledAt: Date; status?: string | null };
+    flight: HorarioDeVuelo & { id: string; number: string; airline: string | null; origin: string; destination: string; direction: string; status?: string | null };
   }>;
   chapelco: Array<{
     id: string;
@@ -159,7 +160,7 @@ export function recorridosDeNave(fuentes: FuentesDeRecorridos): Recorrido[] {
     lista.push({
       key: `AEROPUERTO:${asignacion.id}`,
       area: "AEROPUERTO",
-      desde: vuelo.scheduledAt,
+      desde: horaEfectivaDelVuelo(vuelo),
       hasta: null,
       soloDia: false,
       titulo: `${llegada ? "Arribo" : "Salida"} vuelo ${vuelo.number}${vuelo.airline ? ` (${vuelo.airline})` : ""}`,

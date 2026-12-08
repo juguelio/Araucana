@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { recordEntityAudit } from "@/lib/audit/entity";
-import { formatAuditDate } from "@/lib/audit/labels";
+import { camposHorarioDeVuelo } from "@/lib/airport/effective-time";
+import { flightLabel } from "@/lib/airport/fleet-assignment";
 import { recordScheduleAudit } from "@/lib/audit/schedule";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -126,13 +127,13 @@ async function asignar(tx: Tx, servicio: ServicioDelDia, driverId: string, vehic
   if (tipo === "vuelo") {
     const asignacion = await tx.airportVehicleAssignment.findFirst({
       where: { id, vehicleId },
-      select: { flightId: true, driver: { select: { name: true, email: true } }, vehicle: { select: { name: true } }, flight: { select: { number: true, scheduledAt: true } } }
+      select: { flightId: true, driver: { select: { name: true, email: true } }, vehicle: { select: { name: true } }, flight: { select: { number: true, ...camposHorarioDeVuelo } } }
     });
     if (!asignacion) return null;
     const nuevo = await tx.airportVehicleAssignment.update({ where: { id }, data: { driverId }, select: { driver: { select: { name: true, email: true } } } });
     await recordEntityAudit(tx, {
       actor, entity: "AIRPORT", entityId: asignacion.flightId, action: "UPDATE",
-      entityLabel: `${asignacion.flight.number} · ${formatAuditDate(asignacion.flight.scheduledAt)}`,
+      entityLabel: flightLabel(asignacion.flight),
       summary: `Chofer de la combi ${asignacion.vehicle.name} asignado desde el tablero de Choferes.`,
       before: { driver: persona(asignacion.driver) },
       after: { driver: persona(nuevo.driver) }

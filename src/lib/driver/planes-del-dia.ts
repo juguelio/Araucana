@@ -95,8 +95,8 @@ export async function cargarPlanesDelDia(fecha: string, servicios: ServicioDelDi
       planes.push({
         id: `orden-${b.key}`, titulo: `Vuelo ${b.flightNumber} · ${salida ? "hacia el aeropuerto" : "desde el aeropuerto"}`,
         previstos: b.passengers.reduce((n, p) => n + p.seats, 0),
-        detalle: salida ? `Vuelo ${horaEnSalta(b.scheduledAt)}` : "Reparto",
-        salida: +b.operationAt, fin: +cierreDelTraslado(b.operationAt, b.direction, b.scheduledAt),
+        detalle: salida ? `Vuelo ${horaEnSalta(b.flightAt)}` : "Reparto",
+        salida: +b.operationAt, fin: +cierreDelTraslado(b.operationAt, b.direction, b.flightAt),
         unidades: b.vehicle ? [{ id: b.vehicle.vehicleId, nombre: b.vehicle.name, chofer: b.vehicle.driver }] : [],
         tramos: traslado(paradas, camino("sma-aeropuerto"), !salida),
         completo: b.passengers.length > 0 && b.passengers.every(p => p.pickup)

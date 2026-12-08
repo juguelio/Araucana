@@ -41,7 +41,7 @@ const tripSelect = {
   assignments: { select: { startsAt: true, endsAt: true, ...crewSelect } }
 } satisfies Prisma.SpecialTripSelect;
 const flightSelect = {
-  id: true, direction: true, number: true, pickupGroupId: true, scheduledAt: true, estimatedAt: true,
+  id: true, direction: true, number: true, pickupGroupId: true, source: true, scheduledAt: true, estimatedAt: true,
   pickupStartInitialAt: true, pickupStartOverrideAt: true,
   assignments: { select: { ...crewSelect, privateReservationId: true } },
   reservations: { where: { isPrivate: true, reservation: activeReservation }, select: { reservationId: true, privateStops: true } },
@@ -71,7 +71,9 @@ async function relevantServices(from: Date, until: Date) {
   const afterLegDay = shiftDateKey(afterDay, 1);
   return prisma.$queryRaw<{ area: BoardArea; id: string }[]>`
     WITH flight_times AS (
-      SELECT f.id, f."pickupGroupId", f.direction, f."scheduledAt", COALESCE(f."estimatedAt", f."scheduledAt") AS effective,
+      SELECT f.id, f."pickupGroupId", f.direction, f."scheduledAt",
+             CASE WHEN f.source = 'FIDS' AND to_char(f."estimatedAt" - interval '3 hours', 'HH24:MI') = '00:00'
+                  THEN f."scheduledAt" ELSE COALESCE(f."estimatedAt", f."scheduledAt") END AS effective,
              COALESCE(f."pickupStartOverrideAt", f."pickupStartInitialAt",
                       f."scheduledAt" - ${AIRPORT_PICKUP_LEAD_MINUTES} * interval '1 minute') AS pickup
       FROM "Flight" f

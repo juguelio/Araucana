@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { expect, test } from "@playwright/test";
+import bcrypt from "bcryptjs";
 import { createReservationShortCode } from "../../src/lib/booking/codes";
 
 /**
@@ -11,13 +12,20 @@ if (!process.env.E2E_DATABASE_URL || process.env.E2E_ISOLATED_DATABASE !== "1") 
 if (!["localhost", "127.0.0.1"].includes(new URL(process.env.E2E_DATABASE_URL).hostname)) throw new Error("Local database only");
 const db = new PrismaClient({ datasourceUrl: process.env.E2E_DATABASE_URL });
 const roundTripId = randomUUID();
+const adminEmail = `horarios-${roundTripId}@example.com`;
+const passengerEmail = `ida-${roundTripId}@example.com`;
 const tramos = {
   ida: { code: `ARC-2611-${randomUUID().replaceAll("-", "").toUpperCase()}`, shortCode: createReservationShortCode(), direction: "ARRIVAL", flight: "JA3181", day: "2031-04-10", paid: true },
   vuelta: { code: `ARC-2611-${randomUUID().replaceAll("-", "").toUpperCase()}`, shortCode: createReservationShortCode(), direction: "DEPARTURE", flight: "AR1655", day: "2031-04-15", paid: false }
 };
 
 test.beforeAll(async () => {
-  const passenger = await db.passenger.create({ data: { firstName: "Ida", lastName: "Vuelta", email: "ida@example.com", phone: "+5492944000000", documentType: "DNI", documentId: "" } });
+  await db.user.create({ data: { email: adminEmail, name: "Operaciones", role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(roundTripId, 4) } });
+  const passenger = await db.passenger.create({ data: { firstName: "Ida", lastName: "Vuelta", email: passengerEmail, phone: "+5492944000000", documentType: "DNI", documentId: "" } });
+  const ida = await db.flight.create({ data: {
+    id: roundTripId, number: `${tramos.ida.flight}-${roundTripId.slice(0, 6)}`, direction: "ARRIVAL", origin: "AEP", destination: "CPC",
+    scheduledAt: new Date(`${tramos.ida.day}T13:05:00-03:00`)
+  } });
   for (const tramo of Object.values(tramos)) {
     const route = await db.travelRoute.create({ data: {
       slug: `voucher-${tramo.direction.toLowerCase()}-${roundTripId}`, from: "Aeropuerto", to: "Ciudad", via: "Ruta 234", durationMin: 30,
@@ -28,11 +36,19 @@ test.beforeAll(async () => {
       code: tramo.code, shortCode: tramo.shortCode, roundTripId, bookingMode: "AIRPORT", status: tramo.paid ? "CONFIRMED" : "PENDING_PAYMENT",
       passengerCount: 1, totalCents: 1200000, currency: "ARS", passengerId: passenger.id,
       payment: { create: { provider: "MANUAL", status: tramo.paid ? "APPROVED" : "PENDING", amountCents: 1200000, currency: "ARS" } },
-      airportDetails: { create: { flightNumber: tramo.flight, direction: tramo.direction, serviceDate: new Date(`${tramo.day}T03:00:00Z`) } }
+      airportDetails: { create: { flightNumber: tramo.paid ? ida.number : tramo.flight, flightId: tramo.paid ? ida.id : null, direction: tramo.direction, serviceDate: new Date(`${tramo.day}T03:00:00Z`) } }
     } });
   }
 });
-test.afterAll(async () => { await db.$disconnect(); });
+test.afterAll(async () => {
+  await db.reservation.deleteMany({ where: { roundTripId } });
+  await db.flight.deleteMany({ where: { id: roundTripId } });
+  await db.travelRoute.deleteMany({ where: { slug: { endsWith: roundTripId } } });
+  await db.passenger.deleteMany({ where: { email: passengerEmail } });
+  await db.auditLog.deleteMany({ where: { actorEmail: adminEmail } });
+  await db.user.deleteMany({ where: { email: adminEmail } });
+  await db.$disconnect();
+});
 
 test("el voucher de cualquiera de los tramos trae los dos, con el total del viaje", async ({ page }) => {
   for (const tramo of [tramos.ida, tramos.vuelta]) {
@@ -50,4 +66,33 @@ test("el voucher de cualquiera de los tramos trae los dos, con el total del viaj
     await expect(page.locator(".voucher-ida-vuelta")).toContainText("Ida y vuelta");
   }
   await page.screenshot({ path: "/tmp/araucana-voucher-ida-vuelta.png", fullPage: true });
+});
+
+test("al cargar o borrar una estimación coinciden el tablero, la orden de servicio, las reservas y los vouchers", async ({ page }) => {
+  expect((await page.request.post("/api/v1/auth/login", { data: { email: adminEmail, password: roundTripId } })).status()).toBe(200);
+  for (const estimada of [true, false]) {
+    await page.goto(`/admin/aeropuerto/${roundTripId}/editar`);
+    await page.getByLabel("Fecha y hora estimada (opcional)").fill(estimada ? `${tramos.ida.day}T13:37` : "");
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page).toHaveURL(/\/admin\/aeropuerto\?date=/);
+    const hora = estimada ? "13:37" : "13:05";
+    await expect(page.locator(`#vuelo-${roundTripId} .flight-time strong`)).toHaveText(hora);
+    await page.goto(`/admin/aeropuerto/orden-de-servicio/ver?date=${tramos.ida.day}&flight=${roundTripId}`);
+    await expect(page.getByRole("heading", { name: new RegExp(tramos.ida.flight) })).toContainText(`llega ${hora}`);
+    await page.goto(`/admin/reservas?code=${tramos.ida.shortCode}&vista=todas`);
+    await expect(page.locator(".reservas-fila-hora")).toHaveText(hora + (estimada ? "Estimada" : ""));
+    await page.goto(`/admin/reservas?code=${tramos.vuelta.shortCode}&vista=todas`);
+    const enlaceIda = page.locator(".reservas-tramo");
+    await expect(enlaceIda).toContainText(hora + (estimada ? " (est.)" : ""));
+    await enlaceIda.click();
+    const etiqueta = estimada ? "Horario estimado del vuelo" : "Horario del vuelo";
+    await expect(page.getByText(etiqueta, { exact: true }).locator("..")).toContainText(hora);
+    await page.goto(`/reservas/${tramos.ida.code}`);
+    await expect(page.getByText(etiqueta, { exact: true }).locator("..")).toContainText(hora);
+    for (const tramo of Object.values(tramos)) {
+      await page.goto(`/reservas/${tramo.code}/voucher`);
+      const filaIda = page.locator(".voucher-tabla tbody tr").filter({ hasText: tramos.ida.flight });
+      await expect(filaIda.locator("td").nth(1)).toHaveText(hora + (estimada ? " (est.)" : ""));
+    }
+  }
 });

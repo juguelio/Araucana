@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import type { AuditActor } from "@/lib/audit/record";
 import { recordEntityAudit } from "@/lib/audit/entity";
 import { formatAuditDate } from "@/lib/audit/labels";
+import { horaEfectivaDelVuelo, type HorarioDeVuelo } from "./effective-time";
 import { conflictKey, dayInterval, driverConflicts, lockFleet, recordAcceptance, specialConflicts, type FleetConflict } from "@/lib/special-trips/conflicts";
 import { localInput } from "@/lib/special-trips/data";
 import { companerosDeRecorrida, vuelosDeLaRecorrida } from "./pickup-group";
@@ -28,8 +29,8 @@ type FleetRequest = {
 };
 
 /** "AR 1656 · 16/11/2026, 14:30": cómo se nombra un vuelo en la auditoría. */
-export function flightLabel(flight: { number: string; scheduledAt: Date }) {
-  return `${flight.number} · ${formatAuditDate(flight.scheduledAt)}`;
+export function flightLabel(flight: HorarioDeVuelo & { number: string }) {
+  return `${flight.number} · ${formatAuditDate(horaEfectivaDelVuelo(flight))}`;
 }
 
 async function guardarCombiPrivada(tx: Prisma.TransactionClient, actor: Actor,

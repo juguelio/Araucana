@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { corrioElHorario, horaEfectivaDelVuelo } from "./effective-time";
+import { corrioElHorario, horaEfectivaDelVuelo, horarioVisibleDelVuelo } from "./effective-time";
 
 const vuelo = (scheduled: string, estimated?: string | null) => ({
   scheduledAt: new Date(scheduled),
@@ -30,5 +30,11 @@ describe("hora efectiva del vuelo", () => {
   it("un vuelo en horario no se marca como corrido", () => {
     expect(corrioElHorario(vuelo("2026-11-12T18:15:00Z", "2026-11-12T18:15:00Z"))).toBe(false);
     expect(corrioElHorario(vuelo("2026-11-12T18:15:00Z"))).toBe(false);
+  });
+
+  it("indica el día real de una estimación que cruza medianoche, incluso en los datos serializados", () => {
+    const horario = { scheduledAt: "2026-11-25T23:50:00-03:00", estimatedAt: "2026-11-26T00:00:00-03:00" };
+    expect(horarioVisibleDelVuelo({ ...horario, source: "MANUAL" })).toBe("26/11 00:00");
+    expect(horarioVisibleDelVuelo({ ...horario, source: "FIDS" })).toBe("23:50");
   });
 });

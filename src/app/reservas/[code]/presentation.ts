@@ -2,6 +2,7 @@ export function formatDateTime(value: Date | string) {
   return new Intl.DateTimeFormat("es-AR", {
     dateStyle: "full",
     timeStyle: "short",
+    hourCycle: "h23",
     timeZone: "America/Argentina/Salta"
   }).format(new Date(value));
 }

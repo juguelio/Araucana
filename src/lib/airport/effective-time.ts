@@ -22,9 +22,10 @@ const formatoDia = new Intl.DateTimeFormat("es-AR", {
 });
 
 /** En un selector o tablero del día programado, explicita la fecha si la estimación cruza medianoche. */
-export function horarioVisibleDelVuelo(flight: HorarioDeVuelo<Date | string>): string {
+export function horarioVisibleDelVuelo(flight: HorarioDeVuelo<Date | string>, opciones?: { indicarEstimada: boolean }): string {
   const vigente = new Date(horaEfectivaDelVuelo(flight));
   const hora = formatoHora.format(vigente);
-  return airportLocalDay(vigente) === airportLocalDay(new Date(flight.scheduledAt))
+  const horario = airportLocalDay(vigente) === airportLocalDay(new Date(flight.scheduledAt))
     ? hora : `${formatoDia.format(vigente)} ${hora}`;
+  return opciones?.indicarEstimada && reliableEstimate(flight) ? `${horario} (est.)` : horario;
 }

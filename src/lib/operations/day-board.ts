@@ -1,3 +1,5 @@
+import { horaEfectivaDelVuelo } from "@/lib/airport/effective-time";
+
 /**
  * «Salidas del día» (issue #174): el cliente arma todos los días, entre las 11 y las 13, el día
  * siguiente — qué nave y qué chofer hace cada servicio. Hasta ahora eso estaba repartido en cuatro
@@ -232,7 +234,7 @@ export function scheduleRow(schedule: ScheduleInput): BoardRow {
   return scheduleRows([schedule])[0];
 }
 
-export function flightRow(flight: FlightInput, dateKey: string): BoardRow {
+export function flightRow(flight: FlightInput): BoardRow {
   const departure = flight.direction === "DEPARTURE";
   const units: BoardUnit[] = flight.units.map((unit) => ({
     id: unit.id,
@@ -242,13 +244,13 @@ export function flightRow(flight: FlightInput, dateKey: string): BoardRow {
     driverId: unit.driver?.id ?? null,
     driverName: personName(unit.driver)
   }));
-  const flightTime = flight.estimatedAt ?? flight.scheduledAt;
+  const flightTime = horaEfectivaDelVuelo(flight);
   return {
     key: `vuelo-${flight.id}`,
     area: "AEROPUERTO",
     serviceId: flight.id,
     // Para una partida la combi sale cuando empieza la recorrida, no cuando despega el avión.
-    at: departure ? flight.pickupStart ?? flight.scheduledAt : flightTime,
+    at: departure ? flight.pickupStart ?? flightTime : flightTime,
     atLabel: departure ? (flight.pickupStart ? "Recorrida" : "Despega") : "Aterriza",
     title: `${flight.number} · ${departure ? "partida" : "llegada"}`,
     detail: departure ? "Hoteles → Aeropuerto Chapelco" : "Aeropuerto Chapelco → hoteles",
@@ -257,7 +259,7 @@ export function flightRow(flight: FlightInput, dateKey: string): BoardRow {
     programmed: false,
     units,
     status: flight.source === "REVISAR" ? "Revisar vuelo" : FLIGHT_STATUS[flight.status] ?? null,
-    href: `/admin/aeropuerto?date=${dateKey}#vuelo-${flight.id}`,
+    href: `/admin/aeropuerto?date=${localDateKey(flight.scheduledAt)}#vuelo-${flight.id}`,
     editHref: `/admin/aeropuerto/${flight.id}/editar`
   };
 }
@@ -352,7 +354,7 @@ export function buildDayBoard(input: {
   const rows = sortBoard([
     ...scheduleRows(input.schedules.filter(visible)),
     // Un vuelo sin pasajeros ni combis no es un servicio todavía: en el tablero sólo sería ruido.
-    ...input.flights.filter((flight) => visible(flight) && (flight.passengers > 0 || flight.units.length > 0)).map((flight) => flightRow(flight, input.dateKey)),
+    ...input.flights.filter((flight) => visible(flight) && (flight.passengers > 0 || flight.units.length > 0)).map(flightRow),
     ...input.chapelco.filter((day) => visible(day) && (day.passengers > 0 || day.units.length > 0)).map(chapelcoRow),
     ...input.specialTrips.filter(visible).map(specialTripRow)
   ]);

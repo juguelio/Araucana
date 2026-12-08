@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
+import { camposHorarioDeVuelo } from "./effective-time";
 
 /**
  * Vuelos que hace una sola camioneta en la misma vuelta (`Flight.pickupGroupId`). Se arma desde
@@ -75,7 +76,7 @@ export async function vuelosDeLaRecorrida(
   const grupo = await tx.flight.findMany({
     where: { pickupGroupId: flight.pickupGroupId },
     orderBy: { scheduledAt: "asc" },
-    select: { id: true, number: true, scheduledAt: true, estimatedAt: true, direction: true, pickupStartInitialAt: true, pickupStartOverrideAt: true, pickupGroupId: true }
+    select: { id: true, number: true, ...camposHorarioDeVuelo, direction: true, pickupStartInitialAt: true, pickupStartOverrideAt: true, pickupGroupId: true }
   });
   return grupo.length > 1 ? grupo : solo;
 }

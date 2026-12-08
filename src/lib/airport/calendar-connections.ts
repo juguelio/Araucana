@@ -1,17 +1,17 @@
 import { airlineName, flightAirlineCode } from "./airlines";
 import { numeroCanonico } from "./observation-match";
+import { horaEfectivaDelVuelo, type HorarioDeVuelo } from "./effective-time";
 
-type CalendarFlight = {
+type CalendarFlight = HorarioDeVuelo & {
   airline: string | null;
   number: string;
-  scheduledAt: Date;
   direction: string;
   status: string;
 };
 
 type Connection = { incoming: number; outgoing: number; lane: number };
 
-/** Índices sobre las filas de un día local, ya ordenadas por horario programado. */
+/** Índices sobre las filas de un día local, ya ordenadas por horario vigente. */
 export function calendarConnections(flights: CalendarFlight[]): Connection[] {
   const arrivals = new Map<string, number[]>();
   const departures = new Map<string, number[]>();
@@ -34,7 +34,7 @@ export function calendarConnections(flights: CalendarFlight[]): Connection[] {
     if (starts.length !== 1 || ends?.length !== 1) continue;
     const [incoming] = starts;
     const [outgoing] = ends;
-    if (flights[outgoing].scheduledAt <= flights[incoming].scheduledAt) continue;
+    if (horaEfectivaDelVuelo(flights[outgoing]) <= horaEfectivaDelVuelo(flights[incoming])) continue;
     let lane = laneEnds.findIndex(lastRow => lastRow < incoming);
     if (lane < 0) lane = laneEnds.length;
     laneEnds[lane] = outgoing;

@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { ADMIN_RESERVATIONS_PAGE_SIZE, adminReservationFiltersSchema, adminReservationWhere, adminReservationsPage, adminReservationsPageSize, adminScheduleFiltersSchema, adminScheduleWhere, formatTravelDay, travelDayKey } from "./admin-filters";
 
+function filtroAeropuerto(gte: Date, lt?: Date) {
+  const rango = lt ? { gte, lt } : { gte };
+  return { airportDetails: { is: { OR: [
+    { flight: { is: { estimatedAt: rango } } },
+    { flight: { is: { estimatedAt: null, scheduledAt: rango } } },
+    { flightId: null, serviceDate: rango }
+  ] } } };
+}
+
 describe("fecha del viaje", () => {
   it("usa el día calendario de Chapelco sin correrlo de día", () => {
     // Chapelco guarda 2026-11-13 como medianoche UTC.
@@ -80,7 +89,7 @@ describe("reservation search", () => {
       expect.objectContaining({ OR: expect.any(Array) }),
       { OR: [
         { schedule: { is: { departureAt: { gte: new Date("2026-11-03T03:00:00Z"), lt: new Date("2026-11-04T03:00:00Z") } } } },
-        { airportDetails: { is: { serviceDate: { gte: new Date("2026-11-03T03:00:00Z"), lt: new Date("2026-11-04T03:00:00Z") } } } },
+        filtroAeropuerto(new Date("2026-11-03T03:00:00Z"), new Date("2026-11-04T03:00:00Z")),
         { chapelcoDetails: { is: { serviceDate: { gte: new Date("2026-11-03T00:00:00Z"), lt: new Date("2026-11-04T00:00:00Z") } } } }
       ] }
     ]);
@@ -97,7 +106,7 @@ describe("vistas por día de viaje del listado (20-nov)", () => {
       { status: { not: "CANCELLED" } },
       { OR: [
         { schedule: { is: { departureAt: { gte: new Date("2026-11-20T03:00:00Z"), lt: new Date("2026-11-21T03:00:00Z") } } } },
-        { airportDetails: { is: { serviceDate: { gte: new Date("2026-11-20T03:00:00Z"), lt: new Date("2026-11-21T03:00:00Z") } } } },
+        filtroAeropuerto(new Date("2026-11-20T03:00:00Z"), new Date("2026-11-21T03:00:00Z")),
         { chapelcoDetails: { is: { serviceDate: { gte: new Date("2026-11-20T00:00:00Z"), lt: new Date("2026-11-21T00:00:00Z") } } } }
       ] }
     ]);
@@ -107,7 +116,7 @@ describe("vistas por día de viaje del listado (20-nov)", () => {
     const where = adminReservationWhere({ vista: "proximas" }, [], ahora) as { AND: Array<{ OR?: unknown[] }> };
     expect(where.AND[1].OR).toEqual([
       { schedule: { is: { departureAt: { gte: new Date("2026-11-20T03:00:00Z") } } } },
-      { airportDetails: { is: { serviceDate: { gte: new Date("2026-11-20T03:00:00Z") } } } },
+      filtroAeropuerto(new Date("2026-11-20T03:00:00Z")),
       { chapelcoDetails: { is: { serviceDate: { gte: new Date("2026-11-20T00:00:00Z") } } } }
     ]);
   });

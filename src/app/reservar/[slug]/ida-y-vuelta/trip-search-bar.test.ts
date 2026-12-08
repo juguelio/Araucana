@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { TripSearchBar, lugaresDelPanel, type TramoDeLaBarra } from "./trip-search-bar";
+import { TripSearchBar, lugaresDelPanel, type TramoDeLaBarra, type VueloOpcion } from "./trip-search-bar";
 
 /**
  * La barra es la misma para un tramo y para dos (17-nov). Lo que fija este test es lo que cambia:
@@ -66,6 +66,21 @@ describe("TripSearchBar al llegar desde «Agregar vuelta»", () => {
 
 describe("TripSearchBar con un solo tramo", () => {
   const html = render({ ...manejadores, tramos: [tramo({ etapa: "Tu vuelo" })] });
+
+  it("muestra el día y la hora vigentes cuando el vuelo elegido pasa a la madrugada siguiente", () => {
+    const vuelo = {
+      id: "arribo", number: "AR1654", airline: "AR", available: 8,
+      scheduledAt: `${DIA}T23:50:00-03:00`, estimatedAt: "2026-11-21T00:22:00-03:00"
+    };
+    const seleccionado = (opcion: VueloOpcion) =>
+      render({ ...manejadores, tramos: [tramo({ opciones: [opcion], elegido: opcion.id })] });
+    const conEstima = seleccionado(vuelo);
+    expect(conEstima).toContain("sáb 21 nov");
+    expect(conEstima).toContain("00:22 (est.) AR1654");
+    const sinEstima = seleccionado({ ...vuelo, estimatedAt: null });
+    expect(sinEstima).toContain("vie 20 nov");
+    expect(sinEstima).toContain("23:50 AR1654");
+  });
 
   it("muestra un único tramo y la barra queda marcada como de un tramo", () => {
     expect(veces(html, 'data-campo="ARRIVAL"')).toBe(1);

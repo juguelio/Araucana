@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db/prisma";
 import { butacasParaAeropuerto, pasajerosOcupados } from "@/lib/airport/booking";
-import { airportPickupStart } from "@/lib/airport/pickup-start";
+import { AIRPORT_PICKUP_LEAD_MINUTES, airportPickupStart } from "@/lib/airport/pickup-start";
+import { horaEfectivaDelVuelo } from "@/lib/airport/effective-time";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
 import { CHAPELCO_BOOKING_MODE, chapelcoActiveReservationStatuses } from "@/lib/chapelco/constants";
 import { diaDelViaje, etiquetaRango, ultimoDia, vigenteEn, whereSolapa } from "@/lib/special-trips/rango";
@@ -29,7 +30,15 @@ export async function loadBoardRange(first: string, last: string) {
       }
     }),
     prisma.flight.findMany({
-      where: { scheduledAt: { gte: from, lt: to }, source: { not: "RETIRADO" }, number: { notIn: [...VUELOS_QUE_NO_SE_OFRECEN] } },
+      where: {
+        OR: [
+          { scheduledAt: { gte: from, lt: new Date(+to + AIRPORT_PICKUP_LEAD_MINUTES * 60_000) } },
+          { estimatedAt: { gte: from, lt: to } },
+          { pickupStartOverrideAt: { gte: from, lt: to } },
+          { pickupStartInitialAt: { gte: from, lt: to } }
+        ],
+        source: { not: "RETIRADO" }, number: { notIn: [...VUELOS_QUE_NO_SE_OFRECEN] }
+      },
       orderBy: { scheduledAt: "asc" },
       include: {
         reservations: { select: { reservation: { select: { passengerCount: true, status: true } } } },
@@ -82,7 +91,10 @@ export function boardForDate(data: Awaited<ReturnType<typeof loadBoardRange>>, d
         driver: unit.driver
       }))
     })),
-    flights: data.flights.filter(flight => flight.scheduledAt >= from && flight.scheduledAt < to).map((flight) => ({
+    flights: data.flights.filter(flight => {
+      const salida = airportPickupStart(flight) ?? horaEfectivaDelVuelo(flight);
+      return salida >= from && salida < to;
+    }).map((flight) => ({
       id: flight.id,
       number: flight.number,
       direction: flight.direction,

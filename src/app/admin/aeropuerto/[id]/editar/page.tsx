@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { FlightEditFields } from "../../flight-edit-fields";
+import { reliableEstimate } from "@/lib/airport/data-quality";
 import { fechaLocal } from "@/lib/airport/projection";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -18,6 +19,7 @@ export default async function EditAirportFlightPage({ params, searchParams }: {
   const flight = await prisma.flight.findUnique({ where: { id }, include: { _count: { select: { reservations: true } } } });
   if (!flight) notFound();
 
+  const estimada = reliableEstimate(flight);
   const calendar = origen === "calendario";
   const back = calendar ? `/admin/aeropuerto/rutas?mes=${fechaLocal(flight.scheduledAt).slice(0, 7)}#partida-${id}` : `/admin/aeropuerto?date=${fechaLocal(flight.scheduledAt)}#vuelo-${id}`;
   return (
@@ -25,8 +27,8 @@ export default async function EditAirportFlightPage({ params, searchParams }: {
       action={<Link className="ghost-button" href={back}>{calendar ? "Volver al calendario" : "Volver a vuelos"}</Link>}>
       <section className="plain-card admin-section">
         <h2>{flight.number}</h2>
+        {estimada && <p>Horario estimado actual {localInput(estimada).replace("T", " ")}.</p>}
         <p>Programado para {localInput(flight.scheduledAt).replace("T", " ")}.</p>
-        {flight.estimatedAt ? <p>Horario estimado actual {localInput(flight.estimatedAt).replace("T", " ")}.</p> : null}
         <form key={flight.updatedAt.toISOString()} className="admin-form-grid" action={updateFlightAction}>
           {calendar && <input type="hidden" name="origen" value="calendario" />}
           <FlightEditFields flight={flight} />

@@ -2,6 +2,7 @@ import { extraUnitsCountInclude, scheduleSeatCount, scheduleVehicles } from "./s
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
+import { camposHorarioDeVuelo, horaEfectivaDelVuelo } from "@/lib/airport/effective-time";
 import { ADMIN_PAYMENT_QUEUES, adminReservationWhere, type AdminPaymentQueue } from "./admin-filters";
 
 /**
@@ -104,8 +105,7 @@ export async function getAdminOperationsSummary(now = new Date()): Promise<Admin
   const pending: AdminPaymentQueue = "receipt-pending";
   const rejected: AdminPaymentQueue = "rejected";
 
-  // Vuelos con pasajeros y sin unidad: el `where` se comparte entre «hoy» y «los que vienen» para que
-  // las dos cifras del Panel no puedan contar cosas distintas.
+  // Un vuelo demorado puede seguir pendiente aunque ya haya pasado su hora programada.
   const vueloSinUnidad = {
     // Neuquén está fuera de la oferta (pedido del cliente, 14-nov): que una reserva vieja sobre un AJ
     // no siga generando una alerta de «vuelo sin unidad».
@@ -115,7 +115,7 @@ export async function getAdminOperationsSummary(now = new Date()): Promise<Admin
   } satisfies Prisma.FlightWhereInput;
   const finDeHoy = finDelDiaArgentino(now);
 
-  const [pendingCount, pendingRows, rejectedCount, rejectedRows, departures, flightsWithoutVehicle, flightsProximos, proximoVuelo] = await Promise.all([
+  const [pendingCount, pendingRows, rejectedCount, rejectedRows, departures, vuelosSinUnidad] = await Promise.all([
     prisma.reservation.count({ where: receiptQueueWhere(pending) }),
     prisma.reservation.findMany({
       where: receiptQueueWhere(pending),
@@ -144,10 +144,25 @@ export async function getAdminOperationsSummary(now = new Date()): Promise<Admin
         reservations: { select: { passengerCount: true, status: true } }
       }
     }),
-    prisma.flight.count({ where: { ...vueloSinUnidad, scheduledAt: { gte: now, lt: finDeHoy } } }),
-    prisma.flight.count({ where: { ...vueloSinUnidad, scheduledAt: { gte: finDeHoy } } }),
-    prisma.flight.findFirst({ where: { ...vueloSinUnidad, scheduledAt: { gte: finDeHoy } }, orderBy: { scheduledAt: "asc" }, select: { scheduledAt: true } })
+    prisma.flight.findMany({
+      where: { ...vueloSinUnidad, OR: [{ scheduledAt: { gte: now } }, { estimatedAt: { gte: now } }] },
+      select: camposHorarioDeVuelo
+    })
   ]);
+
+  let flightsWithoutVehicle = 0;
+  let flightsProximos = 0;
+  let proximoVuelo: Date | null = null;
+  for (const vuelo of vuelosSinUnidad) {
+    const hora = horaEfectivaDelVuelo(vuelo);
+    if (hora < now) continue;
+    if (hora < finDeHoy) {
+      flightsWithoutVehicle++;
+    } else {
+      flightsProximos++;
+      if (!proximoVuelo || hora < proximoVuelo) proximoVuelo = hora;
+    }
+  }
 
   return {
     receiptsPending: { count: pendingCount, items: pendingRows.map(toReceiptRow) },
@@ -168,7 +183,7 @@ export async function getAdminOperationsSummary(now = new Date()): Promise<Admin
     flightsWithoutVehicle,
     flightsWithoutVehicleProximos: {
       count: flightsProximos,
-      desde: proximoVuelo ? formatoDiaCorto(proximoVuelo.scheduledAt) : null
+      desde: proximoVuelo ? formatoDiaCorto(proximoVuelo) : null
     }
   };
 }

@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/app/reservas/[code]/presentation";
 import { ParadasDeLaReserva } from "@/app/reservas/[code]/paradas-de-la-reserva";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
@@ -41,14 +42,6 @@ type AdminPassengerPageProps = {
     code: string;
   }>;
 };
-
-function formatDateTime(value: Date | string) {
-  return new Intl.DateTimeFormat("es-AR", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "America/Argentina/Salta"
-  }).format(new Date(value));
-}
 
 function tonoEstado(status: string) {
   return status === "CONFIRMED" ? "ok" : status === "CANCELLED" ? "normal" : "atencion";

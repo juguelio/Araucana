@@ -5,7 +5,8 @@ import { z } from "zod";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { recordEntityAuditAfterCommit } from "@/lib/audit/entity";
-import { formatAuditDate } from "@/lib/audit/labels";
+import { camposHorarioDeVuelo } from "@/lib/airport/effective-time";
+import { flightLabel } from "@/lib/airport/fleet-assignment";
 import { rangoDelDia } from "@/lib/airport/booking";
 import { getAirportServiceOrder } from "@/lib/airport/service-order-data";
 
@@ -85,7 +86,7 @@ async function guardar(
   const [reservas, nave, vuelo] = await Promise.all([
     reservasDelVuelo(date, flightIds, codes),
     naveDelVuelo(flightIds, assignmentId),
-    prisma.flight.findUnique({ where: { id: flightId }, select: { number: true, scheduledAt: true } })
+    prisma.flight.findUnique({ where: { id: flightId }, select: { number: true, ...camposHorarioDeVuelo } })
   ]);
   if (!vuelo) return { error: "El vuelo ya no existe. Recargá la orden." };
   if (!nave) return { error: "Esa nave ya no está asignada al vuelo. Recargá la orden." };
@@ -108,7 +109,7 @@ async function guardar(
     actor,
     entity: "AIRPORT",
     entityId: flightId,
-    entityLabel: `${vuelo.number} · ${formatAuditDate(vuelo.scheduledAt)}`,
+    entityLabel: flightLabel(vuelo),
     action: "UPDATE",
     summary: nave.name
       ? `Recorrida de la nave ${nave.name} ordenada a mano en la orden de servicio.`
@@ -174,7 +175,7 @@ export async function restablecerRecorridoAction(input: z.input<typeof restablec
 
   const [reservas, vuelo] = await Promise.all([
     reservasDelVuelo(date, await vuelosDeLaOrden(date, flightId), codes),
-    prisma.flight.findUnique({ where: { id: flightId }, select: { number: true, scheduledAt: true } })
+    prisma.flight.findUnique({ where: { id: flightId }, select: { number: true, ...camposHorarioDeVuelo } })
   ]);
   if (!vuelo || !reservas) return { error: "Algún pasajero cambió de vuelo o se canceló. Recargá la orden." };
 
@@ -186,7 +187,7 @@ export async function restablecerRecorridoAction(input: z.input<typeof restablec
     actor,
     entity: "AIRPORT",
     entityId: flightId,
-    entityLabel: `${vuelo.number} · ${formatAuditDate(vuelo.scheduledAt)}`,
+    entityLabel: flightLabel(vuelo),
     action: "UPDATE",
     summary: "Recorrida devuelta al orden sugerido en la orden de servicio.",
     before: { recorrida: "a mano" },

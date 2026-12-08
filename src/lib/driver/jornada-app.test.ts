@@ -86,7 +86,7 @@ describe("jornada del chofer", () => {
     db.flight.findMany.mockResolvedValue([flight]);
     const p = { code: "SECRETO", name: "Ana Sur", seats: 2, contact: "123", lodging: "Paihuen", lodgingDetail: "", pickup: null };
     const block = { key: "f1:a", vehicle: { vehicleId: "v1", assignmentId: "a", driverId: "d" },
-      flightIds: ["f1"], direction: "DEPARTURE", flightNumber: "AR1", flights: [], scheduledAt: flight.scheduledAt,
+      flightIds: ["f1"], direction: "DEPARTURE", flightNumber: "AR1", flights: [], flightAt: flight.scheduledAt,
       operationAt: new Date("2026-11-25T11:00:00Z"), passengers: [p] };
     orden.mockResolvedValue({ oficina: { address: "Oficina", point: [0, 0] }, blocks: [block,
       { ...block, key: "f1:b", passengers: [{ ...p, name: "Nombre ajeno" }], vehicle: { vehicleId: "v2", assignmentId: "b", driverId: "otro" } }] });

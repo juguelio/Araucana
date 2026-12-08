@@ -103,7 +103,7 @@ export function vueloYaEmpezado(
   // Un arribo que ya aterrizó no es destino de nada: el pasajero tendría que subirse a un avión que
   // ya bajó a todos. Una salida que ya despegó sí: la combi salió y el pasajero se suma a la vuelta.
   if (vuelo.direction === "ARRIVAL" && vuelo.status === "LANDED") return false;
-  const referencia = vuelo.estimatedAt && vuelo.estimatedAt > vuelo.scheduledAt ? vuelo.estimatedAt : vuelo.scheduledAt;
+  const referencia = horaEfectivaDelVuelo(vuelo);
   if (referencia <= ahora) return true;
   if (vuelo.direction !== "DEPARTURE") return false;
   const arranque = airportPickupStart({
@@ -204,7 +204,7 @@ export async function listAirportFlights(input: { date: string; direction?: Flig
   });
 
   const miembros = await cargarMiembrosDeRecorridas(prisma, vuelos);
-  return vuelos.map((v) => {
+  return vuelos.sort((a, b) => +horaEfectivaDelVuelo(a) - +horaEfectivaDelVuelo(b)).map((v) => {
     const compartidas = v.assignments.filter(a => !a.privateReservationId);
     const { ocupados, capacidad, disponibles: disponible } = cupoDeRecorrida(miembros(v));
     const motivo = motivoNoReservable(v, disponible, ahora, arrivalCutoffMinutes, departureCutoffMinutes);

@@ -19,7 +19,7 @@ export async function vuelosDelGrupo(flightId: string, db: Pick<Prisma.Transacti
 
 function camposDeVuelo(soloRecorrido: boolean) {
   return {
-    id: true, number: true, airline: true, direction: true, scheduledAt: true, estimatedAt: true,
+    id: true, number: true, airline: true, direction: true, scheduledAt: true, estimatedAt: true, source: true,
     pickupStartInitialAt: true, pickupStartOverrideAt: true, pickupGroupId: true,
     assignments: {
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],

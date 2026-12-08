@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { horaEfectivaDelVuelo } from "@/lib/airport/effective-time";
 import { airportPickupStart } from "@/lib/airport/pickup-start";
-import { formatAuditDate } from "@/lib/audit/labels";
+import { flightLabel } from "@/lib/airport/fleet-assignment";
 import { recordEntityAudit } from "@/lib/audit/entity";
 import { recordScheduleAudit } from "@/lib/audit/schedule";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
@@ -63,6 +64,7 @@ export async function asignarUnidadAction(formData: FormData) {
         direction: true,
         scheduledAt: true,
         estimatedAt: true,
+        source: true,
         pickupStartInitialAt: true,
         pickupStartOverrideAt: true,
         pickupGroupId: true
@@ -73,7 +75,7 @@ export async function asignarUnidadAction(formData: FormData) {
     // Recorrida: la combi va a todos los vuelos del grupo y la hoja del chofer se arma allá. Se manda al
     // tablero del aeropuerto con el modal de naves de ese vuelo abierto, en vez de partir el grupo.
     if (vuelo.pickupGroupId) {
-      const dia = localDateKey(airportPickupStart(vuelo) ?? vuelo.scheduledAt);
+      const dia = localDateKey(vuelo.scheduledAt);
       redirect(`/admin/aeropuerto?${new URLSearchParams({ date: dia, naves: vuelo.id, notice: "Ese vuelo va en una recorrida: asigná la combi desde acá y se aplica a toda la vuelta." })}`);
     }
 
@@ -88,7 +90,7 @@ export async function asignarUnidadAction(formData: FormData) {
       responder("error", "Ese chofer no está disponible: elegí un chofer activo.");
     }
 
-    const desde = airportPickupStart(vuelo) ?? vuelo.scheduledAt;
+    const desde = airportPickupStart(vuelo) ?? horaEfectivaDelVuelo(vuelo);
     const hasta = new Date(desde.getTime() + 120 * 60_000);
     const resultadoVuelo = await prisma.$transaction(async (tx) => {
       await lockFleet(tx, [vehicleId]);
@@ -110,7 +112,7 @@ export async function asignarUnidadAction(formData: FormData) {
         actor,
         entity: "AIRPORT",
         entityId: vuelo.id,
-        entityLabel: `${vuelo.number} · ${formatAuditDate(vuelo.scheduledAt)}`,
+        entityLabel: flightLabel(vuelo),
         summary: assignmentId
           ? "Combi reasignada al vuelo desde Naves en vivo."
           : "Combi asignada al vuelo desde Naves en vivo.",

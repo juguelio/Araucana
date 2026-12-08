@@ -79,9 +79,9 @@ export function vueloDeLaRecorrida(vuelo: VueloConCombis, companeros: VueloConCo
   return { ...vuelo, assignments, reservations: [...vuelo.reservations, ...companeros.flatMap((otro) => otro.reservations)] };
 }
 
-export function vueloParaSelector({ id, number, direction, status, scheduledAt, estimatedAt, pickupStartOverrideAt, pickupStartInitialAt, pickupGroupId, assignments, reservations }: VueloConCombis) {
+export function vueloParaSelector({ id, number, direction, status, scheduledAt, estimatedAt, source, pickupStartOverrideAt, pickupStartInitialAt, pickupGroupId, assignments, reservations }: VueloConCombis) {
   return {
-    id, number, direction, status, scheduledAt, estimatedAt, pickupStartOverrideAt, pickupStartInitialAt, pickupGroupId,
+    id, number, direction, status, scheduledAt, estimatedAt, source, pickupStartOverrideAt, pickupStartInitialAt, pickupGroupId,
     reservations: reservations.map(({ id, flightId, isPrivate, reservationId, reservation }) => ({ id, flightId, isPrivate, reservationId, reservation })),
     assignments: assignments.map(({ id, vehicleId, privateReservationId, driverId, flightId, driver, vehicle }) => ({
       id, vehicleId, privateReservationId, driverId, flightId, driver,

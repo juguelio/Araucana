@@ -7,7 +7,8 @@ import { getCurrentAdminOrRedirect, getCurrentReservationsUserOrRedirect } from 
 import { prisma } from "@/lib/db/prisma";
 import { recordScheduleAudit } from "@/lib/audit/schedule";
 import { recordEntityAuditAfterCommit } from "@/lib/audit/entity";
-import { formatAuditDate } from "@/lib/audit/labels";
+import { camposHorarioDeVuelo, horaEfectivaDelVuelo } from "@/lib/airport/effective-time";
+import { flightLabel } from "@/lib/airport/fleet-assignment";
 import { vehicleConflictNotice } from "@/lib/booking/schedule-vehicle";
 import { ultimoDia } from "@/lib/special-trips/rango";
 import { conflictKey, fleetConflicts, lockFleet, recordAcceptance, type FleetConflict } from "@/lib/special-trips/conflicts";
@@ -132,11 +133,11 @@ export async function setAirportDriverAction(formData: FormData) {
   const driverId = value(formData, "driverId") || null;
   const assignment = await prisma.airportVehicleAssignment.findUnique({
     where: { id },
-    select: { driverId: true, flight: { select: { id: true, number: true, scheduledAt: true } }, vehicle: { select: { name: true } }, driver: { select: { name: true, email: true } } }
+    select: { driverId: true, flight: { select: { id: true, number: true, ...camposHorarioDeVuelo } }, vehicle: { select: { name: true } }, driver: { select: { name: true, email: true } } }
   });
   const fallbackDate = boardDate(formData, new Date());
   if (!assignment) redirectToBoard(fallbackDate, "Esa combi ya no está asignada al vuelo.");
-  const dateKey = boardDate(formData, assignment.flight.scheduledAt);
+  const dateKey = boardDate(formData, horaEfectivaDelVuelo(assignment.flight));
   if (assignment.driverId === driverId) redirectToBoard(dateKey, "La combi ya tenía ese chofer.");
   const driver = driverId ? await activeDriver(driverId) : null;
   if (driverId && !driver) redirectToBoard(dateKey, "Ese chofer no está disponible: elegí un chofer activo.");
@@ -144,7 +145,7 @@ export async function setAirportDriverAction(formData: FormData) {
   await prisma.airportVehicleAssignment.update({ where: { id }, data: { driverId } });
   await recordEntityAuditAfterCommit(prisma, {
     actor, entity: "AIRPORT", entityId: assignment.flight.id,
-    entityLabel: `${assignment.flight.number} · ${formatAuditDate(assignment.flight.scheduledAt)}`,
+    entityLabel: flightLabel(assignment.flight),
     action: "UPDATE",
     summary: `Chofer de la combi ${assignment.vehicle.name} cambiado en el vuelo.`,
     before: { driver: personLabel(assignment.driver) },

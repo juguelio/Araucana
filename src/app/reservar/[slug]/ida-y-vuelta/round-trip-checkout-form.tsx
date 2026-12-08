@@ -15,6 +15,7 @@ import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import { hrefConViaje } from "../airport-trip-options";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { horarioVisibleDelVuelo } from "@/lib/airport/effective-time";
 import { orderedRoundTrip, roundTripOrderValid, roundTripQuote } from "@/lib/airport/round-trip-summary";
 import { nuevaClaveDeIdempotencia } from "@/lib/booking/idempotency";
 import { OfficePickupSearch } from "@/components/office-pickup-search";
@@ -147,10 +148,6 @@ const ETAPAS = ["Vuelos", "Lugares", "Tus datos"];
 const PATA_LLEGADA = { etiqueta: "Llegada", ruta: "CPC → SMA", desde: "Aeropuerto Chapelco", hacia: "San Martín" };
 const PATA_SALIDA = { etiqueta: "Salida", ruta: "SMA → CPC", desde: "San Martín", hacia: "Aeropuerto Chapelco" };
 
-function hhmm(iso: string) {
-  return new Date(new Date(iso).getTime() - 3 * 3600 * 1000).toISOString().slice(11, 16);
-}
-
 function fechaCorta(dia: string) {
   const [anio, mes, d] = dia.split("-");
   return anio && mes && d ? `${d}/${mes}/${anio}` : dia;
@@ -166,7 +163,7 @@ function formatShortCode(code: string) {
 
 /** Las opciones de un sentido que hoy se pueden reservar. */
 function descripcionVuelo(vuelo: FlightOption) {
-  const partes = [vuelo.number, hhmm(vuelo.estimatedAt ?? vuelo.scheduledAt)];
+  const partes = [vuelo.number, horarioVisibleDelVuelo(vuelo, { indicarEstimada: true })];
   const tramo = tramoDeVuelo({ direction: vuelo.direction, origin: vuelo.origin });
   if (tramo) partes.push(tramo);
   if (vuelo.source === "ITINERARIO") partes.push(avisoItinerario);

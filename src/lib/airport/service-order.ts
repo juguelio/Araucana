@@ -22,7 +22,8 @@ import { isPaihuen, paihuenPickupTime, PAIHUEN_POINT } from "./paihuen";
 import ExcelJS from "exceljs";
 import type { PrivateStop } from "./private-transfer";
 import { airportPickupStart } from "./pickup-start";
-import { horaEfectivaDelVuelo } from "./effective-time";
+import { reliableEstimate } from "./data-quality";
+import { horaEfectivaDelVuelo, horarioVisibleDelVuelo } from "./effective-time";
 import { repartirPorZonas } from "./fleet-split";
 import { AEROPUERTO_CHAPELCO, optimizarEntreExtremos, ordenarPorRecorrido, whatsappLink, type PickupCoords } from "./route-order";
 import { ORDER_LOGO_PNG_BASE64 } from "./service-order-logo";
@@ -66,6 +67,7 @@ export type ServiceOrderReservationInput = {
 };
 
 export type ServiceOrderFlight = {
+  source?: string;
   id: string;
   number: string;
   airline: string | null;
@@ -155,7 +157,7 @@ export type ServiceOrderBlock = {
   operationAt: Date;
   /** Hora programada del vuelo. */
   scheduledAt: Date;
-  /** Hora que manda para el chofer: el despegue programado o la llegada estimada si la hay. */
+  /** Hora que manda para el chofer: la estimación de despegue o llegada, o la programada si falta. */
   flightAt: Date;
   estimatedAt: Date | null;
   passengers: ServiceOrderPassenger[];
@@ -519,9 +521,9 @@ function repartirParadasPrivadas(paradas: ServiceOrderPassenger[], naves: Servic
 function grupoDeVuelo(flightKey: string, flight: ServiceOrderFlight | null, flightNumber: string, sentido: string, privateOrderId?: string | null): GrupoDeVuelo {
   const direction = direccionDelVuelo(flight?.direction ?? sentido);
   const scheduledAt = flight?.scheduledAt ?? null;
-  const estimatedAt = flight?.estimatedAt ?? null;
+  const estimatedAt = flight ? reliableEstimate(flight) : null;
   // La hora del vuelo sale de la misma función que el corte de venta (issue #140).
-  const vueloAt = scheduledAt ? horaEfectivaDelVuelo({ scheduledAt, estimatedAt }) : null;
+  const vueloAt = flight ? horaEfectivaDelVuelo(flight) : null;
   const operationAt =
     direction === "DEPARTURE"
       ? (airportPickupStart({
@@ -741,7 +743,7 @@ export function blockTimeLabel(block: ServiceOrderBlock, { sinRecorrida = false,
     // Varios vuelos en la misma vuelta: cada uno con su hora, en el orden en que salen o llegan.
     const vuelos = block.flights
       .map((vuelo) => {
-        const hora = horaEnSalta(vuelo.flightAt);
+        const hora = horarioVisibleDelVuelo({ scheduledAt: vuelo.scheduledAt, estimatedAt: vuelo.flightAt });
         const programado = horaEnSalta(vuelo.scheduledAt);
         return `${vuelo.number} ${block.direction === "DEPARTURE" ? "despegue" : "llega"} ${hora}${hora !== programado ? ` (programado ${programado})` : ""}`;
       })
@@ -750,7 +752,7 @@ export function blockTimeLabel(block: ServiceOrderBlock, { sinRecorrida = false,
     return `${block.heading} ${vuelos}${recorrida}${sinNave ? "" : conNave(block)}`;
   }
   if (block.direction === "DEPARTURE") {
-    const despegue = horaEnSalta(block.flightAt);
+    const despegue = horarioVisibleDelVuelo({ scheduledAt: block.scheduledAt, estimatedAt: block.flightAt });
     const programado = horaEnSalta(block.scheduledAt);
     // Si la aerolínea movió el vuelo, el chofer ve la hora vigente y la programada entre paréntesis:
     // el papel no puede esconder la hora a la que estaba citado (issue #140).
@@ -759,7 +761,7 @@ export function blockTimeLabel(block: ServiceOrderBlock, { sinRecorrida = false,
     return `${block.heading} ${block.flightNumber}${recorrida} · despegue ${despegue}${corrido}${sinNave ? "" : conNave(block)}`;
   }
 
-  const llega = horaEnSalta(block.flightAt);
+  const llega = horarioVisibleDelVuelo({ scheduledAt: block.scheduledAt, estimatedAt: block.flightAt });
   const programado = horaEnSalta(block.scheduledAt);
   const demorado = llega !== programado ? ` (programado ${programado})` : "";
 

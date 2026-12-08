@@ -30,8 +30,6 @@ type VueloDelDia = {
   started?: boolean;
 };
 
-const hora = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hour12: false });
-
 type Props = {
   service: ServiceMove;
   disabled: boolean;
@@ -153,7 +151,7 @@ function VueloFields({ service, disabled, error, onChange }: Props & { service: 
             const movibleYaSalido = Boolean(vuelo.started) && puedeMoverYaSalido;
             return (
               <option key={vuelo.id} value={vuelo.id} disabled={!actual && !disponible && !movibleYaSalido}>
-                {vuelo.direction === "ARRIVAL" ? "Arribo" : "Salida"} {vuelo.number}{vuelo.airline ? ` (${vuelo.airline})` : ""} · {horarioVisibleDelVuelo(vuelo)}{vuelo.estimatedAt ? " (est.)" : ""}
+                {vuelo.direction === "ARRIVAL" ? "Arribo" : "Salida"} {vuelo.number}{vuelo.airline ? ` (${vuelo.airline})` : ""} · {horarioVisibleDelVuelo(vuelo, { indicarEstimada: true })}
                 {vuelo.source === "ITINERARIO" ? ` · ${avisoItinerario}` : ""}
                 {actual ? " (actual)" : disponible ? (service.isPrivate || vuelo.available === null ? "" : ` · ${vuelo.available} libres`)
                   : movibleYaSalido ? " · ya salió" : ` · ${vuelo.reason ?? "no disponible"}`}

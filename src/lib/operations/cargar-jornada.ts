@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { reliableEstimate } from "@/lib/airport/data-quality";
 import { airportServiceWindow } from "@/lib/airport/service-window";
 import { airportWindowCandidates } from "@/lib/airport/window-query";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
@@ -35,7 +36,7 @@ export async function cargarJornada(desde: string, hasta = desde): Promise<Servi
     prisma.flight.findMany({
       where: { ...airportWindowCandidates(inicio, fin), source: { not: "RETIRADO" }, number: { notIn: [...VUELOS_QUE_NO_SE_OFRECEN] } },
       select: {
-        id: true, number: true, direction: true, scheduledAt: true, estimatedAt: true, pickupStartInitialAt: true, pickupStartOverrideAt: true, status: true,
+        id: true, number: true, direction: true, source: true, scheduledAt: true, estimatedAt: true, pickupStartInitialAt: true, pickupStartOverrideAt: true, status: true,
         reservations: { select: { isPrivate: true, privateStops: true, reservationId: true,
           reservation: { select: { passengerCount: true, status: true, passenger: { select: { lastName: true } } } } } },
         assignments: { select: { vehicleId: true, driverId: true, privateReservationId: true } }
@@ -107,7 +108,7 @@ export async function cargarJornada(desde: string, hasta = desde): Promise<Servi
       const activas = vuelo.reservations.filter((detalle) => detalle.reservation.status !== "CANCELLED");
       return [{
         id: vuelo.id, number: vuelo.number, direction: vuelo.direction, ventana,
-        scheduledAt: vuelo.scheduledAt, estimatedAt: vuelo.estimatedAt,
+        scheduledAt: vuelo.scheduledAt, estimatedAt: reliableEstimate(vuelo),
         pasajeros: pasajerosOcupados(activas.filter((detalle) => !detalle.isPrivate).map((detalle) => detalle.reservation)),
         unidades: vuelo.assignments.filter((a) => !a.privateReservationId).map(({ vehicleId, driverId }) => ({ vehicleId, driverId })),
         privados: activas.filter((detalle) => detalle.isPrivate).map((detalle) => {

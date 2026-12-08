@@ -13,6 +13,7 @@ import { argentina, localDateTime, localInput } from "@/lib/special-trips/data";
 import { prisma } from "@/lib/db/prisma";
 import { readForAudit, recordEntityAuditAfterCommit, type EntityAudit } from "@/lib/audit/entity";
 import { formatAuditDate } from "@/lib/audit/labels";
+import { camposHorarioDeVuelo } from "@/lib/airport/effective-time";
 import { flightLabel, saveAirportFleet } from "@/lib/airport/fleet-assignment";
 import { errorState, type AdminFieldErrors, type AdminFormState } from "../form-state";
 import { redirectToBoard, returnsToBoard } from "../salidas-del-dia/return-to";
@@ -256,13 +257,22 @@ export async function updateFlightAction(formData: FormData) {
     throw error;
   });
   await auditAirport({
-    actor, entityId: id, entityLabel: flightLabel(prev), summary: "Estado u horario del vuelo cambiado a mano.",
+    actor, entityId: id, entityLabel: flightLabel(updated), summary: "Estado u horario del vuelo cambiado a mano.",
     before: { status: prev.status, estimatedAt: prev.estimatedAt, actualAt: prev.actualAt },
     after: { status: updated.status, estimatedAt: updated.estimatedAt, actualAt: updated.actualAt }
   });
 
   revalidatePath("/admin/aeropuerto");
   revalidatePath(`/admin/aeropuerto/${id}/editar`);
+  revalidatePath("/admin/reservas");
+  revalidatePath("/admin/reservas/[code]", "page");
+  revalidatePath("/admin/reservas/[code]/editar", "page");
+  revalidatePath("/reservas/[code]", "layout");
+  revalidatePath("/reservar/[slug]", "page");
+  revalidatePath("/reservar/[slug]/ida-y-vuelta", "page");
+  revalidatePath("/rutas/[slug]", "page");
+  revalidatePath("/admin/aeropuerto/orden-de-servicio/ver");
+  revalidatePath("/admin/salidas-del-dia");
   const message = cambio ? `Cambio registrado: ${cambio.kind} (${next.status}).` : "Vuelo actualizado.";
   revalidatePath("/admin/aeropuerto/rutas");
   if (calendar) {
@@ -331,7 +341,7 @@ export async function removeAssignmentAction(formData: FormData) {
     where: { id: value(formData, "id") },
     select: {
       vehicleId: true, privateReservationId: true,
-      flight: { select: { id: true, number: true, scheduledAt: true, pickupGroupId: true } },
+      flight: { select: { id: true, number: true, ...camposHorarioDeVuelo, pickupGroupId: true } },
       vehicle: { select: { name: true } },
       driver: { select: { name: true, email: true } }
     }
@@ -339,7 +349,7 @@ export async function removeAssignmentAction(formData: FormData) {
   const companeras = !removed?.privateReservationId && removed?.flight.pickupGroupId
     ? await prisma.airportVehicleAssignment.findMany({
       where: { vehicleId: removed.vehicleId, privateReservationId: null, flight: { pickupGroupId: removed.flight.pickupGroupId }, id: { not: value(formData, "id") } },
-      select: { id: true, flight: { select: { id: true, number: true, scheduledAt: true } } }
+      select: { id: true, flight: { select: { id: true, number: true, ...camposHorarioDeVuelo } } }
     })
     : [];
   await prisma.airportVehicleAssignment.deleteMany({ where: { id: { in: [value(formData, "id"), ...companeras.map((otra) => otra.id)] } } });

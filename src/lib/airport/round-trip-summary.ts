@@ -1,10 +1,11 @@
+import { horaEfectivaDelVuelo, type HorarioDeVuelo } from "./effective-time";
 import { airportLegQuote, type AirportLegFare, type AirportQuoteOptions } from "./leg-quote";
 
 type Direction = "ARRIVAL" | "DEPARTURE";
 
-/** El mismo horario vigente que se usa para cerrar reservas cuando hay demoras. */
-export function effectiveFlightTime(flight: { scheduledAt: Date | string; estimatedAt?: Date | string | null }) {
-  return Math.max(new Date(flight.scheduledAt).getTime(), flight.estimatedAt ? new Date(flight.estimatedAt).getTime() : 0);
+/** Compara los tramos por la hora que ve el pasajero al elegirlos. */
+export function effectiveFlightTime(flight: HorarioDeVuelo<Date | string>) {
+  return new Date(horaEfectivaDelVuelo(flight)).getTime();
 }
 
 export function roundTripOrderValid(arrival: Parameters<typeof effectiveFlightTime>[0], departure: Parameters<typeof effectiveFlightTime>[0], firstLeg: Direction) {

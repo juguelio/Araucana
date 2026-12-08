@@ -6,7 +6,8 @@ import { airlineName, flightAirlineCode } from "@/lib/airport/airlines";
 import { MonthCalendarFrame } from "@/components/monthly-calendar/monthly-calendar";
 import { calendarMonth } from "@/lib/admin/monthly-calendar";
 import { aeropuertoLabel, extremoDelVuelo } from "@/lib/airport/airports";
-import { airportLocalDay, reliableEstimate } from "@/lib/airport/data-quality";
+import { corrioElHorario, horaEfectivaDelVuelo, horarioVisibleDelVuelo } from "@/lib/airport/effective-time";
+import { airportLocalDay } from "@/lib/airport/data-quality";
 import { statusLabel } from "@/lib/airport/flights";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
 import { prisma } from "@/lib/db/prisma";
@@ -20,7 +21,6 @@ const path = "/admin/aeropuerto/rutas";
 const connectionColors = ["var(--primary)", "#805293", "#845218", "#265e92"];
 const weekdays = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const hour = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Salta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const shortDay = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Salta", day: "2-digit", month: "2-digit" });
 
 function directionLabel(direction: string) {
   return direction === "ARRIVAL" ? "IN · Llegada" : "OUT · Salida";
@@ -52,6 +52,7 @@ export async function CalendarioPartidas({ mes, editar, notice }: { mes?: string
     byDay.set(date, day);
   }
 
+  for (const rows of byDay.values()) rows.sort((a, b) => +horaEfectivaDelVuelo(a) - +horaEfectivaDelVuelo(b));
   const pairsByDay = new Map(Array.from(byDay, ([date, rows]) => [date, calendarConnections(rows)]));
   const partner = new Map<string, typeof flights[number]>();
   let maxLanes = 0;
@@ -88,25 +89,25 @@ export async function CalendarioPartidas({ mes, editar, notice }: { mes?: string
                   style={{ gridRow: `${incoming + 1} / ${outgoing + 2}`, "--lane": lane, color: connectionColors[lane % connectionColors.length] } as CSSProperties} />
               )}
               {rows.map((flight, row) => {
-                const estimate = reliableEstimate(flight);
-                const revised = estimate && +estimate !== +flight.scheduledAt;
+                const revised = corrioElHorario(flight);
+                const vigente = horarioVisibleDelVuelo(flight);
                 const remote = aeropuertoLabel(extremoDelVuelo(flight));
                 const airline = flightAirlineCode(flight);
                 const airport = remote?.match(/\(([A-Z]{3})\)$/)?.[1] ?? remote;
                 const peer = partner.get(flight.id);
                 const details = [
                   airlineName(airline), directionLabel(flight.direction), remote,
-                  peer && `Conexión sugerida con ${peer.number} a las ${hour.format(peer.scheduledAt)}`,
-                  revised && `Est. ${airportLocalDay(estimate) !== date ? shortDay.format(estimate) + " " : ""}${hour.format(estimate)}`,
+                  peer && `Conexión sugerida con ${peer.number} a las ${horarioVisibleDelVuelo(peer)}`,
+                  revised && `Est. ${vigente} · programado ${hour.format(flight.scheduledAt)}`,
                   flight.source === "ITINERARIO" && "Itinerario",
                   flight.source === "REVISAR" && "Por verificar",
                   flight.status !== "SCHEDULED" && statusLabel(flight.status)
                 ].filter(Boolean).join(" · ");
                 return <Link key={flight.id} id={`partida-${flight.id}`} prefetch={false}
                   href={`${path}?mes=${month.key}&editar=${encodeURIComponent(flight.id)}`} replace scroll={false} aria-haspopup="dialog"
-                  className="airport-month-flight" style={{ gridRow: row + 1 }} title={details} aria-label={`Editar ${flight.number}, ${hour.format(flight.scheduledAt)}, ${details}`}>
+                  className="airport-month-flight" style={{ gridRow: row + 1 }} title={details} aria-label={`Editar ${flight.number}, ${vigente}, ${details}`}>
                   <AirlineBadge code={airline} size={17} />
-                  <b>{hour.format(flight.scheduledAt)}</b>
+                  <b>{vigente}</b>
                   <span className="airport-month-number">{flight.number}</span>
                   <FlightDirectionBadge direction={flight.direction} compact />
                   {airport && <small className="airport-month-code">({airport})</small>}
@@ -126,7 +127,8 @@ export async function CalendarioPartidas({ mes, editar, notice }: { mes?: string
         <strong>{airlineName(selectedAirline) ?? "Aerolínea sin identificar"}</strong>
       </div>
       <FlightDirectionBadge direction={selected.direction} />
-      {selectedPartner && <p>Conexión sugerida con <strong>{selectedPartner.number}</strong> · {directionLabel(selectedPartner.direction)} · {hour.format(selectedPartner.scheduledAt)}</p>}
+      {selectedPartner && <p>Conexión sugerida con <strong>{selectedPartner.number}</strong> · {directionLabel(selectedPartner.direction)} · {horarioVisibleDelVuelo(selectedPartner)}</p>}
+      {corrioElHorario(selected) && <p>Horario estimado {localInput(horaEfectivaDelVuelo(selected)).replace("T", " ")}</p>}
       <p>Programado para {localInput(selected.scheduledAt).replace("T", " ")} · {aeropuertoLabel(extremoDelVuelo(selected))}</p>
       {selected.source === "ITINERARIO" && <p>Itinerario</p>}
       {selected.source === "REVISAR" && <p className="airport-month-alert">Por verificar</p>}

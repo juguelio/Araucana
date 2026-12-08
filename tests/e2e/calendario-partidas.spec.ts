@@ -95,6 +95,7 @@ test("distingue las llegadas y salidas del mes argentino y vuelve a la fecha edi
   await modal.getByLabel("Fecha y hora estimada").fill("2032-01-31T10:40");
   await modal.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(page).toHaveURL(/aeropuerto\/rutas\?mes=2032-01.*#partida-/);
+  await expect(day.getByRole("link").first().locator("b")).toHaveText("10:40");
   await expect(day.getByRole("link").first()).toHaveAccessibleName(/Est\. 10:40/);
   await expect(day.getByRole("link").first()).toHaveAccessibleName(/Demorado/);
   await day.getByRole("link").first().click();
@@ -106,6 +107,7 @@ test("distingue las llegadas y salidas del mes argentino y vuelve a la fecha edi
   await modal.getByLabel("Fecha y hora estimada").fill("");
   await modal.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(day.getByRole("link").first()).toHaveAccessibleName(/Cancelado/);
+  await expect(day.getByRole("link").first().locator("b")).toHaveText("09:57");
   await expect(day.getByRole("link").first()).not.toHaveAccessibleName(/Est\. 10:40/);
   await page.getByRole("link", { name: "Mes siguiente" }).click();
   await expect(page.locator(`#partida-${prefix}next`)).toBeVisible();

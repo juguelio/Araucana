@@ -47,14 +47,17 @@ export async function cargarServiciosDeLaFlota(ahora: Date = new Date(), dias = 
     }),
     prisma.airportVehicleAssignment.findMany({
       // Desde 3 horas antes de hoy: un arribo de anoche puede seguir repartiendo pasajeros.
-      where: { flight: { scheduledAt: { gte: new Date(desde.getTime() - 3 * 3600000), lt: hasta } } },
+      where: { flight: { OR: [
+        { scheduledAt: { gte: new Date(desde.getTime() - 3 * 3600000), lt: hasta } },
+        { estimatedAt: { gte: new Date(desde.getTime() - 3 * 3600000), lt: hasta } }
+      ] } },
       select: {
         id: true,
         vehicleId: true,
         flight: {
           select: {
             id: true, number: true, airline: true, origin: true, destination: true, direction: true, scheduledAt: true, status: true,
-            estimatedAt: true, pickupStartInitialAt: true, pickupStartOverrideAt: true
+            source: true, estimatedAt: true, pickupStartInitialAt: true, pickupStartOverrideAt: true
           }
         }
       }

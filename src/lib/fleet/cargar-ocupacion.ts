@@ -40,7 +40,7 @@ export async function cargarOcupacionDelDia(dia: string, ultimoDia = dia): Promi
       },
       select: {
         id: true, vehicleId: true, driverId: true, flightId: true, privateReservationId: true,
-        flight: { select: { number: true, direction: true, scheduledAt: true, estimatedAt: true, pickupStartInitialAt: true, pickupStartOverrideAt: true, status: true } }
+        flight: { select: { number: true, direction: true, source: true, scheduledAt: true, estimatedAt: true, pickupStartInitialAt: true, pickupStartOverrideAt: true, status: true } }
       }
     }),
     prisma.chapelcoVehicleDuty.findMany({

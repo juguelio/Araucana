@@ -29,6 +29,16 @@ describe("orden del listado de reservas por día y hora del viaje (20-nov)", () 
     expect(claveDeViaje(chapelco)).toBe("2026-11-22 00:00");
   });
 
+  it("la estimación determina la hora visible, el día y el orden del listado", () => {
+    const demorado = { ...aeropuertoConVuelo, airportDetails: {
+      ...aeropuertoConVuelo.airportDetails,
+      flight: { ...aeropuertoConVuelo.airportDetails.flight, estimatedAt: new Date("2026-11-21T13:37:00-03:00") }
+    } };
+    expect(horaDelViaje(demorado)).toBe("13:37");
+    expect(claveDeViaje(demorado)).toBe("2026-11-21 13:37");
+    expect(ordenarPorViaje([demorado, traful, vueltaTraful], "asc").map(r => r.id)).toEqual(["a", "c", "b"]);
+  });
+
   it("ordena por día y hora, de ida y de vuelta", () => {
     const todas = [chapelco, vueltaTraful, aeropuertoSinVuelo, traful, aeropuertoConVuelo];
     expect(ordenarPorViaje(todas, "asc").map((r) => r.code)).toEqual(["ARC-C", "ARC-D", "ARC-A", "ARC-B", "ARC-E"]);

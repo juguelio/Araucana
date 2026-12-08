@@ -12,6 +12,7 @@ import { cargarMiembrosDeRecorridas, cupoDeRecorrida } from "@/lib/airport/recor
 import { separarVuelosDelTablero, vuelosParaElTablero } from "@/lib/airport/flight-board";
 import { reservasFantasmaDelDia, reservasFantasmaPorVuelo } from "@/lib/airport/fantasma";
 import { changeKindLabel, FLIGHT_STATUSES, needsAttention, statusDetail } from "@/lib/airport/flights";
+import { corrioElHorario, horarioVisibleDelVuelo } from "@/lib/airport/effective-time";
 import { airportPickupDateTime, airportPickupStart } from "@/lib/airport/pickup-start";
 import { localInput } from "@/lib/special-trips/data";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
@@ -194,7 +195,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
       passenger: { select: { firstName: true, lastName: true } } }
   }) : [];
   const filasFantasma = reservasFantasmaPorVuelo(reservasFantasmaDelDia(
-    fantasma.map((v) => ({ id: v.id, number: v.number, direction: v.direction, hora: hhmm(v.scheduledAt),
+    fantasma.map((v) => ({ id: v.id, number: v.number, direction: v.direction, hora: horarioVisibleDelVuelo(v),
       reservas: v.reservations.map((r) => r.reservationId) })),
     detalleFantasma.map((r) => ({ id: r.id, code: r.code, shortCode: r.shortCode, status: r.status,
       passengerCount: r.passengerCount, pasajero: `${r.passenger.firstName} ${r.passenger.lastName}`.trim() }))
@@ -214,7 +215,6 @@ export default async function AirportPage({ searchParams }: PageProps) {
     const comunes = pasajerosOcupados(v.reservations.filter((r) => !r.isPrivate).map((r) => r.reservation));
     const cupo = cupos.get(v.id)!;
     const faltanCombis = !cupo.compartida && cupo.naves > 0 && comunes > cupo.lugaresAsignados;
-    const estima = snapshot.estimatedAt && hhmm(snapshot.estimatedAt) !== hhmm(v.scheduledAt) ? hhmm(snapshot.estimatedAt) : null;
     const extra = flightSourceLabel(v.source);
     const ciudad = aeropuertoLabel(extremoDelVuelo(v)) ?? "—";
     // Sin confirmación de la fuente: el vuelo ya pasó su hora y nadie dijo que aterrizó o salió.
@@ -238,8 +238,8 @@ export default async function AirportPage({ searchParams }: PageProps) {
         <div className="flight-main">
           <div className="flight-time">
             {v.direction === "DEPARTURE" && <small className="muted">Partida</small>}
-            <strong>{hhmm(v.scheduledAt)}</strong>
-            {estima ? <span className="flight-estima">{estima} estima</span> : null}
+            <strong>{horarioVisibleDelVuelo(v)}</strong>
+            {corrioElHorario(v) ? <span className="flight-estima">Est. · programado {hhmm(v.scheduledAt)}</span> : null}
           </div>
           <div className="flight-id">
             <AirlineBadge code={v.airline} size={30} />
@@ -337,7 +337,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
                     <label key={vuelo.id} className="aero-coordinar-vuelo">
                       <input type="checkbox" name="flightId" value={vuelo.id} defaultChecked={vuelo.id === v.id || mismaVuelta(vuelo, v)} />
                       <span>
-                        <strong>{vuelo.number}</strong> · vuelo {hhmm(vuelo.scheduledAt)} · recorrida{" "}
+                        <strong>{vuelo.number}</strong> · vuelo {horarioVisibleDelVuelo(vuelo)} · recorrida{" "}
                         {airportPickupDateTime.format(airportPickupStart(vuelo)!)} {vuelo.pickupStartOverrideAt ? "(coordinada)" : "(estimada)"}
                       </span>
                     </label>
@@ -373,8 +373,8 @@ export default async function AirportPage({ searchParams }: PageProps) {
                     <label key={vuelo.id} className="aero-coordinar-vuelo">
                       <input type="checkbox" name="flightId" value={vuelo.id} defaultChecked={vuelo.id === v.id || mismaVuelta(vuelo, v)} />
                       <span>
-                        <strong>{vuelo.number}</strong> · llega {hhmm(vuelo.estimatedAt ?? vuelo.scheduledAt)}
-                        {vuelo.estimatedAt && hhmm(vuelo.estimatedAt) !== hhmm(vuelo.scheduledAt) ? ` (programado ${hhmm(vuelo.scheduledAt)})` : ""}
+                        <strong>{vuelo.number}</strong> · llega {horarioVisibleDelVuelo(vuelo)}
+                        {corrioElHorario(vuelo) ? ` (programado ${hhmm(vuelo.scheduledAt)})` : ""}
                       </span>
                     </label>
                   ))}
@@ -570,7 +570,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
                         <select name="flightId" aria-label={`IN para ${jornada.nave}`} defaultValue="">
                           <option value="" disabled>Sumar IN…</option>
                           {arribos.map((vuelo) => (
-                            <option key={vuelo.id} value={vuelo.id}>{vuelo.number} · llega {hhmm(reliableEstimate(vuelo) ?? vuelo.scheduledAt)}</option>
+                            <option key={vuelo.id} value={vuelo.id}>{vuelo.number} · llega {horarioVisibleDelVuelo(vuelo)}</option>
                           ))}
                         </select>
                         <SelectorNaveYChofer servicio="el arribo" naves={naves} choferes={choferes}

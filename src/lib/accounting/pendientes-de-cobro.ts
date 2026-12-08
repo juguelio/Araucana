@@ -1,5 +1,7 @@
 import { canRegisterManualPayment } from "@/lib/booking/admin-price";
 import { prisma } from "@/lib/db/prisma";
+import { camposHorarioDeVuelo } from "@/lib/airport/effective-time";
+import { horaConocida } from "@/lib/booking/admin-travel-order";
 import { adminReservationWhere, argentinaDateKey, argentinaDayStart, travelDayKey } from "@/lib/booking/admin-filters";
 import { DISABILITY_DOCUMENT_PROVIDER } from "@/lib/booking/disability-fare";
 import { plataDelViaje } from "@/lib/clients/clientes-corporativos";
@@ -39,7 +41,7 @@ export async function pendientesDelMes(periodo: AccountingPeriod): Promise<Pendi
       where: { ...adminReservationWhere({ vista: "todas", date: desde, until: hasta }), status: { in: ["CONFIRMED", "PENDING_PAYMENT"] }, totalCents: { gt: 0 } },
       select: { code: true, shortCode: true, bookingMode: true, totalCents: true, currency: true, status: true,
         payment: { select: { status: true, provider: true, currency: true, amountCents: true, receiptBlobPathname: true } },
-        passenger: { select: { firstName: true, lastName: true } }, airportDetails: { select: { serviceDate: true } },
+        passenger: { select: { firstName: true, lastName: true } }, airportDetails: { select: { serviceDate: true, flight: { select: camposHorarioDeVuelo } } },
         chapelcoDetails: { select: { serviceDate: true } }, schedule: { select: { departureAt: true } } }
     }),
     prisma.specialTrip.findMany({
@@ -54,7 +56,7 @@ export async function pendientesDelMes(periodo: AccountingPeriod): Promise<Pendi
   const filas: Pendiente[] = [];
   for (const r of reservas) {
     const saldo = saldoDeReserva(r);
-    const fecha = travelDayKey(r.chapelcoDetails?.serviceDate, r.airportDetails?.serviceDate ?? r.schedule?.departureAt);
+    const fecha = travelDayKey(r.chapelcoDetails?.serviceDate, horaConocida(r) ?? r.airportDetails?.serviceDate);
     if (saldo === 0 || !fecha || !fecha.startsWith(mes)) continue;
     const servicio = r.airportDetails || r.bookingMode === "AIRPORT" ? "aeropuerto" : r.chapelcoDetails || r.bookingMode === "CHAPELCO" ? "chapelco" : "publico";
     const revisar = r.status === "PENDING_PAYMENT" && r.payment?.status === "PENDING" && Boolean(r.payment.receiptBlobPathname);

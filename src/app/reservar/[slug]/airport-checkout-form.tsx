@@ -1,5 +1,6 @@
 "use client";
 
+import { horarioVisibleDelVuelo } from "@/lib/airport/effective-time";
 import { emptyFlight, ManualFlightButton, type ManualFlight } from "./manual-flight-button";
 import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { PickupMapSection } from "@/components/pickup-map-section";
@@ -150,11 +151,6 @@ export function textoDelLugarDe(sentido: "ARRIVAL" | "DEPARTURE") {
 
 const sentidoTexto = (d: "ARRIVAL" | "DEPARTURE") => (d === "ARRIVAL" ? "Llegada" : "Salida");
 
-function hhmm(iso: string | null) {
-  if (!iso) return "—";
-  return new Date(new Date(iso).getTime() - 3 * 3600 * 1000).toISOString().slice(11, 16);
-}
-
 /** dd/mm/aaaa: el resumen mostraba la fecha cruda del input (`2026-10-19`). */
 function fechaCorta(dia: string) {
   const [anio, mes, d] = dia.split("-");
@@ -163,7 +159,7 @@ function fechaCorta(dia: string) {
 
 /** "AR1656 · 14:50 · desde Ezeiza (EZE)": el tramo es lo que desambigua dos vuelos parecidos. */
 function descripcionVuelo(f: FlightOption) {
-  const partes = [f.number, hhmm(f.estimatedAt ?? f.scheduledAt)];
+  const partes = [f.number, horarioVisibleDelVuelo(f, { indicarEstimada: true })];
   const tramo = tramoDeVuelo({ direction: f.direction, origin: f.origin });
   if (tramo) partes.push(tramo);
   return partes.join(" · ");
@@ -856,7 +852,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
           <span>Día: <strong>{fechaCorta(date)}</strong></span>
           <span>{sentidoDelVuelo === "ARRIVAL" ? "Origen" : "Destino"}: <strong>{esPrivado ? privadoOrigen.trim() || "—" : selected ? aeropuertoLabel(selected.origin) ?? "—" : "—"}</strong></span>
           <span>Vuelo: <strong>{esPrivado ? privadoNumero.trim().toUpperCase() || "—" : selected ? selected.number : "—"}</strong></span>
-          <span>Horario del vuelo: <strong>{esPrivado ? privadoHora || "—" : selected ? hhmm(selected.estimatedAt ?? selected.scheduledAt) : "—"}</strong></span>
+          <span>{!esPrivado && selected?.estimatedAt ? "Horario estimado del vuelo" : "Horario del vuelo"}: <strong>{esPrivado ? privadoHora || "—" : selected ? horarioVisibleDelVuelo(selected) : "—"}</strong></span>
           {mostrarRecorrida && <>
             <span aria-live="polite"><strong>{horaDeRecorrida ? pickupStartLabel : "Inicio de recorrida"}: {horaDeRecorrida ?? "A confirmar"}</strong></span>
             {datosAbiertos && horaDeRecorrida && !esPaihuen && <p className="muted">{AIRPORT_PICKUP_COPY}</p>}

@@ -65,7 +65,7 @@ describe("salidas del día (issue #174)", () => {
   });
 
   it("identifica los traslados con clientes pendientes de verificar", () => {
-    const row = flightRow({ id: "f1", number: "AR1652", direction: "ARRIVAL", source: "REVISAR", scheduledAt: at("12:15"), estimatedAt: null, pickupStart: null, status: "SCHEDULED", passengers: 2, units: [] }, "2026-11-17");
+    const row = flightRow({ id: "f1", number: "AR1652", direction: "ARRIVAL", source: "REVISAR", scheduledAt: at("12:15"), estimatedAt: null, pickupStart: null, status: "SCHEDULED", passengers: 2, units: [] });
     expect(row).toMatchObject({ status: "Revisar vuelo", passengers: 2, serviceId: "f1" });
   });
 

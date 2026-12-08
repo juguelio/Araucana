@@ -36,7 +36,7 @@ export async function cargarRecorridos(vehicleId: string) {
       where: { vehicleId },
       select: {
         id: true, driver: chofer,
-        flight: { select: { id: true, number: true, airline: true, origin: true, destination: true, direction: true, scheduledAt: true, status: true } }
+        flight: { select: { id: true, number: true, airline: true, origin: true, destination: true, direction: true, scheduledAt: true, estimatedAt: true, source: true, status: true } }
       }
     }),
     prisma.chapelcoVehicleDuty.findMany({

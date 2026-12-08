@@ -23,7 +23,8 @@ describe("reservation confirmation status copy", () => {
   });
 
   it("formats departure times in the Salta timezone", () => {
-    expect(formatDateTime("2026-06-01T12:00:00.000Z")).toMatch(/\b9:00\b/);
+    expect(formatDateTime("2026-06-01T12:00:00.000Z")).toMatch(/\b09:00\b/);
+    expect(formatDateTime("2026-06-01T16:37:00.000Z")).toMatch(/\b13:37\b/);
   });
 
   it("does not offer placeholder bank details when configuration is missing", () => {

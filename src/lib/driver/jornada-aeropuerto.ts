@@ -5,6 +5,7 @@ import { airportPickupStart } from "@/lib/airport/pickup-start";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
 import { getAirportServiceOrder } from "@/lib/airport/service-order-data";
 import { localDateKey } from "@/lib/operations/day-board";
+import { horaEfectivaDelVuelo } from "@/lib/airport/effective-time";
 import { cierreDelTraslado } from "./servicios-consulta";
 import type { FilaApp, ServicioApp } from "./jornada-app-types";
 
@@ -39,7 +40,7 @@ export async function aeropuertoAsignado(driverId: string, desde: Date, hasta: D
   const diaDespues = new Date(+hasta + 86400000);
   const filtro = { status: { notIn: ["CANCELLED", "DIVERTED"] }, source: { not: "RETIRADO" }, number: { notIn: [...VUELOS_QUE_NO_SE_OFRECEN] } };
   const propios = await prisma.flight.findMany({
-    where: { ...filtro, scheduledAt: { gte: diaAntes, lt: diaDespues }, assignments: { some: { driverId } } },
+    where: { ...filtro, OR: [{ scheduledAt: { gte: diaAntes, lt: diaDespues } }, { estimatedAt: { gte: diaAntes, lt: diaDespues } }], assignments: { some: { driverId } } },
     select: { id: true, pickupGroupId: true }
   });
   if (!propios.length) return [];
@@ -49,7 +50,7 @@ export async function aeropuertoAsignado(driverId: string, desde: Date, hasta: D
     where: { ...filtro, OR: [{ id: { in: propios.map(f => f.id) } }, { pickupGroupId: { in: grupos } }] },
     orderBy: [{ scheduledAt: "asc" }, { id: "asc" }],
     select: {
-      id: true, number: true, direction: true, scheduledAt: true, estimatedAt: true, pickupGroupId: true,
+      id: true, number: true, direction: true, scheduledAt: true, estimatedAt: true, source: true, pickupGroupId: true,
       pickupStartInitialAt: true, pickupStartOverrideAt: true,
       assignments: { orderBy: { id: "asc" }, select: { id: true, driverId: true, privateReservationId: true, notes: conHoja, vehicle: { select: camposDeNave } } }
     }
@@ -74,7 +75,7 @@ export async function aeropuertoAsignado(driverId: string, desde: Date, hasta: D
       if (unidad.driverId !== driverId) continue;
       const asignacion = vuelos.flatMap(f => f.assignments).find(a => a.id === unidad.assignmentId && a.driverId === driverId);
       if (!asignacion) continue;
-      const fin = cierreDelTraslado(block.operationAt, block.direction, block.scheduledAt);
+      const fin = cierreDelTraslado(block.operationAt, block.direction, block.flightAt);
       if (+block.operationAt >= +hasta || +fin <= +desde) continue;
       const hacia = block.direction === "DEPARTURE";
       const { filas, paradas } = conHoja ? pasajerosDeOrden(block) : { filas: [], paradas: [] };
@@ -94,8 +95,9 @@ export async function aeropuertoAsignado(driverId: string, desde: Date, hasta: D
     }
   }
   for (const vuelo of vuelos) {
-    const salida = airportPickupStart(vuelo) ?? vuelo.estimatedAt ?? vuelo.scheduledAt;
-    const fin = cierreDelTraslado(salida, vuelo.direction, vuelo.scheduledAt);
+    const horaVuelo = horaEfectivaDelVuelo(vuelo);
+    const salida = airportPickupStart(vuelo) ?? horaVuelo;
+    const fin = cierreDelTraslado(salida, vuelo.direction, horaVuelo);
     if (+salida >= +hasta || +fin <= +desde) continue;
     for (const asignacion of vuelo.assignments) {
       if (asignacion.driverId !== driverId || cubiertas.has(vuelo.id + ":" + asignacion.vehicle.id)) continue;

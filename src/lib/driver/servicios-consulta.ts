@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { camposHorarioDeVuelo, horaEfectivaDelVuelo } from "@/lib/airport/effective-time";
 import { airportPickupStart } from "@/lib/airport/pickup-start";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
 import { CHAPELCO_BOOKING_MODE, chapelcoActiveReservationStatuses } from "@/lib/chapelco/constants";
@@ -51,7 +52,12 @@ export async function cargarServiciosDelDia(dateKey = localDateKey(new Date())):
       // Un vuelo de la 1:46 se busca la noche anterior: se abre la ventana y después se filtra por la
       // hora de pickup, que es cuando la unidad tiene que moverse.
       where: {
-        scheduledAt: { gte: new Date(from.getTime() - 8 * 3_600_000), lt: new Date(to.getTime() + 8 * 3_600_000) },
+        OR: [
+          { scheduledAt: { gte: new Date(from.getTime() - 8 * 3_600_000), lt: new Date(to.getTime() + 8 * 3_600_000) } },
+          { estimatedAt: { gte: from, lt: to } },
+          { pickupStartOverrideAt: { gte: from, lt: to } },
+          { pickupStartInitialAt: { gte: from, lt: to } }
+        ],
         status: { notIn: ["CANCELLED", "DIVERTED"] },
         source: { not: "RETIRADO" }, number: { notIn: [...VUELOS_QUE_NO_SE_OFRECEN] }
       },
@@ -60,7 +66,7 @@ export async function cargarServiciosDelDia(dateKey = localDateKey(new Date())):
         id: true,
         number: true,
         direction: true,
-        scheduledAt: true,
+        ...camposHorarioDeVuelo,
         pickupStartInitialAt: true,
         pickupStartOverrideAt: true,
         assignments: {
@@ -170,8 +176,8 @@ export async function cargarServiciosDelDia(dateKey = localDateKey(new Date())):
   }
 
   for (const flight of flights) {
-    const hora = airportPickupStart(flight);
-    const cuando = hora instanceof Date && !Number.isNaN(hora.getTime()) ? hora : flight.scheduledAt;
+    const horaVuelo = horaEfectivaDelVuelo(flight);
+    const cuando = airportPickupStart(flight) ?? horaVuelo;
     // El servicio es cuando hay que buscar al pasajero, no la hora de despegue.
     if (cuando < from || cuando >= to) continue;
     /**
@@ -179,7 +185,7 @@ export async function cargarServiciosDelDia(dateKey = localDateKey(new Date())):
      * tomaba la hora del vuelo como cierre: una combi que dejaba pasajeros a las 19:20 seguía «ocupada»
      * hasta el despegue de las 20:30 y chocaba con el arribo siguiente que perfectamente podía hacer.
      */
-    const fin = cierreDelTraslado(cuando, flight.direction, flight.scheduledAt);
+    const fin = cierreDelTraslado(cuando, flight.direction, horaVuelo);
     servicios.push({
       id: `vuelo-${flight.id}`,
       area: "AEROPUERTO",

@@ -5,6 +5,7 @@ import { RowModal } from "../reservas/row-modal";
 import { assignVehicleAction, removeAssignmentAction } from "./actions";
 import { SelectorNaveYChofer, type ChoferOpcion } from "@/components/asignar-flota/selector-nave-chofer";
 import { tituloDeNave } from "@/lib/fleet/titulo-de-nave";
+import { horarioVisibleDelVuelo } from "@/lib/airport/effective-time";
 import { airportServiceWindow } from "@/lib/airport/service-window";
 import { ocupacionEnVentana, type Ocupacion } from "@/lib/fleet/ocupacion";
 import type { NaveElegible } from "./nave-buscador";
@@ -16,7 +17,6 @@ import "./combi-modal.css";
 type Vuelo = ReturnType<typeof vueloParaSelector>;
 type Chofer = { id: string; name: string | null; email: string };
 export const nombreDeChofer = (chofer: { name: string | null; email: string }) => chofer.name?.trim() || chofer.email;
-const hhmm = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Argentina/Salta" });
 
 export function CombiDelVueloModal({ vuelo, naves, choferes, trigger, triggerLabel, triggerClassName, resetKey, volverAOrden, recorrida = [], paso, ocupacion = [], cupo, fieldsOnly, fleetReturn, privateId }: {
   fieldsOnly?: boolean; privateId?: string;
@@ -205,7 +205,7 @@ export function CombiDelVueloModal({ vuelo, naves, choferes, trigger, triggerLab
       triggerClassName={gruposPrivados.length ? `${triggerClassName} aero-flota-mixta` : triggerClassName}
       modalClassName="asignar-flota-modal aero-combi-modal"
       defaultOpen={Boolean(paso)}
-      eyebrow={paso ? "Paso 2 de 2 · Naves y choferes" : `${vuelo.direction === "ARRIVAL" ? "Arribo" : "Partida"} ${hhmm.format(vuelo.scheduledAt)}`}
+      eyebrow={paso ? "Paso 2 de 2 · Naves y choferes" : `${vuelo.direction === "ARRIVAL" ? "Arribo" : "Partida"} ${horarioVisibleDelVuelo(vuelo, { indicarEstimada: true })}`}
       title={recorrida.length ? `Combis de la recorrida ${vuelos}` : gruposPrivados.length ? `Naves y choferes del ${vuelo.number}` : `Combi del ${vuelo.number}`}
       subtitle={gruposPrivados.length ? undefined : resumenCupo}
     >

@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/app/reservas/[code]/voucher/print-button";
+import { camposHorarioDeVuelo, horaEfectivaDelVuelo } from "@/lib/airport/effective-time";
 import { fechaLocal } from "@/lib/airport/projection";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { pasajerosDeReserva } from "@/lib/booking/repository";
@@ -33,7 +34,7 @@ export default async function ImprimirNombresPage({ params, searchParams }: {
     where: { id, direction: "ARRIVAL" },
     select: {
       number: true,
-      scheduledAt: true,
+      ...camposHorarioDeVuelo,
       reservations: {
         where: { reservation: { status: { not: "CANCELLED" } } },
         orderBy: { reservation: { createdAt: "asc" } },
@@ -56,7 +57,7 @@ export default async function ImprimirNombresPage({ params, searchParams }: {
     return { nombres, total: Math.max(reservation.passengerCount, nombres.length) };
   });
   const hojas = hojasDelCartel(grupos, porReserva);
-  const pie = `Vuelo ${flight.number} · ${diaDelVuelo.format(flight.scheduledAt)}`;
+  const pie = `Vuelo ${flight.number} · ${diaDelVuelo.format(horaEfectivaDelVuelo(flight))}`;
   const reservas = grupos.filter((grupo) => grupo.nombres.length).length;
 
   return (

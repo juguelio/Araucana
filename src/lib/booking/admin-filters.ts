@@ -69,6 +69,19 @@ export function adminReservationsPage(input: AdminReservationFilters): number {
   return adminReservationFiltersSchema.parse(input).page;
 }
 
+function porDiaDeViaje(gte: Date, lt: Date | undefined, calendarFrom: Date, calendarTo?: Date): Prisma.ReservationWhereInput {
+  const rango = { gte, ...(lt && { lt }) };
+  return { OR: [
+    { schedule: { is: { departureAt: rango } } },
+    { airportDetails: { is: { OR: [
+      { flight: { is: { estimatedAt: rango } } },
+      { flight: { is: { estimatedAt: null, scheduledAt: rango } } },
+      { flightId: null, serviceDate: rango }
+    ] } } },
+    { chapelcoDetails: { is: { serviceDate: { gte: calendarFrom, ...(calendarTo && { lt: calendarTo }) } } } }
+  ] };
+}
+
 // The date is the travel day, not the date on which the reservation was created.
 export function adminReservationWhere(input: AdminReservationFilters, passengerIds: string[] = [], ahora = new Date()): Prisma.ReservationWhereInput {
   const filters = adminReservationFiltersSchema.parse(input);
@@ -81,11 +94,7 @@ export function adminReservationWhere(input: AdminReservationFilters, passengerI
     const lt = filters.vista === "hoy" ? new Date(gte.getTime() + 86400000) : undefined;
     const calendarTo = filters.vista === "hoy" ? new Date(calendarFrom.getTime() + 86400000) : undefined;
     AND.push({ status: { not: "CANCELLED" } });
-    AND.push({ OR: [
-      { schedule: { is: { departureAt: { gte, ...(lt ? { lt } : {}) } } } },
-      { airportDetails: { is: { serviceDate: { gte, ...(lt ? { lt } : {}) } } } },
-      { chapelcoDetails: { is: { serviceDate: { gte: calendarFrom, ...(calendarTo ? { lt: calendarTo } : {}) } } } }
-    ] });
+    AND.push(porDiaDeViaje(gte, lt, calendarFrom, calendarTo));
   }
   if (filters.code) {
     // El mismo campo busca las dos formas del código: el largo del link privado y el corto que
@@ -153,11 +162,7 @@ export function adminReservationWhere(input: AdminReservationFilters, passengerI
     // Chapelco guarda la fecha como día calendario a medianoche UTC; AIRPORT, a medianoche argentina.
     const calendarFrom = new Date(`${desde}T00:00:00Z`);
     const calendarTo = new Date(new Date(`${hasta}T00:00:00Z`).getTime() + 86400000);
-    AND.push({ OR: [
-      { schedule: { is: { departureAt: { gte, lt } } } },
-      { airportDetails: { is: { serviceDate: { gte, lt } } } },
-      { chapelcoDetails: { is: { serviceDate: { gte: calendarFrom, lt: calendarTo } } } }
-    ] });
+    AND.push(porDiaDeViaje(gte, lt, calendarFrom, calendarTo));
   }
   if (filters.cargada || filters.cargadaHasta) {
     // Rango sobre `createdAt` (cuándo se cargó), en días argentinos. Es un eje distinto del viaje:

@@ -3,6 +3,7 @@ import { dayRange, localDateKey, shiftDateKey } from "@/lib/operations/day-board
 import { airportServiceWindow } from "@/lib/airport/service-window";
 import { schoolTripWindow } from "./school-trip-conflicts";
 import { leerTurno } from "@/lib/school-runs/dia";
+import { horarioVisibleDelVuelo } from "@/lib/airport/effective-time";
 import { prisma } from "@/lib/db/prisma";
 import type { ServicioDelDia } from "./tablero-choferes";
 
@@ -44,7 +45,7 @@ export async function cargarServiciosPorDia(primero: string, ultimo: string, inc
       where: { flight: airportWindowCandidates(inicio, fin) },
       select: {
         id: true, vehicleId: true, driverId: true, flightId: true,
-        flight: { select: { number: true, direction: true, scheduledAt: true, estimatedAt: true, pickupStartInitialAt: true, pickupStartOverrideAt: true, status: true } }
+        flight: { select: { number: true, direction: true, scheduledAt: true, estimatedAt: true, source: true, pickupStartInitialAt: true, pickupStartOverrideAt: true, status: true } }
       }
     }),
     prisma.specialTripAssignment.findMany({
@@ -98,7 +99,7 @@ export async function cargarServiciosPorDia(primero: string, ultimo: string, inc
     agregarPorOcupacion({
       clave: `vuelo:${asignacion.id}`, area: "AEROPUERTO", vehicleId: asignacion.vehicleId, driverId: asignacion.driverId,
       desde: ventana.startsAt, hasta: ventana.endsAt,
-      titulo: `${asignacion.flight.direction === "ARRIVAL" ? "Arribo" : "Partida"} ${asignacion.flight.number} (${hora.format(asignacion.flight.estimatedAt ?? asignacion.flight.scheduledAt)})`,
+      titulo: `${asignacion.flight.direction === "ARRIVAL" ? "Arribo" : "Partida"} ${asignacion.flight.number} (${horarioVisibleDelVuelo(asignacion.flight)})`,
       href: `/admin/aeropuerto?date=${localDateKey(asignacion.flight.scheduledAt)}#vuelo-${asignacion.flightId}`,
       asignableDesdeChoferes: true
     });
