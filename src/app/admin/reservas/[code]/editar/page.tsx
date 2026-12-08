@@ -19,6 +19,7 @@ import { RowModal } from "../../row-modal";
 import { ReservationEditForm } from "../reservation-edit-form";
 import { PrivateTransferEdit } from "../../../aeropuerto/reservar/private-edit";
 import { serviceMoveFor } from "./service-options";
+import { QuitarPago } from "../quitar-pago";
 import { RegistrarPagoForm } from "../registrar-pago-form";
 import { ReceiptUploadForm } from "../../receipt-upload-form";
 import { ComprobanteViewer, fechaDeSubida } from "../../comprobante-viewer";
@@ -107,20 +108,9 @@ export default async function EditReservationPage({ params, searchParams }: { pa
           <RegistrarPagoForm code={reservation.code} total={total} totalCents={reservation.totalCents} cobros={vuelta ? cobros : undefined} />
         </section>
       ) : null}
-      {correctPayment && reservation.payment?.updatedAt && (
+      {correctPayment && (
         <div className="inline-actions">
-          <RowModal trigger="Quitar pago" triggerLabel="Quitar pago" triggerClassName="ghost-button"
-            eyebrow={reservation.shortCode} title="¿Quitar el pago registrado?">
-            <p>El saldo de <strong>{total}</strong> volverá a quedar pendiente de cobro. La reserva conserva su lugar.</p>
-            {tieneComprobante && <p>El comprobante seguirá adjunto a la reserva.</p>}
-            <form action={manageReservationAction}>
-              <input type="hidden" name="code" value={reservation.code} />
-              <input type="hidden" name="operation" value="undoPayment" />
-              <input type="hidden" name="expectedPaymentUpdatedAt" value={reservation.payment.updatedAt.toISOString()} />
-              {vuelta && <input type="hidden" name="cobros" value={cobros} />}
-              <button type="submit" className="danger-button">Confirmar y dejar pendiente</button>
-            </form>
-          </RowModal>
+          <QuitarPago reservation={reservation} total={total} cobros={vuelta ? cobros : undefined} />
         </div>
       )}
       {tieneComprobante || puedeSubirComprobante ? (

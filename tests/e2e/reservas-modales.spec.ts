@@ -28,6 +28,7 @@ test.beforeAll(async () => {
     codes[key] = code;
     await db.reservation.create({ data: {
       code, shortCode: createReservationShortCode(), route: { connect: { id: route.id } }, schedule: { connect: { id: schedule.id } },
+      bookingMode: key === "quitarPago" ? "CHARTER" : "SEATED",
       passengerCount: 1, status: pagada ? "CONFIRMED" : "PENDING_PAYMENT", totalCents: 1500000, currency: "ARS",
       passenger: { create: { firstName: "Modal", lastName: key, email: "modal@example.com", phone: "+5492944000000", documentType: "DNI", documentId: "30111222" } },
       payment: { create: {
@@ -96,7 +97,7 @@ test("«Pagada» muestra el comprobante junto al formulario de cancelación", as
   expect(receiptMobile.y + receiptMobile.height).toBeLessThan(reasonMobile.y);
 });
 
-test("Editar permite quitar un cobro manual y volver a registrarlo", async ({ page }) => {
+test("Editar y Ver reserva permiten quitar un cobro manual y el voucher reúne las opciones para compartir", async ({ page }) => {
   const code = codes.quitarPago;
   const path = `/admin/reservas/${code}/editar`;
   await page.goto(path);
@@ -119,6 +120,31 @@ test("Editar permite quitar un cobro manual y volver a registrarlo", async ({ pa
   await expect(page.getByRole("status")).toContainText("Pago registrado");
   const pago = await db.payment.findUniqueOrThrow({ where: { reservationId: reserva.id } });
   expect(pago).toMatchObject({ status: "APPROVED", method: "Efectivo", amountCents: 1500000 });
+
+  const cabecera = page.locator(".detalle-contacto");
+  await expect(cabecera.getByRole("button", { name: /Copiar/ })).toHaveCount(0);
+  await expect(cabecera.getByRole("link", { name: /Enviar/ })).toHaveCount(0);
+  const ventana = page.waitForEvent("popup");
+  await cabecera.getByRole("link", { name: "Voucher", exact: true }).click();
+  const voucher = await ventana;
+  await voucher.waitForURL(`**/reservas/${code}/voucher`);
+  const compartir = voucher.getByRole("link", { name: "Enviar por WhatsApp" });
+  const enlace = new URL((await compartir.getAttribute("href"))!);
+  expect(enlace.pathname).toBe("/5492944000000");
+  expect(enlace.searchParams.get("text")).toContain(voucher.url());
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(voucher.url()).origin });
+  await voucher.getByRole("button", { name: "Copiar voucher" }).click();
+  await expect(voucher.getByRole("button", { name: "¡Voucher copiado!" })).toBeVisible();
+  expect(await voucher.evaluate(() => navigator.clipboard.readText())).toBe(voucher.url());
+  await voucher.emulateMedia({ media: "print" });
+  await expect(compartir).toBeHidden();
+  await voucher.close();
+
+  await quitar.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Confirmar y dejar pendiente" }).click();
+  await expect(page.getByRole("status")).toContainText("Pago quitado");
+  await expect(quitar).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Registrar pago" })).toBeVisible();
 });
 
 test("la etiqueta «Por cobrar» abre el modal de estado: registrar pago, cancelar con motivo y restituir", async ({ page }) => {

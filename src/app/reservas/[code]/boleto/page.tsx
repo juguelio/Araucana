@@ -4,6 +4,7 @@ import { AuthorizationError } from "@/lib/auth/service";
 import { requireReservationAccess } from "@/lib/booking/access";
 import { getReservationByCode } from "@/lib/booking/repository";
 import { BoletoCard } from "../boleto-card";
+import { CompartirComprobante } from "../compartir-comprobante";
 import { PrintButton } from "./print-button";
 
 export const metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" as const };
@@ -64,6 +65,7 @@ export default async function BoletoPage({ params }: BoletoPageProps) {
           <Link className="ghost-button" href={`/reservas/${normalized}`}>
             Volver a la reserva
           </Link>
+          <CompartirComprobante reservation={reservation} kind="boleto" />
           <PrintButton />
         </div>
       </div>

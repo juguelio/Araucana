@@ -11,6 +11,7 @@ import {
   estadoDelVoucher
 } from "@/lib/booking/voucher";
 import { importeDelVoucher } from "@/lib/booking/voucher";
+import { CompartirComprobante } from "../compartir-comprobante";
 import { PrintButton } from "./print-button";
 
 export const metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" as const };
@@ -57,6 +58,12 @@ export default async function VoucherPage({ params }: VoucherPageProps) {
   return (
     <>
       <main className="page-shell section voucher-pagina">
+        <div className="voucher-acciones no-print">
+          <CompartirComprobante reservation={reservation} kind="voucher" />
+          <PrintButton />
+          <Link className="ghost-button" href={`/reservas/${voucher.code}`}>Volver a la reserva</Link>
+        </div>
+
         <article className="voucher">
           <header className="voucher-cabecera">
             <div className="voucher-marca">
@@ -151,11 +158,6 @@ export default async function VoucherPage({ params }: VoucherPageProps) {
             <p>{AGENCY_VOUCHER.name} · {AGENCY_VOUCHER.address} · {AGENCY_VOUCHER.city}</p>
           </footer>
         </article>
-
-        <div className="voucher-acciones no-print">
-          <PrintButton />
-          <Link className="ghost-button" href={`/reservas/${voucher.code}`}>Volver a la reserva</Link>
-        </div>
       </main>
     </>
   );
