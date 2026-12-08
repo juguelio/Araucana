@@ -74,7 +74,7 @@ test("«Registrar pago» abre el modal y registra el pago", async ({ page }) => 
   expect(saved.payment?.method).toBe("Tarjeta");
 });
 
-test("«Pagada» muestra el comprobante junto al formulario de cancelación", async ({ page }) => {
+test("«Pagada» muestra el comprobante y permite quitar el pago desde el listado", async ({ page }) => {
   const sinArchivo = await fila(page, codes.pagadaSinArchivo);
   const etiquetaSinArchivo = sinArchivo.getByRole("button", { name: "Pagada. Ver estado y pago" }).getByText("Pagada");
   await expect(etiquetaSinArchivo).not.toHaveCSS("background-color", "rgb(62, 91, 62)");
@@ -102,6 +102,18 @@ test("«Pagada» muestra el comprobante junto al formulario de cancelación", as
   const receiptMobile = (await receipt.boundingBox())!;
   const reasonMobile = (await reason.boundingBox())!;
   expect(receiptMobile.y + receiptMobile.height).toBeLessThan(reasonMobile.y);
+
+  const confirmar = modal.getByRole("button", { name: "Confirmar y dejar pendiente" });
+  await expect(confirmar).toBeHidden();
+  await modal.getByText("Quitar pago", { exact: true }).click();
+  await expect(modal.getByText("El comprobante seguirá adjunto a la reserva.")).toBeVisible();
+  await confirmar.click();
+  await expect(modal).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Pago quitado" })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("code")).toBe(codes.pagada);
+  await expect(page.getByRole("button", { name: "Confirmada · pago pendiente. Ver estado y pago" })).toBeVisible();
+  const reserva = await db.reservation.findUniqueOrThrow({ where: { code: codes.pagada }, include: { payment: true } });
+  expect(reserva).toMatchObject({ status: "CONFIRMED", payment: { status: "PENDING", receiptBlobPathname: "local/pago.png" } });
 });
 
 test("Editar y Ver reserva permiten quitar un cobro manual y el voucher reúne las opciones para compartir", async ({ page }) => {

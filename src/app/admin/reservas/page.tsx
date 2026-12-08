@@ -23,6 +23,8 @@ import { siteOrigin } from "@/lib/site-origin";
 import { approveDisabilityDocumentAction, rejectDisabilityDocumentAction, approveManualPaymentAction, rejectManualPaymentAction, manageReservationAction } from "./actions";
 import { reservationRowClassName } from "./row-style";
 import { RowModal } from "./row-modal";
+import { canCorrectManualPayment } from "@/lib/booking/admin-price";
+import { ConfirmarQuitarPago } from "./[code]/quitar-pago";
 import { CancelarForm } from "./cancelar-form";
 import { MenuFila } from "@/components/admin-list/menu-fila";
 import { estadoDeFila, etiquetaDeAccion, motivoDeCancelacion, type EstadoDeFila } from "./estado-fila";
@@ -215,12 +217,17 @@ function RevisarDocumentacionForm({ reservation, listQuery }: { reservation: Adm
 function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: AdminReservationRowDto; estado: EstadoDeFila; listQuery: string }) {
   const detailPath = `/admin/reservas/${reservation.code}`;
   const muestraPagoAprobado = estado.pagada && !estado.cancelada && estado.canViewReceipt;
+  const puedeQuitarPago = canCorrectManualPayment(reservation.status, {
+    provider: reservation.paymentProvider ?? "",
+    status: reservation.paymentStatus ?? ""
+  });
   const tieneComprobanteAprobado = muestraPagoAprobado && reservation.hasReceipt;
   const modalClassName = tieneComprobanteAprobado
     ? "reservas-modal-pago-aprobado"
     : estado.validaPagoManual ? "reservas-modal-comprobante" : undefined;
   return (
     <RowModal
+      key={reservation.paymentStatus}
       triggerLabel={`${estado.etiqueta}${tieneComprobanteAprobado ? " con comprobante" : ""}. Ver estado y pago`}
       trigger={<span className="pill pill-estado pill-tabla" data-tono={tieneComprobanteAprobado ? "pagada-con-comprobante" : estado.tono}>{estado.etiqueta}</span>}
       eyebrow="Estado y pago"
@@ -254,6 +261,13 @@ function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: Adm
             {estado.pagada ? "El pago está aprobado. Para corregir la forma de pago o el precio, editá la reserva." : "No hay acciones de pago disponibles para esta reserva."}
           </p>
         ) : null}
+        {puedeQuitarPago && reservation.paymentUpdatedAt && (
+          <details>
+            <summary className="ghost-button">Quitar pago</summary>
+            <ConfirmarQuitarPago code={reservation.code} total={formatTotal(reservation)}
+              updatedAt={reservation.paymentUpdatedAt} hasReceipt={reservation.hasReceipt} listQuery={listQuery} />
+          </details>
+        )}
         {!estado.cancelada ? (
           <CancelarForm code={reservation.code} listQuery={listQuery} />
         ) : (
