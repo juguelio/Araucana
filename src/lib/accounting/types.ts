@@ -69,6 +69,8 @@ export type AccountingReservationRecord = {
     updatedAt: Date;
     amountCents: number;
     currency: string;
+    /** CASH / TRANSFER / CARD / OTHER, tal como se registró el cobro. */
+    method?: string | null;
   } | null;
   route?: {
     from: string;
@@ -146,6 +148,12 @@ export type AccountingIncomeItem = {
   routeTo: string;
   status: string;
   paymentStatus: string | null;
+  /**
+   * Con qué se cobró (CASH / TRANSFER / CARD / OTHER / null si no se registró). Es el dato que
+   * permite armar el arqueo de caja: ingresos y egresos se cruzan por el mismo medio de pago.
+   * Es opcional a propósito: hay cobros históricos sin medio y no se pueden inventar.
+   */
+  method?: string | null;
 };
 
 export type AccountingGroup = {

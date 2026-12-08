@@ -21,7 +21,8 @@ export function ingresoDeCobro(row: Cobro): AccountingIncomeItem | null {
     amountCents: importe, currency: row.currency, occurredAt: fecha,
     vehicleId: row.vehicleId ?? "sin-nave", vehicleName: row.vehicleName ?? "Sin nave individualizada",
     driverId: row.driverId, driverName: row.driverName, routeFrom: "Viaje especial", routeTo: destino,
-    routeLabel: `Viaje especial · ${destino}`, status: row.status, paymentStatus: tipo
+    routeLabel: `Viaje especial · ${destino}`, status: row.status, paymentStatus: tipo,
+    method: typeof pago.method === "string" && pago.method ? pago.method : null
   };
 }
 
