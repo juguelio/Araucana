@@ -29,7 +29,7 @@ export function PassengerFields({ passenger, errors, disabled, onChange, optiona
     return (
     <label key={name}>
       {opcional ? `${label} (opcional)` : label}
-      <input name={name} type={type} {...attributes} {...(opcional ? { required: false } : {})} value={passenger[name]} disabled={disabled}
+      <input id={name === "documentId" ? "documento" : undefined} name={name} type={type} {...attributes} {...(opcional ? { required: false } : {})} value={passenger[name]} disabled={disabled}
         aria-invalid={Boolean(errors[name])} aria-describedby={errors[name] ? `${name}-error` : undefined}
         onChange={(event) => onChange(name, event.target.value)} />
       <FieldError id={`${name}-error`} message={errors[name]} />

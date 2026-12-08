@@ -24,10 +24,10 @@ export function CopiarLink({ url, rotulo = "Link para el chofer", ayuda = "Se ab
       <div>
         <span className="orden-link-rotulo">{rotulo}</span>
         <code className="orden-link-url">{url}</code>
-        <span className="orden-link-ayuda">{ayuda}</span>
+        {ayuda && <span className="orden-link-ayuda">{ayuda}</span>}
       </div>
       <button className="ghost-button" type="button" onClick={copiar}>
-        {copiado === "si" ? "Copiado" : copiado === "error" ? "Copiá el link" : etiquetaBoton}
+        {copiado === "si" ? "Copiado" : copiado === "error" ? "Seleccioná el texto para copiarlo" : etiquetaBoton}
       </button>
     </div>
   );

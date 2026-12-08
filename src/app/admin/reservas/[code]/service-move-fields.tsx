@@ -102,6 +102,7 @@ function VueloFields({ service, disabled, error, onChange }: Props & { service: 
   }, [date, service.routeSlug]);
 
   const dateError = !date ? "Elegí el día del vuelo." : loadError;
+  const agregarVueloActual = date === service.currentDate && !flights.some(vuelo => vuelo.id === service.currentFlightId);
   const flightError = error || (!loading && !dateError && date !== service.currentDate && !flightId
     ? flights.some((flight) => service.isPrivate ? flight.privateBookable : flight.bookable) ? "Elegí un vuelo para cambiar la reserva a ese día."
       : "No hay vuelos disponibles para ese día. Elegí otra fecha."
@@ -116,7 +117,6 @@ function VueloFields({ service, disabled, error, onChange }: Props & { service: 
 
   return (
     <>
-      <p className="reservation-edit-wide muted">Vuelo actual: <strong>{service.currentLabel}</strong></p>
       <TemporalField label="Día del vuelo" kind="date" value={date} disabled={disabled}
           aria-invalid={Boolean(dateError)} aria-describedby={dateError ? "reservation-flight-date-error" : undefined}
           onValueChange={nextDate => {
@@ -124,26 +124,19 @@ function VueloFields({ service, disabled, error, onChange }: Props & { service: 
             setFlights([]);
             setLoadError("");
             setLoading(Boolean(nextDate));
-            elegir("", nextDate);
+            elegir(nextDate === service.currentDate ? service.currentFlightId ?? "" : "", nextDate);
           }}>
         <FieldError id="reservation-flight-date-error" message={dateError} />
       </TemporalField>
-      <label className="reservation-edit-wide">
-        <input type="checkbox" name="moveAllowStarted" checked={puedeMoverYaSalido}
-          disabled={disabled || loading}
-          onChange={(event) => {
-            const next = event.target.checked;
-            setPuedeMoverYaSalido(next);
-            if (flightId) elegir(flightId, date, next);
-          }} />
-        {" "}El pasajero se adelantó: mover a un vuelo que ya salió (o cuya recorrida arrancó)
-      </label>
       <label>
-        Vuelo
-        <select name="moveFlightId" value={flights.some((item) => item.id === flightId) ? flightId : ""} disabled={disabled || loading}
-          aria-invalid={Boolean(flightError)} aria-describedby={flightError ? "reservation-move-error" : undefined}
+        <span id="reservation-flight-label">Vuelo</span>
+        <select name="moveFlightId" value={flightId} disabled={disabled || loading}
+          aria-labelledby="reservation-flight-label" aria-invalid={Boolean(flightError)} aria-describedby={flightError ? "reservation-move-error" : undefined}
           onChange={(event) => elegir(event.target.value)}>
-          <option value="">{loading ? "Buscando vuelos…" : flights.length ? "Elegí un vuelo" : "No hay vuelos ese día"}</option>
+          {agregarVueloActual && <option value={service.currentFlightId ?? ""}>{service.currentLabel} (actual)</option>}
+          {date !== service.currentDate && (
+            <option value="">{loading ? "Buscando vuelos…" : flights.length ? "Elegí un vuelo" : "No hay vuelos ese día"}</option>
+          )}
           {flights.map((vuelo) => {
             const actual = vuelo.id === service.currentFlightId;
             const disponible = service.isPrivate ? vuelo.privateBookable : vuelo.bookable;
@@ -160,6 +153,16 @@ function VueloFields({ service, disabled, error, onChange }: Props & { service: 
           })}
         </select>
         <FieldError id="reservation-move-error" message={flightError} />
+      </label>
+      <label className="reservation-edit-wide">
+        <input type="checkbox" name="moveAllowStarted" checked={puedeMoverYaSalido}
+          disabled={disabled || loading}
+          onChange={(event) => {
+            const next = event.target.checked;
+            setPuedeMoverYaSalido(next);
+            if (flightId) elegir(flightId, date, next);
+          }} />
+        {" "}El pasajero se adelantó: mover a un vuelo que ya salió (o cuya recorrida arrancó)
       </label>
       <p className="reservation-edit-wide muted">
         {"Si el vuelo nuevo es del otro sentido, " + (service.isPrivate ? "se conserva el precio privado." : "la reserva pasa a la tarifa de ese sentido.")} La nave y el lugar en la recorrida se vuelven a armar en la orden de servicio.

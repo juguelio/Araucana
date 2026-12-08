@@ -14,7 +14,7 @@ const db = new PrismaClient({ datasourceUrl: process.env.E2E_DATABASE_URL });
 const suffix = randomUUID();
 const email = `modales-${suffix}@example.com`;
 const password = `Test-${suffix}`;
-const codes = { pago: "", estado: "", comprobante: "", porValidar: "", borrar: "", editar: "", pagada: "", pagadaSinArchivo: "", pagadaPorConfirmar: "", quitarPago: "", cancelar: "" };
+const codes = { pago: "", estado: "", comprobante: "", porValidar: "", borrar: "", editar: "", pagada: "", pagadaSinArchivo: "", pagadaPorConfirmar: "", quitarPago: "", cancelar: "", documentacion: "" };
 
 test.beforeAll(async () => {
   await db.user.create({ data: { email, name: "Admin modales", role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(password, 10) } });
@@ -108,7 +108,8 @@ test("«Pagada» muestra el comprobante y permite editar la reserva o quitar el 
   const reason = modal.getByLabel("Motivo de la cancelación");
   await modal.getByRole("link", { name: "Editar reserva" }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/reservas/${codes.pagada}/editar$`));
-  await expect(page.getByRole("heading", { name: "Editar reserva", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Modal pagada", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
   await fila(page, codes.pagada);
   await pagada.click();
   await expect(modal.getByText("Quitar pago", { exact: true })).toBeVisible();
@@ -209,11 +210,11 @@ test("Editar y Ver reserva permiten quitar un cobro manual y el voucher reúne l
   const pago = await db.payment.findUniqueOrThrow({ where: { reservationId: reserva.id } });
   expect(pago).toMatchObject({ status: "APPROVED", method: "Efectivo", amountCents: 1500000 });
 
-  const cabecera = page.locator(".detalle-contacto");
+  const cabecera = page.locator(".ficha-acciones");
   await expect(cabecera.getByRole("button", { name: /Copiar/ })).toHaveCount(0);
   await expect(cabecera.getByRole("link", { name: /Enviar/ })).toHaveCount(0);
   const ventana = page.waitForEvent("popup");
-  await cabecera.getByRole("link", { name: "Voucher", exact: true }).click();
+  await cabecera.getByRole("link", { name: "Ver voucher", exact: true }).click();
   const voucher = await ventana;
   await voucher.waitForURL(`**/reservas/${code}/voucher`);
   const compartir = voucher.getByRole("link", { name: "Enviar por WhatsApp" });
@@ -232,7 +233,7 @@ test("Editar y Ver reserva permiten quitar un cobro manual y el voucher reúne l
   await page.getByRole("dialog").getByRole("button", { name: "Confirmar y dejar pendiente" }).click();
   await expect(page.getByRole("status")).toContainText("Pago quitado");
   await expect(quitar).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Registrar pago" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Registrar pago" })).toBeVisible();
 });
 
 test("la etiqueta «Por cobrar» abre el modal de estado: registrar pago, cancelar con motivo y restituir", async ({ page }) => {
@@ -326,9 +327,10 @@ test("el estado y el acceso directo muestran el comprobante junto a la decisión
 
 test("Editar permite subir el comprobante y muestra el resultado en esa sección", async ({ page }) => {
   await page.goto(`/admin/reservas/${codes.comprobante}/editar`);
-  const seccion = page.getByRole("region", { name: "Comprobante", exact: true });
-  await seccion.getByLabel("Archivo del comprobante").setInputFiles({ name: "comprobante.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%prueba\n") });
-  await seccion.getByRole("button", { name: "Subir comprobante" }).click();
+  const seccion = page.getByRole("region", { name: "Pago y comprobante" });
+  await expect(seccion.locator('input[type="file"]')).toHaveCount(1);
+  await seccion.getByLabel("Comprobante (opcional)").setInputFiles({ name: "comprobante.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%prueba\n") });
+  await seccion.getByRole("button", { name: "Solo adjuntar comprobante" }).click();
   await expect(seccion.getByRole("alert")).toContainText(/carga de comprobantes no está disponible/);
 });
 
@@ -336,6 +338,7 @@ test("Editar permite cancelar con motivo desde un modal", async ({ page }) => {
   const path = `/admin/reservas/${codes.cancelar}`;
   const trigger = page.getByRole("button", { name: "Cancelar reserva", exact: true });
   await page.goto(`${path}/editar`);
+  await page.getByText("Más acciones", { exact: true }).click();
   await trigger.click();
   const modal = page.getByRole("dialog", { name: "Cancelar reserva" });
   const reason = modal.getByLabel("Motivo de la cancelación");
@@ -357,17 +360,17 @@ test("Editar permite cancelar con motivo desde un modal", async ({ page }) => {
 
 test("Borrar está dentro de Editar", async ({ page }) => {
   await page.goto(`/admin/reservas/${codes.borrar}/editar`);
-  const seccion = page.getByRole("region", { name: "Borrar reserva" });
+  await page.getByText("Más acciones", { exact: true }).click();
   page.once("dialog", (dialog) => dialog.accept());
-  await seccion.getByRole("button", { name: "Borrar reserva" }).click();
+  await page.getByRole("button", { name: "Borrar reserva" }).click();
   await expect(page).toHaveURL(/\/admin\/reservas\?notice=/);
   expect(await db.reservation.findUnique({ where: { code: codes.borrar } })).toBeNull();
 });
 
 test("Editar reserva da acceso a cargar el pago y, ya pagada, no lo vuelve a ofrecer", async ({ page }) => {
   await page.goto(`/admin/reservas/${codes.editar}/editar`);
-  const seccion = page.getByRole("region", { name: "Cargar pago" });
-  await expect(seccion).toContainText("$ 15.000");
+  const seccion = page.getByRole("region", { name: "Pago y comprobante" });
+  await expect(seccion.getByLabel("Precio total (ARS)")).toHaveValue("15000.00");
   await seccion.getByLabel("Forma de pago").selectOption("Transferencia");
   await seccion.getByLabel("Referencia (opcional)").fill("OP-123");
   // El comprobante se adjunta al registrar el pago. Sin almacenamiento de archivos (como en esta base
@@ -383,5 +386,88 @@ test("Editar reserva da acceso a cargar el pago y, ya pagada, no lo vuelve a ofr
   expect(pagada.payment?.method).toBe("Transferencia");
 
   await page.goto(`/admin/reservas/${codes.editar}/editar`);
-  await expect(page.getByRole("region", { name: "Cargar pago" })).toHaveCount(0);
+  await expect(seccion.getByRole("button", { name: "Registrar pago" })).toHaveCount(0);
+  await expect(seccion.getByLabel("Forma de pago", { exact: true })).toHaveValue("Transferencia");
+});
+
+test("detalle y edición conservan las secciones, el medio histórico y el acceso directo al documento", async ({ page }) => {
+  const code = codes.pagadaSinArchivo;
+  await db.reservation.update({ where: { code }, data: {
+    payment: { update: { method: "tr" } }, passenger: { update: { documentId: "" } }
+  } });
+  const ruta = `/admin/reservas/${code}`;
+  const secciones = ["Viaje y traslado", "Pasajero y contacto", "Pasajeros y equipaje", "Origen e historial", "Pago y comprobante"];
+  await page.goto(ruta);
+  for (const editar of [false, true]) {
+    if (editar) {
+      await page.getByRole("link", { name: "Completar documento" }).click();
+      await expect(page).toHaveURL(new RegExp(`${code}/editar#documento$`));
+      await expect(page.locator("#documento")).toBeInViewport();
+      await expect(page.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
+      await expect(page.getByLabel("Forma de pago", { exact: true })).toHaveValue("Transferencia");
+    } else {
+      await expect(page.getByRole("region", { name: "Pago y comprobante" })).toContainText("Transferencia");
+    }
+    await expect(page.locator(".ficha-seccion h2")).toHaveText(secciones);
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 820 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      const viaje = (await page.getByRole("region", { name: "Viaje y traslado" }).boundingBox())!;
+      const pago = (await page.getByRole("region", { name: "Pago y comprobante" }).boundingBox())!;
+      if (width === 1280) expect(pago.x).toBeGreaterThanOrEqual(viaje.x + viaje.width);
+      else {
+        expect(pago.x).toBe(viaje.x);
+        await page.getByRole("link", { name: "Ver pago" }).click();
+        const titulo = page.getByRole("heading", { name: "Pago y comprobante" });
+        await expect(titulo).toBeInViewport();
+        await expect.poll(() => titulo.evaluate(elemento => {
+          const caja = elemento.getBoundingClientRect();
+          return elemento.contains(document.elementFromPoint(caja.left + caja.width / 2, caja.top + caja.height / 2));
+        })).toBe(true);
+      }
+    }
+  }
+  await page.locator("#documento").fill("30111223");
+  await page.getByLabel("Referencia (opcional)").fill("FICHA-01");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByRole("status")).toContainText("Cambios guardados");
+  await expect(page.getByRole("region", { name: "Pasajero y contacto" })).toContainText("30111223");
+  await expect(page.getByRole("region", { name: "Pago y comprobante" })).toContainText("FICHA-01");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(page.url()).origin });
+  await page.getByRole("button", { name: "Copiar código" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code);
+  const guardada = await db.reservation.findUniqueOrThrow({ where: { code }, include: { passenger: true, payment: true } });
+  expect(guardada).toMatchObject({ passenger: { documentId: "30111223" }, payment: { status: "APPROVED", method: "tr", externalRef: "FICHA-01" } });
+});
+
+test("sólo administración puede ver y validar la documentación en ambas fichas", async ({ page }) => {
+  const ruta = `/admin/reservas/${codes.documentacion}`;
+  const archivo = "documento-de-prueba.png";
+  await db.reservation.update({ where: { code: codes.documentacion }, data: {
+    status: "DOCUMENTATION_PENDING", totalCents: 0,
+    payment: { update: { provider: "DISABILITY_DOCUMENT", amountCents: 0, receiptFileName: archivo,
+      receiptBlobPathname: `local/${archivo}`, receiptUploadedAt: new Date() } }
+  } });
+  const secretaria = await db.user.create({ data: {
+    email: `secretaria-${suffix}@example.com`, role: "SECRETARY", isActive: true, passwordHash: await bcrypt.hash(password, 4)
+  } });
+  for (const admin of [true, false]) {
+    if (!admin) expect((await page.request.post("/api/v1/auth/login", { data: { email: secretaria.email, password } })).ok()).toBe(true);
+    for (const path of [ruta, `${ruta}/editar`]) {
+      await page.goto(path);
+      const panel = page.getByRole("region", { name: "Pago y comprobante" });
+      await expect(panel).toContainText("Sin cargo");
+      if (admin) {
+        await expect(panel.getByRole("link", { name: "Abrir original" })).toBeVisible();
+        await expect(panel.getByRole("button", { name: "Aprobar documentación" })).toBeEnabled();
+        await expect(panel.getByRole("button", { name: "Rechazar documentación" })).toBeEnabled();
+      } else {
+        await expect(panel.getByRole("link", { name: "Abrir original" })).toHaveCount(0);
+        await expect(panel.locator("button, input[type=file]")).toHaveCount(0);
+        expect(await page.content()).not.toContain(archivo);
+      }
+      await page.getByText("Más acciones", { exact: true }).click();
+      await expect(page.getByRole("button", { name: "Borrar reserva" })).toHaveCount(admin ? 1 : 0);
+    }
+  }
 });

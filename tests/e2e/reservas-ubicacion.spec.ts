@@ -123,6 +123,7 @@ test("Chapelco descarta el punto al cambiar el texto y guarda el hotel elegido",
   await expect(page.getByRole("link", { name: "Ver punto en el mapa" })).toHaveAttribute("href", mapUrl);
   await login(page);
   await page.goto(`/admin${new URL(page.url()).pathname}`);
+  await page.getByText("Ver mapa", { exact: true }).click();
   await expect(page.getByRole("link", { name: "Abrir en OpenStreetMap" })).toHaveAttribute("href", mapUrl);
   await expect(page.getByTitle("Ubicación de la dirección en OpenStreetMap")).toHaveAttribute("src",
     /^https:\/\/www\.openstreetmap\.org\/export\/embed\.html\?.*marker=-40\.15%2C-71\.35/);

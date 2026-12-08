@@ -1,5 +1,6 @@
 "use client";
 
+import { FichaLayout, SeccionFicha, type ContenidoFicha } from "./ficha-layout";
 import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
 import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
 import { ReferralAgencyField } from "@/components/referral-agency-field";
@@ -23,6 +24,7 @@ import { ServiceMoveFields, type ServiceMoveDraft } from "./service-move-fields"
 import type { ServiceMove } from "./editar/service-options";
 
 type ReservationEditFormProps = {
+  ficha: ContenidoFicha;
   cobros?: string;
   action: (state: AdminFormState, formData: FormData) => Promise<AdminFormState>;
   code: string;
@@ -56,12 +58,12 @@ type ReservationEditFormProps = {
   };
   /** Pasar a otra salida, vuelo o fecha. `undefined` en una reserva cancelada (primero se restituye). */
   service?: ServiceMove;
-  privateAirport?: boolean;
+  airport: boolean;
   transfer?: { address: string; point: PickupPoint | null; notes: string; name: string; airport: boolean; direction?: string; coverage: AirportCoverage };
 };
 
-export function ReservationEditForm({ cobros, action, code, passenger, privateAirport, transfer, financial, referredBy: initialReferredBy, counts, service }: ReservationEditFormProps) {
-  const formRef = useRef<HTMLFormElement>(null);
+export function ReservationEditForm({ ficha, cobros, action, code, passenger, airport, transfer, financial, referredBy: initialReferredBy, counts, service }: ReservationEditFormProps) {
+  const fichaRef = useRef<HTMLDivElement>(null);
   const [move, setMove] = useState<ServiceMoveDraft>(null);
   const [serviceIncomplete, setServiceIncomplete] = useState(false);
   const [draft, setDraft] = useState<PassengerDraft>({ ...passenger, nationality: passenger.nationality ?? "" });
@@ -170,7 +172,7 @@ export function ReservationEditForm({ cobros, action, code, passenger, privateAi
   const needsAcknowledgement = Boolean(counts?.paymentApproved && totalChanged && !priceChanged);
   const hasChanges = changedPassenger.length > 0 || addressChanged || notesChanged || pickupNameChanged || referredByChanged
     || countChanged || minorsChanged || luggageChanged || boardingChanged || dropoffChanged || moved || priceChanged || methodChanged || referenceChanged;
-  const savePickup = canSavePickup(addressChanged, pickup, { airport: Boolean(privateAirport || transfer?.airport), outside });
+  const savePickup = canSavePickup(addressChanged, pickup, { airport, outside });
   const priceInputError = priceChanged && !reservationPriceCents.safeParse(parseReservationPrice(total)).success
     ? reservationPriceError : undefined;
   const canSave = hasChanges && countsValid && !serviceIncomplete && !priceInputError && (!needsAcknowledgement || acknowledged) && savePickup;
@@ -235,13 +237,13 @@ export function ReservationEditForm({ cobros, action, code, passenger, privateAi
 
   useEffect(() => {
     if (Object.keys(state.fieldErrors).length) {
-      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')?.focus();
+      fichaRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')?.focus();
     }
   }, [state]);
 
   const errors = Object.fromEntries(Object.entries(state.fieldErrors).filter(([field]) => !correctedFields[field]));
   const countError = countTouched && !countInRange
-    ? "Ingresá una cantidad válida de pasajeros." : counts?.disability && minorsError ? minorsError : errors.passengerCount;
+    ? `Ingresá una cantidad entera entre 1 y ${MAX_STORED_PASSENGERS} pasajeros.` : counts?.disability && minorsError ? minorsError : errors.passengerCount;
   const minorRangeError = "Ingresá una cantidad válida de menores.";
   const halfError = minorsTouched && !validMinorCount(parsedHalf) ? minorRangeError : errors.halfFareCount;
   const freeError = minorsTouched && !validMinorCount(parsedFree) ? minorRangeError : errors.freeFareCount;
@@ -252,203 +254,218 @@ export function ReservationEditForm({ cobros, action, code, passenger, privateAi
   const totalError = needsAcknowledgement && !acknowledged
     ? "Confirmá la diferencia del total antes de guardar." : errors.totalChange;
 
-  return (
-    <form ref={formRef} className="admin-form-grid reservation-edit-form" action={formAction} noValidate
-      onChange={(event) => {
-        const target = event.target;
-        if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) {
-          clearFieldErrors(target.name);
-          if (["passengerCount", "halfFareCount", "freeFareCount"].includes(target.name)) {
-            clearFieldErrors("passengerCount", "halfFareCount", "freeFareCount", "minors", "totalChange");
-          }
-        }
-      }}>
-      <h3 className="reservation-edit-wide">Pasajero</h3>
-      <PassengerFields passenger={draft} errors={errors} disabled={pending} optionalDocument={Boolean(transfer?.airport)}
-        onChange={(field, value) => setDraft((current) => ({ ...current, [field]: value }))} />
-      {service ? (
-        <>
-          <h3 className="reservation-edit-wide">
-            {service.mode === "SEATED" ? "Salida" : service.mode === "AIRPORT" ? "Vuelo" : "Fecha y franja"}
-          </h3>
-          <ServiceMoveFields service={service} disabled={pending} error={errors.move} dateError={errors.serviceDate} slotError={errors.ascentSlot}
-            onChange={(draft, incomplete = false) => {
-              setMove(draft);
-              setServiceIncomplete(incomplete);
-              setAcknowledged(false);
-              clearFieldErrors("move", "serviceDate", "ascentSlot", "totalChange");
-            }} />
-        </>
-      ) : null}
-      {counts ? (
-        <>
-          <h3 className="reservation-edit-wide">Cantidad de pasajeros</h3>
-          <label>
-            Lugares que ocupa la reserva
-            <input name="passengerCount" type="number" inputMode="numeric" min={1} max={MAX_STORED_PASSENGERS} step={1}
-              value={passengerCount} disabled={pending || countsLocked}
-              aria-invalid={Boolean(countError)}
-              aria-describedby={countError ? "reservation-count-error" : undefined}
-              onChange={(event) => { setPassengerCount(event.target.value); setAcknowledged(false); }} />
-            <small>
-              {countsLocked
-                ? "Hay un comprobante por revisar: resolvé el pago para cambiar pasajeros, menores, bajada o equipaje."
-                : `Es la cantidad que sale en la orden de servicio y la que ocupa lugares en el ${counts.airport ? "vuelo" : "servicio"}. No puede superar los lugares libres.`}
-            </small>
-            <FieldError id="reservation-count-error" message={countError} />
-          </label>
-          {counts.disability ? (
-            <p className="muted">Tarifa sin cargo por discapacidad: es para un solo pasajero, sin menores.</p>
-          ) : (
-            <>
-              <label>
-                Media tarifa (4 a 8 años)
-                <input name="halfFareCount" type="number" inputMode="numeric" min={0} max={MAX_STORED_PASSENGERS} step={1}
-                  value={halfFare} disabled={pending || countsLocked}
-                  aria-invalid={Boolean(halfError || combinedMinorsError)}
-                  aria-describedby={[halfError && "reservation-half-error", combinedMinorsError && "reservation-minors-error"].filter(Boolean).join(" ") || undefined}
-                  onChange={(event) => { setHalfFare(event.target.value); setAcknowledged(false); }} />
-                <FieldError id="reservation-half-error" message={halfError} />
-              </label>
-              <label>
-                Sin cargo (menores de 4)
-                <input name="freeFareCount" type="number" inputMode="numeric" min={0} max={MAX_STORED_PASSENGERS} step={1}
-                  value={freeFare} disabled={pending || countsLocked}
-                  aria-invalid={Boolean(freeError || combinedMinorsError)}
-                  aria-describedby={[freeError && "reservation-free-error", combinedMinorsError && "reservation-minors-error"].filter(Boolean).join(" ") || undefined}
-                  onChange={(event) => { setFreeFare(event.target.value); setAcknowledged(false); }} />
-                <FieldError id="reservation-free-error" message={freeError} />
-              </label>
-              <p className="reservation-edit-wide muted">
-                Los menores van dentro de los lugares de la reserva y tiene que quedar al menos un pasajero de tarifa entera.
-              </p>
-              <FieldError id="reservation-minors-error" message={combinedMinorsError} />
-            </>
-          )}
-          {counts.route.bookingMode === "SEATED" && !otraRuta && (
-            <>
-              <SegmentStopFields route={counts.route} boarding={boarding} dropoff={dropoff} disabled={pending || countsLocked}
-                dropoffErrorId={errors.dropoffStop ? "reservation-dropoff-error" : undefined}
-                onChange={(start, end) => { setBoarding(start); setDropoff(end); setAcknowledged(false); }} />
-              <FieldError id="reservation-dropoff-error" message={errors.dropoffStop} />
-            </>
-          )}
-          {counts.airport ? (
-            <label>
-              Equipaje deportivo (bultos)
-              <input name="sportsLuggageCount" type="number" inputMode="numeric" min={0} max={MAX_SPORTS_LUGGAGE} step={1}
-                value={sportsLuggage} disabled={pending || countsLocked}
-                aria-invalid={Boolean(luggageError)}
-                aria-describedby={luggageError ? "reservation-luggage-error" : undefined}
-                onChange={(event) => { setSportsLuggage(event.target.value); setAcknowledged(false); }} />
-              <small>
-                {charges?.sportsLuggageUnitCents
-                  ? `${money(charges.sportsLuggageUnitCents)} por bulto: el total se recalcula con ese precio.`
-                  : "Equipaje deportivo incluido."}
-              </small>
-              <FieldError id="reservation-luggage-error" message={luggageError} />
-            </label>
-          ) : null}
-          {counts.airport && zoneChanged ? (
-            <p className="reservation-edit-wide form-alert" role="status">
-              {zoneNext > 0
-                ? `El punto nuevo está en la zona con recargo: se suman ${money(zoneNext)}.`
-                : `El punto nuevo ya no está en la zona con recargo: se descuentan ${money(zoneNow)}.`}
-            </p>
-          ) : counts.airport && zoneNow > 0 ? (
-            <p className="reservation-edit-wide muted">Recargo por zona incluido en el total: {money(zoneNow)}. Si movés el punto fuera de esa zona, se descuenta.</p>
-          ) : null}
-        </>
-      ) : null}
-      {transfer ? (
-        <>
-          <h3 className="reservation-edit-wide">{transfer.direction === "ARRIVAL" ? "Dirección de destino" : "Dirección de búsqueda"}</h3>
-          <label className="reservation-edit-wide">
-            Nombre del lugar (hotel, cabaña…)
-            <input name="pickupName" maxLength={120} value={pickupName} disabled={pending}
-              placeholder="Opcional: sale en la orden del chofer junto al domicilio"
-              aria-invalid={Boolean(errors.pickupName)} aria-describedby={errors.pickupName ? "reservation-pickup-name-error" : undefined}
-              onChange={(event) => setPickupName(event.target.value)} />
-            <FieldError id="reservation-pickup-name-error" message={errors.pickupName} />
-          </label>
-          <PickupAddressFields pickup={pickup} coverage={transfer.coverage} airport={transfer.airport}
-            changed={addressChanged} outside={outside} disabled={pending} addressError={errors.address} pointError={errors.pickupPoint}
-            onChange={(next) => { setPickup(next); clearFieldErrors("address", "pickupPoint", "totalChange"); }}
-            onLodgingName={(name) => { setPickupName(name); clearFieldErrors("pickupName"); }} />
-          <label className="reservation-edit-wide">
-            Notas del traslado
-            <textarea name="notes" maxLength={300} value={notes} disabled={pending}
-              aria-invalid={Boolean(errors.notes)} aria-describedby={errors.notes ? "reservation-notes-error" : undefined}
-              onChange={(event) => setNotes(event.target.value)} />
-            <FieldError id="reservation-notes-error" message={errors.notes} />
-          </label>
-        </>
-      ) : null}
-      <h3 className="reservation-edit-wide">Origen de la venta</h3>
-      <ReferralAgencyField value={referredBy} disabled={pending} onChange={setReferredBy} />
-      {proposal && !priceChanged && movesTotal ? (
-        <div className="reservation-edit-wide">
-          {proposal.seRecalcula ? (
-            <p className={needsAcknowledgement ? "form-alert error" : "muted"} role="status">
-              {needsAcknowledgement ? "El pago ya está aprobado. " : ""}
-              El total pasa de {money(counts!.totalCents)} a <strong>{money(proposal.totalCents)}</strong>
-              {proposal.deltaCents !== 0 ? ` (diferencia ${proposal.deltaCents > 0 ? "+" : "−"}${money(Math.abs(proposal.deltaCents))})` : ""}.
-              {needsAcknowledgement ? " Se actualiza también el monto del pago." : ""}
-            </p>
-          ) : (
-            <p className="muted">
-              El precio de esta reserva no sale del cálculo automático (está corregido a mano o tiene una tarifa
-              especial): cambiar pasajeros, menores, bajada o adicionales no lo modifica.
-            </p>
-          )}
-          {needsAcknowledgement ? (
-            <label className="checkbox-row">
-              <input type="checkbox" name="totalChange" checked={acknowledged} disabled={pending}
-                aria-invalid={Boolean(totalError)} aria-describedby={totalError ? "reservation-total-change-error" : undefined}
-                onChange={(event) => setAcknowledged(event.target.checked)} />
-              Confirmo la diferencia del total y la actualización del pago
-            </label>
-          ) : null}
-          <FieldError id="reservation-total-change-error" message={totalError} />
-        </div>
-      ) : <FieldError id="reservation-total-change-error" message={errors.totalChange} />}
-      {financial ? (
-        <>
-          <h3 className="reservation-edit-wide">{financial.operation === "correctPayment" ? "Pago registrado" : "Precio"}</h3>
+  return <div ref={fichaRef}>
+    <FichaLayout estado={ficha.estado} acciones={ficha.acciones}
+      principal={<button form="editar-reserva" type="submit" className="button" disabled={pending || !canSave}
+        aria-describedby={saveBlockedReason ? "reservation-save-blocked" : undefined}>{pending ? "Guardando…" : "Guardar cambios"}</button>}
+      pago={<>
+        {ficha.resumenPago}
+        {financial && <div className="admin-form-grid ficha-finanzas">
           <label className="span-2">
             Precio total ({financial.currency})
-            <input name="customPrice" inputMode="decimal" value={total} disabled={pending}
+            <input form="editar-reserva" name="customPrice" inputMode="decimal" value={total} disabled={pending}
               aria-invalid={Boolean(priceError)}
               aria-describedby={priceError ? "reservation-price-error" : undefined}
-              onChange={(event) => setTotal(event.target.value)} />
+              onChange={(event) => { setTotal(event.target.value); clearFieldErrors("customPrice"); }} />
             <FieldError id="reservation-price-error" message={priceError} />
           </label>
           {financial.operation === "correctPayment" ? (
             <>
-              <FormaDePagoCampo value={method} onValueChange={setMethod} disabled={pending}
+              <FormaDePagoCampo form="editar-reserva" value={method} onValueChange={(value) => { setMethod(value); clearFieldErrors("method"); }} disabled={pending}
                 errorId={errors.method ? "reservation-method-error" : undefined} />
               <FieldError id="reservation-method-error" message={errors.method} />
               <label>Referencia (opcional)
-                <input name="reference" maxLength={120} value={reference} disabled={pending}
+                <input form="editar-reserva" name="reference" maxLength={120} value={reference} disabled={pending}
                   aria-invalid={Boolean(errors.reference)} aria-describedby={errors.reference ? "reservation-reference-error" : undefined}
-                  onChange={(event) => setReference(event.target.value)} />
+                  onChange={(event) => { setReference(event.target.value); clearFieldErrors("reference"); }} />
                 <FieldError id="reservation-reference-error" message={errors.reference} />
               </label>
             </>
           ) : null}
-        </>
-      ) : null}
-      {!hasChanges && countsValid && savePickup && !serviceIncomplete && !pending ? <p className="muted reservation-edit-wide" role="status">No hay cambios para guardar.</p> : null}
-      {saveBlockedReason ? (
-        <p className="form-alert error reservation-edit-wide" role="status" id="reservation-save-blocked">{saveBlockedReason}</p>
-      ) : null}
-      <div className="form-actions reservation-edit-wide">
-        <button type="submit" className="button" disabled={pending || !canSave}
-          aria-describedby={saveBlockedReason ? "reservation-save-blocked" : undefined}>
-          {pending ? "Guardando…" : "Guardar cambios"}
-        </button>
-      </div>
-      <AdminFormAlert state={state} />
-    </form>
-  );
+        </div>}
+        {(priceChanged || totalChanged) && <p className="ficha-aviso" role="status">
+          {totalChanged && !priceChanged && proposal ? `Total al guardar: ${money(proposal.totalCents)}. ` : ""}
+          Guardá el precio antes de operar sobre el pago.
+        </p>}
+        <fieldset className="ficha-operaciones-campo" aria-label="Acciones del pago" disabled={priceChanged || totalChanged || pending}>
+          {ficha.operacionesPago}
+        </fieldset>
+      </>}>
+      <form id="editar-reserva" className="reservation-edit-form" action={formAction} noValidate
+        onChange={(event) => {
+          const target = event.target;
+          if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) {
+            clearFieldErrors(target.name);
+            if (["passengerCount", "halfFareCount", "freeFareCount"].includes(target.name)) {
+              clearFieldErrors("passengerCount", "halfFareCount", "freeFareCount", "minors", "totalChange");
+            }
+          }
+        }}>
+        <SeccionFicha id="viaje" titulo="Viaje y traslado">
+          {ficha.viaje}
+          <div className="admin-form-grid">
+            {service ? (
+              <>
+                <h3 className="reservation-edit-wide">
+                  {service.mode === "SEATED" ? "Cambiar salida" : service.mode === "AIRPORT" ? "Cambiar vuelo" : "Cambiar fecha y franja"}
+                </h3>
+                <ServiceMoveFields service={service} disabled={pending} error={errors.move} dateError={errors.serviceDate} slotError={errors.ascentSlot}
+                  onChange={(draft, incomplete = false) => {
+                    setMove(draft);
+                    setServiceIncomplete(incomplete);
+                    setAcknowledged(false);
+                    clearFieldErrors("move", "serviceDate", "ascentSlot", "totalChange");
+                  }} />
+              </>
+            ) : null}
+            {counts && counts.route.bookingMode === "SEATED" && !otraRuta && (
+              <>
+                <SegmentStopFields route={counts.route} boarding={boarding} dropoff={dropoff} disabled={pending || countsLocked}
+                  dropoffErrorId={errors.dropoffStop ? "reservation-dropoff-error" : undefined}
+                  onChange={(start, end) => { setBoarding(start); setDropoff(end); setAcknowledged(false); }} />
+                <FieldError id="reservation-dropoff-error" message={errors.dropoffStop} />
+              </>
+            )}
+            {transfer ? (
+              <>
+                <h3 className="reservation-edit-wide">{transfer.direction === "ARRIVAL" ? "Dirección de destino" : "Dirección de búsqueda"}</h3>
+                <label className="reservation-edit-wide">
+                  Nombre del lugar (hotel, cabaña…)
+                  <input name="pickupName" maxLength={120} value={pickupName} disabled={pending}
+                    placeholder="Opcional: sale en la orden del chofer junto al domicilio"
+                    aria-invalid={Boolean(errors.pickupName)} aria-describedby={errors.pickupName ? "reservation-pickup-name-error" : undefined}
+                    onChange={(event) => setPickupName(event.target.value)} />
+                  <FieldError id="reservation-pickup-name-error" message={errors.pickupName} />
+                </label>
+                <PickupAddressFields pickup={pickup} coverage={transfer.coverage} airport={transfer.airport}
+                  changed={addressChanged} outside={outside} disabled={pending} addressError={errors.address} pointError={errors.pickupPoint}
+                  onChange={(next) => { setPickup(next); clearFieldErrors("address", "pickupPoint", "totalChange"); }}
+                  onLodgingName={(name) => { setPickupName(name); clearFieldErrors("pickupName"); }} />
+                <label className="reservation-edit-wide">
+                  Notas del traslado
+                  <textarea name="notes" maxLength={300} value={notes} disabled={pending}
+                    aria-invalid={Boolean(errors.notes)} aria-describedby={errors.notes ? "reservation-notes-error" : undefined}
+                    onChange={(event) => setNotes(event.target.value)} />
+                  <FieldError id="reservation-notes-error" message={errors.notes} />
+                </label>
+              </>
+            ) : null}
+          </div>
+        </SeccionFicha>
+        <SeccionFicha id="contacto" titulo="Pasajero y contacto" accion={ficha.whatsapp}>
+          <div className="admin-form-grid">
+            <PassengerFields passenger={draft} errors={errors} disabled={pending} optionalDocument={airport}
+              onChange={(field, value) => setDraft((current) => ({ ...current, [field]: value }))} />
+          </div>
+        </SeccionFicha>
+        <SeccionFicha id="pasajeros" titulo="Pasajeros y equipaje">
+          {counts ? <div className="admin-form-grid">
+            <label>
+              Lugares que ocupa la reserva
+              <input name="passengerCount" type="number" inputMode="numeric" min={1} max={MAX_STORED_PASSENGERS} step={1}
+                value={passengerCount} disabled={pending || countsLocked}
+                aria-invalid={Boolean(countError)}
+                aria-describedby={countError ? "reservation-count-error" : undefined}
+                onChange={(event) => { setPassengerCount(event.target.value); setAcknowledged(false); }} />
+              <small>
+                {countsLocked
+                  ? "Hay un comprobante por revisar: resolvé el pago para cambiar pasajeros, menores, bajada o equipaje."
+                  : `Es la cantidad que sale en la orden de servicio y la que ocupa lugares en el ${counts.airport ? "vuelo" : "servicio"}. No puede superar los lugares libres.`}
+              </small>
+              <FieldError id="reservation-count-error" message={countError} />
+            </label>
+            {counts.disability ? (
+              <p className="muted">Tarifa sin cargo por discapacidad: es para un solo pasajero, sin menores.</p>
+            ) : (
+              <>
+                <label>
+                  Media tarifa (4 a 8 años)
+                  <input name="halfFareCount" type="number" inputMode="numeric" min={0} max={MAX_STORED_PASSENGERS} step={1}
+                    value={halfFare} disabled={pending || countsLocked}
+                    aria-invalid={Boolean(halfError || combinedMinorsError)}
+                    aria-describedby={[halfError && "reservation-half-error", combinedMinorsError && "reservation-minors-error"].filter(Boolean).join(" ") || undefined}
+                    onChange={(event) => { setHalfFare(event.target.value); setAcknowledged(false); }} />
+                  <FieldError id="reservation-half-error" message={halfError} />
+                </label>
+                <label>
+                  Sin cargo (menores de 4)
+                  <input name="freeFareCount" type="number" inputMode="numeric" min={0} max={MAX_STORED_PASSENGERS} step={1}
+                    value={freeFare} disabled={pending || countsLocked}
+                    aria-invalid={Boolean(freeError || combinedMinorsError)}
+                    aria-describedby={[freeError && "reservation-free-error", combinedMinorsError && "reservation-minors-error"].filter(Boolean).join(" ") || undefined}
+                    onChange={(event) => { setFreeFare(event.target.value); setAcknowledged(false); }} />
+                  <FieldError id="reservation-free-error" message={freeError} />
+                </label>
+                <p className="reservation-edit-wide muted">
+                  Los menores van dentro de los lugares de la reserva y tiene que quedar al menos un pasajero de tarifa entera.
+                </p>
+                <FieldError id="reservation-minors-error" message={combinedMinorsError} />
+              </>
+            )}
+            {counts.airport ? (
+              <label>
+                Equipaje deportivo (bultos)
+                <input name="sportsLuggageCount" type="number" inputMode="numeric" min={0} max={MAX_SPORTS_LUGGAGE} step={1}
+                  value={sportsLuggage} disabled={pending || countsLocked}
+                  aria-invalid={Boolean(luggageError)}
+                  aria-describedby={luggageError ? "reservation-luggage-error" : undefined}
+                  onChange={(event) => { setSportsLuggage(event.target.value); setAcknowledged(false); }} />
+                <small>
+                  {charges?.sportsLuggageUnitCents
+                    ? `${money(charges.sportsLuggageUnitCents)} por bulto: el total se recalcula con ese precio.`
+                    : "Equipaje deportivo incluido."}
+                </small>
+                <FieldError id="reservation-luggage-error" message={luggageError} />
+              </label>
+            ) : null}
+            {counts.airport && zoneChanged ? (
+              <p className="reservation-edit-wide form-alert" role="status">
+                {zoneNext > 0
+                  ? `El punto nuevo está en la zona con recargo: se suman ${money(zoneNext)}.`
+                  : `El punto nuevo ya no está en la zona con recargo: se descuentan ${money(zoneNow)}.`}
+              </p>
+            ) : counts.airport && zoneNow > 0 ? (
+              <p className="reservation-edit-wide muted">Recargo por zona incluido en el total: {money(zoneNow)}. Si movés el punto fuera de esa zona, se descuenta.</p>
+            ) : null}
+          </div> : ficha.ocupacion}
+          {ficha.adicionales}
+          {proposal && !priceChanged && movesTotal ? (
+            <div className="reservation-edit-wide">
+              {proposal.seRecalcula ? (
+                <p className={needsAcknowledgement ? "form-alert error" : "muted"} role="status">
+                  {needsAcknowledgement ? "El pago ya está aprobado. " : ""}
+                  El total pasa de {money(counts!.totalCents)} a <strong>{money(proposal.totalCents)}</strong>
+                  {proposal.deltaCents !== 0 ? ` (diferencia ${proposal.deltaCents > 0 ? "+" : "−"}${money(Math.abs(proposal.deltaCents))})` : ""}.
+                  {needsAcknowledgement ? " Se actualiza también el monto del pago." : ""}
+                </p>
+              ) : (
+                <p className="muted">
+                  El precio de esta reserva no sale del cálculo automático (está corregido a mano o tiene una tarifa
+                  especial): cambiar pasajeros, menores, bajada o adicionales no lo modifica.
+                </p>
+              )}
+              {needsAcknowledgement ? (
+                <label className="checkbox-row">
+                  <input type="checkbox" name="totalChange" checked={acknowledged} disabled={pending}
+                    aria-invalid={Boolean(totalError)} aria-describedby={totalError ? "reservation-total-change-error" : undefined}
+                    onChange={(event) => setAcknowledged(event.target.checked)} />
+                  Confirmo la diferencia del total y la actualización del pago
+                </label>
+              ) : null}
+              <FieldError id="reservation-total-change-error" message={totalError} />
+            </div>
+          ) : <FieldError id="reservation-total-change-error" message={errors.totalChange} />}
+        </SeccionFicha>
+        <SeccionFicha id="origen" titulo="Origen e historial">
+          <div className="admin-form-grid"><ReferralAgencyField value={referredBy} disabled={pending} onChange={setReferredBy} /></div>
+          {ficha.historial}
+        </SeccionFicha>
+        {!hasChanges && countsValid && savePickup && !serviceIncomplete && !pending ? <p className="muted reservation-edit-wide" role="status">No hay cambios para guardar.</p> : null}
+        {saveBlockedReason ? (
+          <p className="form-alert error reservation-edit-wide" role="status" id="reservation-save-blocked">{saveBlockedReason}</p>
+        ) : null}
+        <AdminFormAlert state={state} />
+      </form>
+    </FichaLayout>
+  </div>;
 }

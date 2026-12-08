@@ -89,7 +89,7 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   const recorded = privateStopsSchema.parse(saved.airportDetails?.privateStops);
   expect(recorded).toMatchObject(stops.map((destination, i) => ({ destination, passengers: i === 2 ? 1 : 2 })));
   expect(recorded.map(stop => stop.point ?? null)).toEqual([[-40.765, -71.644], null, null]);
-  await expect(page.locator("body")).toContainText("Traslado privado · paradas y nave");
+  await expect(page.getByRole("heading", { name: "Paradas del traslado privado" })).toBeVisible();
   await page.getByRole("button", { name: /Asignar nave y chofer · Traslado privado/ }).click();
   const modal = page.getByRole("dialog");
   await modal.getByRole("searchbox", { name: /^Nave para/ }).fill(vehicle.name);
@@ -146,15 +146,17 @@ test("editar la cantidad de pasajeros por parada conserva el precio del traslado
   expect(response.ok(), await response.text()).toBe(true);
   const { reservation } = await response.json();
   await page.goto(`/admin/reservas/${reservation.code}`);
-  const map = page.getByRole("region", { name: "Mapa del punto del traslado" });
-  await expect(map.getByRole("link", { name: "OpenStreetMap" })).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+  await page.getByText("Ver mapa de la parada 1", { exact: true }).click();
+  await expect(page.getByRole("link", { name: "Abrir en OpenStreetMap" })).toHaveAttribute("href", "https://www.openstreetmap.org/?mlat=-40.15&mlon=-71.35#map=17/-40.15/-71.35");
   await page.goto(`/admin/reservas/${reservation.code}/editar`);
+  await page.getByRole("button", { name: "Editar pasajeros y paradas" }).click();
   const first = page.getByLabel("Pasajeros en la parada 1", { exact: true });
   await expect(first).toHaveValue("1");
   await first.fill("65");
   await page.getByRole("button", { name: "Guardar pasajeros y paradas" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Traslado privado actualizado" })).toBeVisible();
   await page.reload();
+  await page.getByRole("button", { name: "Editar pasajeros y paradas" }).click();
   await expect(first).toHaveValue("65");
   await expect(page.getByLabel("Pasajeros en la parada 2", { exact: true })).toHaveValue("2");
   expect(await db.reservation.findUniqueOrThrow({ where: { code: reservation.code }, include: { airportDetails: true } }))
@@ -387,8 +389,15 @@ test("el tablero suma dos naves privadas y dos públicas con sus choferes en el 
     expect.objectContaining({ vehicleId: vans[1].id, driverId: drivers[1].id }),
     expect.objectContaining({ vehicleId: vans[3].id, driverId: drivers[3].id })
   ]));
+  const publica = await db.reservation.findFirstOrThrow({ where: { airportDetails: { flightId: flight.id, isPrivate: false } } });
+  await page.goto(`/admin/reservas/${publica.code}`);
+  const viaje = page.getByRole("region", { name: "Viaje y traslado" });
+  await expect(viaje).toContainText(`${vans[1].name} · ${drivers[1].name}`);
+  await expect(viaje).not.toContainText(relevo.name);
   const reserva = await db.reservation.findUniqueOrThrow({ where: { id: original.privateReservationId! } });
   await page.goto(`/admin/reservas/${reserva.code}`);
+  await expect(viaje).toContainText(`${relevo.name} · ${drivers[0].name}`);
+  await page.getByRole("button", { name: "Editar pasajeros y paradas" }).click();
   await anotarDireccion(page, "Destino 1", "Hotel del Lago");
   await page.getByRole("button", { name: "Guardar pasajeros y paradas", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Traslado privado actualizado" })).toBeVisible();
@@ -396,6 +405,7 @@ test("el tablero suma dos naves privadas y dos públicas con sus choferes en el 
   expect(editada.privateStops).toMatchObject([{ destination: "Hotel del Lago", passengers: 10 }]);
   expect(privateStopsSchema.parse(editada.privateStops)[0].point ?? null).toBeNull();
   expect(await db.airportVehicleAssignment.count({ where: { privateReservationId: reserva.id } })).toBe(2);
+  await page.getByRole("dialog", { name: "Pasajeros y paradas del traslado privado" }).getByRole("button", { name: "Cerrar" }).click();
   await page.getByRole("link", { name: "Administrar naves y choferes" }).click();
   await button.click();
   await privateSection.locator(":scope > summary").click();

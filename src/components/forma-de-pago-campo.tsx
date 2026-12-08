@@ -12,6 +12,7 @@ const iconosDePago = {
 };
 
 type Props = {
+  form?: string;
   defaultValue?: string;
   value?: string;
   onValueChange?: (value: string) => void;
@@ -20,7 +21,7 @@ type Props = {
   tarjetas?: boolean;
 };
 
-export function FormaDePagoCampo({ defaultValue = "", value, onValueChange, disabled, errorId, tarjetas = false }: Props) {
+export function FormaDePagoCampo({ form, defaultValue = "", value, onValueChange, disabled, errorId, tarjetas = false }: Props) {
   const labelId = useId();
   const [draft, setDraft] = useState(defaultValue);
   const method = value ?? draft;
@@ -46,7 +47,7 @@ export function FormaDePagoCampo({ defaultValue = "", value, onValueChange, disa
               const opcion = nombre === "Otro" ? "otro" : nombre === "Sin indicar" ? "" : nombre;
               return (
                 <label className="forma-pago-tarjeta" key={nombre}>
-                  <input type="radio" name={labelId} value={opcion} checked={(other ? "otro" : method) === opcion}
+                  <input form={form} type="radio" name={labelId} value={opcion} checked={(other ? "otro" : method) === opcion}
                     onChange={() => elegir(opcion)} />
                   <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{iconosDePago[nombre]}</svg>
                   <span>{nombre}</span>
@@ -54,10 +55,10 @@ export function FormaDePagoCampo({ defaultValue = "", value, onValueChange, disa
               );
             })}
           </div>
-          {!other && <input type="hidden" name="method" value={method} />}
+          {!other && <input form={form} type="hidden" name="method" value={method} />}
         </fieldset>
       ) : <label><span id={labelId}>Forma de pago</span>
-        <select aria-labelledby={labelId} name={other ? undefined : "method"} value={other ? "otro" : method} disabled={disabled}
+        <select form={form} aria-labelledby={labelId} name={other ? undefined : "method"} value={other ? "otro" : method} disabled={disabled}
           aria-invalid={Boolean(errorId)} aria-describedby={errorId}
           onChange={event => elegir(event.target.value)}>
           <option value="">Sin indicar</option>
@@ -66,7 +67,7 @@ export function FormaDePagoCampo({ defaultValue = "", value, onValueChange, disa
         </select>
       </label>}
       {other && <label>Otra forma de pago
-        <input name="method" value={method} onChange={event => change(event.target.value)}
+        <input form={form} name="method" value={method} onChange={event => change(event.target.value)}
           maxLength={60} disabled={disabled} aria-invalid={Boolean(errorId)} aria-describedby={errorId} />
       </label>}
     </>

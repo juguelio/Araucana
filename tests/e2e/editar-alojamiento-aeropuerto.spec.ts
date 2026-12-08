@@ -42,7 +42,9 @@ test("elegir el alojamiento guardado completa el nombre y permite guardar", asyn
   } });
 
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
+  await page.route("**/api/v1/airport/flights?**", route => route.fulfill({ json: { flights: [] } }));
   await page.goto(`/admin/reservas/${code}/editar`);
+  await expect(page.getByLabel("Vuelo", { exact: true }).locator("option:checked")).toContainText(flight.number);
   const save = page.getByRole("button", { name: "Guardar cambios" });
   await expect(save).toBeDisabled();
   await expect(page.getByText("No hay cambios para guardar.", { exact: true })).toBeVisible();

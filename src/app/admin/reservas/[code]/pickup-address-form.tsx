@@ -87,7 +87,7 @@ export function PickupAddressFields({ pickup, coverage, airport, changed, outsid
       <AirportPlaceSearch coverage={coverage} useGoogle={useGoogle} disabled={disabled}
         onChange={() => { setReference(null); }} onSelect={selectPlace}
         onUseText={airport ? useTypedText : undefined} />
-      <PickupMapSection hasPoint={Boolean(point)} disabled={disabled}>
+      <PickupMapSection hasPoint={Boolean(point) && changed} disabled={disabled} label={point ? "Ajustar ubicación" : "Ubicar en el mapa"}>
         {useGoogle ? (
           <AirportGooglePickup coverage={coverage} point={point} reference={reference} approximate={approximate}
             disabled={disabled} onPoint={markPoint} onUnavailable={() => setUseGoogle(false)} />

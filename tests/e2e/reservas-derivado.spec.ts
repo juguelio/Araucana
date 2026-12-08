@@ -71,11 +71,11 @@ test.beforeEach(async ({ page }) => {
 
 test("el detalle muestra «Derivado por» y distingue la venta directa", async ({ page }) => {
   await page.goto(`/admin/reservas/${conAgencia}`);
-  await expect(page.getByText("Derivado por:", { exact: false })).toBeVisible();
+  await expect(page.getByText("Derivado por", { exact: false })).toBeVisible();
   await expect(page.getByText(agencyName, { exact: true })).toBeVisible();
   await page.screenshot({ path: "/tmp/araucana-485-derivado.png", fullPage: true });
 
   await page.goto(`/admin/reservas/${sinAgencia}`);
-  await expect(page.getByText("Derivado por:", { exact: false })).toBeVisible();
-  await expect(page.getByText("Sin derivación", { exact: true })).toBeVisible();
+  await expect(page.getByText("Derivado por", { exact: false })).toBeVisible();
+  await expect(page.getByText("Venta directa", { exact: true })).toBeVisible();
 });

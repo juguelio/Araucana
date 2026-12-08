@@ -48,11 +48,15 @@ export function AdminNav({ grupos }: { grupos: AdminNavGrupo[] }) {
     };
   }, [medir]);
 
-  /** Al entrar a una sección, su enlace se trae a la vista: si está fuera de la tira, el menú
-   *  parecía no marcar nada. */
+  /** Centra el enlace en la tira horizontal y conserva la posición vertical de los enlaces con ancla. */
   useEffect(() => {
-    const activo = scroller.current?.querySelector('[aria-current="page"]');
-    activo?.scrollIntoView({ block: "nearest", inline: "center" });
+    const tira = scroller.current;
+    const activo = tira?.querySelector('[aria-current="page"]');
+    if (tira && activo && tira.scrollWidth > tira.clientWidth) {
+      const enlace = activo.getBoundingClientRect();
+      const centro = tira.getBoundingClientRect().left + tira.clientWidth / 2;
+      tira.scrollBy({ left: enlace.left + enlace.width / 2 - centro });
+    }
     medir();
   }, [pathname, medir]);
 
