@@ -318,6 +318,11 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
   const privateStopCounts = formData.has("privateStop") ? formData.getAll("privateStop").map((destination, index) => ({
     destination, previous: Number(previousStops[index]), passengers: Number(nextStops[index])
   })) : undefined;
+  let privateStopPlaces: unknown;
+  if (formData.has("privateStopPlaces")) {
+    try { privateStopPlaces = JSON.parse(value(formData, "privateStopPlaces")); }
+    catch { return errorState("Revisá los alojamientos de las paradas."); }
+  }
   const sportsLuggageCount = formData.has("sportsLuggageCount") ? value(formData, "sportsLuggageCount") : undefined;
   const halfFareCount = formData.has("halfFareCount") ? value(formData, "halfFareCount") : undefined;
   const freeFareCount = formData.has("freeFareCount") ? value(formData, "freeFareCount") : undefined;
@@ -341,14 +346,15 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
     reference: formData.has("reference") ? value(formData, "reference") : undefined
   } : undefined;
   if (!pickup && notes === undefined && referredBy === undefined && !financial
-    && passengerCount === undefined && !privateStopCounts && sportsLuggageCount === undefined && halfFareCount === undefined
+    && passengerCount === undefined && !privateStopCounts && !privateStopPlaces && sportsLuggageCount === undefined && halfFareCount === undefined
     && freeFareCount === undefined && boardingStop === undefined && dropoffStop === undefined && pickupName === undefined && !move && Object.keys(passenger).length === 0) {
     return errorState("No hay cambios para guardar.");
   }
 
   const command = reservationManagementSchema.safeParse({
     operation: "edit", passenger, pickup, notes, referredBy, financial,
-    passengerCount, privateStopCounts, sportsLuggageCount, halfFareCount, freeFareCount, boardingStop, dropoffStop, pickupName, move,
+    passengerCount, privateStopCounts, privateStopPlaces, previousPickupVersion: value(formData, "previousPickupVersion") || undefined,
+    sportsLuggageCount, halfFareCount, freeFareCount, boardingStop, dropoffStop, pickupName, move,
     acknowledgeTotalChange: formData.get("acknowledgeTotalChange") === "on",
     confirmedTotals: value(formData, "confirmedTotals") || undefined
   });
@@ -360,6 +366,7 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
       if (group === "financial" && field === "totalCents") errors.customPrice = reservationPriceError;
       if (group === "move" && (field === "flightId" || field === "scheduleId" || field === "mode")) errors.move = issue.message;
       if (group === "privateStopCounts") errors.privateStopCounts = "Ingresá al menos un pasajero por parada.";
+      if (group === "privateStopPlaces") errors.privateStopPlaces = "Revisá el alojamiento y el punto de cada parada.";
     }
     return errorState(Object.keys(errors).length ? "" : "Revisá los datos para guardar la reserva.", errors);
   }
@@ -400,7 +407,7 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
   for (const path of ["/admin/reservas", `/admin/reservas/${code}`, `/admin/reservas/${code}/editar`, `/reservas/${code}`, "/admin/aeropuerto", "/admin/chapelco", "/chofer", "/admin/contabilidad", "/admin/clientes", "/admin/reportes"]) {
     revalidatePath(path);
   }
-  if (value(formData, "origin") === "passenger-row") return successState("Cambios guardados.");
+  if (["passenger-row", "flight-row"].includes(value(formData, "origin"))) return successState("Cambios guardados.");
   if (formData.has("listQuery")) {
     const { path, query } = listadoDeVuelta(formData);
     redirect(reservationNotice(path, "Cambios guardados.", query));

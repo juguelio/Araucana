@@ -66,6 +66,7 @@ const fieldLabels: Record<string, string> = {
   amountCents: "Importe",
   currency: "Moneda",
   passengerCount: "Pasajeros",
+  "airport.privateStops": "Paradas del traslado privado",
   halfFareCount: "Pasajeros con media tarifa",
   freeFareCount: "Pasajeros sin cargo",
   seatNumber: "Asiento",

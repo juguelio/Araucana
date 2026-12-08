@@ -7,6 +7,7 @@ import { MapPointAddress } from "@/components/map-point-address";
 import { AirportDraggableMap } from "@/components/airport-draggable-map";
 import { AirportGooglePickup } from "@/components/airport-google-pickup";
 import { AirportPlaceSearch, type AirportSelectedPlace } from "@/components/airport-place-search";
+import { nombreDelLugarSugerido } from "@/app/reservar/[slug]/pickup-name";
 import type { PickupPrecision } from "@/lib/airport/place-suggestions";
 import { googlePickupConfigured } from "@/lib/airport/google-maps";
 import { OUTSIDE_PICKUP_ZONE, type AirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
@@ -26,9 +27,10 @@ type PickupAddressFieldsProps = {
   pointError?: string;
   onChange: (pickup: PickupAddressDraft) => void;
   onLodgingName: (name: string) => void;
+  replacingLodging?: boolean;
 };
 
-export function PickupAddressFields({ pickup, coverage, airport, changed, outside, disabled, addressError, pointError, onChange, onLodgingName }: PickupAddressFieldsProps) {
+export function PickupAddressFields({ pickup, coverage, airport, changed, outside, disabled, addressError, pointError, onChange, onLodgingName, replacingLodging = false }: PickupAddressFieldsProps) {
   const [approximate, setApproximate] = useState(false);
   const [precision, setPrecision] = useState<PickupPrecision | null>(null);
   const [reference, setReference] = useState<{ point: PickupPoint; approximate: boolean } | null>(null);
@@ -56,7 +58,8 @@ export function PickupAddressFields({ pickup, coverage, airport, changed, outsid
 
   function selectPlace(place: AirportSelectedPlace) {
     setManual(null);
-    if (place.lodgingName) onLodgingName(place.lodgingName.slice(0, 120));
+    if (replacingLodging) onLodgingName(nombreDelLugarSugerido(place));
+    else if (place.lodgingName) onLodgingName(place.lodgingName.slice(0, 120));
     const google = place.source === "google";
     // Google siempre resuelve el punto; las sugerencias sin coordenadas (calle del
     // nomenclador que ningún geocoder ubica) sólo completan el domicilio.
@@ -79,7 +82,8 @@ export function PickupAddressFields({ pickup, coverage, airport, changed, outsid
     setReference(null);
     setApproximate(false);
     setPrecision("none");
-    onChange({ address: text.trim().slice(0, maxLength), point: null, confirmed: false });
+    if (replacingLodging) onLodgingName("");
+    onChange({ address: text.slice(0, maxLength), point: null, confirmed: false });
   }
 
   return (
@@ -87,7 +91,7 @@ export function PickupAddressFields({ pickup, coverage, airport, changed, outsid
       <AirportPlaceSearch coverage={coverage} useGoogle={useGoogle} disabled={disabled}
         onChange={() => { setReference(null); }} onSelect={selectPlace}
         onUseText={airport ? useTypedText : undefined} />
-      <PickupMapSection hasPoint={Boolean(point) && changed} disabled={disabled} label={point ? "Ajustar ubicación" : "Ubicar en el mapa"}>
+      <PickupMapSection hasPoint={Boolean(reference) || (Boolean(point) && changed)} disabled={disabled} label={point ? "Ajustar ubicación" : "Ubicar en el mapa"}>
         {useGoogle ? (
           <AirportGooglePickup coverage={coverage} point={point} reference={reference} approximate={approximate}
             disabled={disabled} onPoint={markPoint} onUnavailable={() => setUseGoogle(false)} />
@@ -111,7 +115,11 @@ export function PickupAddressFields({ pickup, coverage, airport, changed, outsid
         {airport ? "Dirección o referencia (opcional)" : "Dirección"}
         <input name="address" autoComplete="street-address" maxLength={maxLength} value={address} disabled={disabled}
           aria-invalid={Boolean(textError)} aria-describedby={textError ? "reservation-pickup-address-error" : undefined}
-          onChange={(event) => { setManual(null); onChange({ ...pickup, address: event.target.value, confirmed: false }); }} />
+          onChange={(event) => {
+            if (replacingLodging) { useTypedText(event.target.value); return; }
+            setManual(null);
+            onChange({ ...pickup, address: event.target.value, confirmed: false });
+          }} />
         <FieldError id="reservation-pickup-address-error" message={textError} />
       </label>
       {showConfirmation ? (

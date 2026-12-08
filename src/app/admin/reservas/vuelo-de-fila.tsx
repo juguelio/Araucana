@@ -1,9 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import type { AdminReservationRowDto } from "@/lib/booking/types";
 import { RowModal } from "./row-modal";
+import { reservationNotice } from "./notices";
 
 const CambiarVuelo = dynamic(() => import("./cambiar-vuelo").then(mod => mod.CambiarVuelo), {
   loading: () => <p role="status">Cargando el selector de vuelos…</p>
@@ -22,6 +24,7 @@ type Props = {
 };
 
 export function VueloDeFila({ code, flightNumber, transfer, time, estimated, cancelled, subtitle, listQuery, children }: Props) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const toggle = useCallback((next: boolean) => {
@@ -60,7 +63,10 @@ export function VueloDeFila({ code, flightNumber, transfer, time, estimated, can
       <RowModal trigger={flight} triggerLabel={label} triggerClassName="reservas-vuelo-numero reservas-vuelo-boton"
         eyebrow="Traslado al aeropuerto" title="Cambiar vuelo" subtitle={`${subtitle} · ${flightNumber ? `Vuelo actual ${flightNumber}` : "Sin vuelo asignado"}`} modalClassName="reservas-modal-vuelo"
         open={open} onOpenChange={toggle}>
-        <CambiarVuelo code={code} transfer={transfer} listQuery={listQuery} />
+        <CambiarVuelo code={code} transfer={transfer} onSaved={() => {
+          toggle(false);
+          router.replace(reservationNotice("/admin/reservas", "Cambios guardados.", listQuery), { scroll: false });
+        }} />
       </RowModal>
       {children}
     </div>

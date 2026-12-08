@@ -61,7 +61,7 @@ export type TramoDeLaBarra = {
 };
 
 type Lugar = "CPC" | "SMA";
-type Campo = "desde" | "hacia" | "paradas-ida" | "paradas-vuelta" | Sentido;
+type Campo = "desde" | "hacia" | "alojamiento" | "paradas-ida" | "paradas-vuelta" | Sentido;
 
 /**
  * Las dos puntas del viaje se listan en Desde y en Hacia, pero **nunca el mismo lugar en las dos**:
@@ -150,8 +150,8 @@ export function TripSearchBar({
   onPedirOrden, onConfirmarCambio, onCancelarCambio, onFecha, onVuelo, agregarVuelta, quitarVueltaHref, lugaresExtra,
   onAbrirVuelos, locale = "es", abrirLaVuelta = false, openFirstFlight = false, unified = false, edicionDeVuelo
 }: {
-  /** En una reserva existente, se elige el vuelo desde la punta CPC y se conserva el domicilio. */
-  edicionDeVuelo?: { lugar: string; errorDeCarga?: ReactNode };
+  /** Edición administrativa: cada extremo abre el selector que le corresponde. */
+  edicionDeVuelo?: { lugar: string; alojamiento: ReactNode; errorDeCarga?: ReactNode; pieDeVuelos?: ReactNode };
   unified?: boolean;
   /** El sentido del viaje: define Desde/Hacia. Sin esto (un solo tramo) sale del único tramo. */
   orden?: Orden;
@@ -312,15 +312,17 @@ export function TripSearchBar({
         </span>
         {esCampoVuelo && <small className="trip-search-airport-flight">{vuelo
           ? `${vuelo.number} · ${horarioVisibleDelVuelo(vuelo, { indicarEstimada: true })}` : "Elegir vuelo"} ▾</small>}
+        {edicionDeVuelo && lugar === "SMA" && <small className="trip-search-airport-flight">Cambiar alojamiento&nbsp;▾</small>}
       </>
     );
     // Sin `onPedirOrden` el sentido no se puede cambiar acá: el lugar se muestra como dato del viaje.
-    if (esCampoVuelo) {
-      return <button type="button" className="trip-search-field trip-search-place" data-campo={sentidoBase}
-        data-abierto={abierto === sentidoBase || undefined} aria-expanded={abierto === sentidoBase}
-        aria-controls={panelId} onClick={() => alternar(sentidoBase)}>{contenido}</button>;
+    if (edicionDeVuelo) {
+      const panel = esCampoVuelo ? sentidoBase : "alojamiento";
+      return <button type="button" className="trip-search-field trip-search-place" data-campo={panel}
+        data-abierto={abierto === panel || undefined} aria-expanded={abierto === panel}
+        aria-controls={panelId} onClick={() => alternar(panel)}>{contenido}</button>;
     }
-    if (lugaresFijos || edicionDeVuelo) {
+    if (lugaresFijos) {
       return (
         <div className="trip-search-field trip-search-place" data-campo={campo} data-fijo="true">
           {contenido}
@@ -669,7 +671,7 @@ export function TripSearchBar({
           id={panelId}
           role="group"
           data-paso={recienPaso && abierto === recienPaso ? "siguiente" : undefined}
-          aria-label={tituloParadas || (tramoAbierto ? tramoAbierto.titulo : abierto === "desde" ? t("Desde", "From", "Origem") : t("Hacia", "To", "Destino"))}
+          aria-label={abierto === "alojamiento" ? "Alojamiento del pasajero" : tituloParadas || (tramoAbierto ? tramoAbierto.titulo : abierto === "desde" ? t("Desde", "From", "Origem") : t("Hacia", "To", "Destino"))}
         >
           {!edicionDeVuelo && <button type="button" className="trip-search-close" aria-label="Cerrar" onClick={() => setAbierto(null)}>✕</button>}
           {tramoPrivado && privateCheckout ? (
@@ -681,7 +683,9 @@ export function TripSearchBar({
                 raiz.current?.querySelector<HTMLButtonElement>(`[data-private-panel="${abierto}"]`)?.focus();
               }}>Listo</button>
             </>
-          ) : abierto === "desde" || abierto === "hacia" ? panelLugar(abierto) : tramoAbierto ? panelTramo(tramoAbierto) : null}
+          ) : abierto === "alojamiento" ? edicionDeVuelo?.alojamiento
+            : abierto === "desde" || abierto === "hacia" ? panelLugar(abierto) : tramoAbierto ? panelTramo(tramoAbierto) : null}
+          {tramoAbierto && edicionDeVuelo?.pieDeVuelos}
         </div>
       ) : null}
     </div>

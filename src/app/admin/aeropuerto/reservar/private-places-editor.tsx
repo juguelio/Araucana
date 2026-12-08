@@ -9,13 +9,13 @@ import { MapPointAddress } from "@/components/map-point-address";
 import type { CreatorPlace } from "../../reservas/nueva/creator-places";
 import "./private-places-editor.css";
 
-function StopPlaceInput({ label, value, point, base, disabled, mapOpen, showMap, onChange }: {
-  label: string; value: string; point?: PickupPoint | null; base?: CreatorPlace; disabled: boolean; mapOpen: boolean;
+export function PrivateStopPlaceInput({ label, value, point, base, disabled, mapOpen, showMap, onChange, startSearch = false }: {
+  label: string; value: string; point?: PickupPoint | null; base?: CreatorPlace; disabled: boolean; mapOpen: boolean; startSearch?: boolean;
   showMap: () => void; onChange: (destination: string, point?: PickupPoint) => void;
 }) {
   const id = useId();
-  const [mode, setMode] = useState<"map" | "manual">(value && !point ? "manual" : "map");
-  const [query, setQuery] = useState(value);
+  const [mode, setMode] = useState<"map" | "manual">(value && !point && !startSearch ? "manual" : "map");
+  const [query, setQuery] = useState(startSearch ? "" : value);
   const [resolving, setResolving] = useState<PlaceSearchOption | null>(null);
   const [notice, setNotice] = useState("");
   const [approximate, setApproximate] = useState(false);
@@ -147,7 +147,7 @@ export function PrivatePlacesEditor({ stops, direction, disabled, base, onChange
   return <div className="private-places-editor">
     <div className="private-place-rows" ref={rows}>
       {stops.map((stop, i) => <div className="private-place-row" key={keys[i]}>
-        <StopPlaceInput label={`${direction === "ARRIVAL" ? "Destino" : "Origen"} ${i + 1}`}
+        <PrivateStopPlaceInput label={`${direction === "ARRIVAL" ? "Destino" : "Origen"} ${i + 1}`}
           value={stop.destination} point={stop.point} base={base} disabled={disabled} mapOpen={mapRow === keys[i]} showMap={() => setMapRow(keys[i])}
           onChange={(destination, point) => update(i, { destination, point })} />
         <label className="private-place-pax">Pasajeros

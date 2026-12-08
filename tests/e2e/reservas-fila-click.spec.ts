@@ -3,6 +3,7 @@ import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { expect, test } from "@playwright/test";
 import { createReservationShortCode } from "../../src/lib/booking/codes";
+import { suggestMunicipalLodgings } from "../../src/lib/airport/lodging-catalogue";
 
 /**
  * Listado de reservas: la fila entera abre el detalle (#483).
@@ -140,6 +141,22 @@ test("cambiar el día de un vuelo e invertir un traslado pagado desde la fila", 
     await row.getByRole("button", { name: /^10:20 · Cambiar vuelo/ }).click();
     await expect(modal.locator(".trip-search-flight", { hasText: original.number })).toHaveAttribute("aria-pressed", "true");
     await expect(modal.locator(".trip-search-flight", { hasText: grouped.number })).toContainText("1 lugar");
+    const hotel = suggestMunicipalLodgings("Rincón de los Andes").find(item => item.lodgingId === "108")!;
+    const guardar = modal.getByRole("button", { name: "Guardar cambio" });
+    await modal.getByRole("button", { name: /Hacia Hotel de prueba Cambiar alojamiento/ }).click();
+    const buscador = modal.getByRole("combobox", { name: "Hotel, cabaña o dirección" });
+    await expect(buscador).toBeFocused();
+    await buscador.fill("Rincón de los Andes");
+    await modal.getByRole("option", { name: /^Rincón de los Andes Juez Del Valle 611/ }).click();
+    await expect(guardar).toBeDisabled();
+    await modal.getByLabel("Confirmo que el mapa marca el lugar correcto").check();
+    await guardar.click();
+    await expect(modal).toHaveCount(0);
+    expect(await db.airportReservationDetails.findFirstOrThrow({ where: { reservation: { code: airportCode } } }))
+      .toMatchObject({ flightId: original.id, direction: "ARRIVAL", pickupName: "Rincón de los Andes", pickupAddress: hotel.label,
+        pickupLatitude: hotel.point![0], pickupLongitude: hotel.point![1] });
+    await row.getByRole("button", { name: /^10:20 · Cambiar vuelo/ }).click();
+    await expect(modal.getByRole("button", { name: /Hacia Rincón de los Andes Cambiar alojamiento/ })).toBeVisible();
     await modal.locator(".trip-search-day").nth(1).click();
     await expect(modal.locator(".trip-search-flight", { hasText: departure.number })).toHaveCount(0);
     await modal.locator(".trip-search-flight", { hasText: later.number }).click();
@@ -159,19 +176,26 @@ test("cambiar el día de un vuelo e invertir un traslado pagado desde la fila", 
     await expect(open).toBeVisible();
     await open.click();
     await modal.getByRole("button", { name: /Invertir/ }).click();
+    await modal.getByRole("button", { name: /Desde Rincón de los Andes Cambiar alojamiento/ }).click();
+    const domicilio = modal.getByRole("textbox", { name: /Dirección o referencia/ });
+    await domicilio.fill("Cabaña de prueba, Los Pinos 123");
+    await expect(guardar).toBeDisabled();
+    await expect(modal.getByText("Elegí un vuelo para el nuevo día o sentido.")).toBeVisible();
+    await modal.getByRole("button", { name: /Hacia Aeropuerto Chapelco/ }).click();
     await modal.locator(".trip-search-flight", { hasText: departure.number }).click();
     await expect(modal).toBeInViewport({ ratio: 1 });
     await modal.getByRole("button", { name: "Guardar cambio" }).click();
     await expect(modal.getByRole("alert")).toContainText("El pago aprobado pasa de");
     const before = await db.airportReservationDetails.findFirstOrThrow({ where: { reservation: { code: airportCode } } });
-    expect(before.flightId).toBe(later.id);
+    expect(before).toMatchObject({ flightId: later.id, pickupName: "Rincón de los Andes", pickupAddress: hotel.label });
     await modal.getByLabel("Confirmo el nuevo importe del pago").check();
     await modal.getByRole("button", { name: "Guardar cambio" }).click();
     await expect(modal).toHaveCount(0);
     await expect(row.getByRole("button", { name: new RegExp(`^Cambiar vuelo ${departure.number} · Salida de CPC`) })).toBeVisible();
     const saved = await db.reservation.findUniqueOrThrow({ where: { code: airportCode }, include: { airportDetails: true, payment: true } });
     expect(saved).toMatchObject({ routeId: departureRoute.id, totalCents: departureRoute.priceCents, payment: { amountCents: departureRoute.priceCents },
-      airportDetails: { flightId: departure.id, direction: "DEPARTURE", pickupName: "Hotel de prueba" } });
+      airportDetails: { flightId: departure.id, direction: "DEPARTURE", pickupName: null,
+        pickupAddress: "Cabaña de prueba, Los Pinos 123", pickupLatitude: null, pickupLongitude: null } });
   } finally {
     await db.reservation.deleteMany({ where: { code: airportCode } });
     await db.flight.deleteMany({ where: { id: { in: [original.id, later.id, departure.id, grouped.id] } } });

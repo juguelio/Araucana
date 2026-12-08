@@ -21,6 +21,20 @@
 .reserva-vuelo-guardar { border-top: 1px solid var(--line); padding-top: 12px; }
 .reserva-vuelo-guardar .button { justify-self: end; }
 .reserva-vuelo-error { margin: 0; color: var(--accent); }
+.reserva-alojamiento { display: grid; gap: 10px; min-width: 0; }
+.reserva-alojamiento label { display: grid; gap: 4px; color: var(--ink-soft); font-size: 13px; font-weight: 700; }
+.reserva-alojamiento :is(input:not([type="checkbox"]), select) {
+  min-width: 0; width: 100%; min-height: 40px; padding: 8px 11px; border: 1px solid var(--line-strong); border-radius: 9px;
+  background: var(--surface); color: var(--ink); font: inherit;
+}
+.reserva-alojamiento label.reservation-edit-confirm { display: flex; align-items: center; gap: 8px; }
+.reserva-alojamiento input[type="checkbox"] { accent-color: var(--primary); }
+.reserva-alojamiento p { margin: 0; font-size: 13px; }
+.reserva-alojamiento [role="listbox"] { max-height: min(26dvh, 220px); overflow: auto; overscroll-behavior: contain; }
+.reserva-alojamiento [role="region"] { height: clamp(120px, 21dvh, 170px); }
+.reserva-alojamiento .field-error { font-size: 13px; }
+.reserva-alojamiento .private-place-input { display: grid; gap: 6px; min-width: 0; }
+.reserva-alojamiento :is(input, select, button):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 @media (max-width: 620px) {
   .fleet-docs-modal.reservas-modal-vuelo { padding: 15px; }
   .reserva-vuelo-editor .trip-search-day-list { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }

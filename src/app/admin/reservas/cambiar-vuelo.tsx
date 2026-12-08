@@ -1,30 +1,30 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { TripSearchBar, type Sentido, type VueloOpcion } from "@/app/reservar/[slug]/ida-y-vuelta/trip-search-bar";
 import type { AdminReservationRowDto } from "@/lib/booking/types";
 import { initialAdminFormState, type AdminFormState } from "../form-state";
 import { updateReservationAction } from "./actions";
+import { cambiosDeAlojamiento, type EdicionAlojamiento } from "./edicion-alojamiento";
 import "./cambiar-vuelo.css";
 
+const CambiarAlojamiento = dynamic(() => import("./cambiar-alojamiento").then(mod => mod.CambiarAlojamiento), {
+  loading: () => <p role="status">Cargando el alojamiento…</p>
+});
 type Transfer = NonNullable<AdminReservationRowDto["airportTransfer"]>;
 type Flight = VueloOpcion & { direction: Sentido; requiresStartedOverride: boolean };
-type Props = { code: string; transfer: Transfer; listQuery: string };
-type SaveResult = AdminFormState & { flightId?: string };
+type Props = { code: string; transfer: Transfer; onSaved: () => void };
+type SaveResult = AdminFormState & { selection?: string };
 
-async function saveFlight(_previous: SaveResult, form: FormData): Promise<SaveResult> {
-  const result = await updateReservationAction(initialAdminFormState, form);
-  return { ...result, flightId: String(form.get("moveFlightId")) };
-}
-
-export function CambiarVuelo({ code, transfer, listQuery }: Props) {
+export function CambiarVuelo({ code, transfer, onSaved }: Props) {
   const [date, setDate] = useState(transfer.flightDay);
   const [direction, setDirection] = useState(transfer.direction);
   const [selected, setSelected] = useState(transfer.flightId ?? "");
   const [allowStarted, setAllowStarted] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ date: string; flights: Flight[]; error?: string } | null>(null);
-  const [saved, action, pending] = useActionState<SaveResult, FormData>(saveFlight, initialAdminFormState);
+  const [lodging, setLodging] = useState<EdicionAlojamiento | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -48,7 +48,23 @@ export function CambiarVuelo({ code, transfer, listQuery }: Props) {
   const options = flights.filter(flight => flight.id === transfer.flightId || !flight.requiresStartedOverride || allowStarted);
   const chosen = options.find(flight => flight.id === selected);
   const change = chosen && chosen.id !== transfer.flightId ? chosen : undefined;
-  const feedback = change && change.id === saved.flightId ? saved : initialAdminFormState;
+  const place = cambiosDeAlojamiento(lodging);
+  const flightIncomplete = !change && (direction !== transfer.direction || date !== transfer.flightDay);
+  const selection = JSON.stringify([change?.id, place.fields]);
+  const [saved, action, pending] = useActionState<SaveResult, FormData>(async (_previous, form) => {
+    form.set("code", code);
+    form.set("origin", "flight-row");
+    if (change) {
+      form.set("moveFlightId", change.id);
+      form.set("previousFlightId", transfer.flightId ?? "");
+      if (change.requiresStartedOverride) form.set("moveAllowStarted", "on");
+    }
+    for (const [key, value] of Object.entries(place.fields)) form.set(key, value);
+    const result = await updateReservationAction(initialAdminFormState, form);
+    if (result.status === "success") onSaved();
+    return { ...result, selection };
+  }, initialAdminFormState);
+  const feedback = saved.selection === selection ? saved : initialAdminFormState;
   const message = feedback.message || Object.values(feedback.fieldErrors).join(" ");
   function resetSelection(day: string, side: Sentido) {
     setSelected(day === transfer.flightDay && side === transfer.direction ? transfer.flightId ?? "" : "");
@@ -57,7 +73,14 @@ export function CambiarVuelo({ code, transfer, listQuery }: Props) {
   return <div className="reserva-vuelo-editor">
     <fieldset className="reserva-vuelo-campos" aria-label="Vuelo del traslado" disabled={pending}>
       <TripSearchBar key={direction} openFirstFlight edicionDeVuelo={{
-        lugar: transfer.otherPlace,
+        lugar: place.label || transfer.otherPlace,
+        alojamiento: <CambiarAlojamiento code={code} edit={lodging} setEdit={setLodging} disabled={pending} arrival={direction === "ARRIVAL"} />,
+        pieDeVuelos: flights.some(flight => flight.id !== transfer.flightId && flight.requiresStartedOverride) && <label className="reserva-vuelo-check">
+          <input type="checkbox" checked={allowStarted} onChange={event => {
+            setAllowStarted(event.target.checked);
+            if (!event.target.checked && change?.requiresStartedOverride) setSelected("");
+          }} /> Incluir vuelos cuya operación ya empezó
+        </label>,
         errorDeCarga: current?.error && <div role="alert" className="reserva-vuelo-error">
           {current.error} <button type="button" className="table-link" onClick={() => { setResult(null); setAttempt(a => a + 1); }}>Reintentar</button>
         </div>
@@ -66,25 +89,15 @@ export function CambiarVuelo({ code, transfer, listQuery }: Props) {
         pregunta: "", fecha: date, minimo: "", opciones: options, elegido: selected, cargando: !current
       }]} onPedirOrden={side => { setDirection(side); resetSelection(date, side); }}
         onFecha={(_, day) => { setDate(day); resetSelection(day, direction); }} onVuelo={(_, id) => setSelected(id)} />
-      {flights.some(flight => flight.id !== transfer.flightId && flight.requiresStartedOverride) && <label className="reserva-vuelo-check">
-        <input type="checkbox" checked={allowStarted} onChange={event => {
-          setAllowStarted(event.target.checked);
-          if (!event.target.checked && change?.requiresStartedOverride) setSelected("");
-        }} /> Incluir vuelos cuya operación ya empezó
-      </label>}
     </fieldset>
     <form action={action} className="reserva-vuelo-guardar">
-      <input type="hidden" name="code" value={code} />
-      <input type="hidden" name="listQuery" value={listQuery} />
-      <input type="hidden" name="previousFlightId" value={transfer.flightId ?? ""} />
-      <input type="hidden" name="moveFlightId" value={change?.id ?? ""} />
-      {change?.requiresStartedOverride && <input type="hidden" name="moveAllowStarted" value="on" />}
+      {flightIncomplete && place.changed && <p role="status">Elegí un vuelo para el nuevo día o sentido.</p>}
       {message && <p role="alert" className="reserva-vuelo-error">{message}</p>}
       {feedback.confirmation && <>
         <input type="hidden" name="confirmedTotals" value={feedback.confirmation} />
         <label className="reserva-vuelo-check"><input key={feedback.confirmation} type="checkbox" name="acknowledgeTotalChange" required /> Confirmo el nuevo importe del pago</label>
       </>}
-      <button type="submit" className="button" disabled={!change || pending}>{pending ? "Guardando…" : "Guardar cambio"}</button>
+      <button type="submit" className="button" disabled={pending || (!change && !place.changed) || !place.valid || flightIncomplete}>{pending ? "Guardando…" : "Guardar cambio"}</button>
     </form>
   </div>;
 }

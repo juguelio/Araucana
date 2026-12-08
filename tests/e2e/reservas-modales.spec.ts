@@ -186,6 +186,49 @@ test("un traslado privado conserva sus paradas, las coordenadas y el precio al a
     } });
 });
 
+test("cambiar un alojamiento privado actualiza sólo la parada elegida", async ({ page }) => {
+  const { code } = await reservaDeAeropuertoParaPasajeros(true);
+  const row = await fila(page, code);
+  await row.getByRole("button", { name: /^Cambiar vuelo/ }).click();
+  const modal = page.getByRole("dialog", { name: "Cambiar vuelo" });
+  await modal.getByRole("button", { name: /Cambiar alojamiento/ }).click();
+  await modal.getByLabel("Parada del traslado").selectOption("1");
+  await modal.getByRole("combobox", { name: "Hotel, cabaña o dirección" }).fill("Alcedro");
+  await modal.getByRole("option", { name: /^Alcedro/ }).first().click();
+  await modal.getByRole("button", { name: "Guardar cambio" }).click();
+  await expect(modal).toHaveCount(0);
+  const saved = await db.reservation.findUniqueOrThrow({ where: { code }, include: { airportDetails: true, payment: true } });
+  expect(saved).toMatchObject({ passengerCount: 2, totalCents: 1200000, payment: { status: "APPROVED", amountCents: 1200000 },
+    airportDetails: { privateStops: [
+      { destination: "Hotel Centro", passengers: 1, point: [-40.15, -71.35] },
+      { destination: expect.stringContaining("Alcedro"), passengers: 1, point: [expect.any(Number), expect.any(Number)] }
+    ] } });
+  await row.getByRole("button", { name: /^Cambiar vuelo/ }).click();
+  await expect(modal.getByRole("button", { name: /Hacia .*Hotel Centro.*Alcedro.*Cambiar alojamiento/ })).toBeVisible();
+});
+
+test("cerrar el modal descarta el domicilio y una edición simultánea conserva el nuevo alojamiento", async ({ page }) => {
+  const { code, id } = await reservaDeAeropuertoParaPasajeros();
+  const row = await fila(page, code);
+  const open = row.getByRole("button", { name: /^Cambiar vuelo/ });
+  const modal = page.getByRole("dialog", { name: "Cambiar vuelo" });
+  const elegir = modal.getByRole("button", { name: /Cambiar alojamiento/ });
+  const address = modal.getByRole("textbox", { name: /Dirección o referencia/ });
+  await open.click();
+  await elegir.click();
+  await address.fill("Hotel provisorio");
+  await modal.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await open.click();
+  await elegir.click();
+  await expect(address).toHaveValue("");
+  await address.fill("Hotel de prueba");
+  await db.airportReservationDetails.update({ where: { reservationId: id }, data: { pickupAddress: "Domicilio de otro operador" } });
+  await modal.getByRole("button", { name: "Guardar cambio" }).click();
+  await expect(modal.getByRole("alert")).toContainText("El traslado cambió mientras editabas");
+  expect((await db.airportReservationDetails.findUniqueOrThrow({ where: { reservationId: id } })).pickupAddress)
+    .toBe("Domicilio de otro operador");
+});
+
 test("«Registrar pago» abre el modal y registra el pago", async ({ page }) => {
   const row = await fila(page, codes.pago);
   await row.getByRole("button", { name: "Registrar pago" }).click();

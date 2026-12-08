@@ -28,7 +28,7 @@ const PAYMENT_FIELDS = ["provider", "status", "amountCents", "method", "external
 const PASSENGER_FIELDS = ["firstName", "lastName", "email", "phone", "documentType", "documentId", "nationality"] as const;
 const PICKUP_FIELDS = ["pickupName", "pickupAddress", "pickupLatitude", "pickupLongitude", "pickupNotes"] as const;
 /** Adicionales editables del aeropuerto (#267): sin esto, un cambio de equipaje no dejaba fila. */
-const AIRPORT_FIELDS = ["sportsLuggageCount"] as const;
+const AIRPORT_FIELDS = ["sportsLuggageCount", "privateStops"] as const;
 /**
  * El servicio al que está atada la reserva: sin esto, moverla de salida o de vuelo (#577) cambiaba
  * el día de la recorrida y no dejaba fila en la auditoría.
