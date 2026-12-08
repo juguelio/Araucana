@@ -47,7 +47,7 @@ import { prisma } from "@/lib/db/prisma";
 import { terminalDe } from "@/lib/public-service/board";
 import { formatoHoras, resumenPorChofer } from "@/lib/public-service/workdays";
 import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
-import { instantesEnHusoArgentino } from "@/lib/accounting/fuel";
+import { instantesEnHusoArgentino, reporteDeOtroMes } from "@/lib/accounting/fuel";
 import { ivaInformativoActivo } from "@/lib/accounting/iva";
 import { egresosRecurrentes, etiquetaDeMes, mesesDelRango } from "@/lib/accounting/recurring";
 import { Recurrentes } from "./recurrentes";
@@ -545,6 +545,9 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   // Resumen: lo que pide atención primero (sueldos), lo último que entró y en qué se fue la plata.
   const porPagar = sueldos.filter((fila) => fila.activo && (fila.estado === "pendiente" || fila.estado === "parcial" || fila.estado === "sin-sueldo"));
   const ultimosIngresos = [...report.incomes].sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime()).slice(0, 5);
+  // Los egresos del mes, ordenados por peso. El Resumen mostraba sólo barras por categoría: para saber
+  // qué era cada cosa (y ver el combustible) había que ir a la tabla y filtrar (pedido del 7-dic).
+  const ultimosEgresos = [...report.expenses].sort((a, b) => b.amountCents - a.amountCents).slice(0, 8);
   const ingresosSinChofer = report.incomes.filter((ingreso) => !ingreso.driverId).length;
   const navesDeCombustible = [...porNave.values()].sort((a, b) => a.moneda.localeCompare(b.moneda) || b.centavos - a.centavos);
   const ver = (texto: string, destino: Seccion) => <Link className="cont-ver-todo" href={hrefSeccion(destino)}>{texto} →</Link>;
@@ -734,20 +737,63 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               </header>
               <div className="cont-egresos-resumen">
                 {categorias.length ? (
-                  <ul className="cont-categorias-lista" role="list">
-                    {categorias.map((grupo) => (
-                      <li key={`${grupo.id}-${grupo.currency}`}>
-                        <span>{grupo.label}{varias ? ` (${grupo.currency})` : ""}</span>
-                        <div className="cont-barra" aria-hidden><span style={{ width: `${(grupo.amountCents / mayorDe(grupo.currency)) * 100}%` }} /></div>
-                        <strong>{formatCurrency(grupo.amountCents, grupo.currency)}</strong>
-                      </li>
-                    ))}
-                  </ul>
+                  <>
+                    <ul className="cont-categorias-lista" role="list">
+                      {categorias.map((grupo) => (
+                        <li key={`${grupo.id}-${grupo.currency}`}>
+                          <span>{grupo.label}{varias ? ` (${grupo.currency})` : ""}</span>
+                          <div className="cont-barra" aria-hidden><span style={{ width: `${(grupo.amountCents / mayorDe(grupo.currency)) * 100}%` }} /></div>
+                          <strong>{formatCurrency(grupo.amountCents, grupo.currency)}</strong>
+                        </li>
+                      ))}
+                    </ul>
+                    {/* Los movimientos, no sólo las barras: el Resumen tenía el total por categoría y
+                        para ver qué era cada gasto había que ir a la tabla y filtrar (pedido del 7-dic). */}
+                    <ul className="cont-lista cont-lista-egresos" role="list" aria-label={`Egresos de ${mesLabel}`}>
+                      {/* Ancho completo: en la columna de al lado las descripciones se cortaban. */}
+                      {ultimosEgresos.map((egreso) => (
+                        <li key={egreso.id}>
+                          <span className="cont-lista-fecha" title={formatDate(egreso.occurredAt)}>{fechaCorta(egreso.occurredAt)}</span>
+                          <span className="cont-lista-quien">
+                            <strong>
+                              {egreso.source === "ypf" ? "Combustible YPF" : egreso.vendor || categoriaLabel(egreso.category)}
+                            </strong>
+                            <small>
+                              {egreso.source === "ypf"
+                                ? [egreso.vehicle?.name, egreso.notes].filter(Boolean).join(" · ")
+                                : [categoriaLabel(egreso.category), metodoLabel(egreso.method)].filter(Boolean).join(" · ")}
+                            </small>
+                          </span>
+                          <strong className="cont-num">{formatCurrency(egreso.amountCents, egreso.currency)}</strong>
+                        </li>
+                      ))}
+                    </ul>
+                    {report.expenses.length > ultimosEgresos.length ? (
+                      <p className="cont-lista-pie muted">
+                        Los {ultimosEgresos.length} más grandes de {report.expenses.length}.{" "}
+                        <Link href={hrefSeccion("egresos")}>Ver la tabla completa</Link>
+                      </p>
+                    ) : null}
+                  </>
                 ) : (
-                  <p className="cont-vacio">Todavía no hay egresos cargados en {mesLabel}.</p>
+                  <p className="cont-vacio">
+                    No hay egresos cargados en {mesLabel}.
+                    {cargasYpfDelMes.length === 0 ? " Tampoco hay cargas del reporte de combustible de este mes: por eso el total da cero." : null}
+                  </p>
                 )}
                 <div className="cont-combustible" id="combustible">
                   <h3>Combustible por nave</h3>
+                  {/* Si el reporte que se muestra es de otro mes, hay que decirlo arriba y no en una
+                      etiqueta chica: sus millones no son parte de los egresos de este mes. */}
+                  {reporteDeOtroMes(periodoYpfMes, mes) ? (
+                    <p className="cont-combustible-otro-mes" role="status">
+                      <strong>El último reporte es de {periodoYpfLabel}, no de {mesLabel}.</strong>{" "}
+                      En {mesLabel} no hay cargas del reporte cargadas, y el total de egresos no las incluye.{" "}
+                      <Link href={`${BASE}?month=${periodoYpfMes}&seccion=egresos&gasto=combustible`}>
+                        Ver las cargas de {periodoYpfLabel}
+                      </Link>
+                    </p>
+                  ) : null}
                   {consumoYpf.length ? (
                     <>
                       <p className="cont-combustible-periodo">

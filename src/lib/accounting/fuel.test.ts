@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cargasAEgresos, diaCalendarioArgentino, instantesEnHusoArgentino, mesDelReporteYpf, notaDeCarga, type CargaDeCombustible } from "./fuel";
+import { cargasAEgresos, diaCalendarioArgentino, instantesEnHusoArgentino, mesDelReporteYpf, notaDeCarga, reporteDeOtroMes, type CargaDeCombustible } from "./fuel";
 import { buildAccountingReport, createMonthPeriod } from "./service";
 
 const nave = { id: "veh-1", name: "Araucana 24" };
@@ -111,5 +111,21 @@ describe("combustible como egreso", () => {
 
     expect(mesDelReporteYpf(filas)).toBe("2026-11");
     expect(mesDelReporteYpf([])).toBeNull();
+  });
+});
+
+describe("el reporte que se muestra no es del mes que se mira", () => {
+  it("avisa cuando el último reporte es de otro mes", () => {
+    // Diciembre vacío, noviembre con 156 cargas: la pantalla cae al reporte de noviembre y tiene que
+    // decirlo, porque esos millones no son egresos de diciembre.
+    expect(reporteDeOtroMes("2026-11", "2026-12")).toBe(true);
+  });
+
+  it("no avisa cuando el reporte es del mes que se mira", () => {
+    expect(reporteDeOtroMes("2026-11", "2026-11")).toBe(false);
+  });
+
+  it("no avisa si todavía no hay ningún reporte", () => {
+    expect(reporteDeOtroMes(null, "2026-12")).toBe(false);
   });
 });

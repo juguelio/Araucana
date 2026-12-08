@@ -330,3 +330,23 @@
   background: var(--card);
   color: var(--ink-muted);
 }
+
+/* ── Egresos en el Resumen (7-dic) ───────────────────────────────────────────────────
+   El Resumen tenía el total por categoría en barras; para saber qué era cada gasto había
+   que ir a la tabla y filtrar por combustible. Ahora los movimientos están ahí mismo. */
+.cont-lista-egresos { grid-column: 1 / -1; margin-top: 4px; }
+.cont-lista-egresos li:first-child { border-top: 1px solid var(--line); }
+.cont-lista-pie { margin: 6px 0 0; font-size: 12px; }
+.cont-lista-pie a { color: inherit; }
+
+/* El reporte de combustible que se muestra es de otro mes: no es un detalle al pie. */
+.cont-combustible-otro-mes {
+  margin: 0 0 6px !important;
+  padding: 8px 10px;
+  border-left: 3px solid #8a6d1f;
+  border-radius: 8px;
+  background: #fdf9ee;
+  color: #6b5418;
+  font-size: 12.5px !important;
+}
+.cont-combustible-otro-mes a { color: inherit; font-weight: 600; }

@@ -65,6 +65,18 @@ export function mesDelReporteYpf(filas: readonly { occurredAt: Date }[]): string
   return argentinaDateKey(ultima.occurredAt).slice(0, 7);
 }
 
+/**
+ * El reporte de YPF que se muestra no es del mes que se está mirando.
+ *
+ * La pantalla cae al último reporte subido cuando el mes elegido no tiene cargas (para no decir «sin
+ * combustible» si el cliente acaba de subir el de noviembre). Eso está bien, pero tiene que decirlo:
+ * mostrar los $26 millones de noviembre dentro de diciembre, sin más que una etiqueta chica, hace
+ * creer que el mes ya tiene egresos y que los totales están rotos.
+ */
+export function reporteDeOtroMes(mesDelReporte: string | null, mesVisto: string) {
+  return Boolean(mesDelReporte) && mesDelReporte !== mesVisto;
+}
+
 /** Lo que el operador necesita para reconocer la carga sin abrirla: estación, litros, patente y chofer. */
 export function notaDeCarga(carga: CargaDeCombustible): string {
   return [
