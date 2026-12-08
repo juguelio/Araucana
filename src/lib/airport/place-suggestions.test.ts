@@ -59,19 +59,50 @@ it("consulta el Photon configurado ante un fallo comercial y respeta la respuest
   expect(fetchProvider.mock.calls.map(([url]) => url.hostname)).toEqual(["api.locationiq.com", "photon.test"]);
 });
 
-it("devuelve las esquinas de GeoRef en la misma lista de sugerencias", async () => {
-  const fetchProvider = vi.fn().mockResolvedValue(Response.json({
-    direcciones: [{
-      nomenclatura: "Av. San Martín y Belgrano", calle_cruce_1: { id: "cruce" },
-      ubicacion: { lat: -40.1565, lon: -71.3497 }
-    }]
-  }));
+it("conserva los cruces de las dos calles conocidas como San Martín", async () => {
+  const fetchProvider = vi.fn();
   vi.stubGlobal("fetch", fetchProvider);
 
-  await expect(suggestAirportPlaces("San Martín y Belgrano", new AbortController().signal)).resolves.toEqual([
-    { label: "Av. San Martín y Belgrano", point: [-40.1565, -71.3497], source: "georef", approximate: false, precision: "exact" }
+  await expect(suggestionsWithCatalogue("San Martín y Belgrano", new AbortController().signal)).resolves.toMatchObject([
+    { label: "Av San Martin y Belgrano, San Martín de los Andes", point: [-40.1565, -71.349663] },
+    { label: "San Martin y Belgrano, San Martín de los Andes", point: [-40.073975, -71.32003] }
   ]);
-  expect(fetchProvider).toHaveBeenCalledOnce();
+  expect(fetchProvider).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["los robles y perito moreno", "Los Robles y Perito Moreno"],
+  ["P Moreno y Los Robles", "Perito Moreno y Los Robles"],
+  ["esquina de P. Moreno y Los Robles", "Perito Moreno y Los Robles"],
+  ["calle P. Moreno esquina con calle Los Robles, SMA", "Perito Moreno y Los Robles"],
+  ["Los Robles esq. P. Moreno, San Martín de los Andes", "Los Robles y Perito Moreno"],
+  ["P.Moreno&Los Robles", "Perito Moreno y Los Robles"]
+])("ubica «%s» en el cruce del callejero local", async (query, corner) => {
+  const fetchProvider = vi.fn();
+  vi.stubGlobal("fetch", fetchProvider);
+  await expect(suggestionsWithCatalogue(query, new AbortController().signal)).resolves.toEqual([{
+    label: `${corner}, San Martín de los Andes`, point: [-40.151999, -71.343399],
+    source: "georef", precision: "exact", approximate: false
+  }]);
+  expect(fetchProvider).not.toHaveBeenCalled();
+});
+
+it("descarta un comercio sobre una sola de las calles y lo conserva al buscarlo por nombre", async () => {
+  vi.stubEnv("AIRPORT_GEOCODER_URL", "https://us1.locationiq.com/v1/search");
+  vi.stubEnv("AIRPORT_GEOCODER_KEY", "test-key");
+  const label = "Ma y Pa, Perito Moreno, San Martín de los Andes";
+  vi.stubGlobal("fetch", vi.fn(async (url: URL) => Response.json(
+    url.hostname === "apis.datos.gob.ar" ? { direcciones: [] } : [{ display_name: label, lat: -40.15, lon: -71.35 }]
+  )));
+  const signal = new AbortController().signal;
+  await expect(suggestionsWithCatalogue("Perito Moreno y Calle Inexistente", signal)).resolves.toEqual([]);
+  await expect(suggestionsWithCatalogue("Ma y Pa", signal)).resolves.toMatchObject([{ label }]);
+});
+
+it("mantiene ambos puntos si dos calles se cruzan más de una vez", async () => {
+  vi.stubGlobal("fetch", vi.fn());
+  const matches = await suggestionsWithCatalogue("Ailla y Quela", new AbortController().signal);
+  expect(matches.map((place) => place.point)).toEqual([[-40.115615, -71.248088], [-40.116268, -71.245729]]);
 });
 
 it("busca barrios en Photon y devuelve latitud antes que longitud", async () => {

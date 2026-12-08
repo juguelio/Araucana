@@ -4,7 +4,7 @@ import { z } from "zod";
 import { ApiError } from "@/lib/api/responses";
 import { lookupAirportIntersection } from "./intersection-lookup";
 import {
-  airportSearchBounds, airportSearchCenter, airportSearchLocality, isIntersectionQuery,
+  airportSearchBounds, airportSearchCenter, airportSearchLocality, intersectionStreets, isIntersectionQuery,
   lodgingSearchQuery, normalizePlaceText, prioritizeLocalPlaces, splitPlaceQuery, splitStreetAddress
 } from "./place-search-area";
 import type { PickupPoint } from "./pickup-zone";
@@ -411,7 +411,8 @@ export async function suggestProviderAirportPlaces(query: string, signal: AbortS
     const text = query.trim();
     return text.length >= 3 && !signal.aborted ? distinctPlaces(await lookupNamedPlaces(text, signal, scope)) : [];
   }
-  if (isIntersectionQuery(query)) {
+  const intersection = isIntersectionQuery(query);
+  if (intersection) {
     const corners = await lookupAirportIntersection(query, signal).catch(() => []);
     if (corners.length > 0) {
       return corners.map((corner) => ({ ...corner, source: "georef" as const, approximate: false, precision: "exact" as const }));
@@ -432,7 +433,15 @@ export async function suggestProviderAirportPlaces(query: string, signal: AbortS
     matches.push(...await lookupNamedPlaces(lodgingQuery, signal, scope).catch(() => []));
   }
   const unique = distinctPlaces(matches);
-  return context ? unique : prioritizeLocalPlaces(unique, (place) => place.label);
+  const ranked = context ? unique : prioritizeLocalPlaces(unique, (place) => place.label);
+  if (!intersection || address) return ranked;
+  // «Ma y Pa» también se puede buscar por nombre. La dirección de un comercio
+  // sobre una sola de las calles no lo convierte en una esquina.
+  const parts = intersectionStreets(lodgingQuery || query).map(normalizePlaceText);
+  return ranked.filter((place) => {
+    const primary = ` ${normalizePlaceText(place.label.split(",")[0])}`;
+    return parts.every((part) => primary.includes(` ${part}`));
+  });
 }
 
 export async function suggestAirportPlaces(query: string, signal: AbortSignal, scope: SearchScope = "shared"): Promise<AirportPlaceSuggestion[]> {

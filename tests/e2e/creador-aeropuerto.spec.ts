@@ -63,6 +63,22 @@ async function vueloConTresLugares(direction: "ARRIVAL" | "DEPARTURE") {
   return number;
 }
 
+test("elige la esquina de Los Robles y Perito Moreno como punto de destino", async ({ page }) => {
+  await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
+  await page.locator('[data-campo="ARRIVAL"]').click();
+  await page.locator(".trip-search-flight").filter({ hasText: numbers.ARRIVAL }).click();
+  const search = page.getByRole("combobox", { name: "Hotel, cabaña o dirección" });
+  await search.fill("los robles y perito moreno");
+  const label = "Los Robles y Perito Moreno, San Martín de los Andes";
+  const firstOption = page.getByRole("listbox", { name: "Sugerencias de lugares" }).getByRole("option").first();
+  await expect(firstOption).toContainText(label);
+  await firstOption.click();
+  await expect(page.locator('input[name="pickupAddress"]')).toHaveValue(label);
+  await expect(page.getByTitle(/Arrastrá el marcador para ajustar el punto|Punto marcado para el traslado/)).toBeVisible();
+  await page.getByRole("checkbox", { name: /Confirmo que el mapa/ }).check();
+  await expect(page.getByLabel("Apellido", { exact: true })).toBeVisible();
+});
+
 for (const direction of directions) {
   const arrives = direction === "ARRIVAL";
   const pickupName = arrives ? hotel : "Lugar del Sol";

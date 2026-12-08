@@ -161,7 +161,7 @@ export function suggestMunicipalLodgings(query: string): AirportPlaceSuggestion[
 }
 
 /** Conserva el catálogo incluso sin Google/Photon; no confunde un nombre con un pin verificado. */
-export function withMunicipalLodgings<T extends { label: string; source: string }>(query: string, external: T[]) {
+export function withMunicipalLodgings<T extends { label: string; source: string; point?: readonly number[] | null }>(query: string, external: T[]) {
   const municipal = suggestMunicipalLodgings(query);
   const signature = (label: string) => lodgingNameWords(label.split(",")[0]).sort().join(" ");
   // La referencia revisada del catálogo tiene prioridad sobre coincidencias externas.
@@ -171,6 +171,6 @@ export function withMunicipalLodgings<T extends { label: string; source: string 
     && municipal.some((local) => signature(local.label) === signature(place.label)));
   const combined: (T | AirportPlaceSuggestion)[] = [...municipal.filter((place) => place.point), ...matching, ...municipal.filter((place) => !place.point), ...external];
   return [...new Map(combined.map((place) => [
-    "lodgingId" in place && place.lodgingId ? `lodging:${place.lodgingId}` : `${place.source}:${place.label}`, place
+    "lodgingId" in place && place.lodgingId ? `lodging:${place.lodgingId}` : `${place.source}:${place.label}:${place.point?.join(",") ?? ""}`, place
   ])).values()];
 }

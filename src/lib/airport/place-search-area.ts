@@ -42,8 +42,8 @@ export function prioritizeLocalPlaces<T>(places: T[], label: (place: T) => strin
 }
 
 export function intersectionStreets(query: string) {
-  const [streets] = query.split(",", 1);
-  const explicit = streets.split(/\s+(?:esquina(?:\s+con)?|&)\s+/i);
+  const streets = query.split(",", 1)[0].trim().replace(/^(?:la\s+)?(?:esquina|esq\.?)\s+(?:de\s+)?/i, "");
+  const explicit = streets.split(/\s+(?:esquina|esq\.?)(?:\s+(?:con|de))?\s+|\s*&\s*/i);
   return explicit.length > 1 ? explicit : streets.split(/\s+y\s+/i);
 }
 
