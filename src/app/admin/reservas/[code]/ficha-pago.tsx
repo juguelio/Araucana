@@ -46,7 +46,7 @@ export function ResumenDePago({ reserva, estado, editar }: PagoProps & { editar:
   </>;
 }
 
-export function OperacionesDePago({ reserva, estado, cobros }: PagoProps & { cobros?: string }) {
+export function OperacionesDePago({ reserva, estado, cobros, editar }: PagoProps & { cobros?: string; editar: boolean }) {
   const { code, payment } = reserva;
   const total = formatPrice(reserva.totalCents, reserva.currency);
   const ocultos = <><input type="hidden" name="code" value={code} />
@@ -65,7 +65,7 @@ export function OperacionesDePago({ reserva, estado, cobros }: PagoProps & { cob
     </form>}
     {estado.registrar ? <div className="ficha-subseccion">
       <h3>Registrar pago</h3>
-      <RegistrarPagoForm code={code} totalCents={reserva.totalCents} cobros={cobros}
+      <RegistrarPagoForm code={code} totalCents={reserva.totalCents} cobros={cobros} tarjetas={editar}
         mostrarArchivo={!estado.archivo || estado.politica === "reemplazar"} soloArchivo={estado.politica === "subir" || estado.politica === "reemplazar"} />
     </div> : estado.politica !== "bloqueado" ? <details className="ficha-desplegable" id="adjuntar-comprobante">
       <summary>{estado.documentacion ? "Adjuntar documentación" : estado.politica === "reemplazar" ? "Reemplazar comprobante" : "Adjuntar comprobante"}</summary>

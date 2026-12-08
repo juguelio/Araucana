@@ -73,7 +73,7 @@ export async function FichaReserva({ params, searchParams, editar = false }: Rut
     estado, acciones, whatsapp, historial, viaje: <Viaje reserva={reserva} editar={editar} contexto={contexto} />,
     ocupacion: <Ocupacion reserva={reserva} />, adicionales: <AdicionalesYBoletos reserva={reserva} />,
     resumenPago: <ResumenDePago reserva={reserva} estado={pago} editar={editar} />,
-    operacionesPago: <OperacionesDePago reserva={reserva} estado={pago} cobros={cobros} />
+    operacionesPago: <OperacionesDePago reserva={reserva} estado={pago} cobros={cobros} editar={editar} />
   };
   return <AdminShell title={nombre} role={user.role} eyebrow={`${editar ? "Editar reserva" : "Reserva"} · ${corto}`}
     action={<Link className="ficha-volver" href={volver ?? (editar ? detalle : "/admin/reservas")}>← {volver ? "Volver a Contabilidad" : editar ? "Volver al detalle" : "Volver a reservas"}</Link>}>

@@ -19,8 +19,8 @@ function Acciones({ adjuntar }: { adjuntar?: (data: FormData) => void }) {
  * Registrar un pago recibido (efectivo, transferencia…) de una reserva: lo usan la página `/pago`
  * y la edición de la reserva. Al guardar vuelve al detalle con el aviso.
  */
-export function RegistrarPagoForm({ code, total, totalCents, cobros, soloArchivo = false, mostrarArchivo = true }: {
-  code: string; total?: string; totalCents: number; cobros?: string; soloArchivo?: boolean; mostrarArchivo?: boolean;
+export function RegistrarPagoForm({ code, total, totalCents, cobros, soloArchivo = false, mostrarArchivo = true, tarjetas = false }: {
+  code: string; total?: string; totalCents: number; cobros?: string; soloArchivo?: boolean; mostrarArchivo?: boolean; tarjetas?: boolean;
 }) {
   const [state, adjuntar, pending] = useActionState(uploadReceiptFromAdminAction, { ok: false, message: "" });
   return (
@@ -30,7 +30,7 @@ export function RegistrarPagoForm({ code, total, totalCents, cobros, soloArchivo
         {cobros && <input type="hidden" name="cobros" value={cobros} />}
         <input type="hidden" name="expectedTotalCents" value={totalCents} />
         <input type="hidden" name="operation" value="payment" />
-        <FormaDePagoCampo disabled={pending} />
+        <FormaDePagoCampo tarjetas={tarjetas} disabled={pending} />
         <label>Referencia (opcional)<input name="reference" maxLength={120} disabled={pending} /></label>
         {mostrarArchivo && <CampoComprobante label="Comprobante (opcional)" />}
         {state.message && <p className="reservation-edit-wide" role={state.ok ? "status" : "alert"}>{state.message}</p>}

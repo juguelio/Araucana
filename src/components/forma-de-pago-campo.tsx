@@ -48,6 +48,7 @@ export function FormaDePagoCampo({ form, defaultValue = "", value, onValueChange
               return (
                 <label className="forma-pago-tarjeta" key={nombre}>
                   <input form={form} type="radio" name={labelId} value={opcion} checked={(other ? "otro" : method) === opcion}
+                    aria-invalid={errorId ? true : undefined} aria-describedby={errorId}
                     onChange={() => elegir(opcion)} />
                   <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{iconosDePago[nombre]}</svg>
                   <span>{nombre}</span>

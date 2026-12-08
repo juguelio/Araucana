@@ -271,7 +271,7 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
           </label>
           {financial.operation === "correctPayment" ? (
             <>
-              <FormaDePagoCampo form="editar-reserva" value={method} onValueChange={(value) => { setMethod(value); clearFieldErrors("method"); }} disabled={pending}
+              <FormaDePagoCampo tarjetas form="editar-reserva" value={method} onValueChange={(value) => { setMethod(value); clearFieldErrors("method"); }} disabled={pending}
                 errorId={errors.method ? "reservation-method-error" : undefined} />
               <FieldError id="reservation-method-error" message={errors.method} />
               <label>Referencia (opcional)

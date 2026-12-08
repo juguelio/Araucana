@@ -317,8 +317,9 @@
 .reservas-registro-enviar .button, .reservas-confirmar .button { flex: none; min-height: 40px; font-size: 14px; }
 .formas-pago-tarjetas { min-width: 0; margin: 0; padding: 0; border: 0; }
 .formas-pago-tarjetas legend { padding: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--ink-soft); }
-.formas-pago-grilla { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.reservas-modal-form .forma-pago-tarjeta {
+.formas-pago-grilla { display: grid; grid-template-columns: repeat(5, minmax(max-content, 1fr)); gap: 6px; }
+.formas-pago-grilla .forma-pago-tarjeta {
+  display: grid;
   position: relative;
   align-content: center;
   justify-items: start;
@@ -388,7 +389,7 @@
   .reservas-registro-campos > div { grid-column: 1 / -1; }
   .reservas-registro-campos input[name="reference"] { min-height: 40px; }
   .formas-pago-grilla { display: flex; flex-wrap: wrap; }
-  .reservas-modal-form .forma-pago-tarjeta { flex: 1 0 28%; min-height: 48px; padding: 5px 8px; gap: 2px; font-size: 12px; }
+  .formas-pago-grilla .forma-pago-tarjeta { flex: 1 0 28%; min-width: max-content; min-height: 48px; padding: 5px 8px; gap: 2px; font-size: 12px; }
   .forma-pago-tarjeta svg { width: 18px; height: 18px; }
 }
 @media (max-width: 759px) {

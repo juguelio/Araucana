@@ -204,7 +204,7 @@ test("Editar y Ver reserva permiten quitar un cobro manual y el voucher reúne l
   expect(await db.auditLog.count({ where: { entityId: reserva.id, action: "PAYMENT_REVERSED", actorEmail: email } })).toBe(1);
   await page.goto(path);
   await expect(quitar).toHaveCount(0);
-  await page.getByLabel("Forma de pago", { exact: true }).selectOption("Efectivo");
+  await page.getByRole("radio", { name: "Efectivo" }).check();
   await page.getByRole("button", { name: "Registrar pago", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Pago registrado");
   const pago = await db.payment.findUniqueOrThrow({ where: { reservationId: reserva.id } });
@@ -367,11 +367,15 @@ test("Borrar está dentro de Editar", async ({ page }) => {
   expect(await db.reservation.findUnique({ where: { code: codes.borrar } })).toBeNull();
 });
 
-test("Editar reserva da acceso a cargar el pago y, ya pagada, no lo vuelve a ofrecer", async ({ page }) => {
+test("Editar reserva permite registrar y corregir el medio de pago con tarjetas", async ({ page }) => {
   await page.goto(`/admin/reservas/${codes.editar}/editar`);
   const seccion = page.getByRole("region", { name: "Pago y comprobante" });
   await expect(seccion.getByLabel("Precio total (ARS)")).toHaveValue("15000.00");
-  await seccion.getByLabel("Forma de pago").selectOption("Transferencia");
+  const medios = seccion.getByRole("group", { name: "Forma de pago" });
+  await expect(medios.getByRole("radio")).toHaveCount(5);
+  await expect(medios.getByRole("radio", { name: "Sin indicar" })).toBeChecked();
+  await medios.getByText("Transferencia", { exact: true }).click();
+  await expect(medios.getByRole("radio", { name: "Transferencia" })).toBeChecked();
   await seccion.getByLabel("Referencia (opcional)").fill("OP-123");
   // El comprobante se adjunta al registrar el pago. Sin almacenamiento de archivos (como en esta base
   // local) el pago se registra igual y el aviso dice que falta el comprobante.
@@ -387,7 +391,22 @@ test("Editar reserva da acceso a cargar el pago y, ya pagada, no lo vuelve a ofr
 
   await page.goto(`/admin/reservas/${codes.editar}/editar`);
   await expect(seccion.getByRole("button", { name: "Registrar pago" })).toHaveCount(0);
-  await expect(seccion.getByLabel("Forma de pago", { exact: true })).toHaveValue("Transferencia");
+  await expect(medios.getByRole("radio", { name: "Transferencia" })).toBeChecked();
+  await page.setViewportSize({ width: 320, height: 740 });
+  await medios.getByText("Otro", { exact: true }).click();
+  await seccion.getByLabel("Otra forma de pago").fill("Cheque de agencia");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(seccion).toContainText("Cheque de agencia");
+  await page.getByRole("link", { name: "Editar reserva" }).click();
+  await expect(medios.getByRole("radio", { name: "Otro", exact: true })).toBeChecked();
+  await expect(seccion.getByLabel("Otra forma de pago")).toHaveValue("Cheque de agencia");
+  await medios.getByRole("radio", { name: "Sin indicar" }).check();
+  await expect(seccion.getByLabel("Otra forma de pago")).toHaveCount(0);
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByRole("status")).toContainText("Cambios guardados");
+  expect(await db.payment.findUniqueOrThrow({ where: { reservationId: pagada.id } })).toMatchObject({
+    method: null, status: "APPROVED", amountCents: 1500000, externalRef: "OP-123"
+  });
 });
 
 test("detalle y edición conservan las secciones, el medio histórico y el acceso directo al documento", async ({ page }) => {
@@ -404,7 +423,7 @@ test("detalle y edición conservan las secciones, el medio histórico y el acces
       await expect(page).toHaveURL(new RegExp(`${code}/editar#documento$`));
       await expect(page.locator("#documento")).toBeInViewport();
       await expect(page.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
-      await expect(page.getByLabel("Forma de pago", { exact: true })).toHaveValue("Transferencia");
+      await expect(page.getByRole("radio", { name: "Transferencia" })).toBeChecked();
     } else {
       await expect(page.getByRole("region", { name: "Pago y comprobante" })).toContainText("Transferencia");
     }
