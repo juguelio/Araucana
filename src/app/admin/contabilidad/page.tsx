@@ -201,7 +201,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
     where: { occurredAt: { gte: period.from, lt: period.to } },
     orderBy: { occurredAt: "asc" },
     select: {
-      id: true, driverId: true, amountCents: true, currency: true, occurredAt: true,
+      id: true, driverId: true, amountCents: true, appliedCents: true, currency: true, occurredAt: true,
       method: true, notes: true, settledAt: true, voidedAt: true
     }
   });
@@ -1133,7 +1133,14 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                                   <li key={adelanto.id}>
                                     <span className="cont-adelanto-dato">
                                       {fecha} · {formatCurrency(adelanto.amountCents, adelanto.currency)} · {adelanto.method ? EXPENSE_METHOD_LABELS[adelanto.method as keyof typeof EXPENSE_METHOD_LABELS] ?? adelanto.method : "sin medio"}
-                                      {cerrado ? <small> · ya descontado del sueldo</small> : null}
+                                      {cerrado ? (
+                                        <small> · ya descontado del sueldo</small>
+                                      ) : adelanto.appliedCents > 0 ? (
+                                        <small>
+                                          {" "}· aplicado {formatCurrency(adelanto.appliedCents, adelanto.currency)} · quedan{" "}
+                                          {formatCurrency(adelanto.amountCents - adelanto.appliedCents, adelanto.currency)}
+                                        </small>
+                                      ) : null}
                                     </span>
                                     {cerrado || soloLectura ? null : (
                                       <span className="inline-actions">

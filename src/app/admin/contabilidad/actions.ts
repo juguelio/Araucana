@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { SECCIONES } from "@/lib/accounting/secciones";
 import { cerrarMes, fechaYHora, reabrirMes } from "@/lib/accounting/cierre";
-import { createAccountingEntry, createDriverAdvance, parseAccountingEntryInput, settleDriverAdvances, updateAccountingEntry, updateDriverAdvance, updateUserSalary, voidAccountingEntry, voidDriverAdvance } from "@/lib/accounting/service";
+import { createAccountingEntry, createDriverAdvance, parseAccountingEntryInput, registrarPagoDeSueldo, updateAccountingEntry, updateDriverAdvance, updateUserSalary, voidAccountingEntry, voidDriverAdvance } from "@/lib/accounting/service";
 import { mesDelReporteYpf } from "@/lib/accounting/fuel";
 import { setIvaInformativo } from "@/lib/accounting/iva";
 import { adjuntarComprobante, borrarComprobante, type AttachmentTarget } from "@/lib/accounting/attachments";
@@ -293,9 +293,11 @@ export async function createSalaryPaymentAction(_state: AdminFormState, formData
       notes: value(formData, "notes")
     });
 
-    await createAccountingEntry(input, actor);
-    // El pago del sueldo del mes cierra los adelantos de ese mes: si no, se descontarían dos veces.
-    if (input.salaryPeriod) descontados = await settleDriverAdvances(user.id, input.salaryPeriod);
+    // Pago y adelantos en una sola transacción (#607): si falla la aplicación, no queda el pago
+    // registrado sin descontar —que es cómo se termina pagando dos veces.
+    const { adelantos, aplicadoCents } = await registrarPagoDeSueldo(input, actor);
+    descontados = adelantos;
+    if (aplicadoCents && descontados === 0) descontados = 1;
   } catch (error) {
     return errorState(error instanceof Error ? error.message : "No pudimos registrar el pago.");
   }

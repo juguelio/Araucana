@@ -1,7 +1,8 @@
 import network from "./data/sma-road-network.json";
 import { distanceMeters } from "../driver/location";
+import { minimumDistanceOrder } from "./open-route";
 import { airportSearchBounds, airportSearchLocality, normalizePlaceText } from "./place-search-area";
-import { streetNetwork } from "./road-routing";
+import { streetNetwork, type RoadStop } from "./road-routing";
 import type { PickupCoords } from "./route-order";
 import type { ServiceOrderBlock, ServiceOrderPassenger } from "./service-order";
 
@@ -31,6 +32,40 @@ function retirosEnSucursal(passengers: ServiceOrderPassenger[], office: PickupCo
   });
 }
 
+type Pickup = { passenger: ServiceOrderPassenger; stop: RoadStop };
+
+function orderDeparture(pickups: Pickup[], origin: RoadStop, priority: (p: ServiceOrderPassenger) => boolean) {
+  const boarding: Pickup[] = [];
+  const doors = new Map<string, { stop: RoadStop; pickups: Pickup[]; priority: boolean }>();
+  for (const pickup of pickups) {
+    const { stop } = pickup;
+    if (stop.edge === origin.edge && stop.fraction === origin.fraction) {
+      boarding.push(pickup);
+      continue;
+    }
+    // Dos reservas en la misma puerta suben juntas, en el orden que tienen en la hoja.
+    const key = `${stop.edge}:${stop.fraction}`;
+    const door = doors.get(key) ?? { stop, pickups: [], priority: false };
+    door.pickups.push(pickup);
+    door.priority ||= priority(pickup.passenger);
+    doors.set(key, door);
+  }
+  const groups = [...doors.values()];
+  if (groups.length <= 1) return [...boarding, ...groups.flatMap(group => group.pickups)];
+  const stops = groups.map(group => group.stop);
+  // Se puntúan los mismos caminos que verá el chofer. La salida hacia la primera puerta y
+  // el acceso a Chapelco usan las vías principales; entre pasajeros se traza por metros.
+  const fromStart = roads.distances(origin, stops, boarding.length ? "meters" : "seconds");
+  const toAirport = stops.map(stop => roads.distances(stop, [terminal], "seconds")[0]);
+  const between = groups.map(group => {
+    const distances = roads.distances(group.stop, stops, "meters");
+    // Todos los retiros prioritarios de Paihuén preceden a los demás.
+    return distances.map((meters, i) => !group.priority && groups[i].priority ? Infinity : meters);
+  });
+  const order = minimumDistanceOrder(fromStart, between, toAirport);
+  return order && [...boarding, ...order.flatMap(i => groups[i].pickups)];
+}
+
 export function routeServiceOrder(block: ServiceOrderBlock, office: PickupCoords | null,
   priority: (p: ServiceOrderPassenger) => boolean = () => false, officeAddress?: string): ServiceOrderBlock {
   if (!block.passengers.length) return block;
@@ -53,21 +88,27 @@ export function routeServiceOrder(block: ServiceOrderBlock, office: PickupCoords
   const missing = stops.filter(row => !row.stop);
   const fallback = (reason: string) => ({ ...block, roadNote: reason + " Se conserva el orden previo." });
   if (missing.length) return fallback("Falta ubicar en la red vial: " + missing.map(row => row.passenger.lodging).join(", ") + ".");
-  const pending = stops.map(row => ({ passenger: row.passenger, stop: row.stop! }));
+  let pending = stops.map(row => ({ passenger: row.passenger, stop: row.stop! }));
   let current = terminal;
   if (departure) {
     const origin = office && !priority(pending[0].passenger) ? roads.snap(office) : pending[0].stop;
     if (!origin) return fallback("La oficina queda fuera de la red vial local.");
     current = origin;
+    if (!fixed) {
+      const ordered = orderDeparture(pending, origin, priority);
+      if (!ordered) return fallback("No se encontró un camino habilitado para completar la recorrida hasta la terminal.");
+      pending = ordered;
+    }
   }
   const roadPath = [current.point];
   const passengers: ServiceOrderBlock["passengers"] = [];
   const uncertain: number[] = [];
   while (pending.length) {
-    const preferred = pending.filter(row => priority(row.passenger) === departure);
-    const candidates = fixed ? pending.slice(0, 1) : preferred.length ? preferred : pending;
-    // La secuencia de pasajeros se elige como hasta ahora. Entre dos pasajeros, el mapa
-    // minimiza kilómetros por calles habilitadas, sin suponer que una avenida está despejada.
+    let candidates = pending.slice(0, 1);
+    if (!departure && !fixed) {
+      const preferred = pending.filter(row => !priority(row.passenger));
+      candidates = preferred.length ? preferred : pending;
+    }
     const betweenPassengers = passengers.length > 0;
     const metric = betweenPassengers && candidates.length === 1 ? "meters" : "seconds";
     const choice = roads.nearest(current, candidates.map(row => row.stop), metric);
