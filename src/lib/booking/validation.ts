@@ -1,3 +1,4 @@
+import { optionalPassengerEmailSchema, passengerEmailSchema } from "./passenger-email";
 import { reservationPriceCents } from "./admin-price";
 import { z } from "zod";
 import { fareCounts, hasFullFare, sinAdultoMensaje } from "./passenger-fares";
@@ -6,7 +7,7 @@ import { normalizePassengerDocument, normalizePassengerPhone, passengerDocumentE
 const passengerFieldsSchema = z.object({
   firstName: z.string().min(2, "Ingresa el nombre del pasajero."),
   lastName: z.string().min(2, "Ingresa el apellido del pasajero."),
-  email: z.string().email("Ingresa un email valido."),
+  email: passengerEmailSchema,
   phone: z.string().transform((value, ctx) => {
     const phone = normalizePassengerPhone(value);
     if (phone) return phone;
@@ -48,7 +49,7 @@ export const passengerIdentitySchema = passengerIdentityFieldsSchema.transform((
  */
 export const optionalContactPassengerSchema = passengerFieldsSchema
   .extend({
-    email: passengerFieldsSchema.shape.email.or(z.literal("")).default(""),
+    email: optionalPassengerEmailSchema.default(""),
     documentId: passengerFieldsSchema.shape.documentId.default("")
   })
   .transform((passenger, ctx) => validatePassengerDocument(passenger, ctx, true));
@@ -65,9 +66,6 @@ export const optionalContactPassengerSchema = passengerFieldsSchema
  */
 export const PANEL_EXIGE_CONTACTO = false;
 
-/** Email del panel: válido si viene, vacío si no hay dato (#241). */
-const adminEmailField = passengerFieldsSchema.shape.email.or(z.literal(""));
-
 /** Teléfono del panel: mismo formato que siempre cuando viene, vacío cuando no hay dato (#241). */
 const adminPhoneField = z.string().transform((value, ctx) => {
   if (!value.trim() && !PANEL_EXIGE_CONTACTO) return "";
@@ -78,7 +76,7 @@ const adminPhoneField = z.string().transform((value, ctx) => {
 });
 
 const adminPassengerFields = passengerFieldsSchema.extend({
-  email: adminEmailField,
+  email: optionalPassengerEmailSchema,
   phone: adminPhoneField
 });
 

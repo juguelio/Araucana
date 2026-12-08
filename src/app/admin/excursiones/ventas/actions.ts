@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { bookingLocationsSchema } from "@/lib/booking/map-locations";
+import { optionalPassengerEmailSchema } from "@/lib/booking/passenger-email";
 import { z } from "zod";
 import { errorState, type AdminFormState } from "@/app/admin/form-state";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
@@ -25,7 +26,7 @@ const ventaSchema = z.object({
   time: z.string().regex(/^\d{2}:\d{2}$/, "Ingresá la hora de la salida."),
   firstName: z.string().trim().min(2, "Ingresá el nombre del pasajero."),
   lastName: z.string().trim().min(2, "Ingresá el apellido del pasajero."),
-  email: z.string().trim().email("Ingresá un email válido.").or(z.literal("")).default(""),
+  email: optionalPassengerEmailSchema.default(""),
   phone: z.string(),
   documentType: z.string().trim().min(1, "Seleccioná el tipo de documento."),
   documentId: z.string(),

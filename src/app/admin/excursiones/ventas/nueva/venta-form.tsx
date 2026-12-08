@@ -1,5 +1,6 @@
 "use client";
 
+import { PassengerEmailField } from "@/components/passenger-email-field";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { startTransition, useActionState, useState } from "react";
 import { BookingLocationFields } from "@/components/booking-location-fields";
@@ -18,6 +19,7 @@ export function VentaDeExcursionForm({ excursiones, bookingCode, porDefecto }: {
   bookingCode: string;
   porDefecto: { excursionId?: string; date?: string; referredBy?: string };
 }) {
+  const [email, setEmail] = useState("");
   const [attempt] = useState(bookingCode);
   const [state, formAction, pending] = useActionState<AdminFormState, FormData>(
     crearVentaDeExcursionAction.bind(null, attempt),
@@ -73,11 +75,7 @@ export function VentaDeExcursionForm({ excursiones, bookingCode, porDefecto }: {
           <input name="lastName" autoComplete="family-name" required />
           <FieldError id="lastName-error" message={state.fieldErrors.lastName} />
         </label>
-        <label>
-          Email (opcional)
-          <input name="email" type="email" autoComplete="email" />
-          <FieldError id="email-error" message={state.fieldErrors.email} />
-        </label>
+        <PassengerEmailField value={email} onChange={setEmail} optional error={state.fieldErrors.email} />
         <label>
           Teléfono
           <input name="phone" type="tel" autoComplete="tel" placeholder="+54 9 2944..." required />

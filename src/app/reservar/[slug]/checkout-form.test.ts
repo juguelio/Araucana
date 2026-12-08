@@ -128,7 +128,7 @@ describe("checkout passenger validation", () => {
     ).toEqual({
       firstName: "Ingresa el nombre del pasajero.",
       lastName: "Ingresa el apellido del pasajero.",
-      email: "Ingresa un email valido.",
+      email: "Ingresá un email válido, como nombre@dominio.com.",
       phoneCountryCode: "Selecciona el codigo de pais.",
       documentType: "Selecciona el tipo de documento.",
       documentId: "Ingresá un número de documento válido."

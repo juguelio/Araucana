@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { PassengerEmailField } from "@/components/passenger-email-field";
+import { emailFormatError, isPassengerEmailValid } from "@/lib/booking/passenger-email";
 import { PhoneCountryPicker } from "@/components/phone-country-picker";
 import { dialCodeForInternationalPhone } from "@/lib/booking/phone-countries";
 import { getCountryOptions } from "@/lib/booking/nationality-countries";
@@ -82,8 +84,8 @@ export function validateCheckoutPassenger(
     errors.lastName = "Ingresa el apellido del pasajero.";
   }
 
-  if ((!optionalIdentity || passenger.email.trim()) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(passenger.email.trim())) {
-    errors.email = "Ingresa un email valido.";
+  if (!isPassengerEmailValid(passenger.email, optionalIdentity)) {
+    errors.email = emailFormatError;
   }
 
   if (!passenger.phoneCountryCode && !internationalPhoneInput(passenger.phone)) {
@@ -321,25 +323,8 @@ export function PassengerFields({ passenger, fieldErrors, disabled = false, opti
           </span>
         ) : null}
       </label>
-      <label>
-        Email{optionalIdentity ? " (opcional)" : ""}
-        <input
-          name="email"
-          type="email"
-          autoComplete="email"
-          value={passenger.email}
-          onChange={(event) => onChange("email", event.target.value)}
-          disabled={disabled}
-          aria-invalid={Boolean(fieldErrors.email)}
-          aria-describedby={fieldErrors.email ? "email-error" : undefined}
-          required={!optionalIdentity}
-        />
-        {fieldErrors.email ? (
-          <span className="field-error" id="email-error">
-            {fieldErrors.email}
-          </span>
-        ) : null}
-      </label>
+      <PassengerEmailField value={passenger.email} optional={optionalIdentity} disabled={disabled}
+        error={fieldErrors.email} onChange={value => onChange("email", value)} />
       <PassengerPhoneFields passenger={passenger} fieldErrors={fieldErrors} disabled={disabled} onChange={onChange} />
       <label>
         Tipo de documento

@@ -542,11 +542,24 @@ for (const sale of ["familia", "discapacidad", "agencia"] as const) {
     await page.getByLabel("Apellido", { exact: true }).fill(sale);
     await page.getByLabel("Codigo de pais").selectOption("+54");
     await page.getByLabel("Telefono", { exact: true }).fill("9 294 400 0000");
+    const email = page.getByRole("textbox", { name: /Email/ });
+    const validEmail = "luz.diaz+reservas@example.com";
+    if (sale !== "familia") {
+      await email.fill("luz..diaz@example.com");
+      await email.blur();
+      await expect(email).toHaveAttribute("aria-invalid", "true");
+      await page.getByRole("button", { name: "Crear reserva", exact: true }).click();
+      await expect(page.locator("#email-error")).toContainText("Ingresá un email válido");
+      expect(await db.reservation.count({ where: { scheduleId: schedule.id } })).toBe(0);
+      await email.fill(sale === "agencia" ? validEmail : "");
+      await expect(email).toHaveAttribute("aria-invalid", "false");
+    }
     await page.getByRole("button", { name: "Crear reserva", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
     const bookings = await db.reservation.findMany({ where: { scheduleId: schedule.id }, include: { passenger: true, payment: true, ticket: true, serviceTickets: true } });
     expect(bookings).toHaveLength(1);
     const booking = bookings[0];
+    expect(booking.passenger.email).toBe(sale === "agencia" ? validEmail : "");
     const nationalities = { familia: "Argentina", agencia: "Chile", discapacidad: null };
     expect(booking.passenger.nationality).toBe(nationalities[sale]);
     const cents = sale === "familia" ? 975000 : sale === "agencia" ? 250001 : 0;
