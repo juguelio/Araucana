@@ -12,7 +12,7 @@ import { DISABILITY_DOCUMENT_PROVIDER } from "./disability-fare";
 import { canCorrectManualPayment, canEditReservationTotal, canRegisterManualPayment, reservationPriceCents, reservationAmountOutOfRange } from "./admin-price";
 import { BookingError, firstAvailableSeat } from "./repository";
 import { extraUnitsSeatsInclude, scheduleSeatCount, scheduleSeatPool } from "./schedule-units";
-import { errorDeMenores, reservationPriceBasis, tarifaPorPersona, totalAlEditar } from "./reservation-edit";
+import { errorDeMenores, reservationPriceBasis, tarifaPorPersona, totalAlEditar, versionDeCantidades } from "./reservation-edit";
 import { segmentPrice } from "./segment-fares";
 import { lugarEnChapelco, lugarEnSalida, lugarEnVuelo } from "./service-capacity";
 import { adminPassengerPatchSchema, referredBySchema } from "./validation";
@@ -85,6 +85,7 @@ export const reservationManagementSchema = z.discriminatedUnion("operation", [
      */
     passengerCount: z.coerce.number().int().min(1, "La reserva necesita al menos un pasajero.")
       .max(MAX_STORED_PASSENGERS, `La cantidad de pasajeros no puede superar ${MAX_STORED_PASSENGERS}.`).optional(),
+    previousPassengerCounts: z.string().regex(/^\d{1,10}:\d{1,10}:\d{1,10}$/).optional(),
     privateStopCounts: z.array(z.object({
       destination: z.string().min(1).max(200), previous: z.int32().positive(), passengers: z.int32().positive()
     })).min(1).optional(),
@@ -393,6 +394,9 @@ export async function manageReservation(code: string, command: ReservationOperat
           let passengerCount = command.passengerCount;
           const mediasAhora = reservation.halfFareCount ?? 0;
           const sinCargoAhora = reservation.freeFareCount ?? 0;
+          if (command.previousPassengerCounts && command.previousPassengerCounts !== versionDeCantidades(reservation)) {
+            throw new BookingError("BOOKING_BUSY", "Otro operador cambió el grupo de pasajeros. Volvé a abrir la reserva para ver las cantidades actuales.");
+          }
 
           // Cantidad de pasajeros (#267): es lo que imprime la orden de servicio y lo que descuenta
           // lugares, así que se edita con la misma guarda de cupo que un alta. Una reserva cancelada

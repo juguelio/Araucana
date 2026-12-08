@@ -580,9 +580,21 @@ for (const sale of ["familia", "discapacidad", "agencia"] as const) {
       expect(booking.serviceTickets.length).toBeGreaterThan(0);
       const ticketCents = booking.serviceTickets.reduce((sum, ticket) => sum + ticket.fareCents, 0);
       expect(ticketCents).toBe(booking.totalCents);
-      await page.getByRole("link", { name: "Abrir boleto" }).click();
+      const [boleto] = await Promise.all([
+        page.waitForEvent("popup"),
+        page.getByRole("link", { name: "Ver boleto", exact: true }).click()
+      ]);
       const printedPrice = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 0 }).format(cents / 100);
-      await expect(page.locator(".boleto")).toContainText(printedPrice);
+      await expect(boleto.locator(".boleto")).toContainText(printedPrice);
+      await boleto.close();
+      await page.goto(`/admin/reservas?code=${booking.code}`);
+      await page.getByRole("button", { name: /^Editar pasajero y cantidades/ }).click();
+      const modal = page.getByRole("dialog", { name: "Editar pasajero" });
+      await expect(modal.getByLabel("Codigo de pais")).toHaveValue("+54");
+      await expect(modal.getByLabel(/Teléfono/)).toHaveValue("92944000000");
+      await expect(modal.getByRole("group", { name: /tarifa completa/ }).locator("strong")).toHaveText(sale === "familia" ? "1" : "28");
+      await expect(modal.getByRole("group", { name: /media tarifa/ }).locator("strong")).toHaveText(sale === "familia" ? "1" : "0");
+      await expect(modal.getByRole("group", { name: /sin cargo/ }).locator("strong")).toHaveText(sale === "familia" ? "1" : "0");
     }
   });
 }

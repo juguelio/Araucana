@@ -172,6 +172,9 @@ test("completa el DNI y ajusta las cantidades y el pago desde el listado filtrad
   const modal = page.getByRole("dialog", { name: "Editar pasajero" });
   const documento = modal.getByLabel(/Número de documento/);
   const guardar = modal.getByRole("button", { name: "Guardar cambios" });
+  const entera = modal.getByRole("group", { name: "Pasajeros con tarifa completa" });
+  const media = modal.getByRole("group", { name: /4 a 8 años/ });
+  const gratis = modal.getByRole("group", { name: /Menores de 4 años/ });
   await expect(documento).toBeFocused();
   await expect(guardar).toBeDisabled();
   await comprobarSinScroll(modal);
@@ -182,12 +185,13 @@ test("completa el DNI y ajusta las cantidades y el pago desde el listado filtrad
   await expect(modal.getByText("Ingresá un DNI de 7 u 8 dígitos.")).toBeVisible();
   await documento.fill("12.345.678");
   await modal.getByLabel("Nombre", { exact: true }).fill("Elena María");
-  await modal.getByLabel(/Teléfono/).fill("+5492944000000");
-  await modal.getByLabel(/Media tarifa/).fill("1");
-  await expect(modal.getByRole("alert")).toContainText("al menos un pasajero de tarifa entera");
-  await expect(guardar).toBeDisabled();
-  await modal.getByLabel("Total de pasajeros").fill("3");
-  await modal.getByLabel(/Sin cargo/).fill("1");
+  await expect(modal.getByLabel("Codigo de pais")).toHaveValue("+54");
+  await modal.getByLabel(/Teléfono/).fill("9 294 400 0000");
+  await expect(entera.getByRole("button", { name: "Restar uno" })).toBeDisabled();
+  await media.getByRole("button", { name: "Sumar uno" }).click();
+  await expect(modal.getByText("2 lugares en total.")).toBeVisible();
+  await gratis.getByRole("button", { name: "Sumar uno" }).click();
+  await expect(modal.getByText("3 lugares en total.")).toBeVisible();
   const confirmar = modal.getByRole("checkbox", { name: /12.000.*18.000/ });
   await expect(confirmar).toBeVisible();
   await expect(guardar).toBeDisabled();
@@ -206,10 +210,52 @@ test("completa el DNI y ajusta las cantidades y el pago desde el listado filtrad
     .toMatchObject({ passengerCount: { before: 1, after: 3 }, halfFareCount: { before: 0, after: 1 }, freeFareCount: { before: 0, after: 1 } });
   await row.getByText("3 lugares", { exact: true }).click();
   await expect(documento).toHaveValue("12345678");
+  await expect(modal.getByLabel(/Teléfono/)).toHaveValue("92944000000");
+  for (const grupo of [entera, media, gratis]) await expect(grupo.locator("strong")).toHaveText("1");
   await modal.getByLabel(/Email/).fill("elena@example.com");
   await guardar.click();
   await expect(modal).toHaveCount(0);
   expect((await db.passenger.findUniqueOrThrow({ where: { id: passengerId } })).email).toBe("elena@example.com");
+});
+
+test("separa el prefijo histórico y permite buscar país, pegar un internacional y borrar el teléfono", async ({ page }) => {
+  const { code, passengerId } = await reservaDeAeropuertoParaPasajeros();
+  const where = { id: passengerId };
+  await db.passenger.update({ where, data: { phone: "0056 9 1234 5678" } });
+  const row = await fila(page, code);
+  const abrir = row.getByRole("button", { name: /^Editar pasajero/ });
+  const modal = page.getByRole("dialog", { name: "Editar pasajero" });
+  const prefijo = modal.getByLabel("Codigo de pais");
+  const telefono = modal.getByLabel(/Teléfono/);
+  const guardar = modal.getByRole("button", { name: "Guardar cambios" });
+  await abrir.click();
+  await expect(prefijo).toHaveValue("+56");
+  await expect(telefono).toHaveValue("912345678");
+  await expect(guardar).toBeDisabled();
+  await modal.getByLabel("Nombre", { exact: true }).fill("Carolina");
+  await guardar.click();
+  await expect(modal).toHaveCount(0);
+  expect((await db.passenger.findUniqueOrThrow({ where })).phone).toBe("0056 9 1234 5678");
+  await abrir.click();
+  await prefijo.click();
+  await modal.getByPlaceholder("Buscar país o prefijo").fill("Uruguay");
+  await modal.getByRole("option", { name: /Uruguay/ }).click();
+  await telefono.fill("99 123 456");
+  await guardar.click();
+  await expect(modal).toHaveCount(0);
+  expect((await db.passenger.findUniqueOrThrow({ where })).phone).toBe("+59899123456");
+  await abrir.click();
+  await telefono.fill("+44 7700 900123");
+  await expect(prefijo).toHaveValue("+44");
+  await guardar.click();
+  await expect(modal).toHaveCount(0);
+  expect((await db.passenger.findUniqueOrThrow({ where })).phone).toBe("+447700900123");
+  await abrir.click();
+  await expect(telefono).toHaveValue("7700900123");
+  await telefono.fill("");
+  await guardar.click();
+  await expect(modal).toHaveCount(0);
+  expect((await db.passenger.findUniqueOrThrow({ where })).phone).toBe("");
 });
 
 test("un cambio sin cupo conserva la cantidad y los datos del pasajero", async ({ page }) => {
@@ -217,13 +263,28 @@ test("un cambio sin cupo conserva la cantidad y los datos del pasajero", async (
   await row.getByText("1 lugar", { exact: true }).click();
   const modal = page.getByRole("dialog", { name: "Editar pasajero" });
   await modal.getByLabel("Apellido", { exact: true }).fill("Prueba");
-  await modal.getByLabel("Total de pasajeros").fill("20");
+  const entera = modal.getByRole("group", { name: "Pasajeros con tarifa completa" });
+  await entera.getByRole("button", { name: "Sumar uno" }).click();
   await modal.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(modal.getByText(/No hay lugar en esa salida/)).toBeVisible();
   await modal.getByRole("button", { name: "Cerrar" }).click();
   await row.getByText("Modal estado", { exact: true }).click();
-  await expect(modal.getByLabel("Total de pasajeros")).toHaveValue("1");
+  await expect(entera.locator("strong")).toHaveText("1");
   await expect(modal.getByLabel("Apellido", { exact: true })).toHaveValue("estado");
+});
+
+test("una edición simultánea de las tarifas protege el grupo aunque ocupe los mismos lugares", async ({ page }) => {
+  const { code, id } = await reservaDeAeropuertoParaPasajeros();
+  const where = { id };
+  await db.reservation.update({ where, data: { passengerCount: 2 } });
+  const row = await fila(page, code);
+  await row.getByRole("button", { name: /^Editar pasajero/ }).click();
+  const modal = page.getByRole("dialog", { name: "Editar pasajero" });
+  await modal.getByRole("group", { name: /Menores de 4 años/ }).getByRole("button", { name: "Sumar uno" }).click();
+  await db.reservation.update({ where, data: { halfFareCount: 1 } });
+  await modal.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(modal.getByRole("alert")).toContainText("Otro operador cambió el grupo");
+  expect(await db.reservation.findUniqueOrThrow({ where })).toMatchObject({ passengerCount: 2, halfFareCount: 1, freeFareCount: 0 });
 });
 
 test("con un comprobante pendiente se puede corregir el titular y se explica el bloqueo de cantidades", async ({ page }) => {
@@ -232,7 +293,7 @@ test("con un comprobante pendiente se puede corregir el titular y se explica el 
   await row.getByRole("button", { name: /^Editar pasajero y cantidades/ }).click();
   const modal = page.getByRole("dialog", { name: "Editar pasajero" });
   await expect(modal.getByText(/Validá el comprobante pendiente/)).toBeVisible();
-  await expect(modal.getByRole("spinbutton")).toHaveCount(0);
+  await expect(modal.getByRole("button", { name: "Sumar uno" })).toHaveCount(0);
   await modal.getByLabel("Nacionalidad").fill("Argentina");
   await modal.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(modal).toHaveCount(0);

@@ -117,6 +117,10 @@ export function minimoDePasajeros(basis: Pick<ReservationPriceBasis, "halfFareCo
   return Math.max(1, basis.halfFareCount + basis.freeFareCount + 1);
 }
 
+export function versionDeCantidades(group: { passengerCount: number; halfFareCount?: number; freeFareCount?: number }) {
+  return `${group.passengerCount}:${group.halfFareCount ?? 0}:${group.freeFareCount ?? 0}`;
+}
+
 /**
  * Tarifa por persona de una reserva de ruta: la de la parada donde baja si tiene bajada
  * intermedia, o la de la ruta entera. Es la misma cuenta que hace el alta.

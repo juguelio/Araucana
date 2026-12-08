@@ -3,11 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { formatPrice } from "@/app/reservas/[code]/presentation";
-import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
-import { errorDeMenores, totalAlEditar } from "@/lib/booking/reservation-edit";
+import { fareCounts, MAX_STORED_PASSENGERS, seatsFromFares } from "@/lib/booking/passenger-fares";
+import { errorDeMenores, totalAlEditar, versionDeCantidades } from "@/lib/booking/reservation-edit";
 import { initialAdminFormState, type AdminFormState } from "../form-state";
-import { FieldError } from "../form-ui";
-import { PassengerFields, type PassengerDraft } from "./[code]/passenger-form";
+import { borradorDePasajero, cambiosDePasajero, PassengerFields } from "./[code]/passenger-form";
+import { ContadoresDePasajeros, tarifasDePasajeros } from "./contadores-de-pasajeros";
 import { updateReservationAction } from "./actions";
 import { reservationNotice } from "./notices";
 import { leerPasajeroDeFila } from "./pasajero-datos";
@@ -57,28 +57,21 @@ function CargarPasajero({ code, onSaved }: { code: string; onSaved: () => void }
   return <FormularioPasajero code={code} data={data} onSaved={onSaved} />;
 }
 
-const camposCantidad = [
-  { name: "passengerCount", label: "Total de pasajeros", min: 1 },
-  { name: "halfFareCount", label: "Media tarifa (4 a 8 años)", min: 0 },
-  { name: "freeFareCount", label: "Sin cargo (menores de 4)", min: 0 }
-] as const;
-
 function FormularioPasajero({ code, data, onSaved }: { code: string; data: Datos; onSaved: () => void }) {
-  const [passenger, setPassenger] = useState<PassengerDraft>({ ...data.passenger, nationality: data.passenger.nationality ?? "" });
-  const [counts, setCounts] = useState({
-    passengerCount: String(data.passengerCount), halfFareCount: String(data.halfFareCount), freeFareCount: String(data.freeFareCount)
-  });
+  const [initialPassenger] = useState(() => borradorDePasajero(data.passenger));
+  const [passenger, setPassenger] = useState(initialPassenger);
+  const initialFares = fareCounts(data.passengerCount, data.halfFareCount, data.freeFareCount);
+  const [fares, setFares] = useState(initialFares);
   const [stops, setStops] = useState(data.stops.map(stop => String(stop.passengers)));
   const [accepted, setAccepted] = useState("");
   const [corrected, setCorrected] = useState(false);
-  const editedFields = (Object.keys(passenger) as (keyof PassengerDraft)[]).filter(key => passenger[key].trim() !== (data.passenger[key] ?? "").trim());
-  const editedCounts = camposCantidad.filter(({ name }) => counts[name] !== String(data[name]));
+  const editedFields = cambiosDePasajero(initialPassenger, passenger);
+  const editedFares = tarifasDePasajeros.some(({ tipo }) => fares[tipo] !== initialFares[tipo]);
   const editedStops = stops.some((value, i) => value !== String(data.stops[i].passengers));
-  const countsChanged = !data.countLock && (editedCounts.length > 0 || editedStops);
-  const total = data.isPrivate ? stops.reduce((sum, value) => sum + Number(value), 0) : Number(counts.passengerCount);
-  const quantities = { passengerCount: total, halfFareCount: Number(counts.halfFareCount), freeFareCount: Number(counts.freeFareCount) };
-  const valid = (value: string, min: number) => value.trim() !== "" && Number.isInteger(Number(value)) && Number(value) >= min && Number(value) <= MAX_STORED_PASSENGERS;
-  const invalidCount = camposCantidad.some(({ name, min }) => !valid(counts[name], min)) || stops.some(value => !valid(value, 1)) || total > MAX_STORED_PASSENGERS;
+  const countsChanged = !data.countLock && (data.isPrivate ? editedStops : editedFares);
+  const total = data.isPrivate ? stops.reduce((sum, value) => sum + Number(value), 0) : seatsFromFares(fares);
+  const quantities = { passengerCount: total, halfFareCount: fares.half, freeFareCount: fares.free };
+  const invalidCount = total > MAX_STORED_PASSENGERS || stops.some(value => !Number.isInteger(Number(value)) || Number(value) < 1);
   const quantityError = countsChanged && (invalidCount ? "Ingresá cantidades enteras dentro del rango permitido." : errorDeMenores(quantities));
   const price = data.price && countsChanged && !quantityError
     ? totalAlEditar({ basis: data.price, totalCents: data.totalCents, ...quantities, ...data.charges }).totalCents : data.totalCents;
@@ -87,8 +80,13 @@ function FormularioPasajero({ code, data, onSaved }: { code: string; data: Datos
     const changes = new FormData();
     changes.set("code", code);
     changes.set("origin", "passenger-row");
-    for (const key of editedFields) changes.set(key, passenger[key]);
-    if (countsChanged && !data.isPrivate) for (const { name } of editedCounts) changes.set(name, counts[name]);
+    for (const [name, value] of editedFields) changes.set(name, value);
+    if (countsChanged && !data.isPrivate) {
+      changes.set("previousPassengerCounts", versionDeCantidades(data));
+      for (const { campo } of tarifasDePasajeros) {
+        if (quantities[campo] !== data[campo]) changes.set(campo, String(quantities[campo]));
+      }
+    }
     if (countsChanged && data.isPrivate) data.stops.forEach((stop, i) => {
       changes.append("privateStop", stop.destination);
       changes.append("previousStopPassengers", String(stop.passengers));
@@ -120,22 +118,18 @@ function FormularioPasajero({ code, data, onSaved }: { code: string; data: Datos
       </div>
     </fieldset>
     <fieldset className="pasajero-seccion" disabled={pending}>
-      <legend>{data.isPrivate ? "Pasajeros por parada" : "Cantidades"}</legend>
+      <legend>{data.isPrivate ? "Pasajeros por parada" : "¿Cuántos viajan?"}</legend>
       {data.countLock ? <p className="pasajero-ayuda">{data.passengerCount} {data.passengerCount === 1 ? "pasajero" : "pasajeros"} · {data.countLock}</p>
         : data.isPrivate ? <div className="pasajero-paradas">
           {data.stops.map((stop, i) => <label key={i}>{stop.destination}
             <input type="number" min={1} max={MAX_STORED_PASSENGERS} step={1} inputMode="numeric" value={stops[i]}
               onChange={event => { setStops(stops.map((old, index) => index === i ? event.target.value : old)); changingCounts(); }} />
           </label>)}
-        </div> : <>
-          <div className="pasajero-cantidades-grid">{camposCantidad.map(({ name, label, min }) => <label key={name}>
-            {label}<input name={name} type="number" min={min} max={MAX_STORED_PASSENGERS} step={1} inputMode="numeric" value={counts[name]}
-              aria-invalid={Boolean(feedback.fieldErrors[name])} aria-describedby={feedback.fieldErrors[name] ? `fila-${name}-error` : undefined}
-              onChange={event => { setCounts({ ...counts, [name]: event.target.value }); changingCounts(); }} />
-            <FieldError id={`fila-${name}-error`} message={feedback.fieldErrors[name]} />
-          </label>)}</div>
-          <p className="pasajero-ayuda">Los menores están incluidos en el total de pasajeros.</p>
-        </>}
+        </div> : <ContadoresDePasajeros value={fares} disabled={pending} errors={feedback.fieldErrors}
+          onChange={(tipo, cantidad) => { setFares({ ...fares, [tipo]: cantidad }); changingCounts(); }} />}
+      {!data.countLock && <p className="pasajero-ayuda" aria-live="polite">
+        <strong>{total} {total === 1 ? "lugar" : "lugares"} en total.</strong>{!data.isPrivate && " Los menores de 4 también ocupan un lugar."}
+      </p>}
       {quantityError && <p className="field-error" role="alert">{quantityError}</p>}
     </fieldset>
     {formError && <p className="field-error" role="alert">{formError}</p>}

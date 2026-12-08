@@ -49,12 +49,17 @@ test("elegir el alojamiento guardado completa el nombre y permite guardar", asyn
   await expect(save).toBeDisabled();
   await expect(page.getByText("No hay cambios para guardar.", { exact: true })).toBeVisible();
 
-  const count = page.locator('input[name="passengerCount"]');
-  await count.fill("0");
-  await expect(count).toHaveAccessibleDescription(/una cantidad entera entre 1 y/);
+  await expect(page.getByLabel("Codigo de pais")).toHaveValue("+54");
+  await expect(page.getByLabel(/Teléfono \(opcional\)/)).toHaveValue("92944000000");
+  const entera = page.getByRole("group", { name: "Pasajeros con tarifa completa" });
+  await expect(entera.getByRole("button", { name: "Restar uno" })).toBeDisabled();
+  const menor = page.getByRole("group", { name: /Menores de 4 años/ });
+  await menor.getByRole("button", { name: "Sumar uno" }).click();
+  await expect(page.getByText("2 lugares en total.")).toBeVisible();
+  await expect(save).toBeEnabled();
+  await menor.getByRole("button", { name: "Restar uno" }).click();
+  await expect(page.getByText("1 lugar en total.")).toBeVisible();
   await expect(save).toBeDisabled();
-  await count.fill("1");
-  await expect(count).not.toHaveAttribute("aria-describedby", "reservation-count-error");
 
   const price = page.locator('input[name="customPrice"]');
   const originalPrice = await price.inputValue();

@@ -487,15 +487,22 @@ export function QuantityPicker({ icon, label, value, id, error, min = 1, max, di
 
 type PassengerPhoneFieldsProps = Pick<PassengerFieldsProps, "fieldErrors" | "disabled" | "onChange"> & {
   passenger: Pick<PassengerForm, "phone" | "phoneCountryCode">;
+  optional?: boolean;
 };
 
-export function PassengerPhoneFields({ passenger, fieldErrors, disabled, onChange }: PassengerPhoneFieldsProps) {
+export function PassengerPhoneFields({ passenger, fieldErrors, disabled, onChange, optional = false }: PassengerPhoneFieldsProps) {
   return (
     <div className="phone-field-row">
-      <PhoneCountryPicker value={passenger.phoneCountryCode} onChange={(value) => onChange("phoneCountryCode", value)}
-        disabled={disabled} required={!internationalPhoneInput(passenger.phone)} error={fieldErrors.phoneCountryCode} />
+      <PhoneCountryPicker value={passenger.phoneCountryCode} onChange={value => {
+        const complete = internationalPhoneInput(passenger.phone);
+        const number = complete && normalizePassengerPhone(complete);
+        const prefix = number && dialCodeForInternationalPhone(number);
+        if (prefix && number) onChange("phone", number.slice(prefix.length));
+        onChange("phoneCountryCode", value);
+      }} disabled={disabled} required={(!optional || Boolean(passenger.phone.trim())) && !internationalPhoneInput(passenger.phone)}
+        error={fieldErrors.phoneCountryCode} />
       <label>
-        Telefono
+        {optional ? "Teléfono (opcional)" : "Telefono"}
         <input
           name="phone"
           type="tel"
@@ -512,7 +519,7 @@ export function PassengerPhoneFields({ passenger, fieldErrors, disabled, onChang
           disabled={disabled}
           aria-invalid={Boolean(fieldErrors.phone)}
           aria-describedby={fieldErrors.phone ? "phone-error" : undefined}
-          required
+          required={!optional}
         />
         {fieldErrors.phone ? (
           <span className="field-error" id="phone-error">

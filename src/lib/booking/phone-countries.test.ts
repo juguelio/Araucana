@@ -18,7 +18,7 @@ describe("phoneCountries", () => {
   it("arranca con Argentina y los vecinos, y muestra bandera y código", () => {
     expect(phoneCountries.slice(0, 3).map((c) => c.value)).toEqual(["+54", "+56", "+55"]);
     const uk = phoneCountries.find((c) => c.value === "+44")!;
-    expect(phoneCountryLabel(uk)).toBe("🇬🇧 Reino Unido +44");
+    expect(phoneCountryLabel(uk)).toBe("🇬🇧 +44 Reino Unido");
   });
 
   it.each(["+1", "1", "Estados Unidos", "EE.UU.", "canada"])("encuentra el prefijo +1 al buscar %s", (query) => {

@@ -8,14 +8,20 @@
 .pasajero-form { display: grid; gap: 16px; }
 .pasajero-seccion { min-width: 0; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
 .pasajero-seccion legend { padding: 0 5px; color: var(--ink); font-size: 15px; font-weight: 750; }
-.pasajero-datos-grid, .pasajero-cantidades-grid, .pasajero-paradas { display: grid; gap: 10px 12px; }
+.pasajero-datos-grid, .pasajero-paradas { display: grid; gap: 10px 12px; }
 .pasajero-datos-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: end; }
 .pasajero-datos-grid > label { grid-column: span 3; }
+.pasajero-datos-grid > label:nth-child(3) { grid-column: span 2; }
+.pasajero-datos-grid > .phone-field-row { grid-column: span 4; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; }
 .pasajero-datos-grid > label:nth-child(n+5) { grid-column: span 2; }
-.pasajero-cantidades-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pasajero-seccion .contadores-pasajeros { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pasajero-seccion .quantity-picker { width: 100%; min-height: 40px; }
+.pasajero-seccion .quantity-button { width: 38px; height: 40px; }
+.pasajero-seccion .quantity-picker strong { min-width: 22px; font-size: 20px; }
 .pasajero-seccion label { display: grid; align-content: start; gap: 4px; min-width: 0; color: var(--ink-soft); font-size: 13px; font-weight: 700; }
 .pasajero-seccion input { width: 100%; min-height: 39px; padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 500; }
-.pasajero-seccion input:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.pasajero-seccion .phone-field-row select { width: 100%; min-height: 39px; padding: 7px 26px 7px 10px; border: 1px solid var(--line-strong); border-radius: 9px; background-color: var(--surface); color: var(--ink); font: inherit; font-weight: 500; }
+.pasajero-seccion :is(input, select, button):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .pasajero-seccion input[aria-invalid="true"] { border-color: var(--accent); }
 .pasajero-seccion .pasajero-ayuda { margin: 7px 0 0; color: var(--ink-muted); font-size: 12px; }
 .pasajero-seccion legend + .pasajero-ayuda { margin: 0; }
@@ -31,8 +37,21 @@
   .pasajero-seccion { padding: 7px 9px 10px; }
   .pasajero-datos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .pasajero-datos-grid > label, .pasajero-datos-grid > label:nth-child(n+5) { grid-column: auto; }
-  .pasajero-datos-grid > label:last-child { grid-column: 1 / -1; }
-  .pasajero-cantidades-grid { gap: 6px; align-items: end; }
+  .pasajero-datos-grid > label:nth-child(3), .pasajero-datos-grid > .phone-field-row, .pasajero-datos-grid > label:last-child { grid-column: 1 / -1; }
+  .pasajero-seccion .contadores-pasajeros { grid-template-columns: 1fr; gap: 6px; }
+  .pasajero-seccion .quantity-field { max-width: none; grid-template: auto / minmax(0, 1fr) 108px; align-items: center; }
+  .pasajero-seccion .quantity-label { align-self: center; }
+  .pasajero-seccion .quantity-field .field-error { grid-column: 1 / -1; }
   .pasajero-seccion label { font-size: 12px; }
-  .pasajero-seccion input { font-size: 16px; }
+  .pasajero-seccion input, .pasajero-seccion .phone-field-row select { font-size: 16px; }
+}
+@media (max-width: 560px) and (max-height: 740px) {
+  .fleet-docs-modal.reservas-modal-pasajero { padding: 12px; max-height: calc(100dvh - 20px); }
+  .reservas-modal-pasajero .reservas-modal-body { margin-top: 8px; }
+  .pasajero-form, .pasajero-datos-grid { gap: 5px 8px; }
+  .pasajero-seccion { padding-block: 4px 6px; }
+  .pasajero-seccion label { gap: 2px; }
+  .pasajero-seccion input, .pasajero-seccion .phone-field-row select { min-height: 34px; padding-block: 4px; }
+  .pasajero-seccion .quantity-picker, .pasajero-seccion .quantity-button { height: 34px; min-height: 34px; }
+  .pasajero-pie { padding-top: 6px; }
 }

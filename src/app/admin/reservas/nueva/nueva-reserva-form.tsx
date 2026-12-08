@@ -12,8 +12,9 @@ import { createAdminReservationAction } from "../actions";
 import { FieldError } from "../../form-ui";
 import { initialAdminFormState } from "../../form-state";
 import {
-  PassengerFields, QuantityPicker, initialPassenger, validateCheckoutPassenger, type PassengerFieldErrors, type PassengerForm
+  PassengerFields, initialPassenger, validateCheckoutPassenger, type PassengerFieldErrors, type PassengerForm
 } from "@/app/reservar/[slug]/passenger-fields";
+import { ContadoresDePasajeros, tarifasDePasajeros } from "../contadores-de-pasajeros";
 import { seatsFromFares, type FareCounts } from "@/lib/booking/passenger-fares";
 import { reservationPriceOverride } from "@/lib/booking/admin-price";
 import type { SalidaOption } from "./salida-picker-utils";
@@ -49,12 +50,6 @@ const VACIOS = {
 };
 
 type Draft = typeof VACIOS;
-
-const tarifas = [
-  { tipo: "full", campo: "passengerCount", etiqueta: "Pasajeros con tarifa completa", minimo: 1 },
-  { tipo: "half", campo: "halfFareCount", etiqueta: "Menores de 4 a 8 años · media tarifa", minimo: 0 },
-  { tipo: "free", campo: "freeFareCount", etiqueta: "Menores de 4 años · sin cargo", minimo: 0 }
-] as const;
 
 type NuevaReservaProps = {
   submissionKey: string;
@@ -150,9 +145,9 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
     setSolicitaGratuidad(false);
     setPasajerosPorTarifa((actual) => ({ ...actual, [tipo]: valor }));
     setErrores((actual) => {
-      if (!tarifas.some(({ campo }) => actual[campo])) return actual;
+      if (!tarifasDePasajeros.some(({ campo }) => actual[campo])) return actual;
       const siguiente = { ...actual };
-      for (const { campo } of tarifas) delete siguiente[campo];
+      for (const { campo } of tarifasDePasajeros) delete siguiente[campo];
       return siguiente;
     });
   }
@@ -316,22 +311,8 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
                 <input type="hidden" name="passengerCount" value={lugares} />
                 <input type="hidden" name="halfFareCount" value={media} />
                 <input type="hidden" name="freeFareCount" value={sinCargo} />
-                <div className="alta-cantidades">
-                  {tarifas.map(({ tipo, campo, etiqueta, minimo }) => (
-                    <QuantityPicker
-                      key={tipo}
-                      icon={tipo}
-                      id={`campo-${campo}`}
-                      label={etiqueta}
-                      value={pasajerosPorTarifa[tipo]}
-                      min={minimo}
-                      max={maxLugares - lugares + pasajerosPorTarifa[tipo]}
-                      disabled={pending}
-                      error={errores[campo]}
-                      onChange={(valor) => actualizarCantidad(tipo, valor)}
-                    />
-                  ))}
-                </div>
+                <ContadoresDePasajeros value={pasajerosPorTarifa} onChange={actualizarCantidad}
+                  max={maxLugares} disabled={pending} errors={errores} />
                 <p className="muted alta-nota">
                   Lugares a reservar: <strong>{lugares}</strong>.{" "}
                   {salidaVuelta

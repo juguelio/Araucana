@@ -87,9 +87,9 @@ function buildPhoneCountries(): PhoneCountry[] {
 
 export const phoneCountries: PhoneCountry[] = buildPhoneCountries();
 
-/** Etiqueta que se ve en el `<option>`: bandera + país + código. */
+/** El prefijo queda visible aunque el nombre del país se corte en un campo angosto. */
 export function phoneCountryLabel(c: PhoneCountry) {
-  return `${c.flag} ${c.name} ${c.value}`;
+  return `${c.flag} ${c.value} ${c.name}`;
 }
 
 function searchText(value: string) {

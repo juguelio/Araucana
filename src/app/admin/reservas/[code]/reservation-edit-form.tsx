@@ -2,7 +2,7 @@
 
 import { FichaLayout, SeccionFicha, type ContenidoFicha } from "./ficha-layout";
 import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
-import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
+import { fareCounts, MAX_STORED_PASSENGERS, seatsFromFares } from "@/lib/booking/passenger-fares";
 import { ReferralAgencyField } from "@/components/referral-agency-field";
 
 import { editedAirportCharges, type AirportQuoteOptions } from "@/lib/airport/leg-quote";
@@ -13,11 +13,12 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { MAX_SPORTS_LUGGAGE } from "@/lib/airport/extras";
 import { isInsideAirportPickupZone, type AirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
 import { parseReservationPrice, reservationPriceCents, reservationPriceError } from "@/lib/booking/admin-price";
-import { errorDeMenores, totalAlEditar, type ReservationPriceBasis } from "@/lib/booking/reservation-edit";
+import { errorDeMenores, totalAlEditar, versionDeCantidades, type ReservationPriceBasis } from "@/lib/booking/reservation-edit";
 import type { PassengerDto, PublicRouteDto } from "@/lib/booking/types";
 import { AdminFormAlert, FieldError } from "../../form-ui";
 import { initialAdminFormState, type AdminFormState } from "../../form-state";
-import { PassengerFields, type PassengerDraft } from "./passenger-form";
+import { borradorDePasajero, cambiosDePasajero, PassengerFields } from "./passenger-form";
+import { ContadoresDePasajeros, tarifasDePasajeros } from "../contadores-de-pasajeros";
 import { canSavePickup, pickupBlockReason, pickupFormFields, PICKUP_BLOCK_MESSAGES } from "./pickup-address";
 import { PickupAddressFields, type PickupAddressDraft } from "./pickup-address-form";
 import { ServiceMoveFields, type ServiceMoveDraft } from "./service-move-fields";
@@ -66,7 +67,8 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
   const fichaRef = useRef<HTMLDivElement>(null);
   const [move, setMove] = useState<ServiceMoveDraft>(null);
   const [serviceIncomplete, setServiceIncomplete] = useState(false);
-  const [draft, setDraft] = useState<PassengerDraft>({ ...passenger, nationality: passenger.nationality ?? "" });
+  const [initialPassenger] = useState(() => borradorDePasajero(passenger));
+  const [draft, setDraft] = useState(initialPassenger);
   const [pickup, setPickup] = useState<PickupAddressDraft>({
     address: transfer?.address ?? "", point: transfer?.point ?? null, confirmed: false
   });
@@ -75,10 +77,9 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
   const [method, setMethod] = useState(financial?.method ?? "");
   const [reference, setReference] = useState(financial?.reference ?? "");
   const [referredBy, setReferredBy] = useState(initialReferredBy);
-  const [passengerCount, setPassengerCount] = useState(counts ? String(counts.price.passengerCount) : "");
+  const initialFares = fareCounts(counts?.price.passengerCount ?? 1, counts?.price.halfFareCount, counts?.price.freeFareCount);
+  const [fares, setFares] = useState(initialFares);
   const [sportsLuggage, setSportsLuggage] = useState(counts ? String(counts.price.sportsLuggageCount) : "");
-  const [halfFare, setHalfFare] = useState(counts ? String(counts.price.halfFareCount) : "");
-  const [freeFare, setFreeFare] = useState(counts ? String(counts.price.freeFareCount) : "");
   const [boarding, setBoarding] = useState(counts?.boardingStop ?? "");
   const [dropoff, setDropoff] = useState(counts?.dropoffStop ?? "");
   const [pickupName, setPickupName] = useState(transfer?.name ?? "");
@@ -92,8 +93,7 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
   const priceChanged = Boolean(financial && total.trim() !== financial.total);
   const methodChanged = financial?.operation === "correctPayment" && method.trim() !== financial.method;
   const referenceChanged = financial?.operation === "correctPayment" && reference.trim() !== financial.reference;
-  const changedPassenger = (Object.keys(draft) as (keyof PassengerDraft)[])
-    .filter((field) => draft[field].trim() !== (passenger[field] ?? "").trim());
+  const changedPassenger = cambiosDePasajero(initialPassenger, draft);
   const addressChanged = pickup.address.trim() !== (transfer?.address ?? "").trim()
     || pickup.point?.[0] !== transfer?.point?.[0] || pickup.point?.[1] !== transfer?.point?.[1];
   const notesChanged = notes.trim() !== (transfer?.notes ?? "").trim();
@@ -106,16 +106,13 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
 
   // La cantidad y el equipaje se validan acá para no mandar un número imposible; el cupo lo decide
   // el servidor, que es el único que ve las otras reservas del servicio.
-  const parsedCount = Number(passengerCount);
-  const countInRange = Number.isInteger(parsedCount) && parsedCount >= 1 && parsedCount <= MAX_STORED_PASSENGERS;
-  const parsedHalf = Number(halfFare);
-  const parsedFree = Number(freeFare);
-  const validMinorCount = (value: number) => Number.isInteger(value) && value >= 0 && value <= MAX_STORED_PASSENGERS;
-  const minorsInRange = validMinorCount(parsedHalf) && validMinorCount(parsedFree);
+  const parsedCount = seatsFromFares(fares);
+  const { half: parsedHalf, free: parsedFree } = fares;
+  const faresTouched = tarifasDePasajeros.some(({ tipo }) => fares[tipo] !== initialFares[tipo]);
   const parsedLuggage = Number(sportsLuggage);
   const luggageValid = Number.isInteger(parsedLuggage) && parsedLuggage >= 0 && parsedLuggage <= MAX_SPORTS_LUGGAGE;
-  const countTouched = Boolean(counts && parsedCount !== counts.price.passengerCount);
-  const minorsTouched = Boolean(counts && (parsedHalf !== counts.price.halfFareCount || parsedFree !== counts.price.freeFareCount));
+  const countTouched = Boolean(counts && faresTouched && parsedCount !== counts.price.passengerCount);
+  const minorsTouched = Boolean(counts && faresTouched && (parsedHalf !== counts.price.halfFareCount || parsedFree !== counts.price.freeFareCount));
   const luggageTouched = Boolean(counts?.airport && parsedLuggage !== counts.price.sportsLuggageCount);
   // Otra salida de otra ruta: las paradas de esta ruta ya no aplican y la bajada vuelve al destino final.
   const otraRuta = move?.mode === "SEATED" && service?.mode === "SEATED" && move.routeId !== service.currentRouteId;
@@ -123,11 +120,11 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
   const boardingChanged = Boolean(counts && !otraRuta && boarding !== counts.boardingStop);
   const dropoffChanged = Boolean(counts && !otraRuta && dropoff !== counts.dropoffStop);
   // Pasajeros y menores se validan juntos: los menores van dentro del total y siempre queda un adulto.
-  const minorsError = counts && countInRange && minorsInRange && (countTouched || minorsTouched)
+  const minorsError = counts && (countTouched || minorsTouched)
     ? errorDeMenores({ passengerCount: parsedCount, halfFareCount: parsedHalf, freeFareCount: parsedFree })
       ?? (counts.disability && (parsedCount > 1 || parsedHalf > 0 || parsedFree > 0) ? "La tarifa sin cargo por discapacidad es para un solo pasajero." : null)
     : null;
-  const countValid = countInRange && minorsInRange && !minorsError;
+  const countValid = parsedCount >= 1 && parsedCount <= MAX_STORED_PASSENGERS && !minorsError;
   const countChanged = countTouched && countValid;
   const minorsChanged = minorsTouched && countValid;
   const luggageChanged = luggageTouched && luggageValid;
@@ -197,11 +194,12 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
     const changes = new FormData();
     changes.set("code", code);
     if (cobros) changes.set("cobros", cobros);
-    for (const field of changedPassenger) changes.set(field, draft[field]);
+    for (const [field, value] of changedPassenger) changes.set(field, value);
     if (notesChanged) changes.set("notes", notes);
     if (pickupNameChanged) changes.set("pickupName", pickupName.trim());
     // Se manda siempre que cambió, incluso vacío: así el panel puede borrar el origen cargado.
     if (referredByChanged) changes.set("referredBy", referredBy.trim());
+    if (counts && (countChanged || minorsChanged)) changes.set("previousPassengerCounts", versionDeCantidades(counts.price));
     if (countChanged) changes.set("passengerCount", String(parsedCount));
     if (luggageChanged) changes.set("sportsLuggageCount", String(parsedLuggage));
     if (minorsChanged) {
@@ -242,11 +240,6 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
   }, [state]);
 
   const errors = Object.fromEntries(Object.entries(state.fieldErrors).filter(([field]) => !correctedFields[field]));
-  const countError = countTouched && !countInRange
-    ? `Ingresá una cantidad entera entre 1 y ${MAX_STORED_PASSENGERS} pasajeros.` : counts?.disability && minorsError ? minorsError : errors.passengerCount;
-  const minorRangeError = "Ingresá una cantidad válida de menores.";
-  const halfError = minorsTouched && !validMinorCount(parsedHalf) ? minorRangeError : errors.halfFareCount;
-  const freeError = minorsTouched && !validMinorCount(parsedFree) ? minorRangeError : errors.freeFareCount;
   const luggageError = luggageTouched && !luggageValid
     ? `Ingresá una cantidad entera entre 0 y ${MAX_SPORTS_LUGGAGE} bultos.` : errors.sportsLuggageCount;
   const combinedMinorsError = minorsError ?? errors.minors;
@@ -296,9 +289,7 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
           const target = event.target;
           if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) {
             clearFieldErrors(target.name);
-            if (["passengerCount", "halfFareCount", "freeFareCount"].includes(target.name)) {
-              clearFieldErrors("passengerCount", "halfFareCount", "freeFareCount", "minors", "totalChange");
-            }
+            if (target.name === "phone" || target.name === "phoneCountryCode") clearFieldErrors("phone", "phoneCountryCode");
           }
         }}>
         <SeccionFicha id="viaje" titulo="Viaje y traslado">
@@ -360,45 +351,18 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
         </SeccionFicha>
         <SeccionFicha id="pasajeros" titulo="Pasajeros y equipaje">
           {counts ? <div className="admin-form-grid">
-            <label>
-              Lugares que ocupa la reserva
-              <input name="passengerCount" type="number" inputMode="numeric" min={1} max={MAX_STORED_PASSENGERS} step={1}
-                value={passengerCount} disabled={pending || countsLocked}
-                aria-invalid={Boolean(countError)}
-                aria-describedby={countError ? "reservation-count-error" : undefined}
-                onChange={(event) => { setPassengerCount(event.target.value); setAcknowledged(false); }} />
-              <small>
-                {countsLocked
-                  ? "Hay un comprobante por revisar: resolvé el pago para cambiar pasajeros, menores, bajada o equipaje."
-                  : `Es la cantidad que sale en la orden de servicio y la que ocupa lugares en el ${counts.airport ? "vuelo" : "servicio"}. No puede superar los lugares libres.`}
-              </small>
-              <FieldError id="reservation-count-error" message={countError} />
-            </label>
             {counts.disability ? (
-              <p className="muted">Tarifa sin cargo por discapacidad: es para un solo pasajero, sin menores.</p>
+              <p className="muted">La tarifa sin cargo por discapacidad corresponde a un solo pasajero.</p>
             ) : (
               <>
-                <label>
-                  Media tarifa (4 a 8 años)
-                  <input name="halfFareCount" type="number" inputMode="numeric" min={0} max={MAX_STORED_PASSENGERS} step={1}
-                    value={halfFare} disabled={pending || countsLocked}
-                    aria-invalid={Boolean(halfError || combinedMinorsError)}
-                    aria-describedby={[halfError && "reservation-half-error", combinedMinorsError && "reservation-minors-error"].filter(Boolean).join(" ") || undefined}
-                    onChange={(event) => { setHalfFare(event.target.value); setAcknowledged(false); }} />
-                  <FieldError id="reservation-half-error" message={halfError} />
-                </label>
-                <label>
-                  Sin cargo (menores de 4)
-                  <input name="freeFareCount" type="number" inputMode="numeric" min={0} max={MAX_STORED_PASSENGERS} step={1}
-                    value={freeFare} disabled={pending || countsLocked}
-                    aria-invalid={Boolean(freeError || combinedMinorsError)}
-                    aria-describedby={[freeError && "reservation-free-error", combinedMinorsError && "reservation-minors-error"].filter(Boolean).join(" ") || undefined}
-                    onChange={(event) => { setFreeFare(event.target.value); setAcknowledged(false); }} />
-                  <FieldError id="reservation-free-error" message={freeError} />
-                </label>
-                <p className="reservation-edit-wide muted">
-                  Los menores van dentro de los lugares de la reserva y tiene que quedar al menos un pasajero de tarifa entera.
-                </p>
+                <ContadoresDePasajeros value={fares} disabled={pending || countsLocked} errors={errors}
+                  onChange={(tipo, cantidad) => {
+                    setFares({ ...fares, [tipo]: cantidad });
+                    setAcknowledged(false);
+                    clearFieldErrors("passengerCount", "halfFareCount", "freeFareCount", "minors", "totalChange");
+                  }} />
+                <p className="reservation-edit-wide muted" aria-live="polite"><strong>{parsedCount} {parsedCount === 1 ? "lugar" : "lugares"} en total.</strong>{" "}
+                  {countsLocked ? "Validá el comprobante pendiente para cambiar las cantidades." : "Los menores de 4 también ocupan un lugar."}</p>
                 <FieldError id="reservation-minors-error" message={combinedMinorsError} />
               </>
             )}

@@ -3,7 +3,7 @@
 import { parseReservationPrice, reservationPriceError, reservationPriceOverride } from "@/lib/booking/admin-price";
 import { idempotencyKeySchema } from "@/lib/airport/validation";
 import { prisma } from "@/lib/db/prisma";
-import { passengerPhoneWithCountry } from "@/lib/booking/passenger-contact";
+import { internationalPhoneInput, passengerPhoneWithCountry } from "@/lib/booking/passenger-contact";
 import { reservationNotice, volverACobros } from "./notices";
 import { del } from "@vercel/blob";
 import { ApiError } from "@/lib/api/responses";
@@ -282,6 +282,12 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
       const text = value(formData, key);
       return [key, key === "email" ? text.toLowerCase() : key === "nationality" ? text || null : text];
     }));
+  if (formData.has("phone") && formData.has("phoneCountryCode")) {
+    const phone = value(formData, "phone");
+    const prefix = value(formData, "phoneCountryCode");
+    if (phone && !prefix && !internationalPhoneInput(phone)) return errorState("", { phoneCountryCode: "Elegí el código de país." });
+    passenger.phone = passengerPhoneWithCountry(phone, prefix);
+  }
   const notes = formData.has("notes") ? value(formData, "notes") : undefined;
   // Sólo viaja si el formulario lo mandó: así una edición que no toca el origen no lo borra.
   const referredBy = formData.has("referredBy") ? value(formData, "referredBy") : undefined;
@@ -354,6 +360,7 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
 
   const command = reservationManagementSchema.safeParse({
     operation: "edit", passenger, pickup, notes, referredBy, financial,
+    previousPassengerCounts: value(formData, "previousPassengerCounts") || undefined,
     passengerCount, privateStopCounts, privateStopPlaces, previousPickupVersion: value(formData, "previousPickupVersion") || undefined,
     sportsLuggageCount, halfFareCount, freeFareCount, boardingStop, dropoffStop, pickupName, move,
     acknowledgeTotalChange: formData.get("acknowledgeTotalChange") === "on",
