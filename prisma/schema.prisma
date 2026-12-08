@@ -302,7 +302,12 @@ model DriverAdvance {
   /// El egreso que lo respalda. Único: un egreso no es dos adelantos.
   entryId       String   @unique
   entry         AccountingEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
-  /// Cuándo se descontó y de qué mes de sueldo (YYYY-MM).
+  /// Cuánto del adelanto ya se aplicó a un pago de sueldo. Un adelanto puede aplicarse en partes:
+  /// si el sueldo del mes es menor que el adelanto, el resto queda pendiente para el mes siguiente.
+  /// Antes no existía este campo y registrar cualquier pago marcaba el adelanto entero como
+  /// descontado, sin mirar la moneda ni el importe (issue #607).
+  appliedCents  Int      @default(0)
+  /// Cuándo terminó de descontarse y de qué mes de sueldo (YYYY-MM). Vacío = todavía queda saldo.
   settledAt     DateTime?
   settledPeriod String?
   /// Anulado (7-dic): deja de descontarse del sueldo y su egreso sale de los totales, pero la fila

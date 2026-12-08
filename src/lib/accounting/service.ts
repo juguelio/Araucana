@@ -1,4 +1,5 @@
 import { cobrosDeViajes } from "./cobros-de-viajes";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { diffRecords } from "@/lib/audit/diff";
 import { recordAudit, type AuditActor } from "@/lib/audit/record";
@@ -390,20 +391,112 @@ export async function createDriverAdvance(input: DriverAdvanceInput, actor?: Aud
 }
 
 /**
- * Al registrar el pago del sueldo de un período, los adelantos de ese mes quedan descontados: si no,
- * la próxima vez que se mira la liquidación se descontarían de nuevo.
+ * Reparto de un pago entre los adelantos pendientes, en orden de entrega (FIFO).
+ *
+ * Es puro a propósito: la plata se reparte acá y se escribe en la base después, así el reparto se
+ * puede probar sin Postgres. Nunca aplica más de lo que falta de cada adelanto ni más que el importe
+ * del pago: si el sueldo no alcanza a cubrir todo, el resto queda pendiente (issue #607).
  */
-export async function settleDriverAdvances(driverId: string, salaryPeriod: string) {
-  const [anio, numero] = salaryPeriod.split("-").map(Number);
-  if (!anio || !numero) return 0;
+export function repartirAdelantos(
+  adelantos: Array<{ id: string; amountCents: number; appliedCents: number }>,
+  montoCents: number
+): Array<{ id: string; aplicarCents: number; quedaPendienteCents: number; completo: boolean }> {
+  let resto = Math.max(0, Math.trunc(montoCents));
+  return adelantos.map((adelanto) => {
+    const falta = Math.max(0, adelanto.amountCents - adelanto.appliedCents);
+    const aplicarCents = Math.min(falta, resto);
+    resto -= aplicarCents;
+    const quedaPendienteCents = falta - aplicarCents;
+    return { id: adelanto.id, aplicarCents, quedaPendienteCents, completo: quedaPendienteCents === 0 };
+  });
+}
+
+type AdelantoPendiente = { id: string; amountCents: number; appliedCents: number };
+
+/**
+ * Aplica un pago de sueldo a los adelantos **de esa persona, de esa moneda y de ese mes**, por
+ * importe. Antes se marcaban todos los adelantos del mes como descontados sin mirar moneda ni
+ * monto, y un adelanto en dólares desaparecía al pagar en pesos (#607).
+ *
+ * Un adelanto queda `settledAt` sólo cuando se aplicó entero: si el sueldo no alcanza, el saldo
+ * sigue pendiente para el mes siguiente.
+ */
+export async function aplicarAdelantosAlPago(
+  tx: Prisma.TransactionClient,
+  entrada: { driverId: string; currency: string; salaryPeriod: string; montoCents: number }
+): Promise<{ adelantos: number; aplicadoCents: number }> {
+  const [anio, numero] = entrada.salaryPeriod.split("-").map(Number);
+  if (!anio || !numero || entrada.montoCents <= 0) return { adelantos: 0, aplicadoCents: 0 };
+
   const desde = new Date(Date.UTC(anio, numero - 1, 1));
   const hasta = new Date(Date.UTC(anio, numero, 1));
-  const { count } = await prisma.driverAdvance.updateMany({
-    where: { driverId, settledAt: null, voidedAt: null, occurredAt: { gte: desde, lt: hasta } },
-    data: { settledAt: new Date(), settledPeriod: salaryPeriod }
-  });
-  return count;
+  const pendientes = await tx.driverAdvance.findMany({
+    where: {
+      driverId: entrada.driverId,
+      currency: entrada.currency,
+      voidedAt: null,
+      settledAt: null,
+      occurredAt: { gte: desde, lt: hasta }
+    },
+    orderBy: [{ occurredAt: "asc" }, { id: "asc" }],
+    select: { id: true, amountCents: true, appliedCents: true }
+  }) as AdelantoPendiente[];
+
+  const reparto = repartirAdelantos(pendientes, entrada.montoCents);
+  const ahora = new Date();
+  let adelantos = 0;
+  let aplicadoCents = 0;
+
+  for (const fila of reparto) {
+    if (fila.aplicarCents <= 0) continue;
+    const adelanto = pendientes.find((p) => p.id === fila.id);
+    if (!adelanto) continue;
+    await tx.driverAdvance.update({
+      where: { id: fila.id },
+      data: {
+        appliedCents: adelanto.appliedCents + fila.aplicarCents,
+        ...(fila.completo ? { settledAt: ahora, settledPeriod: entrada.salaryPeriod } : {})
+      }
+    });
+    adelantos += 1;
+    aplicadoCents += fila.aplicarCents;
+  }
+
+  return { adelantos, aplicadoCents };
 }
+
+/**
+ * Pago de sueldo + aplicación de adelantos, **en una sola transacción** (#607): antes eran dos
+ * operaciones y un fallo en el medio dejaba el pago registrado sin descontar el adelanto —o al
+ * revés—, que es exactamente cómo se paga dos veces.
+ */
+export async function registrarPagoDeSueldo(input: AccountingEntryInput, actor?: AuditActor | null) {
+  await assertMesAbierto(input.occurredAt);
+  return prisma.$transaction(async (tx) => {
+    const entry = await tx.accountingEntry.create({ data: input });
+    await recordAudit(tx, {
+      actor,
+      action: "CREATE",
+      entity: "ACCOUNTING_ENTRY",
+      entityId: entry.id,
+      entityLabel: etiquetaDeCategoria(entry.category),
+      summary: "Pago de sueldo registrado.",
+      changes: diffRecords(null, camposDelEgreso(entry))
+    });
+
+    const aplicado = entry.userId && entry.salaryPeriod
+      ? await aplicarAdelantosAlPago(tx, {
+          driverId: entry.userId,
+          currency: entry.currency,
+          salaryPeriod: entry.salaryPeriod,
+          montoCents: entry.amountCents
+        })
+      : { adelantos: 0, aplicadoCents: 0 };
+
+    return { entry, ...aplicado };
+  });
+}
+
 
 /**
  * Corregir un adelanto (7-dic): el importe mal tipeado, la fecha o el medio. Se mueven juntos el egreso

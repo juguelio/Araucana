@@ -28,6 +28,8 @@ type EntryAnulada = {
 type Adelanto = {
   occurredAt: Date;
   amountCents: number;
+  /** Lo que ya se aplicó a un pago de sueldo (#607): nunca es «todo o nada». */
+  appliedCents: number;
   currency: string;
   method: string | null;
   notes: string | null;
@@ -71,7 +73,9 @@ export function buildPaqueteSheets(entries: EntryAnulada[], adelantos: Adelanto[
         ? "Anulado"
         : adelanto.settledAt
           ? "Descontado del sueldo"
-          : "A descontar"
+          : adelanto.appliedCents > 0
+            ? `Aplicado ${money(adelanto.appliedCents)} · pendiente ${money(adelanto.amountCents - adelanto.appliedCents)}`
+            : "A descontar"
     ),
     text(adelanto.settledPeriod ?? ""),
     text(adelanto.voidedReason ?? adelanto.notes ?? "")
@@ -111,7 +115,7 @@ export async function buildPaqueteDelContador(period: AccountingPeriod): Promise
     prisma.driverAdvance.findMany({
       where: { occurredAt: { gte: period.from, lt: period.to } },
       select: {
-        occurredAt: true, amountCents: true, currency: true, method: true, notes: true,
+        occurredAt: true, amountCents: true, appliedCents: true, currency: true, method: true, notes: true,
         settledAt: true, settledPeriod: true, voidedAt: true, voidedReason: true,
         driver: { select: { name: true, email: true } }
       },

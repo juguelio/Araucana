@@ -23,6 +23,7 @@ const adelanto = {
   settledPeriod: null,
   voidedAt: null,
   voidedReason: null,
+  appliedCents: 0,
   driver: { name: "Chofer Prueba", email: "chofer@prueba.test" }
 };
 

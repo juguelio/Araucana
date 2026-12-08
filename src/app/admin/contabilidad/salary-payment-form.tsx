@@ -47,8 +47,19 @@ export function SalaryPaymentForm({ action, users, userId, periodo, fecha, monto
   );
   const today = fecha ?? new Date().toISOString().slice(0, 10);
   const currentMonth = periodo ?? new Date().toISOString().slice(0, 7);
-  // El monto sugerido: lo que falta pagar de esa persona (si vino de su fila); si no, su sueldo mensual.
-  const sugerido = selectedUserId === userId && montoCents ? montoCents : selectedUser?.monthlySalaryCents ?? null;
+  const [mes, setMes] = useState(currentMonth);
+
+  // De dónde sale el importe que se propone (#607):
+  //  · Abierto desde la fila de una persona: lo que le falta cobrar de ESE mes. Si el saldo es cero,
+  //    sugiere cero — antes `0` era falsy y proponía el sueldo de la ficha a alguien ya pago.
+  //  · Si se cambia el mes en el formulario, la sugerencia de la fila ya no vale: se deja vacía en vez
+  //    de proponer un número de otro período.
+  //  · Abierto desde el botón general: el sueldo de la ficha (no hay fila de la que sacarlo).
+  const desdeLaFila = Boolean(userId) && selectedUserId === userId;
+  const mismoMes = !periodo || mes === periodo;
+  const sugerido = desdeLaFila
+    ? (mismoMes ? montoCents ?? null : null)
+    : (selectedUser?.monthlySalaryCents ?? null);
 
   return (
     <form className="admin-form-grid" action={formAction}>
@@ -65,18 +76,30 @@ export function SalaryPaymentForm({ action, users, userId, periodo, fecha, monto
           ))}
         </select>
       </label>
-      <TemporalField label="Período" name="salaryPeriod" kind="month" defaultValue={currentMonth} required />
+      <TemporalField
+        label="Período"
+        name="salaryPeriod"
+        kind="month"
+        defaultValue={currentMonth}
+        onValueChange={setMes}
+        required
+      />
       <TemporalField label="Fecha de pago" name="occurredAt" kind="date" defaultValue={today} required />
       <label>
         Monto
         <input
-          key={selectedUserId}
+          key={`${selectedUserId}-${mes}-${sugerido ?? "sin-sugerencia"}`}
           name="amount"
           inputMode="decimal"
           defaultValue={centsToAmount(sugerido)}
-          placeholder="Ej: 450000"
+          placeholder={sugerido === 0 ? "Saldo 0: no queda nada por pagar" : "Ej: 450000"}
           required
         />
+        {desdeLaFila && !mismoMes ? (
+          <small className="muted">
+            El importe sugerido era el de la fila; para otro período no se propone: mirá el saldo en Sueldos.
+          </small>
+        ) : null}
       </label>
       <label className="span-2">
         Nota
