@@ -2,11 +2,9 @@
 
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { privatePassengerCount, type PrivateStop } from "@/lib/airport/private-transfer";
-import { initialAirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
+import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import { PlaceSearchInput, type PlaceSearchOption } from "@/components/place-search-input";
-import { googlePickupConfigured } from "@/lib/airport/google-maps";
 import { AirportDraggableMap } from "@/components/airport-draggable-map";
-import { AirportGooglePickup } from "@/components/airport-google-pickup";
 import { MapPointAddress } from "@/components/map-point-address";
 import type { CreatorPlace } from "../../reservas/nueva/creator-places";
 import "./private-places-editor.css";
@@ -21,7 +19,6 @@ function StopPlaceInput({ label, value, point, base, disabled, mapOpen, showMap,
   const [resolving, setResolving] = useState<PlaceSearchOption | null>(null);
   const [notice, setNotice] = useState("");
   const [approximate, setApproximate] = useState(false);
-  const [google, setGoogle] = useState(googlePickupConfigured);
   const [reversePoint, setReversePoint] = useState<PickupPoint | null>(null);
   const resolved = useEffectEvent((name: string, location: PickupPoint | null, approximateLocation: boolean) => {
     setApproximate(approximateLocation);
@@ -118,11 +115,9 @@ function StopPlaceInput({ label, value, point, base, disabled, mapOpen, showMap,
       <button type="button" className="private-place-map-action" disabled={disabled} onClick={() => changeMode("manual")}>Anotar dirección</button>
       {point && approximate && <small role="status">Ubicación aproximada. Podés ajustar el marcador hasta la entrada.</small>}
       {mapOpen ? <div className="private-place-map">
-        {google ? <AirportGooglePickup coverage={initialAirportCoverage} point={point ?? null} reference={null} initialCenter={base?.point}
-          approximate={approximate} disabled={disabled} onPoint={mark} onUnavailable={() => setGoogle(false)} />
-        : <AirportDraggableMap point={point ?? null} initialView={base?.point && { center: base.point, zoom: 14 }}
-            approximate={approximate} pointHint="Arrastrá el marcador o tocá el mapa para ajustar el punto." disabled={disabled}
-            onMove={location => { mark(location); return true; }} onSelect={mark} />}
+        <AirportDraggableMap point={point ?? null} initialView={base?.point && { center: base.point, zoom: 14 }}
+          approximate={approximate} pointHint="Arrastrá el marcador o tocá el mapa para ajustar el punto." disabled={disabled}
+          onMove={location => { mark(location); return true; }} onSelect={mark} />
         {point && reversePoint === point && <MapPointAddress scope="private" point={point} onResult={address => {
           if (address) { const name = address.slice(0, 200); setQuery(name); onChange(name, point); }
         }} />}

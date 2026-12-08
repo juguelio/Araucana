@@ -57,6 +57,8 @@ test("línea permite elegir sólo una parada del tramo, calcula su tarifa y la c
   await page.getByRole("button", { name: "Crear reserva", exact: true }).click();
   await expect.poll(async () => page.url().includes("/reservas/ARC-") ? "Guardada" : (await page.locator("#alta-resumen").allTextContents()).join(" ")).toBe("Guardada");
   await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
+  await expect(page.getByRole("link", { name: "Río Hermoso", exact: true })).toHaveAttribute("href",
+    "https://www.openstreetmap.org/?mlat=-40.31613&mlon=-71.38158#map=17/-40.31613/-71.38158");
   const booking = await db.reservation.findUniqueOrThrow({ where: { code: page.url().split("/").pop()! } });
   expect(booking).toMatchObject({ scheduleId, dropoffStop: "Río Hermoso", totalCents: 900000 });
 });
@@ -81,8 +83,10 @@ test("excursiones guarda la sugerencia y el marcador manual y los abre desde la 
   await page.reload();
   const booking = await db.excursionBooking.findFirstOrThrow({ where: { excursionId } });
   const row = page.getByRole("row").filter({ has: page.getByText(booking.shortCode, { exact: true }) });
-  await expect(row.getByRole("link", { name: "Neuquén", exact: true })).toHaveAttribute("href", /-38\.95%2C-68\.067$/);
-  await expect(row.getByRole("link", { name: "Puerta del museo", exact: true })).toHaveAttribute("href", /-38\.9523%2C-68\.059$/);
+  await expect(row.getByRole("link", { name: "Neuquén", exact: true })).toHaveAttribute("href",
+    "https://www.openstreetmap.org/?mlat=-38.95&mlon=-68.067#map=17/-38.95/-68.067");
+  await expect(row.getByRole("link", { name: "Puerta del museo", exact: true })).toHaveAttribute("href",
+    "https://www.openstreetmap.org/?mlat=-38.9523&mlon=-68.059#map=17/-38.9523/-68.059");
   expect(booking.locations).toEqual({ origin: { name: "Neuquén", point: [-38.95, -68.067] }, destination: { name: "Puerta del museo", point: [-38.9523, -68.059] } });
 });
 
@@ -115,5 +119,11 @@ test("Chapelco descarta el punto al cambiar el texto y guarda el hotel elegido",
   await page.getByRole("button", { name: "Confirmar reserva" }).click();
   await expect(page).toHaveURL(/\/reservas\/ARC-/);
   await page.reload();
-  await expect(page.getByRole("link", { name: "Ver punto en el mapa" })).toHaveAttribute("href", /-40.15%2C-71.35/);
+  const mapUrl = "https://www.openstreetmap.org/?mlat=-40.15&mlon=-71.35#map=17/-40.15/-71.35";
+  await expect(page.getByRole("link", { name: "Ver punto en el mapa" })).toHaveAttribute("href", mapUrl);
+  await login(page);
+  await page.goto(`/admin${new URL(page.url()).pathname}`);
+  await expect(page.getByRole("link", { name: "Abrir en OpenStreetMap" })).toHaveAttribute("href", mapUrl);
+  await expect(page.getByTitle("Ubicación de la dirección en OpenStreetMap")).toHaveAttribute("src",
+    /^https:\/\/www\.openstreetmap\.org\/export\/embed\.html\?.*marker=-40\.15%2C-71\.35/);
 });
