@@ -211,6 +211,11 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
     const clearService = changedService || (explicit === "aeropuerto" && !a && !b);
     go(a, b, clearService ? undefined : explicit, sameAirportLeg ? { keep: ["tramos", "vuelo", "abrir"] } : undefined);
   }
+  function restoreSharedAirportRoute() {
+    const places = airportEndpoints(undefined, undefined, airportDirection(from, to));
+    setOpenSide(null);
+    chooseEndpoint(places.from, places.to);
+  }
   function swap() {
     requestSwap(() => go(to, from, explicit, { swap: true, keep: service === "aeropuerto" ? ["tramos"] : [] }));
   }
@@ -253,7 +258,7 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
         </button>
       ))}
     </div>
-    <BookingRouteFieldsContext.Provider value={{ fields, airportField, pending, swap, onSpecialRoute, specialPlaceOptions }}>
+    <BookingRouteFieldsContext.Provider value={{ fields, airportField, pending, swap, restoreSharedAirportRoute, onSpecialRoute, specialPlaceOptions }}>
       {children}
     </BookingRouteFieldsContext.Provider>
   </>;

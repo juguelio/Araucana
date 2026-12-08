@@ -18,6 +18,7 @@ export const BookingRouteFieldsContext = createContext<{
   airportField: (props: AirportEndpointProps) => ReactNode;
   pending: boolean;
   swap: () => void;
+  restoreSharedAirportRoute: () => void;
   specialPlaceOptions: (field: "origin" | "destination", query: string, opposite: string, date: string, allowRegular: boolean) => PlaceSearchOption[];
   onSpecialRoute: (leg: Leg, date: string) => boolean;
 } | null>(null);

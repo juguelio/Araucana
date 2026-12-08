@@ -1,8 +1,8 @@
 "use client";
 
 import { ManualFlightButton, type ManualFlight } from "@/app/reservar/[slug]/manual-flight-button";
-import { BookingRoutePanel } from "@/components/booking-route-panel";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { BookingRouteFieldsContext, BookingRoutePanel } from "@/components/booking-route-panel";
+import { useContext, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ReferralAgencyField } from "@/components/referral-agency-field";
 import { useRouter } from "next/navigation";
 import { PassengerFields, buildPassengerPayload, initialPassenger, validateCheckoutPassenger, type PassengerFieldErrors } from "@/app/reservar/[slug]/passenger-fields";
@@ -51,7 +51,8 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
   children: ReactNode; fares: AirportFares; vehicles: NaveOpcion[]; drivers: ChoferOpcion[]; slug: string
 }) {
   const router = useRouter();
-  const [privateSelected, setPrivateSelected] = useState(false);
+  const route = useContext(BookingRouteFieldsContext);
+  const [privateSelected, setPrivateSelected] = useState(Boolean(privateBase));
   const privada = Boolean(privateBase) || privateSelected;
   const [first, setFirst] = useState(() => initialLeg(privateBase?.kind === "private-stop" ? privateBase : undefined));
   const [second, setSecond] = useState(initialLeg);
@@ -198,8 +199,13 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
 
   const choice = (
     <label className="checkbox-row trip-search-private">
-      <input type="checkbox" checked={privada} disabled={pending || Boolean(privateBase)}
-        onChange={e => { setPrivateSelected(e.target.checked); setError(""); }} />
+      <input type="checkbox" checked={privateSelected} disabled={pending || route?.pending}
+        onChange={e => {
+          const checked = e.target.checked;
+          setPrivateSelected(checked);
+          setError("");
+          if (!checked && privateBase) route?.restoreSharedAirportRoute();
+        }} />
       {privateBase ? "Traslado privado · este recorrido lleva una nave exclusiva" : "Privada · nave exclusiva para el grupo"}
     </label>
   );

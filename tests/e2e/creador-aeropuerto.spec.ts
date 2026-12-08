@@ -290,18 +290,26 @@ test("el traslado se hace privado al elegir Villa Traful en cualquiera de los ex
   await expect(mode).not.toBeChecked();
   await elegirLugar(page, "desde", "Traful", "Villa Traful");
   await expect(mode).toBeChecked();
-  await expect(mode).toBeDisabled();
+  await expect(mode).toBeEnabled();
   await expect(page.locator('[data-campo="DEPARTURE"]')).toBeVisible();
   await expect(page.getByRole("link", { name: /Agregar vuelta/ })).not.toContainText("por persona");
+  await mode.uncheck();
+  await expect(page.getByRole("button", { name: "Desde", exact: true })).toContainText("San Martín de los Andes");
+  await expect(page.getByRole("button", { name: "Hacia", exact: true })).toContainText("Aeropuerto Chapelco");
+  await expect(mode).not.toBeChecked();
+  await elegirLugar(page, "desde", "Traful", "Villa Traful");
+  await expect(mode).toBeChecked();
   await page.getByRole("button", { name: "Invertir origen y destino" }).click();
   await expect(page.getByRole("button", { name: "Hacia", exact: true })).toContainText("Villa Traful");
   await expect(page.locator('[data-campo="ARRIVAL"]')).toBeVisible();
   await page.reload();
   await expect(mode).toBeChecked();
-  await expect(mode).toBeDisabled();
+  await expect(mode).toBeEnabled();
 
-  await page.getByRole("button", { name: "Cambiar base del recorrido" }).click();
-  await elegirLugar(page, "hacia", "SMA", "San Martín de los Andes");
+  await mode.uncheck();
+  await expect(page.getByRole("button", { name: "Desde", exact: true })).toContainText("Aeropuerto Chapelco");
+  await expect(page.getByRole("button", { name: "Hacia", exact: true })).toContainText("San Martín de los Andes");
+  await page.reload();
   await expect(mode).not.toBeChecked();
   await expect(mode).toBeEnabled();
   const privado = page.getByRole("button", { name: "Aeropuerto Privado", exact: true, pressed: true });
@@ -313,7 +321,7 @@ test("el traslado se hace privado al elegir Villa Traful en cualquiera de los ex
   await expect(privado).toHaveCount(0);
 
   await elegirLugar(page, "hacia", "Bariloche", "San Carlos de Bariloche");
-  await expect(mode).toBeDisabled();
+  await expect(mode).toBeEnabled();
   await page.getByRole("button", { name: "Cambiar base del recorrido" }).click();
   await page.getByRole("button", { name: "Hacia", exact: true }).click();
   await page.getByRole("combobox", { name: "Buscar destino" }).fill("Paraje sin base registrada");
@@ -321,6 +329,9 @@ test("el traslado se hace privado al elegir Villa Traful en cualquiera de los ex
   await expect(page.getByRole("button", { name: "Hacia", exact: true })).toContainText("Otra localidad");
   await expect(privado).toBeVisible();
   await expect(mode).toBeChecked();
+  await mode.uncheck();
+  await expect(privado).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Hacia", exact: true })).toContainText("San Martín de los Andes");
 });
 
 for (const direction of directions) {
@@ -435,14 +446,14 @@ for (const direction of directions) {
     const arrives = direction === "ARRIVAL";
     const brc = "Aeropuerto de Bariloche";
     await from.fill(arrives ? "CPC" : brc);
-    await page.getByRole("option", { name: arrives ? "Aeropuerto Chapelco" : brc, exact: true }).click();
+    await page.getByRole("option", { name: arrives ? /^Aeropuerto Chapelco(?: · (?:Parada del recorrido|Viaje especial))?$/ : brc, exact: true }).click();
     await to.fill(arrives ? brc : "Aeropuerto de San Martín de los Andes");
     if (arrives) await page.getByRole("option", { name: brc, exact: true }).click();
     else await to.press("Tab");
     await expect(page.getByRole("button", { name: "Aeropuerto", pressed: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Traslado privado de aeropuerto" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Aeropuerto Privado", pressed: true })).toBeVisible();
-    await expect(page.getByRole("checkbox", { name: /nave exclusiva/ })).toBeDisabled();
+    await expect(page.getByRole("checkbox", { name: /nave exclusiva/ })).toBeEnabled();
     await expect(page.locator("[data-private-panel='paradas-ida']")).toContainText(brc);
     await page.reload();
     await page.locator(`[data-campo="${direction}"]`).click();
