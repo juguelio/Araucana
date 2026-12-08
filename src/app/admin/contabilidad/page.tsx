@@ -464,7 +464,11 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   // Los egresos del mes ya vienen enteros (el informe los suma): se ordenan y paginan en memoria.
   const orden = leerOrden<Columna>(COLUMNAS, POR_DEFECTO, { orden: texto(params.orden), dir: texto(params.dir) });
   const soloCombustible = texto(params.gasto) === "combustible";
-  const egresos = ordenarEnMemoria(soloCombustible ? cargas : report.expenses, orden, {
+  // Lo cargado a mano: en un mes con reporte de YPF son 7 entre 90 filas, y para encontrar el taller
+  // había que pasar páginas de combustible (8-dic). Es todo lo que no vino del reporte.
+  const soloAMano = texto(params.gasto) === "a-mano";
+  const aMano = report.expenses.filter((entry) => entry.source !== "ypf");
+  const egresos = ordenarEnMemoria(soloCombustible ? cargas : soloAMano ? aMano : report.expenses, orden, {
     fecha: (entry) => entry.occurredAt,
     categoria: (entry) => categoriaLabel(entry.category),
     proveedor: (entry) => entry.vendor,
@@ -1125,7 +1129,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       <section className="plain-card admin-section" id="egresos" aria-labelledby="cont-egresos-titulo">
         <header className="cont-seccion-cabeza">
           <div>
-            <h2 id="cont-egresos-titulo">{soloCombustible ? "Combustible" : "Egresos"} de {mesLabel}</h2>
+            <h2 id="cont-egresos-titulo">{soloCombustible ? "Combustible" : soloAMano ? "Egresos cargados a mano" : "Egresos"} de {mesLabel}</h2>
             <p className="muted">{egresos.length} {egresos.length === 1 ? "movimiento" : "movimientos"}</p>
             <p className="muted">
               El combustible del reporte de YPF entra solo, con su fecha. Cargá a mano sólo lo que no venga del reporte.
@@ -1155,9 +1159,10 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
           </div>
           <ChipsDeFiltro
             etiqueta="Tipo de egreso"
-            actual={soloCombustible ? "combustible" : "todos"}
+            actual={soloCombustible ? "combustible" : soloAMano ? "a-mano" : "todos"}
             filtros={[
               { id: "todos", etiqueta: "Todos", cuenta: report.expenses.length, href: hrefSeccion("egresos") },
+              { id: "a-mano", etiqueta: "Cargados a mano", cuenta: aMano.length, href: `${hrefSeccion("egresos")}&gasto=a-mano` },
               { id: "combustible", etiqueta: "Combustible", cuenta: cargas.length, href: `${hrefSeccion("egresos")}&gasto=combustible` }
             ]}
           />
@@ -1244,7 +1249,10 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               ))}
               {egresos.length === 0 ? (
                 <tr>
-                  <td colSpan={ivaActivo ? 10 : 9}>Todavía no hay {soloCombustible ? "gastos de combustible" : "egresos"} cargados en {mesLabel}.</td>
+                  <td colSpan={ivaActivo ? 10 : 9}>
+                    Todavía no hay {soloCombustible ? "gastos de combustible" : soloAMano ? "egresos cargados a mano" : "egresos"} en {mesLabel}.
+                    {soloAMano && report.expenses.length ? <> El combustible del reporte de YPF está en <Link href={hrefSeccion("egresos")}>Todos</Link>.</> : null}
+                  </td>
                 </tr>
               ) : null}
             </tbody>

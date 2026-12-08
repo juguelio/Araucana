@@ -81,6 +81,22 @@
 .cont-estado[data-estado="sin-sueldo"], .cont-estado[data-estado="de-mas"] { background: #f4e3c4; color: #7a4f0e; }
 .cont-falta-dato { color: #7a4f0e; font-size: 13px; font-weight: 700; }
 .cont-accion { text-align: right; white-space: nowrap; }
+/* Compu: la tabla se desplaza de costado y la columna de acciones quedaba afuera (a 1280 px «Pagar»,
+   «Adelanto», «Corregir» y «Anular» no se veían). Queda pegada a la derecha mientras se desplaza (8-dic). */
+@media (min-width: 761px) {
+  /* La tabla recorta sus esquinas con overflow: hidden, que la vuelve el contenedor del sticky y lo
+     anula; clip recorta igual sin serlo, y la columna se pega al borde del desplazamiento. */
+  .cont-liquidaciones-tabla, .cont-tabla-egresos { overflow: clip; }
+  .cont-liquidaciones-tabla thead th:last-child, .cont-liquidaciones-tabla .cont-accion,
+  .cont-tabla-egresos thead th:last-child, .cont-tabla-egresos .cont-c-acciones {
+    position: sticky; right: 0; z-index: 1; background: var(--surface);
+    box-shadow: -10px 0 10px -10px rgba(24, 53, 45, .35);
+  }
+  /* Botones chicos y del mismo tamaño: la columna pegada ocupa menos y no tapa «Falta». */
+  .cont-liquidaciones-tabla .cont-accion { padding-inline: 6px; }
+  .cont-liquidaciones-tabla .cont-accion .inline-actions { flex-direction: column; align-items: stretch; gap: 4px; }
+  .cont-liquidaciones-tabla .cont-accion :is(.ghost-button, .button) { min-height: 30px; padding: 3px 8px; font-size: 12px; justify-content: center; }
+}
 
 .cont-categorias-lista { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .cont-categorias-lista li { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr) auto; align-items: center; gap: 14px; font-size: 14px; }
@@ -134,7 +150,8 @@
 @media (max-width: 760px) {
   /* Los montos son largos: dos cifras por renglón y un poco más chicas, para que entren. */
   .cont-cifras .modulo-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  .cont-cifras .modulo-cifras dd { font-size: 20px; overflow-wrap: anywhere; }
+  /* Sólo la cifra: el detalle («Cobrado… · Confirmado sin cobro…») queda en su letra chica (8-dic). */
+  .cont-cifras .modulo-cifras dd:not(.modulo-cifra-detalle) { font-size: 20px; overflow-wrap: anywhere; }
   .cont-sueldos-tabla thead { display: none; }
   .cont-sueldos-tabla, .cont-sueldos-tabla tbody, .cont-sueldos-tabla tr, .cont-sueldos-tabla td { display: block; width: 100%; }
   .cont-sueldos-tabla tr { margin-bottom: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }

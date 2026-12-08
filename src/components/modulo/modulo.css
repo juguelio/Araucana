@@ -6,6 +6,10 @@
 .modulo-barra { margin-bottom: 14px; }
 .modulo-barra .flights-date .flights-dia-paso { min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
 .modulo-barra .flights-date { flex-wrap: wrap; }
+/* El selector compartido (TemporalField) ocupa el 100 % de su caja y su texto arranca en ancho 0: en
+   una fila flex la caja se encogía hasta dejar sólo el ícono, y el mes elegido no se leía (8-dic). */
+.modulo-barra .flights-date [data-temporal-kind="month"],
+.modulo-barra .flights-date [data-temporal-kind="date"] { min-width: 9.5rem; }
 .modulo-barra-derecha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .modulo-filtros { flex-wrap: wrap; }
 .modulo-filtros a:hover { border-color: var(--line-strong); color: var(--ink); }
