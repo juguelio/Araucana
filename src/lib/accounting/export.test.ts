@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { buildAccountingWorkbook } from "./export";
+import { avisoPeriodoSalarial } from "./pagos-de-sueldos";
 import { INCOME_CRITERION } from "./export-rows";
 import type { AccountingReport } from "./types";
 
@@ -121,5 +122,25 @@ describe("workbook contable", () => {
     });
 
     expect(textos).toContain(INCOME_CRITERION);
+  });
+
+  // #605: si el período no son meses enteros, el Excel no puede salir sin la hoja de sueldos y callado.
+  it("un período con días sueltos deja la hoja de aviso, no un Excel mudo", async () => {
+    const parcial = { from: new Date("2026-11-01T00:00:00.000Z"), to: new Date("2026-11-30T03:00:00.000Z"), label: "Noviembre 2026" };
+    const aviso = avisoPeriodoSalarial(parcial);
+    expect(aviso).not.toBeNull();
+
+    const buffer = await buildAccountingWorkbook(report(), meta, aviso ? [aviso] : []);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+
+    const hoja = workbook.getWorksheet("Sueldos (aviso)");
+    const textos: string[] = [];
+    hoja?.eachRow((row) => row.eachCell((cell) => { if (typeof cell.value === "string") textos.push(cell.value); }));
+
+    expect(textos.join(" ")).toContain("fin de mes inclusivo");
+    expect(textos.join(" ")).toContain("01/12/2026");
+    // Y la hoja de pagos no está, porque el período no es mensual.
+    expect(workbook.getWorksheet("Pagos por período")).toBeUndefined();
   });
 });

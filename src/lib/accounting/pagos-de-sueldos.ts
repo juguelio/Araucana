@@ -2,9 +2,82 @@ import { prisma } from "@/lib/db/prisma";
 import { SALARY_CATEGORIES, date, money, text, type ExportSheet } from "./export-rows";
 import type { AccountingCategory, AccountingExpenseRecord, AccountingPeriod } from "./types";
 
+const MESES = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
+];
+
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+function inicioDelMesUtc(fecha: Date) {
+  return Date.UTC(fecha.getUTCFullYear(), fecha.getUTCMonth(), 1);
+}
+
+function fechaCorta(fecha: Date) {
+  const dia = String(fecha.getUTCDate()).padStart(2, "0");
+  const mes = String(fecha.getUTCMonth() + 1).padStart(2, "0");
+  return `${dia}/${mes}/${fecha.getUTCFullYear()}`;
+}
+
+export type EvaluacionPeriodoSalarial =
+  | { completo: true }
+  | { completo: false; motivo: string };
+
+/**
+ * Si el período son meses enteros, y si no, **por qué**.
+ *
+ * La versión anterior miraba sólo `getUTCDate() === 1`: aceptaba un período que empezaba el 1 a
+ * mediodía (y generaba la hoja con medio día de menos) y, al revés, si `to` venía en el último día
+ * del mes —un fin inclusivo— devolvía `false` y **la hoja desaparecía del paquete sin ningún aviso**.
+ * El contador recibía un Excel más corto y no se enteraba. Por eso ahora la comparación es contra el
+ * primer instante del mes en UTC y, cuando no cierra, se explica con fechas.
+ */
+export function evaluarPeriodoSalarial({ from, to }: AccountingPeriod): EvaluacionPeriodoSalarial {
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
+    return { completo: false, motivo: "El período tiene fechas inválidas." };
+  }
+  if (!(from < to)) {
+    return { completo: false, motivo: "El período está vacío: no hay meses que cubrir." };
+  }
+  if (from.getTime() !== inicioDelMesUtc(from)) {
+    return {
+      completo: false,
+      motivo: `El período empieza el ${fechaCorta(from)} y no el primer día del mes. La hoja de sueldos sólo se arma con meses enteros: desde el 01/${String(from.getUTCMonth() + 1).padStart(2, "0")}/${from.getUTCFullYear()}.`
+    };
+  }
+  if (to.getTime() !== inicioDelMesUtc(to)) {
+    // El mes al que pertenece `to`, y su corte correcto: el primer día del mes siguiente.
+    const mes = to.getUTCMonth();
+    const ultimoDiaDelMes = new Date(Date.UTC(to.getUTCFullYear(), mes + 1, 1) - DIA_MS).getUTCDate();
+    const esFinDeMes = to.getUTCDate() === ultimoDiaDelMes ? " (parece un fin de mes inclusivo)" : "";
+    const corte = new Date(Date.UTC(to.getUTCFullYear(), mes + 1, 1));
+    return {
+      completo: false,
+      motivo: `El período termina el ${fechaCorta(to)}${esFinDeMes}. El fin del período es exclusivo: para cubrir ${MESES[mes]} ${to.getUTCFullYear()} el corte tiene que ser el ${fechaCorta(corte)}.`
+    };
+  }
+  return { completo: true };
+}
+
 /** La imputación salarial es mensual. Un rango parcial sólo tiene una lectura de caja. */
-export function abarcaMesesCompletos({ from, to }: AccountingPeriod) {
-  return from < to && from.getUTCDate() === 1 && to.getUTCDate() === 1;
+export function abarcaMesesCompletos(period: AccountingPeriod) {
+  return evaluarPeriodoSalarial(period).completo;
+}
+
+/**
+ * Hoja que dice por qué el paquete no trae sueldos. Antes se omitía en silencio y el contador
+ * recibía un Excel incompleto sin saberlo.
+ */
+export function avisoPeriodoSalarial(period: AccountingPeriod): ExportSheet | null {
+  const evaluacion = evaluarPeriodoSalarial(period);
+  if (evaluacion.completo) return null;
+  return {
+    name: "Sueldos (aviso)",
+    header: ["Aviso"],
+    widths: [120],
+    rightColumns: [],
+    rows: [[text(evaluacion.motivo)], [text("La hoja «Pagos por período» se agrega solo con meses completos.")]]
+  };
 }
 
 export function pagosDelPeriodoSalarial(period: AccountingPeriod, vehicleId?: string) {

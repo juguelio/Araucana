@@ -1,4 +1,4 @@
-import { abarcaMesesCompletos, hojaPagosPorPeriodo, pagosDelPeriodoSalarial } from "@/lib/accounting/pagos-de-sueldos";
+import { abarcaMesesCompletos, avisoPeriodoSalarial, hojaPagosPorPeriodo, pagosDelPeriodoSalarial } from "@/lib/accounting/pagos-de-sueldos";
 import { buildAccountingWorkbook } from "@/lib/accounting/export";
 import { buildIvaSheet, ivaInformativoActivo } from "@/lib/accounting/iva";
 import { egresosRecurrentes, hojaRecurrentes, mesesDelRango } from "@/lib/accounting/recurring";
@@ -60,6 +60,10 @@ export async function GET(request: Request) {
   }
   if (abarcaMesesCompletos(period)) {
     extra.push(hojaPagosPorPeriodo(await pagosDelPeriodoSalarial(period, vehicleId), report.expenses));
+  } else {
+    // El Excel no puede salir más corto sin avisar: si el rango tiene días sueltos, se explica.
+    const aviso = avisoPeriodoSalarial(period);
+    if (aviso) extra.push(aviso);
   }
   const workbook = await buildAccountingWorkbook(report, meta, extra);
 
