@@ -110,3 +110,34 @@
 .cc-tabla .viaje-cobros .cont-comprobantes { grid-column: 1 / -1; }
 .cc-tabla .viaje-cobros li { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
 .cc-tabla .viaje-cobros summary { cursor: pointer; }
+
+/* ── Datos fiscales de las agencias (7-dic) ──────────────────────────────────────────
+   La columna decía «sin ficha» y no llevaba a ningún lado: para cargarla había que
+   adivinar que se hace en Clientes, agencia por agencia. Ahora la celda es un enlace y
+   arriba está el pegado desde la planilla del contador. */
+a.cc-sin-ficha { text-decoration: none; }
+a.cc-sin-ficha:hover { background: #f7e4bb; }
+.cc-ficha-editar { margin-left: 8px; font-size: 11px; color: var(--ink-muted, #6b6b6b); text-decoration: underline; }
+.cc-fiscal-masivo {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2, #f6f0e5);
+}
+.cc-fiscal-masivo summary { display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; font-size: 14px; }
+.cc-fiscal-cuenta { margin-left: auto; font-size: 11px; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: #fdf1d8; color: #8a5a00; }
+.cc-fiscal-masivo form { display: grid; gap: 8px; margin-top: 10px; }
+.cc-fiscal-masivo p { margin: 0; font-size: 12.5px; }
+.cc-fiscal-masivo textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.cc-fiscal-masivo button { justify-self: start; }

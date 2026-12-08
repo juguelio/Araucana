@@ -13,6 +13,7 @@ import { prisma } from "@/lib/db/prisma";
 import { recordAudit } from "@/lib/audit/record";
 import { importarConsumos } from "@/lib/fleet/importar-consumos";
 import { ReporteInvalido, leerReporteYpf } from "@/lib/fleet/reporte-ypf";
+import { parsearDatosFiscales } from "@/lib/clients/fiscal-bulk";
 import { errorState, type AdminFormState } from "../form-state";
 
 function value(formData: FormData, key: string) {
@@ -430,4 +431,90 @@ export async function setIvaInformativoAction(formData: FormData): Promise<void>
 
   revalidateAccountingPaths();
   volverCon(value(formData, "on") === "on" ? "IVA informativo prendido." : "IVA informativo apagado.", volver);
+}
+
+/**
+ * Datos fiscales de las agencias, pegados desde la planilla del contador.
+ *
+ * La pantalla de Viajes especiales mostraba «sin ficha» en 33 de 34 agencias y no había forma de
+ * cargarlas desde ahí: había que ir a Clientes, buscar la agencia y abrir el modal, una por una. Acá
+ * se pega el bloque tal cual sale de Excel.
+ */
+export async function importarDatosFiscalesAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentAdminOrRedirect();
+  const mes = value(formData, "volverA");
+  const { filas, errores } = parsearDatosFiscales(String(formData.get("datos") ?? ""));
+
+  if (!filas.length) {
+    noticeRedirect(
+      "/admin/contabilidad",
+      errores.length
+        ? `No se cargó nada: ${errores[0].motivo}`
+        : "Pegá las líneas de la planilla: agencia, CUIT, razón social y condición, separadas por tabulación o punto y coma.",
+      mes,
+      "viajes"
+    );
+  }
+
+  const agencias = await prisma.referralAgency.findMany({ select: { name: true } });
+  const porNombre = new Map(agencias.map((agencia) => [agencia.name.trim().toLowerCase(), agencia.name]));
+  const actualizadas: string[] = [];
+  const creadas: string[] = [];
+  const noEncontradas: string[] = [];
+
+  for (const fila of filas) {
+    const fiscal = {
+      ...(fila.cuit ? { cuit: fila.cuit } : {}),
+      ...(fila.legalName ? { legalName: fila.legalName } : {}),
+      ...(fila.taxCondition ? { taxCondition: fila.taxCondition } : {})
+    };
+    const nombre = porNombre.get(fila.agencia.trim().toLowerCase());
+
+    if (!nombre) {
+      // Un cliente que aparece en los viajes pero no tiene ficha: si la planilla trae CUIT, se crea.
+      // Sin CUIT no se inventa una agencia nueva — sería un nombre suelto en el directorio.
+      if (!fila.cuit) {
+        noEncontradas.push(fila.agencia);
+        continue;
+      }
+      await prisma.referralAgency.create({
+        data: { name: fila.agencia.trim(), nameKey: fila.agencia.trim().toLowerCase(), ...fiscal }
+      });
+      creadas.push(fila.agencia.trim());
+      continue;
+    }
+
+    await prisma.referralAgency.update({ where: { name: nombre }, data: fiscal });
+    actualizadas.push(nombre);
+  }
+
+  if (actualizadas.length) {
+    await recordAudit(prisma, {
+      actor: { id: actor.id, name: actor.name ?? actor.email ?? "Admin", role: actor.role },
+      action: "UPDATE",
+      entity: "REFERRAL_AGENCY",
+      summary: [
+        `Datos fiscales cargados desde planilla: ${actualizadas.length} ${actualizadas.length === 1 ? "actualizada" : "actualizadas"}`,
+        creadas.length ? `${creadas.length} ${creadas.length === 1 ? "nueva" : "nuevas"}` : ""
+      ].filter(Boolean).join(", "),
+      changes: {
+        agencias: { before: null, after: actualizadas.join(", ") },
+        ...(creadas.length ? { creadas: { before: null, after: creadas.join(", ") } } : {}),
+        ...(noEncontradas.length ? { sinFicha: { before: null, after: noEncontradas.join(", ") } } : {})
+      }
+    });
+  }
+
+  revalidateAccountingPaths();
+  revalidatePath("/admin/clientes");
+
+  const partes = [
+    actualizadas.length ? `${actualizadas.length} ${actualizadas.length === 1 ? "agencia actualizada" : "agencias actualizadas"}` : "",
+    creadas.length ? `${creadas.length} ${creadas.length === 1 ? "ficha nueva" : "fichas nuevas"}` : "",
+    noEncontradas.length ? `${noEncontradas.length} sin ficha: ${noEncontradas.slice(0, 4).join(", ")}${noEncontradas.length > 4 ? "…" : ""}` : "",
+    errores.length ? `${errores.length} ${errores.length === 1 ? "línea con error" : "líneas con error"}: ${errores[0].motivo}` : ""
+  ].filter(Boolean);
+
+  // El motivo del error ya viene con punto final: no se le agrega otro.
+  noticeRedirect("/admin/contabilidad", `${partes.join(" · ").replace(/\.+$/, "")}.`, mes, "viajes");
 }

@@ -39,6 +39,7 @@ export const auditEntityLabels: Record<AuditEntity, string> = {
   DEPARTURE_SHEET: "Planillas",
   SCHOOL_RUN: "Escolares",
   SPECIAL_TRIP: "Viajes especiales",
+  REFERRAL_AGENCY: "Agencias y clientes",
   AIRPORT: "Aeropuerto",
   CHAPELCO: "Chapelco"
 };

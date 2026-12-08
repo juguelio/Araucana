@@ -16,7 +16,9 @@ export const guestActor: AuditActor = { role: "GUEST" };
 
 export const auditEntities = [
   "SESSION", "PASSENGER", "RESERVATION", "ACCOUNTING_ENTRY", "USER",
-  "ROUTE", "VEHICLE", "SCHEDULE", "EXCURSION", "DEPARTURE_SHEET", "SCHOOL_RUN", "SPECIAL_TRIP", "AIRPORT", "CHAPELCO"
+  "ROUTE", "VEHICLE", "SCHEDULE", "EXCURSION", "DEPARTURE_SHEET", "SCHOOL_RUN", "SPECIAL_TRIP", "AIRPORT", "CHAPELCO",
+  // Fichas de agencia/clientes recurrentes: no había entidad para auditarlas (datos fiscales, 7-dic).
+  "REFERRAL_AGENCY"
 ] as const;
 export type AuditEntity = (typeof auditEntities)[number];
 

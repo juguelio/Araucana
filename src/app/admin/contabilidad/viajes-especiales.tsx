@@ -4,6 +4,7 @@ import { claveDeCobro, comprobantesDe, type ComprobanteGuardado } from "@/lib/ac
 
 import { PlataDeViajes } from "../clientes/corporativos/plata-de-viajes";
 import Link from "next/link";
+import { importarDatosFiscalesAction } from "./actions";
 import { Cifras } from "@/components/modulo/modulo";
 import {
   ORDENES, agruparPorCliente, claveDeCliente, filtrarClientes, leerOrden, ordenarClientes, pagosDelViaje, plataDelViaje, plataPorMes, plataPorMoneda
@@ -45,6 +46,7 @@ export async function ViajesEspecialesEnContabilidad({
   const todos = agruparPorCliente(viajes, fichas);
   const clientes = ordenarClientes(filtrarClientes(todos, busqueda), orden);
   const ordenActual = ORDENES.find((o) => o.id === orden) ?? ORDENES[0];
+  const sinCuit = todos.filter((c) => !c.ficha?.cuit).length;
 
   // La ficha del cliente abierto: su data fiscal y sus viajes, sin salir de Contabilidad (5-dic).
   const claveAbierta = claveDeCliente(clientePedido ?? "");
@@ -210,6 +212,29 @@ export async function ViajesEspecialesEnContabilidad({
             ))}
           </nav>
         </header>
+        {!soloLectura && sinCuit > 0 ? (
+          /* Cargar 33 agencias de a una desde Clientes era media tarde: acá se pega la planilla del
+             contador tal cual sale de Excel (7-dic). */
+          <details className="cc-fiscal-masivo">
+            <summary>
+              Cargar datos fiscales desde la planilla
+              <span className="cc-fiscal-cuenta">{sinCuit} sin CUIT</span>
+            </summary>
+            <form action={importarDatosFiscalesAction}>
+              <input type="hidden" name="volverA" value={mes} />
+              <p className="muted">
+                Copiá las filas del Excel y pegalas acá: <strong>Agencia · CUIT · Razón social · Condición IVA</strong>,
+                separadas por tabulación o punto y coma. Podés incluir el encabezado, se ignora. El CUIT va con o
+                sin guiones (11 dígitos) y la condición es opcional: Responsable Inscripto, Monotributo, Exento,
+                Consumidor Final u Otro. Si la agencia ya existe se actualiza; si no existe y la línea trae CUIT,
+                se crea la ficha.
+              </p>
+              <textarea name="datos" rows={6} spellCheck={false}
+                placeholder={"DESTINO ANDINO\t30-71234567-8\tDestino Andino S.R.L.\tResponsable Inscripto"} />
+              <button className="button" type="submit">Cargar datos fiscales</button>
+            </form>
+          </details>
+        ) : null}
         {clientes.length ? (
           <div className="cc-tabla-scroll">
             <table className="data-table cc-tabla">
@@ -227,13 +252,26 @@ export async function ViajesEspecialesEnContabilidad({
                         </Link>
                       </td>
                       <td data-l="Datos fiscales">
+                        {/* «sin ficha» era texto muerto: para cargarla había que adivinar que se hace
+                            en Clientes. Ahora la celda lleva a la ficha de esa agencia (7-dic). */}
                         {c.ficha ? (
                           <>
                             {c.ficha.cuit ? <span className="cc-cuit">{c.ficha.cuit}</span> : <span className="muted">sin CUIT</span>}
                             {c.ficha.taxCondition ? <small>{c.ficha.taxCondition}</small> : null}
                             {c.ficha.legalName ? <small className="muted">{c.ficha.legalName}</small> : null}
+                            <Link className="cc-ficha-editar" prefetch={false}
+                              href={`/admin/clientes?cliente=${encodeURIComponent(c.nombre)}&vista=datos`}>
+                              editar
+                            </Link>
                           </>
-                        ) : <span className="cc-sin-ficha">sin ficha</span>}
+                        ) : (
+                          /* El mismo destino sirve para los dos casos: la página de Clientes abre la
+                             ficha si existe y, si no, el formulario con el nombre ya puesto. */
+                          <Link className="cc-sin-ficha" prefetch={false}
+                            href={`/admin/clientes?cliente=${encodeURIComponent(c.nombre)}&vista=datos`}>
+                            Cargar datos fiscales
+                          </Link>
+                        )}
                       </td>
                       <td data-l="Viajes" className="cc-num">{c.viajes.length}</td>
                       <td data-l="Acordado" className="cc-facturado"><div className="cc-barra-celda">
