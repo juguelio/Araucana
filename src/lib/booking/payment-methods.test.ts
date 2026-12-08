@@ -8,7 +8,7 @@ describe("medios de pago", () => {
     }
   });
 
-  it("los tres medios que se pueden cobrar hoy en la orden de servicio", () => {
+  it("los tres medios que se pueden cobrar desde la oficina", () => {
     expect(MEDIOS_DE_PAGO.map((medio) => medio.nombre)).toEqual(["Efectivo", "Transferencia", "Tarjeta"]);
     expect(MEDIOS_DE_PAGO.map((medio) => medio.abreviatura)).toEqual(["EF", "TR", "TJ"]);
   });

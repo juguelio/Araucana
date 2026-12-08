@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { guardarFormaDePagoAction } from "@/app/admin/aeropuerto/orden-de-servicio/ver/payment-method-actions";
 import { FormaDePagoOrden } from "./forma-de-pago-orden";
-import { MEDIOS_DE_PAGO, esMedioDePago, normalizarMedioDePago } from "@/lib/booking/payment-methods";
+import { MEDIOS_DE_COBRO_EN_ORDEN, MEDIOS_DE_PAGO_NOMBRES, esCobroEnOrden, esMedioDePago, normalizarMedioDePago } from "@/lib/booking/payment-methods";
 
 type Pago = Parameters<typeof guardarFormaDePagoAction>[0];
 type Props = Omit<Pago, "method"> & { nombre: string; metodo: string };
@@ -16,15 +16,16 @@ export function FormaDePagoEditable({ destino, operation, nombre, metodo, amount
   const elegido = draft ?? valor;
   const registrar = operation === "register";
   const metodoValido = esMedioDePago(elegido);
-  const puedeGuardar = registrar ? metodoValido : elegido !== valor && (metodoValido || elegido === "");
+  const medios = registrar ? MEDIOS_DE_COBRO_EN_ORDEN : MEDIOS_DE_PAGO_NOMBRES;
+  const puedeGuardar = registrar ? esCobroEnOrden(elegido) : elegido !== valor && (metodoValido || elegido === "");
   return (
     <>
       <span className="orden-forma-pago-editor no-print">
-        <select aria-label={`Forma de pago de ${nombre}`} value={elegido} disabled={pendiente}
+        <select aria-label={`Forma de pago de ${nombre}`} value={registrar && !esCobroEnOrden(elegido) ? "" : elegido} disabled={pendiente}
           onChange={(evento) => { setDraft(evento.target.value as Pago["method"]); setEstado(null); }}>
           <option value="">Sin indicar</option>
-          {MEDIOS_DE_PAGO.map(({ nombre }) => <option key={nombre} value={nombre}>{nombre}</option>)}
-          {valor && !esMedioDePago(valor) ? <option value={valor}>{valor}</option> : null}
+          {medios.map((nombre) => <option key={nombre} value={nombre}>{nombre}</option>)}
+          {!registrar && valor && !esMedioDePago(valor) ? <option value={valor}>{valor}</option> : null}
         </select>
         <button type="button" disabled={pendiente || !puedeGuardar}
           onClick={() => startTransition(async () => {

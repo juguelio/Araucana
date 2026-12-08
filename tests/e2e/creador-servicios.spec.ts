@@ -356,9 +356,14 @@ test("el acceso de regreso conserva los parámetros del panel y el cliente corpo
   await form.getByRole("textbox", { name: "Importe acordado", exact: true }).fill("250,50");
   await form.locator('select[name="currency"]').selectOption("USD");
   await form.getByRole("button", { name: "Cargar seña" }).click();
-  await form.getByRole("group", { name: "Seña 1" }).getByLabel("Importe").fill("50");
+  const deposit = form.getByRole("group", { name: "Seña 1" });
+  await deposit.getByLabel("Importe").fill("50");
+  await deposit.getByLabel("Forma de pago", { exact: true }).selectOption("Tarjeta");
   await form.getByRole("button", { name: "Agregar pago" }).click();
-  await form.getByRole("group", { name: "Pago 2" }).getByLabel("Importe").fill("200,50");
+  const balance = form.getByRole("group", { name: "Pago 2" });
+  await balance.getByLabel("Importe").fill("200,50");
+  await balance.getByLabel("Forma de pago", { exact: true }).selectOption({ label: "Otro" });
+  await balance.getByLabel("Otra forma de pago").fill("Cheque");
   await form.getByText("Datos de facturación", { exact: true }).click();
   await form.getByLabel("Factura", { exact: true }).fill("E2E-" + token);
   const phone = form.getByLabel("Teléfono de contacto");
@@ -373,7 +378,7 @@ test("el acceso de regreso conserva los parámetros del panel y el cliente corpo
   expect(trips).toHaveLength(1);
   expect(trips[0]).toMatchObject({ passengers: 100001, status: "CONFIRMED", invoice: "E2E-" + token,
     currency: "USD", totalCents: 25050, billingMode: "FIXED",
-    endDate: new Date(nextDay), payments: [{ kind: "DEPOSIT", amount: "50" }, { kind: "PAYMENT", amount: "200,50" }],
+    endDate: new Date(nextDay), payments: [{ kind: "DEPOSIT", amount: "50", method: "Tarjeta" }, { kind: "PAYMENT", amount: "200,50", method: "Cheque" }],
     legs: [{ departure: date + "T17:15", included: true, points: [{ name: "Mirador del lago", amount: "12,50" }] }] });
 });
 

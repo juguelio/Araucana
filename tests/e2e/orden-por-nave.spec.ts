@@ -408,7 +408,9 @@ test("el chofer registra la transferencia y administración copia los datos del 
     const url = await page.evaluate(() => navigator.clipboard.readText());
     const hoja = await anonimo.newPage();
     await hoja.goto(url);
-    await hoja.getByRole("combobox", { name: `Forma de pago de Ana ${suffix}` }).selectOption("Transferencia");
+    const medios = hoja.getByRole("combobox", { name: `Forma de pago de Ana ${suffix}` });
+    await expect(medios.locator("option")).toHaveText(["Sin indicar", "Efectivo", "Transferencia"]);
+    await medios.selectOption("Transferencia");
     await hoja.getByRole("button", { name: "Registrar cobro" }).click();
     await expect(hoja.locator('.orden-bloque tbody [data-columna="Pago"]')).toContainText("Pagado");
     await expect(hoja.getByRole("button", { name: "Registrar cobro" })).toHaveCount(0);

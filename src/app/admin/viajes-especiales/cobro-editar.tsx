@@ -1,5 +1,6 @@
 "use client";
 
+import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
 import { TemporalField } from "@/components/temporal/temporal-field";
 
 import { startTransition, useActionState } from "react";
@@ -47,7 +48,7 @@ export function CobroEditar({ tripId, cobro, currency, cuenta }: {
           </label>
           <TemporalField label="Fecha" kind="date" name="date" required defaultValue={cobro.date} />
           <label>Importe ({currency})<input name="amount" inputMode="decimal" required defaultValue={cobro.amount} /></label>
-          <label>Forma de pago<input name="method" maxLength={60} defaultValue={cobro.method ?? ""} placeholder="Efectivo, transferencia, tarjeta…" /></label>
+          <FormaDePagoCampo defaultValue={cobro.method} />
           <label>Referencia<input name="note" maxLength={500} defaultValue={cobro.note ?? ""} /></label>
           {state.error && <p className="form-alert error span-2" role="alert">{state.error}</p>}
           <button className="button span-2" type="submit">{pending ? "Guardando…" : "Guardar cambios"}</button>

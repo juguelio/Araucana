@@ -65,12 +65,12 @@ test("«Registrar pago» abre el modal y registra el pago", async ({ page }) => 
   await row.getByRole("button", { name: "Registrar pago" }).click();
   const modal = page.getByRole("dialog");
   await expect(modal).toContainText("$ 15.000");
-  await modal.getByLabel("Forma de pago").fill("Efectivo");
+  await modal.getByLabel("Forma de pago").selectOption("Tarjeta");
   await modal.getByRole("button", { name: "Registrar pago" }).click();
   await expect(page.getByText("Pago registrado.")).toBeVisible();
   const saved = await db.reservation.findUniqueOrThrow({ where: { code: codes.pago }, include: { payment: true } });
   expect(saved.payment?.status).toBe("APPROVED");
-  expect(saved.payment?.method).toBe("Efectivo");
+  expect(saved.payment?.method).toBe("Tarjeta");
 });
 
 test("«Pagada» muestra el comprobante junto al formulario de cancelación", async ({ page }) => {
@@ -115,7 +115,7 @@ test("Editar y Ver reserva permiten quitar un cobro manual y el voucher reúne l
   expect(await db.auditLog.count({ where: { entityId: reserva.id, action: "PAYMENT_REVERSED", actorEmail: email } })).toBe(1);
   await page.goto(path);
   await expect(quitar).toHaveCount(0);
-  await page.getByLabel("Forma de pago", { exact: true }).fill("Efectivo");
+  await page.getByLabel("Forma de pago", { exact: true }).selectOption("Efectivo");
   await page.getByRole("button", { name: "Registrar pago", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Pago registrado");
   const pago = await db.payment.findUniqueOrThrow({ where: { reservationId: reserva.id } });
@@ -224,7 +224,7 @@ test("Editar reserva da acceso a cargar el pago y, ya pagada, no lo vuelve a ofr
   await page.goto(`/admin/reservas/${codes.editar}/editar`);
   const seccion = page.getByRole("region", { name: "Cargar pago" });
   await expect(seccion).toContainText("$ 15.000");
-  await seccion.getByLabel("Forma de pago").fill("Transferencia");
+  await seccion.getByLabel("Forma de pago").selectOption("Transferencia");
   await seccion.getByLabel("Referencia (opcional)").fill("OP-123");
   // El comprobante se adjunta al registrar el pago. Sin almacenamiento de archivos (como en esta base
   // local) el pago se registra igual y el aviso dice que falta el comprobante.

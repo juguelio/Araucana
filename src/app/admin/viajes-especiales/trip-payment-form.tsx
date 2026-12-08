@@ -1,5 +1,6 @@
 "use client";
 
+import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { startTransition, useActionState } from "react";
 import { paymentKinds } from "@/lib/special-trips/data";
@@ -27,7 +28,7 @@ export function TripPaymentForm({ tripId, operationId, currency, today, cuenta }
           </select></label>
           <TemporalField label="Fecha" kind="date" name="date" required defaultValue={today} />
           <label>Importe ({currency})<input name="amount" inputMode="decimal" required /></label>
-          <label>Forma de pago<input name="method" maxLength={60} placeholder="Efectivo, transferencia, tarjeta…" /></label>
+          <FormaDePagoCampo />
           <label>Referencia<input name="note" maxLength={500} /></label>
           {state.error && <p className="form-alert error span-2" role="alert">{state.error}</p>}
           <button className="button span-2" type="submit">{pending ? "Registrando…" : "Registrar cobro"}</button>

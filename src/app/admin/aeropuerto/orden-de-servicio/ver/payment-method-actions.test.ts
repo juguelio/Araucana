@@ -28,12 +28,19 @@ beforeEach(() => {
 });
 
 describe("cobros desde la orden", () => {
-  it.each(["Efectivo", "Transferencia", "Tarjeta"] as const)("registra y audita el importe de la reserva mediante %s", async method => {
+  it.each(["Efectivo", "Transferencia"] as const)("registra y audita el importe de la reserva mediante %s", async method => {
     expect(await guardarFormaDePagoAction({ ...input, method })).toEqual({ ok: "Cobro registrado." });
     const data = { amountCents: input.amountCents, currency: "ARS", method, status: "APPROVED" };
     expect(mocks.upsert).toHaveBeenCalledWith({ where: { reservationId: "r1" }, update: data,
       create: { ...data, reservationId: "r1", provider: "MANUAL" } });
     expect(mocks.audit).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ action: "PAYMENT_REGISTERED", actorId: "secre" }) }));
+  });
+  it("rechaza un cobro nuevo con tarjeta en la orden, desde el panel o desde el enlace del chofer", async () => {
+    for (const destino of [input.destino, enlace("d1")]) {
+      expect(await guardarFormaDePagoAction({ ...input, destino, method: "Tarjeta" })).toHaveProperty("error");
+    }
+    expect(mocks.upsert).not.toHaveBeenCalled();
+    expect(mocks.audit).not.toHaveBeenCalled();
   });
   it("acredita un método anotado antes y permite repetir el registro sin duplicarlo", async () => {
     mocks.find.mockResolvedValueOnce({ ...reserva, payment: { ...manual, status: "PENDING" } })

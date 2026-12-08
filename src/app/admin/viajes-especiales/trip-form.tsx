@@ -1,5 +1,6 @@
 "use client";
 
+import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
 import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { startTransition, useActionState, useContext, useState } from "react";
@@ -176,6 +177,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
                   <legend>{payment.kind ? paymentKinds[payment.kind] : "Cobro"} {index + 1}</legend>
                   <TemporalField label="Fecha" kind="date" required={Boolean(payment.kind)} value={payment.date} onValueChange={next => change({ date: next })} />
                   <label>Importe<input required inputMode="decimal" value={payment.amount} onChange={(e) => change({ amount: e.target.value })} /></label>
+                  <FormaDePagoCampo value={payment.method ?? ""} onValueChange={method => change({ method })} />
                   <label className="span-2">Referencia del cobro<input maxLength={500} value={payment.note} onChange={(e) => change({ note: e.target.value })} /></label>
                   <button type="button" className="ghost-button" onClick={() => setPayments(payments.filter((_, i) => i !== index))}>Quitar cobro {index + 1}</button>
                 </fieldset>;

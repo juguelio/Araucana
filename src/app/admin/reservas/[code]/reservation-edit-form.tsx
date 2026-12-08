@@ -1,5 +1,6 @@
 "use client";
 
+import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
 import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
 import { ReferralAgencyField } from "@/components/referral-agency-field";
 
@@ -424,12 +425,9 @@ export function ReservationEditForm({ cobros, action, code, passenger, privateAi
           </label>
           {financial.operation === "correctPayment" ? (
             <>
-              <label>Forma de pago
-                <input name="method" maxLength={60} value={method} disabled={pending}
-                  aria-invalid={Boolean(errors.method)} aria-describedby={errors.method ? "reservation-method-error" : undefined}
-                  onChange={(event) => setMethod(event.target.value)} />
-                <FieldError id="reservation-method-error" message={errors.method} />
-              </label>
+              <FormaDePagoCampo value={method} onValueChange={setMethod} disabled={pending}
+                errorId={errors.method ? "reservation-method-error" : undefined} />
+              <FieldError id="reservation-method-error" message={errors.method} />
               <label>Referencia (opcional)
                 <input name="reference" maxLength={120} value={reference} disabled={pending}
                   aria-invalid={Boolean(errors.reference)} aria-describedby={errors.reference ? "reservation-reference-error" : undefined}

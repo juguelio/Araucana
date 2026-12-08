@@ -1,10 +1,6 @@
 /**
  * Cómo se puede cobrar una reserva, en un solo lugar.
  *
- * Estaba repetido en tres archivos (el select del cobro rápido, la hoja impresa y el `z.enum` del
- * servidor): agregar «Tarjeta» obligaba a tocar los tres y era fácil dejar uno atrás (pedido del
- * cliente, 7-dic).
- *
  * `valores` son las variantes que pueden venir guardadas en `Payment.method`: texto libre de
  * versiones anteriores, con abreviaturas y mayúsculas mezcladas.
  */
@@ -22,11 +18,18 @@ export const MEDIOS_DE_PAGO_NOMBRES = MEDIOS_DE_PAGO.map(({ nombre }) => nombre)
   ...MedioDePago[]
 ];
 
+/** Medios que se pueden registrar al cobrar a bordo. */
+export const MEDIOS_DE_COBRO_EN_ORDEN = ["Efectivo", "Transferencia"] as const;
+
 /** El nombre canónico del medio, o `null` si no se reconoce. */
 export function normalizarMedioDePago(metodo: string): MedioDePago | null {
   const buscado = metodo.trim().toLocaleLowerCase("es-AR");
   if (!buscado) return null;
   return MEDIOS_DE_PAGO.find(({ valores }) => (valores as readonly string[]).includes(buscado))?.nombre ?? null;
+}
+
+export function esCobroEnOrden(valor: string) {
+  return MEDIOS_DE_COBRO_EN_ORDEN.some(nombre => nombre === valor);
 }
 
 export function esMedioDePago(valor: string): valor is MedioDePago {

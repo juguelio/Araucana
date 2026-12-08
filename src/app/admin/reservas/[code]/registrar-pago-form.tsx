@@ -1,3 +1,4 @@
+import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
 import { manageReservationAction } from "../actions";
 import { receiptAccept, receiptFormatsHelp } from "@/lib/payments/receipt-validation";
 
@@ -14,7 +15,7 @@ export function RegistrarPagoForm({ code, total, totalCents, cobros }: { code: s
         {cobros && <input type="hidden" name="cobros" value={cobros} />}
         <input type="hidden" name="expectedTotalCents" value={totalCents} />
         <input type="hidden" name="operation" value="payment" />
-        <label>Forma de pago<input name="method" maxLength={60} placeholder="Efectivo, transferencia, tarjeta…" /></label>
+        <FormaDePagoCampo />
         <label>Referencia (opcional)<input name="reference" maxLength={120} /></label>
         <label>
           Comprobante (opcional)
