@@ -1,7 +1,8 @@
 type Position = [number, number];
 type Pin = { latitude: number; longitude: number };
 type Edge = { from: number; to: number; meters: number; seconds: number };
-type Stop = { edge: number; fraction: number; point: Position; uncertain: boolean };
+export type RoadStop = { edge: number; fraction: number; point: Position; uncertain: boolean };
+type Metric = "seconds" | "meters";
 
 // Cola de prioridad para recorrer primero las calles con menor costo acumulado.
 class RoadCostQueue {
@@ -48,9 +49,9 @@ export function streetNetwork(points: number[][], segments: number[][]) {
     return { from, to, dx, dy, length, forward, both };
   });
 
-  function snap(pin: Pin): Stop | null {
+  function snap(pin: Pin): RoadStop | null {
     let best = 75;
-    let stop: Stop | null = null;
+    let stop: RoadStop | null = null;
     for (const { from, to, dx, dy, length, forward, both } of streets) {
       if (!length) continue;
       const [lat, lon] = points[from];
@@ -68,48 +69,73 @@ export function streetNetwork(points: number[][], segments: number[][]) {
     return stop;
   }
 
-  function nearest(start: Stop, candidates: Stop[], metric: "seconds" | "meters" = "seconds") {
+  // La matriz hace una sola búsqueda por origen. El costo elige el camino y los metros
+  // miden ese mismo trazado, incluso en los accesos donde se prefiere la ruta principal.
+  function search(start: RoadStop, candidates: RoadStop[], metric: Metric, nearestOnly: boolean) {
     const targets = new Map<number, number[]>();
-    let best = Infinity, chosen = -1, last = -1;
+    const results = candidates.map(() => ({ cost: Infinity, meters: Infinity, last: -1 }));
+    let chosen = -1;
+    let remaining = candidates.length;
+    let limit = Infinity;
+    function reach(index: number, cost: number, meters: number, last: number) {
+      if (cost >= results[index].cost) return;
+      if (!Number.isFinite(results[index].cost)) remaining--;
+      results[index] = { cost, meters, last };
+      if (chosen === -1 || cost < results[chosen].cost) chosen = index;
+      if (nearestOnly) limit = results[chosen].cost;
+      else if (remaining === 0 && !Number.isFinite(limit)) limit = Math.max(...results.map(r => r.cost));
+    }
     candidates.forEach((stop, i) => {
       const indices = targets.get(stop.edge) ?? [];
       indices.push(i);
       targets.set(stop.edge, indices);
       if (stop.edge === start.edge && stop.fraction >= start.fraction) {
-        const cost = (stop.fraction - start.fraction) * edges[start.edge][metric];
-        if (cost < best) { best = cost; chosen = i; }
+        const fraction = stop.fraction - start.fraction;
+        reach(i, fraction * edges[start.edge][metric], fraction * edges[start.edge].meters, -1);
       }
     });
     const costs = new Float64Array(edges.length).fill(Infinity);
+    const meters = new Float64Array(edges.length);
     const parent = new Int32Array(edges.length).fill(-1);
     const queue = new RoadCostQueue();
     costs[start.edge] = (1 - start.fraction) * edges[start.edge][metric];
+    meters[start.edge] = (1 - start.fraction) * edges[start.edge].meters;
     queue.push(start.edge, costs[start.edge]);
     while (queue.entries.length) {
       const [id, cost] = queue.pop();
-      if (cost >= best) break;
+      if (cost >= limit) break;
       if (cost !== costs[id]) continue;
       for (const next of outgoing[edges[id].to]) {
         const edge = edges[next];
         if (edge.to === edges[id].from && outgoing[edge.from].length > 1) continue;
         for (const i of targets.get(next) ?? []) {
-          const total = cost + candidates[i].fraction * edge[metric];
-          if (total < best) { best = total; chosen = i; last = id; }
+          const fraction = candidates[i].fraction;
+          reach(i, cost + fraction * edge[metric], meters[id] + fraction * edge.meters, id);
         }
         const total = cost + edge[metric];
-        if (total >= costs[next] || total >= best) continue;
+        if (total >= costs[next] || total >= limit) continue;
         costs[next] = total;
+        meters[next] = meters[id] + edge.meters;
         parent[next] = id;
         queue.push(next, total);
       }
     }
+    return { chosen, results, parent };
+  }
+
+  function distances(start: RoadStop, candidates: RoadStop[], metric: Metric) {
+    return search(start, candidates, metric, false).results.map(result => result.meters);
+  }
+
+  function nearest(start: RoadStop, candidates: RoadStop[], metric: Metric = "seconds") {
+    const { chosen, results, parent } = search(start, candidates, metric, true);
     if (chosen < 0) return null;
     const via: Position[] = [];
-    for (let edge = last; edge !== -1; edge = parent[edge]) {
+    for (let edge = results[chosen].last; edge !== -1; edge = parent[edge]) {
       const [lat, lon] = points[edges[edge].to];
       via.push([lat, lon]);
     }
     return { index: chosen, path: [...via.reverse(), candidates[chosen].point] };
   }
-  return { snap, nearest };
+  return { snap, nearest, distances };
 }

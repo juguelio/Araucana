@@ -2,12 +2,36 @@ import { expect, it } from "vitest";
 import { distanceMeters } from "../driver/location";
 import type { ServiceOrderBlock } from "./service-order";
 import { routeServiceOrder } from "./service-order-roads";
+import { retiroPaihuen } from "./service-order";
 
 const office = { latitude: -40.1575, longitude: -71.351 };
 const address = "Mariano Moreno 829, San Martín de los Andes";
 const hotel = { lodging: "Hotel", pickup: { latitude: -40.158, longitude: -71.3546776 } };
 const sucursal = { lodging: "Mariano Moreno 829, Calderón, Tiro Federal", pickup: null };
 const salida = { direction: "DEPARTURE", manualOrder: false, passengers: [hotel, sucursal] } as ServiceOrderBlock;
+
+it("termina los retiros del centro antes de Villa Pirén al comparar la recorrida completa hasta Chapelco", () => {
+  const locations = [
+    ["Paihuén", -40.17545, -71.39509], ["Juez del Valle", -40.16192, -71.35739],
+    ["Intermonti", -40.15846, -71.35146], ["Sarmiento", -40.15624, -71.34661],
+    ["Av. San Martín", -40.15452, -71.34375], ["Villa Pirén", -40.15054, -71.33710],
+    ["La Raclette", -40.16138, -71.35002]
+  ] as const;
+  const passengers = locations.map(([lodging, latitude, longitude]) => ({ lodging, pickup: { latitude, longitude } }));
+  const block = { ...salida, passengers } as ServiceOrderBlock;
+  const result = routeServiceOrder(block, office, retiroPaihuen);
+  expect(result.passengers.map(p => p.lodging)).toEqual([
+    "Paihuén", "Juez del Valle", "La Raclette", "Intermonti", "Sarmiento", "Av. San Martín", "Villa Pirén"
+  ]);
+  const length = (order: ServiceOrderBlock) => {
+    expect(order.roadPath?.length, order.roadNote).toBeGreaterThan(1);
+    const points = order.roadPath!.map(([latitude, longitude]) => ({ latitude, longitude }));
+    expect(distanceMeters(points.at(-1)!, { latitude: -40.08138, longitude: -71.14305 })).toBeLessThan(15);
+    return points.slice(1).reduce((sum, point, i) => sum + distanceMeters(points[i], point), 0) / 1000;
+  };
+  expect(length(result)).toBeCloseTo(31.1, 1);
+  expect(length(routeServiceOrder({ ...block, manualOrder: true }, office, retiroPaihuen))).toBeCloseTo(34.3, 1);
+});
 
 it("sube a todos los pasajeros de la sucursal antes de recorrer los hoteles, incluso si cargaron sólo la dirección", () => {
   const otroRetiro = { lodging: "Agencia", lodgingDetail: address, pickup: { latitude: office.latitude, longitude: office.longitude + 0.00008 } };
