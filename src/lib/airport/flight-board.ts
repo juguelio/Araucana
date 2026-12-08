@@ -1,4 +1,4 @@
-import { flightEvidenceWarning, reliableEstimate, type FlightEvidence } from "./data-quality";
+import { flightEvidenceWarning, type FlightEvidence } from "./data-quality";
 import { horaEfectivaDelVuelo } from "./effective-time";
 /**
  * Orden del tablero de aeropuerto (`/admin/aeropuerto`).
@@ -53,8 +53,7 @@ export function vuelosParaElTablero<T extends Pick<VueloConHorario, "source" | "
 
 /** El horario que manda: el estimado si lo hay, si no el programado. */
 export function horaDeReferencia(vuelo: VueloConHorario): Date {
-  // La estima 00:00 del tablero no es medianoche: `reliableEstimate` la descarta y manda la programada.
-  return horaEfectivaDelVuelo({ scheduledAt: vuelo.scheduledAt, estimatedAt: reliableEstimate(vuelo) });
+  return horaEfectivaDelVuelo(vuelo);
 }
 
 /**

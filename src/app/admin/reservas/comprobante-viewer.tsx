@@ -44,6 +44,15 @@ export function ComprobanteViewer({ href, fileName, subido }: ComprobanteViewerP
   const tipo = tipoDeComprobante(fileName);
   return (
     <figure className="comprobante-viewer">
+      <figcaption className="comprobante-archivo">
+        <div>
+          <strong title={fileName ?? undefined}>{fileName ?? "Comprobante"}</strong>
+          {subido && <small>Subido el {subido}</small>}
+        </div>
+        <a className="table-link" href={href} target="_blank" rel="noopener noreferrer">
+          Abrir original <span aria-hidden="true">↗</span>
+        </a>
+      </figcaption>
       {tipo === "imagen" ? (
         <a href={href} target="_blank" rel="noopener noreferrer" title="Abrir el comprobante en tamaño completo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -62,10 +71,6 @@ export function ComprobanteViewer({ href, fileName, subido }: ComprobanteViewerP
           <a href={href} target="_blank" rel="noopener noreferrer">Abrir el comprobante</a>.
         </p>
       )}
-      <figcaption className="muted">
-        {fileName ?? "Comprobante"}
-        {subido ? ` · subido el ${subido}` : ""}
-      </figcaption>
     </figure>
   );
 }

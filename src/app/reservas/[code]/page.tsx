@@ -167,7 +167,7 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
                 </div>
               ) : null}
               <div>
-                <dt>{airport ? "Horario del vuelo" : isChapelco ? "Fecha" : salidaRegular}</dt>
+                <dt>{airport?.flight?.estimatedAt ? "Horario estimado del vuelo" : airport ? "Horario del vuelo" : isChapelco ? "Fecha" : salidaRegular}</dt>
                 <dd>{departureLabel}</dd>
               </div>
               {!airport && !isChapelco && <div>

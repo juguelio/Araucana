@@ -1,4 +1,5 @@
 import { travelDayKey } from "./admin-filters";
+import { horaEfectivaDelVuelo, type HorarioDeVuelo } from "@/lib/airport/effective-time";
 
 /**
  * Orden del listado de reservas por **día y hora del viaje** (rediseño del 20-nov: la lista se agrupa
@@ -11,13 +12,14 @@ export type ClaveDeViaje = {
   code: string;
   createdAt: Date;
   schedule?: { departureAt: Date } | null;
-  airportDetails?: { serviceDate: Date | null; flight?: { scheduledAt: Date } | null } | null;
+  airportDetails?: { serviceDate: Date | null; flight?: HorarioDeVuelo | null } | null;
   chapelcoDetails?: { serviceDate: Date | null } | null;
 };
 
 /** El instante con hora conocida del viaje: la salida programada o el vuelo. */
 export function horaConocida(reserva: Pick<ClaveDeViaje, "schedule" | "airportDetails">): Date | null {
-  return reserva.schedule?.departureAt ?? reserva.airportDetails?.flight?.scheduledAt ?? null;
+  const vuelo = reserva.airportDetails?.flight;
+  return vuelo ? horaEfectivaDelVuelo(vuelo) : reserva.schedule?.departureAt ?? null;
 }
 
 const horaArgentina = new Intl.DateTimeFormat("es-AR", {

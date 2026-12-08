@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { horaEfectivaDelVuelo } from "@/lib/airport/effective-time";
 import { chapelcoAscentSlots } from "@/lib/chapelco/constants";
 import { scheduleSeatCount, extraUnitsCountInclude } from "@/lib/booking/schedule-units";
 import type { ReservationDetailDto as ReservationDto } from "@/lib/booking/types";
@@ -93,14 +94,14 @@ export async function serviceMoveFor(reservation: ReservationDto): Promise<Servi
       select: { specialType: true, priceCents: true }
     });
     const precio = (sentido: string) => rutas.find((ruta) => ruta.specialType === sentido)?.priceCents ?? null;
-    const horario = detalles.flight?.scheduledAt ?? detalles.serviceDate;
+    const horario = detalles.flight ? horaEfectivaDelVuelo(detalles.flight) : detalles.serviceDate;
     return {
       mode: "AIRPORT",
       routeSlug: reservation.route.slug,
       isPrivate: detalles.isPrivate,
       currentFlightId: detalles.flightId ?? null,
       currentLabel: `${detalles.direction === "ARRIVAL" ? "Arribo" : "Salida"} ${detalles.flightNumber} · ${fechaHora.format(horario)}`,
-      currentDate: diaArgentina.format(horario),
+      currentDate: diaArgentina.format(detalles.flight?.scheduledAt ?? detalles.serviceDate),
       currentDirection: detalles.direction,
       prices: { ARRIVAL: precio("ARRIVAL"), DEPARTURE: precio("DEPARTURE") }
     };

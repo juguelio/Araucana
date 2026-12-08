@@ -14,10 +14,13 @@ export function airportLocalDay(date: Date) {
 }
 
 /** En FIDS 00:00 es una estima sin informar. No usarla como llegada a medianoche. */
-export function reliableEstimate(flight: FlightEvidence): Date | null {
-  if (flight.source === "FIDS" && flight.estimatedAt &&
-    new Date(flight.estimatedAt.getTime() - 3 * 3600000).toISOString().slice(11, 16) === "00:00") return null;
-  return flight.estimatedAt;
+export function reliableEstimate<T extends Date | string>(flight: { source?: string; estimatedAt?: T | null }): T | null {
+  const estimate = flight.estimatedAt;
+  if (flight.source === "FIDS" && estimate) {
+    const utc = new Date(estimate);
+    if (utc.getUTCHours() === 3 && utc.getUTCMinutes() === 0) return null;
+  }
+  return estimate ?? null;
 }
 
 export function flightEvidenceWarning(flight: FlightEvidence, now: Date): string | null {

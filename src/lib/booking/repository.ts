@@ -1,10 +1,12 @@
 import { privateStopsSchema } from "@/lib/airport/private-transfer";
+import { camposHorarioDeVuelo, type HorarioDeVuelo } from "@/lib/airport/effective-time";
+import { reliableEstimate } from "@/lib/airport/data-quality";
 import { randomUUID } from "node:crypto";
 import { mismoLugar } from "./place-names";
 import { extraUnitsCountInclude, extraUnitsSeatsInclude, scheduleSeatCount, scheduleSeatPool } from "./schedule-units";
 import { publicServiceRouteWhere, adminReservationsPageSize, normalizarBusqueda, travelDayKey, adminReservationWhere, adminReservationsPage, adminScheduleWhere, type AdminReservationFilters, type AdminScheduleFilters } from "./admin-filters";
 import { adminReservationOrder, adminReservationOrderBy } from "./admin-reservation-sort";
-import { claveDeViaje, horaDelViaje, ordenarPorViaje, type ClaveDeViaje } from "./admin-travel-order";
+import { claveDeViaje, horaConocida, horaDelViaje, ordenarPorViaje, type ClaveDeViaje } from "./admin-travel-order";
 import { prisma } from "@/lib/db/prisma";
 import { createReservationCode as defaultCreateReservationCode, createReservationShortCode as defaultCreateReservationShortCode, createTicketCode } from "./codes";
 import {
@@ -204,7 +206,7 @@ type ReservationRecord = {
     pickupLatitude?: number | null;
     pickupLongitude?: number | null;
     pickupNotes?: string | null;
-    flight?: { scheduledAt: Date; estimatedAt: Date | null; status: string; pickupStartInitialAt?: Date | null; pickupStartOverrideAt?: Date | null } | null;
+    flight?: (HorarioDeVuelo & { status: string; pickupStartInitialAt?: Date | null; pickupStartOverrideAt?: Date | null }) | null;
   } | null;
 };
 
@@ -460,9 +462,7 @@ function mapReservation(reservation: ReservationRecord): ReservationDetailDto {
     else route.from = airport.pickupAddress;
   }
   const departureAt =
-    reservation.schedule?.departureAt ??
-    reservation.airportDetails?.flight?.estimatedAt ??
-    reservation.airportDetails?.flight?.scheduledAt ??
+    horaConocida(reservation) ??
     reservation.chapelcoDetails?.serviceDate ??
     reservation.createdAt;
   const arrivalAt = reservation.schedule?.arrivalAt ?? departureAt;
@@ -569,7 +569,7 @@ function mapReservation(reservation: ReservationRecord): ReservationDetailDto {
           flight: reservation.airportDetails.flight
             ? {
                 scheduledAt: reservation.airportDetails.flight.scheduledAt,
-                estimatedAt: reservation.airportDetails.flight.estimatedAt,
+                estimatedAt: reliableEstimate(reservation.airportDetails.flight),
                 status: reservation.airportDetails.flight.status,
                 pickupStartInitialAt: reservation.airportDetails.flight.pickupStartInitialAt,
                 pickupStartOverrideAt: reservation.airportDetails.flight.pickupStartOverrideAt ?? null
@@ -626,9 +626,9 @@ function adminReservationListInclude() {
     schedule: { select: { departureAt: true, route: { select: { from: true, to: true } } } },
     route: { select: { from: true, to: true } },
     passenger: { select: { firstName: true, lastName: true, phone: true, documentId: true } },
-    payment: { select: { provider: true, status: true, updatedAt: true, receiptBlobPathname: true, receiptFileName: true, receiptUploadedAt: true } },
+    payment: { select: { provider: true, status: true, method: true, externalRef: true, updatedAt: true, receiptBlobPathname: true, receiptFileName: true, receiptUploadedAt: true } },
     chapelcoDetails: { select: { serviceDate: true, pickupName: true, ascentSlot: true } },
-    airportDetails: { select: { serviceDate: true, flightNumber: true, flight: { select: { scheduledAt: true } } } }
+    airportDetails: { select: { serviceDate: true, flightNumber: true, flight: { select: camposHorarioDeVuelo } } }
   };
 }
 
@@ -639,7 +639,7 @@ function adminTravelOrderSelect() {
     code: true,
     createdAt: true,
     schedule: { select: { departureAt: true } },
-    airportDetails: { select: { serviceDate: true, flight: { select: { scheduledAt: true } } } },
+    airportDetails: { select: { serviceDate: true, flight: { select: camposHorarioDeVuelo } } },
     chapelcoDetails: { select: { serviceDate: true } }
   };
 }
@@ -733,7 +733,7 @@ async function tramoCompanero(client: BookingTransactionClient, roundTripId: str
           pickupAddress: true,
           pickupNotes: true,
           flight: {
-            select: { scheduledAt: true, estimatedAt: true, status: true, pickupStartInitialAt: true, pickupStartOverrideAt: true }
+            select: { ...camposHorarioDeVuelo, status: true, pickupStartInitialAt: true, pickupStartOverrideAt: true }
           }
         }
       }
@@ -763,7 +763,7 @@ async function tramoCompanero(client: BookingTransactionClient, roundTripId: str
           pickupName: airport.pickupName ?? null,
           pickupAddress: airport.pickupAddress ?? null,
           pickupNotes: airport.pickupNotes ?? null,
-          flight: airport.flight ?? null
+          flight: airport.flight ? { ...airport.flight, estimatedAt: reliableEstimate(airport.flight) } : null
         }
       : null
   };
@@ -1588,6 +1588,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
           code: otro.code,
           travelDay: suya.slice(0, 10),
           travelTime: horaDelViaje(otro),
+          estimatedFlightTime: Boolean(otro.airportDetails?.flight && reliableEstimate(otro.airportDetails.flight)),
           isReturn: suya > propia || (suya === propia && otro.code > reservation.code)
         };
       };
@@ -1606,10 +1607,10 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
             : reservation.route
               ? `${reservation.route.from} -> ${reservation.route.to}`
               : "Ruta sin datos",
-          departureAt: reservation.schedule?.departureAt ?? reservation.airportDetails?.flight?.scheduledAt ?? reservation.airportDetails?.serviceDate ?? reservation.chapelcoDetails?.serviceDate ?? reservation.createdAt,
+          departureAt: horaConocida(reservation) ?? reservation.airportDetails?.serviceDate ?? reservation.chapelcoDetails?.serviceDate ?? reservation.createdAt,
           travelDay: travelDayKey(
             reservation.chapelcoDetails?.serviceDate,
-            reservation.schedule?.departureAt ?? reservation.airportDetails?.flight?.scheduledAt ?? reservation.airportDetails?.serviceDate
+            horaConocida(reservation) ?? reservation.airportDetails?.serviceDate
           ),
           seatNumber: reservation.seatNumber,
           bookingMode: reservation.bookingMode,
@@ -1620,6 +1621,8 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
           status: reservation.status,
           paymentStatus: reservation.payment?.status ?? null,
           paymentProvider: reservation.payment?.provider ?? null,
+          paymentMethod: reservation.payment?.method ?? null,
+          paymentReference: reservation.payment?.externalRef ?? null,
           paymentUpdatedAt: reservation.payment?.updatedAt ?? null,
           totalCents: reservation.totalCents,
           currency: reservation.currency,
@@ -1628,7 +1631,8 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
           receiptUploadedAt: reservation.payment?.receiptUploadedAt ?? null,
           cancellationReason: reservation.cancellationReason ?? null,
           createdAt: reservation.createdAt,
-          travelTime: horaDelViaje(reservation as unknown as ClaveDeViaje),
+          travelTime: horaDelViaje(reservation),
+          estimatedFlightTime: Boolean(reservation.airportDetails?.flight && reliableEstimate(reservation.airportDetails.flight)),
           roundTripPartner: companeroDe(reservation)
         })),
         total,

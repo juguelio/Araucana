@@ -1,3 +1,5 @@
+import { horaEfectivaDelVuelo, type HorarioDeVuelo } from "@/lib/airport/effective-time";
+import { reliableEstimate } from "@/lib/airport/data-quality";
 import { lugarDeTerminal } from "./terminals";
 import type { ReservationDetailDto } from "./types";
 
@@ -78,6 +80,7 @@ export function horaArgentina(valor: Date | string) {
 export type VoucherRow = {
   fecha: string;
   horario: string;
+  estimado?: boolean;
   inicio: string;
   fin: string;
   observaciones: string;
@@ -128,11 +131,11 @@ function filaDelAeropuerto(airport: {
   pickupName?: string | null;
   pickupAddress?: string | null;
   pickupNotes?: string | null;
-  flight?: { scheduledAt: Date | string } | null;
+  flight?: HorarioDeVuelo<Date | string> | null;
 }): VoucherRow {
-  const vuelo = airport.flight ?? null;
-  const fecha = vuelo?.scheduledAt ? fechaArgentina(vuelo.scheduledAt) : diaCalendario(airport.serviceDate);
-  const horario = vuelo?.scheduledAt ? horaArgentina(vuelo.scheduledAt) : "A confirmar";
+  const instante = airport.flight ? horaEfectivaDelVuelo(airport.flight) : null;
+  const fecha = instante ? fechaArgentina(instante) : diaCalendario(airport.serviceDate);
+  const horario = instante ? horaArgentina(instante) : "A confirmar";
   const direccion = airport.pickupAddress ?? null;
   const saleDelAeropuerto = airport.direction === "ARRIVAL";
   // Sin dirección cargada, la partida sale «de San Martín de los Andes», no del aeropuerto: si no, el
@@ -144,7 +147,7 @@ function filaDelAeropuerto(airport: {
   if (airport.pickupName) notas.push(airport.pickupName);
   if (airport.pickupNotes) notas.push(airport.pickupNotes);
 
-  return { fecha, horario, inicio, fin, observaciones: notas.filter(Boolean).join(" · ") };
+  return { fecha, horario, ...(airport.flight && reliableEstimate(airport.flight) ? { estimado: true } : {}), inicio, fin, observaciones: notas.filter(Boolean).join(" · ") };
 }
 
 /**

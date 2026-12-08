@@ -258,19 +258,73 @@
 
 
 .reservas-modal { width: min(520px, 100%); }
+.reservas-modal.reservas-modal-estado {
+  --alto-comprobante: min(48dvh, 540px);
+  width: min(700px, 100%);
+  max-height: calc(100dvh - 36px);
+  overscroll-behavior: contain;
+}
+.reservas-modal-estado .fleet-docs-head > div { min-width: 0; overflow-wrap: anywhere; }
+.reservas-modal-estado .reservas-modal-body { padding-top: 16px; border-top: 1px solid var(--line); }
 /* El comprobante necesita ancho: la foto del celular y el PDF se leen mal en 520px. */
-.reservas-modal-comprobante { width: min(760px, 100%); }
+.reservas-modal.reservas-modal-comprobante { width: min(760px, 100%); }
 .reservas-modal-body { display: grid; gap: 14px; margin-top: 16px; }
-.reservas-modal-acciones-estado { display: grid; gap: 14px; min-width: 0; }
+.reservas-modal-acciones-estado, .reservas-operacion { display: grid; gap: 14px; min-width: 0; }
+.reservas-operacion > p { margin: 0; }
+.reservas-operacion:empty { display: none; }
+.reservas-modal-estado .reservas-registro-pago,
+.reservas-modal-estado .reservas-revisar,
+.reservas-modal-estado .reservas-adjuntar { min-width: 0; padding: 0; border: 0; }
+.reservas-modal-form.reservas-registro-pago { container: registro-pago / inline-size; gap: 14px; }
+.reservas-revisar p { color: var(--ink-soft); line-height: 1.45; font-size: 14px; }
+.reservas-revisar button { min-height: 40px; padding: 0 12px; font-size: 14px; }
+.reservas-pago-registrado {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #edf4ee;
+  color: var(--primary-deep);
+  overflow-wrap: anywhere;
+}
+.reservas-pago-registrado strong { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.reservas-pago-registrado svg { flex: none; }
+.reservas-pago-registrado dl { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+.reservas-pago-registrado dt { font-size: 12px; color: var(--ink-soft); }
+.reservas-pago-registrado dd { margin: 2px 0 0; font-size: 14px; }
+.reservas-modal-estado .reservas-adjuntar { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.reservas-modal-estado .reservas-adjuntar .button {
+  grid-column: 2;
+  grid-row: 1;
+  min-height: 40px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--primary);
+  font-size: 14px;
+}
+.reservas-adjuntar > [role] { grid-column: 1 / -1; }
+.reservas-registro-campos {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  align-items: start;
+  gap: 14px;
+}
+.reservas-registro-campos > fieldset { grid-column: 1 / -1; }
+.reservas-registro-campos:has(> label + label) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.8fr); }
+.reservas-registro-campos input[name="reference"] { min-height: 54px; background: var(--surface); }
+.reservas-registro-enviar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.reservas-registro-enviar small, .reservas-confirmar small { font-size: 12px; color: var(--ink-soft); }
+.reservas-registro-enviar .button, .reservas-confirmar .button { flex: none; min-height: 40px; font-size: 14px; }
 .formas-pago-tarjetas { min-width: 0; margin: 0; padding: 0; border: 0; }
 .formas-pago-tarjetas legend { padding: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--ink-soft); }
-.formas-pago-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr)); gap: 6px; }
+.formas-pago-grilla { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .reservas-modal-form .forma-pago-tarjeta {
   position: relative;
   align-content: center;
   justify-items: start;
-  min-height: 66px;
-  padding: 8px 10px;
+  gap: 4px;
+  min-height: 58px;
+  padding: 7px 10px;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   background: var(--surface);
@@ -284,14 +338,91 @@
   position: absolute; top: 8px; right: 8px; width: 14px; height: 14px; min-height: 0; margin: 0; padding: 0;
   accent-color: var(--primary);
 }
-.reservas-accion-cancelar { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.reservas-acciones-reserva {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.reservas-operacion:empty + .reservas-acciones-reserva { padding-top: 0; border: 0; }
+.reservas-confirmar { display: grid; justify-items: start; gap: 5px; margin-right: auto; }
+.reservas-operacion > .reservas-confirmar { display: flex; align-items: center; gap: 10px; }
+.reservas-confirmar .button:disabled { color: var(--ink-soft); background: #e8ede8; opacity: 1; filter: none; }
+.reservas-accion-secundaria {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.reservas-accion-secundaria::-webkit-details-marker { display: none; }
+.reservas-accion-secundaria:hover { text-decoration: underline; }
+.reservas-accion-cancelar { color: var(--accent-deep); }
+.reservas-acciones-reserva details[open] { flex-basis: 100%; }
+.reservas-volver { display: none; }
+.reservas-acciones-reserva details[open] > summary { display: flex; width: 100%; }
+.reservas-acciones-reserva details[open] .reservas-volver { display: inline; margin-left: auto; color: var(--primary); text-decoration: underline; }
+/* Al corregir o cancelar se trabaja en ese formulario. Al volver se recupera el pago en curso. */
+.reservas-modal-acciones-estado:has(.reservas-acciones-reserva details[open]) > .reservas-operacion,
+.reservas-acciones-reserva:has(details[open]) > .reservas-confirmar { display: none; }
+.reservas-acciones-reserva:has(details[open]) { padding-top: 0; border: 0; }
+.reservas-modal-estado .comprobante-viewer { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #f6f7f3; }
+.reservas-modal-estado .comprobante-viewer-img { max-height: var(--alto-comprobante); }
+.reservas-modal-estado .comprobante-viewer-pdf { height: min(var(--alto-comprobante), 460px); }
 @media (min-width: 760px) {
-  .reservas-modal-pago-aprobado { width: min(1020px, 100%); }
-  .reservas-modal-pago-aprobado .reservas-modal-body {
+  .reservas-modal.reservas-modal-con-archivo { width: min(960px, 100%); }
+  .reservas-modal-con-archivo .reservas-modal-body {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     gap: 20px;
     align-items: start;
   }
+}
+@container registro-pago (max-width: 500px) {
+  .reservas-registro-campos { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .reservas-registro-campos:has(> label + label) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reservas-registro-campos > div { grid-column: 1 / -1; }
+  .reservas-registro-campos input[name="reference"] { min-height: 40px; }
+  .formas-pago-grilla { display: flex; flex-wrap: wrap; }
+  .reservas-modal-form .forma-pago-tarjeta { flex: 1 0 28%; min-height: 48px; padding: 5px 8px; gap: 2px; font-size: 12px; }
+  .forma-pago-tarjeta svg { width: 18px; height: 18px; }
+}
+@media (max-width: 759px) {
+  .reservas-modal.reservas-modal-estado { --alto-comprobante: min(30dvh, clamp(100px, 100dvh - 445px, 250px)); }
+  .reservas-modal-con-archivo:has(details[open]) { --alto-comprobante: min(18dvh, 160px); }
+}
+@media (max-width: 600px) {
+  .fleet-docs-backdrop:has(> .reservas-modal-estado) { padding: 8px; }
+  .reservas-modal.reservas-modal-estado { max-height: calc(100dvh - 16px); padding: 14px; }
+  .reservas-modal-estado .reservas-modal-body { margin-top: 12px; padding-top: 12px; }
+  .reservas-modal-form.reservas-registro-pago { gap: 10px; }
+  .reservas-modal-estado .reservas-adjuntar { grid-template-columns: minmax(0, 1fr); }
+  .reservas-modal-estado .reservas-adjuntar .button { grid-column: auto; grid-row: auto; justify-self: end; }
+  .reservas-acciones-reserva { align-items: center; justify-content: space-between; padding-top: 8px; }
+  .reservas-confirmar { flex: 1 0 100%; display: flex; align-items: center; gap: 12px; }
+}
+@media (max-height: 610px) {
+  .fleet-docs-backdrop:has(> .reservas-modal-estado) { padding: 8px; }
+  .reservas-modal.reservas-modal-estado { max-height: calc(100dvh - 16px); padding: 12px 14px; }
+  .reservas-modal-estado .reservas-modal-body { margin-top: 6px; padding-top: 6px; }
+  .reservas-modal-estado .fleet-docs-head h2 { font-size: 23px; }
+  .reservas-modal-acciones-estado, .reservas-operacion, .reservas-modal-form.reservas-registro-pago { gap: 8px; }
+  .reservas-registro-campos { row-gap: 6px; }
+  .reservas-modal-estado .comprobante-viewer { padding: 8px; }
+  .reservas-modal-form .forma-pago-tarjeta { min-height: 40px; }
+  .reservas-modal-estado .reservas-acciones-reserva { column-gap: 10px; }
+}
+@media (min-width: 640px) and (max-height: 480px) {
+  .reservas-modal.reservas-modal-estado { width: min(960px, 100%); --alto-comprobante: 39dvh; }
+  .reservas-modal-estado:not(.reservas-modal-con-archivo) .reservas-modal-acciones-estado:has(.reservas-operacion:not(:empty)):not(:has(details[open])) {
+    grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .reservas-modal-estado .reservas-acciones-reserva { padding-top: 0; border: 0; }
 }
 .reservas-modal-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
 /* El comprobante se ve adentro del modal: sin esto se puede validar sin haberlo mirado. */
@@ -316,8 +447,11 @@
   border-radius: 12px;
   background: var(--surface);
 }
-.comprobante-viewer figcaption { font-size: 12px; }
+.comprobante-archivo { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; }
+.comprobante-archivo > div { display: grid; gap: 2px; min-width: 0; }
+.comprobante-archivo strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comprobante-archivo small { color: var(--ink-soft); font-size: 12px; }
+.comprobante-archivo > a { flex: none; }
 .reservas-modal-ok { margin: 0; color: var(--primary); font-weight: 700; }
-.reservas-modal-body > .ghost-button,
-.reservas-modal-acciones-estado > .ghost-button { justify-self: start; }
+.reservas-modal-body > .ghost-button { justify-self: start; }
 

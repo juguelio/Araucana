@@ -30,11 +30,11 @@ import { MenuFila } from "@/components/admin-list/menu-fila";
 import { estadoDeFila, etiquetaDeAccion, motivoDeCancelacion, type EstadoDeFila } from "./estado-fila";
 import { ComprobanteViewer, fechaDeSubida } from "./comprobante-viewer";
 import { ReceiptUploadForm } from "./receipt-upload-form";
+import { CampoComprobante } from "./campo-comprobante";
 import { politicaDeComprobante } from "@/lib/payments/receipt-policy";
 import "@/components/admin-list/pagination.css";
 import "./reservas.css";
 import { isAdminRole } from "@/lib/auth/roles";
-import { receiptAccept, receiptFormatsHelp } from "@/lib/payments/receipt-validation";
 
 type AdminReservationsPageProps = {
   searchParams?: Promise<{
@@ -164,30 +164,33 @@ function Ocultos({ code, listQuery }: { code: string; listQuery: string }) {
 /** Registrar un pago recibido (efectivo, transferencia…): el mismo formulario de `/pago`, en el modal. */
 function RegistrarPagoForm({ reservation, listQuery }: { reservation: AdminReservationRowDto; listQuery: string }) {
   return (
-    <form className="reservas-modal-form" action={manageReservationAction}>
+    <form className="reservas-modal-form reservas-registro-pago" action={manageReservationAction}>
       <Ocultos code={reservation.code} listQuery={listQuery} />
       <input type="hidden" name="operation" value="payment" />
       <input type="hidden" name="expectedTotalCents" value={reservation.totalCents} />
-      <p>Registrá el pago cuando hayas recibido el total de <strong>{formatTotal(reservation)}</strong>.</p>
-      <FormaDePagoCampo tarjetas />
-      <label>Referencia (opcional)<input name="reference" maxLength={120} /></label>
-      <label>
-        Comprobante (opcional)
-        <input name="receipt" type="file" accept={receiptAccept} />
-      </label>
-      <small className="muted">{receiptFormatsHelp} Queda guardado junto al pago.</small>
-      <button className="button" type="submit">Registrar pago</button>
+      <div className="reservas-registro-campos">
+        <FormaDePagoCampo tarjetas />
+        <label>Referencia (opcional)<input name="reference" maxLength={120} placeholder="Ej. número de operación" /></label>
+        <CampoComprobante label="Comprobante (opcional)" />
+      </div>
+      <div className="reservas-registro-enviar">
+        <small>Registrá el pago cuando hayas recibido el total.</small>
+        <button className="button" type="submit">Registrar pago</button>
+      </div>
     </form>
   );
 }
 
-/** Ver el comprobante subido y validarlo o rechazarlo (no se valida sin haberlo mirado). */
-function ValidarPagoForm({ reservation, listQuery }: { reservation: AdminReservationRowDto; listQuery: string }) {
-  const detailPath = `/admin/reservas/${reservation.code}`;
+function ArchivoDeReserva({ reservation }: { reservation: AdminReservationRowDto }) {
+  return <ComprobanteViewer href={`/admin/reservas/${reservation.code}/comprobante`}
+    fileName={reservation.receiptFileName} subido={fechaDeSubida(reservation.receiptUploadedAt)} />;
+}
+
+function ValidarPagoForm({ code, listQuery }: { code: string; listQuery: string }) {
   return (
-    <form className="reservas-modal-form" action={approveManualPaymentAction}>
-      <Ocultos code={reservation.code} listQuery={listQuery} />
-      <ComprobanteViewer href={`${detailPath}/comprobante`} fileName={reservation.receiptFileName} subido={fechaDeSubida(reservation.receiptUploadedAt)} />
+    <form className="reservas-modal-form reservas-revisar" action={approveManualPaymentAction}>
+      <Ocultos code={code} listQuery={listQuery} />
+      <p>Al validar el pago se confirma la reserva.</p>
       <div className="reservas-modal-acciones">
         <button className="button" type="submit">Validar pago</button>
         <button className="ghost-button" formAction={rejectManualPaymentAction} type="submit">Rechazar comprobante</button>
@@ -197,17 +200,34 @@ function ValidarPagoForm({ reservation, listQuery }: { reservation: AdminReserva
 }
 
 function RevisarDocumentacionForm({ reservation, listQuery }: { reservation: AdminReservationRowDto; listQuery: string }) {
-  const detailPath = `/admin/reservas/${reservation.code}`;
   return (
-    <form className="reservas-modal-form" action={approveDisabilityDocumentAction}>
+    <form className="reservas-modal-form reservas-revisar" action={approveDisabilityDocumentAction}>
       <Ocultos code={reservation.code} listQuery={listQuery} />
       <input type="hidden" name="receiptVersion" value={new Date(reservation.receiptUploadedAt!).toISOString()} />
-      <Link className="table-link" href={`${detailPath}/comprobante`} target="_blank">Ver documentación</Link>
       <div className="reservas-modal-acciones">
         <button className="button" type="submit">Aprobar documentación</button>
         <button className="ghost-button" formAction={rejectDisabilityDocumentAction} type="submit">Rechazar documentación</button>
       </div>
     </form>
+  );
+}
+
+function ResumenPago({ reservation }: { reservation: AdminReservationRowDto }) {
+  return (
+    <div className="reservas-pago-registrado">
+      <strong>
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" />
+        </svg>
+        {reservation.status === "CONFIRMED" ? "Reserva confirmada y pago aprobado." : "Pago registrado."}
+      </strong>
+      {(reservation.paymentMethod || reservation.paymentReference) && (
+        <dl>
+          {reservation.paymentMethod && <div><dt>Forma de pago</dt><dd>{reservation.paymentMethod}</dd></div>}
+          {reservation.paymentReference && <div><dt>Referencia</dt><dd>{reservation.paymentReference}</dd></div>}
+        </dl>
+      )}
+    </div>
   );
 }
 
@@ -226,9 +246,18 @@ function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: Adm
   const puedeQuitarPago = canCorrectManualPayment(reservation.status, pago);
   const puedeAdjuntar = politicaDeComprobante(reservation.status, pago) === "adjuntar";
   const tieneComprobanteAprobado = muestraPagoAprobado && reservation.hasReceipt;
-  const modalClassName = tieneComprobanteAprobado
-    ? "reservas-modal-pago-aprobado"
-    : estado.validaPagoManual ? "reservas-modal-comprobante" : undefined;
+  const registraPago = estado.puedeRegistrarPago && !estado.validaPagoManual;
+  const tieneArchivo = reservation.hasReceipt && estado.canViewReceipt && !estado.cancelada;
+  const muestraArchivo = tieneArchivo && !registraPago;
+  const esperaPago = !estado.pagada && reservation.totalCents > 0;
+  const confirmar = reservation.status === "PENDING_PAYMENT" && !estado.disabilityFare && !estado.validaPagoManual ? (
+    <form className="reservas-confirmar" action={manageReservationAction}>
+      <Ocultos code={reservation.code} listQuery={listQuery} />
+      <input type="hidden" name="operation" value="confirm" />
+      <button className="button" type="submit" disabled={esperaPago}>Confirmar reserva</button>
+      <small>{esperaPago ? "Requiere un pago registrado o validado." : `Habilita el ${comprobanteDe(reservation.bookingMode)} para el pasajero.`}</small>
+    </form>
+  ) : null;
   return (
     <RowModal
       key={`${reservation.status}-${reservation.paymentStatus}`}
@@ -237,63 +266,60 @@ function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: Adm
       eyebrow="Estado y pago"
       title={estado.disabilityFare ? `${estado.etiqueta}` : `${estado.etiqueta} · ${formatTotal(reservation)}`}
       subtitle={`${reservation.passenger} · ${formatShortCode(reservation.shortCode)} · cargada por ${reservation.creatorLabel}`}
-      modalClassName={modalClassName}
+      modalClassName={muestraArchivo ? "reservas-modal-estado reservas-modal-con-archivo" : "reservas-modal-estado"}
     >
-      {tieneComprobanteAprobado ? (
-        <ComprobanteViewer href={`${detailPath}/comprobante`} fileName={reservation.receiptFileName} subido={fechaDeSubida(reservation.receiptUploadedAt)} />
-      ) : null}
+      {muestraArchivo && <ArchivoDeReserva reservation={reservation} />}
       <div className="reservas-modal-acciones-estado">
-        {puedeAdjuntar ? (
-          <ReceiptUploadForm code={reservation.code} replace={false} />
-        ) : muestraPagoAprobado && !tieneComprobanteAprobado ? <p className="muted">Este pago no tiene un comprobante adjunto.</p> : null}
-        {estado.validaPagoManual ? <ValidarPagoForm reservation={reservation} listQuery={listQuery} /> : null}
-        {estado.revisaDocumentacion ? <RevisarDocumentacionForm reservation={reservation} listQuery={listQuery} /> : null}
-        {/* Con comprobante subido la acción es validarlo: «Registrar pago» ahí confunde. */}
-        {estado.puedeRegistrarPago && !estado.validaPagoManual ? <RegistrarPagoForm reservation={reservation} listQuery={listQuery} /> : null}
-        {reservation.status === "PENDING_PAYMENT" && !estado.disabilityFare ? (
-          <form className="reservas-modal-form" action={manageReservationAction}>
-            <Ocultos code={reservation.code} listQuery={listQuery} />
-            <input type="hidden" name="operation" value="confirm" />
-            <button className="button" type="submit" disabled={!estado.pagada && reservation.totalCents > 0}>Confirmar reserva</button>
-            {estado.pagada ? (
-              <small className="muted">El pago ya está registrado: este paso confirma la reserva y habilita el voucher para enviarle al pasajero.</small>
-            ) : reservation.totalCents > 0 ? (
-              <small className="muted">Se confirma cuando el pago está registrado o validado.</small>
-            ) : null}
-          </form>
-        ) : null}
-        {!estado.validaPagoManual && !estado.revisaDocumentacion && !estado.puedeRegistrarPago && reservation.status !== "PENDING_PAYMENT" ? (
-          <p className="muted">
-            {estado.pagada && reservation.status === "CONFIRMED" ? "Reserva confirmada y pago aprobado." : "No hay acciones de pago disponibles para esta reserva."}
-          </p>
-        ) : null}
-        {puedeQuitarPago && reservation.paymentUpdatedAt && (
-          <details>
-            <summary className="ghost-button">Quitar pago</summary>
-            <ConfirmarQuitarPago code={reservation.code} total={formatTotal(reservation)}
-              updatedAt={reservation.paymentUpdatedAt} hasReceipt={reservation.hasReceipt} listQuery={listQuery} />
-          </details>
-        )}
-        {!estado.cancelada ? (
-          <details>
-            <summary className="danger-button reservas-accion-cancelar">
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8">
-                <circle cx="12" cy="12" r="9" /><path d="m6 6 12 12" />
-              </svg>
-              Cancelar reserva
-            </summary>
-            <CancelarForm code={reservation.code} listQuery={listQuery} submitLabel="Confirmar cancelación" />
-          </details>
-        ) : (
-          <form className="reservas-modal-form" action={manageReservationAction}>
-            <Ocultos code={reservation.code} listQuery={listQuery} />
-            <input type="hidden" name="operation" value="restore" />
-            <button className="button" type="submit">Restituir reserva</button>
-          </form>
-        )}
-        {!(reservation.hasReceipt && estado.canViewReceipt) && (
-          <Link className="ghost-button" href={`${detailPath}/editar`}>Editar reserva</Link>
-        )}
+        <div className="reservas-operacion">
+          {muestraPagoAprobado && <ResumenPago reservation={reservation} />}
+          {!estado.pagada && reservation.status === "CONFIRMED" && reservation.totalCents === 0 && (
+            <p className="reservas-pago-registrado">Sin saldo por cobrar.</p>
+          )}
+          {!esperaPago && confirmar}
+          {puedeAdjuntar ? (
+            <ReceiptUploadForm code={reservation.code} replace={false} />
+          ) : muestraPagoAprobado && !tieneComprobanteAprobado ? <p className="muted">Este pago no tiene un comprobante adjunto.</p> : null}
+          {estado.validaPagoManual && <ValidarPagoForm code={reservation.code} listQuery={listQuery} />}
+          {estado.revisaDocumentacion && <RevisarDocumentacionForm reservation={reservation} listQuery={listQuery} />}
+          {registraPago && <RegistrarPagoForm reservation={reservation} listQuery={listQuery} />}
+        </div>
+        <div className="reservas-acciones-reserva">
+          {esperaPago && confirmar}
+          {estado.cancelada && (
+            <form action={manageReservationAction}>
+              <Ocultos code={reservation.code} listQuery={listQuery} />
+              <input type="hidden" name="operation" value="restore" />
+              <button className="button" type="submit">Restituir reserva</button>
+            </form>
+          )}
+          {!(reservation.hasReceipt && estado.canViewReceipt) && (
+            <Link className="reservas-accion-secundaria" href={`${detailPath}/editar`}>Editar reserva</Link>
+          )}
+          {tieneArchivo && registraPago && (
+            <details name="acciones-de-reserva">
+              <summary className="reservas-accion-secundaria"><span>Ver comprobante</span><span className="reservas-volver">Volver</span></summary>
+              <ArchivoDeReserva reservation={reservation} />
+            </details>
+          )}
+          {puedeQuitarPago && reservation.paymentUpdatedAt && (
+            <details name="acciones-de-reserva">
+              <summary className="reservas-accion-secundaria"><span>Quitar pago</span><span className="reservas-volver">Volver</span></summary>
+              <ConfirmarQuitarPago code={reservation.code} total={formatTotal(reservation)}
+                updatedAt={reservation.paymentUpdatedAt} hasReceipt={reservation.hasReceipt} listQuery={listQuery} />
+            </details>
+          )}
+          {!estado.cancelada && (
+            <details name="acciones-de-reserva">
+              <summary className="reservas-accion-secundaria reservas-accion-cancelar">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <circle cx="12" cy="12" r="9" /><path d="m6 6 12 12" />
+                </svg>
+                <span>Cancelar reserva</span><span className="reservas-volver">Volver</span>
+              </summary>
+              <CancelarForm code={reservation.code} listQuery={listQuery} submitLabel="Confirmar cancelación" />
+            </details>
+          )}
+        </div>
       </div>
     </RowModal>
   );
@@ -331,14 +357,14 @@ function FilaDeReserva({
   return (
     <li className={`reservas-fila ${reservationRowClassName(reservation.status) ?? ""}`} data-atencion={pideAtencion || undefined}>
       <Link className="reservas-fila-hit" href={detailPath} aria-hidden="true" tabIndex={-1} />
-      <span className="reservas-fila-hora">{reservation.travelTime ?? (reservation.bookingMode === "CHAPELCO" ? "Chapelco" : "—")}</span>
+      <span className="reservas-fila-hora">{reservation.travelTime ?? (reservation.bookingMode === "CHAPELCO" ? "Chapelco" : "—")}{reservation.estimatedFlightTime && <small className="reservas-fila-extra">Estimada</small>}</span>
       <div className="reservas-fila-viaje">
         <span className="reservas-fila-ruta">{rutaCorta(reservation.route)}</span>
         <span className="reservas-fila-extra">
           {reservation.flightNumber ? <span>Vuelo {reservation.flightNumber}</span> : null}
           {companero ? (
             <Link className="reservas-tramo" href={`/admin/reservas/${companero.code}`} title={companero.isReturn ? "Ver la vuelta de este viaje" : "Ver la ida de este viaje"}>
-              ⇄ {companero.isReturn ? "Vuelta" : "Ida"} {diaYHoraCortos(companero.travelDay, companero.travelTime)}
+              ⇄ {companero.isReturn ? "Vuelta" : "Ida"} {diaYHoraCortos(companero.travelDay, companero.travelTime)}{companero.estimatedFlightTime ? " (est.)" : ""}
             </Link>
           ) : null}
           {motivo ? <span className="reservas-fila-motivo" title={`Cancelada: ${motivo}`}>Cancelada: {motivo}</span> : null}
@@ -360,15 +386,17 @@ function FilaDeReserva({
       </div>
       <div className="reservas-fila-accion">
         {estado.accion === "validar-pago" ? (
-          <RowModal triggerLabel="Validar pago" triggerClassName="button table-action" trigger={accion} eyebrow="Comprobante de pago" title={formatTotal(reservation)} subtitle={subtitulo} modalClassName="reservas-modal-comprobante">
-            <ValidarPagoForm reservation={reservation} listQuery={listQuery} />
+          <RowModal triggerLabel="Validar pago" triggerClassName="button table-action" trigger={accion} eyebrow="Comprobante de pago" title={formatTotal(reservation)} subtitle={subtitulo} modalClassName="reservas-modal-estado reservas-modal-con-archivo">
+            <ArchivoDeReserva reservation={reservation} />
+            <ValidarPagoForm code={reservation.code} listQuery={listQuery} />
           </RowModal>
         ) : estado.accion === "aprobar-documentacion" ? (
-          <RowModal triggerLabel="Revisar documentación" triggerClassName="button table-action" trigger={accion} eyebrow="Documentación" title="Tarifa sin cargo" subtitle={subtitulo}>
+          <RowModal triggerLabel="Revisar documentación" triggerClassName="button table-action" trigger={accion} eyebrow="Documentación" title="Tarifa sin cargo" subtitle={subtitulo} modalClassName="reservas-modal-estado reservas-modal-con-archivo">
+            <ArchivoDeReserva reservation={reservation} />
             <RevisarDocumentacionForm reservation={reservation} listQuery={listQuery} />
           </RowModal>
         ) : estado.accion === "registrar-pago" ? (
-          <RowModal triggerLabel="Registrar pago" triggerClassName="button table-action" trigger={accion} eyebrow="Registrar pago" title={formatTotal(reservation)} subtitle={subtitulo}>
+          <RowModal triggerLabel="Registrar pago" triggerClassName="button table-action" trigger={accion} eyebrow="Registrar pago" title={formatTotal(reservation)} subtitle={subtitulo} modalClassName="reservas-modal-estado">
             <RegistrarPagoForm reservation={reservation} listQuery={listQuery} />
           </RowModal>
         ) : estado.accion === "confirmar" ? (
@@ -401,9 +429,9 @@ function FilaDeReserva({
           </span>
           {reservation.hasReceipt && estado.canViewReceipt ? (
             <RowModal trigger="Ver comprobante" triggerLabel="Ver comprobante" triggerClassName="menu-fila-item"
-              eyebrow="Comprobante" title={reservation.receiptFileName ?? "Comprobante cargado"}
-              subtitle={subtitulo} modalClassName="reservas-modal-comprobante">
-              <ComprobanteViewer href={`${detailPath}/comprobante`} fileName={reservation.receiptFileName} subido={fechaDeSubida(reservation.receiptUploadedAt)} />
+              eyebrow={estado.disabilityFare ? "Documentación" : "Comprobante de pago"} title={reservation.passenger}
+              subtitle={codigo} modalClassName="reservas-modal-estado reservas-modal-comprobante">
+              <ArchivoDeReserva reservation={reservation} />
             </RowModal>
           ) : null}
           {!estado.cancelada ? (

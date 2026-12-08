@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db/prisma";
+import { camposHorarioDeVuelo } from "@/lib/airport/effective-time";
 import { formatTravelDay, travelDayKey } from "@/lib/booking/admin-filters";
 import { estadoDelVoucher } from "@/lib/booking/voucher";
 import { horaConocida, ordenarPorViaje } from "@/lib/booking/admin-travel-order";
@@ -12,7 +13,7 @@ export async function AgencyReservations({ agencyName }: { agencyName: string })
       id: true, code: true, shortCode: true, status: true, createdAt: true, passengerCount: true,
       passenger: { select: { firstName: true, lastName: true } },
       schedule: { select: { departureAt: true } },
-      airportDetails: { select: { serviceDate: true, flight: { select: { scheduledAt: true } } } },
+      airportDetails: { select: { serviceDate: true, flight: { select: camposHorarioDeVuelo } } },
       chapelcoDetails: { select: { serviceDate: true } }
     } } }
   });

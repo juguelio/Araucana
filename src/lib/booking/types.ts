@@ -265,6 +265,8 @@ export type AdminReservationRowDto = {
   status: string;
   paymentStatus: string | null;
   paymentProvider?: string | null;
+  paymentMethod: string | null;
+  paymentReference: string | null;
   paymentUpdatedAt: Date | null;
   /** Total de la reserva, para registrar el pago desde el modal del listado. */
   totalCents: number;
@@ -277,8 +279,9 @@ export type AdminReservationRowDto = {
   createdAt: Date;
   /** Hora de salida en Argentina («10:00»), sólo si se conoce: salida programada o vuelo. */
   travelTime?: string | null;
+  estimatedFlightTime?: boolean;
   /** Ida y vuelta: el otro tramo, para mostrarlos enlazados en el listado (20-nov). */
-  roundTripPartner?: { code: string; travelDay: string | null; travelTime: string | null; isReturn: boolean } | null;
+  roundTripPartner?: { code: string; travelDay: string | null; travelTime: string | null; estimatedFlightTime?: boolean; isReturn: boolean } | null;
 };
 
 /** Una página del listado de reservas del panel: `total` es el de la búsqueda, sin paginar. */

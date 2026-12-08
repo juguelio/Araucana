@@ -120,7 +120,7 @@ export default async function VoucherPage({ params }: VoucherPageProps) {
                 {voucher.rows.map((row, indice) => (
                   <tr key={indice}>
                     <td>{row.fecha}</td>
-                    <td>{row.horario}</td>
+                    <td>{row.horario}{row.estimado && <small> (est.)</small>}</td>
                     <td>{row.inicio}</td>
                     <td>{row.fin}</td>
                     <td>{row.observaciones || "-"}</td>

@@ -1,6 +1,6 @@
 import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
 import { manageReservationAction } from "../actions";
-import { receiptAccept, receiptFormatsHelp } from "@/lib/payments/receipt-validation";
+import { CampoComprobante } from "../campo-comprobante";
 
 /**
  * Registrar un pago recibido (efectivo, transferencia…) de una reserva: lo usan la página `/pago`
@@ -17,11 +17,7 @@ export function RegistrarPagoForm({ code, total, totalCents, cobros }: { code: s
         <input type="hidden" name="operation" value="payment" />
         <FormaDePagoCampo />
         <label>Referencia (opcional)<input name="reference" maxLength={120} /></label>
-        <label>
-          Comprobante (opcional)
-          <input name="receipt" type="file" accept={receiptAccept} />
-          <small className="muted">{receiptFormatsHelp} Queda guardado junto al pago.</small>
-        </label>
+        <CampoComprobante label="Comprobante (opcional)" />
         <button className="button" type="submit">Registrar pago</button>
       </form>
     </>

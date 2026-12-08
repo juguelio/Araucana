@@ -1,6 +1,7 @@
 "use client";
 
 import { TemporalField } from "@/components/temporal/temporal-field";
+import { horarioVisibleDelVuelo } from "@/lib/airport/effective-time";
 import { avisoItinerario } from "@/lib/airport/data-quality";
 import { useEffect, useState } from "react";
 import { FieldError } from "../../form-ui";
@@ -20,6 +21,7 @@ type VueloDelDia = {
   direction: "ARRIVAL" | "DEPARTURE";
   airline: string | null;
   scheduledAt: string;
+  estimatedAt?: string | null;
   available: number | null;
   privateBookable?: boolean;
   bookable: boolean;
@@ -151,7 +153,7 @@ function VueloFields({ service, disabled, error, onChange }: Props & { service: 
             const movibleYaSalido = Boolean(vuelo.started) && puedeMoverYaSalido;
             return (
               <option key={vuelo.id} value={vuelo.id} disabled={!actual && !disponible && !movibleYaSalido}>
-                {vuelo.direction === "ARRIVAL" ? "Arribo" : "Salida"} {vuelo.number}{vuelo.airline ? ` (${vuelo.airline})` : ""} · {hora.format(new Date(vuelo.scheduledAt))}
+                {vuelo.direction === "ARRIVAL" ? "Arribo" : "Salida"} {vuelo.number}{vuelo.airline ? ` (${vuelo.airline})` : ""} · {horarioVisibleDelVuelo(vuelo)}{vuelo.estimatedAt ? " (est.)" : ""}
                 {vuelo.source === "ITINERARIO" ? ` · ${avisoItinerario}` : ""}
                 {actual ? " (actual)" : disponible ? (service.isPrivate || vuelo.available === null ? "" : ` · ${vuelo.available} libres`)
                   : movibleYaSalido ? " · ya salió" : ` · ${vuelo.reason ?? "no disponible"}`}

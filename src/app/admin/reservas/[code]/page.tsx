@@ -217,7 +217,7 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
                 ? "El pago ya está registrado. Si el comprobante de la transferencia llegó después, adjuntalo acá: queda guardado junto al pago y no cambia su estado."
                 : "Todavía no hay un comprobante cargado para este pago."}
             </p>
-            <ReceiptUploadForm code={reservation.code} replace={false} />
+            <ReceiptUploadForm code={reservation.code} replace={false} documentacion={disability} />
           </div>
         ) : null}
         <div className="form-actions">
@@ -325,7 +325,7 @@ export default async function AdminPassengerPage({ params, searchParams }: Admin
               </div>
             ) : null}
             <div>
-              <span>{airport ? "Horario del vuelo" : isChapelco ? "Fecha" : "Salida"}</span>
+              <span>{airport?.flight?.estimatedAt ? "Horario estimado del vuelo" : airport ? "Horario del vuelo" : isChapelco ? "Fecha" : "Salida"}</span>
               <strong>
                 {isChapelco && reservation.chapelcoDetails
                   ? `${formatDateTime(reservation.chapelcoDetails.serviceDate)} · ${reservation.chapelcoDetails.ascentSlot}`

@@ -126,7 +126,7 @@ export default async function EditReservationPage({ params, searchParams }: { pa
             <p className="muted">Todavía no hay un comprobante cargado.</p>
           )}
           {puedeSubirComprobante ? (
-            <ReceiptUploadForm code={reservation.code} replace={reemplazaComprobante} />
+            <ReceiptUploadForm code={reservation.code} replace={reemplazaComprobante} documentacion={disability} />
           ) : (
             <p className="muted">El pago ya no admite un comprobante nuevo.</p>
           )}
