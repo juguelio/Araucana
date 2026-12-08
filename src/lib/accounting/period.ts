@@ -91,3 +91,31 @@ export function createRangePeriod(fromValue?: string, toValue?: string): Account
 export function isWithinPeriod(date: Date, period: AccountingPeriod) {
   return date >= period.from && date < period.to;
 }
+
+/** Argentina está en UTC−3 todo el año (sin horario de verano). */
+const DESFASE_ARGENTINO_MS = 3 * 60 * 60 * 1000;
+
+/**
+ * El período con los bordes en hora argentina (8-dic). Los períodos de Contabilidad son fechas a las
+ * 00:00 UTC, que es como se guardan los egresos y los cobros de viajes especiales (una fecha, sin hora).
+ * La reserva, en cambio, guarda un instante real (la aprobación del pago o la creación): un pago
+ * aprobado el 30/11 a las 23:30 es del 30/11 para el cliente, aunque en UTC ya sea el 1/12. Sin esto
+ * caía en diciembre en el mes, el Excel y el cierre, mientras la vista Día lo mostraba el 30/11.
+ */
+export function enHoraArgentina(period: AccountingPeriod): AccountingPeriod {
+  return {
+    ...period,
+    from: new Date(period.from.getTime() + DESFASE_ARGENTINO_MS),
+    to: new Date(period.to.getTime() + DESFASE_ARGENTINO_MS)
+  };
+}
+
+/**
+ * La fecha (AAAA-MM-DD) con la que el cliente reconoce un ingreso: la reserva es un instante y se lee
+ * en hora argentina; el cobro de viaje especial ya es una fecha guardada a las 00:00 UTC.
+ */
+export function fechaDelIngreso(ingreso: { source: string; occurredAt: Date }): string {
+  const instante = new Date(ingreso.occurredAt);
+  const corrido = ingreso.source === "reservation" ? new Date(instante.getTime() - DESFASE_ARGENTINO_MS) : instante;
+  return corrido.toISOString().slice(0, 10);
+}

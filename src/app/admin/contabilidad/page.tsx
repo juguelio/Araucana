@@ -6,6 +6,7 @@ import { Paginador } from "@/components/admin-list/paginador";
 import { BarraDelDia, BarraDelMes, ChipsDeFiltro, Cifras, SelectorDeVista, type Cifra } from "@/components/modulo/modulo";
 import { totalsByCurrency } from "@/lib/accounting/export-rows";
 import { createMonthPeriod, getAccountingReport } from "@/lib/accounting/service";
+import { fechaDelIngreso } from "@/lib/accounting/period";
 import { cierreDelMes, estaCerrado, excepcionHasta, fechaYHora } from "@/lib/accounting/cierre";
 import { diaVecino, fechaDeLaUrl, getAccountingDay } from "@/lib/accounting/dia";
 import {
@@ -117,6 +118,11 @@ function formatDate(date: Date) {
 /** «20/11»: el año ya está en el período elegido; el completo queda en el `title`. */
 function fechaCorta(date: Date) {
   return fechaCortaFormatter.format(date);
+}
+
+/** La fecha de un ingreso como la reconoce el cliente: la reserva, en hora argentina (8-dic). */
+function fechaDeIngresoEnPantalla(ingreso: { source: string; occurredAt: Date }) {
+  return new Date(`${fechaDelIngreso(ingreso)}T00:00:00.000Z`);
 }
 
 /**
@@ -703,7 +709,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                 <ul className="cont-lista" role="list" aria-label="Últimos ingresos">
                   {ultimosIngresos.map((ingreso) => (
                     <li key={ingreso.id}>
-                      <span className="cont-lista-fecha" title={formatDate(ingreso.occurredAt)}>{fechaCorta(ingreso.occurredAt)}</span>
+                      <span className="cont-lista-fecha" title={formatDate(fechaDeIngresoEnPantalla(ingreso))}>{fechaCorta(fechaDeIngresoEnPantalla(ingreso))}</span>
                       <span className="cont-lista-quien">
                         <strong>{ingreso.tripId ? <Link href={`/admin/viajes-especiales/${ingreso.tripId}#facturacion`}>{ingreso.code}</Link> : <Link href={fichaDeIngreso(ingreso.code)}>{rutaCorta(ingreso.routeFrom, ingreso.routeTo)}</Link>}</strong>
                         <small title={ingreso.code}>{ingreso.tripId ? ingreso.routeTo : codigoCorto(ingreso.code)} · {etiquetaDeIngreso(ingreso)}</small>
@@ -876,7 +882,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
             <tbody>
               {paginaIngresos.items.map((ingreso) => (
                 <tr key={ingreso.id}>
-                  {setColumnasIngresos.has("fecha") ? <td data-label="Fecha" className="cont-c-fecha" title={formatDate(ingreso.occurredAt)}>{fechaCorta(ingreso.occurredAt)}</td> : null}
+                  {setColumnasIngresos.has("fecha") ? <td data-label="Fecha" className="cont-c-fecha" title={formatDate(fechaDeIngresoEnPantalla(ingreso))}>{fechaCorta(fechaDeIngresoEnPantalla(ingreso))}</td> : null}
                   {setColumnasIngresos.has("reserva") ? <td data-label="Reserva o cliente" className="cont-c-reserva"><span className="cont-codigo" title={ingreso.code}>{ingreso.tripId ? <Link href={`/admin/viajes-especiales/${ingreso.tripId}#facturacion`}>{ingreso.code}</Link> : <Link href={fichaDeIngreso(ingreso.code)}>{codigoCorto(ingreso.code)}</Link>}</span></td> : null}
                   {setColumnasIngresos.has("ruta") ? <td data-label="Ruta" className="cont-c-ruta" title={ingreso.routeLabel}>{rutaCorta(ingreso.routeFrom, ingreso.routeTo)}</td> : null}
                   {setColumnasIngresos.has("chofer") ? (

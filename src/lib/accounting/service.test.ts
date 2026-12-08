@@ -250,3 +250,51 @@ describe("egresos anulados", () => {
     expect(report.totals.expenseCents).toBe(0);
   });
 });
+
+describe("el mes del cliente en hora argentina (8-dic)", () => {
+  const noviembre = createMonthPeriod("2026-11");
+  const diciembre = createMonthPeriod("2026-12");
+  const pagoDeNoche = reservation({
+    status: "CONFIRMED",
+    payment: {
+      status: "APPROVED", amountCents: 45_000, currency: "ARS",
+      // 30/11 a las 23:30 en San Martín de los Andes: en UTC ya es el 1/12.
+      approvedAt: new Date("2026-12-01T02:30:00.000Z"), updatedAt: new Date("2026-12-01T02:30:00.000Z")
+    }
+  });
+
+  it("un pago aprobado el 30/11 a las 23:30 suma en noviembre, no en diciembre", () => {
+    const enNoviembre = buildAccountingReport({ reservations: [pagoDeNoche], expenses: [], period: noviembre });
+    const enDiciembre = buildAccountingReport({ reservations: [pagoDeNoche], expenses: [], period: diciembre });
+
+    expect(enNoviembre.incomes.map((i) => i.amountCents)).toEqual([45_000]);
+    expect(enDiciembre.incomes).toEqual([]);
+  });
+
+  it("un pago aprobado el 1/12 a las 00:30 (hora argentina) es de diciembre", () => {
+    const madrugada = reservation({
+      status: "CONFIRMED",
+      payment: {
+        status: "APPROVED", amountCents: 30_000, currency: "ARS",
+        approvedAt: new Date("2026-12-01T03:30:00.000Z"), updatedAt: new Date("2026-12-01T03:30:00.000Z")
+      }
+    });
+
+    expect(buildAccountingReport({ reservations: [madrugada], expenses: [], period: noviembre }).incomes).toEqual([]);
+    expect(buildAccountingReport({ reservations: [madrugada], expenses: [], period: diciembre }).incomes).toHaveLength(1);
+  });
+
+  it("una reserva confirmada sin pago, creada el 31/10 a las 22:00, es de octubre", () => {
+    const tarde = reservation({ status: "CONFIRMED", createdAt: new Date("2026-11-01T01:00:00.000Z") });
+
+    expect(buildAccountingReport({ reservations: [tarde], expenses: [], period: createMonthPeriod("2026-10") }).incomes).toHaveLength(1);
+    expect(buildAccountingReport({ reservations: [tarde], expenses: [], period: noviembre }).incomes).toEqual([]);
+  });
+
+  it("los egresos siguen yendo por su fecha: el del 1/12 no se corre a noviembre", () => {
+    const egreso = expense({ category: "REPAIR", occurredAt: new Date("2026-12-01T00:00:00.000Z") });
+
+    expect(buildAccountingReport({ reservations: [], expenses: [egreso], period: noviembre }).expenses).toEqual([]);
+    expect(buildAccountingReport({ reservations: [], expenses: [egreso], period: diciembre }).expenses).toHaveLength(1);
+  });
+});

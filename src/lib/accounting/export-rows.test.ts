@@ -162,6 +162,15 @@ describe("export contable: hojas", () => {
     expect(ingresos.rows[1][5]).toEqual({ v: "USD" });
   });
 
+  it("una reserva cobrada el 30/11 a las 23:30 sale con fecha 30/11 en el Excel (8-dic)", () => {
+    const base = report().incomes[0];
+    const ingresos = buildExportSheets(report({
+      incomes: [{ ...base, occurredAt: new Date("2026-12-01T02:30:00.000Z") }]
+    }), meta)[1];
+
+    expect((ingresos.rows[0][0].v as Date).toISOString()).toBe("2026-11-30T00:00:00.000Z");
+  });
+
   it("agrupa los sueldos por persona con sus períodos", () => {
     const sueldos = buildExportSheets(report(), meta)[3];
 

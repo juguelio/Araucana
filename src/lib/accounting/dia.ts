@@ -1,4 +1,4 @@
-import { argentinaDateKey } from "@/lib/booking/admin-filters";
+import { fechaDelIngreso } from "./period";
 import { getAccountingReport, buildAccountingReport } from "./service";
 import type { AccountingExpenseRecord, AccountingIncomeItem, AccountingPeriod, AccountingReport } from "./types";
 
@@ -49,8 +49,7 @@ export function periodoDeConsulta(fecha: string): AccountingPeriod {
 
 /** La fecha con la que el cliente reconoce un ingreso: la reserva es un instante, el cobro de viaje una fecha. */
 export function fechaDeIngreso(ingreso: Pick<AccountingIncomeItem, "source" | "occurredAt">): string {
-  const instante = new Date(ingreso.occurredAt);
-  return ingreso.source === "reservation" ? argentinaDateKey(instante) : instante.toISOString().slice(0, 10);
+  return fechaDelIngreso(ingreso);
 }
 
 /** La fecha con la que el cliente reconoce un egreso (a mano o del reporte de YPF). */

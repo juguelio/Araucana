@@ -5,7 +5,7 @@ import { recordAudit, type AuditActor } from "@/lib/audit/record";
 import { assertMesAbierto, estaCerrado, mesDeFecha, nombreDelMes } from "./cierre";
 import { esAlícuotaValida, ivaDeImporte } from "./iva-tasas";
 import { cargasAEgresos, instantesEnHusoArgentino } from "./fuel";
-import { createMonthPeriod, createRangePeriod, isWithinPeriod } from "./period";
+import { createMonthPeriod, createRangePeriod, enHoraArgentina, isWithinPeriod } from "./period";
 import {
   ACCOUNTING_CATEGORIES,
   ACCOUNTING_CATEGORY_LABELS,
@@ -128,10 +128,12 @@ export function buildAccountingReport(input: {
   period?: AccountingPeriod;
 }): AccountingReport {
   const period = input.period;
+  // La reserva es un instante: se corta con el calendario argentino, igual que la vista Día.
+  const periodoDeReservas = period ? enHoraArgentina(period) : undefined;
   const incomes: AccountingIncomeItem[] = input.reservations
     .map(reservationToIncome)
     .filter((income): income is NonNullable<ReturnType<typeof reservationToIncome>> => {
-      return Boolean(income && (!period || isWithinPeriod(income.occurredAt, period)));
+      return Boolean(income && (!periodoDeReservas || isWithinPeriod(income.occurredAt, periodoDeReservas)));
     });
 
   for (const payment of input.tripPayments ?? []) {
@@ -561,8 +563,10 @@ export async function getAccountingReport(options: {
   period: AccountingPeriod;
   vehicleId?: string;
 }) {
-  // Las cargas de YPF se consultan en hora argentina; los demás conceptos, en el mes UTC.
+  // Las cargas de YPF y las reservas (instantes reales) se consultan en hora argentina; los egresos y
+  // los cobros de viajes especiales son fechas sin hora y van con el mes tal cual.
   const limiteCombustible = instantesEnHusoArgentino(options.period);
+  const limiteReservas = enHoraArgentina(options.period);
   const [tripPayments, reservations, expenses, combustible] = await Promise.all([
     cobrosDeViajes(options.period, options.vehicleId),
     prisma.reservation.findMany({
@@ -575,14 +579,14 @@ export async function getAccountingReport(options: {
             payment: {
               status: "APPROVED",
               OR: [
-                { approvedAt: { gte: options.period.from, lt: options.period.to } },
-                { approvedAt: null, updatedAt: { gte: options.period.from, lt: options.period.to } }
+                { approvedAt: { gte: limiteReservas.from, lt: limiteReservas.to } },
+                { approvedAt: null, updatedAt: { gte: limiteReservas.from, lt: limiteReservas.to } }
               ]
             }
           },
           {
             status: "CONFIRMED",
-            createdAt: { gte: options.period.from, lt: options.period.to },
+            createdAt: { gte: limiteReservas.from, lt: limiteReservas.to },
             OR: [{ payment: { is: null } }, { payment: { status: { not: "APPROVED" } } }]
           }
         ],

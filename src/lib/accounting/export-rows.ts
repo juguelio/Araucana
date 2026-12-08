@@ -1,3 +1,4 @@
+import { fechaDelIngreso } from "./period";
 import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_METHOD_LABELS, type AccountingCategory, type AccountingReport } from "./types";
 
 /**
@@ -157,7 +158,8 @@ export function buildExportSheets(report: AccountingReport, meta: ExportMeta): E
     .slice()
     .sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime())
     .map((income) => [
-      date(income.occurredAt),
+      // La fecha del cliente: un pago aprobado el 30/11 a las 23:30 es del 30/11, no del 1/12 UTC.
+      date(new Date(`${fechaDelIngreso(income)}T00:00:00.000Z`)),
       text(income.code),
       text(income.description),
       text(income.vehicleName),
