@@ -31,7 +31,8 @@ describe("high intent route prefetching", () => {
   });
 
   it("prefetches dynamic route cards and reservation CTAs", () => {
-    expect(readAppFile("rutas/page.tsx")).toContain("prefetch={true}");
+    // `/rutas` ya no tiene tarjetas de rutas (8-dic): todo sale del buscador, y sus pestañas no se
+    // precargan porque la del aeropuerto consulta los vuelos del día.
     expect(readAppFile("rutas/[slug]/page.tsx")).toContain('<Link className="cream-button" href={`/reservar/${route.slug}`} prefetch={true}>');
     expect(readAppFile("cruce-a-chile/page.tsx")).toContain("prefetch={true}");
   });

@@ -2857,6 +2857,11 @@ dialog.manual-flight-dialog { position: fixed; inset: 0; width: min(460px, calc(
 .booking-search-card .booking-card-top { margin-bottom: 12px; }
 .public-trip-search { display: grid; min-width: 0; gap: 16px; }
 .public-trip-search > .button { justify-self: start; }
+/* Como «Reservar» del panel: desde y hacia arriba, la ida y la vuelta abajo, y el día a la vista. */
+.public-trip-search .trip-search-bar { grid-template-columns: minmax(0, 1fr); }
+/* Reserva online apagada: va en lugar del botón de confirmar. */
+.reserva-en-prueba { margin: 0; padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: 12px; background: var(--primary-soft, #e8efeb); color: var(--ink); font-weight: 650; line-height: 1.4; }
+.reserva-en-prueba a { color: var(--primary); white-space: nowrap; }
 
 .trip-day-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 .trip-day-heading .trip-search-step { margin-block: 0; }

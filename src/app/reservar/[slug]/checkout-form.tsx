@@ -1,5 +1,6 @@
 "use client";
 
+import { AvisoReservaEnPrueba, useReservaConfirmable } from "@/components/reserva-web";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -88,6 +89,8 @@ function formatPrice(cents: number, currency: string) {
 }
 
 export function CheckoutForm({ route, selectedSchedule, vuelta, boardingStop = "", destination = "", initialLegacyStop = "" }: CheckoutFormProps) {
+  // Reserva online apagada: se ve todo, menos el botón de confirmar (ver reserva-web).
+  const confirmable = useReservaConfirmable();
   const router = useRouter();
   const [stopSelection, setStopSelection] = useState({ routeId: route.id, stop: initialLegacyStop });
   const legacyStop = stopSelection.routeId === route.id ? stopSelection.stop : "";
@@ -156,6 +159,7 @@ export function CheckoutForm({ route, selectedSchedule, vuelta, boardingStop = "
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    if (!confirmable) { event.preventDefault(); return; }
     event.preventDefault();
     setError("");
     setFieldErrors({});
@@ -353,13 +357,15 @@ export function CheckoutForm({ route, selectedSchedule, vuelta, boardingStop = "
             {error}
           </p>
         ) : null}
-        <button
-          className="button checkout-submit"
-          type="submit"
-          disabled={isSubmitting || personas > lugaresLibres}
-        >
-          {isSubmitting ? "Confirmando..." : "Confirmar reserva"}
-        </button>
+        {confirmable ? (
+          <button
+            className="button checkout-submit"
+            type="submit"
+            disabled={isSubmitting || personas > lugaresLibres}
+          >
+            {isSubmitting ? "Confirmando..." : "Confirmar reserva"}
+          </button>
+        ) : <AvisoReservaEnPrueba />}
         <p className="muted legal-consent">
           Al confirmar, aceptás los <Link href="/terminos">términos y condiciones</Link> y la{" "}
           <Link href="/privacidad">política de privacidad</Link>.

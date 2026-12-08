@@ -1,0 +1,17 @@
+/* Buscador de `/rutas`: las pestañas son las mismas de «Reservar» en el panel, con los dos servicios
+   que se reservan en la web. */
+.reserva { display: grid; gap: 12px; min-width: 0; scroll-margin-top: 96px; }
+.servicios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .5rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.servicios a { min-height: 44px; text-decoration: none; }
+.servicios a[aria-current="page"] { border-color: var(--primary); background: var(--primary); color: var(--surface); }
+@media (max-width: 620px) {
+  .servicios a { flex: 1 1 0; justify-content: center; padding-inline: .6rem; }
+}

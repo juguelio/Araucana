@@ -105,10 +105,12 @@ function IconoCombi() {
 
 export function ViajeSearchBar({
   origenes, destinos, origen, destino, puedeInvertir, tramos, ofrecerVuelta,
-  locale = "es", recorridoElegido = false, rutaSinSalidas, aeropuerto, onLugar, onInvertir, onDia, onSalida, onAgregarVuelta, onQuitarVuelta
+  locale = "es", recorridoElegido = false, abrirIda = false, rutaSinSalidas, aeropuerto, onLugar, onInvertir, onDia, onSalida, onAgregarVuelta, onQuitarVuelta
 }: {
   locale?: "es" | "en" | "pt";
   recorridoElegido?: boolean;
+  /** Desde y hacia ya vienen elegidos (web pública): arranca con la tira de días de la ida abierta. */
+  abrirIda?: boolean;
   origenes: Lugar[];
   /** Los destinos del origen elegido. */
   destinos: Lugar[];
@@ -137,7 +139,7 @@ export function ViajeSearchBar({
   const t = (es: string, en: string, pt: string) => locale === "en" ? en : locale === "pt" ? pt : es;
   const id = useId();
   const raiz = useRef<HTMLDivElement>(null);
-  const [abierto, setAbierto] = useState<Campo | null>(recorridoElegido ? "ida" : null);
+  const [abierto, setAbierto] = useState<Campo | null>(recorridoElegido || abrirIda ? "ida" : null);
   const [inicioTira, setInicioTira] = useState<Partial<Record<ClaveTramo, string>>>({});
   /** El tramo al que se acaba de pasar solo: mientras siga abierto, el panel lo anuncia. */
   const [recienPaso, setRecienPaso] = useState<ClaveTramo | null>(null);

@@ -1,5 +1,6 @@
 "use client";
 
+import { AvisoReservaEnPrueba, useReservaConfirmable } from "@/components/reserva-web";
 import { horarioVisibleDelVuelo } from "@/lib/airport/effective-time";
 import { emptyFlight, ManualFlightButton, type ManualFlight } from "./manual-flight-button";
 import { BookingRoutePanel } from "@/components/booking-route-panel";
@@ -185,6 +186,8 @@ function formatPrice(cents: number, currency: string) {
 }
 
 export function AirportCheckoutForm({ route, fares, initialDirection, initialDate, initialFlights, coverage, extras, officePickup = null, fromAdmin = false, roundTripHref, startAtFlights = false, openFirstFlight, initialFlightId, lugaresExtra, locale, unified = false, initialAgency = "" }: AirportCheckoutFormProps) {
+  // Reserva online apagada: se ve todo, menos el botón de confirmar (ver reserva-web).
+  const confirmable = useReservaConfirmable();
   const privateChoice = useContext(PrivateAirportChoiceContext);
   const privateCheckout = useContext(PrivateAirportContext);
   const router = useRouter();
@@ -466,6 +469,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    if (!confirmable) { event.preventDefault(); return; }
     event.preventDefault();
     setError("");
 
@@ -836,9 +840,11 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                 </div>
               ) : null}
 
-              <button className="button pickup-flow-next" type="submit" disabled={isSubmitting || !puedeSeguir || outsideCoverage}>
-                {isSubmitting ? "Reservando…" : "Reservar"}
-              </button>
+              {confirmable ? (
+                <button className="button pickup-flow-next" type="submit" disabled={isSubmitting || !puedeSeguir || outsideCoverage}>
+                  {isSubmitting ? "Reservando…" : "Reservar"}
+                </button>
+              ) : <AvisoReservaEnPrueba />}
             </section>
           ) : null}
         </section>
@@ -870,11 +876,11 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
           <button className="button checkout-submit" type="button" onClick={avanzar}>
             {puedeSeguir ? "Falta elegir el lugar" : "Elegí tu vuelo"}
           </button>
-        ) : (
+        ) : confirmable ? (
           <button className="button checkout-submit" type="submit" disabled={isSubmitting || !puedeSeguir || outsideCoverage}>
             {isSubmitting ? "Reservando…" : "Reservar"}
           </button>
-        )}
+        ) : <AvisoReservaEnPrueba />}
         <p className="muted legal-consent">
           Al confirmar, aceptás los <Link href="/terminos">términos y condiciones</Link> y la{" "}
           <Link href="/privacidad">política de privacidad</Link>.

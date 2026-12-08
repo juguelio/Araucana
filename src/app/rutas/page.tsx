@@ -4,14 +4,29 @@ import { redirect } from "next/navigation";
 import { SiteFooter } from "@/components/site-footer";
 import { getI18n } from "@/i18n/server";
 import { localizePath } from "@/i18n/config";
-import { PublicBookingSearch } from "@/components/public-booking-search";
+import { PublicTripSearch } from "@/components/public-trip-search";
+import { PublicAirportCheckout } from "@/components/public-airport-checkout";
 import { getTripCatalog } from "@/lib/booking/public-trip-catalog";
 import { airportSlugFromSelection } from "@/lib/booking/public-search";
+import { getAirportFares } from "@/lib/airport/fares";
+import { diaKey } from "@/lib/booking/schedule-days";
+import { servicioDeRutas, serviciosWeb, type ServicioWeb } from "./servicio";
+import { ReservaWebProvider } from "@/components/reserva-web";
+import styles from "./rutas.module.css";
 
 export const revalidate = 300;
 
 type RoutesPageProps = {
-  searchParams?: Promise<{ from?: string; to?: string; date?: string; tramos?: string }>;
+  searchParams?: Promise<{
+    from?: string; to?: string; date?: string; tramos?: string; scheduleId?: string; returnScheduleId?: string;
+    /** Pestaña del buscador: el pasajero reserva el traslado al aeropuerto o el transporte público. */
+    servicio?: string;
+    /** Aeropuerto: llegada o salida ya elegida (viene del lugar «Aeropuerto» de la otra pestaña). */
+    sentido?: string;
+    vuelo?: string;
+    /** Ida y vuelta del aeropuerto: se llegó desde «Agregar vuelta» y la vuelta abre sus opciones. */
+    abrir?: string;
+  }>;
 };
 
 export default async function RoutesPage({ searchParams }: RoutesPageProps) {
@@ -22,16 +37,24 @@ export default async function RoutesPage({ searchParams }: RoutesPageProps) {
   const to = params?.to?.trim() ?? "";
   const date = params?.date?.trim() ?? "";
   const idaYVuelta = params?.tramos?.trim() === "ida-y-vuelta";
-  // Los tramos de aeropuerto se reservan por vuelo: elegirlos en el buscador lleva al flujo por vuelo.
-  // Con «ida y vuelta» el buscador de la portada lleva al flujo que arma los dos tramos juntos.
-  const airportSlug = airportSlugFromSelection(from) ?? airportSlugFromSelection(to);
-  if (publicBookingEnabled && airportSlug) {
-    const query = date ? `?date=${encodeURIComponent(date)}` : "";
-    const destino = idaYVuelta ? `/reservar/${airportSlug}/ida-y-vuelta${query}` : `/reservar/${airportSlug}${query}`;
-    redirect(localizePath(destino, locale));
+  // Un tramo de aeropuerto elegido en un link viejo (`from=aeropuerto:<slug>`) abre la pestaña Aeropuerto.
+  if (airportSlugFromSelection(from) ?? airportSlugFromSelection(to)) {
+    const query = new URLSearchParams({ servicio: "aeropuerto" });
+    if (idaYVuelta) query.set("tramos", "ida-y-vuelta");
+    if (date) query.set("date", date);
+    redirect(localizePath(`/rutas?${query}`, locale));
   }
 
-  const catalog = await getTripCatalog();
+  // El buscador se ve siempre; con la reserva online apagada no hay botón para confirmar (ReservaWebProvider).
+  const [catalog, fares] = await Promise.all([getTripCatalog(), getAirportFares()]);
+  const airportRoute = fares?.DEPARTURE ?? fares?.ARRIVAL ?? null;
+  const servicio = servicioDeRutas({ pedido: params?.servicio, hayAeropuerto: Boolean(airportRoute),
+    query: { from, to, tramos: params?.tramos, scheduleId: params?.scheduleId } });
+  const sentido = params?.sentido === "ARRIVAL" || params?.sentido === "DEPARTURE" ? params.sentido : null;
+  const vuelo = params?.vuelo && /^[\w-]{1,64}$/.test(params.vuelo) ? params.vuelo : undefined;
+  const fecha = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : diaKey(new Date());
+  const aeropuertoHref = localizePath("/rutas?servicio=aeropuerto", locale);
+  const tripQuery = { from, to, date, tramos: params?.tramos, scheduleId: params?.scheduleId, returnScheduleId: params?.returnScheduleId };
 
   return (
     <>
@@ -42,42 +65,31 @@ export default async function RoutesPage({ searchParams }: RoutesPageProps) {
             <h1 className="section-title">{t.subtitle}</h1>
           </div>
         </div>
-        {publicBookingEnabled && <PublicBookingSearch catalog={catalog} locale={locale} query={params} />}
-        <section className="section" id="salidas">
-          <div className="route-grid">
-            {catalog.services.length ? catalog.services.map(({route, departures}) => (
-              <article className={`route-card ${route.featured ? "featured" : ""}`} key={route.id}>
-                <div className="route-media" />
-                <div className="route-body">
-                  <span className="route-kicker">{route.category}</span>
-                  <h2 className="route-title">
-                    {route.from} → {route.to}
-                  </h2>
-                  <p className="muted">{route.via}</p>
-                  <p>{route.description}</p>
-                  <div className="route-meta">
-                    <span>{route.durationMin} min</span>
-                    <span className="price">{route.priceCents > 0 ? new Intl.NumberFormat(locale === "es" ? "es-AR" : locale, {
-                      style: "currency", currency: route.currency
-                    }).format(route.priceCents / 100) : "Consultar"}</span>
-                  </div>
-                  {!publicBookingEnabled && departures.length > 0 && (
-                    <div className="schedule-rail">
-                      {departures.slice(0, 30).map((departure) => (
-                        <time className="schedule-card" key={departure.id} dateTime={new Date(departure.departureAt).toISOString()}>
-                          {new Date(departure.departureAt).toLocaleString(locale, { timeZone: "America/Argentina/Salta", dateStyle: "short", timeStyle: "short" })}
-                        </time>
-                      ))}
-                    </div>
-                  )}
-                  <Link className="route-detail-link" href={localizePath(`/rutas/${route.slug}`, locale)} prefetch={true}>
-                    Ver detalles de la ruta
+        <ReservaWebProvider confirmable={publicBookingEnabled} locale={locale}>
+          <section id="buscador" className={styles.reserva} aria-label={{es: "Reservar", en: "Book", pt: "Reservar"}[locale]}>
+            {airportRoute && (
+              <nav className={styles.servicios} aria-label={{es: "Servicio", en: "Service", pt: "Serviço"}[locale]}>
+                {(Object.keys(serviciosWeb) as ServicioWeb[]).map((key) => (
+                  <Link key={key} className="ghost-button" aria-current={servicio === key ? "page" : undefined}
+                    href={localizePath(`/rutas?servicio=${key}`, locale) + "#buscador"} scroll={false}>
+                    {serviciosWeb[key][locale]}
                   </Link>
-                </div>
-              </article>
-            )) : <div className="empty-search-state"><strong>{t.empty}</strong><p>{t.emptyHint}</p><Link className="button" href={localizePath("/rutas", locale)}>{t.clear}</Link></div>}
-          </div>
-        </section>
+                ))}
+              </nav>
+            )}
+            {servicio === "aeropuerto" && airportRoute ? (
+              <PublicAirportCheckout key={JSON.stringify([idaYVuelta, sentido, vuelo, fecha, params?.abrir])} route={{...airportRoute, specialType: fares.DEPARTURE ? "DEPARTURE" : "ARRIVAL"}} fares={fares} catalog={catalog} fecha={fecha}
+                sentido={sentido} vuelo={vuelo} locale={locale}
+                idaYVuelta={idaYVuelta} abrirVuelta={params?.abrir === "vuelta"}
+                roundTripHref={localizePath("/rutas?servicio=aeropuerto&tramos=ida-y-vuelta", locale)}
+                singleHrefs={{ ARRIVAL: aeropuertoHref, DEPARTURE: aeropuertoHref }} />
+            ) : catalog.services.length ? (
+              <PublicTripSearch key={JSON.stringify(tripQuery)} catalog={catalog} locale={locale} query={tripQuery} inline />
+            ) : (
+              <div className="empty-search-state"><strong>{t.empty}</strong><p>{t.emptyHint}</p></div>
+            )}
+          </section>
+        </ReservaWebProvider>
       </main>
       <SiteFooter />
     </>

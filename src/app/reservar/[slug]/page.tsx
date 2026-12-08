@@ -4,16 +4,12 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { SiteFooter } from "@/components/site-footer";
 import { getPublicRouteBySlug } from "@/lib/booking/repository";
-import { loadAirportCheckoutFlights } from "@/lib/airport/checkout-flights";
 import { getAirportFares } from "@/lib/airport/fares";
-import { getAirportExtras } from "@/lib/airport/extras-settings";
-import { getAirportOfficePickup, officePickupReady } from "@/lib/airport/office-pickup";
-import { getAirportCoverage } from "@/lib/airport/pickup-zone-settings";
 import { getChapelcoAvailability } from "@/lib/chapelco/repository";
-import { getTripCatalog, airportPlaces } from "@/lib/booking/public-trip-catalog";
+import { getTripCatalog } from "@/lib/booking/public-trip-catalog";
+import { PublicAirportCheckout } from "@/components/public-airport-checkout";
 import { PublicTripSearch } from "@/components/public-trip-search";
 import { getI18n } from "@/i18n/server";
-import { AirportCheckoutForm } from "./airport-checkout-form";
 import { ChapelcoCheckoutForm } from "./chapelco-checkout-form";
 
 export const revalidate = 300;
@@ -82,9 +78,7 @@ export default async function ReservationPage({ params, searchParams }: Reservat
     // El día puede venir en el link (?date=YYYY-MM-DD); si no, se arranca en hoy.
     const fechaDelLink = typeof query?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.date) ? query.date : null;
     const fecha = fechaDelLink ?? todayInputValue();
-    const [vuelos, tarifas, coverage, extras, officePickup, catalog] = await Promise.all([
-      loadAirportCheckoutFlights(fecha), getAirportFares(), getAirportCoverage(), getAirportExtras(), getAirportOfficePickup(), getTripCatalog()
-    ]);
+    const [tarifas, catalog] = await Promise.all([getAirportFares(), getTripCatalog()]);
     const sentidoPedido = query?.sentido === "ARRIVAL" || query?.sentido === "DEPARTURE" ? query.sentido : null;
     const vueloElegido = typeof query?.vuelo === "string" && /^[\w-]{1,64}$/.test(query.vuelo) ? query.vuelo : undefined;
     const iguales = tarifas.ARRIVAL && tarifas.DEPARTURE && tarifas.ARRIVAL.priceCents === tarifas.DEPARTURE.priceCents;
@@ -113,23 +107,8 @@ export default async function ReservationPage({ params, searchParams }: Reservat
               )}
             </div>
           </div>
-          <AirportCheckoutForm locale={locale}
-            lugaresExtra={airportPlaces(catalog, locale)}
-            initialDirection={sentidoPedido ?? (route.specialType === "DEPARTURE" ? "DEPARTURE" : "ARRIVAL")}
-            startAtFlights={Boolean(sentidoPedido)}
-            initialFlightId={vueloElegido}
-            fares={tarifas}
-            route={{
-              slug: route.slug,
-              priceCents: route.priceCents,
-              currency: route.currency
-            }}
-            initialDate={fecha}
-            initialFlights={vuelos}
-            coverage={coverage}
-            officePickup={officePickupReady(officePickup) ? officePickup : null}
-            extras={{ zoneExtraCents: extras.zoneExtraCents, sportsLuggageCents: extras.sportsLuggageCents }}
-          />
+          <PublicAirportCheckout route={route} fares={tarifas} catalog={catalog} fecha={fecha}
+            sentido={sentidoPedido} vuelo={vueloElegido} locale={locale} />
         </main>
         <SiteFooter />
       </>

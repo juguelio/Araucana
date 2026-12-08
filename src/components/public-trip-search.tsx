@@ -18,8 +18,13 @@ const CheckoutForm = dynamic(() => import("@/app/reservar/[slug]/checkout-form")
 
 export type TripQuery = { from?: string; to?: string; date?: string; tramos?: string; scheduleId?: string; returnScheduleId?: string };
 
-export function PublicTripSearch({ catalog, locale, query = {}, checkoutSlug }: {
+export function PublicTripSearch({ catalog, locale, query = {}, checkoutSlug, inline = false }: {
   catalog: TripCatalog; locale: Locale; query?: TripQuery; checkoutSlug?: string;
+  /**
+   * Pestaña «Transporte público» de `/rutas`: el checkout aparece abajo, en la misma pantalla
+   * (como en «Reservar» del panel), en vez del botón que lleva a `/reservar/<ruta>`.
+   */
+  inline?: boolean;
 }) {
   const { salidas, rutas } = useMemo(() => expandTripCatalog(catalog.services), [catalog.services]);
   const service = catalog.services.find(s => s.route.slug === checkoutSlug);
@@ -51,7 +56,9 @@ export function PublicTripSearch({ catalog, locale, query = {}, checkoutSlug }: 
   if (salidaVuelta) { params.set("tramos", "ida-y-vuelta"); params.set("returnScheduleId", salidaVuelta.id); }
   const airportHref = (direction: "ARRIVAL" | "DEPARTURE") => {
     const airport = catalog.airports.find(a => a.specialType === direction);
-    return airport && localizePath(`/reservar/${airport.slug}?sentido=${direction}`, locale);
+    if (!airport) return undefined;
+    // En `/rutas` el aeropuerto es la otra pestaña de la misma pantalla.
+    return localizePath(inline ? `/rutas?servicio=aeropuerto&sentido=${direction}#buscador` : `/reservar/${airport.slug}?sentido=${direction}`, locale);
   };
   const arrival = airportHref("ARRIVAL"), departure = airportHref("DEPARTURE");
   const aeropuerto = arrival || departure ? {
@@ -60,7 +67,10 @@ export function PublicTripSearch({ catalog, locale, query = {}, checkoutSlug }: 
     hacia: departure ? { href: departure, detalle: "Salidas al aeropuerto" } : undefined
   } : null;
 
-  const route = outbound?.route ?? service?.route;
+  // Sin ruta fija (pestaña de `/rutas`), el checkout es el de la ruta del tramo elegido.
+  const route = outbound?.route ?? service?.route ?? (inline ? catalog.services.find(s =>
+    mismoLugar(s.route.from, barra.origen) && mismoLugar(s.route.to, barra.destino))?.route : undefined);
+  const checkoutAca = Boolean(checkoutSlug || inline);
   const initialLegacyStop = service && !corridorStops(service.route).length
     ? getStopFares(service.route).find(fare => fare.name === query.to)?.name : undefined;
   const selectedSchedule = salidaIda && outbound && outboundTime ? {
@@ -72,13 +82,14 @@ export function PublicTripSearch({ catalog, locale, query = {}, checkoutSlug }: 
   } : null;
 
   return (
-    <div id="buscador" className="public-trip-search">
-      <ViajeSearchBar {...barra} aeropuerto={aeropuerto} locale={locale} />
-      {checkoutSlug && route && (
-        <CheckoutForm route={route} selectedSchedule={viajeListo ? selectedSchedule : null} initialLegacyStop={initialLegacyStop}
+    <div id={inline ? undefined : "buscador"} className="public-trip-search">
+      <ViajeSearchBar {...barra} aeropuerto={aeropuerto} locale={locale}
+        abrirIda={inline && !requested.ida} />
+      {checkoutAca && route && (
+        <CheckoutForm key={route.slug} route={route} selectedSchedule={viajeListo ? selectedSchedule : null} initialLegacyStop={initialLegacyStop}
           boardingStop={salidaIda?.boardingStop} destination={salidaIda?.dropoffStop} vuelta={regreso} />
       )}
-      {!checkoutSlug && viajeListo && outbound && (
+      {!checkoutAca && viajeListo && outbound && (
         <Link className="button" href={localizePath(`/reservar/${outbound.route.slug}?${params}`, locale)}>
           {{es: "Continuar con la reserva", en: "Continue booking", pt: "Continuar a reserva"}[locale]}
         </Link>

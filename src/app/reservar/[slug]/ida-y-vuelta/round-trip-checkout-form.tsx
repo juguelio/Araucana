@@ -1,5 +1,6 @@
 "use client";
 
+import { AvisoReservaEnPrueba, useReservaConfirmable } from "@/components/reserva-web";
 import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { PickupMapSection } from "@/components/pickup-map-section";
 
@@ -173,6 +174,8 @@ function descripcionVuelo(vuelo: FlightOption) {
 type LugaresExtra = { desde: LugarDeOtroServicio[]; hacia: LugarDeOtroServicio[] };
 
 export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlights, coverage, extras, officePickup = null, fromAdmin = false, singleHrefs, initialOrder = "ARRIVAL", initialFirstFlightId, lugaresExtra, locale, abrirLaVuelta = false, initialAgency = "", unified = false }: RoundTripCheckoutFormProps) {
+  // Reserva online apagada: se ve todo, menos el botón de confirmar (ver reserva-web).
+  const confirmable = useReservaConfirmable();
   /**
    * Cuál de los dos tramos va primero en el calendario. `ARRIVAL` = llego a San Martín y después
    * me voy (CPC → SMA, SMA → CPC); `DEPARTURE` = me voy y después vuelvo (SMA → CPC, CPC → SMA).
@@ -623,6 +626,7 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    if (!confirmable) { event.preventDefault(); return; }
     event.preventDefault();
     const problemaVuelos = validarPaso1();
     if (problemaVuelos) { mostrarProblema(problemaVuelos); return; }
@@ -928,9 +932,11 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
                 </div>
               </div>
 
-              <button className="button pickup-flow-next" type="submit" disabled={isSubmitting || fueraDeZona}>
-                {isSubmitting ? "Reservando…" : "Reservar ida y vuelta"}
-              </button>
+              {confirmable ? (
+                <button className="button pickup-flow-next" type="submit" disabled={isSubmitting || fueraDeZona}>
+                  {isSubmitting ? "Reservando…" : "Reservar ida y vuelta"}
+                </button>
+              ) : <AvisoReservaEnPrueba />}
             </section>
           ) : null}
         </section>
@@ -987,11 +993,11 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
           <button className="button checkout-submit" type="button" onClick={avanzar}>
             {vuelosListos ? "Falta elegir los lugares" : "Elegí los dos vuelos"}
           </button>
-        ) : (
+        ) : confirmable ? (
           <button className="button checkout-submit" type="submit" disabled={isSubmitting || fueraDeZona}>
             {isSubmitting ? "Reservando…" : "Reservar ida y vuelta"}
           </button>
-        )}
+        ) : <AvisoReservaEnPrueba />}
         <p className="muted legal-consent">
           Al confirmar, aceptás los <Link href="/terminos">términos y condiciones</Link> y la{" "}
           <Link href="/privacidad">política de privacidad</Link>.
