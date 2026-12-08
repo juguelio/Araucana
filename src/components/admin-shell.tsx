@@ -65,6 +65,7 @@ const grupos: Array<{ titulo: string | null; enlaces: EnlaceDelPanel[]; pie?: bo
     titulo: "Administración",
     enlaces: [
       { href: "/admin/contabilidad", label: "Contabilidad", roles: ["ADMIN", "ACCOUNTANT"] },
+      { href: "/admin/contabilidad/caja", label: "Caja", roles: ["ADMIN", "ACCOUNTANT"], activeFor: ["/admin/contabilidad/caja"] },
       { href: "/admin/reportes", label: "Reportes", roles: ["ADMIN", "ACCOUNTANT"] },
       { href: "/admin/auditoria", label: "Auditoría", roles: ["SUPERADMIN"] }
     ]

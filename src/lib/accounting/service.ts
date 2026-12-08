@@ -117,7 +117,8 @@ export function reservationToIncome(reservation: AccountingReservationRecord) {
     routeFrom,
     routeTo,
     status: reservation.status,
-    paymentStatus: reservation.payment?.status ?? null
+    paymentStatus: reservation.payment?.status ?? null,
+    method: approvedPayment?.method ?? null
   };
 }
 
@@ -599,7 +600,8 @@ export async function getAccountingReport(options: {
             approvedAt: true,
             updatedAt: true,
             currency: true,
-            amountCents: true
+            amountCents: true,
+            method: true
           }
         },
         route: {
