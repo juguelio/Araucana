@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { CalendarEventLink } from "@/components/service-agenda/calendar-event-link";
 import { AdminShell } from "@/components/admin-shell";
 import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
 import { ROTULO_DE_SERVICIOS } from "@/components/modulo/modulo";
@@ -48,9 +48,9 @@ export default async function ConcesionesMonthPage({ searchParams }: { searchPar
           const missing = units.some(u => !u.vehicleId || !u.driverId);
           const info = [turno.etiqueta, ...units.filter(u => u.vehicleId).map(vehicleName)].join(" · ");
           return <div key={run.id} className={calendar.service} data-status={estado}>
-            <Link href={base + "/" + run.id} prefetch={false} title={[run.routeName, info, statuses[estado]].join(" · ")}>
+            <CalendarEventLink href={base + "/" + run.id} name={run.routeName} title={[run.routeName, info, statuses[estado]].join(" · ")}>
               <strong>{run.routeName}</strong><span>{info}</span><span className="sr-only">{statuses[estado]}</span>
-            </Link>
+            </CalendarEventLink>
             {missing && <ServiceCrewButton kind="CONCESION" id={run.id} title={run.routeName} className={agenda.assign}
               trigger={units[0].vehicleId ? "Sin chofer asignado" : "Sin nave asignada"} />}
           </div>;

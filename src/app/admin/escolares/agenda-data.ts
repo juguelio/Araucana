@@ -56,6 +56,19 @@ function rowsForDay(date: string, all: Run[], visible: Run[], operations: Ocupac
 export type Service = ReturnType<typeof rowsForDay>[number];
 export type ServiceDays = Map<string, Service[]>;
 
+/** El detalle cruza el turno con la jornada completa, sin recortar las naves por chofer. */
+export async function loadSchoolEvent(id: string) {
+  const run = await prisma.schoolRun.findUnique({ where: { id }, select: { ...fields, source: true } });
+  if (!run) return null;
+  const date = dateKey(run.serviceDate);
+  const [others, operations] = await Promise.all([
+    prisma.schoolRun.findMany({ where: { serviceDate: run.serviceDate, id: { not: id } }, select: fields }),
+    cargarOcupacionDelDia(date).catch(() => [])
+  ]);
+  const [service] = rowsForDay(date, [run, ...others], [run], operations);
+  return { ...service, source: run.source };
+}
+
 // Una revisión o un choque también pueden acompañar a un servicio pendiente de asignación.
 export function matchesStatus(row: Service, status: SchoolFilters["filtro"]) {
   return status === "todos" || row.estado === status || (status === "choque" && row.warnings.some(c => c.seguro))

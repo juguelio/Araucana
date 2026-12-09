@@ -139,6 +139,13 @@ test("Concesiones conserva las dos parejas y cuenta el recorrido una sola vez", 
   await page.getByRole("navigation", { name: "Vista", exact: true }).getByText("Mes").click();
   const calendar = page.getByRole("region", { name: /Mes por chofer/ });
   await expect(calendar.getByRole("link", { name: new RegExp(routeName) })).toHaveCount(2);
+  await calendar.getByRole("link", { name: new RegExp(routeName) }).first().click();
+  const detail = page.getByRole("dialog", { name: routeName });
+  for (const i of [1, 2]) {
+    await expect(detail).toContainText(vehicleName(i));
+    await expect(detail).toContainText(driverName(i));
+  }
+  await detail.getByRole("button", { name: "Cerrar" }).click();
   await expect(page.getByText("1 servicio", { exact: true })).toBeVisible();
   await group.getByText("Por día").click();
   await expect(page.locator(`.monthly-calendar [data-date="${day}"]`)).toHaveAttribute("aria-label", /1 servicio\./);
@@ -170,8 +177,13 @@ test("Concesiones conserva mes, tipo y chofer al asignar y muestra los choques e
     await page.goto(base + "/mes?mes=2033-09&tipo=escuela&agrupar=chofer&q=" + search);
     const month = page.getByRole("region", { name: /Mes por chofer/ });
     await expect(month.getByRole("link", { name: new RegExp(staff) })).toHaveCount(0);
-    await month.getByRole("button", { name: "Sin nave asignada · " + pending }).click();
+    await month.getByRole("link", { name: new RegExp(pending) }).click();
     const modal = page.getByRole("dialog", { name: pending });
+    await modal.getByRole("button", { name: /Sin nave asignada/ }).click();
+    await expect(modal.getByRole("searchbox", { name: /^Nave para/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(modal).toHaveCount(0);
+    await month.getByRole("button", { name: "Sin nave asignada · " + pending }).click();
     await selectPair(modal, 2);
     await modal.getByRole("button", { name: "Confirmar nave y chofer" }).click();
     await modal.getByRole("button", { name: "Guardar asignación" }).click();
@@ -180,6 +192,11 @@ test("Concesiones conserva mes, tipo y chofer al asignar y muestra los choques e
     await expect(month.getByRole("row").filter({ hasText: driverName(2) })).toContainText(pending);
     await page.getByRole("navigation", { name: "Filtrar por estado" }).getByText("Choques").click();
     await expect(page.getByText("1 servicio", { exact: true })).toBeVisible();
+    await month.getByRole("link", { name: new RegExp(school) }).click();
+    const detail = page.getByRole("dialog", { name: school });
+    await expect(detail).toContainText("Choque de horario");
+    await expect(detail).toContainText(staff);
+    await page.keyboard.press("Escape");
     await month.getByRole("link", { name: /Ver el día completo, .*12 de septiembre/ }).click();
     const list = page.getByRole("region", { name: "Listado de Concesiones" });
     await expect(list.locator("[data-service]")).toHaveCount(1);

@@ -6,7 +6,7 @@ import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import {
-  argentina, billingModes, legSchema, parseMoney, paymentSchema,
+  billingModes, legSchema, parseMoney, paymentSchema,
   pointsForLeg, statuses, tripContactLabel, tripPaymentTotals
 } from "@/lib/special-trips/data";
 import { parseTripLegs, planillaKindsForSpecialTrip } from "@/lib/departure-sheets/applicability";
@@ -24,20 +24,11 @@ import { claveDeCobro, comprobantesDe, type ComprobanteGuardado } from "@/lib/ac
 import { marcarViajePagadoAction } from "../actions";
 import { TripCancellation } from "../trip-cancellation";
 import { PedidoWebDelViaje } from "./pedido-web";
+import { getTripRecord, horaTramo, shortDateTime } from "./trip-record";
 import "./ficha.css";
 
 const dateFormat = new Intl.DateTimeFormat("es-AR", { dateStyle: "long", timeZone: "UTC" });
 const weekdayFormat = new Intl.DateTimeFormat("es-AR", { weekday: "long", timeZone: "UTC" });
-const shortDateTime = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: argentina });
-
-/** «2027-02-01T10:00» (hora local del tramo) → «1 feb, 10:00». Si no es ese formato, se muestra tal cual. */
-function horaTramo(value: string) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
-  if (!match) return value;
-  const [, y, m, d, hh, mm] = match;
-  const dia = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${y}-${m}-${d}T00:00:00Z`));
-  return `${dia}, ${hh}:${mm}`;
-}
 
 const capitalizar = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
 const tonoEstado: Record<string, string> = { PENDING: "atencion", CONFIRMED: "ok", COMPLETED: "normal", CANCELLED: "normal" };
@@ -46,17 +37,7 @@ const paises: Record<string, string> = { AR: "Argentina", CL: "Chile", AR_CL: "A
 export default async function TripPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ guardado?: string; planilla?: string; aviso?: string; cobro?: string; cancelado?: string }> }) {
   const user = await getCurrentReservationsUserOrRedirect();
   const [{ id }, { guardado, planilla, aviso, cobro, cancelado }] = await Promise.all([params, searchParams]);
-  const trip = await prisma.specialTrip.findUnique({
-    where: { id },
-    include: {
-      agencyLink: { include: { integration: { select: { agencyName: true } }, changes: { orderBy: [{ createdAt: "desc" }, { id: "desc" }] } } },
-      assignments: {
-        orderBy: { startsAt: "asc" },
-        include: { vehicle: { select: { name: true } }, driver: { select: { name: true, email: true } }, coDriver: { select: { name: true, email: true } } }
-      },
-      sources: { orderBy: [{ sheet: "asc" }, { row: "asc" }] }
-    }
-  });
+  const trip = await getTripRecord(id);
   if (!trip) notFound();
   const fiscalClient = await getClient(prisma, trip.client);
   const legs = z.array(legSchema).safeParse(trip.legs).data ?? [];

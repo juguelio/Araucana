@@ -24,7 +24,9 @@ test.beforeAll(async ({ request }) => {
   // Una sola sesión de prueba para todas las vistas del mismo administrador.
   expect((await request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
   cookies = (await request.storageState()).cookies;
-  await db.schoolRun.createMany({ data: nombres.map(routeName => ({ routeName, serviceDate, shift: "Tarde" })) });
+  await db.schoolRun.createMany({ data: nombres.map(routeName => ({
+    routeName, serviceDate, shift: "Tarde", companion: "Acompañante de prueba", notes: "Esperar en la puerta norte"
+  })) });
   await db.specialTrip.createMany({ data: nombres.map((client, index) => ({
     startMinutes: index === 12 ? 7 * 60 + 15 : null,
     client, serviceDate, legs: [], destinationSearch: "Terminal", payments: [], status: "PENDING", billingMode: "UNKNOWN", currency: "ARS"
@@ -36,6 +38,13 @@ test.beforeAll(async ({ request }) => {
   const driver = await db.user.create({ data: { email: driverEmail, name: "Chofer del club", role: "DRIVER", isActive: true } });
   const vehicle = await db.vehicle.create({ data: { name: vehicleName } });
   const trip = await db.specialTrip.findFirstOrThrow({ where: { client: nombres[0] } });
+  await db.specialTrip.update({ where: { id: trip.id }, data: {
+    passengers: 23, contactName: "Contacto del club", contactPhone: "+54 9 11 5555 0100", notes: "Llevar equipaje",
+    legs: [{ origin: "Terminal", destination: "Villa La Angostura", country: "AR", zone: "America/Argentina/Salta",
+      stops: "Lago Hermoso", departure: fecha + "T09:00", arrival: fecha + "T11:00", included: false, description: "Primera salida" }],
+    billingMode: "FIXED", totalCents: 15000000,
+    payments: [{ date: fecha, amount: "25000", note: "Anticipo del club", method: "Transferencia", kind: "DEPOSIT" }]
+  } });
   await db.specialTripAssignment.create({ data: {
     tripId: trip.id, vehicleId: vehicle.id, driverId: driver.id,
     startsAt: new Date(fecha + "T12:00Z"), endsAt: new Date(fecha + "T14:00Z")
@@ -266,8 +275,8 @@ for (const modulo of ["escolares", "viajes-especiales"]) {
     await expect(page).toHaveURL(new RegExp(filtro));
     await expect(mes.getByRole("link")).toHaveCount(31);
     if (!escolares) {
-      await expect(mes.getByRole("link", { name: /, 1 de octubre.*1 viaje/ })).toContainText(multiDayClient);
-      await expect(mes.getByRole("link", { name: /2 de octubre.*1 viaje/ })).toContainText(multiDayClient);
+      await expect(mes.getByRole("link", { name: /, 1 de octubre.*1 viaje/ })).toHaveAttribute("aria-description", new RegExp(multiDayClient));
+      await expect(mes.getByRole("link", { name: /2 de octubre.*1 viaje/ })).toHaveAttribute("aria-description", new RegExp(multiDayClient));
       await expect(mes.getByRole("link", { name: /, 3 de octubre.*0 viajes/ })).toHaveCount(1);
     }
     await page.getByRole("link", { name: "Mes anterior" }).click();
@@ -277,7 +286,91 @@ for (const modulo of ["escolares", "viajes-especiales"]) {
     await expect(page.getByRole("region", { name: escolares ? "Servicios del día" : "Viajes del día" })
       .locator(escolares ? ".cd-servicio" : "tbody tr")).toHaveCount(24);
   });
+
+  test(`${modulo} abre la ficha del evento, mantiene el mes y permite ir a editar`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const school = modulo === "escolares";
+    const url = `/admin/${modulo}/mes?mes=2040-09&q=${token}`;
+    await page.goto(url);
+    const cell = page.locator(`.monthly-calendar [data-date="${fecha}"]`);
+    const event = cell.getByRole("link", { name: new RegExp(nombres[0] + " ·") });
+    const href = await event.getAttribute("href");
+    await event.click();
+    const dialog = page.getByRole("dialog", { name: nombres[0], exact: true });
+    await expect(dialog.getByRole("heading", { name: "Naves y choferes" })).toBeVisible();
+    await expect(page).toHaveURL(url);
+    await expect(dialog.getByRole("link", { name: "Ver ficha completa" })).toHaveAttribute("href", href!);
+    if (school) {
+      for (const text of ["Tarde", "Acompañante de prueba", "Esperar en la puerta norte"]) await expect(dialog).toContainText(text);
+    } else {
+      for (const text of ["23 pasajeros", "Contacto del club", "Terminal → Villa La Angostura", "Lago Hermoso",
+        "Primera salida", vehicleName, "Chofer del club", "Llevar equipaje", "125.000,00"]) await expect(dialog).toContainText(text);
+      await expect(dialog.getByRole("link", { name: "+54 9 11 5555 0100" })).toHaveAttribute("href", "tel:+5491155550100");
+      await dialog.getByText("Cobros y comprobantes").click();
+      await expect(dialog.getByText(/Anticipo del club/)).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(event).toBeFocused();
+    await expect(page).toHaveURL(url);
+    await cell.getByRole("link", { name: "+22 más" }).click();
+    await expect(page).toHaveURL(new RegExp(fecha + ".*#listado-del-dia$"));
+    await page.goBack();
+    await expect(page).toHaveURL(url);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const agenda = page.getByRole("region", { name: "Agenda del mes" });
+    await agenda.getByRole("link", { name: new RegExp(nombres[0] + " ·") }).first().click();
+    const edit = dialog.getByRole("link", { name: school ? "Editar servicio" : "Editar viaje" });
+    await expect(edit).toBeInViewport();
+    await expect(edit).toHaveAttribute("href", href + "/editar");
+    await edit.click();
+    await expect(page).toHaveURL(href + "/editar");
+    await expect(page.getByRole("button", { name: school ? "Guardar servicio" : "Guardar viaje" })).toBeVisible();
+  });
 }
+
+test("un error al consultar un evento permite reintentar sin abandonar el mes", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const path = "/admin/viajes-especiales/mes?mes=2040-09&q=" + token;
+  await page.goto(path);
+  await page.route("**/viajes-especiales/*/detalle", route => route.fulfill({ status: 503 }), { times: 1 });
+  await page.locator(".monthly-calendar").getByRole("link", { name: new RegExp(nombres[12]) }).click();
+  const dialog = page.getByRole("dialog", { name: nombres[12] });
+  await expect(dialog.getByRole("alert")).toContainText("No se pudo cargar el detalle");
+  await dialog.getByRole("button", { name: "Reintentar" }).click();
+  await expect(dialog.getByRole("heading", { name: "Naves y choferes" })).toBeVisible();
+  await page.mouse.click(8, 8);
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(path);
+});
+
+test("se puede asignar la nave desde el detalle y volver al mismo mes filtrado", async ({ page }) => {
+  const client = "Grupo de diciembre " + token;
+  const trip = await db.specialTrip.create({ data: {
+    client, serviceDate: new Date("2040-12-14"), startMinutes: 505, status: "CONFIRMED",
+    legs: [], destinationSearch: "Terminal", payments: [], billingMode: "UNKNOWN", currency: "ARS"
+  } });
+  try {
+    const path = "/admin/viajes-especiales/mes?mes=2040-12&q=" + token;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(path);
+    const event = page.locator(".monthly-calendar").getByRole("link", { name: new RegExp(client) });
+    await event.click();
+    const dialog = page.getByRole("dialog", { name: client });
+    await dialog.getByRole("button", { name: /Sin nave asignada/ }).click();
+    await dialog.getByRole("radio", { name: new RegExp(vehicleName) }).check();
+    await dialog.getByRole("radio", { name: /Chofer del club/ }).check();
+    await dialog.getByRole("button", { name: "Guardar asignación" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp("mes=2040-12&q=" + token + "&notice="));
+    await event.click();
+    await expect(dialog).toContainText(vehicleName);
+    await expect(dialog).toContainText("Chofer del club");
+    await expect(dialog.getByRole("button", { name: /Sin nave asignada/ })).toHaveCount(0);
+  } finally {
+    await db.specialTrip.delete({ where: { id: trip.id } });
+  }
+});
 
 test("Viajes especiales muestra la agrupación junto a las vistas y permite recorrer el mes por chofer", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -304,6 +397,11 @@ test("Viajes especiales muestra la agrupación junto a las vistas y permite reco
   await expect(tabla.locator("tbody td:empty:visible")).toHaveCount(0);
   await expect(tabla.getByRole("row").filter({ hasText: "Chofer del club" })).toContainText(nombres[0]);
   await expect(tabla.getByRole("link", { name: new RegExp(nombres[12]) })).toContainText("07:15");
+  await tabla.getByRole("link", { name: new RegExp(nombres[12]) }).press("Enter");
+  const detalle = page.getByRole("dialog", { name: nombres[12] });
+  await expect(detalle.getByRole("link", { name: "Editar viaje" })).toBeVisible();
+  await expect(detalle).toContainText("Sin nave asignada");
+  await detalle.getByRole("button", { name: "Cerrar", exact: true }).click();
   await tabla.getByRole("button", { name: "Sin nave asignada · " + nombres[12] }).click();
   const modal = page.getByRole("dialog", { name: nombres[12] });
   await expect(modal.getByRole("searchbox", { name: /^Nave para/ })).toBeVisible();
@@ -349,5 +447,10 @@ test("el mes resume viajes únicos, ordena por hora y deja filtrar sin salir del
   const agenda = page.getByRole("region", { name: "Agenda del mes" });
   await expect(agenda.getByRole("link", { name: new RegExp(multiDayClient) })).toHaveCount(2);
   await agenda.getByRole("link", { name: new RegExp(multiDayClient) }).first().click();
+  const dialog = page.getByRole("dialog", { name: multiDayClient });
+  await expect(dialog).toContainText(/30 de septiembre.*2 de octubre.*2040/);
+  await expect(page).toHaveURL(/mes=2040-10/);
+  await dialog.getByRole("link", { name: "Ver ficha completa" }).click();
   await expect(page.getByRole("heading", { name: multiDayClient })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
 });

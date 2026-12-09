@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { bordesMes, etiquetaDia, nombreDia, weekdays } from "./calendar";
+import { CalendarEventLink } from "./calendar-event-link";
 import styles from "./month.module.css";
 
 type MonthEvent = {
@@ -14,10 +15,10 @@ type MonthEvent = {
 type MonthDay = { date: string; href: string; cards: MonthEvent[] };
 
 function Evento({ trip }: { trip: MonthEvent }) {
-  return <span className={styles.event} data-status={trip.statusKey} title={trip.detail}>
+  return <CalendarEventLink href={trip.href} name={trip.title} title={trip.detail} className={styles.event} statusKey={trip.statusKey}>
     {(trip.hour || trip.stage) && <b>{trip.hour || trip.stage}</b>}
     <span>{trip.title}</span>
-  </span>;
+  </CalendarEventLink>;
 }
 
 function FueraDelMes({ fechas }: { fechas: string[] }) {
@@ -40,18 +41,18 @@ export function MonthGrid({ days, start, today, label, singular, plural }: {
         const count = cards.length;
         const preview = cards.slice(0, count > 3 ? 2 : 3);
         const remaining = count - preview.length;
-        return <Link key={date} href={href} prefetch={false} className={styles.day} data-busy={count > 0 || undefined}
-          aria-current={current ? "date" : undefined} data-date={date}
-          aria-label={`${etiquetaDia(date, count, singular, plural)}. Ver el día completo`}
-          aria-description={preview.map(card => card.detail).join(". ") || undefined}>
-          <span className={styles.date}>
+        const dayLabel = etiquetaDia(date, count, singular, plural);
+        return <div key={date} className={styles.day} data-busy={count > 0 || undefined}
+          role="group" aria-label={dayLabel + "."} aria-current={current ? "date" : undefined} data-date={date}>
+          <Link className={styles.date} href={href} prefetch={false} aria-current={current ? "date" : undefined}
+            aria-label={dayLabel + ". Ver el día completo"} aria-description={preview.map(card => card.detail).join(". ") || undefined}>
             <time dateTime={date}>{Number(date.slice(-2))}</time>
             {current && <span>Hoy</span>}
-          </span>
+          </Link>
           {count > 0 && <>
             <span className={styles.events}>
               {preview.map(trip => <Evento key={trip.id} trip={trip} />)}
-              {remaining > 0 && <span className={styles.more}>+{remaining} más</span>}
+              {remaining > 0 && <Link className={styles.more} href={href} prefetch={false}>+{remaining} más</Link>}
             </span>
             <span className={styles.markers} aria-hidden="true">
               {[...new Set(cards.map(trip => trip.statusKey))].map(status =>
@@ -59,7 +60,7 @@ export function MonthGrid({ days, start, today, label, singular, plural }: {
               <b>{count}</b>
             </span>
           </>}
-        </Link>;
+        </div>;
       })}
       <FueraDelMes fechas={borders.despues} />
     </section>
@@ -72,12 +73,12 @@ export function MonthGrid({ days, start, today, label, singular, plural }: {
             {nombreDia((borders.antes.length + Number(date.slice(-2)) - 1) % 7)}
           </Link>
           <div>
-            {cards.slice(0, 3).map(trip => <Link href={trip.href} key={trip.id} prefetch={false}
-              className={styles.mobileTrip} data-status={trip.statusKey} aria-label={trip.detail}>
+            {cards.slice(0, 3).map(trip => <CalendarEventLink href={trip.href} key={trip.id} name={trip.title}
+              className={styles.mobileTrip} statusKey={trip.statusKey} title={trip.detail}>
               <i className={styles.dot} />
               <b>{trip.hour || trip.stage || "—"}</b>
               <span>{trip.title}</span>
-            </Link>)}
+            </CalendarEventLink>)}
             {cards.length > 3 && <Link className={styles.more} href={href} prefetch={false}>Ver los {cards.length} {plural} →</Link>}
           </div>
         </div>
