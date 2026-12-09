@@ -3,7 +3,8 @@ import { prisma } from "@/lib/db/prisma";
 import { dateOnly, horaDeMinutos, statuses } from "@/lib/special-trips/data";
 import { dayInterval } from "@/lib/special-trips/conflicts";
 import { asignacionesDelDia } from "@/lib/special-trips/dia";
-import { diaDelViaje, vigenteEn, whereSolapa } from "@/lib/special-trips/rango";
+import { itineraryByDate, planForDay, readLegs } from "@/lib/special-trips/daily-plan";
+import { diaDelViaje, esDeVariosDias, vigenteEn, whereSolapa } from "@/lib/special-trips/rango";
 import { diasDeSemana, sumarDias } from "@/lib/school-runs/week";
 import { specialTripsPath as base } from "../view";
 import { ordenarChoferes, unidadesPorChofer } from "../por-chofer";
@@ -44,7 +45,7 @@ type Filters = ReturnType<typeof readTripCalendarFilters>;
 async function findCalendarTrips(start: string, end: string, { q, status, vehicleId }: Filters, withDrivers: boolean) {
   const weekStart = dayInterval(start).startsAt;
   const weekEnd = dayInterval(end).startsAt;
-  return prisma.specialTrip.findMany({
+  const trips = await prisma.specialTrip.findMany({
     where: {
       AND: [
         whereSolapa(dateOnly(start)!, dateOnly(end)!),
@@ -61,19 +62,22 @@ async function findCalendarTrips(start: string, end: string, { q, status, vehicl
     orderBy: [{ serviceDate: "asc" }, { client: "asc" }, { id: "asc" }],
     select: {
       id: true, client: true, destinationSearch: true, status: true, passengers: true, serviceDate: true, endDate: true, startMinutes: true,
-      updatedAt: true, cancellationReason: true,
+      updatedAt: true, cancellationReason: true, legs: true,
       assignments: {
         where: {
           ...(vehicleId ? { vehicleId } : {}),
           startsAt: { lt: weekEnd }, endsAt: { gt: weekStart }
         },
         orderBy: { startsAt: "asc" },
-        select: { startsAt: true, endsAt: true, vehicle: { select: { name: true } },
+        select: { startsAt: true, endsAt: true, vehicleId: true, vehicle: { select: { name: true, internalNumber: true } },
           driver: withDrivers && { select: { id: true, name: true, email: true } },
           coDriver: withDrivers && { select: { id: true, name: true, email: true } } }
       }
     }
   });
+  return trips.map(trip => ({
+    ...trip, itinerary: esDeVariosDias(trip) ? itineraryByDate(trip, readLegs(trip.legs)) : undefined
+  }));
 }
 
 export function tripWeekQuery({ q, status, vehicleId }: Filters) {
@@ -115,9 +119,12 @@ export async function loadSpecialTripsCalendar(dates: string[], filters: Filters
           const assignments = asignacionesDelDia(trip.assignments, date);
           if (filters.vehicleId && !assignments.length) return [];
           const first = assignments.find(assignment => assignment.startsAt >= startsAt);
-          const startTime = dayOfTrip.primero ? horaDeMinutos(trip.startMinutes) : "";
+          const route = trip.itinerary?.get(date);
+          const startTime = (dayOfTrip.primero && horaDeMinutos(trip.startMinutes)) || route?.departure || "";
           return [{
             ...tripCard(trip, assignments.map(({ vehicle }) => vehicle.name), startTime, first?.startsAt),
+            plan: trip.itinerary && planForDay(route, assignments, true),
+            step: trip.itinerary && `Día ${dayOfTrip.numero}/${dayOfTrip.total}`,
             stage: dayOfTrip.total === 1 || trip.status === "CANCELLED" ? "" :
               dayOfTrip.primero ? "Sale" : dayOfTrip.ultimo ? "Vuelve" : "En viaje",
             progress: dayOfTrip.total > 1 ? `Día ${dayOfTrip.numero} de ${dayOfTrip.total}` : ""
@@ -131,6 +138,7 @@ export async function loadSpecialTripsCalendar(dates: string[], filters: Filters
 type DriverTrip = {
   id: string; client: string; status: string; updatedAt: Date; cancellationReason: string | null;
   vehicles: Set<string>; needsVehicle: boolean; start: Date | null; hora: string;
+  plan?: ReturnType<typeof planForDay>;
 };
 
 export async function loadSpecialTripsByDriver(dates: string[], filters: Filters) {
@@ -143,6 +151,7 @@ export async function loadSpecialTripsByDriver(dates: string[], filters: Filters
       if (!vigenteEn(trip, day)) continue;
       const assignments = asignacionesDelDia(trip.assignments, date);
       if (filters.vehicleId && !assignments.length) continue;
+      const route = trip.itinerary?.get(date);
       for (const { clave, nombre, items } of unidadesPorChofer(assignments).values()) {
         let row = rows.get(clave);
         if (!row) {
@@ -156,8 +165,9 @@ export async function loadSpecialTripsByDriver(dates: string[], filters: Filters
         row.dias.get(date)!.push({
           id: trip.id, client: trip.client, status: trip.status, vehicles: new Set(items.map(unit => unit.vehicle.name)), start,
           updatedAt: trip.updatedAt, cancellationReason: trip.cancellationReason,
+          plan: trip.itinerary && planForDay(route, items, true),
           needsVehicle: !items.length && canAssign(trip.status),
-          hora: start && start >= midnight ? time.format(start) : scheduled
+          hora: start && start >= midnight ? time.format(start) : scheduled || route?.departure || ""
         });
       }
     }

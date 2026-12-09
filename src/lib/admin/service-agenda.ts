@@ -23,11 +23,20 @@ export function groupAgendaByDriver<T extends { units: { driverId: string | null
   return [...drivers.values()].sort((a, b) => Number(a.clave !== "sin-chofer") - Number(b.clave !== "sin-chofer") || a.nombre.localeCompare(b.nombre, "es"));
 }
 
+/** Fechas locales ISO. Primero hoy y lo próximo, después el historial desde ayer hacia atrás. */
+export function compareAgendaDates(a: string, b: string, today: string) {
+  const pastA = a < today;
+  const pastB = b < today;
+  if (pastA !== pastB) return pastA ? 1 : -1;
+  return pastA ? b.localeCompare(a) : a.localeCompare(b);
+}
+
 // Cada página conserva jornadas enteras, incluso si una sola tiene más de 50 servicios.
-export function paginateDays(counts: { date: string; count: number }[], page: number) {
+export function paginateDays(counts: { date: string; count: number }[], page: number, today?: string) {
   const pages: { dates: string[]; size: number; offset: number }[] = [];
   let total = 0;
-  for (const { date, count } of counts) {
+  const ordered = today ? [...counts].sort((a, b) => compareAgendaDates(a.date, b.date, today)) : counts;
+  for (const { date, count } of ordered) {
     if (!count) continue;
     const last = pages.at(-1);
     if (!last || last.size + count > 50) pages.push({ dates: [date], size: count, offset: total });

@@ -127,6 +127,25 @@ test("al confirmar desde Pendientes se quita esa fila y el nuevo estado aparece 
   await expect(dialog.getByRole("link", { name: "Ver ficha" })).toHaveAttribute("href", `${base}/${ids[2]}`);
 });
 
+test("Todos cruza de próximos a pasados sin saltar ni repetir viajes al paginar", async ({ page }) => {
+  const filtro = randomUUID();
+  const viajes = Array.from({ length: 104 }, (_, i) => ({
+    id: randomUUID(), client: "Orden " + String(i).padStart(3, "0"),
+    serviceDate: new Date(i < 48 ? "2040-12-01" : i < 51 ? "2041-03-11" : i < 53 ? "2020-01-02" : "2020-01-01"),
+    status: "PENDING", contact: filtro, destinationSearch: "Centro", billingMode: "UNKNOWN", currency: "ARS", legs: [], payments: []
+  }));
+  await db.specialTrip.createMany({ data: viajes });
+  try {
+    for (const pagina of [1, 2, 3]) {
+      await page.goto(`${base}?q=${filtro}&pagina=${pagina}`);
+      const visible = await page.locator("[data-trip]").evaluateAll(rows => rows.map(row => row.getAttribute("data-trip")));
+      expect(visible).toEqual(viajes.slice((pagina - 1) * 50, pagina * 50).map(v => v.id));
+    }
+  } finally {
+    await db.specialTrip.deleteMany({ where: { contact: filtro } });
+  }
+});
+
 test("el listado conserva la página de viajes históricos al alternar día y chofer", async ({ page }) => {
   const filtro = randomUUID();
   const viajes = Array.from({ length: 52 }, (_, i) => ({

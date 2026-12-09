@@ -56,3 +56,10 @@ it("ordena por el día del relevo cuando se elige Fecha, y respeta otros órdene
   expect(orden("desc")).toEqual(["A", "B"]);
   expect(orden()).toEqual(["A", "B"]);
 });
+
+it("en Todos prioriza la asignación de hoy, las próximas y después las anteriores", () => {
+  const porDia = (fecha: string) => ({ ...viaje(fecha), serviceDate: new Date(fecha) });
+  const fechas = ["2026-12-08", "2027-01-01", "2026-12-10", "2026-12-04", fecha];
+  const [grupo] = agruparPorChofer(fechas.map(porDia), "", new Date(fecha));
+  expect(grupo.items.map(t => t.fechaAsignacion)).toEqual([fecha, "2026-12-10", "2027-01-01", "2026-12-08", "2026-12-04"]);
+});

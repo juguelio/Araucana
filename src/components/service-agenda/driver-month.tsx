@@ -6,7 +6,7 @@ import styles from "./month.module.css";
 const monthName = new Intl.DateTimeFormat("es-AR", { month: "short", timeZone: "UTC" });
 const nombreFecha = new Intl.DateTimeFormat("es-AR", { dateStyle: "full", timeZone: "UTC" });
 
-export function DriverMonth<T>({ dates, today, drivers, monthLabel, href, singular, plural, renderService }: {
+export function DriverMonth<T>({ dates, today, drivers, monthLabel, href, singular, plural, alwaysShow, renderService }: {
   dates: string[];
   today: string;
   drivers: { clave: string; nombre: string; total: number; dias: Map<string, T[]> }[];
@@ -14,6 +14,7 @@ export function DriverMonth<T>({ dates, today, drivers, monthLabel, href, singul
   href: (date: string) => string;
   singular: string;
   plural: string;
+  alwaysShow?: (item: T) => boolean;
   renderService: (item: T, date: string) => ReactNode;
 }) {
   return <section className={styles.drivers} aria-label={monthLabel}>
@@ -48,11 +49,13 @@ export function DriverMonth<T>({ dates, today, drivers, monthLabel, href, singul
               {week.map((date, weekday) => {
                 const trips = driver.dias.get(date);
                 if (!trips?.length) return <td key={weekday} data-today={date === today || undefined} data-outside={!date || undefined} />;
+                const preview = trips.filter((trip, i) => i < 3 || alwaysShow?.(trip));
+                const remaining = trips.length - preview.length;
                 return <td key={weekday} data-today={date === today || undefined}>
                   <span className={styles.weekDate}>{nombreDia(weekday)} {Number(date.slice(-2))}</span>
                   <div>
-                    {trips.slice(0, 3).map(trip => renderService(trip, date))}
-                    {trips.length > 3 && <Link href={href(date)} className={styles.more} prefetch={false}>+{trips.length - 3} más</Link>}
+                    {preview.map(trip => renderService(trip, date))}
+                    {remaining > 0 && <Link href={href(date)} className={styles.more} prefetch={false}>+{remaining} más</Link>}
                   </div>
                 </td>;
               })}

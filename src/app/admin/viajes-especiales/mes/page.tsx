@@ -80,7 +80,10 @@ export default async function SpecialTripsMonthPage({ searchParams }: { searchPa
       {calendar && <MonthGrid start={month.range.gte} today={today} label={label} singular="viaje" plural="viajes"
         days={calendar.days.map(day => ({ ...day, cards: ordenarSalidas(day.cards).map(trip => ({
           ...trip, href: `${base}/${trip.id}`,
-          detail: [trip.hour, trip.title, trip.destination, trip.progress, trip.status.label].filter(Boolean).join(" · ")
+          detailHref: trip.plan && `${base}/${trip.id}/detalle?fecha=${day.date}`,
+          detail: [trip.hour, trip.title, trip.progress, trip.stage,
+            trip.plan ? trip.plan.places.join(" → ") || "Ubicación pendiente" : trip.destination,
+            trip.plan && (trip.plan.vehicles.join(", ") || "Sin nave asignada"), trip.status.label].filter(Boolean).join(" · ")
         })) }))} />}
       {drivers && drivers.length > 0 && <TripDriverTable dates={month.days} today={today} drivers={drivers}
         query={query.toString()} monthLabel={`Mes por chofer · ${label}`} />}

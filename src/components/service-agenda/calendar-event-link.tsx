@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { CalendarEvent, EventFact } from "@/lib/admin/calendar-event";
+import { placeName, PlanIcon } from "./plan-summary";
 import agenda from "./agenda.module.css";
 import month from "./month.module.css";
 import styles from "./event-dialog.module.css";
@@ -31,6 +32,44 @@ function Facts({ rows }: { rows: EventFact[] }) {
   )}</dl>;
 }
 
+const dayLabel = new Intl.DateTimeFormat("es-AR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+
+function DailyRoute({ plan, title, onCrewChange }: {
+  plan: NonNullable<CalendarEvent["dailyPlan"]>; title: string; onCrewChange: (open: boolean) => void;
+}) {
+  const selected = useRef<HTMLLIElement>(null);
+  const covered = plan.days.filter(day => day.vehicles.length).length;
+  useEffect(() => {
+    selected.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [plan.selected]);
+  return <section aria-label="Recorrido por día">
+    <div className={styles.routeHeading}>
+      <h3>Recorrido por día</h3>
+      <small>{covered} de {plan.days.length} días con nave</small>
+    </div>
+    <ol className={styles.route}>
+      {plan.days.map(({ date, places, vehicles }) => {
+        const active = date === plan.selected;
+        return <li key={date} aria-current={active ? "date" : undefined} ref={active ? selected : undefined}>
+          <time dateTime={date}>{dayLabel.format(new Date(date)).replace(/[.,]/g, "")}</time>
+          <span title={places.join(" → ")} className={styles.places}>
+            <PlanIcon name="place" />{places.map(placeName).join(" → ") || "Ubicación pendiente"}
+          </span>
+          <div className={styles.units} data-missing={!vehicles.length || undefined}>
+            {vehicles.length ? vehicles.map((vehicle, i) =>
+              <span key={i}><PlanIcon name="van" />{vehicle}</span>
+            ) : <span>
+              <PlanIcon name="van" />
+              {plan.assignTripId ? <ServiceCrewButton kind="ESPECIAL" id={plan.assignTripId} day={date} title={title}
+                trigger="Sin nave asignada" className={agenda.assign} onOpenChange={onCrewChange} /> : "Sin nave asignada"}
+            </span>}
+          </div>
+        </li>;
+      })}
+    </ol>
+  </section>;
+}
+
 function EventDetails({ data, onCrewChange, close }: {
   data: CalendarEvent; onCrewChange: (open: boolean) => void; close: () => void;
 }) {
@@ -50,6 +89,7 @@ function EventDetails({ data, onCrewChange, close }: {
       <span>Contacto</span>{data.contact && <strong>{data.contact}</strong>}
       {data.phone && <a href={"tel:" + data.phone.replace(/[^+\d]/g, "")}>{data.phone}</a>}
     </div>}
+    {data.dailyPlan && <DailyRoute plan={data.dailyPlan} title={data.title} onCrewChange={onCrewChange} />}
     {data.itinerary && <section>
       <h3>Itinerario</h3>
       {data.itinerary.length ? <ol className={styles.legs}>
@@ -63,7 +103,7 @@ function EventDetails({ data, onCrewChange, close }: {
         </li>)}
       </ol> : <p>Sin itinerario cargado.</p>}
     </section>}
-    <section>
+    {(!data.dailyPlan || data.crew.length > 0) && <section>
       <h3>Naves y choferes</h3>
       {data.crew.length ? <ul className={styles.crew}>{data.crew.map((unit, i) => <li key={i}>
         <strong>{unit.vehicle}</strong>
@@ -73,7 +113,7 @@ function EventDetails({ data, onCrewChange, close }: {
       {data.assignment && <ServiceCrewButton {...data.assignment} title={data.title} className={agenda.assign}
         onOpenChange={onCrewChange} />}
       {data.companion && <p className={styles.companion}>Segunda persona · <strong>{data.companion}</strong></p>}
-    </section>
+    </section>}
     {data.notes && <section><h3>Observaciones</h3><p>{data.notes}</p></section>}
     {data.sections.map(({ title, rows, collapsible }) => collapsible
       ? <details key={title}><summary>{title}</summary><Facts rows={rows} /></details>

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { expect, test, type Cookie } from "@playwright/test";
 import bcrypt from "bcryptjs";
+import { sumarDias } from "../../src/lib/school-runs/week";
 
 const url = process.env.E2E_DATABASE_URL;
 if (!url || process.env.E2E_ISOLATED_DATABASE !== "1" || !["localhost", "127.0.0.1"].includes(new URL(url).hostname)) {
@@ -72,6 +73,8 @@ test("Boletería muestra el listado completo, filtra por terminal y conserva el 
   await expect(views.getByRole("link")).toHaveText(["Listado", "Mes"]);
   await expect(views.getByText("Listado")).toHaveAttribute("aria-current", "page");
   await expect(list.locator("article")).toHaveCount(3);
+  expect(await list.locator("article").evaluateAll(days => days.map(day => day.dataset.date)))
+    .toEqual([date, "2040-09-12", "2020-12-31"]);
   await expect(list.locator("[data-schedule]")).toHaveCount(5);
   await expect(list).toContainText("2 pasajeros · 7 lugares a la venta");
   await expect(list.locator('[data-date="' + date + '"]')).toContainText(/07:25.*12:30.*16:20/);
@@ -82,6 +85,9 @@ test("Boletería muestra el listado completo, filtra por terminal y conserva el 
   await list.getByText("Por chofer", { exact: true }).click();
   await expect(list.getByRole("group", { name: driver(2) })).toContainText(vehicle(2));
   await expect(list.getByRole("group", { name: driver(2) })).not.toContainText(vehicle(1));
+  const days = list.getByRole("group", { name: driver(1) }).locator("article");
+  await expect(days.first()).toHaveAttribute("data-date", date);
+  await expect(days.last()).toHaveAttribute("data-date", "2020-12-31");
   await expect(list.getByText("4 salidas", { exact: true }).first()).toBeVisible();
   await list.getByText("Pasados", { exact: true }).click();
   await expect(page).toHaveURL(/vista=pasados&terminal=sma&agrupar=chofer/);
@@ -96,6 +102,25 @@ test("Boletería muestra el listado completo, filtra por terminal y conserva el 
   await list.getByRole("button", { name: "Filtrar" }).click();
   await expect(list.locator("[data-schedule]")).toHaveCount(2);
   await expect(list.getByRole("group", { name: driver(2) })).toContainText("07:25");
+});
+
+test("la última salida de hoy en hora argentina va antes que las próximas y el historial", async ({ page }) => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Salta" }).format(new Date());
+  const dates = [today, sumarDias(today, 1), sumarDias(today, 4), sumarDias(today, -1), sumarDias(today, -2)];
+  const data = dates.map((day, i) => {
+    const departureAt = new Date(day + "T23:50:00-03:00");
+    return { id: sid("orden" + i), routeId: routes[0], status: "DOCUMENTATION", departureAt, arrivalAt: new Date(+departureAt + 3600000) };
+  });
+  await db.schedule.createMany({ data });
+  try {
+    for (const group of ["dia", "chofer"]) {
+      await page.goto(base + "?estado=DOCUMENTATION&agrupar=" + group);
+      const visible = await page.locator("article[data-date]").evaluateAll(days => days.map(d => d.getAttribute("data-date")));
+      expect(visible).toEqual(dates);
+    }
+  } finally {
+    await db.schedule.deleteMany({ where: { id: { in: data.map(d => d.id) } } });
+  }
 });
 
 test("el estado, la terminal y la agrupación se conservan al navegar entre meses", async ({ page }) => {

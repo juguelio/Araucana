@@ -64,7 +64,7 @@ export async function loadPublicAgenda(filters: PublicFilters, today: string, mo
   const candidates = await prisma.schedule.findMany({
     where: { AND: [await routesAndSearch(filters), period(filters, today, month), status] },
     select: { id: true, departureAt: true },
-    orderBy: { departureAt: month || vista === "proximos" ? "asc" : "desc" }
+    orderBy: { departureAt: !month && vista === "pasados" ? "desc" : "asc" }
   });
   const idsByDay = new Map<string, string[]>();
   for (const candidate of candidates) {
@@ -72,7 +72,8 @@ export async function loadPublicAgenda(filters: PublicFilters, today: string, mo
     if (!idsByDay.has(date)) idsByDay.set(date, []);
     idsByDay.get(date)!.push(candidate.id);
   }
-  const paging = paginateDays([...idsByDay].map(([date, ids]) => ({ date, count: ids.length })), pagina);
+  const paging = paginateDays([...idsByDay].map(([date, ids]) => ({ date, count: ids.length })), pagina,
+    !month && vista === "todos" ? today : undefined);
   const dates = month ? [...idsByDay.keys()] : paging.dates;
   const scheduleIds = dates.flatMap(date => idsByDay.get(date)!);
   const rows = scheduleIds.length ? await listAdminSchedules({ scheduleIds, activeRoutesOnly: true }) : [];

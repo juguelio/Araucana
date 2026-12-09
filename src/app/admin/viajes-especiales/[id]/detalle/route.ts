@@ -8,18 +8,21 @@ import { listDepartureSheetsForSpecialTrip } from "@/lib/departure-sheets/reposi
 import { departureSheetLabel } from "@/lib/departure-sheets/types";
 import { tituloDeNave } from "@/lib/fleet/titulo-de-nave";
 import {
-  billingModes, horaDeMinutos, legSchema, localInput, parseMoney, paymentKinds, paymentSchema,
+  billingModes, horaDeMinutos, localInput, parseMoney, paymentKinds, paymentSchema,
   pointsForLeg, statuses, tripPaymentTotals
 } from "@/lib/special-trips/data";
 import { leerNotasDelPedido, paradasDelViaje } from "@/lib/special-trips/pedido-web";
-import { claveDe, ultimoDia } from "@/lib/special-trips/rango";
+import { cantidadDias, claveDe, esDeVariosDias, maxDiasViaje, ultimoDia } from "@/lib/special-trips/rango";
+import { itineraryByDate, planForDay, readLegs } from "@/lib/special-trips/daily-plan";
+import { asignacionesDelDia } from "@/lib/special-trips/dia";
+import { sumarDias } from "@/lib/school-runs/week";
 import { getTripRecord, horaTramo, shortDateTime } from "../trip-record";
 
 const join = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(" · ");
 const simpleDate = (date: string) => date.split("-").reverse().join("/");
 const changeLabels = { PENDING: "Pendiente", SUPERSEDED: "Sustituido", APPLIED: "Aplicado", REJECTED: "Rechazado" };
 
-async function tripEvent(id: string, role: AppRole): Promise<CalendarEvent | null> {
+async function tripEvent(id: string, role: AppRole, requestedDate: string | null): Promise<CalendarEvent | null> {
   const trip = await getTripRecord(id);
   if (!trip) return null;
   const payments = z.array(paymentSchema).safeParse(trip.payments).data ?? [];
@@ -31,7 +34,21 @@ async function tripEvent(id: string, role: AppRole): Promise<CalendarEvent | nul
 
   const currency = new Intl.NumberFormat("es-AR", { style: "currency", currency: trip.currency });
   const money = (cents: number) => currency.format(cents / 100);
-  const legs = (Array.isArray(trip.legs) ? trip.legs : []).flatMap(item => legSchema.safeParse(item).data ?? []);
+  const legs = readLegs(trip.legs);
+  const start = claveDe(trip.serviceDate);
+  const canAssign = trip.status === "CONFIRMED" || trip.status === "PENDING";
+  const route = esDeVariosDias(trip) ? itineraryByDate(trip, legs) : undefined;
+  let dailyPlan: CalendarEvent["dailyPlan"];
+  if (route) {
+    const days = Array.from({ length: Math.min(maxDiasViaje, cantidadDias(trip)) }, (_, i) => {
+      const date = sumarDias(start, i);
+      return { date, ...planForDay(route.get(date), asignacionesDelDia(trip.assignments, date)) };
+    });
+    dailyPlan = {
+      days, selected: days.find(day => day.date === requestedDate)?.date ?? start,
+      assignTripId: canAssign ? id : undefined
+    };
+  }
   const itinerary = legs.map((leg, index) => ({
     title: [leg.origin, leg.destination].filter(Boolean).join(" → ") || "Tramo " + (index + 1),
     schedule: join(leg.departure && "Sale " + horaTramo(leg.departure), leg.arrival && "Llega " + horaTramo(leg.arrival),
@@ -110,12 +127,11 @@ async function tripEvent(id: string, role: AppRole): Promise<CalendarEvent | nul
     title: trip.client, category: "Viaje especial", editLabel: "Editar viaje",
     status: statuses[trip.status as keyof typeof statuses] ?? trip.status, statusKey: trip.status,
     date: fullDate.formatRange(trip.serviceDate, ultimoDia(trip)),
-    time: horaDeMinutos(trip.startMinutes) || (first?.startsWith(claveDe(trip.serviceDate)) && first.slice(11)) || "Sin horario",
+    time: horaDeMinutos(trip.startMinutes) || route?.get(start)?.departure || (first?.startsWith(start) && first.slice(11)) || "Sin horario",
     passengers: trip.passengers, contact: trip.contactName || (!trip.contactPhone ? trip.contact : null), phone: trip.contactPhone,
     notes: pedido ? [pedido.observaciones, pedido.resto].filter(Boolean).join("\n") : trip.notes,
-    itinerary, alerts, sections,
-    assignment: (trip.status === "CONFIRMED" || trip.status === "PENDING") &&
-      (!trip.assignments.length || trip.assignments.some(a => !a.driverId)) ? {
+    itinerary, dailyPlan, alerts, sections,
+    assignment: canAssign && (!trip.assignments.length || trip.assignments.some(a => !a.driverId)) ? {
         kind: "ESPECIAL", id, trigger: trip.assignments.length ? "Sin chofer asignado" : "Sin nave asignada"
       } : undefined,
     crew: trip.assignments.map(a => ({
@@ -127,5 +143,6 @@ async function tripEvent(id: string, role: AppRole): Promise<CalendarEvent | nul
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return calendarEventResponse(request, isOfficeRole, role => tripEvent(id, role));
+  const date = new URL(request.url).searchParams.get("fecha");
+  return calendarEventResponse(request, isOfficeRole, role => tripEvent(id, role, date));
 }

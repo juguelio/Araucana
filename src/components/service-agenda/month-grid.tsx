@@ -1,6 +1,8 @@
 import Link from "next/link";
+import type { DayPlan } from "@/lib/admin/calendar-event";
 import { bordesMes, etiquetaDia, nombreDia, weekdays } from "./calendar";
 import { CalendarEventLink } from "./calendar-event-link";
+import { PlanSummary } from "./plan-summary";
 import styles from "./month.module.css";
 
 type MonthEvent = {
@@ -8,6 +10,8 @@ type MonthEvent = {
   title: string;
   hour: string;
   stage?: string;
+  step?: string;
+  plan?: DayPlan;
   statusKey: string;
   detail: string;
   href: string;
@@ -16,6 +20,11 @@ type MonthEvent = {
 type MonthDay = { date: string; href: string; cards: MonthEvent[] };
 
 function Evento({ trip }: { trip: MonthEvent }) {
+  if (trip.plan) return <CalendarEventLink href={trip.href} detailHref={trip.detailHref} name={trip.title}
+    title={trip.detail} className={`${styles.event} ${styles.longEvent}`} statusKey={trip.statusKey}>
+    <span className={styles.planTitle}><strong>{trip.title}</strong><small>{trip.hour || trip.step}</small></span>
+    <PlanSummary plan={trip.plan} />
+  </CalendarEventLink>;
   return <CalendarEventLink href={trip.href} detailHref={trip.detailHref} name={trip.title} title={trip.detail} className={styles.event} statusKey={trip.statusKey}>
     {(trip.hour || trip.stage) && <b>{trip.hour || trip.stage}</b>}
     <span>{trip.title}</span>
@@ -40,7 +49,7 @@ export function MonthGrid({ days, start, today, label, singular, plural }: {
       {days.map(({ date, href, cards }) => {
         const current = date === today;
         const count = cards.length;
-        const preview = cards.slice(0, count > 3 ? 2 : 3);
+        const preview = cards.filter((card, i) => i < (count > 3 ? 2 : 3) || card.plan);
         const remaining = count - preview.length;
         const dayLabel = etiquetaDia(date, count, singular, plural);
         return <div key={date} className={styles.day} data-busy={count > 0 || undefined}
@@ -74,13 +83,16 @@ export function MonthGrid({ days, start, today, label, singular, plural }: {
             {nombreDia((borders.antes.length + Number(date.slice(-2)) - 1) % 7)}
           </Link>
           <div>
-            {cards.slice(0, 3).map(trip => <CalendarEventLink href={trip.href} detailHref={trip.detailHref} key={trip.id} name={trip.title}
+            {cards.filter((card, i) => i < 3 || card.plan).map(trip => <CalendarEventLink href={trip.href} detailHref={trip.detailHref} key={trip.id} name={trip.title}
               className={styles.mobileTrip} statusKey={trip.statusKey} title={trip.detail}>
               <i className={styles.dot} />
-              <b>{trip.hour || trip.stage || "—"}</b>
-              <span>{trip.title}</span>
+              <b>{trip.hour || trip.step || trip.stage || "—"}</b>
+              {trip.plan ? <span className={styles.mobilePlan}>
+                <strong>{trip.title}</strong>
+                <PlanSummary plan={trip.plan} />
+              </span> : <span>{trip.title}</span>}
             </CalendarEventLink>)}
-            {cards.length > 3 && <Link className={styles.more} href={href} prefetch={false}>Ver los {cards.length} {plural} →</Link>}
+            {cards.slice(3).some(card => !card.plan) && <Link className={styles.more} href={href} prefetch={false}>Ver los {cards.length} {plural} →</Link>}
           </div>
         </div>
       ))}

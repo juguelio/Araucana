@@ -2,6 +2,7 @@ import { getAppUserFromToken, getTokenFromRequest } from "@/lib/auth/service";
 import type { AppRole } from "@/lib/auth/roles";
 
 export type EventFact = { label: string; value: string; href?: string };
+export type DayPlan = { places: string[]; vehicles: string[] };
 export type CalendarEvent = {
   title: string;
   category: string;
@@ -18,6 +19,7 @@ export type CalendarEvent = {
   notes?: string | null;
   alerts: { label: string; text: string }[];
   itinerary?: { title: string; schedule: string; stops: string[]; description: string }[];
+  dailyPlan?: { selected: string; days: (DayPlan & { date: string })[]; assignTripId?: string };
   crew: { vehicle: string; driver: string; coDriver?: string; window?: string }[];
   assignment?: { kind: "ESPECIAL" | "CONCESION" | "RUTA"; id: string; trigger: string };
   companion?: string | null;

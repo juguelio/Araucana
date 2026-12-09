@@ -1,7 +1,9 @@
+import { compareAgendaDates } from "@/lib/admin/service-agenda";
 import { localInput } from "@/lib/special-trips/data";
 import { dayInterval } from "@/lib/special-trips/conflicts";
 import { claveDe, maxDiasViaje } from "@/lib/special-trips/rango";
 import { sumarDias } from "@/lib/school-runs/week";
+import { fechaDeListado } from "./listado";
 
 type Chofer = { id: string; name: string | null; email: string };
 type Unidad = { driver: Chofer | null; coDriver?: Chofer | null };
@@ -47,7 +49,10 @@ function primeraFechaSinNave(viaje: Viaje) {
 }
 
 /** Se agrupa la página ya filtrada y ordenada. El total sigue contando viajes distintos. */
-export function agruparPorChofer<T extends Viaje>(viajes: T[], nave: string, ordenFecha?: "asc" | "desc") {
+export function agruparPorChofer<T extends Viaje>(viajes: T[], nave: string, ordenFecha?: "asc" | "desc" | Date) {
+  const hoy = ordenFecha instanceof Date ? ordenFecha : undefined;
+  const desde = hoy && claveDe(hoy);
+  const jornada = desde ? dayInterval(desde) : undefined;
   const grupos = new Map<string, Grupo<T & { fechaAsignacion: string }>>();
   for (const viaje of viajes) {
     const unidades = nave ? viaje.assignments.filter(a => a.vehicleId === nave) : viaje.assignments;
@@ -63,7 +68,9 @@ export function agruparPorChofer<T extends Viaje>(viajes: T[], nave: string, ord
         grupo = { clave, nombre, items: [] };
         grupos.set(clave, grupo);
       }
-      const fechaAsignacion = items.length ? localInput(items[0].startsAt).slice(0, 10) : falta ?? claveDe(viaje.serviceDate);
+      const asignadaHoy = jornada && items.some(a => a.startsAt < jornada.endsAt && a.endsAt > jornada.startsAt);
+      const fechaAsignacion = desde && asignadaHoy ? desde : items.length
+        ? localInput(items[0].startsAt).slice(0, 10) : falta ?? claveDe(fechaDeListado(viaje, hoy));
       grupo.items.push({ ...viaje, assignments: items, fechaAsignacion });
     }
   }
@@ -71,7 +78,8 @@ export function agruparPorChofer<T extends Viaje>(viajes: T[], nave: string, ord
   if (ordenFecha) {
     const sentido = ordenFecha === "asc" ? 1 : -1;
     for (const grupo of grupos.values()) {
-      grupo.items.sort((a, b) => sentido * a.fechaAsignacion.localeCompare(b.fechaAsignacion));
+      grupo.items.sort((a, b) => desde ? compareAgendaDates(a.fechaAsignacion, b.fechaAsignacion, desde)
+        : sentido * a.fechaAsignacion.localeCompare(b.fechaAsignacion));
     }
   }
   return [...grupos.values()].sort(ordenarChoferes);

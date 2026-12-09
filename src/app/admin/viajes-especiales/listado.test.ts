@@ -18,7 +18,7 @@ describe("listado de viajes especiales", () => {
     expect(condicionVista("hoy", hoy).where).toEqual({ serviceDate: { lte: hoy }, OR: [{ serviceDate: hoy }, { endDate: { gte: hoy } }] });
     expect(condicionVista("sinNave", hoy).where).toEqual({ AND: [noTerminado, { status: "CONFIRMED", assignments: { none: {} } }] });
     expect(condicionVista("realizados", hoy).orden).toBe("desc");
-    expect(condicionVista("todos", hoy)).toEqual({ where: {}, orden: "desc" });
+    expect(condicionVista("todos", hoy)).toEqual({ where: {}, orden: "asc" });
   });
 
   it("Pasados incluye cualquier estado y requiere que la salida y el regreso sean anteriores a hoy", () => {
@@ -75,5 +75,12 @@ describe("listado de viajes especiales", () => {
   it("agrupa por mes respetando el orden de llegada", () => {
     const grupos = agruparPorMes([{ serviceDate: dia("2026-11-10"), id: 1 }, { serviceDate: dia("2026-11-28"), id: 2 }, { serviceDate: dia("2026-12-02"), id: 3 }]);
     expect(grupos.map((g) => [g.clave, g.items.map((i) => i.id)])).toEqual([["2026-11", [1, 2]], ["2026-12", [3]]]);
+  });
+
+  it("ubica los viajes en curso en el mes de hoy y conserva la fecha original del viaje", () => {
+    const viaje = { serviceDate: dia("2026-10-31"), endDate: hoy };
+    const grupos = agruparPorMes([viaje, { serviceDate: hoy }, { serviceDate: dia("2026-12-01") }, { serviceDate: dia("2026-11-09") }], hoy);
+    expect(grupos.map(g => [g.clave, g.items.length])).toEqual([["2026-11", 2], ["2026-12", 1], ["2026-11", 1]]);
+    expect(grupos[0].items[0].serviceDate).toEqual(dia("2026-10-31"));
   });
 });

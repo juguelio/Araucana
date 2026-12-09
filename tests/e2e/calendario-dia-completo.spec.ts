@@ -212,24 +212,27 @@ for (const modulo of ["escolares", "viajes-especiales"]) {
     const group = randomUUID();
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Salta" }).format(new Date());
     const school = modulo === "escolares";
-    const dates = [-3, -2, -1, 0, 1].map(offset => new Date(sumarDias(today, offset)));
+    const dates = [-3, -2, -1, 0, 1, 8].map(offset => new Date(sumarDias(today, offset)));
     const path = `/admin/${modulo}`;
     const rows = page.locator(school ? "[data-service]" : "[data-trip]");
     const periods = page.getByRole("navigation", { name: "Período del listado" });
     try {
       if (school) {
         await db.schoolRun.createMany({ data: dates.map((serviceDate, i) => ({
-          routeName: `${group} ${i}`, serviceDate, shift: "08:15", kind: "otro"
+          routeName: `${group} ${i}`, serviceDate, shift: "08:15", kind: "otro", review: "Verificar"
         })) });
       } else {
         await db.specialTrip.createMany({ data: dates.map((serviceDate, i) => ({
           client: `${group} ${i}`, serviceDate, destinationSearch: "Centro", legs: [], payments: [],
-          billingMode: "UNKNOWN", currency: "ARS", status: ["COMPLETED", "CONFIRMED", "CANCELLED", "PENDING", "PENDING"][i],
+          billingMode: "UNKNOWN", currency: "ARS", status: ["COMPLETED", "CONFIRMED", "CANCELLED", "PENDING", "PENDING", "PENDING"][i],
           endDate: i === 1 ? new Date(today) : null
         })) });
       }
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(path + (school ? "?tipo=otro" : "?q=" + group));
+      const all = school ? [3, 4, 5, 2, 1, 0] : [1, 3, 4, 5, 2, 0];
+      await expect(rows.filter({ hasText: group })).toHaveText(all.map(i => new RegExp(group + " " + i)));
+      await expect(page.locator("article[data-date]").first()).toHaveAttribute("data-date", today);
       const past = periods.getByText("Pasados");
       await expect(past).toBeInViewport();
       await past.click();
@@ -250,10 +253,15 @@ for (const modulo of ["escolares", "viajes-especiales"]) {
       await expect(rows).toHaveCount(school ? 1 : 2);
       await expect(rows.last()).toContainText(group + " 3");
       await periods.getByText("Próximos").click();
-      await expect(rows).toHaveCount(school ? 2 : 3);
-      await expect(rows.last()).toContainText(group + " 4");
+      await expect(rows).toHaveCount(school ? 3 : 4);
+      await expect(rows.last()).toContainText(group + " 5");
       await periods.getByRole("link", { name: /^Tod/ }).click();
-      await expect(rows).toHaveCount(5);
+      await expect(rows).toHaveText(all.map(i => new RegExp(group + " " + i)));
+      await expect(page.locator("article[data-date]").first()).toHaveAttribute("data-date", today);
+      if (school) {
+        await page.goto(path + "?q=" + group + "&filtro=revisar&agrupar=chofer");
+        await expect(rows).toHaveText(all.map(i => new RegExp(group + " " + i)));
+      }
     } finally {
       if (school) await db.schoolRun.deleteMany({ where: { routeName: { startsWith: group } } });
       else await db.specialTrip.deleteMany({ where: { client: { startsWith: group } } });
@@ -449,8 +457,112 @@ test("el mes resume viajes únicos, ordena por hora y deja filtrar sin salir del
   await agenda.getByRole("link", { name: new RegExp(multiDayClient) }).first().click();
   const dialog = page.getByRole("dialog", { name: multiDayClient });
   await expect(dialog).toContainText(/30 de septiembre.*2 de octubre.*2040/);
+  const route = dialog.getByRole("region", { name: "Recorrido por día" });
+  await expect(route.getByRole("listitem")).toHaveCount(3);
+  await expect(route.locator("[aria-current=date] time")).toHaveAttribute("datetime", "2040-10-01");
+  await expect(route.getByText("Ubicación pendiente")).toHaveCount(3);
+  await expect(route.getByRole("button", { name: /Sin nave asignada/ })).toHaveCount(3);
   await expect(page).toHaveURL(/mes=2040-10/);
   await dialog.getByRole("link", { name: "Ver ficha completa" }).click();
   await expect(page.getByRole("heading", { name: multiDayClient })).toBeVisible();
   await expect(dialog).toHaveCount(0);
+});
+
+test("el mes de viajes largos indica la parada, los internos y la cobertura de la fecha elegida", async ({ page }) => {
+  const client = "Neuquentur " + token;
+  const driver = await db.user.findUniqueOrThrow({ where: { email: driverEmail } });
+  const a = await db.vehicle.create({ data: { name: "Sprinter", internalNumber: "12" } });
+  const b = await db.vehicle.create({ data: { name: "Minibús", internalNumber: "24" } });
+  const date = (day: number) => "2026-12-" + day;
+  const local = (day: number, at: string) => new Date(date(day) + "T" + at + "-03:00");
+  const path = "/admin/viajes-especiales/mes?mes=2026-12";
+  try {
+    const trip = await db.specialTrip.create({ data: {
+      client, status: "CONFIRMED", serviceDate: new Date(date(16)), endDate: new Date(date(22)),
+      destinationSearch: "Neuquén", payments: [], billingMode: "UNKNOWN", currency: "ARS",
+      legs: [{ origin: "San Carlos de Bariloche", destination: "Neuquén", country: "AR", zone: "America/Argentina/Salta",
+        stops: "", departure: date(16) + "T09:00", arrival: "", included: false, description: "",
+        points: ["Villa La Angostura", "Villa Traful", "Aluminé", "Villa Pehuenia, Departamento Aluminé, Neuquén, Argentina",
+          "Caviahue", "Copahue"].map((name, i) => ({ name, date: date(16 + i), amount: "" })) }],
+      assignments: { create: [
+        { vehicleId: a.id, driverId: driver.id, startsAt: local(16, "08:00"), endsAt: local(19, "00:00") },
+        { vehicleId: b.id, startsAt: local(17, "10:00"), endsAt: local(20, "21:00") },
+        { vehicleId: a.id, driverId: driver.id, startsAt: local(22, "08:00"), endsAt: local(22, "18:00") }
+      ] }
+    } });
+    await page.setViewportSize({ width: 1440, height: 1040 });
+    await page.goto(path);
+    const selector = 'a[href="/admin/viajes-especiales/' + trip.id + '"]';
+    const card = (day: number) => page.locator('.monthly-calendar [data-date="' + date(day) + '"]').locator(selector);
+    await expect(card(16)).toContainText(/09:00.*Villa La Angostura.*Int. 12/);
+    await expect(card(17)).toContainText(/Villa Traful.*Int. 12, Int. 24/);
+    await expect(card(19)).toContainText(/Villa Pehuenia.*Int. 24/);
+    await expect(card(19)).not.toContainText(/Departamento|Int. 12/);
+    await expect(card(21)).toContainText(/Copahue.*Sin nave asignada/);
+    await expect(card(22)).toContainText(/Neuquén.*Int. 12/);
+    await card(17).click();
+    const dialog = page.getByRole("dialog", { name: client });
+    const route = dialog.getByRole("region", { name: "Recorrido por día" });
+    await expect(route.getByRole("listitem")).toHaveCount(7);
+    await expect(route).toContainText("6 de 7 días con nave");
+    await expect(route.locator("[aria-current=date]")).toContainText(/Villa Traful.*Sprinter.*12.*Minibús.*24/);
+    await expect(route.getByRole("button", { name: /Sin nave asignada/ })).toBeVisible();
+    await expect(dialog).toContainText("Departamento Aluminé");
+    await expect(dialog.getByRole("link", { name: "Editar viaje" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Cerrar", exact: true }).click();
+    await card(21).click();
+    await route.getByRole("button", { name: /Sin nave asignada/ }).click();
+    await expect(dialog.locator('input[name="startDay"]')).toHaveValue(date(21));
+    await expect(dialog.locator('input[name="endDay"]')).toHaveValue(date(21));
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const agenda = page.getByRole("region", { name: "Agenda del mes" });
+    const mobile = agenda.locator(selector).filter({ hasText: "Aluminé" });
+    await expect(mobile).toContainText("Int. 12, Int. 24");
+    await mobile.click();
+    await expect(route.locator("[aria-current=date] time")).toHaveAttribute("datetime", date(18));
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.keyboard.press("Escape");
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 940 });
+      await page.goto(path + "&vista=chofer");
+      const rows = page.getByRole("region", { name: /Mes por chofer/ });
+      const unit = rows.locator("tr").filter({ hasText: "Chofer del club" }).locator(selector).filter({ hasText: "Villa Traful" });
+      await expect(unit).toContainText("Int. 12");
+      await expect(unit).not.toContainText("Int. 24");
+      await unit.click();
+      await expect(route.locator("[aria-current=date] time")).toHaveAttribute("datetime", date(17));
+      await page.keyboard.press("Escape");
+    }
+    await page.goto(path + "&nave=" + b.id);
+    await expect(page.locator(".monthly-calendar").locator(selector)).toHaveCount(4);
+    await expect(card(17)).not.toContainText("Int. 12");
+  } finally {
+    await db.specialTrip.deleteMany({ where: { client } });
+    await db.vehicle.deleteMany({ where: { id: { in: [a.id, b.id] } } });
+  }
+});
+
+test("el viaje de 60 días se ve en una fecha con muchas salidas y abre en la última jornada", async ({ page }) => {
+  const client = "Travesía " + token;
+  const first = sumarDias(fecha, -59);
+  const trip = await db.specialTrip.create({ data: {
+    client, serviceDate: new Date(first), endDate: new Date(fecha), legs: [], destinationSearch: "Centro",
+    payments: [], status: "PENDING", billingMode: "UNKNOWN", currency: "ARS"
+  } });
+  try {
+    await page.setViewportSize({ width: 390, height: 740 });
+    await page.goto("/admin/viajes-especiales/mes?mes=2040-09");
+    const agenda = page.getByRole("region", { name: "Agenda del mes" });
+    await agenda.getByRole("link", { name: /Travesía .*Día 60 de 60/ }).click();
+    const dialog = page.getByRole("dialog", { name: client });
+    const selected = dialog.locator("li[aria-current=date]");
+    await expect(selected.locator("time")).toHaveAttribute("datetime", fecha);
+    await expect(selected).toBeInViewport({ ratio: 0.8 });
+    await selected.getByRole("button", { name: /Sin nave asignada/ }).click();
+    await expect(dialog.locator('input[name="startDay"]')).toHaveValue(first);
+    await expect(dialog.locator('input[name="endDay"]')).toHaveValue(fecha);
+  } finally {
+    await db.specialTrip.delete({ where: { id: trip.id } });
+  }
 });

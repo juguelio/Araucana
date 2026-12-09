@@ -14,9 +14,9 @@ import { prisma } from "@/lib/db/prisma";
 import { dateOnly, horaDeMinutos, localInput, statuses, tripContactLabel } from "@/lib/special-trips/data";
 import { PREFIJO_PEDIDO_WEB, wherePedidoWebPendiente } from "@/lib/special-trips/pedido-web";
 import { dayInterval } from "@/lib/special-trips/conflicts";
-import { cantidadDias, esDeVariosDias, estadoDelDia, etiquetaRango, whereSolapa } from "@/lib/special-trips/rango";
+import { cantidadDias, esDeVariosDias, estadoDelDia, etiquetaRango, whereNoTerminado, whereSolapa } from "@/lib/special-trips/rango";
 import {
-  agruparPorMes, claveDia, condicionVista, etiquetaFecha, etiquetaGrupo, mesesConViajes, rangoMes, sumarDias,
+  agruparPorMes, claveDia, condicionVista, etiquetaFecha, etiquetaGrupo, fechaDeListado, mesesConViajes, rangoMes, sumarDias,
   tonoFila, vistaDe, vistas, vistasRapidas, type Vista
 } from "./listado";
 import { OrdenOculto } from "@/components/admin-list/encabezado-ordenable";
@@ -111,16 +111,32 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
   const porFecha = filtroMes ? "asc" : condicion.orden;
   const orden = leerOrden(COLUMNAS, { columna: "fecha", direccion: porFecha }, { orden: value("orden"), dir: value("dir") });
   const ordenElegido = Boolean(value("orden")) && orden.columna === value("orden");
+  const desdeHoy = !ordenElegido && !filtroMes && (vista === "todos" || vista === "pendientes");
   const page = Math.min(10000, Math.max(1, Number.parseInt(value("pagina"), 10) || 1));
-  const [vehicles, trips, count, dias, agenda, conteos] = await Promise.all([
-    prisma.vehicle.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    prisma.specialTrip.findMany({
-      where, skip: (page - 1) * porPagina, take: porPagina, orderBy: orderByDe(orden, porFecha),
+  const skip = (page - 1) * porPagina;
+  function buscar(filtro: Prisma.SpecialTripWhereInput, offset: number, take: number, criterio = orden) {
+    return prisma.specialTrip.findMany({
+      where: filtro, skip: offset, take, orderBy: orderByDe(criterio, porFecha),
       include: { assignments: {
         select: { vehicleId: true, startsAt: true, endsAt: true, driver: byDriver && driverFields, coDriver: byDriver && driverFields },
         orderBy: { startsAt: "asc" }
       } }
-    }),
+    });
+  }
+  async function viajesDePagina() {
+    if (!desdeHoy) return buscar(where, skip, porPagina);
+    // La página puede cruzar de los próximos viajes al historial. Se leen como máximo 50 viajes.
+    const vigentes = { AND: [where, whereNoTerminado(hoy)] };
+    const proximos = await buscar(vigentes, skip, porPagina);
+    if (proximos.length === porPagina) return proximos;
+    const saltarPasados = skip && !proximos.length ? Math.max(0, skip - await prisma.specialTrip.count({ where: vigentes })) : 0;
+    const pasados = await buscar({ AND: [where, condicionVista("pasados", hoy).where] },
+      saltarPasados, porPagina - proximos.length, { columna: "fecha", direccion: "desc" });
+    return [...proximos, ...pasados];
+  }
+  const [vehicles, trips, count, dias, agenda, conteos] = await Promise.all([
+    prisma.vehicle.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    viajesDePagina(),
     prisma.specialTrip.count({ where }),
     prisma.specialTrip.groupBy({ by: ["serviceDate"], _count: { _all: true } }),
     prisma.specialTripAssignment.findMany({
@@ -153,8 +169,10 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
   const hasta = Math.min(page * porPagina, count);
   const titulo = filtroMes ? `Viajes de ${meses.find((m) => m.clave === mes)?.label ?? mes}` : soloPedidosWeb ? "Pedidos web" : vistas[vista];
   const porMes = !byDriver && orden.columna === "fecha";
-  const grupos = byDriver ? [] : porMes ? agruparPorMes(trips) : [{ clave: "todos", fecha: hoy, items: trips }];
-  const choferes = byDriver ? agruparPorChofer(trips, vehicleId, orden.columna === "fecha" ? orden.direccion : undefined) : [];
+  const inicio = desdeHoy ? hoy : undefined;
+  const grupos = byDriver ? [] : porMes ? agruparPorMes(trips, inicio) : [{ clave: "todos", fecha: hoy, items: trips }];
+  const ordenChofer = orden.columna === "fecha" ? inicio ?? orden.direccion : undefined;
+  const choferes = byDriver ? agruparPorChofer(trips, vehicleId, ordenChofer) : [];
   const filtros = [q, status, vehicleId, mes].filter(Boolean).length;
 
   // Sólo se agrupan fechas consecutivas para respetar también los órdenes por cliente, destino, pasajeros y estado.
@@ -162,7 +180,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
     const days: AgendaDay[] = [];
     for (const trip of items) {
       const sale = claveDia(trip.serviceDate);
-      const date = trip.fechaAsignacion ?? sale;
+      const date = trip.fechaAsignacion ?? claveDia(fechaDeListado(trip, inicio));
       if (days.at(-1)?.date !== date) days.push({ date, href: `${base}/dia?fecha=${date}#listado-del-dia`, cards: [] });
       const vehicles = trip.assignments.map(a => naves.get(a.vehicleId) ?? "Nave");
       const { startsAt, endsAt } = dayInterval(date);
@@ -257,7 +275,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
         <p>Sin viajes para esta vista.</p>
         <Link href={byDriver ? `${base}?agrupar=chofer` : base}>Ver todos los viajes</Link>
       </div>}
-      {grupos.map(grupo => <div className="vesp-grupo" key={grupo.clave}>
+      {grupos.map(grupo => <div className="vesp-grupo" key={grupo.items[0]?.id ?? grupo.clave}>
         {porMes && (grupos.length > 1 || filtroMes === null) && <h3>{etiquetaGrupo(grupo.fecha)}</h3>}
         <TripAgenda days={diasDelListado(grupo.items)} today={claveDia(hoy)} />
       </div>)}

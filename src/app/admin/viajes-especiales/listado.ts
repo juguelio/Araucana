@@ -46,7 +46,7 @@ export function condicionVista(vista: Vista, hoy: Date): { where: Prisma.Special
     case "pendientes": return { where: { status: "PENDING" }, orden: "asc" };
     case "sinNave": return { where: { AND: [whereNoTerminado(hoy), { status: "CONFIRMED", assignments: { none: {} } }] }, orden: "asc" };
     case "realizados": return { where: { status: "COMPLETED" }, orden: "desc" };
-    case "todos": return { where: {}, orden: "desc" };
+    case "todos": return { where: {}, orden: "asc" };
     default: return { where: { AND: [whereNoTerminado(hoy), { status: { not: "CANCELLED" } }] }, orden: "asc" };
   }
 }
@@ -106,14 +106,20 @@ export function tonoFila(trip: { status: string; serviceDate: Date; endDate?: Da
   return { tono: "normal", label };
 }
 
+/** Los viajes que siguen en curso se muestran una sola vez, junto a los de hoy. */
+export function fechaDeListado(trip: { serviceDate: Date; endDate?: Date | null }, hoy?: Date) {
+  return hoy && trip.serviceDate < hoy && trip.endDate && trip.endDate >= hoy ? hoy : trip.serviceDate;
+}
+
 /** Agrupa las filas por mes conservando el orden en que llegaron. */
-export function agruparPorMes<T extends { serviceDate: Date }>(items: T[]) {
+export function agruparPorMes<T extends { serviceDate: Date }>(items: T[], hoy?: Date) {
   const grupos: { clave: string; fecha: Date; items: T[] }[] = [];
   for (const item of items) {
-    const clave = claveDia(item.serviceDate).slice(0, 7);
+    const fecha = fechaDeListado(item, hoy);
+    const clave = claveDia(fecha).slice(0, 7);
     const ultimo = grupos.at(-1);
     if (ultimo?.clave === clave) ultimo.items.push(item);
-    else grupos.push({ clave, fecha: item.serviceDate, items: [item] });
+    else grupos.push({ clave, fecha, items: [item] });
   }
   return grupos;
 }

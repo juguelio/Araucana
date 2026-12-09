@@ -88,7 +88,8 @@ export async function loadSchoolAgenda(filters: SchoolFilters, today: string, mo
   const start = fechaUTC(today)!;
   const day = fecha ? fechaUTC(fecha) : null;
   const period = { todos: undefined, pasados: { lt: start }, hoy: start, proximos: { gte: start } }[vista];
-  const order = month || vista === "proximos" ? "asc" : "desc";
+  const order = !month && vista === "pasados" ? "desc" : "asc";
+  const fromToday = !month && vista === "todos" ? today : undefined;
   const plain = !month && !day && !search && (filtro === "todos" || filtro === "falta");
   // La entrada habitual solo busca las fechas y cantidades del historial. Se cargan los detalles de la página visible.
   const counts = plain ? await prisma.schoolRun.groupBy({
@@ -97,7 +98,7 @@ export async function loadSchoolAgenda(filters: SchoolFilters, today: string, mo
       OR: [{ vehicleId: null }, { driverId: null }, { extraUnits: { some: { driverId: null } } }]
     }) }
   }) : [];
-  const paging = plain ? paginateDays(counts.map(group => ({ date: dateKey(group.serviceDate), count: group._count._all })), pagina) : null;
+  const paging = plain ? paginateDays(counts.map(group => ({ date: dateKey(group.serviceDate), count: group._count._all })), pagina, fromToday) : null;
   const range = month ?? day ?? (paging ? { in: paging.dates.map(date => new Date(date)) } : period);
   const runs = await prisma.schoolRun.findMany({
     where: range ? { serviceDate: range } : {},
@@ -114,7 +115,7 @@ export async function loadSchoolAgenda(filters: SchoolFilters, today: string, mo
     selected.get(date)!.push(run);
   }
   const pagination = paging ?? (!month && filtro === "todos"
-    ? paginateDays([...selected].map(([date, rows]) => ({ date, count: rows.length })), pagina) : null);
+    ? paginateDays([...selected].map(([date, rows]) => ({ date, count: rows.length })), pagina, fromToday) : null);
   const dates = pagination?.dates ?? [...selected.keys()];
   const days: ServiceDays = new Map();
   // Se limita cada consulta de ocupación a un mes, aun cuando se busque en el historial.
@@ -131,7 +132,8 @@ export async function loadSchoolAgenda(filters: SchoolFilters, today: string, mo
     const rows = rowsForDay(date, all.get(date)!, visible, operations.get(key)!).filter(row => matchesStatus(row, filtro));
     if (rows.length) days.set(date, rows);
   }
-  const result = pagination ?? paginateDays([...days].map(([date, rows]) => ({ date, count: rows.length })), pagina);
-  if (!month && !pagination) for (const date of days.keys()) if (!result.dates.includes(date)) days.delete(date);
-  return { days, ...result };
+  const result = pagination ?? paginateDays([...days].map(([date, rows]) => ({ date, count: rows.length })), pagina, fromToday);
+  // Los filtros de conflicto y revisión se aplican después de calcular cada jornada.
+  const visibleDays = !month && !pagination ? new Map(result.dates.map(date => [date, days.get(date)!])) : days;
+  return { days: visibleDays, ...result };
 }
