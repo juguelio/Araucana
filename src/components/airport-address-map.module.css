@@ -64,6 +64,9 @@
 
 .suggestions {
   display: grid;
+  max-height: min(40dvh, 340px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   margin: 0;
   padding: 4px;
   list-style: none;

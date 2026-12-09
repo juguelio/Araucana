@@ -63,6 +63,27 @@ async function vueloConTresLugares(direction: "ARRIVAL" | "DEPARTURE") {
   return number;
 }
 
+test("recorre las esquinas de Perito Moreno y filtra por el comienzo de la segunda calle", async ({ page }) => {
+  await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
+  await page.locator('[data-campo="ARRIVAL"]').click();
+  await page.locator(".trip-search-flight").filter({ hasText: numbers.ARRIVAL }).click();
+  const search = page.getByRole("combobox", { name: "Hotel, cabaña o dirección" });
+  await search.fill("Perito Moreno y");
+  const options = page.getByRole("listbox", { name: "Sugerencias de lugares" }).getByRole("option");
+  await expect(options.filter({ hasText: "Acceso a Cascada Chica" })).toHaveCount(1);
+  await expect(options.filter({ hasText: "Coronel Díaz" })).toHaveCount(1);
+  const fontanive = options.filter({ hasText: "Juan Carlos Fontanive" });
+  await expect(fontanive).toHaveText([/Cruce más al oeste/, /Cruce más al este/]);
+  await search.press("ArrowUp");
+  await expect(options.last()).toHaveAttribute("aria-selected", "true");
+  await expect(options.last()).toBeInViewport();
+  await search.fill("P. Moreno y Los R");
+  await expect(options).toHaveCount(2);
+  await options.filter({ hasText: "Los Rosales" }).click();
+  await expect(page.locator('input[name="pickupAddress"]')).toHaveValue("Perito Moreno y Los Rosales, San Martín de los Andes");
+  await expect(page.getByTitle(/Arrastrá el marcador para ajustar el punto|Punto marcado para el traslado/)).toBeVisible();
+});
+
 for (const corner of ["Los Robles y Perito Moreno", "Los Cipreses y Amancay", "Quela y Quiñe"]) {
   test(`elige la esquina de ${corner} como punto de destino`, async ({ page }) => {
     await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);

@@ -43,11 +43,12 @@ export function prioritizeLocalPlaces<T>(places: T[], label: (place: T) => strin
 
 export function intersectionStreets(query: string) {
   const streets = query.split(",", 1)[0].trim().replace(/^(?:la\s+)?(?:esquina|esq\.?)\s+(?:de\s+)?/i, "");
-  const explicit = streets.split(/\s+(?:esquina|esq\.?)(?:\s+(?:con|de))?\s+|\s*&\s*/i);
-  return explicit.length > 1 ? explicit : streets.split(/\s+y\s+/i);
+  // Conservar la segunda parte vacía para poder pedir todas las esquinas de una calle.
+  const explicit = streets.split(/\s+(?:esquina|esq\.?)(?:\s+(?:con|de))?(?:\s+|$)|\s*&\s*/i);
+  return explicit.length > 1 ? explicit : streets.split(/\s+y(?:\s+|$)/i);
 }
 
 export function isIntersectionQuery(query: string) {
   const parts = intersectionStreets(query);
-  return parts.length === 2 && parts.every((part) => part.trim().length >= 2);
+  return parts.length === 2 && parts[0].trim().length >= 2;
 }

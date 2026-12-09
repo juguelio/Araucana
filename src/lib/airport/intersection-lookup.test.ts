@@ -1,9 +1,64 @@
 import { afterEach, expect, it, vi } from "vitest";
 import osm from "./data/sma-osm-intersections.json";
+import lines from "./data/sma-street-lines.json";
 import { lookupAirportIntersection } from "./intersection-lookup";
 import { distanciaMetros } from "./paihuen";
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("permite recorrer en ambos sentidos todas las esquinas del casco urbano de GeoRef y OSM", async () => {
+  const fetchProvider = vi.fn();
+  vi.stubGlobal("fetch", fetchProvider);
+  const endpoints = new Map<string, Set<string>>();
+  for (const [street, blocks] of Object.entries(lines.roads)) {
+    for (const block of blocks) {
+      for (const point of [block.slice(0, 2), block.slice(-2)]) {
+        const key = point.join(",");
+        if (!endpoints.has(key)) endpoints.set(key, new Set());
+        endpoints.get(key)!.add(street);
+      }
+    }
+  }
+  const geo = Array.from(endpoints, ([key, names]) => ({ point: key.split(",").map(Number), streets: [...names] }));
+  const lists = new Map<string, Awaited<ReturnType<typeof lookupAirportIntersection>>>();
+  for (const { point: [lat, lng], streets } of [...geo, ...osm.nodes]) {
+    if (streets.length < 2 || lat < -40.165 || lat > -40.145 || lng < -71.365 || lng > -71.333) continue;
+    for (const first of streets) {
+      if (!lists.has(first)) lists.set(first, await lookupAirportIntersection(`${first} y, Centro`));
+      const near = (match: { point: [number, number] }) => distanciaMetros(match.point, [lat, lng]) < 25;
+      expect(lists.get(first)!.some(near), `${first} en ${lat}, ${lng}`).toBe(true);
+      for (const second of streets) {
+        if (first === second) continue;
+        const query = `${first} y ${second}, Centro`;
+        expect((await lookupAirportIntersection(query)).some(near), query).toBe(true);
+      }
+    }
+  }
+  expect(lists.size).toBeGreaterThan(100);
+  expect(fetchProvider).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["Cascada Chica y P. Moreno", [-40.1482335, -71.3355408]],
+  ["Pto Moreno esq. Cnel Díaz", [-40.1570661, -71.3585253]],
+  ["Perito Moreno y Tte. Cnel. Pérez", [-40.155354, -71.353355]],
+  ["Av. San Martín y Paso del Centenario", [-40.1588615, -71.3568592]],
+  ["Gral Roca y Paso del Centenario", [-40.1579107, -71.3573477]],
+  ["Cap. Drury y José Calderón", [-40.152936, -71.353133]],
+  ["San Martín y Belgrano, Centro, SMA", [-40.1565, -71.349663]]
+])("resuelve «%s» en el casco urbano", async (query, point) => {
+  const fetchProvider = vi.fn();
+  vi.stubGlobal("fetch", fetchProvider);
+  await expect(lookupAirportIntersection(query)).resolves.toMatchObject([{ point }]);
+  expect(fetchProvider).not.toHaveBeenCalled();
+});
+
+it("ofrece las dos calles de un cruce triple y no inventa una conexión entre calles paralelas", async () => {
+  vi.stubGlobal("fetch", vi.fn());
+  const matches = await lookupAirportIntersection("Av. San Martín y");
+  expect(matches.filter(({ label }) => /Koessler|Curruhuinca/.test(label))).toHaveLength(2);
+  await expect(lookupAirportIntersection("Perito Moreno y San Martín, Centro")).resolves.toEqual([]);
+});
 
 it("encuentra cada par de calles del mapa municipal en ambos órdenes sin consultar la red", async () => {
   const fetchProvider = vi.fn();

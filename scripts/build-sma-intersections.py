@@ -11,6 +11,10 @@ source = sys.argv[1]
 target = Path(__file__).resolve().parents[1] / "src/lib/airport/data/sma-osm-intersections.json"
 municipality = 3340828  # Municipio de San Martín de los Andes, incluidos los barrios fuera del casco.
 roads = set("motorway trunk primary secondary tertiary residential living_street unclassified service".split())
+# El acceso sin nombre cruza el límite de Cascada Chica (relación OSM 18569995).
+# Se identifica la entrada sobre Perito Moreno, antes del portón, no el camino interior.
+# Zonificación de Catastro: https://wpsmandes.neuquen.gob.ar/147-2/
+entrances = {1352238599: "Acceso a Cascada Chica"}
 
 
 def municipal_boundary():
@@ -38,11 +42,11 @@ points = {}
 ways = osmium.FileProcessor(source).with_locations().with_filter(osmium.filter.EntityFilter(osmium.osm.WAY))
 for way in ways.with_filter(osmium.filter.KeyFilter("highway")):
     tags = way.tags
-    name = tags.get("name", "").strip()
+    name = tags.get("name", "").strip() or entrances.get(way.id, "")
     if not name or name.lower() in ("sin nombre", "paseo sin nombre") or tags.get("area") == "yes":
         continue
     highway = tags["highway"].removesuffix("_link")
-    if highway not in roads and highway != "pedestrian":
+    if highway not in roads and highway not in ("pedestrian", "footway", "steps"):
         continue
     access = next((tags[k] for k in ("motor_vehicle", "vehicle", "access") if k in tags), "yes")
     if access in ("private", "no") or tags.get("service") in ("driveway", "parking_aisle", "emergency_access"):
@@ -55,7 +59,7 @@ for way in ways.with_filter(osmium.filter.KeyFilter("highway")):
             if highway in roads:
                 points[node.ref] = (node.lat, node.lon)
 
-# Una peatonal sólo sirve como referencia si al cruce también llega una calle vehicular.
+# Un paso peatonal o escalera con nombre sólo sirve si también llega una calle vehicular.
 nodes = [dict(id=ref, point=point, streets=sorted(names[ref])) for ref, point in sorted(points.items())
          if len(names[ref]) >= 2 and inside(*point)]
 with osmium.io.Reader(source) as reader:

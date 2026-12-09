@@ -21,6 +21,7 @@ export type PickupPrecision = "exact" | "interpolated" | "street" | "none";
 
 export type AirportPlaceSuggestion = {
   label: string;
+  detail?: string;
   precision: PickupPrecision;
   /**
    * `null` cuando el nomenclador municipal confirma el domicilio pero ningún
@@ -417,6 +418,7 @@ export async function suggestProviderAirportPlaces(query: string, signal: AbortS
     if (corners.length > 0) {
       return corners.map((corner) => ({ ...corner, approximate: false, precision: "exact" as const }));
     }
+    if (!intersectionStreets(query)[1]) return [];
   }
 
   const search = query.replace(/^barrio\s+/i, "");

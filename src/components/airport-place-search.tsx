@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { searchSharedPlaces, resolveGoogleSuggestion, type AirportSearchOption as Suggestion } from "@/lib/airport/client-place-suggestions";
+import { isIntersectionQuery } from "@/lib/airport/place-search-area";
 import { isInsideAirportPickupZone, type AirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
 import type { AirportPlaceSuggestion, PickupPrecision } from "@/lib/airport/place-suggestions";
 import type { StreetOption } from "@/lib/airport/street-address";
@@ -89,6 +90,7 @@ type AirportPlaceSearchProps = {
 export function AirportPlaceSearch({ coverage, useGoogle, disabled, onChange, onSelect, onUseText }: AirportPlaceSearchProps) {
   const inputId = useId();
   const listId = `${inputId}-options`;
+  const list = useRef<HTMLUListElement>(null);
   const streetListId = `${inputId}-streets`;
   const token = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
   const selectionVersion = useRef(0);
@@ -114,6 +116,10 @@ export function AirportPlaceSearch({ coverage, useGoogle, disabled, onChange, on
   const [manualError, setManualError] = useState("");
   const [resolving, setResolving] = useState(false);
   const open = focused && suggestions.length > 0;
+
+  useEffect(() => {
+    if (open && activeIndex >= 0) list.current?.children[activeIndex]?.scrollIntoView({ block: "nearest" });
+  }, [open, activeIndex]);
 
   useEffect(() => () => { selectionVersion.current++; selectionRequest.current?.abort(); }, []);
 
@@ -315,6 +321,9 @@ export function AirportPlaceSearch({ coverage, useGoogle, disabled, onChange, on
           setEmptySearch(false);
           onChange();
         }} />
+      {focused && !isIntersectionQuery(query) && !/\d/.test(query) ? (
+        <p className="muted">Para ver todas las esquinas de una calle, escribí su nombre seguido de «y».</p>
+      ) : null}
       {searching ? <p className="muted" role="status">Buscando lugares…</p> : null}
       {locatingLodging ? <p className="muted" role="status">Ubicando la dirección del alojamiento…</p> : null}
       {selectionMessage ? <p className="muted" role="status">{selectionMessage}</p> : null}
@@ -338,13 +347,14 @@ export function AirportPlaceSearch({ coverage, useGoogle, disabled, onChange, on
       ) : null}
       {open ? (
         <>
-          <ul id={listId} role="listbox" aria-label="Sugerencias de lugares" className={styles.suggestions}>
+          <ul ref={list} id={listId} role="listbox" aria-label="Sugerencias de lugares" className={styles.suggestions}>
             {suggestions.map((suggestion, index) => (
               <li key={suggestion.source === "google" ? suggestion.placeId : suggestion.lodgingId ?? `${suggestion.label}:${suggestion.point ?? "sin-punto"}`}
                 id={`${listId}-${index}`} role="option" aria-selected={index === activeIndex}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => { if (!disabled) void choose(suggestion); }}>
                 <SuggestionLabel suggestion={suggestion} />
+                {suggestion.source !== "google" && suggestion.detail ? <small>{suggestion.detail}</small> : null}
                 {suggestion.source !== "google" && suggestion.precision === "none" ? <small>{suggestion.source === "municipal" ? "Directorio de Turismo · Confirmá la ubicación al elegirlo" : "Ubicá el punto en el mapa"}</small> : null}
                 {suggestion.source !== "google" && suggestion.precision === "street" ? <small>{suggestion.source === "municipal" ? "Referencia de zona: ajustá el punto" : "Encontramos la calle, no la altura: ajustá el punto"}</small> : null}
                 {suggestion.source !== "google" && suggestion.precision === "interpolated" ? <small>Referencia aproximada</small> : null}

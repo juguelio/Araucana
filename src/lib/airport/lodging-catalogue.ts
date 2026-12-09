@@ -2,7 +2,7 @@ import { getVerifiedLodgingLocation } from "./lodging-locations";
 import catalogue from "./data/sma-lodgings.json";
 import complementary from "./data/sma-lodgings-complementary.json";
 import imported from "./data/sma-lodgings-imported.json";
-import { airportSearchLocality, isIntersectionQuery, normalizePlaceText, splitPlaceQuery } from "./place-search-area";
+import { airportSearchLocality, intersectionStreets, isIntersectionQuery, normalizePlaceText, splitPlaceQuery } from "./place-search-area";
 import type { AirportPlaceSuggestion } from "./place-suggestions";
 
 export const municipalLodgings = catalogue.lodgings;
@@ -157,6 +157,8 @@ export function findMunicipalLodgings(query: string, limit?: number) {
 }
 
 export function suggestMunicipalLodgings(query: string): AirportPlaceSuggestion[] {
+  // «Perito Moreno y» pide las esquinas, no los alojamientos de esa calle.
+  if (intersectionStreets(query)[1] === "") return [];
   return findMunicipalLodgings(query).map(municipalLodgingSuggestion);
 }
 

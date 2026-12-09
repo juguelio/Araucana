@@ -70,6 +70,29 @@ it("conserva los cruces de las dos calles conocidas como San Martín", async () 
   expect(fetchProvider).not.toHaveBeenCalled();
 });
 
+it("lista las esquinas de Perito Moreno y filtra la segunda calle sin pedirle datos a un proveedor", async () => {
+  const fetchProvider = vi.fn();
+  vi.stubGlobal("fetch", fetchProvider);
+  const signal = new AbortController().signal;
+  const matches = await suggestionsWithCatalogue("Perito Moreno y", signal);
+  expect(matches.every(place => place.label.startsWith("Perito Moreno y ") && place.precision === "exact")).toBe(true);
+  expect(matches.filter(place => place.label.includes("Ruta Provincial 48"))).toHaveLength(1);
+  expect(matches.filter(place => place.label.includes("Fontanive"))).toMatchObject([
+    { detail: "Cruce más al oeste", point: [-40.151774, -71.342725] },
+    { detail: "Cruce más al este", point: [-40.151188, -71.340986] }
+  ]);
+  expect(matches.length).toBeGreaterThanOrEqual(25);
+  await expect(suggestionsWithCatalogue("P. Moreno esq.", signal, "private")).resolves.toEqual(matches);
+  await expect(suggestionsWithCatalogue("Perito Moreno y Los R", signal)).resolves.toMatchObject([
+    { label: "Perito Moreno y Los Robles, San Martín de los Andes" },
+    { label: "Perito Moreno y Los Rosales, San Martín de los Andes" }
+  ]);
+  await expect(suggestionsWithCatalogue("Los Robles y P. Mor", signal)).resolves.toMatchObject([
+    { label: "Los Robles y Perito Moreno, San Martín de los Andes" }
+  ]);
+  expect(fetchProvider).not.toHaveBeenCalled();
+});
+
 it.each([
   ["los robles y perito moreno", "Los Robles y Perito Moreno"],
   ["P Moreno y Los Robles", "Perito Moreno y Los Robles"],
