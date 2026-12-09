@@ -28,7 +28,8 @@ describe("comprobantes HEIC de iPhone", () => {
   });
 
   it("aplica también al JPG convertido el límite de tamaño del comprobante", async () => {
-    await expect(normalizeReceipt(photo(), 500)).rejects.toMatchObject({ code: "VALIDATION_ERROR", message: expect.stringMatching(/convertida es demasiado grande/) });
+    const jpeg = await normalizeReceipt(photo());
+    await expect(normalizeReceipt(photo(), { maxSizeBytes: jpeg.size - 1 })).rejects.toMatchObject({ code: "VALIDATION_ERROR", message: expect.stringMatching(/convertida es demasiado grande/) });
   });
 
   it("rechaza una foto demasiado grande antes de cargar el decodificador", async () => {

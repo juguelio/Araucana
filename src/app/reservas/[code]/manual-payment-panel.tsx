@@ -1,11 +1,13 @@
 "use client";
 
-import { useActionState, useEffect, useState, type FormEvent } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { ManualBankDetails } from "@/lib/payments/manual-bank-details";
 import { DESPUES_DE_SUBIR, pasosDePago } from "@/lib/payments/instrucciones-de-pago";
-import { receiptAccept, receiptFormatsHelp, validateReceiptFile } from "@/lib/payments/receipt-validation";
+import { ReceiptFile } from "@/components/receipt-file";
+import { receiptImageHelp } from "@/lib/payments/receipt-image";
+import { receiptFormatsHelp } from "@/lib/payments/receipt-validation";
 import { uploadManualPaymentReceiptAction, type UploadReceiptState } from "./actions";
 
 type ManualPaymentPanelProps = {
@@ -55,7 +57,6 @@ export function ManualPaymentPanel({ reservationCode, existingReceipt, bankDetai
   total, shortCode, rejected = false }: ManualPaymentPanelProps) {
   const recibido = Boolean(existingReceipt?.fileName) && !rejected;
   const router = useRouter();
-  const [clientError, setClientError] = useState("");
   const initialState: UploadReceiptState = {
     ok: false,
     message: ""
@@ -67,26 +68,6 @@ export function ManualPaymentPanel({ reservationCode, existingReceipt, bankDetai
       router.refresh();
     }
   }, [router, state.ok]);
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    setClientError("");
-    const formData = new FormData(event.currentTarget);
-    const receipt = formData.get("receipt");
-
-    if (!(receipt instanceof File)) {
-      setClientError("Subí un comprobante válido.");
-      event.preventDefault();
-      return;
-    }
-
-    const validationError = disabilityDocument && receipt.size > 4 * 1024 * 1024
-      ? "El comprobante no puede superar 4 MB."
-      : validateReceiptFile(receipt);
-    if (validationError) {
-      setClientError(validationError);
-      event.preventDefault();
-    }
-  }
 
   return (
     <section className="plain-card manual-payment-panel">
@@ -149,22 +130,13 @@ export function ManualPaymentPanel({ reservationCode, existingReceipt, bankDetai
         </p>
       ) : null}
 
-      {receiptUploadEnabled ? <form className="receipt-form" action={formAction} onSubmit={handleSubmit}>
+      {receiptUploadEnabled ? <form className="receipt-form" action={formAction}>
         <input type="hidden" name="code" value={reservationCode} />
-        <label>
-          {recibido ? "¿Te equivocaste de archivo? Subí otro" : "Comprobante"}
-          <input
-            name="receipt"
-            type="file"
-            accept={receiptAccept}
-            onChange={() => setClientError("")}
-            required
-          />
-        </label>
-        <small className="muted">{receiptFormatsHelp} Si tu banco no da comprobante, sirve una captura de la pantalla de la transferencia.</small>
-        {clientError || state.message ? (
-          <p className={clientError || !state.ok ? "error" : "success"} role="status">
-            {clientError || state.message}
+        <ReceiptFile name="receipt" label={recibido ? "¿Te equivocaste de archivo? Subí otro" : "Comprobante"} disabilityDocument={disabilityDocument} />
+        <small className="muted">{disabilityDocument ? receiptFormatsHelp : receiptImageHelp + " Si tu banco no da comprobante, sirve una captura de la transferencia."}</small>
+        {state.message ? (
+          <p className={state.ok ? "success" : "error"} role="status">
+            {state.message}
           </p>
         ) : null}
         <SubmitButton />

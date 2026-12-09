@@ -50,7 +50,7 @@ export function ComprobanteViewer({ href, fileName, subido }: ComprobanteViewerP
           {subido && <small>Subido el {subido}</small>}
         </div>
         <a className="table-link" href={href} target="_blank" rel="noopener noreferrer">
-          Abrir original <span aria-hidden="true">↗</span>
+          Abrir archivo <span aria-hidden="true">↗</span>
         </a>
       </figcaption>
       {tipo === "imagen" ? (

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import sharp from "sharp";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { createReservationShortCode } from "../../src/lib/booking/codes";
 
@@ -593,6 +594,36 @@ test("Por cobrar permite elegir, cambiar y quitar el comprobante con las accione
   await expect(modal.getByText("Elegir archivo", { exact: true })).toBeVisible();
 });
 
+test("comprime la foto antes de enviarla y respeta «Solo adjuntar» aunque se pulse de inmediato", async ({ page }) => {
+  const code = codes.comprobante;
+  await page.goto(`/admin/reservas/${code}/editar`);
+  const panel = page.getByRole("region", { name: "Pago y comprobante" });
+  const input = panel.getByLabel("Comprobante (opcional)");
+  // PNG sin comprimir, mayor que el límite de la función. No se envían datos reales a Blob.
+  const buffer = await sharp({ create: { width: 1200, height: 1800, channels: 3, background: "#f0f0e0" } })
+    .png({ compressionLevel: 0 }).toBuffer();
+  expect(buffer.length).toBeGreaterThan(4.5 * 1024 * 1024);
+  await input.evaluate(field => {
+    const form = (field as HTMLInputElement).form!;
+    form.addEventListener("formdata", event => {
+      const file = event.formData.get("receipt") as File;
+      form.dataset.sent = JSON.stringify([file.name, file.type, file.size]);
+    });
+    // Hacer clic en el mismo turno del cambio, antes de que termine el decodificador.
+    document.addEventListener("change", () => {
+      const button = Array.from(form.querySelectorAll("button")).find(b => b.textContent === "Solo adjuntar comprobante")!;
+      button.click();
+    }, { once: true });
+  });
+  await input.setInputFiles({ name: "comprobante.png", mimeType: "image/png", buffer });
+  await expect(panel.getByRole("alert")).toContainText(/carga de comprobantes no está disponible/);
+  const [name, type, bytes] = JSON.parse((await input.evaluate(el => (el as HTMLInputElement).form!.dataset.sent))!);
+  expect([name, type]).toEqual(["comprobante.jpg", "image/jpeg"]);
+  expect(bytes).toBeGreaterThan(0);
+  expect(bytes).toBeLessThan(768 * 1024);
+  expect((await db.reservation.findUniqueOrThrow({ where: { code }, include: { payment: true } })).payment?.status).toBe("PENDING");
+});
+
 test("el estado y el acceso directo muestran el comprobante junto a la decisión de pago", async ({ page }) => {
   const code = codes.porValidar;
   const ruta = `/admin/reservas/${code}/comprobante`;
@@ -604,7 +635,7 @@ test("el estado y el acceso directo muestran el comprobante junto a la decisión
     for (const [width, height] of [[1309, 790], [375, 667]]) {
       await page.setViewportSize({ width, height });
       await expect(modal.getByRole("img", { name: "Comprobante pago.png" })).toBeInViewport({ ratio: 1 });
-      await expect(modal.getByRole("link", { name: "Abrir original" })).toHaveAttribute("href", ruta);
+      await expect(modal.getByRole("link", { name: "Abrir archivo" })).toHaveAttribute("href", ruta);
       await expect(modal.getByRole("button", { name: "Rechazar comprobante" })).toBeInViewport({ ratio: 1 });
       await comprobarSinScroll(modal);
     }
@@ -769,11 +800,11 @@ test("sólo administración puede ver y validar la documentación en ambas ficha
       const panel = page.getByRole("region", { name: "Pago y comprobante" });
       await expect(panel).toContainText("Sin cargo");
       if (admin) {
-        await expect(panel.getByRole("link", { name: "Abrir original" })).toBeVisible();
+        await expect(panel.getByRole("link", { name: "Abrir archivo" })).toBeVisible();
         await expect(panel.getByRole("button", { name: "Aprobar documentación" })).toBeEnabled();
         await expect(panel.getByRole("button", { name: "Rechazar documentación" })).toBeEnabled();
       } else {
-        await expect(panel.getByRole("link", { name: "Abrir original" })).toHaveCount(0);
+        await expect(panel.getByRole("link", { name: "Abrir archivo" })).toHaveCount(0);
         await expect(panel.locator("button, input[type=file]")).toHaveCount(0);
         expect(await page.content()).not.toContain(archivo);
       }

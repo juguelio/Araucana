@@ -22,7 +22,7 @@ export function ReceiptUploadForm({ code, replace, documentacion = false }: { co
   return (
     <form className="reservas-modal-form reservas-adjuntar" action={action}>
       <input type="hidden" name="code" value={code} />
-      <CampoComprobante label={replace ? "Reemplazar comprobante" : "Archivo del comprobante"} limiteMB={documentacion ? 4 : undefined} required />
+      <CampoComprobante label={replace ? "Reemplazar comprobante" : "Archivo del comprobante"} documentacion={documentacion} required />
       {state.message ? (
         <p className={state.ok ? "reservas-modal-ok" : "error"} role={state.ok ? "status" : "alert"}>
           {state.message}

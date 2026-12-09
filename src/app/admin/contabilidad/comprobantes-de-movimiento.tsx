@@ -1,6 +1,7 @@
 "use client";
 
-import { receiptAccept, receiptFormatsHelp } from "@/lib/payments/receipt-validation";
+import { ReceiptFile } from "@/components/receipt-file";
+import { receiptImageHelp } from "@/lib/payments/receipt-image";
 import type { ComprobanteGuardado } from "@/lib/accounting/attachments";
 import { attachReceiptAction, deleteReceiptAction } from "./actions";
 
@@ -39,11 +40,8 @@ export function ComprobantesDeMovimiento({ target, targetId, comprobantes, volve
             <input type="hidden" name="target" value={target} />
             <input type="hidden" name="targetId" value={targetId} />
             <input type="hidden" name="volver" value={volver} />
-            <label>
-              Archivo
-              <input type="file" name="file" accept={receiptAccept} required />
-            </label>
-            <small className="muted">{receiptFormatsHelp} Hasta 10 MB.</small>
+            <ReceiptFile name="file" label="Archivo" />
+            <small className="muted">{receiptImageHelp}</small>
             <button className="ghost-button" type="submit">Subir</button>
           </form>
           {hay ? (

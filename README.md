@@ -58,6 +58,8 @@ Configurar en el entorno del servidor los datos bancarios reales: `MANUAL_PAYMEN
 
 El servidor valida tamaño, MIME y firma inicial del archivo. Esta comprobación no equivale a análisis antivirus ni a validación completa del documento. La API comprueba acceso, estado de la reserva y almacenamiento antes de leer el archivo, y vuelve a comprobarlos antes de almacenar; se intenta eliminar el blob nuevo si falla la asociación y el anterior tras reemplazarlo. Un fallo externo de limpieza requiere revisión operativa de blobs huérfanos.
 
+Los formularios de reservas y contabilidad aceptan fotos de hasta 10 MB. El navegador comprime las imágenes pesadas y limita el archivo enviado a 4 MB para dejar margen al formulario en Vercel. Los PDF se envían sin cambios y tienen el mismo límite de 4 MB. El servidor convierte los HEIC a JPG y reduce las imágenes pesadas que llegan por la API. Se guarda una sola versión del comprobante. Los archivos anteriores conservan su formato y tamaño.
+
 ## E2E con base aislada
 
 `npm run test:e2e` ya no ejecuta migraciones ni seed. Requiere `E2E_DATABASE_URL` de un branch de prueba distinto de `DATABASE_URL` y `E2E_ISOLATED_DATABASE=1`. Preparar explícitamente esquema y fixtures en esa base aislada, incluyendo la ruta Villa Traful con una salida futura. No reutiliza el servidor de desarrollo existente. El servidor de prueba se levanta en el puerto de `PLAYWRIGHT_BASE_URL` (por defecto `http://localhost:3000`), que tiene que estar libre, y siempre recibe `E2E_DATABASE_URL` como `DATABASE_URL`. No usar una base de clientes ni un servidor remoto.

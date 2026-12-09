@@ -33,10 +33,11 @@ export async function assertReceiptUploadAllowed(code: string, request?: Request
 export async function uploadReservationReceipt(code: string, receipt: File, request?: Request, actor?: AuditActor | null) {
   const reservation = await assertReceiptUploadAllowed(code, request);
   const disabilityDocument = reservation.payment?.provider === DISABILITY_DOCUMENT_PROVIDER;
-  if (disabilityDocument && receipt.size > 4 * 1024 * 1024) {
+  const maxSizeBytes = disabilityDocument ? 4 * 1024 * 1024 : undefined;
+  if (maxSizeBytes && receipt.size > maxSizeBytes) {
     throw new ApiError("VALIDATION_ERROR", "El comprobante no puede superar 4 MB.", 400);
   }
-  const normalized = await normalizeReceipt(receipt, disabilityDocument ? 4 * 1024 * 1024 : undefined);
+  const normalized = await normalizeReceipt(receipt, { disabilityDocument, maxSizeBytes });
   const stored = await storeManualPaymentReceipt(code, normalized, disabilityDocument);
   let result: Awaited<ReturnType<typeof attachManualPaymentReceipt>>;
   try {

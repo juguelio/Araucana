@@ -1,29 +1,16 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import { receiptAccept, receiptFormatsHelp, receiptUploadConfig } from "@/lib/payments/receipt-validation";
+import { useId } from "react";
+import { useReceiptFile } from "@/components/receipt-file";
+import { receiptImageHelp } from "@/lib/payments/receipt-image";
+import { receiptFormatsHelp } from "@/lib/payments/receipt-validation";
 import styles from "./campo-comprobante.module.css";
 
-type Props = { label: string; required?: boolean; limiteMB?: number };
+type Props = { label: string; required?: boolean; documentacion?: boolean };
 
-export function CampoComprobante({ label, required = false, limiteMB = receiptUploadConfig.maxSizeBytes / 1024 ** 2 }: Props) {
+export function CampoComprobante({ label, required = false, documentacion = false }: Props) {
   const id = useId();
-  const input = useRef<HTMLInputElement>(null);
-  const [nombre, setNombre] = useState("");
-
-  useEffect(() => {
-    const form = input.current?.form;
-    const limpiar = () => setNombre("");
-    form?.addEventListener("reset", limpiar);
-    return () => form?.removeEventListener("reset", limpiar);
-  }, []);
-
-  function quitar() {
-    if (!input.current) return;
-    input.current.value = "";
-    setNombre("");
-    input.current.focus();
-  }
+  const { inputProps, name: nombre, feedback, clear } = useReceiptFile(documentacion);
 
   return (
     <div className={styles.campo}>
@@ -37,16 +24,15 @@ export function CampoComprobante({ label, required = false, limiteMB = receiptUp
           </svg>
           <div className={styles.texto}>
             <strong>{nombre || <><span>Elegir archivo</span><span className={styles.arrastrar}> o arrastrarlo acá</span></>}</strong>
-            {nombre && <small>Cambiar archivo</small>}
+            {feedback ?? (nombre && <small>Cambiar archivo</small>)}
             <small id={`${id}-ayuda`} className={nombre ? "sr-only" : undefined}>
-              {receiptFormatsHelp} <span className={styles.limite}>Hasta {limiteMB} MB.</span>
+              {documentacion ? receiptFormatsHelp + " Hasta 4 MB." : receiptImageHelp}
             </small>
           </div>
-          <input id={id} ref={input} type="file" name="receipt" accept={receiptAccept} required={required}
-            aria-describedby={`${id}-ayuda`} title={nombre || "Elegir comprobante"}
-            onChange={event => setNombre(event.currentTarget.files?.[0]?.name ?? "")} />
+          <input {...inputProps} id={id} name="receipt" required={required}
+            aria-describedby={`${id}-ayuda`} title={nombre || "Elegir comprobante"} />
         </div>
-        {nombre && <button className={styles.quitar} type="button" onClick={quitar} aria-label="Quitar archivo seleccionado" title="Quitar archivo seleccionado">×</button>}
+        {nombre && <button className={styles.quitar} type="button" onClick={clear} aria-label="Quitar archivo seleccionado" title="Quitar archivo seleccionado">×</button>}
       </div>
     </div>
   );

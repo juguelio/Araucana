@@ -35,7 +35,7 @@
 .texto strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .arrastrar { font-weight: 400; }
 .texto small { color: var(--ink-soft); font-size: 12px; line-height: 1.35; }
-.limite { white-space: nowrap; }
+.texto small[role="alert"] { color: var(--danger, #a02c25); }
 @media (hover: none), (max-width: 600px) {
   .arrastrar { display: none; }
 }

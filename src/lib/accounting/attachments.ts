@@ -18,7 +18,7 @@ import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { prisma } from "@/lib/db/prisma";
 import { recordAudit, type AuditActor } from "@/lib/audit/record";
-import { validateReceiptFile } from "@/lib/payments/receipt-validation";
+import { normalizeReceipt } from "@/lib/payments/receipt-normalization";
 import { assertMesAbierto, mesDeFecha, nombreDelMes } from "./cierre";
 
 export const ATTACHMENT_TARGETS = ["ENTRY", "TRIP_PAYMENT"] as const;
@@ -101,12 +101,6 @@ export async function adjuntarComprobante(input: {
   file: File;
   actor?: AuditActor | null;
 }): Promise<ComprobanteGuardado> {
-  const error = validateReceiptFile(input.file);
-  if (error) throw new Error(error);
-  if (!esTipoPermitido(input.file.type)) {
-    throw new Error("Ese formato no se puede adjuntar. Mandá el comprobante como PDF, JPG o PNG.");
-  }
-
   if (input.target === "ENTRY") {
     const egreso = await prisma.accountingEntry.findUnique({ where: { id: input.targetId }, select: { id: true } });
     if (!egreso) throw new Error("Ese egreso ya no existe.");
@@ -117,12 +111,13 @@ export async function adjuntarComprobante(input: {
     throw new Error(`Ese movimiento ya tiene ${MAX_ATTACHMENTS_PER_TARGET} comprobantes: borrá uno para subir otro.`);
   }
 
-  const key = await guardarArchivo(
-    storageKeyDeComprobante(input.target, input.targetId, input.file.name, input.file.type),
-    input.file
-  );
+  const file = await normalizeReceipt(input.file);
+  if (!esTipoPermitido(file.type)) {
+    throw new Error("Ese formato no se puede adjuntar. Mandá el comprobante como PDF, JPG o PNG.");
+  }
+  const key = await guardarArchivo(storageKeyDeComprobante(input.target, input.targetId, file.name, file.type), file);
 
-  const nombre = input.file.name.replace(/[\r\n"\\]/g, "_").slice(0, 120) || `comprobante.${EXTENSION_POR_TIPO[input.file.type]}`;
+  const nombre = file.name.replace(/[\r\n"\\]/g, "_").slice(0, 120) || `comprobante.${EXTENSION_POR_TIPO[file.type]}`;
 
   const fila = await prisma.$transaction(async (tx) => {
     const creada = await tx.accountingAttachment.create({
@@ -131,8 +126,8 @@ export async function adjuntarComprobante(input: {
         targetId: input.targetId,
         storageKey: key,
         fileName: nombre,
-        contentType: input.file.type,
-        size: input.file.size,
+        contentType: file.type,
+        size: file.size,
         uploadedById: input.actor?.id ?? null,
         uploadedByName: input.actor?.name ?? input.actor?.email ?? null
       }

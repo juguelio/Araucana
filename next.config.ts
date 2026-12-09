@@ -6,7 +6,7 @@ const projectRoot = dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
   // libheif carga su decodificador WASM desde Node, fuera del bundle de Turbopack.
-  serverExternalPackages: ["heic-convert"],
+  serverExternalPackages: ["heic-decode"],
   async redirects() {
     return [
       // El listado de planillas se eliminó: la planilla se genera desde la reserva del pasajero.
