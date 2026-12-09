@@ -119,6 +119,7 @@ function revalidateSchedulePaths(routeSlug?: string, routeId?: string) {
   revalidatePath("/admin/choferes");
   revalidatePath("/admin/servicio-publico");
   revalidatePath("/rutas");
+  revalidatePath("/reservar");
 
   if (routeId) {
     revalidatePath(`/admin/rutas/${routeId}/salidas`);

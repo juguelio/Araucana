@@ -49,7 +49,7 @@ export default async function HomePage() {
             <p className="new-hero-lead">{dict.hero.leadA}<br />{dict.hero.leadB}</p>
             <p className="new-hero-detail">{dict.hero.detail}</p>
             <div className="hero-actions">
-              <Link className="accent-button" href={home("/rutas")} prefetch={true}>{publicBookingEnabled ? dict.hero.cta : dict.routes.title} <span>↗</span></Link>
+              <Link className="accent-button" href={home("/reservar")} prefetch={true}>{publicBookingEnabled ? dict.hero.cta : dict.routes.title} <span>↗</span></Link>
               <a className="hero-whatsapp-link" href={whatsappUrl} target="_blank" rel="noreferrer">{dict.nav.whatsapp} <span>↗</span></a>
             </div>
             <WeatherForecast />
@@ -77,7 +77,7 @@ export default async function HomePage() {
             </div>
             <div className="chapelco-actions">
               {rutaAeropuerto ? <Link className="accent-button" href={home(`/reservar/${rutaAeropuerto.slug}`)} prefetch={true}>{dict.featured.ctaFlight} <span>↗</span></Link> : null}
-              <Link className="cream-button" href={home("/rutas")} prefetch={true}>{publicBookingEnabled ? dict.featured.ctaTransfer : dict.routes.title} <span>↗</span></Link>
+              <Link className="cream-button" href={home("/reservar")} prefetch={true}>{publicBookingEnabled ? dict.featured.ctaTransfer : dict.routes.title} <span>↗</span></Link>
             </div>
           </div>
           {catalog && <div className="booking-search-card">
@@ -144,7 +144,7 @@ export default async function HomePage() {
           <div>
             <p className="eyebrow eyebrow-light">{dict.final.eyebrow}</p>
             <h2>{dict.final.titleA}<br />{dict.final.titleB} <em>{dict.final.accent}</em></h2>
-            <Link className="cream-button" href={home("/rutas")} prefetch={true}>{dict.final.cta} <span>↗</span></Link>
+            <Link className="cream-button" href={home("/reservar")} prefetch={true}>{dict.final.cta} <span>↗</span></Link>
           </div>
         </section>
 

@@ -6,7 +6,7 @@ export async function SiteFooter() {
   const { locale, dict } = await getI18n();
   const f = dict.footer;
   const links = [
-    { label: f.transfers, href: "/rutas" },
+    { label: f.transfers, href: "/reservar" },
     { label: f.services, href: "/#servicios" },
     { label: f.destinations, href: "/#destinos" },
     { label: f.contact, href: "/#contacto" },

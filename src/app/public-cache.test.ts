@@ -9,7 +9,7 @@ function readAppFile(path: string) {
 }
 
 describe("public page caching", () => {
-  it.each(["page.tsx", "rutas/page.tsx", "rutas/[slug]/page.tsx", "reservar/[slug]/page.tsx", "cruce-a-chile/page.tsx"])(
+  it.each(["page.tsx", "reservar/page.tsx", "rutas/[slug]/page.tsx", "reservar/[slug]/page.tsx", "cruce-a-chile/page.tsx"])(
     "uses ISR instead of force-dynamic for %s",
     (path) => {
       const source = readAppFile(path);
@@ -24,6 +24,7 @@ describe("public page caching", () => {
 
     expect(source).toContain('revalidatePath("/")');
     expect(source).toContain('revalidatePath("/rutas")');
+    expect(source).toContain('revalidatePath("/reservar")');
     expect(source).toContain('revalidatePath("/cruce-a-chile")');
   });
 
@@ -31,6 +32,7 @@ describe("public page caching", () => {
     const source = readAppFile("admin/salidas/actions.ts");
 
     expect(source).toContain('revalidatePath("/rutas")');
+    expect(source).toContain('revalidatePath("/reservar")');
     expect(source).toContain("revalidatePath(`/rutas/${routeSlug}`)");
     expect(source).toContain("revalidatePath(`/reservar/${routeSlug}`)");
   });

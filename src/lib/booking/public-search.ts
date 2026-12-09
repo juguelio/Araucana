@@ -1,5 +1,5 @@
 /**
- * Opciones del buscador público (home y /rutas).
+ * Opciones del buscador público (home y /reservar).
  *
  * Los tramos de aeropuerto no son rutas por horario: se reservan por vuelo. Para que figuren
  * en el mismo selector sin mezclarse con los nombres de las ciudades, se marcan con un prefijo

@@ -21,7 +21,7 @@ export type TripQuery = { from?: string; to?: string; date?: string; tramos?: st
 export function PublicTripSearch({ catalog, locale, query = {}, checkoutSlug, inline = false }: {
   catalog: TripCatalog; locale: Locale; query?: TripQuery; checkoutSlug?: string;
   /**
-   * Pestaña «Transporte público» de `/rutas`: el checkout aparece abajo, en la misma pantalla
+   * Pestaña «Transporte público» de `/reservar`: el checkout aparece abajo, en la misma pantalla
    * (como en «Reservar» del panel), en vez del botón que lleva a `/reservar/<ruta>`.
    */
   inline?: boolean;
@@ -57,8 +57,8 @@ export function PublicTripSearch({ catalog, locale, query = {}, checkoutSlug, in
   const airportHref = (direction: "ARRIVAL" | "DEPARTURE") => {
     const airport = catalog.airports.find(a => a.specialType === direction);
     if (!airport) return undefined;
-    // En `/rutas` el aeropuerto es la otra pestaña de la misma pantalla.
-    return localizePath(inline ? `/rutas?servicio=aeropuerto&sentido=${direction}#buscador` : `/reservar/${airport.slug}?sentido=${direction}`, locale);
+    // En `/reservar` el aeropuerto es la otra pestaña de la misma pantalla.
+    return localizePath(inline ? `/reservar?servicio=aeropuerto&sentido=${direction}#buscador` : `/reservar/${airport.slug}?sentido=${direction}`, locale);
   };
   const arrival = airportHref("ARRIVAL"), departure = airportHref("DEPARTURE");
   const aeropuerto = arrival || departure ? {
@@ -67,7 +67,7 @@ export function PublicTripSearch({ catalog, locale, query = {}, checkoutSlug, in
     hacia: departure ? { href: departure, detalle: "Salidas al aeropuerto" } : undefined
   } : null;
 
-  // Sin ruta fija (pestaña de `/rutas`), el checkout es el de la ruta del tramo elegido.
+  // Sin ruta fija (pestaña de `/reservar`), el checkout es el de la ruta del tramo elegido.
   const route = outbound?.route ?? service?.route ?? (inline ? catalog.services.find(s =>
     mismoLugar(s.route.from, barra.origen) && mismoLugar(s.route.to, barra.destino))?.route : undefined);
   const checkoutAca = Boolean(checkoutSlug || inline);

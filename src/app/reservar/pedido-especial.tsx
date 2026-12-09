@@ -5,7 +5,7 @@ import { TripItinerary } from "@/app/admin/viajes-especiales/trip-itinerary";
 import { emptyLeg, type Leg } from "@/lib/special-trips/data";
 import { cantidadDias } from "@/lib/special-trips/rango";
 import tripStyles from "@/app/admin/viajes-especiales/trip-form.module.css";
-import styles from "./rutas.module.css";
+import styles from "./reservar.module.css";
 
 const whatsapp = "5492944649049";
 
@@ -17,7 +17,7 @@ function fechaLegible(departure: string) {
 }
 
 /**
- * Pestaña «Viaje especial» de `/rutas`: la combi privada se pide con el mismo recuadro de «Viajes
+ * Pestaña «Viaje especial» de `/reservar`: la combi privada se pide con el mismo recuadro de «Viajes
  * especiales» del panel (desde y hacia con dirección y mapa, salida, fecha de fin, tramos con llegada y
  * país, puntos intermedios).
  * No reserva ni cobra: deja un pedido que la oficina cotiza. Con el interruptor apagado

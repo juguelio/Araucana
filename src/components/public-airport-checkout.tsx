@@ -10,7 +10,7 @@ import { airportPlaces, type TripCatalog } from "@/lib/booking/public-trip-catal
 
 /**
  * El checkout web del aeropuerto en una sola pantalla: vuelo, lugar y datos.
- * Lo usan `/reservar/<tramo del aeropuerto>` y la pestaña «Aeropuerto» de `/rutas`, para que las dos
+ * Lo usan `/reservar/<tramo del aeropuerto>` y la pestaña «Aeropuerto» de `/reservar`, para que las dos
  * muestren lo mismo y no haya un buscador que después mande a otra página.
  */
 export async function PublicAirportCheckout({ route, fares, catalog, fecha, sentido, vuelo, locale, roundTripHref, singleHrefs, idaYVuelta = false, abrirVuelta = false }: {
@@ -23,7 +23,7 @@ export async function PublicAirportCheckout({ route, fares, catalog, fecha, sent
   sentido?: "ARRIVAL" | "DEPARTURE" | null;
   vuelo?: string;
   locale: Locale;
-  /** «Agregar vuelta» lleva acá; la cruz de la vuelta vuelve a `singleHrefs` (los dos, en `/rutas`). */
+  /** «Agregar vuelta» lleva acá; la cruz de la vuelta vuelve a `singleHrefs` (los dos, en `/reservar`). */
   roundTripHref?: string;
   singleHrefs?: { ARRIVAL: string; DEPARTURE: string };
   /** Ida y vuelta: los dos vuelos y los dos lugares en una sola planilla (necesita tarifa en los dos sentidos). */

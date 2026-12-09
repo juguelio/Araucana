@@ -150,6 +150,7 @@ function revalidateRoutePaths(slug?: string) {
   revalidatePath("/admin/rutas");
   revalidatePath("/cruce-a-chile");
   revalidatePath("/rutas");
+  revalidatePath("/reservar");
 
   if (slug) {
     revalidatePath(`/rutas/${slug}`);

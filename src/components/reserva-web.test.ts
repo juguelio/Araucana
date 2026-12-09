@@ -20,7 +20,7 @@ describe("reserva web apagada", () => {
     expect(fuente).toContain("if (!confirmable) { event.preventDefault(); return; }");
   });
 
-  it("/rutas sólo deja confirmar con PUBLIC_BOOKING_ENABLED prendido", () => {
-    expect(leer("app/rutas/page.tsx")).toContain("<ReservaWebProvider confirmable={publicBookingEnabled}");
+  it("/reservar sólo deja confirmar con PUBLIC_BOOKING_ENABLED prendido", () => {
+    expect(leer("app/reservar/page.tsx")).toContain("<ReservaWebProvider confirmable={publicBookingEnabled}");
   });
 });

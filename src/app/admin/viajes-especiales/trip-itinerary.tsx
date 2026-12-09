@@ -21,7 +21,7 @@ type Props = {
   currency: string;
   showDescriptions: boolean;
   /**
-   * Pedido de viaje especial desde la web (`/rutas`): el mismo recuadro del panel, pero el buscador de
+   * Pedido de viaje especial desde la web (`/reservar`): el mismo recuadro del panel, pero el buscador de
    * lugares no usa el geocodificador mundial (es sólo del personal) y no se muestran importes ni las
    * opciones de recorridos, zonas horarias y paquete.
    */

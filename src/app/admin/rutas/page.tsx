@@ -82,7 +82,7 @@ export default async function AdminRoutesPage({ searchParams }: AdminRoutesPageP
       notice={params?.notice}
       action={
         <div className="inline-actions">
-          <Link className="ghost-button" href="/rutas">Ver publico</Link>
+          <Link className="ghost-button" href="/reservar">Ver publico</Link>
           <Link className="button" href="/admin/rutas/nueva">Agregar ruta</Link>
         </div>
       }
