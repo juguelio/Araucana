@@ -53,7 +53,7 @@ export default async function SpecialTripDayPage({ searchParams }: {
   return (
     <AdminShell title="Viajes especiales" eyebrow={ROTULO_DE_SERVICIOS} role={user.role}
       action={<Link className="button" href={`${base}/nuevo?fecha=${clave}`}>Nuevo viaje</Link>}>
-      <SpecialTripsViewTabs active="dia" fecha={clave} />
+      <SpecialTripsViewTabs active="dia" fecha={clave} params={params} />
       <BarraDelDia
         accion={`${base}/dia`}
         nombre="fecha"

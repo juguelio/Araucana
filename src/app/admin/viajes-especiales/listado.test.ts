@@ -5,9 +5,9 @@ const dia = (iso: string) => new Date(iso + "T00:00:00Z");
 const hoy = dia("2026-11-10");
 
 describe("listado de viajes especiales", () => {
-  it("cae a «próximos» con cualquier vista desconocida", () => {
-    expect(vistaDe("")).toBe("proximos");
-    expect(vistaDe("hack")).toBe("proximos");
+  it("abre «Todos» por defecto y con cualquier vista desconocida", () => {
+    expect(vistaDe("")).toBe("todos");
+    expect(vistaDe("hack")).toBe("todos");
     expect(vistaDe("sinNave")).toBe("sinNave");
   });
 

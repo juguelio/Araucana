@@ -49,20 +49,25 @@ for (const [modulo, region, fila] of [
   ["escolares", "Servicios del día", ".cd-servicio"],
   ["viajes-especiales", "Viajes del día", "tbody tr"]
 ]) {
-  test(`${modulo} muestra tres servicios en la semana y el día completo al tocar la fecha`, async ({ page }) => {
+  test(`${modulo} permite abrir el detalle del día completo al tocar la fecha`, async ({ page }) => {
     test.setTimeout(120_000);
     expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`/admin/${modulo}/semana?semana=${fecha}`);
       const dia = page.locator(`article[data-date="${fecha}"]`);
-      await expect(dia.getByRole("link").filter({ hasText: token })).toHaveCount(3);
+      const links = dia.getByRole("link").filter({ hasText: token });
       if (modulo === "viajes-especiales") {
-        await expect(dia.getByRole("link").filter({ hasText: token })).toHaveText([/07:15/, /09:00/, /Sin horario/]);
+        await expect(links).toHaveCount(24);
+        await expect(links.first()).toContainText("07:15");
+        await expect(links.filter({ hasText: "09:00" })).toHaveCount(1);
+        await expect(links.filter({ hasText: "Sin horario" })).toHaveCount(22);
+      } else {
+        await expect(links).toHaveCount(3);
+        await expect(dia.getByRole("link", { name: /\+21 más/ })).toBeVisible();
+        expect((await dia.boundingBox())!.height).toBeLessThan(350);
       }
       await expect(dia).toContainText(/24 (servicios|viajes)/);
-      await expect(dia.getByRole("link", { name: /\+21 más/ })).toBeVisible();
-      expect((await dia.boundingBox())!.height).toBeLessThan(350);
       await dia.getByRole("link", { name: /Ver el día completo/ }).click();
       await expect(page).toHaveURL(new RegExp(fecha + "#listado-del-dia$"));
       const lista = page.getByRole("region", { name: region, exact: true });
@@ -74,7 +79,7 @@ for (const [modulo, region, fila] of [
     }
     await page.goto(`/admin/${modulo}/semana?semana=${fecha}`);
     if (modulo === "viajes-especiales") {
-      await expect(page.locator("article[data-date]")).toHaveCount(1);
+      await expect(page.locator("article[data-date]")).toHaveCount(2);
       await expect(page.locator('article[data-date="2040-09-11"]')).toHaveCount(0);
       await page.goto("/admin/viajes-especiales/dia?fecha=2040-09-11");
     } else {
@@ -84,35 +89,26 @@ for (const [modulo, region, fila] of [
   });
 }
 
-test("La agenda semanal oculta días sin viajes y cuenta una vez los viajes que cruzan de mes", async ({ page }) => {
+test("el enlace semanal guardado abre el listado completo, sin días vacíos ni viajes repetidos", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
-  await page.goto("/admin/viajes-especiales/semana?semana=2040-09-17");
-  const calendar = page.getByRole("region", { name: "Calendario de viajes especiales" });
-  const days = calendar.getByRole("article");
-  await expect(days).toHaveCount(0);
-  await expect(calendar.getByText("No hay viajes especiales esta semana.")).toBeVisible();
-  await calendar.getByRole("navigation", { name: "Navegación del calendario" }).getByRole("button").click();
-  await page.getByRole("dialog", { name: "Semana" }).getByRole("button", { name: /30 de septiembre de 2040/ }).click();
-  await expect(days).toHaveCount(1);
-  await expect(days).toHaveAttribute("data-date", "2040-09-30");
-  await expect(days.getByRole("link", { name: new RegExp(multiDayClient) })).toHaveAttribute("href", /^\/admin\/viajes-especiales\/[^/?]+$/);
-  await calendar.getByRole("link", { name: "Semana siguiente" }).click();
-  await expect(days).toHaveCount(2);
-  await expect(days).toHaveText([/Día 2 de 3/, /Día 3 de 3/]);
-  await expect(calendar.getByText("1 viaje en 2 días")).toBeVisible();
-  expect(await calendar.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await calendar.getByRole("button", { name: "Filtros" }).click();
-  await calendar.getByRole("searchbox").fill("sin resultados " + token);
-  await calendar.getByRole("button", { name: "Filtrar" }).click();
-  await expect(days).toHaveCount(0);
-  await calendar.getByRole("link", { name: "Quitar filtros" }).click();
-  await expect(page).toHaveURL(/semana=2040-10-01$/);
-  await expect(days).toHaveCount(2);
+  await page.goto(`/admin/viajes-especiales/semana?semana=2040-09-17&q=${token}`);
+  await expect(page).toHaveURL(/viajes-especiales\?/);
+  const list = page.getByRole("region", { name: "Listado de viajes especiales" });
+  await expect(list.getByRole("article")).toHaveCount(2);
+  await expect(list.locator("[data-trip]")).toHaveCount(25);
+  await expect(list.getByRole("link", { name: new RegExp(multiDayClient) })).toHaveCount(1);
+  await expect(list.locator('article[data-date="2040-09-30"]')).toContainText("3 días");
+  expect(await list.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await list.getByLabel("Cliente, destino o contacto").fill("sin resultados " + token);
+  await list.getByRole("button", { name: "Filtrar" }).click();
+  await expect(list.getByText("Sin viajes para esta vista.")).toBeVisible();
+  await list.getByRole("link", { name: "Limpiar", exact: true }).click();
+  await expect(list.getByRole("article")).toHaveCount(2);
 });
 
 for (const byDriver of [false, true]) {
-  test(`Sin nave asignada abre el selector y guarda en la semana por ${byDriver ? "chofer" : "día"}`, async ({ page }) => {
+  test(`Sin nave asignada abre el selector y guarda en el listado por ${byDriver ? "chofer" : "día"}`, async ({ page }) => {
     const first = "2040-11-05", last = "2040-11-06";
     const client = `Club ${token}`;
     const vehicle = await db.vehicle.findFirstOrThrow({ where: { name: vehicleName } });
@@ -126,10 +122,10 @@ for (const byDriver of [false, true]) {
     } });
     try {
       expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
-      const path = `/admin/viajes-especiales/semana?semana=${first}&q=${token}&estado=CONFIRMED${byDriver ? "&vista=chofer" : ""}`;
+      const path = `/admin/viajes-especiales?q=${token}&estado=CONFIRMED${byDriver ? "&agrupar=chofer" : ""}`;
       await page.setViewportSize({ width: byDriver ? 1280 : 390, height: 844 });
       await page.goto(path);
-      const day = byDriver ? page.getByRole("row", { name: /Sin chofer/ }) : page.locator(`article[data-date="${last}"]`);
+      const day = byDriver ? page.getByRole("group", { name: "Sin chofer" }) : page.locator(`article[data-date="${first}"]`);
       const trigger = day.getByRole("button", { name: `Sin nave asignada · ${client}` });
       const dialog = page.getByRole("dialog", { name: client });
       await trigger.click();
@@ -146,7 +142,7 @@ for (const byDriver of [false, true]) {
       await expect(page.getByRole("status").filter({ hasText: "Nave sumada al viaje." })).toBeVisible();
       await expect(page).toHaveURL(path + "&notice=Nave+sumada+al+viaje.");
       await expect(page.getByRole("button", { name: /Sin nave asignada/ })).toHaveCount(0);
-      const trips = byDriver ? page.getByRole("row", { name: /Chofer del club/ }) : day;
+      const trips = byDriver ? page.getByRole("group", { name: "Chofer del club" }) : day;
       await expect(trips).toContainText(vehicleName);
       const units = await db.specialTripAssignment.findMany({ where: { tripId: trip.id }, orderBy: { startsAt: "asc" } });
       expect(units).toHaveLength(byDriver ? 2 : 1);
@@ -162,32 +158,33 @@ for (const byDriver of [false, true]) {
   });
 }
 
-test("Viajes especiales conserva semana y filtros al alternar Por día y Por chofer", async ({ page }) => {
+test("Por chofer conserva los filtros y usa las mismas tarjetas, sin limitar los viajes del día", async ({ page }) => {
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
-  await page.goto(`/admin/viajes-especiales/semana?semana=2040-09-03&q=${token}&estado=PENDING`);
-  await expect(page.getByText("No hay viajes que coincidan con los filtros esta semana.")).toBeVisible();
-  await page.getByRole("link", { name: "Semana siguiente" }).click();
+  await page.goto(`/admin/viajes-especiales/semana?semana=${fecha}&q=${token}&estado=PENDING&vista=chofer`);
   const switcher = page.getByRole("navigation", { name: "Agrupar" });
-  await expect(switcher.getByText("Por chofer")).toHaveAttribute("href", new RegExp(fecha));
-  await switcher.getByText("Por chofer").click();
-  await expect(page.getByRole("columnheader")).toHaveCount(2);
-  const row = page.getByRole("row").filter({ has: page.getByRole("rowheader", { name: /Sin chofer/ }) });
-  await expect(row.getByRole("rowheader")).toContainText("23 viajes");
-  const assigned = page.getByRole("row").filter({ has: page.getByRole("rowheader", { name: /Chofer del club/ }) });
-  await expect(assigned.getByRole("link")).toContainText(nombres[0]);
-  await expect(assigned.getByRole("link")).toContainText("09:00 · " + vehicleName);
-  await expect(row.locator(".cn-chofer-servicio")).toHaveCount(3);
-  await expect(row.getByText("Ver el día completo")).toHaveAttribute("href", `/admin/viajes-especiales/dia?fecha=${fecha}#listado-del-dia`);
+  await expect(switcher.getByText("Por chofer")).toHaveAttribute("aria-current", "page");
+  const assigned = page.getByRole("group", { name: "Chofer del club" });
+  const pending = page.getByRole("group", { name: "Sin chofer" });
+  await expect(pending.locator(":scope > summary")).toContainText("24 viajes");
+  await expect(pending.locator(`article[data-date="${fecha}"] [data-trip]`)).toHaveCount(23);
+  await expect(assigned.locator("[data-trip]")).toHaveCount(1);
+  await expect(assigned).toContainText(nombres[0]);
+  await expect(assigned).toContainText("09:00");
+  await expect(assigned).toContainText(vehicleName);
+  await expect(assigned.getByRole("button", { name: /^Pendiente/ })).toBeVisible();
+  await expect(assigned.getByLabel(`Más opciones de ${nombres[0]}`, { exact: true })).toBeVisible();
+  await pending.locator(":scope > summary").click();
+  await expect(pending.getByRole("article")).toHaveCount(0);
+  await expect(assigned.getByRole("article")).toBeVisible();
   await page.getByRole("button", { name: "Filtrar" }).click();
   await expect(switcher.getByText("Por chofer")).toHaveAttribute("aria-current", "page");
-  await page.getByRole("link", { name: "Semana siguiente" }).click();
-  await expect(page.getByText("No hay viajes que coincidan con los filtros esta semana.")).toBeVisible();
-  await expect(page.getByRole("columnheader")).toHaveCount(0);
-  await expect(page.getByRole("searchbox")).toHaveValue(token);
+  await expect(page.getByLabel("Cliente, destino o contacto")).toHaveValue(token);
   await expect(page.getByRole("combobox", { name: /^Estado/ })).toHaveValue("PENDING");
   await switcher.getByText("Por día").click();
   await expect(switcher.getByText("Por día")).toHaveAttribute("aria-current", "page");
-  await expect(page).toHaveURL(/semana=2040-09-17/);
+  await expect(page.locator(`article[data-date="${fecha}"] [data-trip]`)).toHaveCount(24);
+  await expect(page).toHaveURL(/estado=PENDING/);
+  await expect(page).not.toHaveURL(/\/semana|agrupar=chofer/);
 });
 
 for (const modulo of ["escolares", "viajes-especiales"]) {
@@ -229,6 +226,8 @@ test("Viajes especiales muestra la agrupación junto a las vistas y permite reco
   for (const url of [base + "?modo=listado", base + "/dia?fecha=" + fecha, base + "/semana?semana=" + fecha,
     base + "/mes?mes=2040-09&fecha=" + fecha + "&q=" + token]) {
     await page.goto(url);
+    await expect(vistas.getByRole("link")).toHaveText(["Listado", "Mes"]);
+    if (url.includes("/dia?")) continue;
     await expect(vistas.locator("+ nav")).toHaveAttribute("aria-label", "Agrupar");
     await expect(agrupar.getByText("Por día")).toBeVisible();
     await expect(agrupar.getByText("Por chofer")).toBeVisible();
@@ -244,7 +243,10 @@ test("Viajes especiales muestra la agrupación junto a las vistas y permite reco
   await expect(tabla.getByRole("columnheader")).toHaveCount(32);
   await expect(tabla.getByRole("link", { name: new RegExp(multiDayClient) })).toHaveCount(2);
   await expect(page.getByRole("searchbox")).toHaveValue(token);
-  await vistas.getByText("Semana", { exact: true }).click();
+  await vistas.getByText("Listado", { exact: true }).click();
+  await expect(vistas.getByText("Listado")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("[data-trip]")).toHaveCount(25);
+  await expect(page).not.toHaveURL(/mes=2040-10/);
   await expect(agrupar.getByText("Por chofer")).toHaveAttribute("aria-current", "page");
   await page.goto(base + "/importar");
   await expect(page.getByRole("heading", { name: "Historial de viajes especiales" })).toBeVisible();

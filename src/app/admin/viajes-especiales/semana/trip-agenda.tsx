@@ -4,24 +4,22 @@ import { fechaUTC } from "@/lib/school-runs/week";
 import { specialTripsPath as base } from "../view";
 import { TripActions } from "../trip-actions";
 import { TripAssignmentButton } from "./trip-assignment-button";
-import type { loadSpecialTripsCalendar } from "./data";
+import type { tripCard } from "./data";
 import styles from "./week.module.css";
 
-type Days = Awaited<ReturnType<typeof loadSpecialTripsCalendar>>["days"];
-type Trip = Days[number]["cards"][number] & { contact?: string | null; note?: string; range?: string };
+type Trip = ReturnType<typeof tripCard> & { progress: string; contact?: string | null; note?: string; range?: string };
 export type AgendaDay = { date: string; href: string; cards: Trip[] };
 const weekday = new Intl.DateTimeFormat("es-AR", { weekday: "long", timeZone: "UTC" });
 const month = new Intl.DateTimeFormat("es-AR", { month: "short", timeZone: "UTC" });
 const fullDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "full", timeZone: "UTC" });
-const previewLimit = 3;
 
 function TripRow({ trip, date, label }: { trip: Trip; date: string; label: string }) {
-  const { hour, stage, progress, title, destination, vehicles, passengers } = trip;
+  const { hour, progress, title, destination, vehicles, passengers } = trip;
   return (
     <div className={styles.trip} data-trip={trip.id}>
       <Link className={styles.tripLink} href={`${base}/${trip.id}`} prefetch={false}>
         <span className={styles.time}>
-          {hour ? <time dateTime={hour}>{hour}</time> : stage ? <strong>{stage}</strong> : <span>Sin horario</span>}
+          {hour ? <time dateTime={hour}>{hour}</time> : <span>Sin horario</span>}
           {progress && <small>{progress}</small>}
         </span>
         <span className={styles.route}>
@@ -56,25 +54,23 @@ function TripRow({ trip, date, label }: { trip: Trip; date: string; label: strin
   );
 }
 
-export function TripAgenda({ days, today, list = false }: { days: AgendaDay[]; today: string; list?: boolean }) {
+export function TripAgenda({ days, today }: { days: AgendaDay[]; today: string }) {
   return (
-    <div className={styles.agenda} data-list={list || undefined}>
+    <div className={styles.agenda}>
       {days.map(({ date, cards, href }) => {
         const day = fechaUTC(date)!;
         const label = fullDate.format(day);
         const count = `${cards.length} ${cards.length === 1 ? "viaje" : "viajes"}`;
-        const more = !list && cards.length > previewLimit ? `+${cards.length - previewLimit} más` : "";
-        const preview = list ? cards : [...cards].sort((a, b) => (a.hour || "24:00").localeCompare(b.hour || "24:00")).slice(0, previewLimit);
         return (
-          <article key={list ? cards[0].id : date} data-date={date} className={styles.day} aria-label={label}>
+          <article key={cards[0].id} data-date={date} className={styles.day} aria-label={label}>
             <Link className={styles.date} href={href} prefetch={false} aria-current={date === today ? "date" : undefined}
-              aria-label={`Ver el día completo, ${label}, ${count}${more ? `, ${more}` : ""}`}>
+              aria-label={`Ver el día completo, ${label}, ${count}`}>
               <time dateTime={date}><strong>{day.getUTCDate()}</strong>{month.format(day)}</time>
-              <span className={styles.dayName}><strong>{weekday.format(day)}</strong>{list && date.slice(0, 4) !== today.slice(0, 4) ? `${day.getUTCFullYear()} · ` : ""}{count}</span>
+              <span className={styles.dayName}><strong>{weekday.format(day)}</strong>{date.slice(0, 4) !== today.slice(0, 4) ? `${day.getUTCFullYear()} · ` : ""}{count}</span>
               {date === today && <span className={styles.today}>Hoy</span>}
-              <span className={styles.openDay}>{more && `${more} · `}Ver el día →</span>
+              <span className={styles.openDay}>Ver el día →</span>
             </Link>
-            <div className={styles.trips}>{preview.map(trip => <TripRow key={trip.id} trip={trip} date={date} label={label} />)}</div>
+            <div className={styles.trips}>{cards.map(trip => <TripRow key={trip.id} trip={trip} date={date} label={label} />)}</div>
           </article>
         );
       })}

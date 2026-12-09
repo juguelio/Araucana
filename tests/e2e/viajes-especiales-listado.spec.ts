@@ -35,10 +35,15 @@ test.beforeEach(async ({ page }) => {
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
 });
 
-test("la semana y el listado comparten los viajes, el listado muestra todos y permite cambiar el estado", async ({ page }) => {
-  await page.goto(`${base}/semana?semana=${date}&q=${token}`);
+test("el listado por defecto muestra todos los viajes por día y permite cambiar el estado", async ({ page }) => {
+  await page.goto(`${base}?q=${token}`);
+  const tabs = page.getByRole("navigation", { name: "Vista", exact: true });
+  await expect(tabs.getByRole("link")).toHaveText(["Listado", "Mes"]);
+  await expect(tabs.getByText("Listado")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Por día", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "Todos", exact: true })).toBeVisible();
   const day = page.locator(`article[data-date="${date}"]`);
-  await expect(day.locator("[data-trip]")).toHaveCount(3);
+  await expect(day.locator("[data-trip]")).toHaveCount(5);
   const trip = page.locator(`[data-trip="${ids[0]}"]`);
   const dialog = page.getByRole("dialog", { name: clients[0] });
   await trip.getByRole("button", { name: /^Pendiente/ }).click();
@@ -54,10 +59,9 @@ test("la semana y el listado comparten los viajes, el listado muestra todos y pe
   await dialog.getByRole("button", { name: "Guardar estado" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(trip.getByRole("button", { name: /^Confirmado/ })).toBeVisible();
-  await expect(page).toHaveURL(`${base}/semana?semana=${date}&q=${token}`);
-  await page.getByRole("navigation", { name: "Vista", exact: true }).getByText("Listado").click();
-  await expect(page).toHaveURL(/vista=todos/);
-  await expect(day.locator("[data-trip]")).toHaveCount(5);
+  await expect(page).toHaveURL(`${base}?q=${token}`);
+  await page.getByRole("link", { name: "Por chofer", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Sin chofer" }).locator("[data-trip]")).toHaveCount(5);
   await expect(page.locator(`[data-trip="${ids[4]}"]`)).toHaveCount(1);
   await expect(trip.getByRole("button", { name: /^Confirmado/ })).toBeVisible();
   await expect(page.getByLabel("Cliente, destino o contacto")).toHaveValue(token);
@@ -112,8 +116,38 @@ test("al confirmar desde Pendientes se quita esa fila y el nuevo estado aparece 
   await dialog.getByRole("button", { name: "Guardar estado" }).click();
   await expect(row).toHaveCount(0);
   await expect(page).toHaveURL(path);
-  await page.goto(`${base}/semana?semana=${date}&vista=chofer&q=${encodeURIComponent(clients[2])}`);
+  await page.getByRole("link", { name: "Por chofer", exact: true }).click();
+  await expect(page).toHaveURL(/vista=pendientes&agrupar=chofer/);
+  await expect(row).toHaveCount(0);
+  await page.getByRole("link", { name: /^Todos / }).click();
+  await expect(page.getByRole("link", { name: "Por chofer", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(row).toBeVisible();
   await page.getByRole("button", { name: `Confirmado · Cambiar estado de ${clients[2]}` }).first().click();
   await expect(dialog.getByLabel("Estado del viaje")).toHaveValue("CONFIRMED");
   await expect(dialog.getByRole("link", { name: "Ver ficha" })).toHaveAttribute("href", `${base}/${ids[2]}`);
+});
+
+test("el listado conserva la página de viajes históricos al alternar día y chofer", async ({ page }) => {
+  const filtro = randomUUID();
+  const viajes = Array.from({ length: 52 }, (_, i) => ({
+    id: randomUUID(), client: `Viaje ${String(i + 1).padStart(2, "0")}`, serviceDate: new Date("2020-01-12"),
+    status: "COMPLETED", contact: filtro, destinationSearch: "Neuquén", billingMode: "UNKNOWN", currency: "ARS", legs: [], payments: []
+  }));
+  await db.specialTrip.createMany({ data: viajes });
+  try {
+    await page.goto(`${base}?q=${filtro}&orden=cliente&dir=asc`);
+    await expect(page.locator("[data-trip]")).toHaveCount(50);
+    const paginador = page.getByRole("navigation", { name: "Paginación de viajes" });
+    await paginador.getByRole("link", { name: /Siguiente/ }).click();
+    for (const agrupacion of ["Por chofer", "Por día"]) {
+      await page.getByRole("link", { name: agrupacion, exact: true }).click();
+      await expect(page.getByRole("link", { name: agrupacion, exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(page).toHaveURL(/pagina=2/);
+      await expect(page).toHaveURL(/orden=cliente&dir=asc/);
+      await expect(page.getByLabel("Cliente, destino o contacto")).toHaveValue(filtro);
+      await expect(page.locator("[data-trip]")).toHaveText([/Viaje 51/, /Viaje 52/]);
+    }
+  } finally {
+    await db.specialTrip.deleteMany({ where: { contact: filtro } });
+  }
 });

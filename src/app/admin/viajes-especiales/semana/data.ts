@@ -6,6 +6,7 @@ import { asignacionesDelDia } from "@/lib/special-trips/dia";
 import { diaDelViaje, vigenteEn, whereSolapa } from "@/lib/special-trips/rango";
 import { diasDeSemana, sumarDias } from "@/lib/school-runs/week";
 import { specialTripsPath as base } from "../view";
+import { ordenarChoferes, unidadesPorChofer } from "../por-chofer";
 
 export function readTripCalendarFilters(get: (key: string) => unknown) {
   const text = (key: string) => {
@@ -68,7 +69,8 @@ async function findCalendarTrips(start: string, end: string, { q, status, vehicl
         },
         orderBy: { startsAt: "asc" },
         select: { startsAt: true, endsAt: true, vehicle: { select: { name: true } },
-          driver: withDrivers && { select: { id: true, name: true, email: true } } }
+          driver: withDrivers && { select: { id: true, name: true, email: true } },
+          coDriver: withDrivers && { select: { id: true, name: true, email: true } } }
       }
     }
   });
@@ -141,30 +143,21 @@ export async function loadSpecialTripsByDriver(dates: string[], filters: Filters
       if (!vigenteEn(trip, day)) continue;
       const assignments = asignacionesDelDia(trip.assignments, date);
       if (filters.vehicleId && !assignments.length) continue;
-      const byDriver = new Map<string, DriverTrip>();
-      for (const unit of assignments.length ? assignments : [null]) {
-        const driver = unit?.driver;
-        const key = driver?.id ?? "sin-chofer";
-        let card = byDriver.get(key);
-        if (!card) {
-          const startTime = unit?.startsAt ?? null;
-          card = {
-            id: trip.id, client: trip.client, status: trip.status, vehicles: new Set(), start: startTime,
-            updatedAt: trip.updatedAt, cancellationReason: trip.cancellationReason,
-            needsVehicle: !unit && canAssign(trip.status),
-            hora: startTime && startTime >= midnight ? time.format(startTime) : ""
-          };
-          byDriver.set(key, card);
-          let row = rows.get(key);
-          if (!row) {
-            row = { nombre: driver?.name?.trim() || driver?.email || "Sin chofer", dias: new Map(), ids: new Set() };
-            rows.set(key, row);
-          }
-          row.ids.add(trip.id);
-          if (!row.dias.has(date)) row.dias.set(date, []);
-          row.dias.get(date)!.push(card);
+      for (const { clave, nombre, items } of unidadesPorChofer(assignments).values()) {
+        let row = rows.get(clave);
+        if (!row) {
+          row = { nombre, dias: new Map(), ids: new Set() };
+          rows.set(clave, row);
         }
-        if (unit) card.vehicles.add(unit.vehicle.name);
+        const start = items[0]?.startsAt ?? null;
+        row.ids.add(trip.id);
+        if (!row.dias.has(date)) row.dias.set(date, []);
+        row.dias.get(date)!.push({
+          id: trip.id, client: trip.client, status: trip.status, vehicles: new Set(items.map(unit => unit.vehicle.name)), start,
+          updatedAt: trip.updatedAt, cancellationReason: trip.cancellationReason,
+          needsVehicle: !items.length && canAssign(trip.status),
+          hora: start && start >= midnight ? time.format(start) : ""
+        });
       }
     }
   }
@@ -173,5 +166,5 @@ export async function loadSpecialTripsByDriver(dates: string[], filters: Filters
       cards.sort((a, b) => (a.start?.getTime() ?? Infinity) - (b.start?.getTime() ?? Infinity) || a.client.localeCompare(b.client, "es"));
     }
     return { clave, nombre: row.nombre, dias: row.dias, total: row.ids.size };
-  }).sort((a, b) => Number(a.clave !== "sin-chofer") - Number(b.clave !== "sin-chofer") || a.nombre.localeCompare(b.nombre, "es"));
+  }).sort(ordenarChoferes);
 }

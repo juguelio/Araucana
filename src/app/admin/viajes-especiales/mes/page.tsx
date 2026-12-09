@@ -9,7 +9,7 @@ import { prisma } from "@/lib/db/prisma";
 import { TripDriverTable } from "../trip-driver-table";
 import { TripCalendarFilters } from "../calendar-filters";
 import { loadSpecialTripsByDriver, loadSpecialTripsCalendar, readTripCalendarFilters, tripWeekQuery } from "../semana/data";
-import { specialTripsPath as base } from "../view";
+import { porChofer, specialTripsPath as base } from "../view";
 import { SpecialTripsViewTabs } from "../view-tabs";
 
 export const metadata = { title: "Viajes especiales · Mes · La Araucana" };
@@ -22,7 +22,7 @@ export default async function SpecialTripsMonthPage({ searchParams }: {
   const today = argentinaDateKey();
   const month = calendarMonth(params.mes, today, params.fecha);
   const filters = readTripCalendarFilters(key => params[key]);
-  const byDriver = params.vista === "chofer";
+  const byDriver = porChofer(params);
   const frame = { month, today, path: `${base}/mes`, filters: {
     ...Object.fromEntries(tripWeekQuery(filters)), ...(byDriver ? { vista: "chofer" } : {})
   } } as const;
@@ -33,7 +33,7 @@ export default async function SpecialTripsMonthPage({ searchParams }: {
   ]);
   return <AdminShell title="Viajes especiales" eyebrow={ROTULO_DE_SERVICIOS} role={user.role}
     action={<Link className="button" href={`${base}/nuevo?fecha=${month.selected}`}>Nuevo viaje</Link>}>
-    <SpecialTripsViewTabs active="mes" fecha={month.selected} />
+    <SpecialTripsViewTabs active="mes" fecha={month.selected} params={params} />
     <TripCalendarFilters path={`${base}/mes`} clearHref={`${base}/mes?mes=${month.key}${byDriver ? "&vista=chofer" : ""}`} filters={filters} vehicles={vehicles}>
       {byDriver && <input type="hidden" name="vista" value="chofer" />}
       <input type="hidden" name="mes" value={month.key} />

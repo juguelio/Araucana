@@ -10,16 +10,16 @@ import { esPedidoWeb } from "@/lib/special-trips/pedido-web";
  */
 
 export const vistas = {
+  todos: "Todos",
   proximos: "Próximos",
   hoy: "Hoy",
   semana: "Esta semana",
   pendientes: "Pendientes",
   sinNave: "Confirmados sin nave",
-  realizados: "Realizados",
-  todos: "Todos"
+  realizados: "Realizados"
 } as const;
 export type Vista = keyof typeof vistas;
-export const vistaInicial: Vista = "proximos";
+export const vistaInicial: Vista = "todos";
 const dayMs = 86_400_000;
 
 export function vistaDe(raw: string): Vista {

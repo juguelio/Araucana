@@ -19,14 +19,15 @@ import {
 } from "./listado";
 import { OrdenOculto } from "@/components/admin-list/encabezado-ordenable";
 import { Paginador } from "@/components/admin-list/paginador";
-import { alternarOrden, flechaDeOrden, hrefConOrden, leerOrden, type OrdenDeListado } from "@/lib/admin/list-order";
-import { specialTripsPath as base, specialTripsViewFor, specialTripsViewHref } from "./view";
+import { alternarOrden, flechaDeOrden, leerOrden, type OrdenDeListado } from "@/lib/admin/list-order";
+import { agruparPorChofer, sinChofer } from "./por-chofer";
+import { listadoHref, listadoQuery, porChofer, specialTripsPath as base, type TripParams } from "./view";
 import { SpecialTripsViewTabs } from "./view-tabs";
 import "./listado.css";
 
 const porPagina = 50;
 const listFormat = new Intl.ListFormat("es-AR");
-const claves = ["vista", "mes", "q", "estado", "nave", "semana", "pagina", "orden", "dir", "pedido"] as const;
+const driverFields = { select: { id: true, name: true, email: true } } as const;
 
 /** Columnas ordenables (issue #192). «Nave» no: un viaje puede tener varias asignadas. */
 const COLUMNAS = ["fecha", "cliente", "destino", "pax", "estado"] as const;
@@ -66,15 +67,13 @@ function duration(start: Date, end: Date) {
   return [days && `${days} d`, hours && `${hours} h`, remainder && `${remainder} min`].filter(Boolean).join(" ");
 }
 
-export default async function SpecialTripsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function SpecialTripsPage({ searchParams }: { searchParams: Promise<TripParams> }) {
   const params = await searchParams;
-  if (specialTripsViewFor((key) => params[key]) === "calendario") {
-    redirect(specialTripsViewHref("calendario", (key) => params[key]));
-  }
   const user = await getCurrentReservationsUserOrRedirect();
   const value = (key: string) => typeof params[key] === "string" ? params[key].trim() : "";
   const hoy = dateOnly(localInput(new Date()).slice(0, 10))!;
   const vista: Vista = vistaDe(value("vista"));
+  const byDriver = porChofer(params);
   const mes = rangoMes(value("mes")) ? value("mes") : "";
   const q = value("q");
   const status = Object.hasOwn(statuses, value("estado")) ? value("estado") : "";
@@ -115,7 +114,10 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
     prisma.vehicle.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.specialTrip.findMany({
       where, skip: (page - 1) * porPagina, take: porPagina, orderBy: orderByDe(orden, porFecha),
-      include: { assignments: { select: { vehicleId: true, startsAt: true }, orderBy: { startsAt: "asc" } } }
+      include: { assignments: {
+        select: { vehicleId: true, startsAt: true, endsAt: true, driver: byDriver && driverFields, coDriver: byDriver && driverFields },
+        orderBy: { startsAt: "asc" }
+      } }
     }),
     prisma.specialTrip.count({ where }),
     prisma.specialTrip.groupBy({ by: ["serviceDate"], _count: { _all: true } }),
@@ -139,34 +141,29 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
   const meses = mesesConViajes(dias.map((d) => ({ serviceDate: d.serviceDate, count: d._count._all })));
   const n = conteos[0] ?? { hoy: 0, semana: 0, pendientes: 0, sinnave: 0, total: 0, pedidosweb: 0 };
   const numeros: Partial<Record<Vista, number>> = { hoy: n.hoy, semana: n.semana, pendientes: n.pendientes, sinNave: n.sinnave, todos: n.total };
-  const url = (changes: Partial<Record<typeof claves[number], string>>) => {
-    const query = new URLSearchParams({ modo: "listado" });
-    for (const key of claves) {
-      const selected = changes[key] ?? value(key);
-      if (selected && !(key === "vista" && selected === "proximos")) query.set(key, selected);
-    }
-    return `${base}?${query}`;
-  };
+  const url = listadoHref.bind(null, params);
   const totalPages = Math.max(1, Math.ceil(count / porPagina));
   // Un cambio de estado puede quitar de la vista el último viaje de la última página.
   if (page > totalPages) redirect(url({ pagina: totalPages > 1 ? String(totalPages) : "" }));
   const desde = count ? (page - 1) * porPagina + 1 : 0;
   const hasta = Math.min(page * porPagina, count);
   const titulo = filtroMes ? `Viajes de ${meses.find((m) => m.clave === mes)?.label ?? mes}` : soloPedidosWeb ? "Pedidos web" : vistas[vista];
-  const porMes = orden.columna === "fecha";
-  const grupos = porMes ? agruparPorMes(trips) : [{ clave: "todos", fecha: hoy, items: trips }];
+  const porMes = !byDriver && orden.columna === "fecha";
+  const grupos = byDriver ? [] : porMes ? agruparPorMes(trips) : [{ clave: "todos", fecha: hoy, items: trips }];
+  const choferes = byDriver ? agruparPorChofer(trips, vehicleId, orden.columna === "fecha" ? orden.direccion : undefined) : [];
   const filtros = [q, status, vehicleId, mes].filter(Boolean).length;
 
   // Sólo se agrupan fechas consecutivas para respetar también los órdenes por cliente, destino, pasajeros y estado.
-  function diasDelListado(items: typeof trips) {
+  function diasDelListado(items: (typeof trips[number] & { fechaAsignacion?: string })[]) {
     const days: AgendaDay[] = [];
     for (const trip of items) {
-      const date = claveDia(trip.serviceDate);
+      const sale = claveDia(trip.serviceDate);
+      const date = trip.fechaAsignacion ?? sale;
       if (days.at(-1)?.date !== date) days.push({ date, href: `${base}/dia?fecha=${date}#listado-del-dia`, cards: [] });
       const vehicles = trip.assignments.map(a => naves.get(a.vehicleId) ?? "Nave");
       const { startsAt, endsAt } = dayInterval(date);
       const first = trip.assignments.find(a => a.startsAt >= startsAt && a.startsAt < endsAt);
-      const card = tripCard(trip, vehicles, horaDeMinutos(trip.startMinutes), first?.startsAt);
+      const card = tripCard(trip, vehicles, date === sale ? horaDeMinutos(trip.startMinutes) : "", first?.startsAt);
       const state = tonoFila(trip, !!vehicles.length, hoy);
       const missing = pendientesDe(trip);
       const note = [
@@ -175,7 +172,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
       ].filter(Boolean).join(" · ");
       const several = esDeVariosDias(trip);
       days.at(-1)!.cards.push({
-        ...card, stage: "", progress: several ? `${cantidadDias(trip)} días` : "",
+        ...card, progress: several ? `${cantidadDias(trip)} días` : "",
         range: several ? [etiquetaRango(trip, hoy), estadoDelDia(trip, hoy)].filter(Boolean).join(" · ") : "",
         contact: tripContactLabel(trip), note
       });
@@ -186,7 +183,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
   return <AdminShell title="Viajes especiales" eyebrow={ROTULO_DE_SERVICIOS} role={user.role} notice={value("notice")}
     action={<Link href={`${base}/nuevo`} className="button">Nuevo viaje</Link>}>
     <section className={styles.week} aria-label="Listado de viajes especiales">
-      <div className={styles.views}><SpecialTripsViewTabs active="listado" /></div>
+      <SpecialTripsViewTabs active="listado" fecha={mes ? `${mes}-01` : weekKey(0)} params={params} />
       <div className="vesp-herramientas">
         <ul className="vesp-vistas" aria-label="Vistas rápidas">
           {(Object.keys(vistas) as Vista[]).map((v) => <li key={v}>
@@ -213,7 +210,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
         </label>
         <form method="get" className="admin-form-grid vesp-filtros" key={`filtros-${url({})}`}>
           {soloPedidosWeb && <input type="hidden" name="pedido" value="web" />}
-          <input type="hidden" name="modo" value="listado" />
+          {byDriver && <input type="hidden" name="agrupar" value="chofer" />}
           <input type="hidden" name="vista" value={vista} />
           {value("semana") && <input type="hidden" name="semana" value={value("semana")} />}
           {/* Filtrar no pierde un orden elegido a mano; sin él, manda el sentido de la vista. */}
@@ -243,7 +240,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
           {COLUMNAS.map(columna => {
             const siguiente = alternarOrden(orden, columna);
             return <Link key={columna} prefetch={false} aria-current={orden.columna === columna ? "true" : undefined}
-              href={hrefConOrden(base, { ...params, modo: "listado" }, siguiente, "pagina")}
+              href={url({ orden: siguiente.columna, dir: siguiente.direccion, pagina: "" })}
               title={`Ordenar por ${ETIQUETAS[columna].toLowerCase()} ${siguiente.direccion === "asc" ? "ascendente" : "descendente"}`}>
               {ETIQUETAS[columna]} {flechaDeOrden(orden, columna)}
             </Link>;
@@ -252,18 +249,31 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
       </div>
       {!trips.length && <div className={styles.empty} role="status">
         <p>Sin viajes para esta vista.</p>
-        <Link href={`${base}?modo=listado&vista=todos`}>Ver todos los viajes</Link>
+        <Link href={byDriver ? `${base}?agrupar=chofer` : base}>Ver todos los viajes</Link>
       </div>}
       {grupos.map(grupo => <div className="vesp-grupo" key={grupo.clave}>
         {porMes && (grupos.length > 1 || filtroMes === null) && <h3>{etiquetaGrupo(grupo.fecha)}</h3>}
-        <TripAgenda days={diasDelListado(grupo.items)} today={claveDia(hoy)} list />
+        <TripAgenda days={diasDelListado(grupo.items)} today={claveDia(hoy)} />
       </div>)}
+      {choferes.map(({ clave, nombre, items }) => (
+        <details key={clave} className="vesp-grupo vesp-chofer" open aria-label={nombre} data-unassigned={clave === sinChofer || undefined}>
+          <summary>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="7" r="4" /><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2" />
+            </svg>
+            <strong>{nombre}</strong>
+            <span>{items.length} {items.length === 1 ? "viaje" : "viajes"}</span>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" /></svg>
+          </summary>
+          <TripAgenda days={diasDelListado(items)} today={claveDia(hoy)} />
+        </details>
+      ))}
       <Paginador page={page} totalPages={totalPages} total={count} desde={desde} hasta={hasta}
         hrefPagina={(n) => url({ pagina: n > 1 ? String(n) : "" })} etiqueta="viajes" />
     </section>
 
     <section className="plain-card admin-section vesp-agenda">
-      <details open={agenda.length > 0}>
+      <details>
         <summary>Agenda por nave · del {etiquetaFecha(sumarDias(week, 0), hoy)} al {etiquetaFecha(sumarDias(week, 6), hoy)}{agenda.length ? ` · ${agenda.length} ocupaciones` : " · sin ocupaciones"}</summary>
         <p className="muted">Hora argentina. Sólo aparecen las naves con ocupaciones cargadas en el viaje.</p>
         <div className="inline-actions">
@@ -272,9 +282,9 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
           <Link href={url({ semana: weekKey(7) })}>Semana siguiente →</Link>
         </div>
         <form method="get" className="inline-actions">
-          <input type="hidden" name="modo" value="listado" />
           <TemporalField label="Empezar la semana el" kind="date" name="semana" defaultValue={weekKey(0)} required />
-          {claves.filter((k) => k !== "semana" && k !== "pagina").map((key) => <input key={key} type="hidden" name={key} value={value(key)} />)}
+          {Array.from(listadoQuery(params, { semana: "", pagina: "" }), ([key, value]) =>
+            <input key={key} type="hidden" name={key} value={value} />)}
           <button className="ghost-button">Ver semana</button>
         </form>
         {vehicles.filter((v) => agenda.some((a) => a.vehicleId === v.id)).map((vehicle) => <section key={vehicle.id}>
