@@ -194,6 +194,20 @@ describe("vuelo ya empezado (mover la reserva desde el panel, #577)", () => {
     expect(vueloYaEmpezado(partida({ scheduledAt: new Date("2026-12-07T15:15:00.000Z") }), ahora)).toBe(true);
   });
 
+  it("usa el mismo inicio que el cierre de reservas aunque se demore el vuelo", () => {
+    const demorada = partida({
+      status: "DELAYED",
+      scheduledAt: new Date("2026-12-07T16:15:00Z"),
+      estimatedAt: new Date("2026-12-07T17:15:00Z"),
+      pickupStartInitialAt: new Date("2026-12-07T12:45:00Z")
+    });
+    expect(motivoNoReservable(demorada, 10, ahora)).toMatch(/recorrida ya arrancó/i);
+    expect(vueloYaEmpezado(demorada, ahora)).toBe(true);
+    const coordinada = { ...demorada, pickupStartOverrideAt: new Date("2026-12-07T13:15:00Z") };
+    expect(motivoNoReservable(coordinada, 10, ahora)).toBeNull();
+    expect(vueloYaEmpezado(coordinada, ahora)).toBe(false);
+  });
+
   it("no marca un vuelo futuro ni un arribo por llegar", () => {
     expect(vueloYaEmpezado(partida({ scheduledAt: new Date("2026-12-07T20:15:00.000Z") }), ahora)).toBe(false);
     expect(vueloYaEmpezado(partida({ direction: "ARRIVAL", scheduledAt: new Date("2026-12-07T15:00:00.000Z") }), ahora)).toBe(false);

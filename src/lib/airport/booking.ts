@@ -95,6 +95,7 @@ export function vueloYaEmpezado(
     scheduledAt: Date;
     estimatedAt?: Date | null;
     direction?: string;
+    pickupStartInitialAt?: Date | null;
     pickupStartOverrideAt?: Date | null;
   },
   ahora: Date = new Date()
@@ -106,12 +107,7 @@ export function vueloYaEmpezado(
   const referencia = horaEfectivaDelVuelo(vuelo);
   if (referencia <= ahora) return true;
   if (vuelo.direction !== "DEPARTURE") return false;
-  const arranque = airportPickupStart({
-    direction: "DEPARTURE",
-    scheduledAt: referencia,
-    pickupStartOverrideAt: vuelo.pickupStartOverrideAt ?? null,
-    status: vuelo.status
-  });
+  const arranque = airportPickupStart({ ...vuelo, direction: vuelo.direction });
   return Boolean(arranque && arranque <= ahora);
 }
 

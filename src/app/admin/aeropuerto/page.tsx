@@ -13,7 +13,7 @@ import { separarVuelosDelTablero, vuelosParaElTablero } from "@/lib/airport/flig
 import { reservasFantasmaDelDia, reservasFantasmaPorVuelo } from "@/lib/airport/fantasma";
 import { changeKindLabel, FLIGHT_STATUSES, needsAttention, statusDetail } from "@/lib/airport/flights";
 import { corrioElHorario, horarioVisibleDelVuelo } from "@/lib/airport/effective-time";
-import { airportPickupDateTime, airportPickupStart } from "@/lib/airport/pickup-start";
+import { airportPickupDateTime, airportPickupStart, automaticDeparturePickup } from "@/lib/airport/pickup-start";
 import { localInput } from "@/lib/special-trips/data";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -264,7 +264,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
           <div className="flight-info-recorrida">
             Inicio de recorrida: {pickupStart ? <>
               <strong>{diaLocal(pickupStart) === diaLocal(v.scheduledAt) ? hhmm(pickupStart) : airportPickupDateTime.format(pickupStart)}</strong>
-              {" · "}{v.pickupStartOverrideAt ? "Coordinada" : "Estimada"}
+              {" · "}{v.pickupStartOverrideAt ? "Coordinada manualmente" : "Estimada"}
             </> : <strong>{v.status === "CANCELLED" || v.status === "DIVERTED" ? "Sin recorrida" : "A confirmar"}</strong>}
           </div>
         )}
@@ -326,7 +326,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
               modalClassName="aero-coordinar-modal"
               eyebrow="Paso 1 de 2 · Vuelos y horario"
               title={`Coordinar recorrida · ${v.number}`}
-              subtitle="Marcá las partidas que comparten la recorrida y elegí la hora de inicio. Esa hora solo cambia si la editás desde acá. Después elegís las naves y los choferes: si sale con más de una, la hoja del chofer reparte a los pasajeros por zona."
+              subtitle="Marcá las partidas que comparten la recorrida y elegí la hora de inicio. La hora que fijes tiene prioridad sobre la estimada. Si restaurás el horario inicial, cada partida vuelve a su propia recorrida."
             >
               <form action={savePickupStartAction} className="reservas-modal-form aero-coordinar-form">
                 <input type="hidden" name="date" value={fecha} />
@@ -338,7 +338,10 @@ export default async function AirportPage({ searchParams }: PageProps) {
                       <input type="checkbox" name="flightId" value={vuelo.id} defaultChecked={vuelo.id === v.id || mismaVuelta(vuelo, v)} />
                       <span>
                         <strong>{vuelo.number}</strong> · vuelo {horarioVisibleDelVuelo(vuelo)} · recorrida{" "}
-                        {airportPickupDateTime.format(airportPickupStart(vuelo)!)} {vuelo.pickupStartOverrideAt ? "(coordinada)" : "(estimada)"}
+                        {airportPickupDateTime.format(airportPickupStart(vuelo)!)} {vuelo.pickupStartOverrideAt ? <>
+                          (coordinada manualmente)
+                          <br /><small className="muted">Al restaurar · {airportPickupDateTime.format(automaticDeparturePickup(vuelo))}</small>
+                        </> : "(estimada)"}
                       </span>
                     </label>
                   ))}

@@ -12,7 +12,15 @@ const LEAD_MS = AIRPORT_PICKUP_LEAD_MINUTES * 60 * 1000;
 export const AIRPORT_PICKUP_COPY =
   "Tené todo listo en la dirección indicada desde esa hora. La camioneta busca a los pasajeros uno por uno y puede pasar más tarde, según el orden de la recorrida.";
 
-/** La coordinación tiene prioridad. La base adelanta el inicio automático si cambia la partida. */
+/** Hora que se recupera al quitar la coordinación de una partida. La base la actualiza
+ * con la programación futura y la conserva ante una demora operativa. */
+export function automaticDeparturePickup(flight: {
+  scheduledAt: Date;
+  pickupStartInitialAt?: Date | null;
+}) {
+  return flight.pickupStartInitialAt ?? new Date(flight.scheduledAt.getTime() - LEAD_MS);
+}
+
 export function airportPickupStart(flight: {
   direction: string;
   scheduledAt: Date;
@@ -21,7 +29,7 @@ export function airportPickupStart(flight: {
   status?: string;
 }) {
   if (flight.direction !== "DEPARTURE" || flight.status === "CANCELLED" || flight.status === "DIVERTED") return null;
-  return flight.pickupStartOverrideAt ?? flight.pickupStartInitialAt ?? new Date(flight.scheduledAt.getTime() - LEAD_MS);
+  return flight.pickupStartOverrideAt ?? automaticDeparturePickup(flight);
 }
 
 /** La última ocurrencia de esa hora local antes de partir puede ser la noche anterior. */

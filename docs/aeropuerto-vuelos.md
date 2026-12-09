@@ -18,6 +18,12 @@ Para JetSMART se consulta su tablero oficial durante la primera semana. Después
 
 La conciliación compara cada fecha, sentido, aerolínea y aeropuerto con la cobertura validada de la fuente. Una consulta incompleta deja pendiente esa parte de la grilla. Los cambios de programación conservan la referencia de las reservas existentes. Para atender un vuelo marcado «Revisar», abrí su tarjeta en Aeropuerto y verificá el traslado y las reservas vinculadas antes de coordinarlo.
 
+## Inicio de recorrida de las partidas
+
+La recorrida estimada empieza 2 h 30 antes del despegue. Si cambia la programación publicada para un día futuro, se recalcula el inicio automático a partir del nuevo horario. Una demora operativa conserva la hora comunicada. Si el vuelo se adelanta, el inicio automático también se adelanta para mantener el margen.
+
+La hora fijada en **Coordinar recorrida** tiene prioridad mientras sea anterior a la partida. El panel la identifica como **Coordinada manualmente**. El modal muestra qué hora estimada recuperaría cada vuelo al elegir **Restaurar horario inicial**. Esa acción también separa las partidas seleccionadas de la recorrida compartida.
+
 ## Día de operación
 
 La consulta de vuelos de hoy, desde el sitio o el panel, puede refrescar las lecturas de AirLabs y del tablero oficial del aeropuerto. Por defecto transcurren al menos 30 minutos entre corridas automáticas y hay un máximo de 12 por día.

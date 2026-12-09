@@ -25,6 +25,64 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { await db.$disconnect(); });
 
+test("JA3182 usa la programación publicada y conserva la hora manual hasta que se restaura", async ({ page }) => {
+  const dia = "2031-12-10";
+  const hora = (hhmm: string) => new Date(`${dia}T${hhmm}:00-03:00`);
+  const flight = await db.flight.create({ data: {
+    number: "JA3182", airline: "JA", origin: "CPC", destination: "AEP", direction: "DEPARTURE",
+    source: "ESTIMADO", scheduledAt: hora("13:58")
+  } });
+  const where = { id: flight.id };
+  try {
+    expect(flight.pickupStartInitialAt).toEqual(hora("11:28"));
+    const itinerario = await db.flight.update({ where, data: { source: "ITINERARIO", scheduledAt: hora("15:07") } });
+    expect(itinerario.pickupStartInitialAt).toEqual(hora("12:37"));
+    const adelanto = await db.flight.update({ where, data: { scheduledAt: hora("14:48") } });
+    expect(adelanto.pickupStartInitialAt).toEqual(hora("12:18"));
+    await db.flight.update({ where, data: { pickupStartOverrideAt: hora("11:30") } });
+    const publicado = await db.flight.update({ where, data: { scheduledAt: hora("15:07") } });
+    expect(publicado.pickupStartInitialAt).toEqual(hora("12:37"));
+    expect(publicado.pickupStartOverrideAt).toEqual(hora("11:30"));
+    await db.flight.update({ where, data: { source: "JA_OFICIAL" } });
+
+    expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
+    await page.goto(`/admin/aeropuerto?date=${dia}`);
+    const tarjeta = page.locator(`#vuelo-${flight.id}`);
+    await expect(tarjeta.locator(".flight-time")).toContainText("15:07");
+    await expect(tarjeta.locator(".flight-info-recorrida")).toContainText("11:30 · Coordinada manualmente");
+    await tarjeta.getByRole("button", { name: "Coordinar recorrida del JA3182" }).click();
+    const modal = page.getByRole("dialog", { name: "Coordinar recorrida · JA3182" });
+    await expect(modal.getByLabel("Hora en que los busca")).toHaveValue("10/12/2031 11:30");
+    await modal.getByLabel("Hora en que los busca").fill(`${dia}T12:30`);
+    await modal.getByRole("button", { name: "Siguiente: naves y choferes" }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "Listo" }).click();
+    await expect(tarjeta.locator(".flight-info-recorrida")).toContainText("12:30 · Coordinada manualmente");
+
+    // La aerolínea demora dos veces la partida después de que la oficina fija la hora.
+    for (const estimada of ["16:07", "17:07"]) {
+      const demorado = await db.flight.update({ where, data: { status: "DELAYED", estimatedAt: hora(estimada) } });
+      expect(demorado.pickupStartOverrideAt).toEqual(hora("12:30"));
+      await page.reload();
+      await expect(tarjeta.locator(".flight-time strong")).toHaveText(estimada);
+      await expect(tarjeta.locator(".flight-info-recorrida")).toContainText("12:30 · Coordinada manualmente");
+    }
+
+    await tarjeta.getByRole("button", { name: "Coordinar recorrida del JA3182" }).click();
+    await expect(modal.getByLabel("Hora en que los busca")).toHaveValue("10/12/2031 12:30");
+    await expect(modal).toContainText(/Al restaurar.*12:37/);
+    await modal.getByRole("button", { name: "Restaurar horario inicial" }).click();
+    await expect(tarjeta.locator(".flight-info-recorrida")).toContainText("12:37 · Estimada");
+
+    // Una demora operativa mantiene la hora que ya se comunicó a los pasajeros.
+    await db.flight.update({ where, data: { estimatedAt: hora("17:37") } });
+    await page.reload();
+    await expect(tarjeta.locator(".flight-time strong")).toHaveText("17:37");
+    await expect(tarjeta.locator(".flight-info-recorrida")).toContainText("12:37 · Estimada");
+  } finally {
+    await db.flight.delete({ where });
+  }
+});
+
 test("cada partida abre su modal, suma otra partida y fija la hora de la recorrida", async ({ page }) => {
   await db.rateLimitHit.deleteMany();
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);

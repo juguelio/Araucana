@@ -1,6 +1,5 @@
-import { privateDeparturePickup } from "./pickup-start";
 import { describe, expect, it } from "vitest";
-import { AIRPORT_PICKUP_LEAD_MINUTES, airportPickupStart } from "./pickup-start";
+import { AIRPORT_PICKUP_LEAD_MINUTES, airportPickupStart, automaticDeparturePickup, privateDeparturePickup } from "./pickup-start";
 
 const partida = (
   extra: Partial<{ pickupStartOverrideAt: Date | null; estimatedAt: Date | null; status: string; direction: string }> = {}
@@ -28,11 +27,12 @@ describe("inicio de la recorrida del aeropuerto", () => {
     expect(airportPickupStart(vuelo)).toEqual(new Date("2026-11-12T16:15:00Z"));
   });
 
-  it("restaurar el horario inicial recupera la misma hora aun después de una reprogramación", () => {
+  it("la vista previa de restaurar coincide con el inicio guardado aunque haya una coordinación", () => {
     const inicial = new Date("2026-11-12T16:15:00Z");
     const manual = new Date("2026-11-12T15:00:00Z");
-    const vuelo = { ...partida(), scheduledAt: new Date("2026-11-12T20:00:00Z"), pickupStartInitialAt: inicial };
-    expect(airportPickupStart({ ...vuelo, pickupStartOverrideAt: manual })).toEqual(manual);
+    const vuelo = { ...partida(), scheduledAt: new Date("2026-11-12T20:00:00Z"), pickupStartInitialAt: inicial, pickupStartOverrideAt: manual };
+    expect(airportPickupStart(vuelo)).toEqual(manual);
+    expect(automaticDeparturePickup(vuelo)).toEqual(inicial);
     expect(airportPickupStart({ ...vuelo, pickupStartOverrideAt: null })).toEqual(inicial);
   });
 

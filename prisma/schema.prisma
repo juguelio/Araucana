@@ -441,8 +441,9 @@ model Flight {
   direction     String        @default("ARRIVAL")
   scheduledAt   DateTime
   estimatedAt   DateTime?
-  /// Inicio automático. Se adelanta para mantener el margen cuando se adelanta la partida.
+  /// Sigue la programación publicada a futuro. En operación sólo se adelanta para mantener el margen.
   pickupStartInitialAt  DateTime?
+  /// Inicio coordinado manualmente. Tiene prioridad mientras sea anterior a la partida.
   pickupStartOverrideAt DateTime?
   /// Vuelos del mismo día y sentido que hace una sola camioneta en la misma vuelta («Coordinar
   /// recorrida» / «Juntar arribos»). Comparten este id y la hoja del chofer los une en una orden.
