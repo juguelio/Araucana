@@ -11,9 +11,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildPaqueteSheets } from "./package";
 
 const URL_INTEGRACION = process.env.DATABASE_URL_INTEGRACION;
-const prisma = new PrismaClient({
-  datasources: { db: { url: URL_INTEGRACION ?? process.env.DATABASE_URL } }
-});
+/**
+ * El cliente se arma recién adentro de `beforeAll`, no al importar: con la suite corriendo sin
+ * `DATABASE_URL_INTEGRACION` el constructor explotaba (`Invalid value undefined for datasource "db"`)
+ * y el archivo contaba como **fallido** aunque `describe.skipIf` lo saltee. Un archivo que no corre no
+ * tiene por qué romper la suite.
+ */
+let prisma: PrismaClient;
 
 const PERIODO = {
   from: new Date("2026-11-01T00:00:00.000Z"),
@@ -47,6 +51,7 @@ const viajeBase = {
 
 describe.skipIf(!URL_INTEGRACION)("paquete del contador contra Postgres", () => {
   beforeAll(async () => {
+    prisma = new PrismaClient({ datasources: { db: { url: URL_INTEGRACION as string } } });
     await prisma.specialTrip.deleteMany({
       where: { client: { in: ["Sin precio", "Con precio", "Cancelado", "Diciembre"] } }
     });
