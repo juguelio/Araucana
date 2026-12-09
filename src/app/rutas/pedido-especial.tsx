@@ -18,7 +18,8 @@ function fechaLegible(departure: string) {
 
 /**
  * Pestaña «Viaje especial» de `/rutas`: la combi privada se pide con el mismo recuadro de «Viajes
- * especiales» del panel (desde y hacia con dirección y mapa, salida, fecha de fin, puntos intermedios).
+ * especiales» del panel (desde y hacia con dirección y mapa, salida, fecha de fin, tramos con llegada y
+ * país, puntos intermedios).
  * No reserva ni cobra: deja un pedido que la oficina cotiza. Con el interruptor apagado
  * (`PUBLIC_SPECIAL_REQUESTS_ENABLED`) no hay botón para enviarlo: queda el aviso con WhatsApp.
  */
@@ -40,11 +41,17 @@ export function PedidoEspecialForm({ habilitado, initialDate }: { habilitado: bo
   }, [enviado]);
 
   const leg = legs[0];
-  const dias = serviceDate ? cantidadDias({ serviceDate: new Date(serviceDate + "T00:00:00Z"), endDate: endDate ? new Date(endDate + "T00:00:00Z") : null }) : 1;
+  const ultimo = legs.at(-1)!;
+  // Sin fecha de fin, el viaje termina el día del último tramo (igual que lo guarda el pedido).
+  const finDelUltimo = (ultimo.arrival || ultimo.departure).slice(0, 10);
+  const fin = endDate || (finDelUltimo > serviceDate ? finDelUltimo : "");
+  const dias = serviceDate ? cantidadDias({ serviceDate: new Date(serviceDate + "T00:00:00Z"), endDate: fin ? new Date(fin + "T00:00:00Z") : null }) : 1;
+  const tramo = (item: Leg) => `${item.origin || "…"} → ${item.destination || "…"}`;
   const resumenWhatsApp = [
     "Hola, quiero pedir un viaje especial.",
-    leg.origin && `Desde: ${leg.origin}`, leg.destination && `Hacia: ${leg.destination}`,
-    leg.departure && `Salida: ${fechaLegible(leg.departure)}`, endDate && `Vuelta: ${endDate.split("-").reverse().join("/")}`,
+    ...legs.map((item, index) => [legs.length > 1 ? `Tramo ${index + 1}: ${tramo(item)}` : `${tramo(item)}`,
+      item.departure && fechaLegible(item.departure)].filter(Boolean).join(" · ")),
+    endDate && `Fin: ${endDate.split("-").reverse().join("/")}`,
     passengers && `Pasajeros: ${passengers}`
   ].filter(Boolean).join("\n");
 
@@ -60,10 +67,13 @@ export function PedidoEspecialForm({ habilitado, initialDate }: { habilitado: bo
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           creationId,
-          origin: leg.origin, originPoint: leg.originPoint ?? null,
-          destination: legs.at(-1)!.destination, destinationPoint: legs.at(-1)!.destinationPoint ?? null,
-          departure: leg.departure, endDate,
-          points: (leg.points ?? []).map(({ name, point, date }) => ({ name, point: point ?? null, date })),
+          legs: legs.map((item) => ({
+            origin: item.origin, originPoint: item.originPoint ?? null,
+            destination: item.destination, destinationPoint: item.destinationPoint ?? null,
+            departure: item.departure, arrival: item.arrival, country: item.country,
+            points: (item.points ?? []).map(({ name, point, date }) => ({ name, point: point ?? null, date }))
+          })),
+          endDate,
           name: value("name"), phone: value("phone"), email: value("email"),
           passengers: Number(passengers), notes: value("notes"), website: value("website")
         })
@@ -112,9 +122,14 @@ export function PedidoEspecialForm({ habilitado, initialDate }: { habilitado: bo
         <aside className="checkout-summary plain-card">
           <h2 className="route-title">Resumen del viaje</h2>
           <div className="summary-list" aria-live="polite">
-            <div><span>Desde</span><strong>{leg.origin || "Por definir"}</strong></div>
-            <div><span>Hacia</span><strong>{legs.at(-1)!.destination || "Por definir"}</strong></div>
-            <div><span>Salida</span><strong>{fechaLegible(leg.departure) || "Por definir"}</strong></div>
+            {legs.length === 1 ? <>
+              <div><span>Desde</span><strong>{leg.origin || "Por definir"}</strong></div>
+              <div><span>Hacia</span><strong>{leg.destination || "Por definir"}</strong></div>
+              <div><span>Salida</span><strong>{fechaLegible(leg.departure) || "Por definir"}</strong></div>
+            </> : legs.map((item, index) => (
+              <div key={index}><span>Tramo {index + 1}</span><strong>{tramo(item)}</strong>
+                <small className="muted">{fechaLegible(item.departure) || "Salida por definir"}</small></div>
+            ))}
             <div><span>Duración</span><strong>{dias} {dias === 1 ? "día" : "días"}</strong></div>
             <div><span>Pasajeros</span><strong>{passengers || "Por definir"}</strong></div>
             <div><span>Importe</span><strong>A cotizar</strong></div>

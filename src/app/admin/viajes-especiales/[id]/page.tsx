@@ -23,6 +23,7 @@ import { CobrosDelViaje } from "../cobros-del-viaje";
 import { claveDeCobro, comprobantesDe, type ComprobanteGuardado } from "@/lib/accounting/attachments";
 import { marcarViajePagadoAction } from "../actions";
 import { TripCancellation } from "../trip-cancellation";
+import { PedidoWebDelViaje } from "./pedido-web";
 import "./ficha.css";
 
 const dateFormat = new Intl.DateTimeFormat("es-AR", { dateStyle: "long", timeZone: "UTC" });
@@ -178,6 +179,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
           {trip.agencyLink && <PassengerReview tripId={id} reference={trip.agencyLink.reference}
             agency={trip.agencyLink.integration.agencyName} passengers={trip.passengers} changes={trip.agencyLink.changes}
             canReview={isAdminRole(user.role)} />}
+          <PedidoWebDelViaje trip={trip} legs={legs} />
           <section className="plain-card admin-section" id="itinerario">
             <h2>Itinerario</h2>
             {legs.length ? (

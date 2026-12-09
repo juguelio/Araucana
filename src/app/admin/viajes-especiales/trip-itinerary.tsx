@@ -6,7 +6,7 @@ import { InlinePlacePicker } from "@/components/place-picker";
 import type { PlaceSearchOption } from "@/components/place-search-input";
 import { suggestMunicipalLodgings } from "@/lib/airport/lodging-catalogue";
 import { suggestRouteMapPlaces } from "@/lib/operations/route-map-places";
-import { emptyLeg, MAX_PUBLIC_TRIP_POINTS, MAX_TRIP_POINTS, pointsForLeg, timezones, type Leg, type TripPoint } from "@/lib/special-trips/data";
+import { emptyLeg, MAX_PUBLIC_TRIP_POINTS, MAX_TRAMOS_WEB, MAX_TRIP_POINTS, pointsForLeg, timezones, type Leg, type TripPoint } from "@/lib/special-trips/data";
 import styles from "./trip-form.module.css";
 
 type Props = {
@@ -120,6 +120,38 @@ export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDat
             ))}
           </div>
         </section>
+      ) : null}
+
+      {publico ? (
+        <div className={`plain-card admin-section ${styles.section}`}>
+          <h2>Tramos del viaje</h2>
+          <p className={`muted ${styles.pointHint}`}>Si volvés o seguís a otro lugar, agregá un tramo por cada viaje de la combi, con su día y hora.</p>
+          {legs.map((leg, index) => {
+            const change = (patch: Partial<Leg>) => changeLeg(index, patch);
+            return <fieldset key={index} className="admin-form-grid">
+              <legend>Tramo {index + 1}{[leg.origin, leg.destination].some(Boolean) ? ` · ${[leg.origin || "…", leg.destination || "…"].join(" → ")}` : ""}</legend>
+              {index > 0 ? place("Desde", index, "origin") : null}
+              {index < legs.length - 1 ? place("Hacia", index, "destination") : null}
+              {index > 0 && <TemporalField label="Salida" kind="datetime-local" required value={leg.departure} min={legs[index - 1].departure || undefined}
+                onValueChange={next => change({ departure: next })} />}
+              <TemporalField label="Llegada estimada (opcional)" kind="datetime-local" value={leg.arrival} onValueChange={next => change({ arrival: next })} />
+              <label>País<select value={leg.country} onChange={(event) => change({ country: event.target.value as Leg["country"] })}>
+                <option value="AR">Argentina</option><option value="CL">Chile</option><option value="AR_CL">Argentina y Chile</option>
+              </select></label>
+              {legs.length > 1 && <button type="button" className={`ghost-button ${styles.quitarTramo}`} onClick={() => removeLeg(index)}>Quitar tramo {index + 1}</button>}
+            </fieldset>;
+          })}
+          <div className={styles.legActions}>
+            {legs.length === 1 && <button type="button" className="ghost-button" onClick={() => {
+              // La vuelta: del destino al origen de la ida, con el mismo país.
+              setLegs([...legs, { ...emptyLeg, origin: first.destination, originPoint: first.destinationPoint,
+                destination: first.origin, destinationPoint: first.originPoint, country: first.country }]);
+            }}>+ Agregar la vuelta</button>}
+            <button type="button" className="ghost-button" disabled={legs.length >= MAX_TRAMOS_WEB} onClick={() => {
+              setLegs([...legs, { ...emptyLeg, origin: last.destination, originPoint: last.destinationPoint, country: last.country }]);
+            }}>+ Agregar otro tramo</button>
+          </div>
+        </div>
       ) : null}
 
       <div className={`plain-card admin-section ${styles.section}`}>
