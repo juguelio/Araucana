@@ -16,12 +16,18 @@ export async function body<T>(request: Request, schema: z.ZodType<T>): Promise<T
   return validate(schema, data);
 }
 
-export async function agencyResponse(request: Request, operation: (access: AgencyAccess) => Promise<{ data: unknown; status?: number }>) {
+type Result = { data: unknown; status?: number };
+
+export async function privateResponse(operation: () => Promise<Result>) {
   let response: NextResponse;
   try {
-    const { data, status = 200 } = await operation(await requireAgencyAccess(request));
+    const { data, status = 200 } = await operation();
     response = NextResponse.json(data, { status });
   } catch (error) { response = handleApiError(error); }
   response.headers.set("Cache-Control", "private, no-store");
   return response;
+}
+
+export function agencyResponse(request: Request, operation: (access: AgencyAccess) => Promise<Result>) {
+  return privateResponse(async () => operation(await requireAgencyAccess(request)));
 }

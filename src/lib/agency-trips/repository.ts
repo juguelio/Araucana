@@ -111,7 +111,7 @@ export async function changeAgencyPassengers(access: AgencyAccess, reference: st
         await tx.specialTrip.update({ where: { id: tripId }, data: { passengers } });
       }
       change = await tx.agencyPassengerChange.create({ data: {
-        tripId, requestKey, passengers, requestedBy: access.userId, createdAt: now,
+        tripId, requestKey, passengers, requestedBy: access.agencyName, createdAt: now,
         status: trip.firstVehicleAssignedAt ? "PENDING" : "APPLIED", resolvedAt: trip.firstVehicleAssignedAt ? null : now
       } });
     }

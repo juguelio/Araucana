@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { agencyTripsPath, referenceSchema, type AgencyTripReceipt, type ReceivedChange } from "@/lib/agency-trips/contract";
-import { widgetAuthorizationPath, widgetGrantMessage } from "@/lib/agency-trips/widget-link";
 import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
 import { statuses } from "@/lib/special-trips/data";
 import { WidgetTripForm } from "./trip-form";
@@ -16,28 +15,43 @@ export function AgencyWidget({ id, initialReference }: { id: string; initialRefe
   const [reference, setReference] = useState(initialReference);
   const [trip, setTrip] = useState<AgencyTripReceipt | null>(null);
   const [available, setAvailable] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState("Abriendo el widget…");
   const [busy, setBusy] = useState(false);
   const [count, setCount] = useState("");
-  const popup = useRef<Window | null>(null);
+  const opened = useRef(false);
   const intent = useRef<Intent | null>(null);
   const storageKey = `araucana.agencia.${id}.pedido`;
   useEffect(() => {
-    function receive(event: MessageEvent) {
-      if (!popup.current || event.source !== popup.current || event.origin !== location.origin) return;
-      if (event.data?.type !== widgetGrantMessage || event.data.id !== id || typeof event.data.grant !== "string") return;
-      popup.current = null;
-      setGrant(event.data.grant);
-      setMessage("Acceso autorizado.");
+    if (opened.current) return;
+    opened.current = true;
+    const url = new URL(location.href);
+    const ticket = new URLSearchParams(url.hash.slice(1)).get("inicio");
+    url.hash = "";
+    history.replaceState(history.state, "", url);
+    if (!ticket) {
+      setMessage("Abrí el widget desde el panel de tu agencia.");
+      return;
     }
-    window.addEventListener("message", receive);
-    return () => window.removeEventListener("message", receive);
+    async function activate() {
+      try {
+        const response = await fetch(`/agencias/widget/${id}/sesion`, {
+          method: "POST", credentials: "omit", cache: "no-store", headers: { Authorization: `Bearer ${ticket}` }
+        });
+        if (response.status === 401) {
+          setMessage("El enlace venció o ya se usó. Volvé a abrir el widget desde el panel de tu agencia.");
+          return;
+        }
+        if (!response.ok) throw new Error();
+        const session = await response.json() as { grant: string };
+        setGrant(session.grant);
+        setMessage("");
+      } catch {
+        setMessage("Falló la conexión. Volvé a abrir el widget desde el panel de tu agencia.");
+      }
+    }
+    void activate();
   }, [id]);
 
-  function login() {
-    popup.current = window.open(widgetAuthorizationPath(id)!, "_blank", "popup,width=540,height=760");
-    setMessage(popup.current ? "Completá el acceso en la ventana de Araucana." : "Permití abrir la ventana de acceso y volvé a intentarlo.");
-  }
   function selectReference(value: string) {
     setReference(value);
     setTrip(null);
@@ -72,7 +86,13 @@ export function AgencyWidget({ id, initialReference }: { id: string; initialRefe
       });
       const result = await response.json() as { viaje?: AgencyTripReceipt; pedido?: ReceivedChange; error?: { code: string; message: string; fields?: Record<string, string> } };
       if (!response.ok || !result.viaje) {
-        if (response.status === 401) { setGrant(""); setTrip(null); }
+        if (response.status === 401) {
+          setGrant("");
+          setTrip(null);
+          setAvailable(false);
+          setMessage(`La sesión terminó. Volvé a abrir el widget desde el panel de tu agencia y consultá la referencia ${reference}.`);
+          return;
+        }
         if (operation === "buscar" && result.error?.code === "REFERENCIA_LIBRE") { setTrip(null); setAvailable(true); }
         const field = Object.entries(result.error?.fields ?? {})[0];
         setMessage(field ? `${field[0]} · ${field[1]}` : result.error?.message ?? "No se pudo completar la operación.");
@@ -102,13 +122,12 @@ export function AgencyWidget({ id, initialReference }: { id: string; initialRefe
     void send("corregir", { clave: intent.current.key, pasajeros: passengers });
   }
   return <>
-    {!grant && <button className="button" type="button" onClick={login}>Ingresar con Araucana</button>}
     <p role="status" aria-live="polite">{message}</p>
-    {(grant || reference) && <form onSubmit={event => { event.preventDefault(); void send("buscar"); }} aria-label="Buscar salida">
+    {grant && <form onSubmit={event => { event.preventDefault(); void send("buscar"); }} aria-label="Buscar salida">
       <label>Referencia de la salida<input value={reference} maxLength={100} disabled={busy} onChange={event => selectReference(event.target.value.trim())} /></label>
       <div className="form-actions">
-        <button className="ghost-button" type="submit" disabled={busy || !grant || !reference}>Consultar salida</button>
-        <button className="ghost-button" type="button" disabled={busy || !grant} onClick={newTrip}>Nueva salida</button>
+        <button className="ghost-button" type="submit" disabled={busy || !reference}>Consultar salida</button>
+        <button className="ghost-button" type="button" disabled={busy} onClick={newTrip}>Nueva salida</button>
       </div>
     </form>}
     {available && <WidgetTripForm key={reference} reference={reference} disabled={!grant || busy} submit={input => { void send("crear", input); }} />}

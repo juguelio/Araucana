@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { agencyTripsPath, changePassengersSchema, createAgencyTripSchema } from "./contract";
+import { agencyTripsPath, changePassengersSchema, createAgencyTripSchema, referenceSchema, widgetSessionsPath } from "./contract";
 
 export const exampleTrip = {
   referencia: "HUA-129", pasajeros: 20, tramos: [{ origen: "Club Hualas", destino: "Cerro", salida: "2027-01-09T09:00", zona: "America/Argentina/Salta" }]
@@ -31,6 +31,18 @@ function result(description: string, withChange = false) {
 const errors = { "400": { description: "Datos inválidos" }, "401": { description: "Credencial inválida o revocada" } };
 const missing = { "404": { description: "Referencia libre dentro de esta agencia" } };
 export const agencyTripPaths = {
+  [widgetSessionsPath]: { post: {
+    summary: "Obtener un enlace de un solo uso para el widget de la agencia", security,
+    description: "El servidor de la agencia solicita un enlace por apertura. El iframe usa la URL completa, incluido el fragmento.",
+    parameters: [{ in: "query", name: "referencia", required: false, schema: z.toJSONSchema(referenceSchema), example: "HUA-129" }],
+    responses: {
+      "201": { description: "Enlace del widget y vencimiento de la apertura", content: { "application/json": { schema: {
+        type: "object", required: ["url", "vence"],
+        properties: { url: { type: "string", format: "uri" }, vence: { type: "string", format: "date-time" } }
+      } } } },
+      ...errors
+    }
+  } },
   [agencyTripsPath]: { post: { summary: "Crear o recuperar el viaje de la agencia", security,
     requestBody: requestBody(createAgencyTripSchema, exampleTrip),
     responses: { "201": result("Viaje creado"), "200": result("Viaje existente, con su cantidad vigente"), ...errors } } },

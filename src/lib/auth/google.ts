@@ -275,10 +275,6 @@ export function getGoogleStateCookieName() {
   return GOOGLE_STATE_COOKIE;
 }
 
-export function googleWidgetId(request: Request) {
-  return getCookieValue(request.headers.get("cookie") ?? undefined, GOOGLE_STATE_COOKIE)?.split(".")[2];
-}
-
 export function googleBaseUrl() {
   return getAuthBaseUrl();
 }

@@ -705,9 +705,21 @@ model AgencyIntegration {
   tokenHash   String? @unique
   tokenIssuedAt DateTime?
   members     AgencyWidgetMember[]
+  widgetSessions AgencyWidgetSession[]
   trips       AgencyTripLink[]
 }
 
+model AgencyWidgetSession {
+  tokenHash     String @id
+  integrationId String
+  integration   AgencyIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  apiTokenHash  String
+  expiresAt     DateTime
+
+  @@index([integrationId, expiresAt])
+}
+
+/// Permisos personales históricos. Las sesiones nuevas se autorizan con el token de la agencia.
 model AgencyWidgetMember {
   id            String @id @default(cuid())
   integrationId String

@@ -7,7 +7,7 @@ import { saveTrip } from "@/app/admin/viajes-especiales/actions";
 import { addSpecialVehicleAction } from "@/app/admin/salidas-del-dia/actions";
 import { assignOtherTrip } from "@/lib/driver/assign-trip-other";
 import { createAgencyTripSchema } from "./contract";
-import { issueWidgetGrant, newAgencyToken, requireAgencyAccess, type AgencyAccess } from "./access";
+import { activateWidget, issueWidgetLink, newAgencyToken, requireAgencyAccess, type AgencyAccess } from "./access";
 import { hashToken } from "@/lib/auth/service";
 import { changeAgencyPassengers, createAgencyTrip, getAgencyTrip, reviewAgencyChange } from "./repository";
 
@@ -35,7 +35,7 @@ async function trip(ref: string, day: string) {
 describe.skipIf(!isolated)("asignación y correcciones sobre PostgreSQL", () => {
   beforeAll(async () => {
     await prisma.referralAgency.create({ data: { name: agencyName, nameKey: agencyName.toLowerCase() } });
-    access = { ...await prisma.agencyIntegration.create({ data: { agencyName }, select: { id: true, agencyName: true } }), userId: null };
+    access = await prisma.agencyIntegration.create({ data: { agencyName }, select: { id: true, agencyName: true } });
     await prisma.user.create({ data: staff });
     vi.mocked(getCurrentReservationsUserOrRedirect).mockResolvedValue(staff);
     driverId = (await prisma.user.create({ data: { email: "chofer-" + email, role: "DRIVER", isActive: true } })).id;
@@ -104,27 +104,59 @@ describe.skipIf(!isolated)("asignación y correcciones sobre PostgreSQL", () => 
     await Promise.all([reviewAgencyChange(id, current.numero, "APPLIED", email), reviewAgencyChange(id, current.numero, "APPLIED", email)]);
     expect((await getAgencyTrip(access, ref)).pasajeros).toBe(current.pasajeros);
     expect((await submit(old.clave, old.pasajeros)).pedido.estado).toBe("sustituido");
-    expect((await prisma.agencyPassengerChange.findUniqueOrThrow({ where: { id: current.numero } })).resolvedBy).toBe(email);
+    expect(await prisma.agencyPassengerChange.findUniqueOrThrow({ where: { id: current.numero } })).toMatchObject({
+      requestedBy: agencyName, resolvedBy: email
+    });
   });
 
-  it("el widget funciona por sí solo y pierde acceso al cerrar la sesión personal", async () => {
-    const sessionToken = randomUUID();
-    const session = await prisma.session.create({ data: {
-      userId: staff.id, tokenHash: hashToken(sessionToken), expiresAt: new Date(Date.now() + 300_000)
-    } });
-    await expect(issueWidgetGrant(access.id, staff.id, sessionToken)).rejects.toMatchObject({ status: 403 });
-    await prisma.agencyWidgetMember.create({ data: { integrationId: access.id, userId: staff.id } });
-    const grant = await issueWidgetGrant(access.id, staff.id, sessionToken);
-    const req = (token: string) => new Request("https://araucana.example.test", { headers: { Authorization: `Bearer ${token}` } });
-    expect(await requireAgencyAccess(req(grant))).toMatchObject({ id: access.id, userId: staff.id });
+  const req = (token: string) => new Request("https://araucana.example.test", { headers: { Authorization: `Bearer ${token}` } });
+  const setToken = (token: string | null) => prisma.agencyIntegration.update({
+    where: { id: access.id }, data: { tokenHash: token && hashToken(token) }
+  });
+
+  it("solo el servidor puede emitir un enlace y una única apertura concurrente obtiene la sesión", async () => {
     const apiToken = newAgencyToken();
-    await prisma.agencyIntegration.update({ where: { id: access.id }, data: { tokenHash: hashToken(apiToken) } });
-    expect(await requireAgencyAccess(req(apiToken))).toMatchObject({ id: access.id, userId: null });
-    await prisma.agencyIntegration.update({ where: { id: access.id }, data: { tokenHash: null } });
+    await setToken(apiToken);
+    const { ticket } = await issueWidgetLink(req(apiToken));
+    await expect(requireAgencyAccess(req(ticket))).rejects.toMatchObject({ status: 401 });
+    await expect(activateWidget(req(ticket), "otra-agencia")).rejects.toMatchObject({ status: 401 });
+    const results = await Promise.allSettled([
+      activateWidget(req(ticket), access.id), activateWidget(req(ticket), access.id)
+    ]);
+    expect(results.filter(row => row.status === "rejected")).toMatchObject([{ reason: { status: 401 } }]);
+    const session = results.find(row => row.status === "fulfilled")!;
+    const { grant } = session.value;
+    expect(await requireAgencyAccess(req(grant))).toEqual(access);
+    expect(await requireAgencyAccess(req(apiToken))).toEqual(access);
+    await expect(issueWidgetLink(req(grant))).rejects.toMatchObject({ status: 401 });
+    await expect(activateWidget(req(ticket), access.id)).rejects.toMatchObject({ status: 401 });
+    expect(await prisma.agencyWidgetSession.findUniqueOrThrow({ where: { tokenHash: hashToken(grant) } }))
+      .toMatchObject({ apiTokenHash: hashToken(apiToken), integrationId: access.id });
+  });
+
+  it.each(["reemplazo", "revocación"])("%s del token invalida enlaces y sesiones de la agencia", async action => {
+    const apiToken = newAgencyToken();
+    await setToken(apiToken);
+    const { ticket } = await issueWidgetLink(req(apiToken));
+    const { grant } = await activateWidget(req(ticket), access.id);
+    const pending = await issueWidgetLink(req(apiToken));
+    await setToken(action === "reemplazo" ? newAgencyToken() : null);
     await expect(requireAgencyAccess(req(apiToken))).rejects.toMatchObject({ status: 401 });
-    expect(await requireAgencyAccess(req(grant))).toMatchObject({ id: access.id });
-    await prisma.session.delete({ where: { id: session.id } });
     await expect(requireAgencyAccess(req(grant))).rejects.toMatchObject({ status: 401 });
+    await expect(activateWidget(req(pending.ticket), access.id)).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("controla el vencimiento al abrir el enlace y al operar con una sesión", async () => {
+    const apiToken = newAgencyToken();
+    await setToken(apiToken);
+    const { ticket } = await issueWidgetLink(req(apiToken));
+    const { grant } = await activateWidget(req(ticket), access.id);
+    const pending = await issueWidgetLink(req(apiToken));
+    await prisma.agencyWidgetSession.updateMany({ where: { integrationId: access.id }, data: { expiresAt: new Date(0) } });
+    await expect(activateWidget(req(pending.ticket), access.id)).rejects.toMatchObject({ status: 401 });
+    await expect(requireAgencyAccess(req(grant))).rejects.toMatchObject({ status: 401 });
+    await issueWidgetLink(req(apiToken));
+    expect(await prisma.agencyWidgetSession.count({ where: { integrationId: access.id } })).toBe(1);
   });
 
   it("respeta el día local de salida en Chile y la hora argentina de la ficha", async () => {

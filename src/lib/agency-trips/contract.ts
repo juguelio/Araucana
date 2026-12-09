@@ -3,6 +3,9 @@ import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
 import { argentina, localDateTime, timezones } from "@/lib/special-trips/data";
 
 export const agencyTripsPath = "/api/v1/agencias/viajes-especiales";
+export const widgetSessionsPath = "/api/v1/agencias/widget/sesiones";
+export const activationMinutes = 2;
+export const widgetMinutes = 30;
 export const referenceSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/, "Usá de 1 a 100 letras, números, puntos, guiones o guiones bajos.");
 const count = z.number({ error: "Indicá el total de pasajeros." }).int("Ingresá un número entero de pasajeros.")
   .min(1, "Indicá al menos un pasajero.").max(MAX_STORED_PASSENGERS, "La cantidad supera el máximo admitido.");

@@ -194,7 +194,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
       {editing && verPlata && vista === "cuenta" && <AgencyAccount agency={editing.name} bps={editing.commissionBps} />}
       {editing && vista === "servicios" && <AgencyServices agency={editing.name} bps={editing.commissionBps} showMoney={verPlata} />}
       {editing && vista === "reservas" && <AgencyReservations agencyName={editing.name} />}
-      {editing && verPlata && vista === "integracion" && <AgencyIntegration agencyName={editing.name} />}
+      {editing && verPlata && vista === "integracion" && <AgencyIntegration agencyName={editing.name} email={editing.email} />}
       {editing && vista === "datos" && <section className="plain-card admin-section cc-seccion" aria-label="Datos de la agencia">
         <header className="agencia-cabecera"><h2>Contacto y datos fiscales</h2>
           <AgencyModal label="Editar datos de la agencia" agency={editing.name}><ClientForm client={editing} /></AgencyModal>

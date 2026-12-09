@@ -16,10 +16,11 @@ const db = new PrismaClient({ datasourceUrl: database });
 const run = randomUUID();
 const password = `Prueba-${run}`;
 const adminEmail = `admin-${run}@example.test`;
-const memberEmail = `club-${run}@example.test`;
+const agencyEmail = `club-${run}@example.test`;
 const agencyNames = ["API", "Club", "Segunda"].map(name => `Hualas ${name} ${run}`);
 const [apiAgency, clubAgency, otherAgency] = agencyNames;
 const path = "/api/v1/agencias/viajes-especiales";
+const sessions = "/api/v1/agencias/widget/sesiones";
 const day = "2032-05-08";
 const createData = (referencia: string, pasajeros: number, time = "09:00") => ({
   referencia, pasajeros, tramos: [{ origen: "Club Hualas", destino: "Cerro", salida: `${day}T${time}` }]
@@ -61,14 +62,15 @@ test.beforeAll(async () => {
   const passwordHash = await bcrypt.hash(password, 4);
   await db.user.createMany({ data: [
     { email: adminEmail, role: "ADMIN", isActive: true, passwordHash },
-    { email: memberEmail, role: "USER", isActive: true, passwordHash },
     { email: driverEmail, name: driverName, role: "DRIVER", isActive: true }
   ] });
   driverId = (await db.user.findUniqueOrThrow({ where: { email: driverEmail } })).id;
   vehicleId = (await db.vehicle.create({ data: { name: vehicleName, kind: "COLECTIVO",
     seats: { create: Array.from({ length: 40 }, (_, i) => ({ number: String(i + 1), row: Math.floor(i / 4) + 1, column: i % 4 + 1 })) }
   } })).id;
-  await db.referralAgency.createMany({ data: agencyNames.map(name => ({ name, nameKey: name.toLowerCase() })) });
+  await db.referralAgency.createMany({ data: agencyNames.map(name => ({
+    name, nameKey: name.toLowerCase(), email: name === clubAgency ? agencyEmail : null
+  })) });
   clubId = (await db.agencyIntegration.create({ data: { agencyName: clubAgency, tokenHash: digest(clubToken), tokenIssuedAt: new Date() } })).id;
   await db.agencyIntegration.create({ data: { agencyName: otherAgency, tokenHash: digest(otherToken), tokenIssuedAt: new Date() } });
 });
@@ -77,8 +79,8 @@ test.afterAll(async () => {
   await db.agencyIntegration.deleteMany({ where: { agencyName: { in: agencyNames } } });
   await db.referralAgency.deleteMany({ where: { name: { in: agencyNames } } });
   await db.vehicle.deleteMany({ where: { name: vehicleName } });
-  await db.auditLog.deleteMany({ where: { actorEmail: { in: [adminEmail, memberEmail, driverEmail] } } });
-  await db.user.deleteMany({ where: { email: { in: [adminEmail, memberEmail, driverEmail] } } });
+  await db.auditLog.deleteMany({ where: { actorEmail: { in: [adminEmail, driverEmail] } } });
+  await db.user.deleteMany({ where: { email: { in: [adminEmail, driverEmail] } } });
   await db.$disconnect();
 });
 
@@ -91,6 +93,8 @@ test("HUA-129 funciona sólo con token, desde el CRM hasta el cobro", async ({ p
   expect(await docs.text()).toContain("HUA-129-cambio-1");
   const spec = await (await request.get("/api/v1/openapi")).json();
   expect(spec.paths[path].post.security).toEqual([{ agencyToken: [] }]);
+  expect(spec.paths[sessions].post.security).toEqual([{ agencyToken: [] }]);
+  expect((await page.request.post(sessions)).status()).toBe(401);
   await page.getByRole("button", { name: "Emitir token" }).click();
   const tokenField = page.getByLabel("Token emitido");
   await expect(tokenField).toBeVisible();
@@ -146,20 +150,33 @@ test("HUA-129 funciona sólo con token, desde el CRM hasta el cobro", async ({ p
   await page.getByRole("button", { name: "Revocar token" }).click();
   await expect(page.getByText("Token revocado.", { exact: true })).toBeVisible();
   expect((await api(request, token, "/HUA-129")).status).toBe(401);
-  expect(await db.agencyWidgetMember.count({ where: { integration: { agencyName: apiAgency } } })).toBe(0);
+  expect(await db.agencyWidgetSession.count({ where: { integration: { agencyName: apiAgency } } })).toBe(0);
 });
 
 test("HUA-127 y HUA-128 se recuperan entre la web del club y Administración", async ({ page, browser, request, baseURL }) => {
   test.setTimeout(110_000);
   await staff(page, clubAgency);
-  await page.getByLabel("Email del responsable").fill(memberEmail);
-  await page.getByRole("button", { name: "Habilitar responsable" }).click();
-  await expect(page.getByRole("button", { name: `Quitar acceso a ${memberEmail}` })).toBeVisible();
+  await expect(page.getByText(agencyEmail, { exact: false }).first()).toBeVisible();
+  await expect(page.getByLabel("Email del responsable")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Habilitar responsable" })).toHaveCount(0);
   expect(await page.getByLabel("Código de instalación").inputValue()).not.toContain(clubToken);
   const original = createData("HUA-127", 32, "08:00");
   const first = (await api(request, clubToken, "", original)).body.viaje;
   const club = await browser.newContext();
-  const embedded = `${baseURL}/agencias/widget/${clubId}?referencia=HUA-127`;
+  const headers = { Authorization: `Bearer ${clubToken}` };
+  expect((await request.post(sessions + "?referencia=inv%C3%A1lida", { headers })).status()).toBe(400);
+  const link = await request.post(sessions + "?referencia=HUA-127", { headers });
+  expect(link.status()).toBe(201);
+  expect(link.headers()["cache-control"]).toContain("no-store");
+  const { url: embedded, vence } = await link.json();
+  expect(Date.parse(vence)).toBeGreaterThan(Date.now());
+  expect(embedded).not.toContain(clubToken);
+  const url = new URL(embedded);
+  expect(url.origin).toBe(new URL(baseURL!).origin);
+  expect(url.pathname).toBe(`/agencias/widget/${clubId}`);
+  const ticket = new URLSearchParams(url.hash.slice(1)).get("inicio");
+  expect(ticket).toBeTruthy();
+  expect((await api(request, ticket!, "/HUA-127")).status).toBe(401);
   const site = createServer((_request, response) => {
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     response.end(`<iframe title="Viajes" width="100%" height="750" src="${embedded}"></iframe>`);
@@ -173,19 +190,13 @@ test("HUA-127 y HUA-128 se recuperan entre la web del club y Administración", a
     const host = new URL(baseURL!).hostname === "localhost" ? "127.0.0.1" : "localhost";
     await partner.goto(`http://${host}:${(site.address() as AddressInfo).port}/piloto`);
     const widget = partner.frameLocator("iframe");
-    await expect(widget.getByRole("button", { name: "Ingresar con Araucana" })).toBeVisible();
-    const [popup] = await Promise.all([
-      club.waitForEvent("page", { timeout: 12_000 }), widget.getByRole("button", { name: "Ingresar con Araucana" }).click()
-    ]);
-    await popup.getByLabel("Email", { exact: true }).fill(memberEmail);
-    await popup.getByLabel("Contraseña", { exact: true }).fill(password);
-    const [login] = await Promise.all([
-      popup.waitForResponse(response => new URL(response.url()).pathname === "/api/v1/auth/login"),
-      popup.getByRole("button", { name: "Ingresar", exact: true }).click()
-    ]);
-    expect(login.status()).toBe(200);
-    await popup.getByRole("button", { name: "Autorizar widget" }).click();
-    await expect(widget.getByRole("status")).toContainText("Acceso autorizado");
+    await expect(widget.getByRole("button", { name: "Consultar salida" })).toBeEnabled();
+    await expect(widget.getByLabel("Referencia de la salida")).toHaveValue("HUA-127");
+    expect(club.pages()).toHaveLength(1);
+    const frame = partner.frames().find(item => new URL(item.url()).pathname === url.pathname);
+    expect(new URL(frame!.url()).hash).toBe("");
+    const reuse = await request.post(`${url.pathname}/sesion`, { headers: { Authorization: `Bearer ${ticket}` } });
+    expect(reuse.status()).toBe(401);
     await widget.getByRole("button", { name: "Consultar salida" }).click();
     const receipt = widget.getByRole("region", { name: "Viaje de la agencia" });
     await expect(receipt).toContainText(first.numero);
@@ -241,11 +252,23 @@ test("HUA-127 y HUA-128 se recuperan entre la web del club y Administración", a
     await expect(receipt).toContainText("Pasajeros vigentes 14");
 
     await staff(page, clubAgency);
-    await page.getByRole("button", { name: `Quitar acceso a ${memberEmail}` }).click();
-    await expect(page.getByText("Acceso personal retirado.", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Reemplazar token" }).click();
+    const replacement = await page.getByLabel("Token emitido").inputValue();
     await widget.getByRole("button", { name: "Consultar salida" }).click();
-    await expect(widget.getByRole("button", { name: "Ingresar con Araucana" })).toBeVisible();
-    expect((await api(request, clubToken, "/HUA-128")).body.viaje.pasajeros).toBe(14);
+    await expect(widget.getByText(/La sesión terminó.*HUA-128/)).toBeVisible();
+    await expect(widget.getByRole("button", { name: "Consultar salida" })).toHaveCount(0);
+    expect((await api(request, clubToken, "/HUA-128")).status).toBe(401);
+    expect((await api(request, replacement, "/HUA-128")).body.viaje.pasajeros).toBe(14);
+    const fresh = await request.post(sessions, { headers: { Authorization: `Bearer ${replacement}` } });
+    expect(fresh.status()).toBe(201);
+    await partner.goto((await fresh.json()).url);
+    await expect(partner.getByRole("button", { name: "Nueva salida" })).toBeEnabled();
+    await partner.getByLabel("Referencia de la salida").fill("HUA-128");
+    await page.getByRole("button", { name: "Revocar token" }).click();
+    await expect(page.getByText("Token revocado.", { exact: true })).toBeVisible();
+    await partner.getByRole("button", { name: "Consultar salida" }).click();
+    await expect(partner.getByText(/La sesión terminó.*HUA-128/)).toBeVisible();
+    await expect(partner.getByRole("button", { name: "Nueva salida" })).toHaveCount(0);
   } finally {
     await club.close();
     await new Promise<void>(resolve => site.close(() => resolve()));
