@@ -1446,3 +1446,50 @@ model PanelAlert {
 
   @@index([resolvedAt, fromDay])
 }
+
+/// Un extracto bancario subido a mano (OFX o CSV). Sirve para saber de dónde salió cada movimiento
+/// y poder reimportar el mismo archivo sin duplicar nada.
+model BankStatementImport {
+  id           String            @id @default(cuid())
+  fileName     String
+  format       String
+  accountLabel String?
+  importedAt   DateTime          @default(now())
+  importedBy   String?
+  movements    BankTransaction[]
+
+  @@index([importedAt])
+}
+
+/// Un movimiento del banco tal como vino en el extracto. El banco es la fuente de verdad del
+/// movimiento; la app decide a qué reserva o egreso corresponde (o lo deja sin conciliar).
+model BankTransaction {
+  id           String               @id @default(cuid())
+  /// Identidad en el banco: el FITID del OFX, o un hash estable de fecha+importe+detalle en CSV.
+  /// Es único para que reimportar el mismo extracto no duplique filas.
+  externalId   String               @unique
+  importId     String?
+  import       BankStatementImport? @relation(fields: [importId], references: [id], onDelete: SetNull)
+  accountLabel String?
+  postedAt     DateTime
+  /// Positivo = entró plata; negativo = salió. En centavos, como el resto de la app.
+  amountCents  Int
+  currency     String               @default("ARS")
+  description  String
+  /// Código de reserva o código corto encontrado en el detalle de la transferencia.
+  reference    String?
+  /// Nombre, CUIT o CBU del que transfirió, si el extracto lo trae.
+  counterparty String?
+  /// NEW (sin conciliar) · MATCHED (a una reserva o a un egreso) · IGNORED (no es de la agencia).
+  status       String               @default("NEW")
+  /// PAYMENT (cobro de una reserva) o ENTRY (egreso de contabilidad).
+  matchedKind  String?
+  matchedId    String?
+  matchedAt    DateTime?
+  matchedBy    String?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  @@index([postedAt])
+  @@index([status, postedAt])
+}

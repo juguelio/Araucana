@@ -586,6 +586,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
     <AdminShell role={sessionUser.role} title="Contabilidad" eyebrow="Administración" notice={texto(params.notice)}
       action={<div className="inline-actions">
         <Link className="ghost-button" href={`/admin/reportes?month=${mes}`}>Reporte y Excel</Link>
+        <Link className="ghost-button" href="/admin/contabilidad/banco">Conciliar banco</Link>
         {/* IVA informativo: un interruptor, porque no entra en ningún total. Apagado, la pantalla es
             la de siempre; prendido, los egresos nuevos pueden discriminar IVA. */}
         {soloLectura ? null : (

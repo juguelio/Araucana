@@ -1,0 +1,231 @@
+import Link from "next/link";
+import { AdminShell } from "@/components/admin-shell";
+import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { candidatosDeCobro } from "@/lib/bank/conciliar";
+import { sugerirCobro, type CandidatoDeCobro } from "@/lib/bank/reconcile";
+import { prisma } from "@/lib/db/prisma";
+import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_CATEGORIES } from "@/lib/accounting/types";
+import { conciliarCobroAction, conciliarEgresoAction, ignorarAction, importarExtractoAction, reabrirAction } from "./actions";
+import { FormularioDeExtracto } from "./formulario-extracto";
+import "./banco.css";
+
+type Props = { searchParams?: Promise<Record<string, string | undefined>> };
+
+const BASE = "/admin/contabilidad/banco";
+const ZONA = "America/Argentina/Salta";
+
+const PESOS = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 2 });
+const DOLARES = new Intl.NumberFormat("es-AR", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
+const FECHA = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: ZONA });
+
+const dinero = (cents: number, currency: string) => (currency === "USD" ? DOLARES : PESOS).format(cents / 100);
+
+const ESTADOS = [
+  { id: "NEW", label: "Sin conciliar" },
+  { id: "MATCHED", label: "Conciliados" },
+  { id: "IGNORED", label: "Descartados" }
+] as const;
+
+type Estado = (typeof ESTADOS)[number]["id"];
+
+/**
+ * Conciliación bancaria: se sube el extracto (OFX o CSV) y cada movimiento se cuelga de la reserva
+ * que lo pagó o del egreso que corresponde. La app sugiere por referencia y por importe + fecha,
+ * pero nunca concilia sola: el banco dice que la plata se movió, la oficina dice de qué era.
+ */
+export default async function BancoPage({ searchParams }: Props) {
+  await getCurrentAdminOrRedirect();
+  const params = (await searchParams) ?? {};
+  const estado: Estado = (ESTADOS.find((e) => e.id === params.estado)?.id ?? "NEW") as Estado;
+  const notice = params.notice ?? "";
+
+  const movimientos = await prisma.bankTransaction.findMany({
+    where: { status: estado },
+    orderBy: { postedAt: "desc" },
+    take: 200
+  });
+
+  // Las candidatas se traen una vez por moneda: sugerir no puede hacer una consulta por fila.
+  const monedas = [...new Set(movimientos.filter((m) => m.amountCents > 0).map((m) => m.currency))];
+  const candidatos = new Map<string, CandidatoDeCobro[]>();
+  for (const moneda of monedas) candidatos.set(moneda, await candidatosDeCobro(moneda));
+
+  const pendientes = await prisma.bankTransaction.aggregate({
+    where: { status: "NEW" },
+    _count: { _all: true },
+    _sum: { amountCents: true }
+  });
+  const ultimaImportacion = await prisma.bankStatementImport.findFirst({ orderBy: { importedAt: "desc" } });
+
+  return (
+    <AdminShell
+      role="ADMIN"
+      title="Conciliación bancaria"
+      eyebrow="Contabilidad · Banco"
+      notice={notice || undefined}
+      action={
+        <Link className="ghost-button" href="/admin/contabilidad">
+          Volver a Contabilidad
+        </Link>
+      }
+    >
+      <section className="banco-panel">
+        <FormularioDeExtracto action={importarExtractoAction} />
+        <div className="banco-estado">
+          <p>
+            <strong>{pendientes._count._all}</strong> movimientos sin conciliar
+            {pendientes._sum.amountCents ? <> · neto {dinero(pendientes._sum.amountCents, "ARS")}</> : null}
+          </p>
+          {ultimaImportacion ? (
+            <p className="muted">
+              Último extracto: {ultimaImportacion.fileName} ({ultimaImportacion.format}) ·{" "}
+              {FECHA.format(ultimaImportacion.importedAt)}
+              {ultimaImportacion.importedBy ? ` · ${ultimaImportacion.importedBy}` : ""}
+            </p>
+          ) : (
+            <p className="muted">Todavía no se subió ningún extracto.</p>
+          )}
+        </div>
+      </section>
+
+      <nav className="banco-filtros">
+        {ESTADOS.map((e) => (
+          <Link key={e.id} className={e.id === estado ? "chip activo" : "chip"} href={`${BASE}?estado=${e.id}`}>
+            {e.label}
+          </Link>
+        ))}
+      </nav>
+
+      {movimientos.length === 0 ? (
+        <p className="cont-vacio">
+          {estado === "NEW" ? "No hay movimientos esperando conciliación." : "No hay movimientos en esta lista."}
+        </p>
+      ) : (
+        <div className="banco-tabla-scroll">
+          <table className="banco-tabla">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Detalle</th>
+                <th className="banco-monto">Importe</th>
+                <th>Conciliación</th>
+              </tr>
+            </thead>
+            <tbody>
+              {movimientos.map((movimiento) => {
+                const ingreso = movimiento.amountCents > 0;
+                const sugerencia = ingreso ? sugerirCobro(movimiento, candidatos.get(movimiento.currency) ?? []) : null;
+                const opciones = [...(candidatos.get(movimiento.currency) ?? [])].sort((a, b) => {
+                  if (sugerencia) {
+                    if (a.code === sugerencia.candidato.code) return -1;
+                    if (b.code === sugerencia.candidato.code) return 1;
+                  }
+                  return 0;
+                });
+
+                return (
+                  <tr key={movimiento.id} data-estado={movimiento.status}>
+                    <td data-label="Fecha">{FECHA.format(movimiento.postedAt)}</td>
+                    <td data-label="Detalle">
+                      <strong>{movimiento.description}</strong>
+                      <span className="banco-meta">
+                        {movimiento.accountLabel ? `${movimiento.accountLabel} · ` : ""}
+                        {movimiento.currency}
+                        {movimiento.reference ? (
+                          <>
+                            {" · "}
+                            <span className="banco-referencia">{movimiento.reference}</span>
+                          </>
+                        ) : null}
+                      </span>
+                    </td>
+                    <td data-label="Importe" className="banco-monto">
+                      <span className={ingreso ? "banco-entra" : "banco-sale"}>
+                        {ingreso ? "+" : "−"} {dinero(Math.abs(movimiento.amountCents), movimiento.currency)}
+                      </span>
+                    </td>
+                    <td data-label="Conciliación" className="banco-acciones">
+                      {movimiento.status === "NEW" && ingreso ? (
+                        <form action={conciliarCobroAction} className="banco-form">
+                          <input type="hidden" name="transactionId" value={movimiento.id} />
+                          <select name="code" defaultValue={sugerencia?.candidato.code ?? ""} required>
+                            <option value="" disabled>
+                              Elegí la reserva
+                            </option>
+                            {opciones.map((c) => (
+                              <option key={c.code} value={c.code}>
+                                {c.shortCode} · {c.nombre} · {dinero(c.saldoCents, c.currency)}
+                              </option>
+                            ))}
+                          </select>
+                          <button className="button" type="submit">
+                            Conciliar cobro
+                          </button>
+                          {sugerencia ? (
+                            <p className="banco-sugerencia">
+                              {sugerencia.motivo} ({sugerencia.puntaje})
+                            </p>
+                          ) : (
+                            <p className="muted">Sin sugerencia: elegí la reserva a mano.</p>
+                          )}
+                        </form>
+                      ) : null}
+
+                      {movimiento.status === "NEW" && !ingreso ? (
+                        <form action={conciliarEgresoAction} className="banco-form">
+                          <input type="hidden" name="transactionId" value={movimiento.id} />
+                          <select name="category" defaultValue="OTHER" required>
+                            {EXPENSE_CATEGORIES.map((categoria) => (
+                              <option key={categoria} value={categoria}>
+                                {ACCOUNTING_CATEGORY_LABELS[categoria]}
+                              </option>
+                            ))}
+                          </select>
+                          <button className="button" type="submit">
+                            Cargar egreso
+                          </button>
+                        </form>
+                      ) : null}
+
+                      {movimiento.status === "MATCHED" ? (
+                        <form action={reabrirAction} className="banco-form">
+                          <input type="hidden" name="transactionId" value={movimiento.id} />
+                          <p className="muted">
+                            Conciliado {movimiento.matchedAt ? FECHA.format(movimiento.matchedAt) : ""}
+                            {movimiento.matchedBy ? ` por ${movimiento.matchedBy}` : ""} ·{" "}
+                            {movimiento.matchedKind === "PAYMENT" ? "cobro de reserva" : "egreso"}
+                          </p>
+                          <button className="ghost-button" type="submit">
+                            Reabrir
+                          </button>
+                        </form>
+                      ) : null}
+
+                      {movimiento.status === "IGNORED" ? (
+                        <form action={ignorarAction} className="banco-form">
+                          <input type="hidden" name="transactionId" value={movimiento.id} />
+                          <button className="ghost-button" type="submit">
+                            Volver a pendientes
+                          </button>
+                        </form>
+                      ) : null}
+
+                      {movimiento.status === "NEW" ? (
+                        <form action={ignorarAction} className="banco-form banco-form-secundario">
+                          <input type="hidden" name="transactionId" value={movimiento.id} />
+                          <button className="ghost-button" type="submit">
+                            Ignorar
+                          </button>
+                        </form>
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </AdminShell>
+  );
+}

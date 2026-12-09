@@ -1,0 +1,260 @@
+import { createAccountingEntry, parseAccountingEntryInput } from "@/lib/accounting/service";
+import { recordAudit, type AuditActor } from "@/lib/audit/record";
+import { prisma } from "@/lib/db/prisma";
+import { importeArgentino } from "./reconcile";
+import { leerExtracto, type MovimientoDelBanco } from "./statement";
+
+/**
+ * Efectos de la conciliación bancaria: importar un extracto, colgar un movimiento de una reserva
+ * (cobro) o de un egreso, o descartarlo.
+ *
+ * Regla de oro: el banco es la fuente de verdad del movimiento y la app de la atribución. Por eso
+ * conciliar no inventa importes —usa el total de la reserva— y guarda la fecha del banco en
+ * `approvedAt`, que es la que decide en qué mes cae el cobro. Y no borra: si algo se concilió mal,
+ * se vuelve a abrir el movimiento.
+ */
+
+export type ResumenDeImportacion = {
+  format: "OFX" | "CSV";
+  total: number;
+  nuevos: number;
+  repetidos: number;
+  sinFecha: number;
+};
+
+export async function importarExtracto(input: {
+  texto: string;
+  fileName: string;
+  accountLabel?: string | null;
+  actor: AuditActor;
+}): Promise<ResumenDeImportacion> {
+  const extracto = leerExtracto(input.texto);
+  if (extracto.movements.length === 0) {
+    throw new Error("No encontramos movimientos en el archivo.");
+  }
+
+  const existentes = new Set(
+    (
+      await prisma.bankTransaction.findMany({
+        where: { externalId: { in: extracto.movements.map((m) => m.externalId) } },
+        select: { externalId: true }
+      })
+    ).map((m) => m.externalId)
+  );
+  const nuevos = extracto.movements.filter((m) => !existentes.has(m.externalId));
+
+  await prisma.$transaction(async (tx) => {
+    const importacion = await tx.bankStatementImport.create({
+      data: {
+        fileName: input.fileName,
+        format: extracto.format,
+        accountLabel: input.accountLabel?.trim() || extracto.accountLabel,
+        importedBy: input.actor.name?.trim() || input.actor.email || null
+      }
+    });
+    if (nuevos.length > 0) {
+      await tx.bankTransaction.createMany({
+        data: nuevos.map((m) => ({
+          externalId: m.externalId,
+          importId: importacion.id,
+          accountLabel: input.accountLabel?.trim() || extracto.accountLabel,
+          postedAt: m.postedAt,
+          amountCents: m.amountCents,
+          currency: m.currency,
+          description: m.description,
+          reference: m.reference,
+          counterparty: m.counterparty
+        }))
+      });
+    }
+    await recordAudit(tx, {
+      actor: input.actor,
+      action: "IMPORT",
+      entity: "BANK_STATEMENT",
+      entityId: importacion.id,
+      entityLabel: input.fileName,
+      summary: `Extracto ${extracto.format}: ${nuevos.length} movimientos nuevos de ${extracto.movements.length}.`
+    });
+  });
+
+  return {
+    format: extracto.format,
+    total: extracto.movements.length,
+    nuevos: nuevos.length,
+    repetidos: extracto.movements.length - nuevos.length,
+    sinFecha: 0
+  };
+}
+
+/** Cobro: el movimiento paga una reserva. El importe sale del total de la reserva, no del banco. */
+export async function conciliarCobro(input: { transactionId: string; code: string; actor: AuditActor }) {
+  const code = input.code.trim().toUpperCase();
+
+  return prisma.$transaction(async (tx) => {
+    const movimiento = await tx.bankTransaction.findUnique({ where: { id: input.transactionId } });
+    if (!movimiento) throw new Error("Ese movimiento no existe.");
+    if (movimiento.status !== "NEW") throw new Error("Ese movimiento ya está conciliado.");
+    if (movimiento.amountCents <= 0) throw new Error("Es un movimiento de salida: no se puede usar para cobrar.");
+
+    const reserva = await tx.reservation.findUnique({
+      where: { code },
+      select: { id: true, code: true, status: true, totalCents: true, currency: true, payment: { select: { id: true, status: true, amountCents: true } } }
+    });
+    if (!reserva) throw new Error(`No encontramos la reserva ${code}.`);
+    if (reserva.status === "CANCELLED") throw new Error("La reserva está cancelada.");
+    if (reserva.currency !== movimiento.currency) throw new Error("La moneda del movimiento no coincide con la de la reserva.");
+
+    const cobrado = reserva.payment?.status === "APPROVED" ? reserva.payment.amountCents : 0;
+    if (reserva.totalCents - cobrado <= 0) throw new Error("Esa reserva ya está cobrada.");
+
+    const datos = {
+      status: "APPROVED",
+      amountCents: reserva.totalCents,
+      currency: reserva.currency,
+      method: "TRANSFER",
+      externalRef: movimiento.reference ?? movimiento.externalId,
+      // La fecha del banco: es la que decide en qué mes de Contabilidad cae el cobro.
+      approvedAt: movimiento.postedAt
+    };
+    const pago = reserva.payment
+      ? await tx.payment.update({ where: { id: reserva.payment.id }, data: datos })
+      : await tx.payment.create({ data: { ...datos, reservationId: reserva.id, provider: "MANUAL" } });
+
+    await tx.reservation.update({ where: { id: reserva.id }, data: { status: "CONFIRMED" } });
+    await tx.bankTransaction.update({
+      where: { id: movimiento.id },
+      data: {
+        status: "MATCHED",
+        matchedKind: "PAYMENT",
+        matchedId: pago.id,
+        matchedAt: new Date(),
+        matchedBy: input.actor.name?.trim() || input.actor.email || null
+      }
+    });
+    await recordAudit(tx, {
+      actor: input.actor,
+      action: "PAYMENT_APPROVED",
+      entity: "RESERVATION",
+      entityId: reserva.id,
+      entityLabel: reserva.code,
+      summary: `Cobro conciliado desde el extracto bancario (${movimiento.description.slice(0, 80)}).`
+    });
+    return { code: reserva.code, amountCents: reserva.totalCents };
+  });
+}
+
+/** Egreso: el movimiento pagó algo de la agencia. */
+export async function conciliarEgreso(input: {
+  transactionId: string;
+  category: string;
+  notes?: string;
+  actor: AuditActor;
+}) {
+  const movimiento = await prisma.bankTransaction.findUnique({ where: { id: input.transactionId } });
+  if (!movimiento) throw new Error("Ese movimiento no existe.");
+  if (movimiento.status !== "NEW") throw new Error("Ese movimiento ya está conciliado.");
+  if (movimiento.amountCents >= 0) throw new Error("Es un movimiento de entrada: no se puede cargar como egreso.");
+
+  const entrada = parseAccountingEntryInput({
+    category: input.category,
+    amount: importeArgentino(movimiento.amountCents),
+    occurredAt: movimiento.postedAt.toISOString().slice(0, 10),
+    method: "TRANSFER",
+    notes: [input.notes?.trim(), movimiento.description].filter(Boolean).join(" · ").slice(0, 500)
+  });
+
+  const entry = await createAccountingEntry(entrada, input.actor);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.bankTransaction.update({
+      where: { id: movimiento.id },
+      data: {
+        status: "MATCHED",
+        matchedKind: "ENTRY",
+        matchedId: entry.id,
+        matchedAt: new Date(),
+        matchedBy: input.actor.name?.trim() || input.actor.email || null
+      }
+    });
+    await recordAudit(tx, {
+      actor: input.actor,
+      action: "UPDATE",
+      entity: "BANK_TRANSACTION",
+      entityId: movimiento.id,
+      entityLabel: movimiento.description.slice(0, 80),
+      summary: `Egreso conciliado desde el extracto (${entrada.category}).`
+    });
+  });
+
+  return { entryId: entry.id };
+}
+
+/** Vuelve el movimiento a "sin conciliar" sin tocar el pago ni el egreso que ya generó. */
+export async function reabrirMovimiento(input: { transactionId: string; actor: AuditActor }) {
+  const movimiento = await prisma.bankTransaction.findUnique({ where: { id: input.transactionId } });
+  if (!movimiento) throw new Error("Ese movimiento no existe.");
+  if (movimiento.status !== "MATCHED") throw new Error("Ese movimiento no está conciliado.");
+
+  await prisma.$transaction(async (tx) => {
+    await tx.bankTransaction.update({
+      where: { id: movimiento.id },
+      data: { status: "NEW", matchedKind: null, matchedId: null, matchedAt: null, matchedBy: null }
+    });
+    await recordAudit(tx, {
+      actor: input.actor,
+      action: "UPDATE",
+      entity: "BANK_TRANSACTION",
+      entityId: movimiento.id,
+      entityLabel: movimiento.description.slice(0, 80),
+      summary: "Movimiento reabierto: vuelve a la bandeja de conciliación."
+    });
+  });
+}
+
+/** Descarta el movimiento: no es plata de la agencia (o es un traspaso entre cuentas propias). */
+export async function ignorarMovimiento(input: { transactionId: string; actor: AuditActor }) {
+  const movimiento = await prisma.bankTransaction.findUnique({ where: { id: input.transactionId } });
+  if (!movimiento) throw new Error("Ese movimiento no existe.");
+  if (movimiento.status === "MATCHED") throw new Error("Primero reabrí el movimiento: está conciliado.");
+
+  await prisma.bankTransaction.update({
+    where: { id: movimiento.id },
+    data: { status: movimiento.status === "IGNORED" ? "NEW" : "IGNORED" }
+  });
+  return { status: movimiento.status === "IGNORED" ? "NEW" : "IGNORED" };
+}
+
+/** Candidatas para conciliar: reservas con saldo en la misma moneda. */
+export async function candidatosDeCobro(currency: string) {
+  const reservas = await prisma.reservation.findMany({
+    where: { status: { in: ["CONFIRMED", "PENDING_PAYMENT"] }, currency, totalCents: { gt: 0 } },
+    select: {
+      code: true, shortCode: true, totalCents: true, currency: true, createdAt: true,
+      payment: { select: { status: true, amountCents: true } },
+      passenger: { select: { firstName: true, lastName: true } },
+      airportDetails: { select: { serviceDate: true } },
+      chapelcoDetails: { select: { serviceDate: true } },
+      schedule: { select: { departureAt: true } }
+    },
+    orderBy: { createdAt: "desc" },
+    take: 200
+  });
+
+  return reservas
+    .map((r) => {
+      const cobrado = r.payment?.status === "APPROVED" ? r.payment.amountCents : 0;
+      const saldoCents = r.totalCents - cobrado;
+      const fecha = r.airportDetails?.serviceDate ?? r.chapelcoDetails?.serviceDate ?? r.schedule?.departureAt ?? r.createdAt;
+      return {
+        code: r.code,
+        shortCode: r.shortCode,
+        saldoCents,
+        currency: r.currency,
+        fecha,
+        nombre: `${r.passenger.firstName} ${r.passenger.lastName}`
+      };
+    })
+    .filter((r) => r.saldoCents > 0);
+}
+
+export type { MovimientoDelBanco };

@@ -1,0 +1,65 @@
+/* === Conciliación bancaria: extracto subido a mano (9-dic) ===
+   Una tabla por estado (sin conciliar · conciliados · descartados). El movimiento dice qué pasó en
+   el banco; la columna de conciliación dice de qué era y deja el botón para resolverlo. */
+
+.banco-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border: 1px solid var(--surface-2, #e6dcc4);
+  border-radius: 12px;
+  background: var(--surface, #fbf6eb);
+  margin-bottom: 14px;
+}
+
+.banco-subida { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+.banco-subida label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.banco-subida input[type="text"] { min-width: 220px; }
+.banco-subida-ayuda { flex-basis: 100%; margin: 0; font-size: 12px; }
+
+.banco-estado { font-size: 13px; }
+.banco-estado p { margin: 0 0 4px; }
+
+.banco-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.banco-filtros .chip {
+  padding: 4px 12px;
+  border: 1px solid var(--surface-2, #e6dcc4);
+  border-radius: 999px;
+  font-size: 13px;
+  text-decoration: none;
+  color: var(--ink-soft, #3d4d45);
+  background: var(--surface, #fbf6eb);
+}
+.banco-filtros .chip.activo { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+.banco-tabla-scroll { max-width: 100%; overflow-x: auto; }
+.banco-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.banco-tabla th, .banco-tabla td { padding: 10px 8px; border-bottom: 1px solid var(--surface-2, #e6dcc4); text-align: left; vertical-align: top; }
+.banco-tabla th { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-muted, #6b7a6e); }
+.banco-tabla td strong { display: block; font-weight: 600; }
+
+.banco-meta { display: block; margin-top: 2px; font-size: 12px; color: var(--ink-muted, #6b7a6e); }
+.banco-referencia { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--primary-soft, #d5e1dc); padding: 1px 6px; border-radius: 6px; }
+
+.banco-monto { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.banco-entra { color: var(--primary, #1f5b4f); font-weight: 600; }
+.banco-sale { color: var(--accent-deep, #7a3d26); font-weight: 600; }
+
+.banco-acciones { min-width: 280px; }
+.banco-form { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.banco-form select { max-width: 260px; }
+.banco-form .button, .banco-form .ghost-button { padding: 4px 10px; font-size: 12px; }
+.banco-form p { flex-basis: 100%; margin: 0; font-size: 12px; }
+.banco-sugerencia { color: var(--primary, #1f5b4f); font-weight: 600; }
+.banco-form-secundario { margin-top: 6px; }
+
+@media (max-width: 720px) {
+  .banco-tabla thead { display: none; }
+  .banco-tabla tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--surface-2, #e6dcc4); }
+  .banco-tabla td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 4px 0; }
+  .banco-tabla td::before { content: attr(data-label); font-size: 11px; text-transform: uppercase; color: var(--ink-muted, #6b7a6e); }
+  .banco-acciones { min-width: 0; }
+}
