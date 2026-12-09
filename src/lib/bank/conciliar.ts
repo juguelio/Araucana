@@ -1,7 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { createAccountingEntry, parseAccountingEntryInput } from "@/lib/accounting/service";
 import { recordAudit, type AuditActor } from "@/lib/audit/record";
+import { argentinaDateKey } from "@/lib/booking/admin-filters";
+import { pagosDelViaje } from "@/lib/clients/clientes-corporativos";
 import { prisma } from "@/lib/db/prisma";
-import { importeArgentino } from "./reconcile";
+import { MAX_TRIP_PAYMENTS, topeDeCobro, tripPaymentTotals } from "@/lib/special-trips/data";
+import { importeArgentino, importeDeCobroDeViaje, type CandidatoDeCobro } from "./reconcile";
 import { leerExtracto, type MovimientoDelBanco } from "./statement";
 
 /**
@@ -86,9 +90,22 @@ export async function importarExtracto(input: {
   };
 }
 
-/** Cobro: el movimiento paga una reserva. El importe sale del total de la reserva, no del banco. */
+const PREFIJO_VIAJE = "viaje:";
+
+/**
+ * Cobro: el movimiento paga una reserva o un viaje especial.
+ *
+ * En la reserva se cobra el total (así lo hace Contabilidad: un pago por reserva), así que el importe
+ * sale de la reserva y no del banco. En el viaje especial se registra **el importe del movimiento**,
+ * porque un viaje se paga en señas y parciales: el banco dice cuánto entró y el saldo del viaje pone
+ * el tope.
+ */
 export async function conciliarCobro(input: { transactionId: string; code: string; actor: AuditActor }) {
-  const code = input.code.trim().toUpperCase();
+  const ref = input.code.trim();
+  if (ref.toLowerCase().startsWith(PREFIJO_VIAJE)) {
+    return conciliarCobroDeViaje({ transactionId: input.transactionId, tripId: ref.slice(PREFIJO_VIAJE.length), actor: input.actor });
+  }
+  const code = ref.toUpperCase();
 
   return prisma.$transaction(async (tx) => {
     const movimiento = await tx.bankTransaction.findUnique({ where: { id: input.transactionId } });
@@ -140,6 +157,74 @@ export async function conciliarCobro(input: { transactionId: string; code: strin
       summary: `Cobro conciliado desde el extracto bancario (${movimiento.description.slice(0, 80)}).`
     });
     return { code: reserva.code, amountCents: reserva.totalCents };
+  });
+}
+
+/**
+ * Cobro de un viaje especial: se agrega un cobro al JSON del viaje, con la fecha del banco.
+ *
+ * El viaje no tiene un `Payment`: sus cobros son `{ id, date, amount, note, method }` dentro de
+ * `SpecialTrip.payments`. Se escribe el importe **del movimiento** (no el total del viaje) porque un
+ * viaje se cobra en señas y parciales; el saldo del viaje es el tope.
+ */
+async function conciliarCobroDeViaje(input: { transactionId: string; tripId: string; actor: AuditActor }) {
+  return prisma.$transaction(async (tx) => {
+    const movimiento = await tx.bankTransaction.findUnique({ where: { id: input.transactionId } });
+    if (!movimiento) throw new Error("Ese movimiento no existe.");
+    if (movimiento.status !== "NEW") throw new Error("Ese movimiento ya está conciliado.");
+    if (movimiento.amountCents <= 0) throw new Error("Es un movimiento de salida: no se puede usar para cobrar.");
+
+    // Dos movimientos conciliados a la vez sobre el mismo viaje se pisarían el JSON de cobros.
+    await tx.$queryRaw`SELECT id FROM "SpecialTrip" WHERE id = ${input.tripId} FOR UPDATE`;
+    const viaje = await tx.specialTrip.findUnique({ where: { id: input.tripId } });
+    if (!viaje) throw new Error("Ese viaje especial no existe.");
+    if (viaje.status === "CANCELLED") throw new Error("El viaje está cancelado.");
+    if (viaje.billingMode === "INCLUDED") throw new Error("El viaje está incluido en otro servicio: no se cobra aparte.");
+    if (viaje.currency !== movimiento.currency) throw new Error("La moneda del movimiento no coincide con la del viaje.");
+
+    const originales = Array.isArray(viaje.payments) ? viaje.payments : [];
+    const pagos = pagosDelViaje(originales);
+    if (pagos.length !== originales.length) throw new Error("El viaje tiene un cobro anterior inválido: revisalo antes de conciliar.");
+    if (pagos.length >= MAX_TRIP_PAYMENTS) throw new Error("El viaje alcanzó el límite de cobros registrados.");
+
+    const saldo = topeDeCobro(viaje.totalCents, pagos);
+    if (saldo !== null && movimiento.amountCents > saldo) {
+      throw new Error(
+        `El movimiento (${importeArgentino(movimiento.amountCents)}) supera el saldo del viaje (${importeArgentino(saldo)}).`
+      );
+    }
+
+    const pago = {
+      id: randomUUID(),
+      kind: "PAYMENT" as const,
+      // La fecha del banco: el ingreso del viaje cae en el mes en que entró la plata.
+      date: argentinaDateKey(movimiento.postedAt),
+      amount: importeDeCobroDeViaje(movimiento.amountCents),
+      note: ["Conciliado del extracto", movimiento.description].filter(Boolean).join(" · ").slice(0, 500),
+      method: "TRANSFER"
+    };
+
+    await tx.specialTrip.update({ where: { id: viaje.id }, data: { payments: [...originales, pago] } });
+    await tx.bankTransaction.update({
+      where: { id: movimiento.id },
+      data: {
+        status: "MATCHED",
+        matchedKind: "SPECIAL_TRIP",
+        // Se guarda el cobro dentro del viaje: es lo que hay que sacar si se concilió mal.
+        matchedId: `${viaje.id}:${pago.id}`,
+        matchedAt: new Date(),
+        matchedBy: input.actor.name?.trim() || input.actor.email || null
+      }
+    });
+    await recordAudit(tx, {
+      actor: input.actor,
+      action: "PAYMENT_REGISTERED",
+      entity: "SPECIAL_TRIP",
+      entityId: viaje.id,
+      entityLabel: viaje.client.slice(0, 120),
+      summary: `Cobro de ${importeArgentino(movimiento.amountCents)} conciliado desde el extracto bancario (${movimiento.description.slice(0, 80)}).`
+    });
+    return { code: viaje.client, amountCents: movimiento.amountCents };
   });
 }
 
@@ -224,8 +309,14 @@ export async function ignorarMovimiento(input: { transactionId: string; actor: A
   return { status: movimiento.status === "IGNORED" ? "NEW" : "IGNORED" };
 }
 
-/** Candidatas para conciliar: reservas con saldo en la misma moneda. */
-export async function candidatosDeCobro(currency: string) {
+/**
+ * Candidatos para conciliar: reservas y viajes especiales con saldo en la misma moneda.
+ *
+ * Los viajes entran porque son clientes recurrentes: el mismo nombre vuelve cada mes en el detalle de
+ * la transferencia. Su identificador es `viaje:<id>` y, si no tienen precio acordado, se sugieren sólo
+ * por nombre —no hay saldo contra el que comparar el importe—.
+ */
+export async function candidatosDeCobro(currency: string): Promise<CandidatoDeCobro[]> {
   const reservas = await prisma.reservation.findMany({
     where: { status: { in: ["CONFIRMED", "PENDING_PAYMENT"] }, currency, totalCents: { gt: 0 } },
     select: {
@@ -240,12 +331,21 @@ export async function candidatosDeCobro(currency: string) {
     take: 200
   });
 
-  return reservas
+  const viajes = await prisma.specialTrip.findMany({
+    where: { currency, status: { not: "CANCELLED" }, billingMode: { not: "INCLUDED" } },
+    select: { id: true, client: true, serviceDate: true, totalCents: true, currency: true, payments: true, invoice: true },
+    orderBy: { serviceDate: "desc" },
+    take: 200
+  });
+
+  const deReservas: CandidatoDeCobro[] = reservas
     .map((r) => {
       const cobrado = r.payment?.status === "APPROVED" ? r.payment.amountCents : 0;
       const saldoCents = r.totalCents - cobrado;
       const fecha = r.airportDetails?.serviceDate ?? r.chapelcoDetails?.serviceDate ?? r.schedule?.departureAt ?? r.createdAt;
       return {
+        kind: "RESERVATION" as const,
+        id: r.code,
         code: r.code,
         shortCode: r.shortCode,
         saldoCents,
@@ -255,6 +355,28 @@ export async function candidatosDeCobro(currency: string) {
       };
     })
     .filter((r) => r.saldoCents > 0);
+
+  const deViajes: CandidatoDeCobro[] = viajes
+    .map((v) => {
+      const { balance } = tripPaymentTotals(v.totalCents, pagosDelViaje(v.payments));
+      const destino = v.client || "Viaje especial";
+      return {
+        kind: "SPECIAL_TRIP" as const,
+        id: `${PREFIJO_VIAJE}${v.id}`,
+        code: destino,
+        // El viaje no tiene código corto: el nombre del cliente es lo que se busca en el detalle.
+        shortCode: "",
+        saldoCents: balance,
+        currency: v.currency,
+        fecha: v.serviceDate,
+        nombre: destino,
+        aliases: [v.client, v.invoice ?? ""].filter((alias) => alias.trim().length >= 3)
+      };
+    })
+    // Sin precio acordado el saldo es `null`: el viaje se puede cobrar igual, sólo que sin señal de importe.
+    .filter((v) => v.saldoCents === null || v.saldoCents > 0);
+
+  return [...deReservas, ...deViajes];
 }
 
 export type { MovimientoDelBanco };

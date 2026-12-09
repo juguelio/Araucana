@@ -115,13 +115,15 @@ export default async function BancoPage({ searchParams }: Props) {
               {movimientos.map((movimiento) => {
                 const ingreso = movimiento.amountCents > 0;
                 const sugerencia = ingreso ? sugerirCobro(movimiento, candidatos.get(movimiento.currency) ?? []) : null;
-                const opciones = [...(candidatos.get(movimiento.currency) ?? [])].sort((a, b) => {
+                const todos = [...(candidatos.get(movimiento.currency) ?? [])].sort((a, b) => {
                   if (sugerencia) {
-                    if (a.code === sugerencia.candidato.code) return -1;
-                    if (b.code === sugerencia.candidato.code) return 1;
+                    if (a.id === sugerencia.candidato.id) return -1;
+                    if (b.id === sugerencia.candidato.id) return 1;
                   }
                   return 0;
                 });
+                const reservasOpciones = todos.filter((c) => c.kind !== "SPECIAL_TRIP");
+                const viajesOpciones = todos.filter((c) => c.kind === "SPECIAL_TRIP");
 
                 return (
                   <tr key={movimiento.id} data-estado={movimiento.status}>
@@ -148,15 +150,26 @@ export default async function BancoPage({ searchParams }: Props) {
                       {movimiento.status === "NEW" && ingreso ? (
                         <form action={conciliarCobroAction} className="banco-form">
                           <input type="hidden" name="transactionId" value={movimiento.id} />
-                          <select name="code" defaultValue={sugerencia?.candidato.code ?? ""} required>
+                          <select name="code" defaultValue={sugerencia?.candidato.id ?? ""} required>
                             <option value="" disabled>
                               Elegí la reserva
                             </option>
-                            {opciones.map((c) => (
-                              <option key={c.code} value={c.code}>
-                                {c.shortCode} · {c.nombre} · {dinero(c.saldoCents, c.currency)}
-                              </option>
-                            ))}
+                            <optgroup label="Reservas">
+                              {reservasOpciones.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.shortCode} · {c.nombre} · {c.saldoCents === null ? "sin precio" : dinero(c.saldoCents, c.currency)}
+                                </option>
+                              ))}
+                            </optgroup>
+                            {viajesOpciones.length > 0 ? (
+                              <optgroup label="Viajes especiales">
+                                {viajesOpciones.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.nombre} · {c.saldoCents === null ? "sin precio acordado" : dinero(c.saldoCents, c.currency)}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            ) : null}
                           </select>
                           <button className="button" type="submit">
                             Conciliar cobro
@@ -193,7 +206,11 @@ export default async function BancoPage({ searchParams }: Props) {
                           <p className="muted">
                             Conciliado {movimiento.matchedAt ? FECHA.format(movimiento.matchedAt) : ""}
                             {movimiento.matchedBy ? ` por ${movimiento.matchedBy}` : ""} ·{" "}
-                            {movimiento.matchedKind === "PAYMENT" ? "cobro de reserva" : "egreso"}
+                            {movimiento.matchedKind === "PAYMENT"
+                              ? "cobro de reserva"
+                              : movimiento.matchedKind === "SPECIAL_TRIP"
+                                ? "cobro de viaje especial"
+                                : "egreso"}
                           </p>
                           <button className="ghost-button" type="submit">
                             Reabrir

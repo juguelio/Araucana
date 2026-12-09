@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { parseAccountingEntryInput } from "@/lib/accounting/service";
-import { esIngreso, importeArgentino, puntuarCandidato, sugerirCobro, type CandidatoDeCobro } from "./reconcile";
+import { parseMoney } from "@/lib/special-trips/data";
+import {
+  esIngreso, importeArgentino, importeDeCobroDeViaje, puntuarCandidato, sugerirCobro, type CandidatoDeCobro
+} from "./reconcile";
 import type { MovimientoDelBanco } from "./statement";
 
 const movimiento = (over: Partial<MovimientoDelBanco> = {}): MovimientoDelBanco => ({
@@ -72,6 +75,67 @@ describe("sugerirCobro", () => {
   it("sin candidatas devuelve null", () => {
     expect(sugerirCobro(movimiento(), [candidato({ saldoCents: 1000 })])).toBeNull();
     expect(sugerirCobro(movimiento(), [])).toBeNull();
+  });
+});
+
+const viaje = (over: Partial<CandidatoDeCobro> = {}): CandidatoDeCobro => ({
+  kind: "SPECIAL_TRIP",
+  id: "viaje:abc123",
+  code: "Kosten S.A.",
+  shortCode: "",
+  saldoCents: 4500000,
+  currency: "ARS",
+  fecha: new Date(2026, 11, 5, 12, 0),
+  nombre: "Kosten S.A.",
+  aliases: ["Kosten S.A."],
+  ...over
+});
+
+describe("viajes especiales como candidatos", () => {
+  it("el cliente recurrente se reconoce por el nombre en el detalle", () => {
+    const r = puntuarCandidato(movimiento({ description: "TRANSF KOSTEN S.A." }), viaje());
+    expect(r.puntaje).toBe(110); // nombre + importe
+    expect(r.motivo).toBe("La referencia y el importe coinciden");
+  });
+
+  it("sin importe igual, el nombre solo alcanza para sugerir", () => {
+    const r = puntuarCandidato(movimiento({ amountCents: 1000, description: "TRANSF KOSTEN S.A." }), viaje());
+    expect(r.puntaje).toBe(100);
+    expect(r.motivo).toBe("El cliente aparece en el detalle");
+  });
+
+  it("un viaje sin precio acordado se sugiere por nombre, no por importe", () => {
+    const sinPrecio = viaje({ saldoCents: null });
+    expect(puntuarCandidato(movimiento({ description: "TRANSF KOSTEN S.A." }), sinPrecio).puntaje).toBe(100);
+    expect(puntuarCandidato(movimiento({ description: "TRANSF OTRO" }), sinPrecio).puntaje).toBe(0);
+  });
+
+  it("no sugiere por importe cuando el viaje no tiene precio (no hay saldo que comparar)", () => {
+    expect(puntuarCandidato(movimiento(), viaje({ saldoCents: null, aliases: [] })).puntaje).toBe(0);
+  });
+
+  it("ignora alias vacíos o muy cortos", () => {
+    // `"".includes` daría true con cualquier detalle: un viaje sin nombre no puede sugerirse por eso.
+    expect(puntuarCandidato(movimiento(), viaje({ aliases: ["", "  ", "AB"], saldoCents: 1000 })).puntaje).toBe(0);
+  });
+
+  it("en empate con una reserva, gana la que además coincide en importe", () => {
+    const reserva = candidato({ code: "ARC-2612-XXXX0001", shortCode: "XXXX01", saldoCents: 1000 });
+    const s = sugerirCobro(movimiento({ description: "TRANSF KOSTEN S.A.", amountCents: 4500000 }), [reserva, viaje()]);
+    expect(s?.candidato.kind).toBe("SPECIAL_TRIP");
+  });
+});
+
+describe("importeDeCobroDeViaje", () => {
+  it("usa punto decimal, al revés que los egresos", () => {
+    expect(importeDeCobroDeViaje(1250050)).toBe("12500.50");
+    expect(importeDeCobroDeViaje(4500000)).toBe("45000.00");
+  });
+
+  it("vuelve a centavos por el parser de los cobros del viaje", () => {
+    for (const cents of [1, 99, 100, 1250050, 4500000]) {
+      expect(parseMoney(importeDeCobroDeViaje(cents))).toBe(cents);
+    }
   });
 });
 
