@@ -1,47 +1,60 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
-import { ConcesionesNav } from "@/components/concesiones-nav";
-import { MonthlyCalendar } from "@/components/monthly-calendar/monthly-calendar";
-import { ROTULO_DE_SERVICIOS, SelectorDeVista, vistasDeModulo } from "@/components/modulo/modulo";
+import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
+import { ROTULO_DE_SERVICIOS } from "@/components/modulo/modulo";
+import { tituloMes } from "@/components/service-agenda/calendar";
+import { DriverMonth } from "@/components/service-agenda/driver-month";
+import { MonthGrid } from "@/components/service-agenda/month-grid";
 import { calendarMonth } from "@/lib/admin/monthly-calendar";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
-import { prisma } from "@/lib/db/prisma";
-import { leerTipoDeConcesion } from "@/lib/school-runs/kinds";
-import { lunesDe } from "@/lib/school-runs/week";
+import { etiquetaDeConcesion } from "@/lib/school-runs/kinds";
+import { SchoolActions, SchoolControls } from "../agenda-controls";
+import { groupByDriver, loadSchoolAgenda, vehicleName } from "../agenda-data";
+import { base, schoolFilters, schoolHref, statuses, type SchoolParams } from "../view";
+import agenda from "@/components/service-agenda/agenda.module.css";
+import calendar from "@/components/service-agenda/month.module.css";
+import styles from "../agenda.module.css";
 
-const base = "/admin/escolares";
 export const metadata = { title: "Concesiones · Mes · La Araucana" };
 
-export default async function ConcesionesMonthPage({ searchParams }: {
-  searchParams: Promise<{ mes?: string; tipo?: string; fecha?: string }>;
-}) {
+export default async function ConcesionesMonthPage({ searchParams }: { searchParams: Promise<SchoolParams> }) {
   const user = await getCurrentAdminOrRedirect();
   const params = await searchParams;
   const today = argentinaDateKey();
   const month = calendarMonth(params.mes, today, params.fecha);
-  const tipo = leerTipoDeConcesion(params.tipo);
-  const suffix = tipo ? `&tipo=${tipo}` : "";
-  const runs = await prisma.schoolRun.findMany({
-    where: { serviceDate: month.range, ...(tipo ? { kind: tipo } : {}) },
-    select: { serviceDate: true, routeName: true }, orderBy: [{ serviceDate: "asc" }, { routeName: "asc" }]
-  });
-  const titles = new Map<string, string[]>();
-  for (const run of runs) {
-    const date = run.serviceDate.toISOString().slice(0, 10);
-    if (!titles.has(date)) titles.set(date, []);
-    titles.get(date)!.push(run.routeName);
-  }
-  const dayHref = (date: string) => `${base}?fecha=${date}${suffix}`;
-  const week = `${base}/semana?semana=${lunesDe(month.selected)}&fecha=${month.selected}${suffix}`;
+  const filters = { ...schoolFilters(params), vista: "todos" as const, fecha: null, referencia: null, pagina: 1 };
+  const result = await loadSchoolAgenda(filters, today, month.range);
+  const { days } = result;
+  const dayHref = (fecha: string) => schoolHref(filters, { fecha }) + "#listado-del-dia";
+  const label = tituloMes(month.range.gte);
+
   return <AdminShell title="Concesiones" eyebrow={ROTULO_DE_SERVICIOS} role={user.role}
-    action={<div className="inline-actions"><Link className="ghost-button" href={`${base}/importar`}>Importar</Link>
-      <Link className="button" href={`${base}/nuevo?fecha=${month.selected}${suffix}`}>Nuevo servicio</Link></div>}>
-    <ConcesionesNav actual={tipo ?? "todos"} mes={month.key} />
-    <SelectorDeVista actual="mes" opciones={vistasDeModulo(week, dayHref(month.selected), undefined, `${base}/mes?mes=${month.key}${suffix}`)} />
-    <MonthlyCalendar month={month} today={today} path={`${base}/mes`} filters={tipo ? { tipo } : {}}
-      singular="servicio" plural="servicios" days={month.days.map(date => ({
-        date, titles: titles.get(date) ?? [], href: dayHref(date) + "#listado-del-dia"
-      }))} />
+    notice={typeof params.aviso === "string" ? params.aviso : undefined}
+    action={<SchoolActions date={month.selected} tipo={filters.tipo} />}>
+    <div className={`${agenda.week} ${calendar.month} ${styles.screen}`}>
+      <SchoolControls today={today} filters={filters} month={month} {...result} />
+      {!filters.agrupar && <MonthGrid start={month.range.gte} label={label} today={today} singular="servicio" plural="servicios"
+        days={month.days.map(date => ({
+          date, href: dayHref(date),
+          cards: (days.get(date) ?? []).map(({ run, estado, turno }) => ({
+            id: run.id, title: run.routeName, hour: turno.etiqueta, statusKey: estado, href: base + "/" + run.id,
+            detail: [turno.etiqueta, run.routeName, etiquetaDeConcesion(run.kind), statuses[estado]].join(" · ")
+          }))
+        }))} />}
+      {filters.agrupar && days.size > 0 && <DriverMonth dates={month.days} today={today} drivers={groupByDriver(days)}
+        monthLabel={`Mes por chofer · ${label}`} href={dayHref} singular="servicio" plural="servicios"
+        renderService={({ run, turno, units, estado }) => {
+          const missing = units.some(u => !u.vehicleId || !u.driverId);
+          const info = [turno.etiqueta, ...units.filter(u => u.vehicleId).map(vehicleName)].join(" · ");
+          return <div key={run.id} className={calendar.service} data-status={estado}>
+            <Link href={base + "/" + run.id} prefetch={false} title={[run.routeName, info, statuses[estado]].join(" · ")}>
+              <strong>{run.routeName}</strong><span>{info}</span><span className="sr-only">{statuses[estado]}</span>
+            </Link>
+            {missing && <ServiceCrewButton kind="CONCESION" id={run.id} title={run.routeName} className={agenda.assign}
+              trigger={units[0].vehicleId ? "Sin chofer asignado" : "Sin nave asignada"} />}
+          </div>;
+        }} />}
+    </div>
   </AdminShell>;
 }

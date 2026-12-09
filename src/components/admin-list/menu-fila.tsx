@@ -11,7 +11,7 @@ import "./menu-fila.css";
  * Escape. Los modales de adentro se dibujan en el `body` (portal), así que siguen abiertos aunque el
  * menú se cierre.
  */
-export function MenuFila({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
+export function MenuFila({ etiqueta, children, trigger }: { etiqueta: string; children: ReactNode; trigger?: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
@@ -37,7 +37,7 @@ export function MenuFila({ etiqueta, children }: { etiqueta: string; children: R
   return (
     <details className="menu-fila" ref={ref}>
       <summary className="menu-fila-boton" aria-label={etiqueta} title={etiqueta}>
-        ⋯
+        {trigger ?? "⋯"}
       </summary>
       <div
         className="menu-fila-lista"

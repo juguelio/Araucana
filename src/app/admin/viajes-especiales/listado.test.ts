@@ -21,6 +21,13 @@ describe("listado de viajes especiales", () => {
     expect(condicionVista("todos", hoy)).toEqual({ where: {}, orden: "desc" });
   });
 
+  it("Pasados incluye cualquier estado y requiere que la salida y el regreso sean anteriores a hoy", () => {
+    expect(condicionVista(vistaDe("pasados"), hoy)).toEqual({
+      where: { serviceDate: { lt: hoy }, OR: [{ endDate: null }, { endDate: { lt: hoy } }] },
+      orden: "desc"
+    });
+  });
+
   it("formatea las fechas en castellano y suma el año sólo cuando no es el actual", () => {
     expect(etiquetaFecha(dia("2026-11-14"), hoy)).toBe("sáb 14 nov");
     expect(etiquetaFecha(dia("2027-03-18"), hoy)).toBe("jue 18 mar 2027");

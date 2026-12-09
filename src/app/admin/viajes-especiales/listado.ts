@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { listPeriods } from "@/lib/admin/list-period";
 import { statuses } from "@/lib/special-trips/data";
 import { ultimoDia, whereNoTerminado, whereSolapa, whereVigenteEn } from "@/lib/special-trips/rango";
 import { esPedidoWeb } from "@/lib/special-trips/pedido-web";
@@ -9,15 +10,13 @@ import { esPedidoWeb } from "@/lib/special-trips/pedido-web";
  * 00:00Z, así que todo se formatea en UTC; «hoy» llega ya resuelto en hora argentina.
  */
 
-export const vistas = {
-  todos: "Todos",
-  proximos: "Próximos",
-  hoy: "Hoy",
+export const vistasRapidas = {
   semana: "Esta semana",
   pendientes: "Pendientes",
-  sinNave: "Confirmados sin nave",
-  realizados: "Realizados"
+  realizados: "Realizados",
+  sinNave: "Confirmados sin nave"
 } as const;
+export const vistas = { ...listPeriods, ...vistasRapidas };
 export type Vista = keyof typeof vistas;
 export const vistaInicial: Vista = "todos";
 const dayMs = 86_400_000;
@@ -40,6 +39,8 @@ export function sumarDias(date: Date, days: number) {
  */
 export function condicionVista(vista: Vista, hoy: Date): { where: Prisma.SpecialTripWhereInput; orden: "asc" | "desc" } {
   switch (vista) {
+    // El estado administrativo no determina si pasó la fecha de regreso.
+    case "pasados": return { where: { serviceDate: { lt: hoy }, OR: [{ endDate: null }, { endDate: { lt: hoy } }] }, orden: "desc" };
     case "hoy": return { where: whereVigenteEn(hoy), orden: "asc" };
     case "semana": return { where: whereSolapa(hoy, sumarDias(hoy, 7)), orden: "asc" };
     case "pendientes": return { where: { status: "PENDING" }, orden: "asc" };

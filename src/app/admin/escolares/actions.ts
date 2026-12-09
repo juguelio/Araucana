@@ -52,8 +52,11 @@ export async function assignSchoolRunResources(form: FormData) {
       url.searchParams.set("guardado", Date.now().toString(36));
       return redirect(url.pathname + url.search);
     }
-    const safe = returnTo.startsWith("/admin/escolares") ? returnTo : `/admin/escolares?fecha=${fecha}`;
-    return redirect(`${safe}${safe.includes("?") ? "&" : "?"}aviso=${encodeURIComponent(notice)}`);
+    const safe = /^\/admin\/escolares(?:\/mes)?(?:\?|$)/.test(returnTo) ? returnTo : `/admin/escolares?fecha=${fecha}`;
+    const url = new URL(safe, "https://araucana.local");
+    if (url.searchParams.get("aviso") === notice) url.searchParams.set("guardado", Date.now().toString(36));
+    url.searchParams.set("aviso", notice);
+    return redirect(url.pathname + url.search);
   };
   const input = readCrew(form);
   if (input?.error) return back(input.error);
@@ -77,7 +80,7 @@ export async function assignSchoolRunResources(form: FormData) {
     });
     revalidatePath("/admin/choferes/calendario");
     revalidatePath("/admin/escolares");
-    revalidatePath("/admin/escolares/semana");
+    revalidatePath("/admin/escolares/mes");
     revalidatePath(`/admin/escolares/${id}`);
     return back(message);
   }
@@ -113,7 +116,7 @@ export async function assignSchoolRunResources(form: FormData) {
   if (message) back(message);
   revalidatePath("/admin/choferes/calendario");
   revalidatePath("/admin/escolares");
-  revalidatePath("/admin/escolares/semana");
+  revalidatePath("/admin/escolares/mes");
   revalidatePath(`/admin/escolares/${id}`);
   return back(`Nave ${nave?.name ?? "asignada"}${chofer ? ` y chofer ${chofer.name ?? chofer.email}` : ""} guardados.`);
 }
@@ -181,6 +184,7 @@ export async function saveSchoolRun(_previousError: string, form: FormData): Pro
   });
   revalidatePath("/admin/choferes/calendario");
   revalidatePath("/admin/escolares");
+  revalidatePath("/admin/escolares/mes");
   revalidatePath(detail);
   if (message !== "Servicio de concesión guardado.") return message;
   if (!revision) revalidatePath("/admin/reservas/nueva");

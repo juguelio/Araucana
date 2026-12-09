@@ -1,3 +1,4 @@
+import { AgendaDate } from "@/components/service-agenda/agenda-date";
 import Link from "next/link";
 import { IconoPin } from "@/components/route-place-icons";
 import { fechaUTC } from "@/lib/school-runs/week";
@@ -5,12 +6,10 @@ import { specialTripsPath as base } from "../view";
 import { TripActions } from "../trip-actions";
 import { TripAssignmentButton } from "./trip-assignment-button";
 import type { tripCard } from "./data";
-import styles from "./week.module.css";
+import styles from "@/components/service-agenda/agenda.module.css";
 
 type Trip = ReturnType<typeof tripCard> & { progress: string; contact?: string | null; note?: string; range?: string };
 export type AgendaDay = { date: string; href: string; cards: Trip[] };
-const weekday = new Intl.DateTimeFormat("es-AR", { weekday: "long", timeZone: "UTC" });
-const month = new Intl.DateTimeFormat("es-AR", { month: "short", timeZone: "UTC" });
 const fullDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "full", timeZone: "UTC" });
 
 function TripRow({ trip, date, label }: { trip: Trip; date: string; label: string }) {
@@ -63,13 +62,7 @@ export function TripAgenda({ days, today }: { days: AgendaDay[]; today: string }
         const count = `${cards.length} ${cards.length === 1 ? "viaje" : "viajes"}`;
         return (
           <article key={cards[0].id} data-date={date} className={styles.day} aria-label={label}>
-            <Link className={styles.date} href={href} prefetch={false} aria-current={date === today ? "date" : undefined}
-              aria-label={`Ver el día completo, ${label}, ${count}`}>
-              <time dateTime={date}><strong>{day.getUTCDate()}</strong>{month.format(day)}</time>
-              <span className={styles.dayName}><strong>{weekday.format(day)}</strong>{date.slice(0, 4) !== today.slice(0, 4) ? `${day.getUTCFullYear()} · ` : ""}{count}</span>
-              {date === today && <span className={styles.today}>Hoy</span>}
-              <span className={styles.openDay}>Ver el día →</span>
-            </Link>
+            <AgendaDate date={date} today={today} count={count} href={href} />
             <div className={styles.trips}>{cards.map(trip => <TripRow key={trip.id} trip={trip} date={date} label={label} />)}</div>
           </article>
         );

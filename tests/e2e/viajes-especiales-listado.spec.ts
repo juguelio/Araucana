@@ -136,6 +136,8 @@ test("el listado conserva la página de viajes históricos al alternar día y ch
   await db.specialTrip.createMany({ data: viajes });
   try {
     await page.goto(`${base}?q=${filtro}&orden=cliente&dir=asc`);
+    await page.getByRole("link", { name: "Pasados", exact: true }).click();
+    await expect(page).toHaveURL(/vista=pasados/);
     await expect(page.locator("[data-trip]")).toHaveCount(50);
     const paginador = page.getByRole("navigation", { name: "Paginación de viajes" });
     await paginador.getByRole("link", { name: /Siguiente/ }).click();
@@ -143,6 +145,7 @@ test("el listado conserva la página de viajes históricos al alternar día y ch
       await page.getByRole("link", { name: agrupacion, exact: true }).click();
       await expect(page.getByRole("link", { name: agrupacion, exact: true })).toHaveAttribute("aria-current", "page");
       await expect(page).toHaveURL(/pagina=2/);
+      await expect(page.getByRole("link", { name: "Pasados", exact: true })).toHaveAttribute("aria-current", "page");
       await expect(page).toHaveURL(/orden=cliente&dir=asc/);
       await expect(page.getByLabel("Cliente, destino o contacto")).toHaveValue(filtro);
       await expect(page.locator("[data-trip]")).toHaveText([/Viaje 51/, /Viaje 52/]);

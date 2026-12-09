@@ -9,7 +9,7 @@ export default async function ImportarPlanillaPage({ searchParams }: { searchPar
   const params = await searchParams;
   return (
     <AdminShell title="Concesiones" eyebrow="Importar planilla" role={user.role} notice={params.aviso}
-      action={<Link className="ghost-button" href="/admin/escolares/semana">Volver a la semana</Link>}>
+      action={<Link className="ghost-button" href="/admin/escolares">Volver al listado</Link>}>
       <section className="plain-card admin-section">
         <h2>Importar «Trabajo semanal»</h2>
         <p className="muted">
@@ -23,7 +23,7 @@ export default async function ImportarPlanillaPage({ searchParams }: { searchPar
         </p>
         <form action={importarPlanilla} encType="multipart/form-data" className="admin-form-grid">
           <label className="span-2">Archivo .xlsx<input type="file" name="archivo" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required /></label>
-          <div className="inline-actions span-2"><button className="button">Importar planilla</button><Link className="ghost-button" href="/admin/escolares/semana">Cancelar</Link></div>
+          <div className="inline-actions span-2"><button className="button">Importar planilla</button><Link className="ghost-button" href="/admin/escolares">Cancelar</Link></div>
         </form>
       </section>
       <section className="plain-card admin-section">

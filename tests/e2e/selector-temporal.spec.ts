@@ -76,19 +76,19 @@ test("salida y fin opcional en móvil conservan minutos y aplican al elegir y pe
   await expect(page.locator('input[name="endDate"]')).toHaveValue("");
 });
 
-test("calendario mensual y filtro GET envían el período civil seleccionado", async ({ page }) => {
+test("el selector del calendario mensual navega al período elegido y conserva los filtros", async ({ page }) => {
   await login(page);
-  await page.goto("/admin/viajes-especiales/mes?mes=2032-05");
-  const field = page.locator('[data-temporal-kind="month"]').first();
-  await field.getByRole("button").click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "jun", exact: false }).click();
-  await expect(dialog).toBeHidden();
-  await expect(field.locator('input[name="mes"]')).toHaveValue("2032-06");
-  const form = page.locator("form").filter({ has: field.getByRole("textbox") });
-  await form.getByRole("button", { name: "Ver", exact: true }).click();
-  await expect(page).toHaveURL(/mes=2032-06/);
-  await expect(page.getByRole("textbox", { name: "Mes", exact: true })).toHaveValue("06/2032");
+  for (const path of ["viajes-especiales", "escolares"]) {
+    await page.goto(`/admin/${path}/mes?mes=2032-05&q=Parque`);
+    const field = page.locator('[data-temporal-kind="month"]').first();
+    await field.getByRole("button").click();
+    const dialog = page.getByRole("dialog", { name: "Elegir mes" });
+    await dialog.getByRole("button", { name: /^jun/i }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/mes=2032-06&q=Parque/);
+    await expect(field.getByRole("button", { name: "Junio 2032" })).toBeVisible();
+    await expect(page.getByRole("searchbox")).toHaveValue("Parque");
+  }
 });
 
 test("la planilla pública valida el nacimiento, envía el día civil y restablece el campo", async ({ page }) => {

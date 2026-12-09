@@ -1,9 +1,11 @@
+import { DriverGroup } from "@/components/service-agenda/driver-group";
+import { ListPeriods } from "@/components/service-agenda/list-periods";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TripAgenda, type AgendaDay } from "./semana/trip-agenda";
 import { tripCard } from "./semana/data";
-import styles from "./semana/week.module.css";
+import styles from "@/components/service-agenda/agenda.module.css";
 import { ROTULO_DE_SERVICIOS } from "@/components/modulo/modulo";
 import type { Prisma } from "@prisma/client";
 import { AdminShell } from "@/components/admin-shell";
@@ -15,7 +17,7 @@ import { dayInterval } from "@/lib/special-trips/conflicts";
 import { cantidadDias, esDeVariosDias, estadoDelDia, etiquetaRango, whereSolapa } from "@/lib/special-trips/rango";
 import {
   agruparPorMes, claveDia, condicionVista, etiquetaFecha, etiquetaGrupo, mesesConViajes, rangoMes, sumarDias,
-  tonoFila, vistaDe, vistas, type Vista
+  tonoFila, vistaDe, vistas, vistasRapidas, type Vista
 } from "./listado";
 import { OrdenOculto } from "@/components/admin-list/encabezado-ordenable";
 import { Paginador } from "@/components/admin-list/paginador";
@@ -142,6 +144,8 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
   const n = conteos[0] ?? { hoy: 0, semana: 0, pendientes: 0, sinnave: 0, total: 0, pedidosweb: 0 };
   const numeros: Partial<Record<Vista, number>> = { hoy: n.hoy, semana: n.semana, pendientes: n.pendientes, sinNave: n.sinnave, todos: n.total };
   const url = listadoHref.bind(null, params);
+  const activa = filtroMes || soloPedidosWeb ? null : vista;
+  const vistaHref = (v: Vista) => url({ vista: v, mes: "", pagina: "", pedido: "" });
   const totalPages = Math.max(1, Math.ceil(count / porPagina));
   // Un cambio de estado puede quitar de la vista el último viaje de la última página.
   if (page > totalPages) redirect(url({ pagina: totalPages > 1 ? String(totalPages) : "" }));
@@ -185,24 +189,26 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
     <section className={styles.week} aria-label="Listado de viajes especiales">
       <SpecialTripsViewTabs active="listado" fecha={mes ? `${mes}-01` : weekKey(0)} params={params} />
       <div className="vesp-herramientas">
-        <ul className="vesp-vistas" aria-label="Vistas rápidas">
-          {(Object.keys(vistas) as Vista[]).map((v) => <li key={v}>
-            <Link href={url({ vista: v, mes: "", pagina: "", pedido: "" })} className={`dia-chip${v === vista && !filtroMes && !soloPedidosWeb ? " activo" : ""}`}
-              aria-current={v === vista && !filtroMes && !soloPedidosWeb ? "page" : undefined} data-alerta={(v === "sinNave" || v === "pendientes") && !!numeros[v]}>
-              {vistas[v]}{numeros[v] !== undefined && <small>{numeros[v]}</small>}
-            </Link>
-          </li>)}
-          {/* Los que entraron por la web y esperan cotización: el número es lo que mira la oficina. */}
-          <li>
-            <Link href={url({ pedido: soloPedidosWeb ? "" : "web", vista: "todos", pagina: "", mes: "" })}
-              className={`dia-chip${soloPedidosWeb ? " activo" : ""}`} aria-current={soloPedidosWeb ? "page" : undefined}
-              data-alerta={!!n.pedidosweb || undefined}>
-              Pedidos web <small>{n.pedidosweb}</small>
-            </Link>
-          </li>
-        </ul>
+        <div className={styles.listShortcuts}>
+          <ListPeriods active={activa} href={vistaHref} counts={numeros} />
+          <ul className="vesp-vistas" aria-label="Vistas rápidas">
+            {(Object.keys(vistasRapidas) as Vista[]).map((v) => <li key={v}>
+              <Link href={vistaHref(v)} className={`dia-chip${v === activa ? " activo" : ""}`}
+                aria-current={v === activa ? "page" : undefined} data-alerta={(v === "sinNave" || v === "pendientes") && !!numeros[v]}>
+                {vistas[v]}{numeros[v] !== undefined && <small>{numeros[v]}</small>}
+              </Link>
+            </li>)}
+            <li>
+              <Link href={url({ pedido: soloPedidosWeb ? "" : "web", vista: "todos", pagina: "", mes: "" })}
+                className={`dia-chip${soloPedidosWeb ? " activo" : ""}`} aria-current={soloPedidosWeb ? "page" : undefined}
+                data-alerta={!!n.pedidosweb || undefined}>
+                Pedidos web <small>{n.pedidosweb}</small>
+              </Link>
+            </li>
+          </ul>
+        </div>
         <input className="vesp-filtros-toggle" id="vesp-filtros-toggle" type="checkbox" key={url({})} defaultChecked={!!filtros} />
-        <label className={`${styles.toggle} vesp-filtros-summary`} htmlFor="vesp-filtros-toggle">
+        <label className={`${styles.toggle} vesp-filtros-summary`} htmlFor="vesp-filtros-toggle" title="Filtros">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
             <path d="M3 7h4m4 0h10M3 17h10m4 0h4" /><circle cx="9" cy="7" r="2" /><circle cx="15" cy="17" r="2" />
           </svg>
@@ -256,17 +262,10 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
         <TripAgenda days={diasDelListado(grupo.items)} today={claveDia(hoy)} />
       </div>)}
       {choferes.map(({ clave, nombre, items }) => (
-        <details key={clave} className="vesp-grupo vesp-chofer" open aria-label={nombre} data-unassigned={clave === sinChofer || undefined}>
-          <summary>
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="7" r="4" /><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2" />
-            </svg>
-            <strong>{nombre}</strong>
-            <span>{items.length} {items.length === 1 ? "viaje" : "viajes"}</span>
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" /></svg>
-          </summary>
+        <DriverGroup key={clave} name={nombre} unassigned={clave === sinChofer}
+          count={`${items.length} ${items.length === 1 ? "viaje" : "viajes"}`}>
           <TripAgenda days={diasDelListado(items)} today={claveDia(hoy)} />
-        </details>
+        </DriverGroup>
       ))}
       <Paginador page={page} totalPages={totalPages} total={count} desde={desde} hasta={hasta}
         hrefPagina={(n) => url({ pagina: n > 1 ? String(n) : "" })} etiqueta="viajes" />

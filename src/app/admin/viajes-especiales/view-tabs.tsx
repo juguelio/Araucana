@@ -1,6 +1,6 @@
 import { ChipsDeFiltro, SelectorDeVista } from "@/components/modulo/modulo";
 import { enlacesDeVista, porChofer, type TripParams } from "./view";
-import styles from "./semana/week.module.css";
+import styles from "@/components/service-agenda/agenda.module.css";
 
 export function SpecialTripsViewTabs({ active, fecha, params }: {
   active: "listado" | "mes" | "dia";

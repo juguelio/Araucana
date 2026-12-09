@@ -219,7 +219,7 @@ export async function importarPlanilla(form: FormData) {
     await prisma.schoolRun.updateMany({ where: { id, vehicleId: null }, data: { vehicleId } });
   }
   revalidatePath("/admin/escolares");
-  revalidatePath("/admin/escolares/semana");
+  revalidatePath("/admin/escolares/mes");
   const mensaje = `Importados ${nuevas.length} servicios de Concesiones.${asignarNave.length ? ` Asigné la nave en ${asignarNave.length} servicios ya cargados.` : ""} Omitidos ${omitidas.vuelos} vuelos y ${omitidas.novedades} francos/licencias. Los choferes o naves sin coincidencia quedaron para revisar.`;
-  redirect("/admin/escolares/semana?aviso=" + encodeURIComponent(mensaje));
+  redirect("/admin/escolares?aviso=" + encodeURIComponent(mensaje));
 }

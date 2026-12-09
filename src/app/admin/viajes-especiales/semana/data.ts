@@ -150,20 +150,21 @@ export async function loadSpecialTripsByDriver(dates: string[], filters: Filters
           rows.set(clave, row);
         }
         const start = items[0]?.startsAt ?? null;
+        const scheduled = !start && +trip.serviceDate === +day ? horaDeMinutos(trip.startMinutes) : "";
         row.ids.add(trip.id);
         if (!row.dias.has(date)) row.dias.set(date, []);
         row.dias.get(date)!.push({
           id: trip.id, client: trip.client, status: trip.status, vehicles: new Set(items.map(unit => unit.vehicle.name)), start,
           updatedAt: trip.updatedAt, cancellationReason: trip.cancellationReason,
           needsVehicle: !items.length && canAssign(trip.status),
-          hora: start && start >= midnight ? time.format(start) : ""
+          hora: start && start >= midnight ? time.format(start) : scheduled
         });
       }
     }
   }
   return Array.from(rows, ([clave, row]) => {
     for (const cards of row.dias.values()) {
-      cards.sort((a, b) => (a.start?.getTime() ?? Infinity) - (b.start?.getTime() ?? Infinity) || a.client.localeCompare(b.client, "es"));
+      cards.sort((a, b) => (a.hora || "24:00").localeCompare(b.hora || "24:00") || a.client.localeCompare(b.client, "es"));
     }
     return { clave, nombre: row.nombre, dias: row.dias, total: row.ids.size };
   }).sort(ordenarChoferes);

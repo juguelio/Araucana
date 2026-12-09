@@ -1,5 +1,6 @@
 "use server";
 
+import { disponibilidadServicio } from "@/lib/school-runs/ocupacion";
 import { prisma } from "@/lib/db/prisma";
 import { getCurrentReservationsUserOrRedirect, getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { dayRange, localDateKey } from "@/lib/operations/day-board";
@@ -31,7 +32,7 @@ export async function loadServiceCrew(kind: FleetKind, id: string, returnTo: str
       prisma.schoolRun.findUnique({ where: { id }, include: { extraUnits: { orderBy: { id: "asc" } } } }), opcionesParaAsignar()
     ]);
     if (!run) return { type: "error", message: "El recorrido ya no existe." } as const;
-    return { type: "school" as const, props: { title: run.routeName, ...options, initial: [run, ...run.extraUnits].filter(u => u.vehicleId || u.driverId)
+    return { type: "school" as const, props: { title: run.routeName, ...options, ...await disponibilidadServicio(run), initial: [run, ...run.extraUnits].filter(u => u.vehicleId || u.driverId)
       .map(u => ({ vehicleId: u.vehicleId ?? "", driverId: u.driverId ?? "" })),
       fields: { id, returnTo, fecha: run.serviceDate.toISOString().slice(0, 10), revision: String(run.revision) } } };
   }

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Cookie } from "@playwright/test";
 import bcrypt from "bcryptjs";
+import { sumarDias } from "../../src/lib/school-runs/week";
 
 const url = process.env.E2E_DATABASE_URL;
 if (!url || process.env.E2E_ISOLATED_DATABASE !== "1" || !["localhost", "127.0.0.1"].includes(new URL(url).hostname)) {
@@ -15,10 +16,14 @@ const vehicleName = `Combi ${token}`;
 const fecha = "2040-09-10";
 const multiDayClient = `Cruce de mes ${token}`;
 const nombres = Array.from({ length: 24 }, (_, i) => `Servicio ${token} ${i + 1}`);
+let cookies: Cookie[];
 
-test.beforeAll(async () => {
+test.beforeAll(async ({ request }) => {
   const serviceDate = new Date(fecha);
   await db.user.create({ data: { email, passwordHash: await bcrypt.hash(token, 4), isActive: true, role: "ADMIN" } });
+  // Una sola sesión de prueba para todas las vistas del mismo administrador.
+  expect((await request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
+  cookies = (await request.storageState()).cookies;
   await db.schoolRun.createMany({ data: nombres.map(routeName => ({ routeName, serviceDate, shift: "Tarde" })) });
   await db.specialTrip.createMany({ data: nombres.map((client, index) => ({
     startMinutes: index === 12 ? 7 * 60 + 15 : null,
@@ -37,6 +42,8 @@ test.beforeAll(async () => {
   } });
 });
 
+test.beforeEach(async ({ context }) => { await context.addCookies(cookies); });
+
 test.afterAll(async () => {
   await db.schoolRun.deleteMany({ where: { routeName: { in: nombres } } });
   await db.specialTrip.deleteMany({ where: { client: { in: [...nombres, multiDayClient] } } });
@@ -51,7 +58,6 @@ for (const [modulo, region, fila] of [
 ]) {
   test(`${modulo} permite abrir el detalle del día completo al tocar la fecha`, async ({ page }) => {
     test.setTimeout(120_000);
-    expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`/admin/${modulo}/semana?semana=${fecha}`);
@@ -63,9 +69,10 @@ for (const [modulo, region, fila] of [
         await expect(links.filter({ hasText: "09:00" })).toHaveCount(1);
         await expect(links.filter({ hasText: "Sin horario" })).toHaveCount(22);
       } else {
-        await expect(links).toHaveCount(3);
-        await expect(dia.getByRole("link", { name: /\+21 más/ })).toBeVisible();
-        expect((await dia.boundingBox())!.height).toBeLessThan(350);
+        await expect(links).toHaveCount(24);
+        await expect(page.getByRole("navigation", { name: "Vista", exact: true }).getByRole("link")).toHaveText(["Listado", "Mes"]);
+        await expect(page.getByRole("navigation", { name: "Agrupar" }).getByText("Por día")).toHaveAttribute("aria-current", "page");
+        await expect(page.locator(".weekly-calendar-day")).toHaveCount(0);
       }
       await expect(dia).toContainText(/24 (servicios|viajes)/);
       await dia.getByRole("link", { name: /Ver el día completo/ }).click();
@@ -73,7 +80,12 @@ for (const [modulo, region, fila] of [
       const lista = page.getByRole("region", { name: region, exact: true });
       const filas = lista.locator(fila).filter({ hasText: token });
       await expect(filas).toHaveCount(nombres.length);
-      expect(await lista.evaluate(el => el.clientHeight <= window.innerHeight && el.scrollHeight > el.clientHeight)).toBe(true);
+      if (modulo === "viajes-especiales") {
+        expect(await lista.evaluate(el => el.clientHeight <= window.innerHeight && el.scrollHeight > el.clientHeight)).toBe(true);
+      } else {
+        await expect(page.getByRole("link", { name: "Ver todas las fechas" })).toBeVisible();
+        expect(await lista.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      }
       await filas.last().scrollIntoViewIfNeeded();
       await expect(filas.last()).toBeInViewport();
     }
@@ -83,7 +95,9 @@ for (const [modulo, region, fila] of [
       await expect(page.locator('article[data-date="2040-09-11"]')).toHaveCount(0);
       await page.goto("/admin/viajes-especiales/dia?fecha=2040-09-11");
     } else {
-      await page.locator('.weekly-calendar-day[data-date="2040-09-11"]').getByRole("link", { name: /Ver el día completo/ }).click();
+      await expect(page.locator('article[data-date="2040-09-11"]')).toHaveCount(0);
+      await page.getByRole("navigation", { name: "Vista", exact: true }).getByText("Mes").click();
+      await page.locator('.monthly-calendar [data-date="2040-09-11"]').click();
     }
     await expect(page.getByText(/No hay (servicios de Concesiones|viajes especiales) para este día/)).toBeVisible();
   });
@@ -91,7 +105,6 @@ for (const [modulo, region, fila] of [
 
 test("el enlace semanal guardado abre el listado completo, sin días vacíos ni viajes repetidos", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
   await page.goto(`/admin/viajes-especiales/semana?semana=2040-09-17&q=${token}`);
   await expect(page).toHaveURL(/viajes-especiales\?/);
   const list = page.getByRole("region", { name: "Listado de viajes especiales" });
@@ -121,7 +134,6 @@ for (const byDriver of [false, true]) {
       } } : undefined
     } });
     try {
-      expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
       const path = `/admin/viajes-especiales?q=${token}&estado=CONFIRMED${byDriver ? "&agrupar=chofer" : ""}`;
       await page.setViewportSize({ width: byDriver ? 1280 : 390, height: 844 });
       await page.goto(path);
@@ -159,7 +171,6 @@ for (const byDriver of [false, true]) {
 }
 
 test("Por chofer conserva los filtros y usa las mismas tarjetas, sin limitar los viajes del día", async ({ page }) => {
-  expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
   await page.goto(`/admin/viajes-especiales/semana?semana=${fecha}&q=${token}&estado=PENDING&vista=chofer`);
   const switcher = page.getByRole("navigation", { name: "Agrupar" });
   await expect(switcher.getByText("Por chofer")).toHaveAttribute("aria-current", "page");
@@ -188,9 +199,60 @@ test("Por chofer conserva los filtros y usa las mismas tarjetas, sin limitar los
 });
 
 for (const modulo of ["escolares", "viajes-especiales"]) {
+  test(`${modulo} permite consultar el historial por día y por chofer y volver a los próximos`, async ({ page }) => {
+    const group = randomUUID();
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Salta" }).format(new Date());
+    const school = modulo === "escolares";
+    const dates = [-3, -2, -1, 0, 1].map(offset => new Date(sumarDias(today, offset)));
+    const path = `/admin/${modulo}`;
+    const rows = page.locator(school ? "[data-service]" : "[data-trip]");
+    const periods = page.getByRole("navigation", { name: "Período del listado" });
+    try {
+      if (school) {
+        await db.schoolRun.createMany({ data: dates.map((serviceDate, i) => ({
+          routeName: `${group} ${i}`, serviceDate, shift: "08:15", kind: "otro"
+        })) });
+      } else {
+        await db.specialTrip.createMany({ data: dates.map((serviceDate, i) => ({
+          client: `${group} ${i}`, serviceDate, destinationSearch: "Centro", legs: [], payments: [],
+          billingMode: "UNKNOWN", currency: "ARS", status: ["COMPLETED", "CONFIRMED", "CANCELLED", "PENDING", "PENDING"][i],
+          endDate: i === 1 ? new Date(today) : null
+        })) });
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(path + (school ? "?tipo=otro" : "?q=" + group));
+      const past = periods.getByText("Pasados");
+      await expect(past).toBeInViewport();
+      await past.click();
+      await expect(past).toHaveAttribute("aria-current", "page");
+      const expected = school ? [2, 1, 0] : [2, 0];
+      await expect(rows.filter({ hasText: group })).toHaveText(expected.map(i => new RegExp(group + " " + i)));
+      if (school) {
+        await page.getByLabel("Filtros", { exact: true }).click();
+        await page.getByRole("searchbox").fill(group);
+        await page.getByRole("button", { name: "Filtrar", exact: true }).click();
+        await expect(page).toHaveURL(/tipo=otro/);
+      }
+      await page.getByRole("link", { name: "Por chofer", exact: true }).click();
+      await expect(page).toHaveURL(/vista=pasados/);
+      await expect(rows).toHaveText(expected.map(i => new RegExp(group + " " + i)));
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await periods.getByText("Hoy").click();
+      await expect(rows).toHaveCount(school ? 1 : 2);
+      await expect(rows.last()).toContainText(group + " 3");
+      await periods.getByText("Próximos").click();
+      await expect(rows).toHaveCount(school ? 2 : 3);
+      await expect(rows.last()).toContainText(group + " 4");
+      await periods.getByRole("link", { name: /^Tod/ }).click();
+      await expect(rows).toHaveCount(5);
+    } finally {
+      if (school) await db.schoolRun.deleteMany({ where: { routeName: { startsWith: group } } });
+      else await db.specialTrip.deleteMany({ where: { client: { startsWith: group } } });
+    }
+  });
+
   test(`${modulo} abre el mes, conserva los filtros y permite entrar al día desde el celular`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
     const escolares = modulo === "escolares";
     const filtro = escolares ? "tipo=escuela" : `q=${token}&estado=PENDING`;
     await page.goto(`/admin/${modulo}/semana?semana=${fecha}&${filtro}`);
@@ -218,7 +280,6 @@ for (const modulo of ["escolares", "viajes-especiales"]) {
 }
 
 test("Viajes especiales muestra la agrupación junto a las vistas y permite recorrer el mes por chofer", async ({ page }) => {
-  expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
   await page.setViewportSize({ width: 390, height: 844 });
   const base = "/admin/viajes-especiales";
   const vistas = page.getByRole("navigation", { name: "Vista", exact: true });
@@ -237,10 +298,20 @@ test("Viajes especiales muestra la agrupación junto a las vistas y permite reco
   await expect(vistas.getByText("Mes", { exact: true })).toHaveAttribute("aria-current", "page");
   await expect(agrupar.getByText("Por chofer")).toHaveAttribute("aria-current", "page");
   const tabla = page.getByRole("region", { name: /Mes por chofer/ });
-  await expect(tabla.getByRole("columnheader")).toHaveCount(31);
+  const fechas = tabla.getByRole("link", { name: /^Ver el día completo,/ });
+  await expect(fechas).toHaveCount(30);
+  expect(await tabla.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(tabla.locator("tbody td:empty:visible")).toHaveCount(0);
   await expect(tabla.getByRole("row").filter({ hasText: "Chofer del club" })).toContainText(nombres[0]);
+  await expect(tabla.getByRole("link", { name: new RegExp(nombres[12]) })).toContainText("07:15");
+  await tabla.getByRole("button", { name: "Sin nave asignada · " + nombres[12] }).click();
+  const modal = page.getByRole("dialog", { name: nombres[12] });
+  await expect(modal.getByRole("searchbox", { name: /^Nave para/ })).toBeVisible();
+  await expect(modal.getByRole("searchbox", { name: /^Chofer para/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(modal).toHaveCount(0);
   await page.getByRole("link", { name: "Mes siguiente" }).click();
-  await expect(tabla.getByRole("columnheader")).toHaveCount(32);
+  await expect(fechas).toHaveCount(31);
   await expect(tabla.getByRole("link", { name: new RegExp(multiDayClient) })).toHaveCount(2);
   await expect(page.getByRole("searchbox")).toHaveValue(token);
   await vistas.getByText("Listado", { exact: true }).click();
@@ -251,4 +322,32 @@ test("Viajes especiales muestra la agrupación junto a las vistas y permite reco
   await page.goto(base + "/importar");
   await expect(page.getByRole("heading", { name: "Historial de viajes especiales" })).toBeVisible();
   await expect(page.locator('input[type="file"]')).toHaveCount(0);
+});
+
+test("el mes resume viajes únicos, ordena por hora y deja filtrar sin salir del calendario", async ({ page }) => {
+  await page.goto("/admin/viajes-especiales/mes?mes=2040-09");
+  const grid = page.locator(".monthly-calendar");
+  const busy = grid.locator(`[data-date="${fecha}"]`);
+  await expect(page.getByRole("button", { name: "Filtros", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByText("25 viajes", { exact: true })).toBeVisible();
+  await expect(busy).toContainText(/07:15.*09:00.*\+22 más/);
+  const estados = page.getByRole("navigation", { name: "Filtrar por estado" });
+  await estados.getByRole("link", { name: /Confirmados/ }).click();
+  await expect(page).toHaveURL(/mes=2040-09&estado=CONFIRMED/);
+  await expect(page.getByText(/No hay viajes con esos filtros/)).toBeVisible();
+  await expect(grid.getByRole("link")).toHaveCount(30);
+  await estados.getByRole("link", { name: /Pendientes/ }).click();
+  await expect(page.getByText("25 viajes", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Septiembre 2040" }).click();
+  await page.getByRole("dialog", { name: "Elegir mes" }).getByRole("button", { name: /^oct/i }).click();
+  await expect(page).toHaveURL(/mes=2040-10&estado=PENDING/);
+  await expect(page.getByText("1 viaje", { exact: true })).toBeVisible();
+  await expect(page.getByText("en 2 días", { exact: true })).toBeVisible();
+  await estados.getByRole("link", { name: /Pendientes/ }).click();
+  await expect(page).not.toHaveURL(/estado=/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const agenda = page.getByRole("region", { name: "Agenda del mes" });
+  await expect(agenda.getByRole("link", { name: new RegExp(multiDayClient) })).toHaveCount(2);
+  await agenda.getByRole("link", { name: new RegExp(multiDayClient) }).first().click();
+  await expect(page.getByRole("heading", { name: multiDayClient })).toBeVisible();
 });
