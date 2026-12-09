@@ -1,6 +1,5 @@
-/* Cartel de bienvenida del arribo (3-dic): A4 apaisada, el nombre manda.
-   En pantalla se ve igual que en papel: todo se mide en «mm de la hoja» (--mm), que es 1/297 del ancho
-   del marco; en papel el marco mide 297 mm, así que coincide. */
+/* La vista previa conserva las proporciones del A4 horizontal. Cada unidad --mm equivale
+   a 1/297 del ancho disponible en pantalla y a un milímetro en papel. */
 body:has(.cartel-aeropuerto) .site-header {
   display: none;
 }
@@ -62,12 +61,10 @@ body:has(.cartel-aeropuerto) .site-header {
   --mm: calc(100cqw / 297);
   position: relative;
   display: grid;
-  grid-template-rows: auto 1fr auto auto;
-  /* Una sola columna que no se estira con el contenido: si un nombre no entra, se sale de su renglón
-     pero no corre el encabezado ni el pie (la hoja lo recorta y el aviso queda en el nombre). */
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   grid-template-columns: minmax(0, 1fr);
   aspect-ratio: 297 / 210;
-  padding: calc(10 * var(--mm)) calc(16 * var(--mm)) calc(8 * var(--mm));
+  padding: calc(8 * var(--mm)) calc(16 * var(--mm));
   overflow: hidden;
   background: #fff;
   color: #000;
@@ -76,26 +73,27 @@ body:has(.cartel-aeropuerto) .site-header {
   box-shadow: 0 1px 3px rgba(0, 0, 0, .18), 0 8px 24px rgba(0, 0, 0, .08);
 }
 
-/* Arriba, chico: el logo y «Bienvenidos» en un renglón, con una raya que los separa de los nombres. */
+/* El logo vectorial conserva su proporción 2:1 y los colores de la agencia. */
 .cartel-aeropuerto-hoja header {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: calc(10 * var(--mm));
-  padding-bottom: calc(5 * var(--mm));
-  border-bottom: calc(1.2 * var(--mm)) solid #000;
+  gap: calc(4 * var(--mm));
+  padding-bottom: calc(3 * var(--mm));
+  border-bottom: calc(.6 * var(--mm)) solid #000;
 }
 
 .cartel-aeropuerto-hoja header img {
   display: block;
   width: auto;
-  height: calc(30 * var(--mm));
+  height: calc(64 * var(--mm));
 }
 
 .cartel-aeropuerto-hoja header p {
   margin: 0;
-  font-size: calc(42 * .3528 * var(--mm));
+  font-size: calc(76 * .3528 * var(--mm));
   font-weight: 900;
+  line-height: 1;
   letter-spacing: .04em;
   text-transform: uppercase;
 }
@@ -149,22 +147,25 @@ body:has(.cartel-aeropuerto) .site-header {
 .cartel-aeropuerto-acompanantes {
   margin: 0 0 calc(3 * var(--mm));
   font-size: calc(26 * .3528 * var(--mm));
+  line-height: 1.1;
   font-weight: 700;
 }
 
 .cartel-aeropuerto-hoja footer {
   font-size: calc(11 * .3528 * var(--mm));
+  line-height: 1.2;
   color: #444;
 }
 
 @media print {
   /* Sin márgenes de página: así el navegador no agrega la fecha, el título ni la dirección. */
-  @page {
+  @page cartel-aeropuerto {
     size: A4 landscape;
     margin: 0;
   }
 
   body:has(.cartel-aeropuerto) {
+    page: cartel-aeropuerto;
     margin: 0;
     background: #fff;
   }
@@ -184,6 +185,7 @@ body:has(.cartel-aeropuerto) .site-header {
     width: 297mm;
     height: 210mm;
     margin: 0;
+    break-inside: avoid;
     break-after: page;
   }
 
@@ -192,6 +194,7 @@ body:has(.cartel-aeropuerto) .site-header {
   }
 
   .cartel-aeropuerto-hoja {
+    --mm: 1mm;
     height: 210mm;
     box-shadow: none;
   }

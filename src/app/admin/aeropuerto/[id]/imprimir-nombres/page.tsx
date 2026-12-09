@@ -17,10 +17,9 @@ const diaDelVuelo = new Intl.DateTimeFormat("es-AR", {
 const nombreLimpio = (nombre: string, apellido: string) => `${nombre} ${apellido}`.replace(/\s+/g, " ").trim();
 
 /**
- * Cartel de bienvenida de un arribo (3-dic): **una hoja A4 apaisada por vuelo**, con los nombres de
- * todos los pasajeros lo más grandes que entren (`cartel.ts`). Es lo que se usa en el aeropuerto: un
- * cartel por vuelo, no uno por persona. Con `?porReserva=1` se vuelve al modo viejo, una hoja por
- * reserva (útil si viajan varios grupos y se quieren carteles separados).
+ * Cartel del arribo en A4 horizontal. Por defecto reúne a los pasajeros del vuelo.
+ * Con `?porReserva=1` se imprimen los grupos por separado. Cada cartel puede ocupar
+ * varias hojas si hace falta para que los nombres se lean de lejos.
  * Se imprime sin la fecha ni la dirección que agrega el navegador.
  */
 export default async function ImprimirNombresPage({ params, searchParams }: {
@@ -76,8 +75,8 @@ export default async function ImprimirNombresPage({ params, searchParams }: {
         </>}
       </div>
       {hojas.length > 0
-        ? <p className="cartel-aeropuerto-resumen">{hojas.length} {hojas.length === 1 ? "hoja" : "hojas"} A4 apaisadas
-          {porReserva && reservas > 1 ? ` · una por reserva (${reservas})` : " · con todos los pasajeros del vuelo"}. Así se van a imprimir.</p>
+        ? <p className="cartel-aeropuerto-resumen">A4 horizontal · {hojas.length} {hojas.length === 1 ? "hoja" : "hojas"}
+          {porReserva ? ` · ${reservas} ${reservas === 1 ? "reserva" : "reservas"}` : " · con todos los pasajeros del vuelo"}</p>
         : <p>Este arribo todavía no tiene pasajeros para imprimir.</p>}
       {hojas.map((hoja, index) => (
         <div className="cartel-aeropuerto-marco" key={index}>

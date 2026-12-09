@@ -68,6 +68,27 @@ describe("hojasDelCartel", () => {
     ]);
   });
 
+  it("deja lugar debajo del encabezado para ocho nombres largos y sus acompañantes", () => {
+    const nombres = Array.from({ length: 8 }, () => "Daniel Santiago Rodríguez");
+    const hojas = hojasDelCartel([{ nombres, total: 10 }], true);
+    expect(hojas).toHaveLength(1);
+    const [hoja] = hojas;
+    expect(hoja.sinNombre).toBe(2);
+    expect(hoja.columnas).toBe(2);
+    expect(hoja.nombres.map(nombre => nombre.join(" "))).toEqual(nombres);
+    expect(hoja.puntos).toBeGreaterThanOrEqual(PUNTOS.minimo);
+    // Cuatro filas, cada una con dos renglones. La leyenda de acompañantes ocupa otros 13 mm.
+    expect((8 * 1.1 + 3 * 0.25) * hoja.puntos * 0.3528 + 13).toBeLessThanOrEqual(ZONA.alto);
+  });
+
+  it("si no entra la leyenda, continúa en otra hoja sin perder nombres ni repetir acompañantes", () => {
+    const nombres = Array.from({ length: 8 }, (_, i) => `Julián Antonio Weissenberg Wittgenstein ${i + 1}`);
+    const hojas = hojasDelCartel([{ nombres, total: 10 }], true);
+    expect(hojas.map(hoja => hoja.sinNombre)).toEqual([0, 2]);
+    expect(hojas.flatMap(hoja => hoja.nombres.map(nombre => nombre.join(" ")))).toEqual(nombres);
+    expect(hojas.every(hoja => hoja.pasajeros === 10)).toBe(true);
+  });
+
   it("por vuelo: tres reservas de uno van en el mismo cartel, no en tres", () => {
     const tres = [
       { nombres: ["Ana Ruiz"], total: 1 },

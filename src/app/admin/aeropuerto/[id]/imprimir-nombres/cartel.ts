@@ -1,14 +1,15 @@
 /**
- * Cómo se arma el cartel de bienvenida del arribo (3-dic): una hoja A4 apaisada por reserva, con los
- * nombres lo más grandes que entren. El pasajero busca su nombre entre otros carteles a varios metros:
- * el nombre manda; el logo y «Bienvenidos» quedan arriba, más chicos.
+ * El cartel del arribo lleva el logo y la bienvenida centrados sobre los nombres.
+ * Se arma por vuelo o por reserva, con tantas hojas A4 horizontales como hagan falta.
  *
  * El tamaño se estima sin medir el texto (se imprime desde el servidor): se suman los anchos reales de
  * las letras en Arial negrita y cada renglón ocupa 1,1. Si no entra en una columna, prueba con dos.
  */
 
-/** La zona de nombres de la hoja apaisada, en mm (A4 297 × 210, sin márgenes, logo y pie). */
-export const ZONA = { ancho: 265, alto: 122 };
+/** En mm, según cartel.css. Del alto de 210 se reservan 16 para los márgenes,
+ * 99 para el encabezado, 5 para el pie y 2 de separación. */
+export const ZONA = { ancho: 265, alto: 88 };
+const ALTO_ACOMPANANTES = 13;
 /**
  * Ancho de cada letra en Arial negrita, en em, medido en Chrome con el texto en mayúsculas (que es como
  * se imprime). Con un promedio fijo de 0,7 por letra los nombres con M, O o W quedaban cortos de cálculo
@@ -63,14 +64,14 @@ export function anchoDelRenglon(renglon: string): number {
   return ancho;
 }
 
-function puntosPara(nombres: string[][], columnas: 1 | 2) {
+function puntosPara(nombres: string[][], columnas: 1 | 2, altoDisponible: number) {
   // En dos columnas cada nombre ocupa su lugar en la grilla: cuenta el más alto de cada fila.
   const filas = Array.from({ length: Math.ceil(nombres.length / columnas) }, (_, fila) =>
     Math.max(...nombres.slice(fila * columnas, (fila + 1) * columnas).map((n) => n.length)));
   const renglones = filas.reduce((total, alto) => total + alto, 0) + (filas.length - 1) * ENTRE_NOMBRES / RENGLON;
   const ancho = ((ZONA.ancho - (columnas - 1) * ENTRE_COLUMNAS) / columnas) * AIRE;
   const anchoTexto = Math.max(...nombres.flat().map(anchoDelRenglon), 0.1);
-  const porAlto = ZONA.alto / (renglones * RENGLON);
+  const porAlto = altoDisponible / (renglones * RENGLON);
   const porAncho = ancho / anchoTexto;
   return Math.min(porAlto, porAncho) / MM_POR_PUNTO;
 }
@@ -80,7 +81,8 @@ function puntosPara(nombres: string[][], columnas: 1 | 2) {
  * Prueba cada nombre entero o partido en dos renglones, en una o dos columnas, y se queda con la letra
  * más grande (partir o pasar a dos columnas tiene que ganar al menos un 15 %: entero y en una se lee mejor).
  */
-export function medidaDelCartel(nombres: string[]): { puntos: number; columnas: 1 | 2; renglones: string[][] } {
+export function medidaDelCartel(nombres: string[], conAcompanantes = false) {
+  const altoDisponible = ZONA.alto - (conAcompanantes ? ALTO_ACOMPANANTES : 0);
   const enteros = nombres.map((nombre) => [nombre]);
   // Con varios nombres sólo se parte uno largo: si se parten todos, no se sabe qué apellido va con qué nombre.
   const partidos = nombres.map((nombre) => nombres.length === 1 || nombre.length > LARGO_PARA_PARTIR ? enDosRenglones(nombre) : [nombre]);
@@ -88,10 +90,13 @@ export function medidaDelCartel(nombres: string[]): { puntos: number; columnas: 
     { renglones: enteros, columnas: 1 as const, peso: 1 },
     { renglones: partidos, columnas: 1 as const, peso: 1.15 },
     ...(nombres.length > 2 ? [{ renglones: enteros, columnas: 2 as const, peso: 1.15 }, { renglones: partidos, columnas: 2 as const, peso: 1.3 }] : [])
-  ].map((opcion) => ({ ...opcion, puntos: puntosPara(opcion.renglones, opcion.columnas) }));
-  const elegida = opciones.reduce((mejor, opcion) => opcion.puntos / opcion.peso > mejor.puntos / mejor.peso ? opcion : mejor);
+  ].map((opcion) => ({ ...opcion, puntos: puntosPara(opcion.renglones, opcion.columnas, altoDisponible) }));
+  // La preferencia por una columna no debe forzar al mínimo una letra que ya no entra.
+  const legibles = opciones.filter(opcion => opcion.puntos >= PUNTOS.minimo);
+  const elegida = (legibles.length ? legibles : opciones).reduce((mejor, opcion) =>
+    opcion.puntos / opcion.peso > mejor.puntos / mejor.peso ? opcion : mejor);
   const puntos = Math.floor(Math.min(PUNTOS.maximo, Math.max(PUNTOS.minimo, elegida.puntos)));
-  return { puntos, columnas: elegida.columnas, renglones: elegida.renglones };
+  return { puntos, columnas: elegida.columnas, renglones: elegida.renglones, cabe: legibles.length > 0 };
 }
 
 /**
@@ -100,17 +105,26 @@ export function medidaDelCartel(nombres: string[]): { puntos: number; columnas: 
  * Una reserva de 3 con sólo el titular cargado dice «y 2 acompañantes».
  */
 export function hojasDelCartel(grupos: Grupo[], porReserva: boolean): Hoja[] {
-  const partir = (nombres: string[]) => Array.from({ length: Math.ceil(nombres.length / NOMBRES_POR_HOJA) },
-    (_, index) => nombres.slice(index * NOMBRES_POR_HOJA, (index + 1) * NOMBRES_POR_HOJA));
-  const lotes = porReserva
-    ? grupos.filter((grupo) => grupo.nombres.length).flatMap((grupo) => partir(grupo.nombres).map((nombres, index, todas) => ({
-      nombres, pasajeros: grupo.total, sinNombre: index === todas.length - 1 ? Math.max(0, grupo.total - grupo.nombres.length) : 0
-    })))
-    : partir(grupos.flatMap((grupo) => grupo.nombres)).map((nombres) => ({
-      nombres, pasajeros: nombres.length, sinNombre: 0
-    }));
-  return lotes.map((lote) => {
-    const { puntos, columnas, renglones } = medidaDelCartel(lote.nombres);
-    return { ...lote, nombres: renglones, puntos, columnas };
-  });
+  const hojas: Hoja[] = [];
+  function imprimir(nombres: string[], total?: number) {
+    const faltantes = Math.max(0, (total ?? nombres.length) - nombres.length);
+    let inicio = 0;
+    while (inicio < nombres.length) {
+      // Si ni en dos columnas entran al tamaño mínimo, el último nombre pasa a la hoja siguiente.
+      let fin = Math.min(inicio + NOMBRES_POR_HOJA, nombres.length);
+      let medida = medidaDelCartel(nombres.slice(inicio, fin), fin === nombres.length && faltantes > 0);
+      while (!medida.cabe && fin > inicio + 1) {
+        fin--;
+        medida = medidaDelCartel(nombres.slice(inicio, fin));
+      }
+      hojas.push({
+        nombres: medida.renglones, puntos: medida.puntos, columnas: medida.columnas,
+        pasajeros: total ?? fin - inicio, sinNombre: fin === nombres.length ? faltantes : 0
+      });
+      inicio = fin;
+    }
+  }
+  if (porReserva) grupos.forEach(grupo => imprimir(grupo.nombres, grupo.total));
+  else imprimir(grupos.flatMap(grupo => grupo.nombres));
+  return hojas;
 }
