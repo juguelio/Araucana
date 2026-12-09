@@ -19,6 +19,12 @@ Configurar `DATABASE_URL`, `AUTH_JWT_SECRET` (secreto aleatorio de al menos 32 b
 
 ## Buscador de traslados al aeropuerto
 
+El catálogo local combina calles de GeoRef y OpenStreetMap, domicilios relevados, lugares de referencia y alojamientos. El selector de calle y altura funciona con estas calles precargadas. Las puertas relevadas conservan su fuente y coordenadas, las alturas interpoladas se indican como aproximadas y las alturas sin verificar requieren ajustar el punto. Los extremos de numeración teórica de OpenStreetMap no se importan como puertas relevadas.
+
+Los lodges de pesca de Neuquén se mantienen en `src/lib/airport/data/sma-fishing-lodgings.json`, con nombres alternativos, localidad y fuente del establecimiento u operador. Si no hay una ubicación corroborada, se ofrece el lodge y se marca su entrada manualmente. El traslado privado busca por defecto en la región y conserva las referencias de destinos de Araucana. El catálogo no modifica la cobertura de los traslados compartidos.
+
+Para actualizar los lugares y domicilios públicos, descargar el extracto de Neuquén que figura en `sma-places.json` y ejecutar `python scripts/build-sma-place-catalogue.py neuquen.osm.pbf` con el paquete `osmium` instalado. El archivo generado incluye fecha de la fuente y atribución ODbL.
+
 Para activar Google Maps, habilitar la facturación, Maps JavaScript API y Places API (New) en Google Cloud. Configurar `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` con una clave web restringida a esas dos APIs y a los dominios autorizados, y `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` con el ID de un mapa de tipo JavaScript. Los valores se aplican al compilar la web.
 
 El campo muestra sugerencias a medida que se escribe. Para buscar una esquina, se pueden separar las dos calles con «y» o «esquina», y agregar una localidad después de una coma. GeoRef Argentina devuelve los cruces, y Google Maps busca direcciones, barrios y comercios. Si Google Maps no está configurado, se usa el autocompletado de LocationIQ con `AIRPORT_GEOCODER_URL` y `AIRPORT_GEOCODER_KEY`. En desarrollo, sin esas claves, el buscador usa el servidor de demostración de Photon. Para una instancia propia, configurar `AIRPORT_PHOTON_URL`.

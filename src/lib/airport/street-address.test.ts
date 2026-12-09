@@ -36,13 +36,10 @@ it("lista las calles homónimas para que el operador elija", async () => {
   vi.stubGlobal("fetch", fetchProvider);
 
   await expect(lookupStreetOptions("koessler", new AbortController().signal)).resolves.toEqual([
-    { name: "Bertha Koessler", category: "Calle", locality: "San Martín de los Andes" },
-    { name: "Av Rodolfo Koessler", category: "Avenida", locality: "San Martín de los Andes" }
+    { name: "Av Rodolfo Koessler", category: "Avenida", locality: "San Martín de los Andes" },
+    { name: "Bertha Koessler", category: "Calle", locality: "San Martín de los Andes" }
   ]);
-  const [url] = fetchProvider.mock.calls[0];
-  expect(url.hostname + url.pathname).toBe("apis.datos.gob.ar/georef/api/v2.0/calles");
-  expect(url.searchParams.get("localidad_censal")).toBe("San Martín de los Andes");
-  expect(url.searchParams.get("nombre")).toBe("koessler");
+  expect(fetchProvider).not.toHaveBeenCalled();
 });
 
 it("no consulta el nomenclador con menos de dos letras", async () => {
@@ -84,7 +81,7 @@ it("no acepta una altura que no es un número", async () => {
   expect(fetchProvider).not.toHaveBeenCalled();
 });
 
-it("reintenta con la última palabra cuando el nomenclador no encuentra el texto completo", async () => {
+it("encuentra la avenida por nombre y apellido sin consultar el nomenclador", async () => {
   const fetchProvider = vi.fn()
     .mockResolvedValueOnce(Response.json({ calles: [] }))
     .mockResolvedValueOnce(Response.json({ calles: [avenida] }));
@@ -93,15 +90,15 @@ it("reintenta con la última palabra cuando el nomenclador no encuentra el texto
   await expect(lookupStreetOptions("rodolfo koessler", new AbortController().signal)).resolves.toEqual([
     { name: "Av Rodolfo Koessler", category: "Avenida", locality: "San Martín de los Andes" }
   ]);
-  const segunda = fetchProvider.mock.calls[1][0] as URL;
-  expect(segunda.searchParams.get("nombre")).toBe("koessler");
+  expect(fetchProvider).not.toHaveBeenCalled();
 });
 
-it("conserva el pin si la fuente devuelve la altura antes de la calle", async () => {
+it("usa la numeración local de la calle elegida sin llamar a un proveedor", async () => {
   configurarGeocoder();
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json([{
     display_name: "829, Avenida San Martín, San Martín de los Andes", lat: "-40.15674", lon: "-71.35056"
   }])));
   expect(await resolveStreetAddress("Av. San Martín", "829", new AbortController().signal))
-    .toMatchObject({ point: [-40.15674, -71.35056], precision: "exact" });
+    .toMatchObject({ point: [expect.closeTo(-40.15674, 4), expect.closeTo(-71.35056, 4)], precision: "interpolated", source: "osm" });
+  expect(fetch).not.toHaveBeenCalled();
 });

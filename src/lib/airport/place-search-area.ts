@@ -1,5 +1,7 @@
 export const airportSearchCenter = { lat: -40.153, lng: -71.344 };
 export const airportSearchBounds = { south: -40.22, west: -71.48, north: -40.04, east: -71.07 };
+// Corredor de traslados privados desde Chapelco, incluidos los lodges rurales.
+export const airportPrivateSearchBounds = { south: -40.9, west: -71.85, north: -39.1, east: -70.4 };
 export const airportSearchLocality = "San Martín de los Andes";
 
 export function normalizePlaceText(value: string) {

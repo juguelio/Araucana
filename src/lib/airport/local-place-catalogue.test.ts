@@ -1,0 +1,85 @@
+import { afterEach, expect, it, vi } from "vitest";
+import data from "./data/sma-places.json";
+import fishing from "./data/sma-fishing-lodgings.json";
+import { localStreetCount, localStreetOptions, suggestLocalPlaces } from "./local-place-catalogue";
+import { suggestAirportPlaces, suggestProviderAirportPlaces } from "./place-suggestions";
+import { findMunicipalLodgings } from "./lodging-catalogue";
+import { resolveMunicipalLodging } from "./lodging-address";
+
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+it("resuelve todos los domicilios relevados y conserva sus coordenadas sin consultar un proveedor", async () => {
+  const provider = vi.fn().mockRejectedValue(new Error("offline"));
+  vi.stubGlobal("fetch", provider);
+  for (const entry of data.addresses) {
+    const query = `${entry.street} ${entry.number}`;
+    const matches = await suggestAirportPlaces(query, new AbortController().signal, "private");
+    expect(matches.some(match => match.coordinateSourceUrl === `https://www.openstreetmap.org/${entry.id}`
+      && match.point?.[0] === entry.point[0] && match.point?.[1] === entry.point[1]), query).toBe(true);
+  }
+  expect(provider).not.toHaveBeenCalled();
+});
+
+it("permite buscar las calles precargadas y distingue las dos Koessler", () => {
+  expect(localStreetCount).toBeGreaterThan(550);
+  for (const name of Object.keys(data.streets)) expect(localStreetOptions(name).length, name).toBeGreaterThan(0);
+  expect(localStreetOptions("koessler").map(street => street.name)).toEqual(["Av Rodolfo Koessler", "Bertha Koessler"]);
+});
+
+it("conserva las alturas aproximadas y exige identificar la entrada cuando sólo se conoce la calle", () => {
+  expect(suggestLocalPlaces("Elordi 745")[0]).toMatchObject({ precision: "interpolated", approximate: true });
+  expect(suggestLocalPlaces("Belgrano 9999")[0]).toMatchObject({ precision: "street", approximate: true, detail: expect.stringContaining("sin verificar") });
+  expect(suggestLocalPlaces("Calle Ficticia 123")).toEqual([]);
+  expect(suggestLocalPlaces("Eduardo Elordi 456, Junín de los Andes")).toEqual([]);
+  expect(suggestLocalPlaces("Perito Moreno y Los Robles")).toEqual([]);
+});
+
+it.each(["River Ranch", "Patagonia River Ranch", "The River Ranch by PRG", "Rive Ranch"])("encuentra el lodge local por %s incluso sin geocodificador", async query => {
+  const provider = vi.fn().mockRejectedValue(new Error("offline"));
+  vi.stubGlobal("fetch", provider);
+  const matches = await suggestAirportPlaces(query, new AbortController().signal, "private");
+  expect(matches.length).toBeGreaterThanOrEqual(1);
+  expect(matches[0]).toMatchObject({ lodgingId: "local-patagonia-river-ranch", source: "establishment", point: null, precision: "none" });
+  expect(matches[0].label).toContain("Chimehuín");
+  expect(matches[0].label).not.toMatch(/Australia|Nevada|Montana/);
+  expect(provider).not.toHaveBeenCalled();
+});
+
+it("distingue River Ranch de los dos establecimientos del Limay", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+  for (const [query, id] of [["River Ranch", "local-patagonia-river-ranch"],
+    ["Limay River Ranch", "local-limay-river-ranch"], ["Limay River Lodge", "local-limay-river-lodge"]]) {
+    const matches = await suggestAirportPlaces(query, new AbortController().signal, "private");
+    expect(matches[0].lodgingId).toBe(id);
+  }
+  expect(findMunicipalLodgings("Pilolil")[0].zone).toBe("Pilo Lil, Neuquén");
+  expect(findMunicipalLodgings("River Ranch, Australia")).toEqual([]);
+});
+
+it("ofrece y resuelve todos los lodges verificados sin inventar una ubicación", async () => {
+  const provider = vi.fn().mockRejectedValue(new Error("offline"));
+  vi.stubGlobal("fetch", provider);
+  const listed = findMunicipalLodgings("lodges de pesca");
+  expect(listed.map(entry => entry.id).sort()).toEqual(fishing.lodgings.map(entry => entry.id).sort());
+  for (const entry of fishing.lodgings) {
+    const match = await resolveMunicipalLodging(entry.id, new AbortController().signal);
+    expect(match?.lodgingId).toBe(entry.id);
+    expect(match?.point).toEqual("point" in entry ? entry.point : null);
+    expect(match?.precision).toBe("point" in entry ? "interpolated" : "none");
+  }
+  expect(provider).not.toHaveBeenCalled();
+});
+
+it("limita las búsquedas privadas a la región y descarta homónimos extranjeros del proveedor", async () => {
+  vi.stubEnv("AIRPORT_GEOCODER_URL", "");
+  vi.stubEnv("AIRPORT_PHOTON_URL", "https://photon.test/api/");
+  const provider = vi.fn().mockResolvedValue(Response.json({ features: [
+    { geometry: { type: "Point", coordinates: [151, -24] }, properties: { name: "River Ranch", city: "Queensland" } },
+    { geometry: { type: "Point", coordinates: [-71.1, -39.99] }, properties: { name: "River Ranch", city: "Junín de los Andes" } }
+  ] }));
+  vi.stubGlobal("fetch", provider);
+  const matches = await suggestProviderAirportPlaces("River Ranch", new AbortController().signal, "private");
+  expect(matches).toHaveLength(1);
+  expect(matches[0].point).toEqual([-39.99, -71.1]);
+  expect(provider.mock.calls[0][0].searchParams.get("bbox")).toBe("-71.85,-40.9,-70.4,-39.1");
+});

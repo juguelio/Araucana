@@ -17,7 +17,7 @@ type Props = {
   required?: boolean;
   disabled?: boolean;
   name?: string;
-  scope?: "worldwide" | "shared";
+  scope?: "worldwide" | "shared" | "private";
   maxLength?: number;
   placeholder?: string;
   onSelect?: (option: PlaceSearchOption) => void;
@@ -51,14 +51,14 @@ export function PlaceSearchInput({ label, value, hasPoint, inline = false, requi
   const term = editing ? value.trim() : "";
   const searching = term.length >= 3 && (inline || term.length <= 160);
   const result = remote?.query === term ? remote : null;
-  const references: PlaceSearchOption[] = searching && scope === "worldwide" ? suggestRouteMapPlaces(term).slice(0, 4).map((place) => ({
+  const references: PlaceSearchOption[] = searching && scope !== "shared" ? suggestRouteMapPlaces(term).slice(0, 4).map((place) => ({
     label: place.name, point: place.coords, source: "reference", approximate: true
   })) : [];
   const options = editing && routeOptions ? [...routeOptions] : [];
   for (const reference of references) {
     if (!options.some(existing => sameSuggestion(existing, reference))) options.push(reference);
   }
-  if (searching && scope === "worldwide") options.push(...suggestMunicipalLodgings(term));
+  if (searching && scope !== "shared") options.push(...suggestMunicipalLodgings(term));
   for (const option of result?.options ?? []) {
     if (!options.some(existing => sameSuggestion(existing, option))) options.push(option);
   }
@@ -71,7 +71,7 @@ export function PlaceSearchInput({ label, value, hasPoint, inline = false, requi
     const timer = window.setTimeout(async () => {
       try {
         const matches = await fetchPlaceSuggestions(term.slice(0, 160).trimEnd(), scope, controller.signal);
-        if (!controller.signal.aborted) setRemote({ query: term, options: matches.flatMap((m) => m.point ? [{ ...m, point: m.point }] : []) });
+        if (!controller.signal.aborted) setRemote({ query: term, options: matches.filter(m => m.point || m.lodgingId) });
       } catch {
         if (!controller.signal.aborted) setRemote({ query: term, options: [], failed: true });
       }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { airportSearchLocality } from "./place-search-area";
+import { localStreetOptions } from "./local-place-catalogue";
 import type { AirportPlaceSuggestion } from "./place-suggestions";
 import { matchesStreetNumber, suggestAirportPlaces } from "./place-suggestions";
 
@@ -49,6 +50,9 @@ async function fetchStreets(name: string, requestSignal: AbortSignal) {
 export async function lookupStreetOptions(query: string, requestSignal: AbortSignal): Promise<StreetOption[]> {
   const search = query.trim();
   if (search.length < 2) return [];
+  if (requestSignal.aborted) return [];
+  const local = localStreetOptions(search);
+  if (local.length) return local;
   let calles = await fetchStreets(search, requestSignal);
   // El nomenclador busca por prefijo: "rodolfo koessler" no matchea
   // "AV RODOLFO KOESSLER", así que se reintenta con la última palabra.

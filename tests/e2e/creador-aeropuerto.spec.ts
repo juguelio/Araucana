@@ -303,6 +303,36 @@ test("cargar un vuelo en el modal conserva la elección al cancelar y actualiza 
   expect(saved.airportDetails?.flight?.pickupStartOverrideAt).toEqual(new Date(day + "T12:17:00-03:00"));
 });
 
+test("el buscador privado encuentra River Ranch local y permite marcar su entrada", async ({ page }) => {
+  await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
+  await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();
+  const destino = page.getByRole("combobox", { name: "Destino 1" });
+  await destino.fill("River Ranch");
+  const ranch = page.getByRole("option", { name: /The River Ranch by PRG/ });
+  await expect(ranch).toHaveCount(1);
+  await expect(ranch).toContainText("Chimehuín");
+  await expect(page.getByRole("listbox", { name: "Sugerencias de lugares" }).getByRole("option").filter({ hasText: /Australia|Nevada|Montana/ })).toHaveCount(0);
+  await ranch.click();
+  await expect(destino).toHaveValue(/The River Ranch by PRG/);
+  await expect(page.getByText("No encontramos el punto exacto. Marcalo en el mapa o anotá la dirección.")).toBeVisible();
+  const map = page.locator('.leaflet-container').first();
+  await map.click({ position: { x: 220, y: 170 } });
+  await expect(page.locator('.leaflet-marker-icon')).toBeVisible();
+  await expect(destino).toHaveValue(/The River Ranch by PRG/);
+});
+
+test("busca una puerta del catálogo local en un traslado privado antes de elegir el vuelo", async ({ page }) => {
+  await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
+  await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();
+  const destino = page.getByRole("combobox", { name: "Destino 1" });
+  const response = page.waitForResponse(r => r.url().endsWith("/api/v1/airport/address") && r.request().postDataJSON()?.address === "Eduardo Elordi 456");
+  await destino.fill("Eduardo Elordi 456");
+  expect((await response).status()).toBe(200);
+  await page.getByRole("option", { name: "Eduardo Elordi 456, San Martín de los Andes", exact: true }).click();
+  await expect(destino).toHaveValue("Eduardo Elordi 456, San Martín de los Andes");
+  await expect(page.locator('.leaflet-marker-icon')).toBeVisible();
+});
+
 test("al activar el privado permite elegir un punto fuera del país antes del vuelo", async ({ page }) => {
   await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
   await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();
@@ -432,7 +462,7 @@ test("una parada elegida fuera de la base antes del vuelo se guarda en su tramo 
   const point = [-39.277, -71.975];
   await page.route("**/api/v1/airport/address", route => {
     const query = route.request().postDataJSON();
-    const matches = query.scope === "worldwide" && query.address === "Hostería del lago"
+    const matches = query.scope === "private" && query.address === "Hostería del lago"
       ? [{ source: "photon", label: stops.ARRIVAL, point, precision: "exact", approximate: false }] : [];
     return route.fulfill({ json: { matches } });
   });

@@ -14,6 +14,13 @@ it.each(catalogueLodgings)("selecciona $name ($id) con su referencia y precisió
     expect(suggestion.point?.every(Number.isFinite)).toBe(true);
     return;
   }
+  if (lodging.id.startsWith("local-") && lodging.point && lodging.coordinateSourceUrl) {
+    expect(suggestion).toMatchObject({ source: "establishment", point: lodging.point, precision: "interpolated",
+      locationMatch: "establishment", coordinateSourceUrl: lodging.coordinateSourceUrl });
+    expect(lodging.point).toHaveLength(2);
+    expect(lodging.point.every(Number.isFinite)).toBe(true);
+    return;
+  }
   if (!location) {
     expect(suggestion.point).toBeNull();
     expect(suggestion.precision).toBe("none");

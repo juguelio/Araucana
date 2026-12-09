@@ -2,6 +2,7 @@ import { getVerifiedLodgingLocation } from "./lodging-locations";
 import catalogue from "./data/sma-lodgings.json";
 import complementary from "./data/sma-lodgings-complementary.json";
 import imported from "./data/sma-lodgings-imported.json";
+import fishing from "./data/sma-fishing-lodgings.json";
 import { airportSearchLocality, intersectionStreets, isIntersectionQuery, normalizePlaceText, splitPlaceQuery } from "./place-search-area";
 import type { AirportPlaceSuggestion } from "./place-suggestions";
 
@@ -20,13 +21,19 @@ const municipalIds = new Set(municipalLodgings.map(({ id }) => id));
 export const complementaryLodgings = unlistedLodgings(complementary.lodgings, municipalIds);
 export const catalogueLodgings: CatalogueLodging[] = [
   ...municipalLodgings, ...complementaryLodgings, ...complementary.establishments,
-  ...complementary.previouslyListed.filter(({ id }) => !municipalIds.has(id)), ...imported.lodgings
+  ...complementary.previouslyListed.filter(({ id }) => !municipalIds.has(id)), ...imported.lodgings, ...fishing.lodgings
 ];
-export type CatalogueLodging = { id: string; name: string; type: string; zone: string; address: string; sourceUrl: string; point?: number[] };
+export type CatalogueLodging = { id: string; name: string; type: string; zone: string; address: string; sourceUrl: string; point?: number[]; coordinateSourceUrl?: string };
 
 export function municipalLodgingSuggestion(lodging: CatalogueLodging): AirportPlaceSuggestion {
   const location = getVerifiedLodgingLocation(lodging);
   const label = `${lodgingDisplayName(lodging)}, ${[lodging.address, lodging.zone, lodging.type].filter(Boolean).join(" · ")}`;
+  if (fishing.lodgings.some(entry => entry.id === lodging.id)) {
+    return { label, lodgingId: lodging.id, source: "establishment", point: lodging.point as [number, number] ?? null,
+      approximate: true, precision: lodging.point ? "interpolated" : "none", locationMatch: "establishment",
+      detail: lodging.point ? "Referencia del establecimiento. Confirmá la entrada." : "Lodge verificado. Marcá la entrada en el mapa.",
+      coordinateSourceUrl: lodging.coordinateSourceUrl ?? lodging.sourceUrl };
+  }
   if (lodging.id.startsWith("osm-") && lodging.point) {
     const [lat, lng] = lodging.point;
     return { label, lodgingId: lodging.id, source: "osm", point: [lat, lng], approximate: true,
@@ -47,6 +54,7 @@ export function municipalLodgingSuggestion(lodging: CatalogueLodging): AirportPl
  * general tiene que estar más fino».
  */
 const typeWords: Record<string, string> = {
+  lodge: "Lodges de pesca", lodges: "Lodges de pesca", pesca: "Lodges de pesca", fishing: "Lodges de pesca",
   cab: "Cabañas", cabs: "Cabañas", cabana: "Cabañas", cabanas: "Cabañas",
   apart: "Apart Hoteles", aparts: "Apart Hoteles", apartamento: "Apart Hoteles", apartamentos: "Apart Hoteles",
   aparthotel: "Apart Hoteles", aparthoteles: "Apart Hoteles",
@@ -109,7 +117,7 @@ function commercialNameFor(lodging: CatalogueLodging) {
 export function lodgingDisplayName(lodging: CatalogueLodging) {
   return commercialNameFor(lodging)?.displayName ?? lodging.name;
 }
-const importedAliases: Record<string, string[]> = imported.aliases;
+const importedAliases: Record<string, string[]> = { ...imported.aliases, ...fishing.aliases };
 const indexed = catalogueLodgings.map((lodging) => ({
   lodging,
   names: [...new Set([lodging.name, lodgingDisplayName(lodging), ...(importedAliases[lodging.id] ?? []),
@@ -133,7 +141,7 @@ export function findMunicipalLodgings(query: string, limit?: number) {
   const type = municipalLodgingType(normalizedName);
   const typeOnly = Boolean(type) && words.length === 0;
   return indexed.flatMap((item) => {
-    if (!localContext && normalizedContext !== item.zone) return [];
+    if (!localContext && normalizedContext !== item.zone && !item.zone.includes(normalizedContext)) return [];
     if (allLodgings) return [{ ...item.lodging, score: 300 }];
     // El tipo filtra sólo cuando la consulta es puramente un tipo («cabañas»). Si además hay un
     // nombre («hotel del esquiador», «cabañas ñire»), el nombre manda y el tipo suma: si no, buscar
@@ -144,7 +152,7 @@ export function findMunicipalLodgings(query: string, limit?: number) {
       if (candidate.name.startsWith(normalizedName)) return 900;
       if (words.length && words.every((word) => candidate.words.includes(word))) return 800;
       if (words.length && words.every((word) => candidate.words.some((part) =>
-        part === word || (word.length >= 3 && part.startsWith(word))))) return 700;
+        part === word || (word.length >= 3 && part.startsWith(word))))) return 700 + (words.length === candidate.words.length ? 10 : 0);
       if (words.length && words.every((word) => candidate.words.some((part) =>
         part === word || oneLetterAway(word, part)))) return 600;
       return 0;

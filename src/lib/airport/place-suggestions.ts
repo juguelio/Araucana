@@ -1,10 +1,11 @@
 import { numberedStreetReference } from "./numbered-street";
+import { suggestLocalPlaces } from "./local-place-catalogue";
 import { localStreetReference, streetKey } from "./street-reference";
 import { z } from "zod";
 import { ApiError } from "@/lib/api/responses";
 import { lookupAirportIntersection } from "./intersection-lookup";
 import {
-  airportSearchBounds, airportSearchCenter, airportSearchLocality, intersectionStreets, isIntersectionQuery,
+  airportSearchBounds, airportPrivateSearchBounds, airportSearchCenter, airportSearchLocality, intersectionStreets, isIntersectionQuery,
   lodgingSearchQuery, normalizePlaceText, prioritizeLocalPlaces, splitPlaceQuery, splitStreetAddress
 } from "./place-search-area";
 import type { PickupPoint } from "./pickup-zone";
@@ -125,9 +126,11 @@ async function fetchNamedPlaces(url: URL, provider: "locationiq" | "photon", que
     // Una instancia de Photon configurada para aeropuerto puede traer sesgo en su URL.
     for (const param of ["bbox", "lat", "lon", "countrycode", "countrycodes", "viewbox", "bounded"]) url.searchParams.delete(param);
   } else {
+    const area = scope === "private" ? airportPrivateSearchBounds : airportSearchBounds;
+    const bounds = [area.west, area.south, area.east, area.north].join(",");
     const params = provider === "locationiq"
-      ? { viewbox, bounded: scope === "shared" ? "1" : "0", countrycodes: "ar" }
-      : { ...(scope === "shared" ? { bbox: viewbox } : {}), lat: String(lat), lon: String(lng) };
+      ? { viewbox: bounds, bounded: "1", countrycodes: "ar" }
+      : { bbox: bounds, lat: String(lat), lon: String(lng) };
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   }
 
@@ -139,7 +142,7 @@ async function fetchNamedPlaces(url: URL, provider: "locationiq" | "photon", que
     const payload = await response.json();
 
     if (provider === "locationiq") {
-      return locationIqResponse.parse(payload).map((place) => {
+      return localResults(locationIqResponse.parse(payload).map((place) => {
         const type = place.type ?? "";
         const coarse = areaTypes.has(type) || ["place", "boundary", "highway"].includes(place.class ?? "") ||
           (scope === "worldwide" && regionalTypes.has(type));
@@ -148,10 +151,10 @@ async function fetchNamedPlaces(url: URL, provider: "locationiq" | "photon", que
           label: place.display_name, point: [place.lat, place.lon] as PickupPoint, source: "locationiq" as const,
           approximate: coarse, precision: coarse ? "interpolated" as const : "exact" as const
         };
-      });
+      }), scope);
     }
 
-    return photonResponse.parse(payload).features.flatMap(({ properties, geometry }) => {
+    return localResults(photonResponse.parse(payload).features.flatMap(({ properties, geometry }) => {
       const { name, street, housenumber, district, city, type } = properties;
       const address = [street, housenumber].filter(Boolean).join(" ");
       const primary = name || address;
@@ -161,10 +164,16 @@ async function fetchNamedPlaces(url: URL, provider: "locationiq" | "photon", que
       const [lon, lat] = geometry.coordinates;
       const coarse = areaTypes.has(type ?? "") || (scope === "worldwide" && regionalTypes.has(type ?? ""));
       return [{ ...(properties.osm_key === "tourism" && lodgingTypes.has(properties.osm_value ?? "") ? { isLodging: true as const } : {}), label, point: [lat, lon] as PickupPoint, source: "photon" as const, approximate: coarse, precision: coarse ? "interpolated" as const : "exact" as const }];
-    });
+    }), scope);
   } catch {
     throw new ApiError("ADDRESS_LOOKUP_UNAVAILABLE", "No pudimos buscar lugares. Podés marcar el punto en el mapa.", 503);
   }
+}
+
+function localResults(matches: AirportPlaceSuggestion[], scope: SearchScope) {
+  if (scope !== "private") return matches;
+  const { south, west, north, east } = airportPrivateSearchBounds;
+  return matches.filter(({ point }) => point && point[0] >= south && point[0] <= north && point[1] >= west && point[1] <= east);
 }
 
 async function nominatimStreetPoint(street: string, city: string, requestSignal: AbortSignal): Promise<{ point: PickupPoint | null; answered: boolean }> {
@@ -448,6 +457,13 @@ export async function suggestProviderAirportPlaces(query: string, signal: AbortS
 
 export async function suggestAirportPlaces(query: string, signal: AbortSignal, scope: SearchScope = "shared"): Promise<AirportPlaceSuggestion[]> {
   if (signal.aborted) return [];
+  if (scope !== "worldwide" && !isIntersectionQuery(query)) {
+    const local = suggestLocalPlaces(query);
+    if (local.length && splitStreetAddress(splitPlaceQuery(query).name)) return withMunicipalLodgings(query, local);
+    const lodgings = suggestMunicipalLodgings(query);
+    if (lodgings.length) return withMunicipalLodgings(query, []);
+    if (local.length) return local;
+  }
   try {
     const external = await suggestProviderAirportPlaces(query, signal, scope);
     if (signal.aborted) return [];
