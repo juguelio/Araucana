@@ -1,6 +1,6 @@
-import type { CalendarWeek } from "@/lib/admin/weekly-calendar";
+import type { CalendarCard, CalendarWeek } from "@/lib/admin/weekly-calendar";
 import { prisma } from "@/lib/db/prisma";
-import { dateOnly, statuses } from "@/lib/special-trips/data";
+import { dateOnly, horaDeMinutos, statuses } from "@/lib/special-trips/data";
 import { dayInterval } from "@/lib/special-trips/conflicts";
 import { asignacionesDelDia } from "@/lib/special-trips/dia";
 import { diaDelViaje, vigenteEn, whereSolapa } from "@/lib/special-trips/rango";
@@ -40,7 +40,7 @@ async function findCalendarTrips(start: string, end: string, { q, status, vehicl
     },
     orderBy: [{ serviceDate: "asc" }, { client: "asc" }, { id: "asc" }],
     select: {
-      id: true, client: true, destinationSearch: true, status: true, passengers: true, serviceDate: true, endDate: true,
+      id: true, client: true, destinationSearch: true, status: true, passengers: true, serviceDate: true, endDate: true, startMinutes: true,
       assignments: {
         where: {
           ...(vehicleId ? { vehicleId } : {}),
@@ -63,10 +63,19 @@ export function tripWeekQuery({ q, status, vehicleId }: Filters) {
 }
 
 export async function loadSpecialTripsWeek(start: string, filters: Filters): Promise<CalendarWeek> {
-  return loadSpecialTripsCalendar(diasDeSemana(start), filters);
+  const { days } = await loadSpecialTripsCalendar(diasDeSemana(start), filters);
+  // El endpoint de calendario conserva los siete días y el formato de las tarjetas compartidas.
+  return { days: days.map(({ date, href, cards }) => ({
+    date, href,
+    cards: cards.map(({ id, title, progress, hour, destination, vehicles, passengers, status }) => ({
+      id, href, title, status,
+      kicker: [progress, hour].filter(Boolean).join(" · "),
+      details: [destination, vehicles.join(", ") || "Sin nave asignada", passengers].filter(Boolean)
+    }))
+  })) };
 }
 
-export async function loadSpecialTripsCalendar(dates: string[], filters: Filters): Promise<CalendarWeek> {
+export async function loadSpecialTripsCalendar(dates: string[], filters: Filters) {
   const trips = await findCalendarTrips(dates[0], sumarDias(dates[dates.length - 1], 1), filters, false);
   const query = tripWeekQuery(filters);
   const suffix = query.size ? `&${query}` : "";
@@ -83,21 +92,21 @@ export async function loadSpecialTripsCalendar(dates: string[], filters: Filters
           if (!dayOfTrip) return [];
           const assignments = asignacionesDelDia(trip.assignments, date);
           if (filters.vehicleId && !assignments.length) return [];
-          const first = assignments[0];
-          const hora = first && first.startsAt >= startsAt ? time.format(first.startsAt) : "";
-          const progreso = dayOfTrip.total > 1 ? `Día ${dayOfTrip.numero} de ${dayOfTrip.total}` : "";
+          const first = assignments.find(assignment => assignment.startsAt >= startsAt);
+          const startTime = dayOfTrip.primero ? horaDeMinutos(trip.startMinutes) : "";
           return [{
-            id: trip.id, href: hrefDia(date), title: trip.client,
-            kicker: [progreso, hora].filter(Boolean).join(" · "),
-            details: [
-              trip.destinationSearch.trim().replace(/\s*\n\s*/g, " · "),
-              assignments.length ? [...new Set(assignments.map(({ vehicle }) => vehicle.name))].join(", ") : "Sin nave asignada",
-              trip.passengers === null ? "" : detail(trip.passengers)
-            ].filter(Boolean),
+            id: trip.id, title: trip.client,
+            hour: startTime || (first ? time.format(first.startsAt) : ""),
+            stage: dayOfTrip.total === 1 || trip.status === "CANCELLED" ? "" :
+              dayOfTrip.primero ? "Sale" : dayOfTrip.ultimo ? "Vuelve" : "En viaje",
+            progress: dayOfTrip.total > 1 ? `Día ${dayOfTrip.numero} de ${dayOfTrip.total}` : "",
+            destination: trip.destinationSearch.trim().replace(/\s*\n\s*/g, " · "),
+            vehicles: [...new Set(assignments.map(({ vehicle }) => vehicle.name))],
+            passengers: trip.passengers === null ? "" : detail(trip.passengers),
             status: {
               label: statuses[trip.status as keyof typeof statuses] ?? trip.status,
               tone: trip.status === "CANCELLED" ? "cancelled" : trip.status === "PENDING" ? "warning" : trip.status === "CONFIRMED" ? "positive" : undefined
-            }
+            } satisfies CalendarCard["status"]
           }];
         })
       };

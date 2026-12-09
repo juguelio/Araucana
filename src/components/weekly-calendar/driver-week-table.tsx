@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { etiquetaDeSemana, fechaUTC } from "@/lib/school-runs/week";
+import { etiquetaDeSemana, fechaUTC, lunesDe } from "@/lib/school-runs/week";
 import "./driver-week-table.css";
 
 const diaCorto = new Intl.DateTimeFormat("es-AR", { weekday: "short", timeZone: "UTC" });
@@ -20,7 +20,7 @@ export function DriverWeekTable<T>({ dias, hoy, choferes, hrefDia, renderServici
   label?: string;
 }) {
   return (
-    <section className="cn-choferes" data-month={dias.length > 7 || undefined} aria-label={label ?? `Semana por chofer del ${etiquetaDeSemana(dias[0])}`}>
+    <section className="cn-choferes" data-month={dias.length > 7 || undefined} aria-label={label ?? `Semana por chofer del ${etiquetaDeSemana(lunesDe(dias[0]))}`}>
       <div className="cn-choferes-scroll">
         <table className="cn-choferes-tabla">
           <thead>
