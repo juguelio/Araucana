@@ -269,6 +269,94 @@ body:has(.cartel-aeropuerto) .site-header {
   line-height: 1.5;
 }
 
+.cartel-distribucion {
+  padding: 20px;
+  margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.cartel-distribucion-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cartel-distribucion h2 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--primary-deep);
+}
+
+.cartel-distribucion ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 10px 20px;
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 2px;
+  list-style: none;
+}
+
+.cartel-distribucion li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.cartel-distribucion label {
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.cartel-distribucion-indice {
+  color: var(--ink-muted);
+}
+
+.cartel-distribucion select {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.cartel-privado {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.cartel-hoja-numero {
+  margin: 0 0 6px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cartel-sin-seleccion {
+  padding: 36px 22px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  text-align: center;
+}
+
 .cartel-aeropuerto-marco {
   container-type: inline-size;
   margin-bottom: 18px;
@@ -410,7 +498,10 @@ body:has(.cartel-aeropuerto) .site-header {
   .cartel-aeropuerto-controles,
   .cartel-aeropuerto-resumen,
   .cartel-ajustes,
-  .cartel-aviso {
+  .cartel-aviso,
+  .cartel-distribucion,
+  .cartel-hoja-numero,
+  .cartel-sin-seleccion {
     display: none;
   }
 

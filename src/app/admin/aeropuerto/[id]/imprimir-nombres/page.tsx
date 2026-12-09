@@ -15,7 +15,7 @@ const diaDelVuelo = new Intl.DateTimeFormat("es-AR", {
 const nombreLimpio = (nombre: string, apellido: string) => `${nombre} ${apellido}`.replace(/\s+/g, " ").trim();
 
 /**
- * Editor del cartel del arribo en A4. Por defecto reúne a los pasajeros del vuelo.
+ * Editor del cartel del arribo en A4. Reúne los traslados compartidos y separa los privados.
  * Con `?porReserva=1` se imprimen los grupos por separado. Cada cartel puede ocupar
  * varias hojas si hace falta para que los nombres se lean de lejos.
  * Se imprime sin la fecha ni la dirección que agrega el navegador.
@@ -36,6 +36,7 @@ export default async function ImprimirNombresPage({ params, searchParams }: {
         where: { reservation: { status: { not: "CANCELLED" } } },
         orderBy: { reservation: { createdAt: "asc" } },
         select: {
+          isPrivate: true,
           reservation: {
             select: {
               id: true,
@@ -50,11 +51,14 @@ export default async function ImprimirNombresPage({ params, searchParams }: {
   });
   if (!flight) notFound();
 
-  const grupos = flight.reservations.map(({ reservation }) => {
+  const grupos = flight.reservations.map(({ reservation, isPrivate }) => {
     const pasajeros = pasajerosDeReserva(reservation).map(({ firstName, lastName }, index) => ({
       id: `${reservation.id}-${index}`, nombre: nombreLimpio(firstName, lastName)
     })).filter(pasajero => pasajero.nombre);
-    return { nombres: pasajeros.map(p => p.nombre), ids: pasajeros.map(p => p.id), total: Math.max(reservation.passengerCount, pasajeros.length) };
+    return {
+      nombres: pasajeros.map(p => p.nombre), ids: pasajeros.map(p => p.id),
+      total: Math.max(reservation.passengerCount, pasajeros.length), privado: isPrivate
+    };
   });
   const pie = `Vuelo ${flight.number} · ${diaDelVuelo.format(horaEfectivaDelVuelo(flight))}`;
   return <CartelEditor key={id} flightId={id} number={flight.number} grupos={grupos} pie={pie} porReserva={porReserva}

@@ -7,6 +7,8 @@ import {
   normalizarDiseno, papelDelCartel, type DisenoCartel, type Grupo
 } from "./cartel";
 import { SizeControl } from "./size-control";
+import { asignarNombre } from "./distribucion";
+import { PageAssignments } from "./page-assignments";
 
 export function CartelEditor({ flightId, number, backHref, grupos, pie, porReserva }: {
   flightId: string; number: string; backHref: string; grupos: Grupo[]; pie: string; porReserva: boolean;
@@ -44,6 +46,18 @@ export function CartelEditor({ flightId, number, backHref, grupos, pie, porReser
   const cambiar = (update: Partial<DisenoCartel>) => setDiseno(actual => normalizarDiseno({ ...actual, ...update }));
   const reservas = grupos.filter(grupo => grupo.nombres.length).length;
   const ajustados = hojas.flatMap(hoja => hoja.ajustados);
+  const paginas = hojas.map(hoja => hoja.ids);
+  const incluidos = new Set(paginas.flat());
+  function distribuir(id: string, destino: number | "nueva" | "excluir") {
+    const excluidos = nombres.filter(nombre => !incluidos.has(nombre.id)).map(nombre => nombre.id);
+    cambiar({ distribucion: asignarNombre(paginas, excluidos, id, destino) });
+  }
+  function distribucionAutomatica() {
+    const siguiente = { ...diseno, distribucion: null };
+    setDiseno(siguiente);
+    // Los enlaces de modo recargan la página. Guardar antes de navegar.
+    try { localStorage.setItem(storageKey, JSON.stringify(siguiente)); } catch { /* Se puede seguir editando. */ }
+  }
 
   return (
     <main className="cartel-aeropuerto" data-orientacion={diseno.orientacion} style={{
@@ -74,8 +88,8 @@ export function CartelEditor({ flightId, number, backHref, grupos, pie, porReser
               </div>
             </fieldset>
             <nav className="cartel-aeropuerto-modo" aria-label="Cómo armar los carteles">
-              <a href="?" aria-current={!porReserva ? "page" : undefined}>Por vuelo</a>
-              <a href="?porReserva=1" aria-current={porReserva ? "page" : undefined}>Uno por reserva</a>
+              <a href="?" onClick={distribucionAutomatica} aria-current={!diseno.distribucion && !porReserva ? "page" : undefined}>Por vuelo</a>
+              <a href="?porReserva=1" onClick={distribucionAutomatica} aria-current={!diseno.distribucion && porReserva ? "page" : undefined}>Uno por reserva</a>
             </nav>
             <section className="cartel-ajustes-seccion" aria-label="Encabezado del cartel">
               <h3>Logo y bienvenida</h3>
@@ -118,15 +132,20 @@ export function CartelEditor({ flightId, number, backHref, grupos, pie, porReser
               : "Los ajustes se aplican al cartel actual."}</p>
           </aside>
           <div className="cartel-vista-previa">
+            <PageAssignments nombres={nombres} hojas={paginas} personalizada={Boolean(diseno.distribucion)}
+              onMove={distribuir} onReset={distribucionAutomatica} />
             <p className="cartel-aeropuerto-resumen" role="status" aria-live="polite">
               A4 {diseno.orientacion} · {hojas.length} {hojas.length === 1 ? "hoja" : "hojas"}
-              {porReserva ? ` · ${reservas} ${reservas === 1 ? "reserva" : "reservas"}` : " · todos los pasajeros"}
+              {diseno.distribucion ? ` · ${incluidos.size} de ${nombres.length} nombres`
+                : porReserva ? ` · ${reservas} ${reservas === 1 ? "reserva" : "reservas"}` : " · todos los pasajeros"}
             </p>
+            {!hojas.length && <p className="cartel-sin-seleccion">Elegí los nombres que querés imprimir desde «Nombres por hoja».</p>}
             {ajustados.length > 0 && <p className="cartel-aviso" role="status">
               Para que entren completos, se ajustó el tamaño de {nombres.filter(n => ajustados.includes(n.id)).map(n => n.texto).join(", ")}.
             </p>}
             {hojas.map((hoja, index) => (
               <div className="cartel-aeropuerto-marco" key={hoja.ids.join(",")}>
+                <p className="cartel-hoja-numero">Hoja {index + 1} · {hoja.nombres.length} {hoja.nombres.length === 1 ? "nombre" : "nombres"}</p>
                 <section className="cartel-aeropuerto-hoja" aria-label={`Cartel ${index + 1} de ${hojas.length}`}
                   style={{ "--pt": hoja.puntos } as CSSProperties}>
                   <header>

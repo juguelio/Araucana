@@ -1,3 +1,6 @@
+import { lotesDelCartel, normalizarDistribucion, type DistribucionCartel, type NombreCartel } from "./distribucion";
+export { nombresDelCartel } from "./distribucion";
+
 /**
  * El cartel del arribo lleva el logo y la bienvenida centrados sobre los nombres.
  * Se arma por vuelo o por reserva, en A4 horizontal o vertical.
@@ -17,10 +20,11 @@ export type DisenoCartel = {
   bienvenidaPt: number;
   nombresPt: number | null;
   individuales: Record<string, number>;
+  distribucion: DistribucionCartel | null;
 };
 
 export const DISENO_INICIAL: DisenoCartel = {
-  orientacion: "horizontal", logoMm: 64, bienvenidaPt: 76, nombresPt: null, individuales: {}
+  orientacion: "horizontal", logoMm: 64, bienvenidaPt: 76, nombresPt: null, individuales: {}, distribucion: null
 };
 export const LIMITES_NOMBRES = { min: 14, max: 180 };
 const limitar = (valor: number, min: number, max: number) => Math.min(max, Math.max(min, valor));
@@ -55,7 +59,8 @@ export function normalizarDiseno(valor: unknown): DisenoCartel {
     logoMm: numero(datos.logoMm, 64, 12, limites.logoMaximo),
     bienvenidaPt: numero(datos.bienvenidaPt, 76, 18, limites.bienvenidaMaxima),
     nombresPt: datos.nombresPt == null ? null : numero(datos.nombresPt, 60, LIMITES_NOMBRES.min, LIMITES_NOMBRES.max),
-    individuales
+    individuales,
+    distribucion: normalizarDistribucion(datos.distribucion)
   };
 }
 
@@ -89,23 +94,19 @@ const RENGLON = 1.1;
 const ENTRE_COLUMNAS = 12;
 const MM_POR_PUNTO = 0.3528;
 export const PUNTOS = { maximo: 140, minimo: 22 };
-/** Más nombres que esto en una hoja ya no se leen de lejos: siguen en otra hoja. */
+/** Cantidad máxima para la distribución automática. Las hojas elegidas a mano usan el espacio disponible. */
 export const NOMBRES_POR_HOJA = 8;
 /** Con varios nombres en la hoja, sólo se parte el que pase de este largo. */
 const LARGO_PARA_PARTIR = 22;
 /** Entre un nombre y el siguiente queda un poco más de aire que entre los renglones de un mismo nombre. */
 const ENTRE_NOMBRES = 0.25;
 
-export type Grupo = { nombres: string[]; ids?: string[]; /** Pasajeros de la reserva, aunque no todos tengan nombre cargado. */ total: number };
+export type Grupo = { nombres: string[]; ids?: string[]; privado?: boolean; /** Pasajeros de la reserva, aunque no todos tengan nombre cargado. */ total: number };
 /** `nombres`: cada uno en uno o dos renglones (un nombre largo se parte entre palabras para ir más grande). */
 export type Hoja = {
   nombres: string[][]; ids: string[]; puntosPorNombre: number[]; ajustados: string[];
   sinNombre: number; puntos: number; columnas: 1 | 2; pasajeros: number;
 };
-
-export function nombresDelCartel(grupos: Grupo[]) {
-  return grupos.flatMap((grupo, i) => grupo.nombres.map((texto, j) => ({ id: grupo.ids?.[j] ?? `${i}-${j}`, texto })));
-}
 
 /** «María de los Ángeles Fernández» → dos renglones parejos, cortando entre palabras. */
 export function enDosRenglones(nombre: string): string[] {
@@ -184,14 +185,14 @@ export function medidaDelCartel(nombres: string[], conAcompanantes = false, dise
  */
 export function hojasDelCartel(grupos: Grupo[], porReserva: boolean, diseno = DISENO_INICIAL): Hoja[] {
   const hojas: Hoja[] = [];
-  function imprimir(personas: ReturnType<typeof nombresDelCartel>, total?: number) {
+  function imprimir(personas: NombreCartel[], total?: number) {
     const nombres = personas.map(p => p.texto);
     const ids = personas.map(p => p.id);
     const faltantes = Math.max(0, (total ?? nombres.length) - nombres.length);
     let inicio = 0;
     while (inicio < nombres.length) {
       // Cuando el tamaño elegido no entra, continuar en otra hoja.
-      let fin = Math.min(inicio + NOMBRES_POR_HOJA, nombres.length);
+      let fin = diseno.distribucion ? nombres.length : Math.min(inicio + NOMBRES_POR_HOJA, nombres.length);
       let medida = medidaDelCartel(nombres.slice(inicio, fin), fin === nombres.length && faltantes > 0, diseno, ids.slice(inicio, fin));
       while (!medida.cabe && fin > inicio + 1) {
         fin--;
@@ -216,13 +217,6 @@ export function hojasDelCartel(grupos: Grupo[], porReserva: boolean, diseno = DI
       inicio = fin;
     }
   }
-  const personas = nombresDelCartel(grupos);
-  if (porReserva) {
-    let inicio = 0;
-    grupos.forEach(grupo => {
-      imprimir(personas.slice(inicio, inicio + grupo.nombres.length), grupo.total);
-      inicio += grupo.nombres.length;
-    });
-  } else imprimir(personas);
+  for (const lote of lotesDelCartel(grupos, porReserva, diseno.distribucion)) imprimir(lote.personas, lote.total);
   return hojas;
 }

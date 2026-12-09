@@ -27,7 +27,7 @@ test.beforeAll(async () => {
       code: createReservationCode(), shortCode: createReservationShortCode(), bookingMode: "AIRPORT", status: "CONFIRMED",
       passengerCount: passengers.length + (i === 0 ? 2 : 0), passengers, totalCents: 0, currency: "ARS",
       passenger: { create: { ...passengers[0], email, phone: "+5492944000000" } },
-      airportDetails: { create: { flightId: id, flightNumber: vuelo.number, direction: "ARRIVAL", serviceDate: llegada } }
+      airportDetails: { create: { flightId: id, flightNumber: vuelo.number, direction: "ARRIVAL", serviceDate: llegada, isPrivate: i === 0 } }
     } });
   }
 });
@@ -46,14 +46,16 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByText("Ajustes guardados en este navegador para este vuelo.")).toBeVisible();
 });
 
-test("el cartel A4 horizontal muestra arriba el logo, después la bienvenida y luego todos los nombres", async ({ page }, info) => {
+test("el cartel A4 horizontal muestra la marca y los nombres y separa los privados", async ({ page }, info) => {
   for (const porReserva of [false, true]) {
     if (porReserva) await page.getByRole("link", { name: "Uno por reserva" }).click();
     const hojas = page.locator(".cartel-aeropuerto-hoja");
-    const cantidad = porReserva ? grupos.length : 1;
+    const cantidad = porReserva ? grupos.length : 2;
     await expect(hojas).toHaveCount(cantidad);
     await expect(hojas.locator("li")).toHaveCount(grupos.flat().length);
-    if (porReserva) await expect(hojas.first()).toContainText("y 2 acompañantes");
+    await expect(hojas.first()).toContainText("y 2 acompañantes");
+    await expect(hojas.first().locator("li")).toHaveCount(1);
+    await expect(hojas.first()).toContainText("Sofía");
 
     for (const media of ["screen", "print"] as const) {
       await page.emulateMedia({ media });
@@ -85,6 +87,57 @@ test("el cartel A4 horizontal muestra arriba el logo, después la bienvenida y l
     }
     await page.emulateMedia({ media: "screen" });
   }
+});
+
+test("elige nombres por hoja, conserva la selección y la imprime sin mezclar al privado", async ({ page }, info) => {
+  const cartel = page.locator(".cartel-aeropuerto-hoja");
+  await expect(page.getByLabel("Hoja de Sofía Moreno", { exact: true })).toHaveValue("0");
+  await expect(page.locator(".cartel-privado")).toHaveText("Privado");
+  await page.getByLabel("Hoja de Valentina Ríos", { exact: true }).selectOption("nueva");
+  await expect(cartel).toHaveCount(3);
+  await page.getByLabel("Hoja de Juan Cruz", { exact: true }).selectOption("2");
+  await page.getByLabel("Hoja de Luis Díaz", { exact: true }).selectOption("excluir");
+  await expect(cartel.locator("li")).toHaveCount(7);
+  await page.reload();
+  await expect(page.getByLabel("Hoja de Valentina Ríos", { exact: true })).toHaveValue("2");
+  await expect(page.getByLabel("Hoja de Juan Cruz", { exact: true })).toHaveValue("2");
+  await expect(page.getByLabel("Hoja de Luis Díaz", { exact: true })).toHaveValue("excluir");
+  await expect(cartel.nth(0).locator("li")).toHaveCount(1);
+  await expect(cartel.nth(0)).toContainText("Sofía");
+  await expect(cartel.nth(2).locator("li")).toHaveCount(2);
+  await expect(cartel.nth(2)).toContainText("Valentina");
+  await expect(cartel.nth(2)).toContainText("Juan");
+  for (const orientacion of ["horizontal", "vertical"] as const) {
+    await page.getByRole("radio", { name: orientacion === "vertical" ? "Vertical" : "Horizontal", exact: true }).check();
+    await page.emulateMedia({ media: "print" });
+    await expect(page.getByRole("region", { name: "Nombres por hoja" })).toBeHidden();
+    const pdf = await page.pdf({ preferCSSPageSize: true, path: info.outputPath(`distribucion-${orientacion}.pdf`) });
+    expect((pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(3);
+    await page.emulateMedia({ media: "screen" });
+  }
+  await page.screenshot({ path: info.outputPath("distribucion.png"), fullPage: true });
+  await page.getByRole("button", { name: "Distribución automática", exact: true }).click();
+  await expect(cartel).toHaveCount(2);
+  await expect(cartel.locator("li")).toHaveCount(8);
+});
+
+test("permite imprimir sólo a una persona y recupera las hojas después de excluir a todos", async ({ page }, info) => {
+  const cartel = page.locator(".cartel-aeropuerto-hoja");
+  for (const select of await page.getByRole("region", { name: "Nombres por hoja" }).getByRole("combobox").all()) {
+    await select.selectOption("excluir");
+  }
+  await expect(cartel).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Imprimir o guardar en PDF" })).toHaveCount(0);
+  await page.getByLabel("Hoja de Sofía Moreno", { exact: true }).selectOption("nueva");
+  await expect(cartel).toHaveCount(1);
+  await expect(cartel.locator("li")).toHaveCount(1);
+  await expect(cartel).toContainText("Sofía");
+  await expect(cartel).toContainText("y 2 acompañantes");
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.screenshot({ path: info.outputPath("privado-movil.png"), fullPage: true });
+  const pdf = await page.pdf({ preferCSSPageSize: true, path: info.outputPath("privado.pdf") });
+  expect((pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(1);
 });
 
 test("cambia la orientación y los tamaños y los conserva en la impresión", async ({ page }, info) => {
