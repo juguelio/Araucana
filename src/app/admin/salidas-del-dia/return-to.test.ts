@@ -18,6 +18,13 @@ describe("boardHref", () => {
       .toBe("/admin/salidas-del-dia?date=2026-12-09&notice=Listo.");
   });
 
+  it("conserva el mes y la terminal de Boletería y rechaza subrutas ajenas a la vista", () => {
+    const target = "/admin/servicio-publico/mes?mes=2026-12&terminal=sma&agrupar=chofer";
+    expect(boardHref("2026-12-09", "Listo.", con(target))).toBe(target + "&ok=Listo.");
+    expect(boardHref("2026-12-09", "Listo.", con("/admin/servicio-publico/mes/datos")))
+      .toBe("/admin/salidas-del-dia?date=2026-12-09&notice=Listo.");
+  });
+
   it("no acepta otra pantalla parecida ni una dirección de afuera", () => {
     expect(boardHref("2026-12-01", "Listo.", con("/adminx"))).toBe("/admin/salidas-del-dia?date=2026-12-01&notice=Listo.");
     expect(boardHref("2026-12-01", "Listo.", con("//evil.example/admin"))).toBe("/admin/salidas-del-dia?date=2026-12-01&notice=Listo.");

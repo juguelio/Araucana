@@ -15,7 +15,7 @@ export function returnsToBoard(formData: FormData) {
 
 export function boardHref(dateKey: string, notice?: string, form?: FormData): string {
   const target = form?.get("fleetReturn");
-  if (typeof target === "string" && (/^\/admin(?:\?|$)/.test(target) || /^\/admin\/(?:reservas\/[\w-]+|rutas\/[\w-]+\/salidas(?:\/[\w-]+(?:\/editar)?)?|servicio-publico|naves(?:\/en-vivo)?|choferes(?:\/[\w-]+\/actividad)?|viajes-especiales(?:\/(?:dia|semana|mes))?|chapelco|salidas-del-dia)(?:\?|$)/.test(target))) {
+  if (typeof target === "string" && (/^\/admin(?:\?|$)/.test(target) || /^\/admin\/(?:reservas\/[\w-]+|rutas\/[\w-]+\/salidas(?:\/[\w-]+(?:\/editar)?)?|servicio-publico(?:\/mes)?|naves(?:\/en-vivo)?|choferes(?:\/[\w-]+\/actividad)?|viajes-especiales(?:\/(?:dia|semana|mes))?|chapelco|salidas-del-dia)(?:\?|$)/.test(target))) {
     const url = new URL(target, "https://araucana.local");
     if (notice && Array.from(url.searchParams.values()).includes(notice)) url.searchParams.set("guardado", Date.now().toString(36));
     if (notice) url.searchParams.set(/^\/admin\/(?:servicio-publico|naves)/.test(url.pathname) ? "ok" : "notice", notice);

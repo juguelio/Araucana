@@ -31,7 +31,9 @@ function Facts({ rows }: { rows: EventFact[] }) {
   )}</dl>;
 }
 
-function EventDetails({ data, onCrewChange }: { data: CalendarEvent; onCrewChange: (open: boolean) => void }) {
+function EventDetails({ data, onCrewChange, close }: {
+  data: CalendarEvent; onCrewChange: (open: boolean) => void; close: () => void;
+}) {
   return <>
     <div className={styles.summary}>
       <span><Icon name="calendar" /><time>{data.date}</time></span>
@@ -40,6 +42,9 @@ function EventDetails({ data, onCrewChange }: { data: CalendarEvent; onCrewChang
         {data.passengers === null ? "Pasajeros sin informar" : data.passengers + (data.passengers === 1 ? " pasajero" : " pasajeros")}
       </span>}
     </div>
+    {data.actions?.length ? <div className={styles.actions}>
+      {data.actions.map(action => <Link key={action.href} href={action.href} prefetch={false} onNavigate={close}>{action.label}</Link>)}
+    </div> : null}
     {data.alerts.map(({ label, text }, i) => <div key={i} className={styles.alert}><strong>{label}</strong><p>{text}</p></div>)}
     {(data.contact || data.phone) && <div className={styles.contact}>
       <span>Contacto</span>{data.contact && <strong>{data.contact}</strong>}
@@ -76,7 +81,9 @@ function EventDetails({ data, onCrewChange }: { data: CalendarEvent; onCrewChang
   </>;
 }
 
-function EventDialog({ href, name, dismiss }: { href: string; name: string; dismiss: () => void }) {
+type EventLinkTarget = { href: string; name: string; detailHref?: string };
+
+function EventDialog({ href, name, detailHref = href + "/detalle", dismiss }: EventLinkTarget & { dismiss: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const assigning = useRef(false);
   // El selector de flota vive en su propio portal. El diálogo nativo debe dejarle el foco.
@@ -98,7 +105,7 @@ function EventDialog({ href, name, dismiss }: { href: string; name: string; dism
     const controller = new AbortController();
     async function read() {
       try {
-        const response = await fetch(href + "/detalle", { signal: controller.signal, cache: "no-store" });
+        const response = await fetch(detailHref, { signal: controller.signal, cache: "no-store" });
         if (!response.ok) {
           setError(response.status === 404 ? "Este servicio ya no está disponible." :
             response.status === 403 ? "Verificá tu sesión para consultar este servicio." : "No se pudo cargar el detalle.");
@@ -112,7 +119,7 @@ function EventDialog({ href, name, dismiss }: { href: string; name: string; dism
     }
     void read();
     return () => controller.abort();
-  }, [href, attempt]);
+  }, [detailHref, attempt]);
 
   function close() {
     dialog.current?.close();
@@ -133,14 +140,14 @@ function EventDialog({ href, name, dismiss }: { href: string; name: string; dism
         <button className={styles.close} type="button" aria-label="Cerrar" onClick={close}><Icon name="close" /></button>
       </header>
       <div className={styles.content}>
-        {data ? <EventDetails data={data} onCrewChange={onCrewChange} /> : error ? <div role="alert" className={styles.error}>
+        {data ? <EventDetails data={data} onCrewChange={onCrewChange} close={close} /> : error ? <div role="alert" className={styles.error}>
           <p>{error}</p>
           <button type="button" onClick={() => { setError(""); setAttempt(attempt + 1); }}>Reintentar</button>
         </div> : <p role="status" className={styles.loading}>Cargando detalle…</p>}
       </div>
       <footer>
-        <Link href={href} prefetch={false} onNavigate={close}>Ver ficha completa</Link>
-        {data && <Link className={styles.edit} href={href + "/editar"} prefetch={false} onNavigate={close}>
+        <Link href={href} prefetch={false} onNavigate={close}>{data?.recordLabel ?? "Ver ficha completa"}</Link>
+        {data?.editLabel && <Link className={styles.edit} href={href + "/editar"} prefetch={false} onNavigate={close}>
           <Icon name="edit" />{data.editLabel}
         </Link>}
       </footer>
@@ -149,8 +156,8 @@ function EventDialog({ href, name, dismiss }: { href: string; name: string; dism
 }
 
 /** La navegación normal abre el diálogo. En otra pestaña se puede abrir la ficha directamente. */
-export function CalendarEventLink({ href, name, title, statusKey, className, children }: {
-  href: string; name: string; title: string; statusKey?: string; className?: string; children: ReactNode;
+export function CalendarEventLink({ href, detailHref, name, title, statusKey, className, children }: EventLinkTarget & {
+  title: string; statusKey?: string; className?: string; children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const dismiss = useCallback(() => setOpen(false), []);
@@ -159,6 +166,6 @@ export function CalendarEventLink({ href, name, title, statusKey, className, chi
       aria-label={title} aria-haspopup="dialog" onNavigate={event => { event.preventDefault(); setOpen(true); }}>
       {children}
     </Link>
-    {open && createPortal(<EventDialog href={href} name={name} dismiss={dismiss} />, document.body)}
+    {open && createPortal(<EventDialog href={href} name={name} detailHref={detailHref} dismiss={dismiss} />, document.body)}
   </>;
 }

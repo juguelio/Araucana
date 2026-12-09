@@ -75,6 +75,8 @@ html:has(.dialog[open]) { overflow: hidden; }
 .summary span { gap: 8px; flex-wrap: nowrap; }
 .summary svg { color: var(--primary); }
 .summary time::first-letter { text-transform: uppercase; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 14px 0 0; }
+.content .actions a { padding-block: 7px; }
 .contact { gap: 4px 14px; padding: 14px 0; }
 .contact span, .content dt, .content small { color: var(--ink-soft); font-size: 13px; }
 .content a, .error button { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }

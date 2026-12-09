@@ -393,11 +393,16 @@ type ScheduleSummaryRecord = Omit<ScheduleRecord, "vehicle" | "reservations" | "
   reservations?: Array<{ status: string; passengerCount: number }>;
 };
 
-function mapSchedule(schedule: ScheduleSummaryRecord): ScheduleOptionDto {
+function scheduleOccupancy(schedule: ScheduleSummaryRecord) {
   const totalSeats = scheduleSeatCount(schedule);
   const occupiedSeats = (schedule.reservations ?? [])
     .filter((reservation) => reservation.status !== "CANCELLED")
     .reduce((total, reservation) => total + reservation.passengerCount, 0);
+  return { totalSeats, occupiedSeats, availableSeats: Math.max(totalSeats - occupiedSeats, 0) };
+}
+
+function mapSchedule(schedule: ScheduleSummaryRecord): ScheduleOptionDto {
+  const { totalSeats, availableSeats } = scheduleOccupancy(schedule);
 
   return {
     id: schedule.id,
@@ -405,7 +410,7 @@ function mapSchedule(schedule: ScheduleSummaryRecord): ScheduleOptionDto {
     departureAt: schedule.departureAt,
     arrivalAt: schedule.arrivalAt,
     status: schedule.status,
-    availableSeats: Math.max(totalSeats - occupiedSeats, 0),
+    availableSeats,
     totalSeats,
     priceCents: schedule.route.priceCents,
     price: centsToPrice(schedule.route.priceCents),
@@ -1475,10 +1480,11 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
       })) as unknown as ScheduleSummaryRecord[];
 
       return schedules.map((schedule) => {
-        const option = mapSchedule(schedule);
         return {
           id: schedule.id,
           routeId: schedule.routeId,
+          ...scheduleOccupancy(schedule),
+          vehicleActive: schedule.vehicle?.isActive,
           vehicleId: schedule.vehicleId,
           vehicleName: schedule.vehicle?.name ?? "Sin nave asignada",
           vehiclePlate: schedule.vehicle?.licensePlate ?? null,
@@ -1496,9 +1502,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
           to: schedule.route.to,
           departureAt: schedule.departureAt,
           arrivalAt: schedule.arrivalAt,
-          status: schedule.status,
-          availableSeats: option.availableSeats,
-          totalSeats: option.totalSeats
+          status: schedule.status
         };
       });
     },

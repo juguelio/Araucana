@@ -6,9 +6,10 @@
   --mark: var(--primary);
   --letter: var(--ink);
 }
-.month [data-status="listo"], .month [data-status="CONFIRMED"] { --badge: #e1f1e7; --mark: #35815c; --letter: #205538; }
-.month [data-status="falta"], .month [data-status="PENDING"] { --badge: #fff0ce; --mark: #cf881f; --letter: #74480d; }
-.month [data-status="revisar"], .month [data-status="COMPLETED"] { --badge: #e7edf2; --mark: #6b839a; --letter: #3b5367; }
+.month [data-status="listo"], .month [data-status="CONFIRMED"], .month [data-status="OPEN"] { --badge: #e1f1e7; --mark: #35815c; --letter: #205538; }
+.month [data-status="falta"], .month [data-status="PENDING"], .month [data-status="DOCUMENTATION"] { --badge: #fff0ce; --mark: #cf881f; --letter: #74480d; }
+.month [data-status="revisar"], .month [data-status="COMPLETED"], .month [data-status="DEPARTED"] { --badge: #e7edf2; --mark: #6b839a; --letter: #3b5367; }
+.month [data-status="CLOSED"] { --badge: #ecece7; --mark: #86877f; --letter: #51534e; }
 .month [data-status="choque"], .month [data-status="CANCELLED"] { --badge: #fbe6e2; --mark: #ba5548; --letter: #8f342a; }
 .toolbar, .navigation, .navigation a, .toggle, .overview, .totals, .legend, .legend a, .date, .event, .markers {
   display: flex;

@@ -1,0 +1,103 @@
+.actions, .terminals, .options, .status, .seats { display: flex; align-items: center; gap: 8px; }
+.actions, .actions a { flex: none; }
+.actions svg, .filters svg, .status svg {
+  width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.actions svg { display: none; }
+.shortcuts { position: relative; margin: 15px 0; }
+.terminals { gap: 4px; min-height: 40px; }
+.terminals a { color: var(--ink-soft); font-weight: 650; font-size: 13px; border-radius: 9px; padding: 9px 14px; }
+.terminals a:hover { background: var(--surface); color: var(--primary); }
+.terminals a[aria-current] { color: var(--primary-deep); background: var(--primary-soft); }
+.filters summary { position: absolute; top: 0; right: 0; cursor: pointer; list-style: none; }
+.filters summary::-webkit-details-marker { display: none; }
+.filters[open] summary { background: var(--primary-soft); border-color: var(--primary); }
+.shortcuts .filters form { margin-top: 12px; }
+.monthForm form { grid-template-columns: minmax(200px, 2fr) minmax(130px, 1fr) auto; }
+.dateFilter { display: inline-flex; align-items: center; font-weight: 650; font-size: 13px; padding: 5px 9px; border-radius: 8px; color: var(--primary-deep); background: var(--primary-soft); }
+.screen [id="listado-del-dia"] { scroll-margin-top: 18px; }
+.screen [id="listado-del-dia"] > div { flex-wrap: wrap; }
+.capacity { color: var(--ink-soft); }
+.capacity::before { content: "· "; }
+.screen .row { grid-template-columns: 82px minmax(0, 1fr) minmax(125px, 20%) 158px 85px; gap: 10px 16px; }
+.seats { flex-wrap: wrap; color: var(--ink-soft); font-size: 13px; }
+.meter { display: block; height: 5px; width: 60px; border-radius: 8px; background: #e3e8e1; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--mark); border-radius: inherit; }
+.crew, .crew > span { display: grid; min-width: 0; gap: 3px; font-size: 13px; line-height: 1.35; color: var(--ink-soft); }
+.crew { gap: 6px; }
+.crew > span:empty { display: none; }
+.crew strong { color: var(--ink); font-size: 14px; }
+.crew a, .crew button { position: relative; width: fit-content; max-width: 100%; }
+.crew a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.crew small { font-size: 12px; }
+.options, .sale { position: relative; justify-self: end; }
+.options summary { padding: 0; width: auto; height: auto; background: none; border: 0; border-radius: 20px; }
+.options summary:hover .status, .options details[open] .status { box-shadow: inset 0 0 0 1px var(--mark); }
+.status {
+  gap: 6px; padding: 8px 10px; border-radius: 20px; color: var(--letter); background: var(--badge);
+  font: 700 12px/1.15 var(--body); white-space: nowrap;
+}
+.status::before { content: ""; background: var(--mark); width: 6px; height: 6px; border-radius: 50%; }
+.status svg { width: 12px; height: 12px; }
+.sale { color: var(--ink-soft); font-size: 12px; text-align: right; }
+.sell {
+  display: inline-flex; align-items: center; min-height: 37px; padding: 7px 15px;
+  background: var(--primary); color: white; font-size: 13px; font-weight: 700; border-radius: 10px;
+}
+.sell:hover { background: var(--primary-deep); }
+@media (max-width: 970px) {
+  .actions :global(.ghost-button) { width: 38px; padding: 0; min-height: 40px; border: 0; background: none; }
+  .actions svg { display: block; }
+  .actions span { display: none; }
+}
+@media (max-width: 450px) {
+  :global(.admin-main):has(> .screen) :global(.admin-top .button) { min-height: 38px; font-size: 12px; padding-inline: 10px; }
+  .actions { gap: 2px; }
+}
+@container (min-width: 881px) and (max-width: 1030px) {
+  .screen > div article, .screen details > div article { grid-template-columns: 150px minmax(0, 1fr); }
+}
+@container (max-width: 1030px) {
+  .screen .row { grid-template-columns: 72px minmax(0, 1fr) minmax(108px, 20%) 140px 72px; gap: 8px 10px; }
+  .status { padding: 8px; gap: 4px; font-size: 11px; }
+  .meter { display: none; }
+  .seats { gap: 4px; font-size: 12px; }
+  .sell { padding: 7px 12px; }
+}
+@container (max-width: 890px) {
+  .monthForm form { grid-template-columns: 1fr 1fr; }
+  .shortcuts .filters form > *:not(input), .screen .monthForm form > *:not(input) { grid-column: 1 / -1; }
+}
+@container (max-width: 650px) {
+  .shortcuts { margin: 10px 0; }
+  .terminals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .terminals a { font-size: 12px; text-align: center; padding: 8px 4px; }
+  .screen .row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .row > a { grid-template-rows: auto auto auto; grid-row: 1 / 4; }
+  .row > a > span:first-child { display: flex; align-items: baseline; gap: 8px; grid-column: 1; grid-row: 2; }
+  .row > a > span:nth-child(2) > strong { grid-column: 1; grid-row: 1; }
+  .row > a > span:nth-child(2) > span { grid-column: 1; grid-row: 3; }
+  .options { grid-column: 2; grid-row: 1; }
+  .sale { grid-column: 2; grid-row: 2 / 4; align-self: center; }
+  .crew { grid-column: 1 / -1; grid-row: 4; display: flex; align-items: center; gap: 6px 15px; flex-wrap: wrap; }
+  .crew > span { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+  .crew strong { font-size: 13px; }
+  .screen .seats { gap: 5px; }
+  .meter { display: block; width: 45px; }
+  .screen [id="listado-del-dia"] > nav { justify-content: flex-start; gap: 3px; }
+}
+@container (max-width: 460px) {
+  .capacity { width: 100%; }
+  .capacity::before, .status::before, .meter { display: none; }
+  .status { font-size: 11px; gap: 3px; padding: 8px 6px; }
+  .screen .row { column-gap: 6px; }
+  .screen [id="listado-del-dia"] > nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .screen [id="listado-del-dia"] > nav a { grid-column: span 2; padding: 6px 4px; }
+  .screen [id="listado-del-dia"] > nav a:nth-child(-n+2) { grid-column: span 3; }
+}
+@container (max-width: 350px) {
+  .screen > div:first-child nav a { padding-inline: 8px; font-size: 12px; }
+  .status { white-space: normal; max-width: 96px; }
+  .row > a > span:first-child { flex-wrap: wrap; gap: 3px 6px; }
+}

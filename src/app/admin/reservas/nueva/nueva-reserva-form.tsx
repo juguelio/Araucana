@@ -54,6 +54,7 @@ type Draft = typeof VACIOS;
 type NuevaReservaProps = {
   submissionKey: string;
   initialDate?: string;
+  initialDeparture?: SalidaOption;
   schedules: SalidaOption[];
   rutas?: RutaDelPanel[];
   /** El recorrido del servicio elegido arriba (pantalla única de «Reservar», 19-nov). */
@@ -67,7 +68,7 @@ type NuevaReservaProps = {
 };
 
 export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas = [], inicio = null, aeropuerto = null, agencia = "",
-  unified = false, confirmSmaTerminal = false, submissionKey, initialDate }: NuevaReservaProps) {
+  unified = false, confirmSmaTerminal = false, submissionKey, initialDate, initialDeparture }: NuevaReservaProps) {
   // Un nombre por lugar (con o sin tilde es el mismo) y todas las rutas activas, aunque no tengan
   // salidas cargadas (19-nov: «te están faltando rutas»).
   const { salidas: schedules, rutas } = useMemo(() => unificarLugares(salidasCrudas, rutasCrudas), [salidasCrudas, rutasCrudas]);
@@ -115,7 +116,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
   }
 
   const { barra, origen, destino, salidaIda, salidaVuelta, vuelta, viajeListo, moneda, paradaIda, paradaVuelta,
-    setParadaIda, setParadaVuelta, rutaSinSalidas } = useViaje(schedules, rutas, inicio, { dia: initialDate });
+    setParadaIda, setParadaVuelta, rutaSinSalidas } = useViaje(schedules, rutas, inicio, { dia: initialDate, ida: initialDeparture });
   const terminalRef = useRef<HTMLInputElement>(null);
   const [terminalConfirmada, setTerminalConfirmada] = useState(false);
   const puntoDeSubida = confirmSmaTerminal ? terminalDeSubidaATraful(salidaIda) : null;

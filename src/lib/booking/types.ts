@@ -220,6 +220,8 @@ export type ReservationDetailDto = {
 
 export type AdminScheduleRowDto = {
   id: string;
+  vehicleActive?: boolean;
+  occupiedSeats?: number;
   stopFares?: import("./stop-fares").StopFare[];
   bookingMode?: string;
   priceCents?: number;

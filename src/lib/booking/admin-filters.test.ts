@@ -128,6 +128,11 @@ describe("vistas por día de viaje del listado (20-nov)", () => {
 });
 
 describe("busqueda de salidas (alta manual)", () => {
+  it("limita la consulta a los horarios del listado, incluso si la selección está vacía", () => {
+    expect(adminScheduleWhere({ scheduleIds: ["s1", "s3"] })).toEqual({ AND: [{ id: { in: ["s1", "s3"] } }] });
+    expect(adminScheduleWhere({ scheduleIds: [] })).toEqual({ AND: [{ id: { in: [] } }] });
+  });
+
   it("filtra por origen/destino y por dia argentino de viaje", () => {
     expect(adminScheduleWhere({ from: " SMA ", to: "Bariloche", date: "2026-11-05" })).toEqual({
       AND: [

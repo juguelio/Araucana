@@ -104,7 +104,11 @@ export default async function NewReservationPage({ searchParams }: {
   const query = new URLSearchParams(params);
   query.delete("date");
   const regularDate = z.iso.date().safeParse(params.date).data ?? z.iso.date().safeParse(params.fecha).data;
-  const formKey = JSON.stringify([from, to, service, service === "regular" ? regularDate : null]);
+  // Desde Boletería se conserva el horario elegido sólo mientras la salida siga a la venta.
+  const selected = service === "regular" && params.salida ? salidas.find(row =>
+    row.id === params.salida && row.dayKey === regularDate && row.from === origin && row.to === destination
+  ) : undefined;
+  const formKey = JSON.stringify([from, to, service, service === "regular" ? regularDate : null, selected?.id]);
   const endpoints = { from, to };
   // Invertir el mismo par conserva la carga del privado. Otra base inicia un nuevo retiro.
   const transferBase = direction === "ARRIVAL" ? to : from;
@@ -119,7 +123,7 @@ export default async function NewReservationPage({ searchParams }: {
     );
   } else if (service === "regular" && origin && destination) {
     booking = (
-      <NuevaReservaForm key={formKey} submissionKey={randomUUID()} initialDate={regularDate} unified confirmSmaTerminal={mismoLugar(origin, sma) && mismoLugar(destination, "Villa Traful")}
+      <NuevaReservaForm key={formKey} submissionKey={randomUUID()} initialDate={regularDate} initialDeparture={selected} unified confirmSmaTerminal={mismoLugar(origin, sma) && mismoLugar(destination, "Villa Traful")}
         schedules={salidas} rutas={rutas} inicio={{ origen: origin, destino: destination }} agencia={params.agencia?.slice(0, 120)} />
     );
   }

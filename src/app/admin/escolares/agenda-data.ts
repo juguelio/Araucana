@@ -1,3 +1,4 @@
+import { groupAgendaByDriver, paginateDays } from "@/lib/admin/service-agenda";
 import type { Prisma } from "@prisma/client";
 import { cargarOcupacionDelDia } from "@/lib/fleet/cargar-ocupacion";
 import type { Ocupacion } from "@/lib/fleet/ocupacion";
@@ -75,42 +76,10 @@ export function matchesStatus(row: Service, status: SchoolFilters["filtro"]) {
     || (status === "revisar" && !!row.run.review?.trim());
 }
 
-export function groupByDriver(days: ServiceDays) {
-  const drivers = new Map<string, { clave: string; nombre: string; total: number; dias: ServiceDays }>();
-  for (const [date, services] of days) {
-    for (const service of services) {
-      const byDriver = new Map<string, Service["units"]>();
-      for (const unit of service.units) {
-        const id = unit.driverId || "sin-chofer";
-        if (!byDriver.has(id)) byDriver.set(id, []);
-        byDriver.get(id)!.push(unit);
-      }
-      for (const [clave, units] of byDriver) {
-        const group = drivers.get(clave) ?? { clave, nombre: driverName(units[0]), total: 0, dias: new Map<string, Service[]>() };
-        if (!group.dias.has(date)) group.dias.set(date, []);
-        group.dias.get(date)!.push({ ...service, units });
-        group.total++;
-        drivers.set(clave, group);
-      }
-    }
-  }
-  return [...drivers.values()].sort((a, b) => Number(a.clave !== "sin-chofer") - Number(b.clave !== "sin-chofer") || a.nombre.localeCompare(b.nombre, "es"));
-}
+export { paginateDays };
 
-// Cada página conserva jornadas enteras, incluso si una sola tiene más de 50 servicios.
-export function paginateDays(counts: { date: string; count: number }[], page: number) {
-  const pages: { dates: string[]; size: number; offset: number }[] = [];
-  let total = 0;
-  for (const { date, count } of counts) {
-    if (!count) continue;
-    const last = pages.at(-1);
-    if (!last || last.size + count > 50) pages.push({ dates: [date], size: count, offset: total });
-    else { last.dates.push(date); last.size += count; }
-    total += count;
-  }
-  const totalPages = pages.length || 1;
-  const selected = pages[Math.min(page, totalPages) - 1] ?? { dates: [], size: 0, offset: 0 };
-  return { ...selected, total, totalPages };
+export function groupByDriver(days: ServiceDays) {
+  return groupAgendaByDriver(days, driverName);
 }
 
 export async function loadSchoolAgenda(filters: SchoolFilters, today: string, month?: { gte: Date; lt: Date }) {

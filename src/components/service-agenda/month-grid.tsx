@@ -11,11 +11,12 @@ type MonthEvent = {
   statusKey: string;
   detail: string;
   href: string;
+  detailHref?: string;
 };
 type MonthDay = { date: string; href: string; cards: MonthEvent[] };
 
 function Evento({ trip }: { trip: MonthEvent }) {
-  return <CalendarEventLink href={trip.href} name={trip.title} title={trip.detail} className={styles.event} statusKey={trip.statusKey}>
+  return <CalendarEventLink href={trip.href} detailHref={trip.detailHref} name={trip.title} title={trip.detail} className={styles.event} statusKey={trip.statusKey}>
     {(trip.hour || trip.stage) && <b>{trip.hour || trip.stage}</b>}
     <span>{trip.title}</span>
   </CalendarEventLink>;
@@ -73,7 +74,7 @@ export function MonthGrid({ days, start, today, label, singular, plural }: {
             {nombreDia((borders.antes.length + Number(date.slice(-2)) - 1) % 7)}
           </Link>
           <div>
-            {cards.slice(0, 3).map(trip => <CalendarEventLink href={trip.href} key={trip.id} name={trip.title}
+            {cards.slice(0, 3).map(trip => <CalendarEventLink href={trip.href} detailHref={trip.detailHref} key={trip.id} name={trip.title}
               className={styles.mobileTrip} statusKey={trip.statusKey} title={trip.detail}>
               <i className={styles.dot} />
               <b>{trip.hour || trip.stage || "—"}</b>

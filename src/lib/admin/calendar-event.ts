@@ -5,7 +5,9 @@ export type EventFact = { label: string; value: string; href?: string };
 export type CalendarEvent = {
   title: string;
   category: string;
-  editLabel: "Editar viaje" | "Editar servicio";
+  editLabel?: "Editar viaje" | "Editar servicio" | "Editar salida";
+  recordLabel?: string;
+  actions?: { label: string; href: string }[];
   status: string;
   statusKey: string;
   date: string;
@@ -17,7 +19,7 @@ export type CalendarEvent = {
   alerts: { label: string; text: string }[];
   itinerary?: { title: string; schedule: string; stops: string[]; description: string }[];
   crew: { vehicle: string; driver: string; coDriver?: string; window?: string }[];
-  assignment?: { kind: "ESPECIAL" | "CONCESION"; id: string; trigger: string };
+  assignment?: { kind: "ESPECIAL" | "CONCESION" | "RUTA"; id: string; trigger: string };
   companion?: string | null;
   sections: { title: string; rows: EventFact[]; collapsible?: boolean }[];
 };

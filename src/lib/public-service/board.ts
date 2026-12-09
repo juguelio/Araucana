@@ -84,7 +84,7 @@ export function salidasDeTerminal(rows: AdminScheduleRowDto[], now = new Date())
   return rows
     .filter((row) => row.bookingMode === "SEATED" && terminalDe(row.from))
     .map((row) => {
-      const ocupados = Math.max(0, row.totalSeats - row.availableSeats);
+      const ocupados = row.occupiedSeats ?? Math.max(0, row.totalSeats - row.availableSeats);
       return {
         id: row.id,
         routeId: row.routeId,
@@ -101,7 +101,7 @@ export function salidasDeTerminal(rows: AdminScheduleRowDto[], now = new Date())
         ocupados,
         capacidad: row.totalSeats,
         libres: row.availableSeats,
-        vendible: !!row.vehicleId && ventaAbierta(row.status, new Date(row.departureAt), now),
+        vendible: !!row.vehicleId && row.vehicleActive !== false && ventaAbierta(row.status, new Date(row.departureAt), now),
         estado: row.status,
         estadoLabel: estadoLabel(row.status),
         salidaAt: new Date(row.departureAt),

@@ -66,6 +66,15 @@ describe("servicio público", () => {
     ]);
   });
 
+  it("conserva los pasajeros al quitar la nave y no vende una unidad inactiva", () => {
+    const filas = salidasDeTerminal([
+      salida({ vehicleId: null, totalSeats: 0, occupiedSeats: 3, availableSeats: 0 }),
+      salida({ vehicleActive: false, availableSeats: 4 })
+    ], new Date("2026-11-01T12:00:00Z"));
+    expect(filas[0]).toMatchObject({ capacidad: 0, ocupados: 3, vendible: false });
+    expect(filas[1]).toMatchObject({ libres: 4, vendible: false });
+  });
+
   it("trae el chofer y la nave para enlazar con Choferes y Naves", () => {
     const [fila] = salidasDeTerminal([
       salida({ driverId: "d1", driverName: "Juan Muñoz", vehicleId: "v9", vehicleName: "Araucana 24" })
