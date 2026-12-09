@@ -87,6 +87,35 @@ it.each([
   expect(fetchProvider).not.toHaveBeenCalled();
 });
 
+it.each([
+  ["Los Cipreses y Amancay", "Los Cipreses y Amancay"],
+  ["amancay esquina con los cipreses, SMA", "Amancay y Los Cipreses"],
+  ["Los Cipreses & Amancay", "Los Cipreses y Amancay"]
+])("reconoce «%s» con el nombre local de Amancay y el nodo de la esquina", async (query, corner) => {
+  const fetchProvider = vi.fn();
+  vi.stubGlobal("fetch", fetchProvider);
+  await expect(suggestionsWithCatalogue(query, new AbortController().signal)).resolves.toEqual([{
+    label: `${corner}, San Martín de los Andes`, point: [-40.1528004, -71.3364862],
+    source: "osm", coordinateSourceUrl: "https://www.openstreetmap.org/node/12506366503",
+    precision: "exact", approximate: false
+  }]);
+  expect(fetchProvider).not.toHaveBeenCalled();
+});
+
+it("mantiene dos cruces cercanos cuando sólo uno de ellos ya figuraba en GeoRef", async () => {
+  vi.stubGlobal("fetch", vi.fn());
+  const matches = await suggestionsWithCatalogue("Los Notros y Los Cipreses", new AbortController().signal, "private");
+  expect(matches.map(({ point }) => point)).toEqual([[-40.153003, -71.338271], [-40.1530229, -71.3385059]]);
+});
+
+it("prioriza la esquina verificada sobre un alojamiento con nombre parecido", async () => {
+  vi.stubGlobal("fetch", vi.fn());
+  const matches = await suggestionsWithCatalogue("Quela y Quiñe", new AbortController().signal);
+  expect(matches[0]).toMatchObject({ label: "Quela y Quiñe, San Martín de los Andes", point: [-40.1186166, -71.2375405] });
+  expect(matches.filter(place => place.source === "osm")).toHaveLength(1);
+  expect(matches.some(place => place.label.startsWith("Quila Quina"))).toBe(true);
+});
+
 it("descarta un comercio sobre una sola de las calles y lo conserva al buscarlo por nombre", async () => {
   vi.stubEnv("AIRPORT_GEOCODER_URL", "https://us1.locationiq.com/v1/search");
   vi.stubEnv("AIRPORT_GEOCODER_KEY", "test-key");

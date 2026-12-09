@@ -2,7 +2,7 @@ import { getVerifiedLodgingLocation } from "./lodging-locations";
 import catalogue from "./data/sma-lodgings.json";
 import complementary from "./data/sma-lodgings-complementary.json";
 import imported from "./data/sma-lodgings-imported.json";
-import { airportSearchLocality, normalizePlaceText, splitPlaceQuery } from "./place-search-area";
+import { airportSearchLocality, isIntersectionQuery, normalizePlaceText, splitPlaceQuery } from "./place-search-area";
 import type { AirportPlaceSuggestion } from "./place-suggestions";
 
 export const municipalLodgings = catalogue.lodgings;
@@ -169,7 +169,14 @@ export function withMunicipalLodgings<T extends { label: string; source: string;
   const matching = external.filter((place) => !("lodgingId" in place) && place.source !== "municipal" && place.source !== "georef"
     && (!("precision" in place) || place.precision === "exact")
     && municipal.some((local) => signature(local.label) === signature(place.label)));
-  const combined: (T | AirportPlaceSuggestion)[] = [...municipal.filter((place) => place.point), ...matching, ...municipal.filter((place) => !place.point), ...external];
+  // «Quela y Quiñe» es una esquina. El parecido con el camping «Quila Quina» no debe desplazarla.
+  const corners = isIntersectionQuery(query) ? external.filter(place =>
+    (place.source === "georef" || place.source === "osm") && !("lodgingId" in place)
+    && "precision" in place && place.precision === "exact" && isIntersectionQuery(place.label)
+  ) : [];
+  const combined: (T | AirportPlaceSuggestion)[] = [
+    ...corners, ...municipal.filter(place => place.point), ...matching, ...municipal.filter(place => !place.point), ...external
+  ];
   return [...new Map(combined.map((place) => [
     "lodgingId" in place && place.lodgingId ? `lodging:${place.lodgingId}` : `${place.source}:${place.label}:${place.point?.join(",") ?? ""}`, place
   ])).values()];

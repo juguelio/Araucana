@@ -1,11 +1,14 @@
 import { z } from "zod";
 import { ApiError } from "@/lib/api/responses";
+import osm from "./data/sma-osm-intersections.json";
 import lines from "./data/sma-street-lines.json";
+import { distanciaMetros } from "./paihuen";
 import type { PickupPoint } from "./pickup-zone";
 import { airportSearchLocality, intersectionStreets, normalizePlaceText } from "./place-search-area";
 import { streetKey } from "./street-reference";
 
-export type AirportIntersection = { point: PickupPoint; label: string };
+type Junction = { point: PickupPoint; source: "georef" | "osm"; coordinateSourceUrl?: string };
+export type AirportIntersection = Junction & { label: string };
 
 const street = z.string().trim().min(2).regex(/[\p{L}\p{N}]/u);
 const results = z.object({
@@ -19,17 +22,32 @@ const results = z.object({
   }))
 });
 
-// Dos cuadras del callejero de GeoRef forman una esquina si comparten un extremo.
-const localStreets = Object.entries(lines.roads).map(([name, blocks]) => {
-  const endpoints = new Map<string, PickupPoint>();
-  for (const block of blocks) {
-    for (const offset of [0, block.length - 2]) {
-      const point: PickupPoint = [block[offset], block[offset + 1]];
-      endpoints.set(point.join(","), point);
+function indexLocalStreets() {
+  // Cada fuente prueba el cruce por separado: extremo de cuadra en GeoRef o ID de nodo en OSM.
+  const streets = new Map<string, Map<string, Junction>>();
+  function add(name: string, key: string, junction: Junction) {
+    const nodes = streets.get(name) ?? new Map<string, Junction>();
+    nodes.set(key, junction);
+    streets.set(name, nodes);
+  }
+  for (const [name, blocks] of Object.entries(lines.roads)) {
+    for (const block of blocks) {
+      for (const offset of [0, block.length - 2]) {
+        const point: PickupPoint = [block[offset], block[offset + 1]];
+        add(name, point.join(","), { point, source: "georef" });
+      }
     }
   }
-  return { name, words: streetKey(name).split(" "), endpoints };
-});
+  for (const { id, point: [lat, lng], streets: names } of osm.nodes) {
+    const junction: Junction = {
+      point: [lat, lng], source: "osm", coordinateSourceUrl: `https://www.openstreetmap.org/node/${id}`
+    };
+    for (const name of names) add(name, `osm:${id}`, junction);
+  }
+  return Array.from(streets, ([name, nodes]) => ({ name, words: streetKey(name).split(" "), nodes }));
+}
+
+const localStreets = indexLocalStreets();
 
 function matchingLocalStreets(street: string) {
   const words = streetKey(street).replace(/^calle (?=[a-z])/, "").split(" ");
@@ -47,14 +65,35 @@ function localIntersections(first: string, second: string): AirportIntersection[
   for (const firstStreet of matchingLocalStreets(first)) {
     for (const secondStreet of secondStreets) {
       if (firstStreet === secondStreet) continue;
-      for (const [key, point] of firstStreet.endpoints) {
-        if (secondStreet.endpoints.has(key)) {
-          matches.set(key, { point, label: `${firstStreet.name} y ${secondStreet.name}, ${airportSearchLocality}` });
+      for (const [key, junction] of firstStreet.nodes) {
+        if (secondStreet.nodes.has(key)) {
+          matches.set(key, { ...junction, label: `${firstStreet.name} y ${secondStreet.name}, ${airportSearchLocality}` });
         }
       }
     }
   }
-  return [...matches.values()];
+  return mergeIntersections([...matches.values()]);
+}
+
+// La tolerancia sólo se aplica entre fuentes que ya confirmaron ambas calles.
+// Se emparejan uno a uno para conservar los cruces repetidos de una misma fuente.
+const maxOffsetMeters = 25;
+function mergeIntersections(matches: AirportIntersection[]) {
+  const official = matches.filter(match => match.source === "georef");
+  const additional = matches.filter(match => match.source === "osm");
+  for (const { point } of official) {
+    let closest = -1;
+    let distance = maxOffsetMeters;
+    for (const [i, candidate] of additional.entries()) {
+      const meters = distanciaMetros(point, candidate.point);
+      if (meters < distance) {
+        closest = i;
+        distance = meters;
+      }
+    }
+    if (closest !== -1) additional.splice(closest, 1);
+  }
+  return [...official, ...additional];
 }
 
 export async function lookupAirportIntersection(address: string, requestSignal?: AbortSignal): Promise<AirportIntersection[]> {
@@ -89,7 +128,7 @@ export async function lookupAirportIntersection(address: string, requestSignal?:
     for (const result of data.direcciones) {
       const { lat, lon } = result.ubicacion;
       if (result.calle_cruce_1.id && lat !== null && lon !== null) {
-        matches.set(`${lat},${lon}`, { point: [lat, lon], label: result.nomenclatura });
+        matches.set(`${lat},${lon}`, { point: [lat, lon], label: result.nomenclatura, source: "georef" });
       }
     }
     return [...matches.values()];

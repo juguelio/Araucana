@@ -415,7 +415,7 @@ export async function suggestProviderAirportPlaces(query: string, signal: AbortS
   if (intersection) {
     const corners = await lookupAirportIntersection(query, signal).catch(() => []);
     if (corners.length > 0) {
-      return corners.map((corner) => ({ ...corner, source: "georef" as const, approximate: false, precision: "exact" as const }));
+      return corners.map((corner) => ({ ...corner, approximate: false, precision: "exact" as const }));
     }
   }
 
