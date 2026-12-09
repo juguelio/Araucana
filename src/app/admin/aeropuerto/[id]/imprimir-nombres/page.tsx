@@ -1,12 +1,10 @@
-import type { CSSProperties } from "react";
 import { notFound } from "next/navigation";
-import { PrintButton } from "@/app/reservas/[code]/voucher/print-button";
 import { camposHorarioDeVuelo, horaEfectivaDelVuelo } from "@/lib/airport/effective-time";
 import { fechaLocal } from "@/lib/airport/projection";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { pasajerosDeReserva } from "@/lib/booking/repository";
 import { prisma } from "@/lib/db/prisma";
-import { hojasDelCartel } from "./cartel";
+import { CartelEditor } from "./cartel-editor";
 import "./cartel.css";
 
 export const metadata = { title: "Cartel de bienvenida", robots: { index: false, follow: false } };
@@ -17,7 +15,7 @@ const diaDelVuelo = new Intl.DateTimeFormat("es-AR", {
 const nombreLimpio = (nombre: string, apellido: string) => `${nombre} ${apellido}`.replace(/\s+/g, " ").trim();
 
 /**
- * Cartel del arribo en A4 horizontal. Por defecto reúne a los pasajeros del vuelo.
+ * Editor del cartel del arribo en A4. Por defecto reúne a los pasajeros del vuelo.
  * Con `?porReserva=1` se imprimen los grupos por separado. Cada cartel puede ocupar
  * varias hojas si hace falta para que los nombres se lean de lejos.
  * Se imprime sin la fecha ni la dirección que agrega el navegador.
@@ -40,6 +38,7 @@ export default async function ImprimirNombresPage({ params, searchParams }: {
         select: {
           reservation: {
             select: {
+              id: true,
               passengerCount: true,
               passengers: true,
               passenger: { select: { firstName: true, lastName: true, documentType: true, documentId: true } }
@@ -52,50 +51,12 @@ export default async function ImprimirNombresPage({ params, searchParams }: {
   if (!flight) notFound();
 
   const grupos = flight.reservations.map(({ reservation }) => {
-    const nombres = pasajerosDeReserva(reservation).map(({ firstName, lastName }) => nombreLimpio(firstName, lastName)).filter(Boolean);
-    return { nombres, total: Math.max(reservation.passengerCount, nombres.length) };
+    const pasajeros = pasajerosDeReserva(reservation).map(({ firstName, lastName }, index) => ({
+      id: `${reservation.id}-${index}`, nombre: nombreLimpio(firstName, lastName)
+    })).filter(pasajero => pasajero.nombre);
+    return { nombres: pasajeros.map(p => p.nombre), ids: pasajeros.map(p => p.id), total: Math.max(reservation.passengerCount, pasajeros.length) };
   });
-  const hojas = hojasDelCartel(grupos, porReserva);
   const pie = `Vuelo ${flight.number} · ${diaDelVuelo.format(horaEfectivaDelVuelo(flight))}`;
-  const reservas = grupos.filter((grupo) => grupo.nombres.length).length;
-
-  return (
-    <main className="cartel-aeropuerto">
-      <div className="cartel-aeropuerto-controles">
-        <a className="ghost-button" href={`/admin/aeropuerto?date=${fechaLocal(flight.scheduledAt)}#vuelo-${id}`}>
-          Volver a vuelos
-        </a>
-        <h1>Cartel de bienvenida · {flight.number}</h1>
-        {hojas.length > 0 && <>
-          <nav className="cartel-aeropuerto-modo" aria-label="Cómo armar los carteles">
-            <a href="?" aria-current={!porReserva ? "page" : undefined}>Un cartel por vuelo</a>
-            <a href="?porReserva=1" aria-current={porReserva ? "page" : undefined}>Uno por reserva</a>
-          </nav>
-          <PrintButton />
-        </>}
-      </div>
-      {hojas.length > 0
-        ? <p className="cartel-aeropuerto-resumen">A4 horizontal · {hojas.length} {hojas.length === 1 ? "hoja" : "hojas"}
-          {porReserva ? ` · ${reservas} ${reservas === 1 ? "reserva" : "reservas"}` : " · con todos los pasajeros del vuelo"}</p>
-        : <p>Este arribo todavía no tiene pasajeros para imprimir.</p>}
-      {hojas.map((hoja, index) => (
-        <div className="cartel-aeropuerto-marco" key={index}>
-          <section className="cartel-aeropuerto-hoja" aria-label={`Cartel ${index + 1} de ${hojas.length}`}
-            style={{ "--pt": hoja.puntos } as CSSProperties}>
-            <header>
-              <img src="/logo.svg" width={1200} height={600} alt="La Araucana Viajes" />
-              <p>Bienvenidos</p>
-            </header>
-            <ul data-columnas={hoja.columnas}>
-              {hoja.nombres.map((renglones, posicion) => <li key={posicion}>
-                {renglones.map((renglon, numero) => <span key={numero}>{renglon}</span>)}</li>)}
-            </ul>
-            {hoja.sinNombre > 0 && <p className="cartel-aeropuerto-acompanantes">
-              y {hoja.sinNombre} {hoja.sinNombre === 1 ? "acompañante" : "acompañantes"}</p>}
-            <footer>{pie}{porReserva ? ` · ${hoja.pasajeros} ${hoja.pasajeros === 1 ? "pasajero" : "pasajeros"}` : ""}</footer>
-          </section>
-        </div>
-      ))}
-    </main>
-  );
+  return <CartelEditor key={id} flightId={id} number={flight.number} grupos={grupos} pie={pie} porReserva={porReserva}
+    backHref={`/admin/aeropuerto?date=${fechaLocal(flight.scheduledAt)}#vuelo-${id}`} />;
 }

@@ -40,9 +40,13 @@ test.afterAll(async () => {
   await db.$disconnect();
 });
 
-test("el cartel A4 horizontal muestra arriba el logo, después la bienvenida y luego todos los nombres", async ({ page }, info) => {
+test.beforeEach(async ({ page }) => {
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password: id } })).status()).toBe(200);
   await page.goto(`/admin/aeropuerto/${id}/imprimir-nombres`);
+  await expect(page.getByText("Ajustes guardados en este navegador para este vuelo.")).toBeVisible();
+});
+
+test("el cartel A4 horizontal muestra arriba el logo, después la bienvenida y luego todos los nombres", async ({ page }, info) => {
   for (const porReserva of [false, true]) {
     if (porReserva) await page.getByRole("link", { name: "Uno por reserva" }).click();
     const hojas = page.locator(".cartel-aeropuerto-hoja");
@@ -81,4 +85,91 @@ test("el cartel A4 horizontal muestra arriba el logo, después la bienvenida y l
     }
     await page.emulateMedia({ media: "screen" });
   }
+});
+
+test("cambia la orientación y los tamaños y los conserva en la impresión", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.getByRole("radio", { name: "Vertical", exact: true }).check();
+  await page.getByLabel("Tamaño del logo", { exact: true }).fill("40");
+  await page.getByLabel("Tamaño de Bienvenidos", { exact: true }).fill("44");
+  await page.getByLabel("Todos los nombres", { exact: true }).fill("32");
+  await page.getByText("Ajustar un nombre", { exact: true }).click();
+  await page.getByLabel("Nombre a ajustar", { exact: true }).selectOption({ label: "8. Luis Díaz" });
+  await page.getByLabel("Tamaño del nombre elegido", { exact: true }).fill("72");
+  await page.getByLabel("Tamaño del nombre elegido", { exact: true }).blur();
+  const nombres = page.locator(".cartel-aeropuerto-hoja li");
+  await expect(nombres).toHaveCount(8);
+  for (const [i, nombre] of (await nombres.all()).entries()) {
+    expect(await nombre.evaluate(el => Number((el as HTMLElement).style.getPropertyValue("--nombre-pt")))).toBe(i === 7 ? 72 : 32);
+  }
+  for (const orientacion of ["vertical", "horizontal"] as const) {
+    await page.getByRole("radio", { name: orientacion === "vertical" ? "Vertical" : "Horizontal", exact: true }).check();
+    await page.emulateMedia({ media: "print" });
+    await expect(page.getByRole("complementary", { name: "Ajustes de impresión" })).toBeHidden();
+    for (const hoja of await page.locator(".cartel-aeropuerto-hoja").all()) {
+      const rect = (await hoja.boundingBox())!;
+      const marca = (await hoja.locator("header img").boundingBox())!;
+      expect(marca.height / (96 / 25.4)).toBeCloseTo(40, 0);
+      const pie = (await hoja.locator("footer").boundingBox())!;
+      const cabecera = (await hoja.locator("header").boundingBox())!;
+      for (const nombre of await hoja.locator("li").all()) {
+        const r = (await nombre.boundingBox())!;
+        expect(r.y).toBeGreaterThan(cabecera.y + cabecera.height);
+        expect(r.y + r.height).toBeLessThan(pie.y);
+        expect(r.x).toBeGreaterThanOrEqual(rect.x);
+        expect(r.x + r.width).toBeLessThan(rect.x + rect.width);
+      }
+    }
+    const cantidad = await page.locator(".cartel-aeropuerto-hoja").count();
+    const pdf = await page.pdf({ preferCSSPageSize: true, path: info.outputPath(`editable-${orientacion}.pdf`) });
+    const paginas = [...pdf.toString("latin1").matchAll(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/g)];
+    expect(paginas).toHaveLength(cantidad);
+    for (const [, ancho, alto] of paginas) {
+      expect(Math.abs(Number(ancho) - (orientacion === "vertical" ? 595 : 842))).toBeLessThan(2);
+      expect(Math.abs(Number(alto) - (orientacion === "vertical" ? 842 : 595))).toBeLessThan(2);
+    }
+    await page.emulateMedia({ media: "screen" });
+  }
+  await page.screenshot({ path: info.outputPath("controles.png"), fullPage: true });
+  await page.evaluate(() => {
+    (window as unknown as { impresiones: number }).impresiones = 0;
+    window.print = () => { (window as unknown as { impresiones: number }).impresiones++; };
+  });
+  await page.getByRole("button", { name: "Imprimir o guardar en PDF" }).click();
+  expect(await page.evaluate(() => (window as unknown as { impresiones: number }).impresiones)).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test("recuerda los ajustes de este vuelo al recargar, cambiar de modo y volver al diseño original", async ({ page }, info) => {
+  await page.getByRole("radio", { name: "Vertical", exact: true }).check();
+  await page.getByLabel("Tamaño del logo", { exact: true }).fill("48");
+  await page.getByLabel("Tamaño de Bienvenidos", { exact: true }).fill("52");
+  await page.getByLabel("Todos los nombres", { exact: true }).fill("36");
+  await page.getByText("Ajustar un nombre", { exact: true }).click();
+  await page.getByLabel("Nombre a ajustar").selectOption({ label: "2. Valentina Ríos" });
+  await page.getByLabel("Tamaño del nombre elegido", { exact: true }).fill("24");
+  await page.getByLabel("Tamaño del nombre elegido", { exact: true }).blur();
+  // Salir de un campo sin modificarlo conserva los tamaños individuales.
+  await page.getByLabel("Todos los nombres", { exact: true }).focus();
+  await page.getByLabel("Todos los nombres", { exact: true }).blur();
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Vertical", exact: true })).toBeChecked();
+  await expect(page.getByLabel("Tamaño del logo", { exact: true })).toHaveValue("48");
+  await expect(page.getByLabel("Tamaño de Bienvenidos", { exact: true })).toHaveValue("52");
+  await expect(page.getByLabel("Todos los nombres", { exact: true })).toHaveValue("36");
+  await page.getByRole("link", { name: "Uno por reserva" }).click();
+  await expect(page.getByRole("radio", { name: "Vertical", exact: true })).toBeChecked();
+  const nombre = page.locator(".cartel-aeropuerto-hoja li").filter({ hasText: "Valentina" });
+  await expect(nombre).toHaveCount(1);
+  expect(await nombre.evaluate(el => Number((el as HTMLElement).style.getPropertyValue("--nombre-pt")))).toBe(24);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: info.outputPath("controles-movil.png"), fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.getByRole("button", { name: "Restaurar diseño original" }).click();
+  await expect(page.getByRole("radio", { name: "Horizontal", exact: true })).toBeChecked();
+  await expect(page.getByLabel("Tamaño del logo", { exact: true })).toHaveValue("64");
+  await expect(page.getByLabel("Tamaño de Bienvenidos", { exact: true })).toHaveValue("76");
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Horizontal", exact: true })).toBeChecked();
 });

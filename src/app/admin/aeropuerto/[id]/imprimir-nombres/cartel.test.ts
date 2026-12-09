@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { NOMBRES_POR_HOJA, PUNTOS, ZONA, anchoDelRenglon, enDosRenglones, hojasDelCartel, medidaDelCartel } from "./cartel";
+import {
+  DISENO_INICIAL, NOMBRES_POR_HOJA, PUNTOS, ZONA, anchoDelRenglon, enDosRenglones, hojasDelCartel, medidaDelCartel, normalizarDiseno
+} from "./cartel";
 
 /** Ancho real del renglón en em, medido en Chrome con Arial 800 y mayúsculas (que es como se imprime). */
 const MEDIDOS: Record<string, number> = { Martinez: 5.166, Montenegro: 7.278, Ochoteco: 5.778 };
@@ -50,6 +52,42 @@ describe("medidaDelCartel", () => {
 
   it("nunca baja del mínimo legible", () => {
     expect(medidaDelCartel(["Ma" + "x".repeat(200)]).puntos).toBe(PUNTOS.minimo);
+  });
+});
+
+describe("ajustes de impresión", () => {
+  const grupos = [{ nombres: ["Ana Ruiz", "Luis Díaz", "Juan Cruz", "Ana Ruiz"], ids: ["a", "b", "c", "d"], total: 6 }];
+
+  it("aplica un tamaño común y permite distinguir dos pasajeros con el mismo nombre", () => {
+    const hojas = hojasDelCartel(grupos, true, { ...DISENO_INICIAL, nombresPt: 32, individuales: { d: 72 } });
+    const puntos = Object.fromEntries(hojas.flatMap(hoja => hoja.ids.map((id, i) => [id, hoja.puntosPorNombre[i]])));
+    expect(puntos).toEqual({ a: 32, b: 32, c: 32, d: 72 });
+    expect(hojas.flatMap(hoja => hoja.nombres.map(nombre => nombre.join(" ")))).toEqual(grupos[0].nombres);
+    expect(hojas.reduce((sum, hoja) => sum + hoja.sinNombre, 0)).toBe(2);
+  });
+
+  it("reparte los nombres grandes en más hojas sin reducir el tamaño pedido", () => {
+    const muchos = [{ nombres: Array.from({ length: 8 }, (_, i) => `Ana Ruiz ${i}`), total: 8 }];
+    const hojas = hojasDelCartel(muchos, false, { ...DISENO_INICIAL, nombresPt: 80 });
+    expect(hojas.length).toBeGreaterThan(1);
+    expect(hojas.flatMap(hoja => hoja.puntosPorNombre).every(puntos => puntos === 80)).toBe(true);
+    expect(hojas.flatMap(hoja => hoja.nombres)).toHaveLength(8);
+  });
+
+  it("avisa cuando el tamaño de un nombre aislado debe ajustarse al papel", () => {
+    const hojas = hojasDelCartel([{ nombres: ["Maximiliano Rodríguez Montenegro"], ids: ["largo"], total: 1 }], false,
+      { ...DISENO_INICIAL, nombresPt: 180 });
+    expect(hojas[0].ajustados).toEqual(["largo"]);
+    expect(hojas[0].puntosPorNombre[0]).toBeLessThan(180);
+  });
+
+  it("adapta los límites al papel vertical y recupera ajustes dañados", () => {
+    const config = normalizarDiseno({ orientacion: "vertical", logoMm: 400, bienvenidaPt: 300, nombresPt: -1, individuales: { a: 32, b: "NaN" } });
+    expect(config.logoMm).toBe(89);
+    expect(config.bienvenidaPt).toBeLessThan(76);
+    expect(config.nombresPt).toBe(14);
+    expect(config.individuales).toEqual({ a: 32 });
+    expect(normalizarDiseno(null)).toEqual(DISENO_INICIAL);
   });
 });
 

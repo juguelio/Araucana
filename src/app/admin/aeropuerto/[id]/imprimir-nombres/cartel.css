@@ -1,13 +1,12 @@
-/* La vista previa conserva las proporciones del A4 horizontal. Cada unidad --mm equivale
-   a 1/297 del ancho disponible en pantalla y a un milímetro en papel. */
+/* La vista previa y el papel comparten medidas. La unidad --mm se adapta al ancho de la hoja. */
 body:has(.cartel-aeropuerto) .site-header {
   display: none;
 }
 
 .cartel-aeropuerto {
-  max-width: 297mm;
+  max-width: 1480px;
   margin: 24px auto;
-  padding: 0 12px;
+  padding: 0 24px;
 }
 
 .cartel-aeropuerto-controles {
@@ -15,17 +14,18 @@ body:has(.cartel-aeropuerto) .site-header {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-bottom: 8px;
+  margin-bottom: 22px;
 }
 
 .cartel-aeropuerto-controles h1 {
-  flex: 1 1 220px;
+  flex: 1 1 280px;
   margin: 0;
   font-size: 1.25rem;
 }
 
 .cartel-aeropuerto-modo {
-  display: inline-flex;
+  display: flex;
+  justify-content: space-between;
   padding: 3px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -36,7 +36,7 @@ body:has(.cartel-aeropuerto) .site-header {
   padding: 6px 12px;
   border-radius: 999px;
   color: var(--ink-muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   text-decoration: none;
 }
@@ -52,18 +52,235 @@ body:has(.cartel-aeropuerto) .site-header {
   font-size: 14px;
 }
 
+.cartel-editor {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
+}
+
+.cartel-ajustes {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgba(14, 61, 52, .06);
+}
+
+.cartel-ajustes h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  color: var(--primary-deep);
+}
+
+.cartel-ayuda {
+  margin: 10px 0 16px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.cartel-orientacion {
+  padding: 0;
+  margin: 20px 0;
+  border: 0;
+}
+
+.cartel-orientacion legend,
+.cartel-tamano > label,
+.cartel-nombre-individual > label {
+  margin-bottom: 9px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.cartel-orientacion > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.cartel-orientacion label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  position: relative;
+  padding: 14px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.cartel-orientacion label:has(input:checked) {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-deep);
+  font-weight: 700;
+}
+
+.cartel-orientacion input {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  accent-color: var(--primary);
+}
+
+.cartel-papel-icono {
+  width: 30px;
+  height: 22px;
+  margin: 6px 0;
+  border: 2px solid currentColor;
+  border-radius: 2px;
+}
+
+.cartel-papel-icono.vertical {
+  width: 22px;
+  height: 30px;
+  margin: 2px 0;
+}
+
+.cartel-ajustes-seccion {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.cartel-ajustes-seccion h3 {
+  margin: 0 0 16px;
+  font-size: 15px;
+}
+
+.cartel-tamano {
+  margin: 0 0 18px;
+}
+
+.cartel-tamano > label {
+  display: block;
+}
+
+.cartel-tamano-numero {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cartel-tamano-numero button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: white;
+  color: var(--primary-deep);
+  font-size: 20px;
+}
+
+.cartel-tamano-numero button:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+.cartel-tamano-numero input {
+  width: 65px;
+  height: 36px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: white;
+  color: var(--ink);
+  font-size: 15px;
+  text-align: center;
+}
+
+.cartel-tamano-numero span {
+  flex: 1;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.cartel-tamano input[type="range"] {
+  display: block;
+  width: 100%;
+  margin: 12px 0 0;
+  accent-color: var(--primary);
+}
+
+.cartel-auto {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cartel-nombre-individual {
+  margin: 20px 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.cartel-nombre-individual summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.cartel-nombre-individual > label {
+  display: block;
+  margin-top: 16px;
+}
+
+.cartel-nombre-individual select {
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: white;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.cartel-restaurar {
+  width: 100%;
+  justify-content: center;
+  font-size: 13px;
+}
+
+.cartel-ajustes :focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.cartel-vista-previa {
+  width: 100%;
+  max-width: calc(var(--papel-ancho) * 1mm);
+  margin: 0 auto;
+}
+
+.cartel-aviso {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .cartel-aeropuerto-marco {
   container-type: inline-size;
   margin-bottom: 18px;
 }
 
 .cartel-aeropuerto-hoja {
-  --mm: calc(100cqw / 297);
+  --mm: calc(100cqw / var(--papel-ancho));
   position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   grid-template-columns: minmax(0, 1fr);
-  aspect-ratio: 297 / 210;
+  aspect-ratio: var(--papel-ancho) / var(--papel-alto);
   padding: calc(8 * var(--mm)) calc(16 * var(--mm));
   overflow: hidden;
   background: #fff;
@@ -75,6 +292,7 @@ body:has(.cartel-aeropuerto) .site-header {
 
 /* El logo vectorial conserva su proporción 2:1 y los colores de la agencia. */
 .cartel-aeropuerto-hoja header {
+  grid-row: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -86,12 +304,12 @@ body:has(.cartel-aeropuerto) .site-header {
 .cartel-aeropuerto-hoja header img {
   display: block;
   width: auto;
-  height: calc(64 * var(--mm));
+  height: calc(var(--logo-mm) * var(--mm));
 }
 
 .cartel-aeropuerto-hoja header p {
   margin: 0;
-  font-size: calc(76 * .3528 * var(--mm));
+  font-size: calc(var(--bienvenida-pt) * .3528 * var(--mm));
   font-weight: 900;
   line-height: 1;
   letter-spacing: .04em;
@@ -102,6 +320,7 @@ body:has(.cartel-aeropuerto) .site-header {
    En una columna, flex centrado; en dos, grilla de dos columnas con el último nombre impar ocupando
    las dos (si no, queda solo a la izquierda y el cartel se ve torcido). */
 .cartel-aeropuerto-hoja ul {
+  grid-row: 2;
   align-self: center;
   justify-self: center;
   display: flex;
@@ -138,6 +357,7 @@ body:has(.cartel-aeropuerto) .site-header {
 }
 
 .cartel-aeropuerto-hoja li {
+  font-size: calc(var(--nombre-pt) * .3528 * var(--mm));
   font-weight: 800;
   line-height: 1.1;
   text-transform: uppercase;
@@ -145,6 +365,7 @@ body:has(.cartel-aeropuerto) .site-header {
 }
 
 .cartel-aeropuerto-acompanantes {
+  grid-row: 3;
   margin: 0 0 calc(3 * var(--mm));
   font-size: calc(26 * .3528 * var(--mm));
   line-height: 1.1;
@@ -152,26 +373,44 @@ body:has(.cartel-aeropuerto) .site-header {
 }
 
 .cartel-aeropuerto-hoja footer {
+  grid-row: 4;
   font-size: calc(11 * .3528 * var(--mm));
   line-height: 1.2;
   color: #444;
 }
 
+@media screen and (max-width: 860px) {
+  .cartel-aeropuerto { padding: 0 16px; }
+  .cartel-editor { grid-template-columns: 1fr; gap: 20px; }
+  .cartel-ajustes { padding: 18px; }
+}
+
 @media print {
   /* Sin márgenes de página: así el navegador no agrega la fecha, el título ni la dirección. */
-  @page cartel-aeropuerto {
+  @page cartel-aeropuerto-horizontal {
     size: A4 landscape;
     margin: 0;
   }
 
+  @page cartel-aeropuerto-vertical {
+    size: A4 portrait;
+    margin: 0;
+  }
+
   body:has(.cartel-aeropuerto) {
-    page: cartel-aeropuerto;
+    page: cartel-aeropuerto-horizontal;
     margin: 0;
     background: #fff;
   }
 
+  body:has(.cartel-aeropuerto[data-orientacion="vertical"]) {
+    page: cartel-aeropuerto-vertical;
+  }
+
   .cartel-aeropuerto-controles,
-  .cartel-aeropuerto-resumen {
+  .cartel-aeropuerto-resumen,
+  .cartel-ajustes,
+  .cartel-aviso {
     display: none;
   }
 
@@ -181,9 +420,16 @@ body:has(.cartel-aeropuerto) .site-header {
     padding: 0;
   }
 
+  .cartel-editor,
+  .cartel-vista-previa {
+    display: block;
+    max-width: none;
+    margin: 0;
+  }
+
   .cartel-aeropuerto-marco {
-    width: 297mm;
-    height: 210mm;
+    width: calc(var(--papel-ancho) * 1mm);
+    height: calc(var(--papel-alto) * 1mm);
     margin: 0;
     break-inside: avoid;
     break-after: page;
@@ -195,7 +441,7 @@ body:has(.cartel-aeropuerto) .site-header {
 
   .cartel-aeropuerto-hoja {
     --mm: 1mm;
-    height: 210mm;
+    height: calc(var(--papel-alto) * 1mm);
     box-shadow: none;
   }
 }

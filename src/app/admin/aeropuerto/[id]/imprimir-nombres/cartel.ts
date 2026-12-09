@@ -1,8 +1,8 @@
 /**
  * El cartel del arribo lleva el logo y la bienvenida centrados sobre los nombres.
- * Se arma por vuelo o por reserva, con tantas hojas A4 horizontales como hagan falta.
+ * Se arma por vuelo o por reserva, en A4 horizontal o vertical.
  *
- * El tamaño se estima sin medir el texto (se imprime desde el servidor): se suman los anchos reales de
+ * El tamaño se estima sumando los anchos reales de
  * las letras en Arial negrita y cada renglón ocupa 1,1. Si no entra en una columna, prueba con dos.
  */
 
@@ -10,6 +10,62 @@
  * 99 para el encabezado, 5 para el pie y 2 de separación. */
 export const ZONA = { ancho: 265, alto: 88 };
 const ALTO_ACOMPANANTES = 13;
+export type Orientacion = "horizontal" | "vertical";
+export type DisenoCartel = {
+  orientacion: Orientacion;
+  logoMm: number;
+  bienvenidaPt: number;
+  nombresPt: number | null;
+  individuales: Record<string, number>;
+};
+
+export const DISENO_INICIAL: DisenoCartel = {
+  orientacion: "horizontal", logoMm: 64, bienvenidaPt: 76, nombresPt: null, individuales: {}
+};
+export const LIMITES_NOMBRES = { min: 14, max: 180 };
+const limitar = (valor: number, min: number, max: number) => Math.min(max, Math.max(min, valor));
+
+export function papelDelCartel(orientacion: Orientacion) {
+  return orientacion === "vertical" ? { ancho: 210, alto: 297 } : { ancho: 297, alto: 210 };
+}
+
+export function limitesDelEncabezado(orientacion: Orientacion) {
+  const ancho = papelDelCartel(orientacion).ancho - 32;
+  return {
+    logoMaximo: Math.min(96, Math.floor(ancho / 2)),
+    bienvenidaMaxima: Math.floor(ancho / ((anchoDelRenglon("BIENVENIDOS") + .4) * MM_POR_PUNTO))
+  };
+}
+
+/** Los ajustes del navegador son opcionales. Recuperar sólo números dentro de los límites del papel. */
+export function normalizarDiseno(valor: unknown): DisenoCartel {
+  const datos = valor && typeof valor === "object" ? valor as Partial<DisenoCartel> : {};
+  const orientacion = datos.orientacion === "vertical" ? "vertical" : "horizontal";
+  const limites = limitesDelEncabezado(orientacion);
+  const numero = (n: unknown, fallback: number, min: number, max: number) =>
+    typeof n === "number" && Number.isFinite(n) ? limitar(n, min, max) : limitar(fallback, min, max);
+  const individuales: Record<string, number> = {};
+  if (datos.individuales && typeof datos.individuales === "object") {
+    for (const [id, n] of Object.entries(datos.individuales)) {
+      if (typeof n === "number" && Number.isFinite(n)) individuales[id] = numero(n, 60, LIMITES_NOMBRES.min, LIMITES_NOMBRES.max);
+    }
+  }
+  return {
+    orientacion,
+    logoMm: numero(datos.logoMm, 64, 12, limites.logoMaximo),
+    bienvenidaPt: numero(datos.bienvenidaPt, 76, 18, limites.bienvenidaMaxima),
+    nombresPt: datos.nombresPt == null ? null : numero(datos.nombresPt, 60, LIMITES_NOMBRES.min, LIMITES_NOMBRES.max),
+    individuales
+  };
+}
+
+function zonaDelCartel(diseno: DisenoCartel) {
+  const papel = papelDelCartel(diseno.orientacion);
+  return {
+    ancho: papel.ancho - 32,
+    alto: ZONA.alto + papel.alto - 210 + 64 - diseno.logoMm + (76 - diseno.bienvenidaPt) * MM_POR_PUNTO
+  };
+}
 /**
  * Ancho de cada letra en Arial negrita, en em, medido en Chrome con el texto en mayúsculas (que es como
  * se imprime). Con un promedio fijo de 0,7 por letra los nombres con M, O o W quedaban cortos de cálculo
@@ -40,9 +96,16 @@ const LARGO_PARA_PARTIR = 22;
 /** Entre un nombre y el siguiente queda un poco más de aire que entre los renglones de un mismo nombre. */
 const ENTRE_NOMBRES = 0.25;
 
-export type Grupo = { nombres: string[]; /** Pasajeros de la reserva, aunque no todos tengan nombre cargado. */ total: number };
+export type Grupo = { nombres: string[]; ids?: string[]; /** Pasajeros de la reserva, aunque no todos tengan nombre cargado. */ total: number };
 /** `nombres`: cada uno en uno o dos renglones (un nombre largo se parte entre palabras para ir más grande). */
-export type Hoja = { nombres: string[][]; sinNombre: number; puntos: number; columnas: 1 | 2; pasajeros: number };
+export type Hoja = {
+  nombres: string[][]; ids: string[]; puntosPorNombre: number[]; ajustados: string[];
+  sinNombre: number; puntos: number; columnas: 1 | 2; pasajeros: number;
+};
+
+export function nombresDelCartel(grupos: Grupo[]) {
+  return grupos.flatMap((grupo, i) => grupo.nombres.map((texto, j) => ({ id: grupo.ids?.[j] ?? `${i}-${j}`, texto })));
+}
 
 /** «María de los Ángeles Fernández» → dos renglones parejos, cortando entre palabras. */
 export function enDosRenglones(nombre: string): string[] {
@@ -64,12 +127,12 @@ export function anchoDelRenglon(renglon: string): number {
   return ancho;
 }
 
-function puntosPara(nombres: string[][], columnas: 1 | 2, altoDisponible: number) {
+function puntosPara(nombres: string[][], columnas: 1 | 2, altoDisponible: number, anchoDisponible = ZONA.ancho) {
   // En dos columnas cada nombre ocupa su lugar en la grilla: cuenta el más alto de cada fila.
   const filas = Array.from({ length: Math.ceil(nombres.length / columnas) }, (_, fila) =>
     Math.max(...nombres.slice(fila * columnas, (fila + 1) * columnas).map((n) => n.length)));
   const renglones = filas.reduce((total, alto) => total + alto, 0) + (filas.length - 1) * ENTRE_NOMBRES / RENGLON;
-  const ancho = ((ZONA.ancho - (columnas - 1) * ENTRE_COLUMNAS) / columnas) * AIRE;
+  const ancho = ((anchoDisponible - (columnas - 1) * ENTRE_COLUMNAS) / columnas) * AIRE;
   const anchoTexto = Math.max(...nombres.flat().map(anchoDelRenglon), 0.1);
   const porAlto = altoDisponible / (renglones * RENGLON);
   const porAncho = ancho / anchoTexto;
@@ -81,8 +144,9 @@ function puntosPara(nombres: string[][], columnas: 1 | 2, altoDisponible: number
  * Prueba cada nombre entero o partido en dos renglones, en una o dos columnas, y se queda con la letra
  * más grande (partir o pasar a dos columnas tiene que ganar al menos un 15 %: entero y en una se lee mejor).
  */
-export function medidaDelCartel(nombres: string[], conAcompanantes = false) {
-  const altoDisponible = ZONA.alto - (conAcompanantes ? ALTO_ACOMPANANTES : 0);
+export function medidaDelCartel(nombres: string[], conAcompanantes = false, diseno = DISENO_INICIAL, ids: string[] = []) {
+  const zona = zonaDelCartel(diseno);
+  const altoDisponible = zona.alto - (conAcompanantes ? ALTO_ACOMPANANTES : 0);
   const enteros = nombres.map((nombre) => [nombre]);
   // Con varios nombres sólo se parte uno largo: si se parten todos, no se sabe qué apellido va con qué nombre.
   const partidos = nombres.map((nombre) => nombres.length === 1 || nombre.length > LARGO_PARA_PARTIR ? enDosRenglones(nombre) : [nombre]);
@@ -90,13 +154,27 @@ export function medidaDelCartel(nombres: string[], conAcompanantes = false) {
     { renglones: enteros, columnas: 1 as const, peso: 1 },
     { renglones: partidos, columnas: 1 as const, peso: 1.15 },
     ...(nombres.length > 2 ? [{ renglones: enteros, columnas: 2 as const, peso: 1.15 }, { renglones: partidos, columnas: 2 as const, peso: 1.3 }] : [])
-  ].map((opcion) => ({ ...opcion, puntos: puntosPara(opcion.renglones, opcion.columnas, altoDisponible) }));
+  ].map((opcion) => {
+    const automatico = puntosPara(opcion.renglones, opcion.columnas, altoDisponible, zona.ancho);
+    const puntos = Math.floor(Math.min(PUNTOS.maximo, Math.max(PUNTOS.minimo, automatico)));
+    const puntosPorNombre = nombres.map((_, i) => diseno.individuales[ids[i]] ?? diseno.nombresPt ?? puntos);
+    const ancho = (zona.ancho - (opcion.columnas - 1) * ENTRE_COLUMNAS) / opcion.columnas;
+    const cabeAncho = opcion.renglones.every((renglones, i) =>
+      renglones.every(r => anchoDelRenglon(r) * puntosPorNombre[i] * MM_POR_PUNTO <= ancho * AIRE));
+    const altos = opcion.renglones.map((renglones, i) => renglones.length * RENGLON * puntosPorNombre[i] * MM_POR_PUNTO);
+    let alto = 0;
+    for (let i = 0; i < altos.length; i += opcion.columnas) alto += Math.max(...altos.slice(i, i + opcion.columnas));
+    alto += Math.max(0, Math.ceil(altos.length / opcion.columnas) - 1) * ENTRE_NOMBRES * puntos * MM_POR_PUNTO;
+    return { ...opcion, puntos, puntosPorNombre, cabe: cabeAncho && alto <= altoDisponible, automatico };
+  });
   // La preferencia por una columna no debe forzar al mínimo una letra que ya no entra.
-  const legibles = opciones.filter(opcion => opcion.puntos >= PUNTOS.minimo);
+  const legibles = opciones.filter(opcion => opcion.cabe);
   const elegida = (legibles.length ? legibles : opciones).reduce((mejor, opcion) =>
-    opcion.puntos / opcion.peso > mejor.puntos / mejor.peso ? opcion : mejor);
-  const puntos = Math.floor(Math.min(PUNTOS.maximo, Math.max(PUNTOS.minimo, elegida.puntos)));
-  return { puntos, columnas: elegida.columnas, renglones: elegida.renglones, cabe: legibles.length > 0 };
+    opcion.automatico / opcion.peso > mejor.automatico / mejor.peso ? opcion : mejor);
+  return {
+    puntos: elegida.puntos, puntosPorNombre: elegida.puntosPorNombre,
+    columnas: elegida.columnas, renglones: elegida.renglones, cabe: legibles.length > 0
+  };
 }
 
 /**
@@ -104,27 +182,47 @@ export function medidaDelCartel(nombres: string[], conAcompanantes = false) {
  * cartel); si no, todos los nombres del vuelo seguidos, de a `NOMBRES_POR_HOJA`.
  * Una reserva de 3 con sólo el titular cargado dice «y 2 acompañantes».
  */
-export function hojasDelCartel(grupos: Grupo[], porReserva: boolean): Hoja[] {
+export function hojasDelCartel(grupos: Grupo[], porReserva: boolean, diseno = DISENO_INICIAL): Hoja[] {
   const hojas: Hoja[] = [];
-  function imprimir(nombres: string[], total?: number) {
+  function imprimir(personas: ReturnType<typeof nombresDelCartel>, total?: number) {
+    const nombres = personas.map(p => p.texto);
+    const ids = personas.map(p => p.id);
     const faltantes = Math.max(0, (total ?? nombres.length) - nombres.length);
     let inicio = 0;
     while (inicio < nombres.length) {
-      // Si ni en dos columnas entran al tamaño mínimo, el último nombre pasa a la hoja siguiente.
+      // Cuando el tamaño elegido no entra, continuar en otra hoja.
       let fin = Math.min(inicio + NOMBRES_POR_HOJA, nombres.length);
-      let medida = medidaDelCartel(nombres.slice(inicio, fin), fin === nombres.length && faltantes > 0);
+      let medida = medidaDelCartel(nombres.slice(inicio, fin), fin === nombres.length && faltantes > 0, diseno, ids.slice(inicio, fin));
       while (!medida.cabe && fin > inicio + 1) {
         fin--;
-        medida = medidaDelCartel(nombres.slice(inicio, fin));
+        medida = medidaDelCartel(nombres.slice(inicio, fin), false, diseno, ids.slice(inicio, fin));
+      }
+      const ajustados: string[] = [];
+      if (!medida.cabe && fin === inicio + 1) {
+        // Un nombre aislado puede superar el ancho aun en dos renglones. Ajustarlo al papel evita cortes.
+        const automatico = medidaDelCartel(nombres.slice(inicio, fin), fin === nombres.length && faltantes > 0,
+          { ...diseno, nombresPt: null, individuales: {} });
+        const zona = zonaDelCartel(diseno);
+        const maximo = puntosPara(automatico.renglones, 1,
+          zona.alto - (fin === nombres.length && faltantes > 0 ? ALTO_ACOMPANANTES : 0), zona.ancho);
+        medida = { ...automatico, puntosPorNombre: [Math.max(1, Math.floor(maximo))], columnas: 1, cabe: true };
+        ajustados.push(ids[inicio]);
       }
       hojas.push({
-        nombres: medida.renglones, puntos: medida.puntos, columnas: medida.columnas,
+        nombres: medida.renglones, ids: ids.slice(inicio, fin), puntos: medida.puntos,
+        puntosPorNombre: medida.puntosPorNombre, ajustados, columnas: medida.columnas,
         pasajeros: total ?? fin - inicio, sinNombre: fin === nombres.length ? faltantes : 0
       });
       inicio = fin;
     }
   }
-  if (porReserva) grupos.forEach(grupo => imprimir(grupo.nombres, grupo.total));
-  else imprimir(grupos.flatMap(grupo => grupo.nombres));
+  const personas = nombresDelCartel(grupos);
+  if (porReserva) {
+    let inicio = 0;
+    grupos.forEach(grupo => {
+      imprimir(personas.slice(inicio, inicio + grupo.nombres.length), grupo.total);
+      inicio += grupo.nombres.length;
+    });
+  } else imprimir(personas);
   return hojas;
 }
