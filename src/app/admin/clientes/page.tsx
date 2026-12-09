@@ -90,11 +90,6 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
       notice={notice}
       action={editing ? <Link className="ghost-button" href={`/admin/clientes?anio=${anio}`} prefetch={false}>‹ Todas las agencias</Link> : (
         <>
-          {verPlata ? (
-            <Link className="ghost-button" href={abierto ? `/admin/contabilidad?${new URLSearchParams({ seccion: "viajes", cliente: abierto, ...periodoDeCuenta })}` : "/admin/contabilidad?seccion=viajes"} prefetch={false}>
-              {abierto ? "Ver contabilidad de viajes especiales" : "Contabilidad de viajes especiales"}
-            </Link>
-          ) : null}
           {verPlata && <Link className="ghost-button" href="/admin/clientes/historial">Historial</Link>}
           <Link className="button" href="/admin/clientes?nuevo=1" prefetch={false}>Nueva agencia</Link>
         </>
@@ -235,7 +230,6 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
 
       {editing && vista === "reservas" && <div className="form-actions cc-seccion">
         <Link className="ghost-button" href={`/admin/viajes-especiales/nuevo?cliente=${encodeURIComponent(abierto)}`}>Nuevo viaje especial</Link>
-        {verPlata && <Link className="ghost-button" href={`/admin/contabilidad?${new URLSearchParams({ seccion: "viajes", cliente: abierto, ...periodoDeCuenta })}`}>Contabilidad de viajes especiales</Link>}
       </div>}
       {abierto && (!editing || vista === "reservas") && <ViajesDelCliente nombre={abierto} anio={anio} />}
     </AdminShell>
