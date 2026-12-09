@@ -50,8 +50,12 @@ test("JA3182 usa la programación publicada y conserva la hora manual hasta que 
     const tarjeta = page.locator(`#vuelo-${flight.id}`);
     await expect(tarjeta.locator(".flight-time")).toContainText("15:07");
     await expect(tarjeta.locator(".flight-info-recorrida")).toContainText("11:30 · Coordinada manualmente");
+    const etiquetaManual = tarjeta.getByText("Coordinada manualmente", { exact: true });
+    await expect(etiquetaManual).toHaveCSS("background-color", "rgb(162, 40, 27)");
+    await expect(etiquetaManual).toHaveCSS("color", "rgb(255, 255, 255)");
     await tarjeta.getByRole("button", { name: "Coordinar recorrida del JA3182" }).click();
     const modal = page.getByRole("dialog", { name: "Coordinar recorrida · JA3182" });
+    await expect(modal.getByText("Coordinada manualmente", { exact: true })).toBeVisible();
     await expect(modal.getByLabel("Hora en que los busca")).toHaveValue("10/12/2031 11:30");
     await modal.getByLabel("Hora en que los busca").fill(`${dia}T12:30`);
     await modal.getByRole("button", { name: "Siguiente: naves y choferes" }).click();
@@ -72,6 +76,7 @@ test("JA3182 usa la programación publicada y conserva la hora manual hasta que 
     await expect(modal).toContainText(/Al restaurar.*12:37/);
     await modal.getByRole("button", { name: "Restaurar horario inicial" }).click();
     await expect(tarjeta.locator(".flight-info-recorrida")).toContainText("12:37 · Estimada");
+    await expect(etiquetaManual).toHaveCount(0);
 
     // Una demora operativa mantiene la hora que ya se comunicó a los pasajeros.
     await db.flight.update({ where, data: { estimatedAt: hora("17:37") } });

@@ -72,6 +72,10 @@ function rangoDelDia(fecha: string) {
 
 const hhmm = (d: Date) => new Date(d.getTime() + TZ_OFFSET_MIN * 60000).toISOString().slice(11, 16);
 
+function EtiquetaRecorridaManual() {
+  return <span className="pill aero-recorrida-manual">Coordinada manualmente</span>;
+}
+
 /** Color del estado: lo que hay que mirar, lo que ya pasó, o lo normal. */
 function tonoDelEstado(snapshot: { status: string; scheduledAt: Date; estimatedAt: Date | null }) {
   if (["CANCELLED", "DIVERTED"].includes(snapshot.status)) return "grave";
@@ -264,7 +268,9 @@ export default async function AirportPage({ searchParams }: PageProps) {
           <div className="flight-info-recorrida">
             Inicio de recorrida: {pickupStart ? <>
               <strong>{diaLocal(pickupStart) === diaLocal(v.scheduledAt) ? hhmm(pickupStart) : airportPickupDateTime.format(pickupStart)}</strong>
-              {" · "}{v.pickupStartOverrideAt ? "Coordinada manualmente" : "Estimada"}
+              {v.pickupStartOverrideAt ? (
+                <><span className="aero-separador-manual"> · </span><EtiquetaRecorridaManual /></>
+              ) : " · Estimada"}
             </> : <strong>{v.status === "CANCELLED" || v.status === "DIVERTED" ? "Sin recorrida" : "A confirmar"}</strong>}
           </div>
         )}
@@ -339,7 +345,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
                       <span>
                         <strong>{vuelo.number}</strong> · vuelo {horarioVisibleDelVuelo(vuelo)} · recorrida{" "}
                         {airportPickupDateTime.format(airportPickupStart(vuelo)!)} {vuelo.pickupStartOverrideAt ? <>
-                          (coordinada manualmente)
+                          <EtiquetaRecorridaManual />
                           <br /><small className="muted">Al restaurar · {airportPickupDateTime.format(automaticDeparturePickup(vuelo))}</small>
                         </> : "(estimada)"}
                       </span>

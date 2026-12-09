@@ -169,3 +169,14 @@
 
 .aero-tablero .flight-info-recorrida { font-size: 14px; line-height: 1.4; }
 .aero-tablero .flight-info-recorrida strong { font-variant-numeric: tabular-nums; }
+.pill.aero-recorrida-manual {
+  padding: 3px 9px;
+  vertical-align: middle;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+@container (max-width: 400px) {
+  .aero-separador-manual { display: none; }
+  .flight-info-recorrida .aero-recorrida-manual { display: flex; width: fit-content; margin-top: 4px; }
+}
