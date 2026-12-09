@@ -55,6 +55,7 @@ import { instantesEnHusoArgentino, reporteDeOtroMes } from "@/lib/accounting/fue
 import { ivaInformativoActivo } from "@/lib/accounting/iva";
 import { egresosRecurrentes, etiquetaDeMes, mesesDelRango } from "@/lib/accounting/recurring";
 import { Recurrentes } from "./recurrentes";
+import { Concesiones } from "./concesiones";
 import { saveHorasExtrasAction, setIvaInformativoAction } from "./actions";
 import { cerrarMesAction, createAdvanceAction, createExpenseAction, createSalaryPaymentAction, importarReporteYpfAction, reabrirMesAction, updateAdvanceAction, updateExpenseAction, updateSalaryAction, voidAdvanceAction, voidExpenseAction } from "./actions";
 import { DiaDeContabilidad } from "./dia-de-contabilidad";
@@ -63,6 +64,8 @@ import { comprobantesDe } from "@/lib/accounting/attachments";
 import { ConfigurarHorasExtras, AdelantoDeChofer, AnularAdelanto, AnularEgreso, CerrarMes, EditarAdelanto, EditarEgreso, EditarSueldo, NuevoEgreso, PagoDeSueldo, ReabrirMes } from "./modales";
 import { PendientesPorServicio } from "./pendientes-por-servicio";
 import { ViajesEspecialesEnContabilidad } from "./viajes-especiales";
+import { concesiones } from "@/lib/accounting/concesiones";
+import { schoolUnitDetails } from "@/lib/school-runs/crew";
 import "./contabilidad.css";
 
 type AccountingPageProps = {
@@ -182,7 +185,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   }
   const fichaDeIngreso = (code: string) => `/admin/reservas/${encodeURIComponent(code)}?cobros=${encodeURIComponent(filtrosDeIngreso.toString())}`;
   const periodoIngresos = periodoDeIngresos(params);
-  const muestraCifrasDelMes = seccion !== "viajes" && seccion !== "dia";
+  const muestraCifrasDelMes = seccion !== "viajes" && seccion !== "dia" && seccion !== "concesiones";
   const informeDelMes = muestraCifrasDelMes
     ? getAccountingReport({ period })
     : buildAccountingReport({ reservations: [], expenses: [] });
@@ -306,6 +309,19 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       : [];
   // Un mes que todavía no empezó no tiene nada pendiente: se muestra lo que viene costando, sin reclamo.
   const mesFuturo = mes > argentinaDateKey(new Date()).slice(0, 7);
+  // Concesiones (9-dic): los servicios del mismo rango de doce meses, agrupados por recorrido y tipo.
+  // Se consulta sólo al abrir la sección.
+  const finDeLaVentana = new Date(Date.UTC(period.from.getUTCFullYear(), period.from.getUTCMonth() + 1, 1));
+  const concesionesDelRango = seccion === "concesiones"
+    ? concesiones(await prisma.schoolRun.findMany({
+        where: { serviceDate: { gte: desdeRecurrentes, lt: finDeLaVentana } },
+        orderBy: [{ serviceDate: "desc" }, { routeName: "asc" }],
+        select: {
+          id: true, serviceDate: true, kind: true, routeName: true, shift: true, driverId: true, vehicleId: true,
+          driver: { select: { name: true, email: true } }, vehicle: { select: { name: true } }
+        }
+      }))
+    : [];
   const cierre = await cierreDelMes(mes);
   const cerrado = estaCerrado(cierre);
   // Reabierto con vencimiento: la pantalla lo dice con hora, porque a esa hora vuelve a cerrarse solo.
@@ -1252,6 +1268,15 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
           hrefExport={`/admin/reportes/export?from=${fechaIso(desdeRecurrentes)}&to=${fechaIso(hastaRecurrentes)}`}
           ivaActivo={ivaActivo}
           mesFuturo={mesFuturo}
+        />
+      ) : null}
+
+      {seccion === "concesiones" ? (
+        <Concesiones
+          concesiones={concesionesDelRango}
+          rangoLabel={`${etiquetaDeMes(mesesRecurrentes[0] ?? mes)} – ${etiquetaDeMes(mes)}`}
+          hrefServicio={(concesion) =>
+            `/admin/escolares?${new URLSearchParams({ fecha: concesion.ultimoServicio.toISOString().slice(0, 10), tipo: concesion.tipoCrudo })}`}
         />
       ) : null}
 
