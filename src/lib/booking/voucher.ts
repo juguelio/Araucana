@@ -1,5 +1,7 @@
-import { horaEfectivaDelVuelo, type HorarioDeVuelo } from "@/lib/airport/effective-time";
+import { horaEfectivaDelVuelo } from "@/lib/airport/effective-time";
 import { reliableEstimate } from "@/lib/airport/data-quality";
+import { isPaihuenReservation, paihuenPickupTime } from "@/lib/airport/paihuen";
+import { airportPickupStart } from "@/lib/airport/pickup-start";
 import { lugarDeTerminal } from "./terminals";
 import type { ReservationDetailDto } from "./types";
 
@@ -81,6 +83,7 @@ export type VoucherRow = {
   fecha: string;
   horario: string;
   estimado?: boolean;
+  recorrida?: { fecha: string; horario: string; estimada: boolean };
   inicio: string;
   fin: string;
   observaciones: string;
@@ -123,19 +126,18 @@ export function documentoDelPasajero(passenger: { documentType: string; document
 /** Prefijo del proveedor de pago que representa la tarifa sin cargo por discapacidad. */
 const PROVEEDOR_SIN_CARGO = "disability_document";
 
+type TramoAeropuerto = NonNullable<ReservationDetailDto["airportDetails"]>
+  | NonNullable<NonNullable<ReservationDetailDto["roundTripPartner"]>["airport"]>;
+
 /** Un renglón de la tabla del voucher para un traslado al aeropuerto. */
-function filaDelAeropuerto(airport: {
-  direction?: string | null;
-  flightNumber: string;
-  serviceDate: Date | string;
-  pickupName?: string | null;
-  pickupAddress?: string | null;
-  pickupNotes?: string | null;
-  flight?: HorarioDeVuelo<Date | string> | null;
-}): VoucherRow {
+function filaDelAeropuerto(airport: TramoAeropuerto, vigente: boolean): VoucherRow {
   const instante = airport.flight ? horaEfectivaDelVuelo(airport.flight) : null;
   const fecha = instante ? fechaArgentina(instante) : diaCalendario(airport.serviceDate);
   const horario = instante ? horaArgentina(instante) : "A confirmar";
+  // Una demora del vuelo no cambia la hora de recorrida comunicada al pasajero.
+  const recorrida = vigente && airport.direction === "DEPARTURE" && airport.flight
+    ? paihuenPickupTime(airportPickupStart({ ...airport.flight, direction: airport.direction }), isPaihuenReservation(airport))
+    : null;
   const direccion = airport.pickupAddress ?? null;
   const saleDelAeropuerto = airport.direction === "ARRIVAL";
   // Sin dirección cargada, la partida sale «de San Martín de los Andes», no del aeropuerto: si no, el
@@ -147,7 +149,16 @@ function filaDelAeropuerto(airport: {
   if (airport.pickupName) notas.push(airport.pickupName);
   if (airport.pickupNotes) notas.push(airport.pickupNotes);
 
-  return { fecha, horario, ...(airport.flight && reliableEstimate(airport.flight) ? { estimado: true } : {}), inicio, fin, observaciones: notas.filter(Boolean).join(" · ") };
+  return {
+    fecha, horario,
+    ...(airport.flight && reliableEstimate(airport.flight) ? { estimado: true } : {}),
+    recorrida: recorrida ? {
+      fecha: fechaArgentina(recorrida),
+      horario: horaArgentina(recorrida),
+      estimada: !airport.flight?.pickupStartOverrideAt
+    } : undefined,
+    inicio, fin, observaciones: notas.filter(Boolean).join(" · ")
+  };
 }
 
 /**
@@ -170,7 +181,7 @@ export function buildVoucher(reservation: ReservationDetailDto, now = new Date()
     // Se ordenan como el viaje —la llegada primero, la salida después— sin importar cuál se abrió.
     const tramos = vuelta ? [airport, vuelta] : [airport];
     tramos.sort((a, b) => Number(b.direction === "ARRIVAL") - Number(a.direction === "ARRIVAL"));
-    rows.push(...tramos.map(filaDelAeropuerto));
+    rows.push(...tramos.map(tramo => filaDelAeropuerto(tramo, reservation.status !== "CANCELLED")));
   } else if (chapelco) {
     const notas = [`Regreso incluido desde las 17:00`];
     if (chapelco.pickupNotes) notas.push(chapelco.pickupNotes);

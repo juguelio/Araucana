@@ -153,6 +153,37 @@
   color: var(--ink-soft);
 }
 
+.voucher-recorrida {
+  min-width: 7rem;
+  margin-bottom: 6px;
+  color: var(--primary-deep);
+  font-weight: 600;
+}
+
+.voucher-recorrida span,
+.voucher-recorrida strong {
+  display: block;
+}
+
+.voucher-recorrida strong {
+  font-size: 16px;
+}
+
+@media screen and (max-width: 620px) {
+  .voucher {
+    padding: 20px 16px;
+    overflow-wrap: anywhere;
+  }
+
+  .voucher-servicios {
+    overflow-x: auto;
+  }
+
+  .voucher-tabla {
+    overflow-wrap: normal;
+  }
+}
+
 .voucher-valores dl {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

@@ -109,7 +109,7 @@ export default async function VoucherPage({ params }: VoucherPageProps) {
             <table className="voucher-tabla">
               <thead>
                 <tr>
-                  <th>Fecha</th>
+                  <th>{reservation.bookingMode === "AIRPORT" ? "Fecha del vuelo" : "Fecha"}</th>
                   <th>Horario</th>
                   <th>Lugar de inicio</th>
                   <th>Lugar de finalización</th>
@@ -120,7 +120,16 @@ export default async function VoucherPage({ params }: VoucherPageProps) {
                 {voucher.rows.map((row, indice) => (
                   <tr key={indice}>
                     <td>{row.fecha}</td>
-                    <td>{row.horario}{row.estimado && <small> (est.)</small>}</td>
+                    <td>
+                      {row.recorrida && (
+                        <div className="voucher-recorrida">
+                          {row.recorrida.estimada ? "Inicio estimado de recorrida" : "Inicio de recorrida"}{" "}
+                          {row.recorrida.fecha !== row.fecha && <span>{row.recorrida.fecha}</span>}
+                          <strong>{row.recorrida.horario}</strong>
+                        </div>
+                      )}
+                      {row.recorrida && "Vuelo "}{row.horario}{row.estimado && <small> (est.)</small>}
+                    </td>
                     <td>{row.inicio}</td>
                     <td>{row.fin}</td>
                     <td>{row.observaciones || "-"}</td>

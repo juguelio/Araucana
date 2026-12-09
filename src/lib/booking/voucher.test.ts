@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PAIHUEN_POINT } from "@/lib/airport/paihuen";
 import type { ReservationDetailDto } from "./types";
 import {
   CANCELLATION_POLICY,
@@ -178,7 +179,56 @@ describe("buildVoucher", () => {
     expect(voucher.rows[0].fin).toBe("Los Notros 123");
     expect(voucher.rows[0].fecha).toBe("15/11/2026");
     expect(voucher.rows[0].horario).toBe("12:45");
+    expect(voucher.rows[0].recorrida).toBeUndefined();
     expect(voucher.rows[0].observaciones).toContain("Vuelo AR1657");
+  });
+
+  it("en un OUT demorado distingue el inicio guardado de la hora estimada del vuelo", () => {
+    const [fila] = buildVoucher(reserva({
+      bookingMode: "AIRPORT",
+      airportDetails: {
+        direction: "DEPARTURE", flightNumber: "AR1655", serviceDate: new Date("2026-11-15"),
+        flight: {
+          status: "DELAYED", scheduledAt: new Date("2026-11-15T15:45:00-03:00"),
+          estimatedAt: new Date("2026-11-15T16:30:00-03:00"),
+          pickupStartInitialAt: new Date("2026-11-15T12:37:00-03:00")
+        }
+      }
+    })).rows;
+
+    expect(fila.recorrida).toEqual({ fecha: "15/11/2026", horario: "12:37", estimada: true });
+    expect(fila.horario).toBe("16:30");
+    expect(fila.estimado).toBe(true);
+  });
+
+  it("respeta la recorrida coordinada para la noche anterior al vuelo", () => {
+    const [fila] = buildVoucher(reserva({
+      bookingMode: "AIRPORT",
+      airportDetails: {
+        direction: "DEPARTURE", flightNumber: "PRV", serviceDate: new Date("2026-11-15"),
+        flight: {
+          status: "SCHEDULED", scheduledAt: new Date("2026-11-15T01:15:00-03:00"), estimatedAt: null,
+          pickupStartInitialAt: new Date("2026-11-14T22:45:00-03:00"),
+          pickupStartOverrideAt: new Date("2026-11-14T23:10:00-03:00")
+        }
+      }
+    })).rows;
+
+    expect(fila.recorrida).toEqual({ fecha: "14/11/2026", horario: "23:10", estimada: false });
+    expect(fila.fecha).toBe("15/11/2026");
+    expect(fila.horario).toBe("01:15");
+  });
+
+  it.each(["CANCELLED", "DIVERTED", null])("omite la recorrida si el vuelo está cancelado, desviado o ausente (%s)", status => {
+    const [fila] = buildVoucher(reserva({
+      bookingMode: "AIRPORT",
+      airportDetails: {
+        direction: "DEPARTURE", flightNumber: "AR1655", serviceDate: new Date("2026-11-15"),
+        flight: status ? { status, scheduledAt: new Date("2026-11-15T15:45:00-03:00"), estimatedAt: null } : null
+      }
+    })).rows;
+    expect(fila.recorrida).toBeUndefined();
+    if (!status) expect(fila.horario).toBe("A confirmar");
   });
 
   it("calcula el saldo con lo efectivamente registrado y no con el total", () => {
@@ -344,10 +394,36 @@ describe("buildVoucher en el ida y vuelta", () => {
     expect(voucher.rows[0].inicio).toContain("Chapelco");
     expect(voucher.rows[0].fin).toBe("Mariano Moreno 829");
     expect(voucher.rows[0].observaciones).toContain("AR1654");
+    expect(voucher.rows[0].recorrida).toBeUndefined();
     // DEPARTURE es la vuelta: sale del domicilio y termina en el aeropuerto.
     expect(voucher.rows[1].inicio).toBe("Los Notros 120");
     expect(voucher.rows[1].fin).toContain("Chapelco");
     expect(voucher.rows[1].observaciones).toContain("AR1655");
+    expect(voucher.rows[1].recorrida).toEqual({ fecha: "18/12/2026", horario: "12:40", estimada: true });
+  });
+
+  it("en Paihuén muestra el mismo retiro adelantado al abrir cualquiera de los dos tramos", () => {
+    const ida = tramo("ARRIVAL", "AR1654", "2026-12-15T15:20:00Z", "Mariano Moreno 829");
+    const vuelta = {
+      ...tramo("DEPARTURE", "AR1655", "2026-12-18T18:10:00Z", "Ruta 40"),
+      pickupLatitude: PAIHUEN_POINT[0], pickupLongitude: PAIHUEN_POINT[1]
+    };
+    for (const [actual, otro] of [[ida, vuelta], [vuelta, ida]]) {
+      const voucher = buildVoucher(reserva({
+        bookingMode: "AIRPORT",
+        airportDetails: actual,
+        roundTripPartner: { code: "ARC-2611-OTRO", shortCode: "OTRO1234", direction: otro.direction, airport: otro }
+      }));
+      expect(voucher.rows[1].recorrida?.horario).toBe("12:25");
+    }
+  });
+
+  it("omite la recorrida en una reserva OUT cancelada", () => {
+    const voucher = buildVoucher(reserva({
+      bookingMode: "AIRPORT", status: "CANCELLED",
+      airportDetails: tramo("DEPARTURE", "AR1655", "2026-12-18T18:10:00Z", "Los Notros 120")
+    }));
+    expect(voucher.rows[0].recorrida).toBeUndefined();
   });
 
   it("ordena la ida antes de la vuelta aunque se abra el voucher de la vuelta", () => {

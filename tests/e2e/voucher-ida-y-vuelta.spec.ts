@@ -26,7 +26,13 @@ test.beforeAll(async () => {
     id: roundTripId, number: `${tramos.ida.flight}-${roundTripId.slice(0, 6)}`, direction: "ARRIVAL", origin: "AEP", destination: "CPC",
     scheduledAt: new Date(`${tramos.ida.day}T13:05:00-03:00`)
   } });
+  const vuelta = await db.flight.create({ data: {
+    id: `${roundTripId}-out`, number: `${tramos.vuelta.flight}-${roundTripId.slice(0, 6)}`, direction: "DEPARTURE", origin: "CPC", destination: "AEP",
+    scheduledAt: new Date(`${tramos.vuelta.day}T15:10:00-03:00`),
+    pickupStartOverrideAt: new Date(`${tramos.vuelta.day}T12:17:00-03:00`)
+  } });
   for (const tramo of Object.values(tramos)) {
+    const vuelo = tramo.direction === "ARRIVAL" ? ida : vuelta;
     const route = await db.travelRoute.create({ data: {
       slug: `voucher-${tramo.direction.toLowerCase()}-${roundTripId}`, from: "Aeropuerto", to: "Ciudad", via: "Ruta 234", durationMin: 30,
       priceCents: 1200000, category: "aeropuerto", description: "Prueba aislada", stops: [], bookingMode: "AIRPORT"
@@ -36,13 +42,13 @@ test.beforeAll(async () => {
       code: tramo.code, shortCode: tramo.shortCode, roundTripId, bookingMode: "AIRPORT", status: tramo.paid ? "CONFIRMED" : "PENDING_PAYMENT",
       passengerCount: 1, totalCents: 1200000, currency: "ARS", passengerId: passenger.id,
       payment: { create: { provider: "MANUAL", status: tramo.paid ? "APPROVED" : "PENDING", amountCents: 1200000, currency: "ARS" } },
-      airportDetails: { create: { flightNumber: tramo.paid ? ida.number : tramo.flight, flightId: tramo.paid ? ida.id : null, direction: tramo.direction, serviceDate: new Date(`${tramo.day}T03:00:00Z`) } }
+      airportDetails: { create: { flightNumber: vuelo.number, flightId: vuelo.id, direction: tramo.direction, serviceDate: new Date(`${tramo.day}T03:00:00Z`) } }
     } });
   }
 });
 test.afterAll(async () => {
   await db.reservation.deleteMany({ where: { roundTripId } });
-  await db.flight.deleteMany({ where: { id: roundTripId } });
+  await db.flight.deleteMany({ where: { id: { in: [roundTripId, `${roundTripId}-out`] } } });
   await db.travelRoute.deleteMany({ where: { slug: { endsWith: roundTripId } } });
   await db.passenger.deleteMany({ where: { email: passengerEmail } });
   await db.auditLog.deleteMany({ where: { actorEmail: adminEmail } });
@@ -57,6 +63,9 @@ test("el voucher de cualquiera de los tramos trae los dos, con el total del viaj
     await expect(filas).toHaveCount(2);
     await expect(filas.nth(0)).toContainText("JA3181");
     await expect(filas.nth(1)).toContainText("AR1655");
+    await expect(filas.nth(0).locator(".voucher-recorrida")).toHaveCount(0);
+    await expect(filas.nth(1).locator(".voucher-recorrida")).toHaveText("Inicio de recorrida 12:17");
+    await expect(filas.nth(1)).toContainText("Vuelo 15:10");
     // La vuelta sin dirección cargada sale de la ciudad, no «Aeropuerto → Aeropuerto».
     await expect(filas.nth(1)).toContainText("San Martín de los Andes");
 
@@ -66,6 +75,8 @@ test("el voucher de cualquiera de los tramos trae los dos, con el total del viaj
     await expect(page.locator(".voucher-ida-vuelta")).toContainText("Ida y vuelta");
   }
   await page.screenshot({ path: "/tmp/araucana-voucher-ida-vuelta.png", fullPage: true });
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByText("12:17", { exact: true })).toBeVisible();
 });
 
 test("al cargar o borrar una estimación coinciden el tablero, la orden de servicio, las reservas y los vouchers", async ({ page }) => {

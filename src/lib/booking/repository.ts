@@ -743,6 +743,8 @@ async function tramoCompanero(client: BookingTransactionClient, roundTripId: str
           serviceDate: true,
           pickupName: true,
           pickupAddress: true,
+          pickupLatitude: true,
+          pickupLongitude: true,
           pickupNotes: true,
           flight: {
             select: { ...camposHorarioDeVuelo, status: true, pickupStartInitialAt: true, pickupStartOverrideAt: true }
@@ -774,6 +776,8 @@ async function tramoCompanero(client: BookingTransactionClient, roundTripId: str
           serviceDate: airport.serviceDate,
           pickupName: airport.pickupName ?? null,
           pickupAddress: airport.pickupAddress ?? null,
+          pickupLatitude: airport.pickupLatitude,
+          pickupLongitude: airport.pickupLongitude,
           pickupNotes: airport.pickupNotes ?? null,
           flight: airport.flight ? { ...airport.flight, estimatedAt: reliableEstimate(airport.flight) } : null
         }
