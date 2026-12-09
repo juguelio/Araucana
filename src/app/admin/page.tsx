@@ -20,6 +20,7 @@ import { countAdminReservations, listPublicRoutes } from "@/lib/booking/reposito
 import { getAdminOperationsSummary } from "@/lib/booking/operations";
 import { plataPorMoneda } from "@/lib/clients/clientes-corporativos";
 import { enPesos } from "@/app/admin/clientes/corporativos/formato";
+import { wherePedidoWebPendiente } from "@/lib/special-trips/pedido-web";
 import "./panel.css";
 import "./panel-jornada.css";
 
@@ -82,7 +83,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   const [desde, hasta] = vista === "dia" ? [sumarDias(dia, -1), sumarDias(dia, 1)]
     : vista === "semana" ? [lunes, sumarDias(lunes, 6)] : [diasDelMes(dia)[0], diasDelMes(dia).at(-1)!];
 
-  const [servicios, { naves, choferes }, traslados, vencimientos, ausencias, alertas, rutas, reservas, operaciones, viajesEspeciales] = await Promise.all([
+  const [servicios, { naves, choferes }, traslados, vencimientos, ausencias, alertas, rutas, reservas, operaciones, viajesEspeciales, pedidosWeb] = await Promise.all([
     cargarJornada(desde, hasta), opcionesParaAsignar(), vista === "dia" ? cargarTraslados() : {}, cargarVencimientos(desde, hasta),
     cargarAusencias(desde, hasta), prisma.panelAlert.findMany({
       where: { resolvedAt: null, fromDay: { lte: new Date((vista === "dia" ? dia : hasta) + "T00:00:00Z") } },
@@ -95,7 +96,9 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
       where: { serviceDate: { gte: new Date(Date.UTC(Number(dia.slice(0, 4)), Number(dia.slice(5, 7)) - 1, 1)),
                               lt: new Date(Date.UTC(Number(dia.slice(0, 4)), Number(dia.slice(5, 7)), 1)) } },
       select: { id: true, status: true, billingMode: true, currency: true, totalCents: true, payments: true, serviceDate: true, client: true, invoice: true }
-    })
+    }),
+    // Pedidos de viaje especial que entraron por la web y todavía esperan cotización (8-dic).
+    prisma.specialTrip.count({ where: wherePedidoWebPendiente() })
   ]);
 
   const href = (en: string, tipo = vista, rubro = area) => hrefPanel(en, tipo, rubro, recursos, busqueda);
@@ -135,7 +138,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
         <a className="table-link" href="#alertas">Alertas</a>
       </nav>
     </div>
-    <AccesosRapidos operaciones={operaciones} flota={{
+    <AccesosRapidos operaciones={operaciones} pedidosWeb={pedidosWeb} flota={{
       navesRestringidas: Object.keys(restricciones.naves).length,
       choferesNoDisponibles: new Set([...Object.keys(restricciones.choferes),
         ...ausencias.filter((a) => a.aprobada && a.desde <= foco && foco <= a.hasta).map((a) => a.driverId)]).size

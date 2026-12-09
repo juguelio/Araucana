@@ -9,6 +9,7 @@ import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { dateOnly, localInput, statuses, tripContactLabel } from "@/lib/special-trips/data";
+import { PREFIJO_PEDIDO_WEB, wherePedidoWebPendiente } from "@/lib/special-trips/pedido-web";
 import { dayInterval } from "@/lib/special-trips/conflicts";
 import { cantidadDias, esDeVariosDias, estadoDelDia, etiquetaRango, whereSolapa } from "@/lib/special-trips/rango";
 import {
@@ -24,7 +25,7 @@ import "./listado.css";
 import { papelesDeChofer } from "@/lib/fleet/papeles";
 
 const porPagina = 50;
-const claves = ["vista", "mes", "q", "estado", "nave", "semana", "pagina", "orden", "dir"] as const;
+const claves = ["vista", "mes", "q", "estado", "nave", "semana", "pagina", "orden", "dir", "pedido"] as const;
 
 /** Columnas ordenables (issue #192). «Nave» no: un viaje puede tener varias asignadas. */
 const COLUMNAS = ["fecha", "cliente", "destino", "pax", "estado"] as const;
@@ -78,6 +79,8 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
   const q = value("q");
   const status = Object.hasOwn(statuses, value("estado")) ? value("estado") : "";
   const vehicleId = value("nave");
+  /** Chip «Pedidos web»: sólo los que entraron desde /rutas y esperan cotización. */
+  const soloPedidosWeb = value("pedido") === "web";
   const week = dateOnly(value("semana")) ?? hoy;
   const weekKey = (days: number) => claveDia(sumarDias(week, days));
   const { startsAt } = dayInterval(weekKey(0));
@@ -99,7 +102,8 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
         { contactPhone: { contains: q } },
         { contact: { contains: q, mode: "insensitive" as const } }
       ] }] : []),
-      ...(vehicleId ? [{ assignments: { some: { vehicleId } } }] : [])
+      ...(vehicleId ? [{ assignments: { some: { vehicleId } } }] : []),
+      ...(soloPedidosWeb ? [wherePedidoWebPendiente()] : [])
     ]
   };
   // La vista (o el mes) fija el sentido de la fecha; un encabezado clickeado lo reemplaza.
@@ -120,11 +124,12 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
       orderBy: { startsAt: "asc" }, include: { trip: { select: { client: true, status: true } } }
     }),
     // Los números de las vistas, en una sola consulta: cada count suelto es otro viaje de ida y vuelta a la base.
-    prisma.$queryRaw<{ hoy: number; semana: number; pendientes: number; sinnave: number; total: number }[]>`
+    prisma.$queryRaw<{ hoy: number; semana: number; pendientes: number; sinnave: number; total: number; pedidosweb: number }[]>`
       select
         count(*) filter (where t."serviceDate" <= ${claveDia(hoy)}::date and coalesce(t."endDate", t."serviceDate") >= ${claveDia(hoy)}::date)::int as hoy,
         count(*) filter (where t."serviceDate" < ${claveDia(semanaFin)}::date and coalesce(t."endDate", t."serviceDate") >= ${claveDia(hoy)}::date)::int as semana,
         count(*) filter (where t.status = 'PENDING')::int as pendientes,
+        count(*) filter (where t.status = 'PENDING' and t."notes" like ${PREFIJO_PEDIDO_WEB + "%"})::int as pedidosweb,
         count(*) filter (where t.status = 'CONFIRMED' and coalesce(t."endDate", t."serviceDate") >= ${claveDia(hoy)}::date
           and not exists (select 1 from "SpecialTripAssignment" a where a."tripId" = t.id))::int as sinnave,
         count(*)::int as total
@@ -135,7 +140,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
   const crew = drivers.map(d => ({ id: d.id, name: d.name ?? d.email, email: d.email, ...papelesDeChofer(d) }));
   const naves = new Map(vehicles.map((v) => [v.id, v.name]));
   const meses = mesesConViajes(dias.map((d) => ({ serviceDate: d.serviceDate, count: d._count._all })));
-  const n = conteos[0] ?? { hoy: 0, semana: 0, pendientes: 0, sinnave: 0, total: 0 };
+  const n = conteos[0] ?? { hoy: 0, semana: 0, pendientes: 0, sinnave: 0, total: 0, pedidosweb: 0 };
   const numeros: Partial<Record<Vista, number>> = { hoy: n.hoy, semana: n.semana, pendientes: n.pendientes, sinNave: n.sinnave, todos: n.total };
   const url = (changes: Partial<Record<typeof claves[number], string>>) => {
     const query = new URLSearchParams({ modo: "listado" });
@@ -165,6 +170,14 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
             {vistas[v]}{numeros[v] !== undefined && <small>{numeros[v]}</small>}
           </Link>
         </li>)}
+        {/* Los que entraron por la web y esperan cotización: el número es lo que mira la oficina. */}
+        <li>
+          <Link href={url({ pedido: soloPedidosWeb ? "" : "web", vista: "todos", pagina: "" })}
+            className={`dia-chip${soloPedidosWeb ? " activo" : ""}`} aria-current={soloPedidosWeb ? "page" : undefined}
+            data-alerta={!!n.pedidosweb || undefined}>
+            Pedidos web <small>{n.pedidosweb}</small>
+          </Link>
+        </li>
       </ul>
       {/* En el celular los filtros se pliegan; la casilla (sin JS) los deja abiertos si hay alguno activo. */}
       <input className="vesp-filtros-toggle" id="vesp-filtros-toggle" type="checkbox" defaultChecked={Boolean(q || status || vehicleId || mes)} />

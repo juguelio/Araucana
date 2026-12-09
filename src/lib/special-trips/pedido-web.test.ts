@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codigoDePedido, esPedidoWeb, pedidoEspecialSchema, PedidoEspecialError, pedidosEspecialesHabilitados, viajeDelPedido, type PedidoEspecial } from "./pedido-web";
+import { codigoDePedido, esPedidoWeb, PREFIJO_PEDIDO_WEB, pedidoEspecialSchema, PedidoEspecialError, pedidosEspecialesHabilitados, viajeDelPedido, wherePedidoWebPendiente, type PedidoEspecial } from "./pedido-web";
 
 const ahora = new Date("2026-12-08T15:00:00Z"); // 12:00 en Argentina
 const base: PedidoEspecial = {
@@ -71,5 +71,15 @@ describe("codigoDePedido y esPedidoWeb", () => {
     expect(esPedidoWeb({ notes: "Pedido web PED-00ABCD · recibido …" })).toBe(true);
     expect(esPedidoWeb({ notes: "Pedido web de la escuela" })).toBe(false);
     expect(esPedidoWeb({ notes: null })).toBe(false);
+  });
+});
+
+describe("wherePedidoWebPendiente", () => {
+  it("pide sólo los pendientes con la marca de la web", () => {
+    expect(wherePedidoWebPendiente()).toEqual({ status: "PENDING", notes: { startsWith: "Pedido web PED-" } });
+  });
+  it("el mismo prefijo sirve para el filtro del listado y para reconocer la fila", () => {
+    expect(PREFIJO_PEDIDO_WEB).toBe("Pedido web PED-");
+    expect(esPedidoWeb({ notes: `${PREFIJO_PEDIDO_WEB}4D3E2F · recibido 2026-12-08 12:00` })).toBe(true);
   });
 });

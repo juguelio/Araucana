@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
 import { argentina, dateOnly, emptyLeg, localDateTime, localInput, MAX_PUBLIC_TRIP_POINTS, type Leg } from "./data";
 import { leerRango } from "./rango";
@@ -114,5 +115,16 @@ export function viajeDelPedido(pedido: PedidoEspecial, ahora = new Date()) {
 
 /** Un viaje especial que entró como pedido desde la web. */
 export function esPedidoWeb(trip: { notes: string | null }) {
-  return Boolean(trip.notes?.startsWith(`${MARCA_PEDIDO_WEB} PED-`));
+  return Boolean(trip.notes?.startsWith(PREFIJO_PEDIDO_WEB));
+}
+
+/** Prefijo de la observación de un pedido web: `Pedido web PED-XXXXXX · recibido … · importe a cotizar.` */
+export const PREFIJO_PEDIDO_WEB = `${MARCA_PEDIDO_WEB} PED-`;
+
+/**
+ * La consulta de los pedidos web que todavía esperan respuesta: es lo que muestran el Panel y el
+ * listado de viajes especiales. El estado es lo que los saca de la lista cuando la oficina lo cotiza.
+ */
+export function wherePedidoWebPendiente(): Prisma.SpecialTripWhereInput {
+  return { status: "PENDING", notes: { startsWith: PREFIJO_PEDIDO_WEB } };
 }

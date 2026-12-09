@@ -12,10 +12,12 @@ type Operaciones = Awaited<ReturnType<typeof getAdminOperationsSummary>>;
  * Lo que se abre todos los días, a un toque (3-dic: «que el Panel sea un atajo a todo el sistema»).
  * Son enlaces a pantallas que ya existen; los que tienen algo para atender se marcan.
  */
-export function AccesosRapidos({ operaciones, flota }: {
+export function AccesosRapidos({ operaciones, flota, pedidosWeb = 0 }: {
   operaciones: Operaciones;
   /** Naves con papeles vencidos y choferes ausentes o con papeles vencidos, al día que se mira. */
   flota?: { navesRestringidas: number; choferesNoDisponibles: number };
+  /** Pedidos de viaje especial que entraron por la web y todavía esperan cotización. */
+  pedidosWeb?: number;
 }) {
   const { receiptsPending, flightsWithoutVehicle, flightsWithoutVehicleProximos } = operaciones;
   const navesRestringidas = flota?.navesRestringidas ?? 0;
@@ -39,6 +41,11 @@ export function AccesosRapidos({ operaciones, flota }: {
       <Link className="panel-quick-link" href="/admin/viajes-especiales/nuevo">
         <strong>Nuevo viaje especial</strong>
         <span>Presupuesto, recorrido y naves</span>
+      </Link>
+      {/* Pedidos que dejó el pasajero en la web: entran como viaje especial y hay que cotizarlos. */}
+      <Link className="panel-quick-link" href="/admin/viajes-especiales?modo=listado&pedido=web" data-alerta={pedidosWeb > 0 || undefined}>
+        <strong>Pedidos web</strong>
+        <span>{pedidosWeb === 0 ? "Nada para cotizar" : `${pedidosWeb} para cotizar`}</span>
       </Link>
       <Link className="panel-quick-link" href="/admin/reservas?payment=receipt-pending" data-alerta={receiptsPending.count > 0 || undefined}>
         <strong>Comprobantes</strong>
