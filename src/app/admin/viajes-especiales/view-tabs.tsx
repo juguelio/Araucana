@@ -36,7 +36,7 @@ export function SpecialTripsViewTabs({ active, fecha }: { active: SpecialTripsVi
   const byDriver = get("vista") === "chofer";
   const groupingSuffix = byDriver ? "&vista=chofer" : "";
   const dia = `${specialTripsPath}/dia?fecha=${date}`;
-  const listado = specialTripsViewHref("listado", getWithWeek) + (active === "mes" ? `&mes=${date.slice(0, 7)}` : "");
+  const listado = specialTripsViewHref("listado", getWithWeek) + "&vista=todos" + (active === "mes" ? `&mes=${date.slice(0, 7)}` : "");
   const calendar = active === "mes" || active === "calendario";
   return <>
     <SelectorDeVista

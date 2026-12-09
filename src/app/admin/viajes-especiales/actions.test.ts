@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { addTripPayment, cancelTrip, saveTrip } from "./actions";
+import { addTripPayment, cancelTrip, changeTripStatus, saveTrip } from "./actions";
 import { emptyLeg, tripPaymentTotals, type PaymentInput } from "@/lib/special-trips/data";
 
 const db = vi.hoisted(() => ({
@@ -48,6 +48,31 @@ beforeEach(() => {
 
 const version = "2026-12-02T00:00:00.000Z";
 const trip = { id: "viaje", client: "Grupo", status: "CONFIRMED", payments: [deposit], updatedAt: new Date(version) };
+
+it("cambia sólo el estado desde la agenda y registra el cambio con la versión vigente", async () => {
+  db.findUnique.mockResolvedValue(trip);
+  const updated = { ...trip, status: "COMPLETED" };
+  db.update.mockResolvedValue(updated);
+  const form = new FormData();
+  form.set("status", "COMPLETED");
+  form.set("client", "Otro cliente");
+  expect(await changeTripStatus(trip.id, version, {}, form)).toEqual({});
+  expect(db.lock).toHaveBeenCalledBefore(db.findUnique);
+  expect(db.update).toHaveBeenCalledWith({ where: { id: trip.id }, data: { status: "COMPLETED" } });
+  expect(db.audit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: "UPDATE", before: trip, after: updated }));
+});
+
+it.each([
+  ["CONFIRMED", "INVALID", version], ["CONFIRMED", "CANCELLED", version],
+  ["CANCELLED", "PENDING", version], ["CONFIRMED", "PENDING", "otra versión"]
+])("rechaza un cambio rápido de %s a %s que requiere revisión", async (current, next, revision) => {
+  db.findUnique.mockResolvedValue({ ...trip, status: current });
+  const form = new FormData();
+  form.set("status", next);
+  expect((await changeTripStatus(trip.id, revision, {}, form)).error).toBeTruthy();
+  expect(db.update).not.toHaveBeenCalled();
+  expect(db.audit).not.toHaveBeenCalled();
+});
 
 it.each([null, "", "  \n ", "a".repeat(1001)])("exige un motivo válido para cancelar", async (reason) => {
   const form = new FormData();

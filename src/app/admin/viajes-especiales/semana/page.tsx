@@ -49,6 +49,7 @@ export default async function SpecialTripsWeekPage({ searchParams }: {
 
   return (
     <AdminShell title="Viajes especiales" eyebrow={ROTULO_DE_SERVICIOS} role={user.role}
+      notice={typeof params.notice === "string" ? params.notice : undefined}
       action={<Link className="button" href={`${base}/nuevo`}>Nuevo viaje</Link>}>
       <section className={styles.week} aria-label="Calendario de viajes especiales">
         <div className={styles.views}><SpecialTripsViewTabs active="calendario" /></div>

@@ -1,75 +1,62 @@
-/* === Listado de viajes especiales: vistas rápidas, meses, grupos por día === */
-.vesp-vistas { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding: 0; list-style: none; }
-.vesp-vistas .dia-chip { text-transform: none; display: inline-flex; gap: 6px; align-items: center; }
-.vesp-vistas .dia-chip small { font-weight: 700; color: var(--ink-muted); }
-.vesp-vistas .dia-chip[data-alerta="true"] small { color: var(--accent); }
-.vesp-filtros { align-items: end; }
-.vesp-filtros .dia-field { padding-top: 10px; }
-.vesp-meses { margin-bottom: 0; }
-.vesp-grupo th { padding-top: 18px; color: var(--primary); font-size: 13px; font-weight: 800; letter-spacing: 0; text-transform: none; }
-.vesp-tabla td[data-hoy="true"] { color: var(--accent); }
-.vesp-tabla td[data-hoy="true"] strong, .vesp-num strong { font-weight: 800; }
-.vesp-tabla td { vertical-align: top; }
-.vesp-tabla .vesp-cliente { font-weight: 700; }
-.vesp-tabla .vesp-cliente small { display: block; font-weight: 500; color: var(--ink-muted); }
-.vesp-tabla .vesp-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.vesp-tabla .vesp-nave { color: var(--ink-muted); }
-.vesp-tabla .vesp-nave strong { color: var(--ink); font-weight: 600; }
-.vesp-resumen { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin: 0 0 8px; color: var(--ink-muted); font-size: 13px; }
+.vesp-herramientas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  margin: 18px 0 22px;
+}
+.vesp-vistas { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 2px 0; list-style: none; }
+.vesp-vistas .dia-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 8px 9px; min-height: 38px;
+  font-size: 13px; letter-spacing: 0; text-transform: none; border-radius: 10px;
+}
+.vesp-vistas .dia-chip small { font-weight: 700; color: var(--ink-muted); font-size: 12px; }
+.vesp-vistas .dia-chip[data-alerta="true"] small { color: var(--accent-deep); }
+.vesp-vistas .dia-chip[aria-current], .vesp-vistas .dia-chip[aria-current] small { color: white; background: var(--primary); border-color: var(--primary); }
+.vesp-vistas .dia-chip[aria-current] { box-shadow: none; }
+.vesp-filtros-toggle { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.vesp-filtros-toggle:focus-visible + label { outline: 2px solid var(--primary); outline-offset: 2px; }
+.vesp-filtros-toggle:not(:checked) ~ .vesp-filtros { display: none; }
+.vesp-filtros-summary { cursor: pointer; }
+.vesp-filtros-toggle:checked + .vesp-filtros-summary { background: var(--primary-soft); border-color: var(--primary); }
+.vesp-herramientas .vesp-filtros {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(155px, 1fr) minmax(200px, 1.65fr) 1fr 1fr auto;
+  align-items: end; gap: 12px; margin: 0; padding: 16px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+}
+.vesp-filtros > *, .vesp-filtros select { min-width: 0; }
+.vesp-filtros .inline-actions { align-items: center; }
+.vesp-filtros .inline-actions a { color: var(--primary); font-weight: 700; font-size: 13px; }
+.vesp-meses { grid-column: 1 / -1; min-width: 0; margin: 0; }
+.vesp-meses .dia-tira { max-width: 100%; overflow-x: auto; }
+.vesp-resumen, .vesp-resumen > div, .vesp-resumen nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.vesp-resumen { justify-content: space-between; margin: 0 0 14px; font-size: 13px; color: var(--ink-soft); }
+.vesp-resumen h2 { margin: 0; font: 750 21px/1.2 var(--body); color: var(--ink); }
+.vesp-resumen nav { gap: 4px; }
+.vesp-resumen nav a { padding: 7px 9px; border-radius: 8px; font-weight: 600; }
+.vesp-resumen nav a:hover, .vesp-resumen nav a[aria-current] { background: var(--primary-soft); color: var(--primary-deep); }
+.vesp-grupo + .vesp-grupo { margin-top: 24px; }
+.vesp-grupo > h3 { margin: 0 0 10px; color: var(--ink-soft); font: 700 14px/1.3 var(--body); }
+.vesp-grupo > h3::first-letter { text-transform: uppercase; }
 .vesp-agenda ul { margin: 4px 0 12px; padding-left: 18px; }
 .vesp-agenda li { margin: 4px 0; }
 .vesp-agenda summary { cursor: pointer; font-weight: 700; color: var(--primary); }
-
-/* --- «Falta: nave, precio…» debajo del estado, para no abrir la ficha a ver qué le falta al viaje --- */
-.vesp-falta { display: block; margin-top: 4px; font-size: 11px; font-weight: 700; color: var(--accent); }
-
-/* --- Filtros plegables en el celular (en escritorio siempre abiertos) --- */
-.vesp-filtros-toggle { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.vesp-filtros-summary { display: none; }
-.vesp-filtros-activos { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--primary); color: #fff; font-size: 10px; letter-spacing: .06em; }
-
-/* --- Celular: cada viaje es una tarjeta con rótulos; los meses quedan como títulos --- */
-@media (max-width: 760px) {
-  .vesp-filtros-summary { display: flex; align-items: center; min-height: 28px; cursor: pointer; margin: 0; color: var(--ink-muted); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
-  .vesp-filtros-summary::after { content: "▾"; margin-left: auto; font-size: 14px; }
-  .admin-section:has(.vesp-filtros-toggle:checked) .vesp-filtros-summary { margin-bottom: 12px; }
-  .admin-section:has(.vesp-filtros-toggle:checked) .vesp-filtros-summary::after { content: "▴"; }
-  .admin-section:not(:has(.vesp-filtros-toggle:checked)) .vesp-filtros { display: none; }
-
-  .table-scroll:has(.vesp-tabla) { overflow: visible; }
-  .table-scroll .vesp-tabla { min-width: 0; width: 100%; display: block; background: transparent; }
-  .vesp-tabla thead { display: none; }
-  .vesp-tabla tbody { display: grid; gap: 10px; margin-bottom: 14px; }
-  .vesp-tabla tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
-  .vesp-tabla tr[data-pendientes="true"] { border-color: var(--accent); }
-  .vesp-tabla tr.vesp-grupo-titulo { display: block; padding: 6px 0 0; border: 0; background: transparent; }
-  .vesp-tabla tr.vesp-grupo-titulo th { padding: 0; }
-  .vesp-tabla td { display: block; min-width: 0; padding: 0; border: 0; white-space: normal; }
-  .vesp-tabla td::before { content: attr(data-label); display: block; margin-bottom: 1px; color: var(--ink-muted); font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-  .vesp-tabla td[data-label="Fecha"]::before, .vesp-tabla td[data-label="Cliente"]::before,
-  .vesp-tabla td[data-label="Estado"]::before, .vesp-tabla td[data-label="Acciones"]::before { display: none; }
-  .vesp-tabla td[data-label="Fecha"] { grid-column: 1; order: -3; font-size: 12px; color: var(--ink-muted); }
-  .vesp-tabla td[data-label="Estado"] { grid-column: 2; grid-row: 1 / span 2; order: -3; justify-self: end; text-align: right; }
-  .vesp-tabla td[data-label="Cliente"] { grid-column: 1; order: -2; font-size: 16px; }
-  .vesp-tabla td[data-label="Destino o servicio"] { grid-column: 1 / -1; order: -1; }
-  .vesp-tabla td[data-label="Acciones"] { grid-column: 1 / -1; padding-top: 6px; border-top: 1px dashed var(--line); }
-  .vesp-tabla .vesp-num { white-space: normal; }
-  .vesp-vistas { gap: 6px; }
-  /* La tira de meses desplaza dentro de su caja, no la página. */
-  .vesp-meses { min-width: 0; max-width: 100%; }
-  .vesp-meses .dia-tira { max-width: 100%; }
+@container (max-width: 900px) {
+  .vesp-herramientas .vesp-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vesp-filtros .inline-actions { grid-column: 1 / -1; }
 }
-@media (max-width: 760px) {
-  /* El «Falta:» no le quita ancho al cliente: va debajo de la etiqueta, en su columna. */
-  .vesp-tabla tr { grid-template-columns: minmax(0, 1fr) minmax(0, 46%); }
-  .vesp-tabla td[data-label="Estado"] .vesp-falta { text-align: right; }
+@container (max-width: 650px) {
+  .vesp-herramientas { gap: 10px; margin: 12px 0 16px; align-items: center; }
+  .vesp-vistas { overflow-x: auto; flex-wrap: nowrap; }
+  .vesp-vistas li:has([aria-current]) { order: -1; }
+  .vesp-vistas .dia-chip { white-space: nowrap; }
+  .vesp-resumen { margin-bottom: 8px; }
+  .vesp-resumen nav { width: 100%; justify-content: space-between; gap: 2px; }
+  .vesp-resumen nav a { padding: 7px 4px; font-size: 12px; }
+  .vesp-herramientas .vesp-filtros { padding: 12px; }
+  .vesp-filtros > :is(label:first-of-type, div:first-of-type) { grid-column: 1 / -1; }
 }
-
-/* Viajes de varios días: el rango y, abajo, «En viaje · día 2 de 5» o la cantidad de días. */
-.vesp-tabla .vesp-rango { display: block; margin-top: 2px; color: var(--ink-muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
-.vesp-tabla td[data-hoy="true"] .vesp-rango { color: var(--accent); }
-
-/* Lo que falta en la fila del día (patrón común, 24-nov): en el color de alerta, sin botón al lado. */
 .vesp-falta-dato { color: var(--accent-deep); font-weight: 700; }
 .vesp-acciones-dia { align-items: center; gap: 6px; }
 @media (min-width: 761px) {

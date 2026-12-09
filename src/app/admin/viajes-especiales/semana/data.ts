@@ -18,6 +18,25 @@ export function readTripCalendarFilters(get: (key: string) => unknown) {
 
 const time = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Salta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const detail = (count: number) => `${count} ${count === 1 ? "pasajero" : "pasajeros"}`;
+const canAssign = (status: string) => status === "PENDING" || status === "CONFIRMED";
+
+export function tripCard(trip: {
+  id: string; client: string; status: string; updatedAt: Date; cancellationReason: string | null;
+  destinationSearch: string; passengers: number | null;
+}, vehicles: string[], startTime: string, departure?: Date) {
+  return {
+    id: trip.id, title: trip.client, statusKey: trip.status, updatedAt: trip.updatedAt, cancellationReason: trip.cancellationReason,
+    hour: startTime || (departure ? time.format(departure) : ""),
+    destination: trip.destinationSearch.trim().replace(/\s*\n\s*/g, " · "),
+    vehicles: [...new Set(vehicles)],
+    needsVehicle: !vehicles.length && canAssign(trip.status),
+    passengers: trip.passengers === null ? "" : detail(trip.passengers),
+    status: {
+      label: statuses[trip.status as keyof typeof statuses] ?? trip.status,
+      tone: trip.status === "CANCELLED" ? "cancelled" : trip.status === "PENDING" ? "warning" : trip.status === "CONFIRMED" ? "positive" : undefined
+    } satisfies CalendarCard["status"]
+  };
+}
 
 type Filters = ReturnType<typeof readTripCalendarFilters>;
 
@@ -41,6 +60,7 @@ async function findCalendarTrips(start: string, end: string, { q, status, vehicl
     orderBy: [{ serviceDate: "asc" }, { client: "asc" }, { id: "asc" }],
     select: {
       id: true, client: true, destinationSearch: true, status: true, passengers: true, serviceDate: true, endDate: true, startMinutes: true,
+      updatedAt: true, cancellationReason: true,
       assignments: {
         where: {
           ...(vehicleId ? { vehicleId } : {}),
@@ -95,18 +115,10 @@ export async function loadSpecialTripsCalendar(dates: string[], filters: Filters
           const first = assignments.find(assignment => assignment.startsAt >= startsAt);
           const startTime = dayOfTrip.primero ? horaDeMinutos(trip.startMinutes) : "";
           return [{
-            id: trip.id, title: trip.client,
-            hour: startTime || (first ? time.format(first.startsAt) : ""),
+            ...tripCard(trip, assignments.map(({ vehicle }) => vehicle.name), startTime, first?.startsAt),
             stage: dayOfTrip.total === 1 || trip.status === "CANCELLED" ? "" :
               dayOfTrip.primero ? "Sale" : dayOfTrip.ultimo ? "Vuelve" : "En viaje",
-            progress: dayOfTrip.total > 1 ? `Día ${dayOfTrip.numero} de ${dayOfTrip.total}` : "",
-            destination: trip.destinationSearch.trim().replace(/\s*\n\s*/g, " · "),
-            vehicles: [...new Set(assignments.map(({ vehicle }) => vehicle.name))],
-            passengers: trip.passengers === null ? "" : detail(trip.passengers),
-            status: {
-              label: statuses[trip.status as keyof typeof statuses] ?? trip.status,
-              tone: trip.status === "CANCELLED" ? "cancelled" : trip.status === "PENDING" ? "warning" : trip.status === "CONFIRMED" ? "positive" : undefined
-            } satisfies CalendarCard["status"]
+            progress: dayOfTrip.total > 1 ? `Día ${dayOfTrip.numero} de ${dayOfTrip.total}` : ""
           }];
         })
       };
@@ -114,7 +126,10 @@ export async function loadSpecialTripsCalendar(dates: string[], filters: Filters
   };
 }
 
-type DriverTrip = { id: string; client: string; status: string; vehicles: Set<string>; start: Date | null; hora: string };
+type DriverTrip = {
+  id: string; client: string; status: string; updatedAt: Date; cancellationReason: string | null;
+  vehicles: Set<string>; needsVehicle: boolean; start: Date | null; hora: string;
+};
 
 export async function loadSpecialTripsByDriver(dates: string[], filters: Filters) {
   const trips = await findCalendarTrips(dates[0], sumarDias(dates[dates.length - 1], 1), filters, true);
@@ -135,6 +150,8 @@ export async function loadSpecialTripsByDriver(dates: string[], filters: Filters
           const startTime = unit?.startsAt ?? null;
           card = {
             id: trip.id, client: trip.client, status: trip.status, vehicles: new Set(), start: startTime,
+            updatedAt: trip.updatedAt, cancellationReason: trip.cancellationReason,
+            needsVehicle: !unit && canAssign(trip.status),
             hora: startTime && startTime >= midnight ? time.format(startTime) : ""
           };
           byDriver.set(key, card);

@@ -10,6 +10,14 @@ describe("boardHref", () => {
     expect(boardHref("2026-12-01", "Listo.", con("/admin"))).toBe("/admin?notice=Listo.");
   });
 
+  it("conserva la semana, la agrupación y los filtros de Viajes especiales", () => {
+    const target = "/admin/viajes-especiales/semana?semana=2026-12-07&vista=chofer&q=Club&estado=PENDING";
+    expect(boardHref("2026-12-09", "Nave sumada al viaje.", con(target)))
+      .toBe(target + "&notice=Nave+sumada+al+viaje.");
+    expect(boardHref("2026-12-09", "Listo.", con("/admin/viajes-especiales/semana/datos")))
+      .toBe("/admin/salidas-del-dia?date=2026-12-09&notice=Listo.");
+  });
+
   it("no acepta otra pantalla parecida ni una dirección de afuera", () => {
     expect(boardHref("2026-12-01", "Listo.", con("/adminx"))).toBe("/admin/salidas-del-dia?date=2026-12-01&notice=Listo.");
     expect(boardHref("2026-12-01", "Listo.", con("//evil.example/admin"))).toBe("/admin/salidas-del-dia?date=2026-12-01&notice=Listo.");

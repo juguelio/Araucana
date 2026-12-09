@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { diasDeSemana } from "@/lib/school-runs/week";
 import { loadPublicServiceWeek } from "@/app/admin/servicio-publico/semana/data";
 import { GET as loadSpecialTripCalendar } from "@/app/admin/viajes-especiales/semana/datos/route";
-import { loadSpecialTripsByDriver, loadSpecialTripsWeek } from "@/app/admin/viajes-especiales/semana/data";
+import { loadSpecialTripsByDriver, loadSpecialTripsCalendar, loadSpecialTripsWeek } from "@/app/admin/viajes-especiales/semana/data";
 import { adminScheduleWhere } from "@/lib/booking/admin-filters";
 import type { AdminScheduleRowDto } from "@/lib/booking/types";
 
@@ -56,6 +56,19 @@ it("muestra un viaje que empezó la semana anterior y asigna las naves a sus dí
   expect(mock.trips.mock.lastCall?.[0].select.assignments.where.vehicleId).toBe("v1");
 });
 
+it("habilita asignar nave solo en viajes pendientes o confirmados en las dos vistas semanales", async () => {
+  const date = "2026-12-07";
+  mock.trips.mockResolvedValue(["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"].map(status => ({
+    id: status, client: status, status, serviceDate: new Date(date), destinationSearch: "", passengers: null, assignments: []
+  })));
+  const filters = { q: "", status: "", vehicleId: "" };
+  const { days } = await loadSpecialTripsCalendar([date], filters);
+  const [driver] = await loadSpecialTripsByDriver([date], filters);
+  for (const cards of [days[0].cards, driver.dias.get(date)!]) {
+    expect(cards.filter(card => card.needsVehicle).map(card => card.id).sort()).toEqual(["CONFIRMED", "PENDING"]);
+  }
+});
+
 it("exige una sesión activa de oficina para consultar más días y rechaza fechas inválidas", async () => {
   const request = new Request("http://localhost/admin/viajes-especiales/semana/datos?semana=2026-02-31");
   mock.user.mockResolvedValue({ isActive: true, role: "DRIVER" });
@@ -88,6 +101,7 @@ it("agrupa viajes por el chofer que cubre cada día y cuenta una vez las naves d
   expect(ana.dias.get("2026-11-30")![0].vehicles).toEqual(new Set(["N1", "N2"]));
   expect([...next.dias.keys()]).toEqual(["2026-12-02"]);
   expect(pending.dias.get("2026-11-30")![0].vehicles).toEqual(new Set(["N3"]));
+  expect(pending.dias.get("2026-11-30")![0].needsVehicle).toBe(false);
   expect(pending.dias.get("2026-12-03")![0].vehicles.size).toBe(0);
   expect(pending.dias.size).toBe(2);
 });

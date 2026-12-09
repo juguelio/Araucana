@@ -1,42 +1,43 @@
 import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { NavesPendientes } from "./naves-pendientes";
-import { TripCancellation } from "./trip-cancellation";
+import { TripAgenda, type AgendaDay } from "./semana/trip-agenda";
+import { tripCard } from "./semana/data";
+import styles from "./semana/week.module.css";
 import { ROTULO_DE_SERVICIOS } from "@/components/modulo/modulo";
 import type { Prisma } from "@prisma/client";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
-import { dateOnly, localInput, statuses, tripContactLabel } from "@/lib/special-trips/data";
+import { dateOnly, horaDeMinutos, localInput, statuses, tripContactLabel } from "@/lib/special-trips/data";
 import { PREFIJO_PEDIDO_WEB, wherePedidoWebPendiente } from "@/lib/special-trips/pedido-web";
 import { dayInterval } from "@/lib/special-trips/conflicts";
 import { cantidadDias, esDeVariosDias, estadoDelDia, etiquetaRango, whereSolapa } from "@/lib/special-trips/rango";
 import {
-  agruparPorMes, claveDia, condicionVista, etiquetaFecha, etiquetaGrupo, etiquetaRelativa, mesesConViajes, rangoMes, sumarDias,
+  agruparPorMes, claveDia, condicionVista, etiquetaFecha, etiquetaGrupo, mesesConViajes, rangoMes, sumarDias,
   tonoFila, vistaDe, vistas, type Vista
 } from "./listado";
-import { EncabezadoOrdenable, OrdenOculto } from "@/components/admin-list/encabezado-ordenable";
+import { OrdenOculto } from "@/components/admin-list/encabezado-ordenable";
 import { Paginador } from "@/components/admin-list/paginador";
-import { leerOrden, type OrdenDeListado } from "@/lib/admin/list-order";
+import { alternarOrden, flechaDeOrden, hrefConOrden, leerOrden, type OrdenDeListado } from "@/lib/admin/list-order";
 import { specialTripsPath as base, specialTripsViewFor, specialTripsViewHref } from "./view";
 import { SpecialTripsViewTabs } from "./view-tabs";
 import "./listado.css";
-import { papelesDeChofer } from "@/lib/fleet/papeles";
 
 const porPagina = 50;
+const listFormat = new Intl.ListFormat("es-AR");
 const claves = ["vista", "mes", "q", "estado", "nave", "semana", "pagina", "orden", "dir", "pedido"] as const;
 
 /** Columnas ordenables (issue #192). «Nave» no: un viaje puede tener varias asignadas. */
 const COLUMNAS = ["fecha", "cliente", "destino", "pax", "estado"] as const;
 type Columna = (typeof COLUMNAS)[number];
-const ETIQUETAS: Record<Columna, string> = { fecha: "Fecha", cliente: "Cliente", destino: "Destino o servicio", pax: "Pax", estado: "Estado" };
+const ETIQUETAS: Record<Columna, string> = { fecha: "Fecha", cliente: "Cliente", destino: "Destino", pax: "Pasajeros", estado: "Estado" };
 
 /** `orderBy` de Prisma; a igual valor sigue la fecha de la vista y, al final, el id (las páginas no se pisan). */
 function orderByDe({ columna, direccion }: OrdenDeListado<Columna>, porFecha: "asc" | "desc"): Prisma.SpecialTripOrderByWithRelationInput[] {
   const despues: Prisma.SpecialTripOrderByWithRelationInput[] = [{ serviceDate: porFecha }, { client: "asc" }, { id: "asc" }];
   switch (columna) {
-    case "fecha": return [{ serviceDate: direccion }, { client: "asc" }, { id: "asc" }];
+    case "fecha": return [{ serviceDate: direccion }, { startMinutes: { sort: "asc", nulls: "last" } }, { client: "asc" }, { id: "asc" }];
     case "cliente": return [{ client: direccion }, ...despues];
     case "destino": return [{ destinationSearch: direccion }, ...despues];
     case "pax": return [{ passengers: { sort: direccion, nulls: "last" } }, ...despues];
@@ -47,10 +48,9 @@ function orderByDe({ columna, direccion }: OrdenDeListado<Columna>, porFecha: "a
 /** Lo que todavía no está cargado en el viaje, para verlo desde el listado sin abrir la ficha. */
 function pendientesDe(trip: Parameters<typeof tripContactLabel>[0] & {
   status: string; totalCents: number | null; billingMode: string; passengers: number | null; legs: unknown;
-}, tieneNave: boolean) {
+}) {
   if (trip.status === "CANCELLED" || trip.status === "COMPLETED") return [];
   return [
-    !tieneNave ? "nave" : null,
     trip.totalCents === null && trip.billingMode !== "INCLUDED" ? "precio" : null,
     !tripContactLabel(trip) ? "contacto" : null,
     trip.passengers === null ? "pasajeros" : null,
@@ -111,11 +111,11 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
   const orden = leerOrden(COLUMNAS, { columna: "fecha", direccion: porFecha }, { orden: value("orden"), dir: value("dir") });
   const ordenElegido = Boolean(value("orden")) && orden.columna === value("orden");
   const page = Math.min(10000, Math.max(1, Number.parseInt(value("pagina"), 10) || 1));
-  const [vehicles, trips, count, dias, agenda, conteos, drivers] = await Promise.all([
-    prisma.vehicle.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, internalNumber: true, licensePlate: true, isActive: true, kind: true, rtoDueAt: true, technicalInspectionDueAt: true, policyDueAt: true } }),
+  const [vehicles, trips, count, dias, agenda, conteos] = await Promise.all([
+    prisma.vehicle.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.specialTrip.findMany({
       where, skip: (page - 1) * porPagina, take: porPagina, orderBy: orderByDe(orden, porFecha),
-      include: { assignments: { select: { vehicleId: true }, orderBy: { startsAt: "asc" } } }
+      include: { assignments: { select: { vehicleId: true, startsAt: true }, orderBy: { startsAt: "asc" } } }
     }),
     prisma.specialTrip.count({ where }),
     prisma.specialTrip.groupBy({ by: ["serviceDate"], _count: { _all: true } }),
@@ -133,11 +133,8 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
         count(*) filter (where t.status = 'CONFIRMED' and coalesce(t."endDate", t."serviceDate") >= ${claveDia(hoy)}::date
           and not exists (select 1 from "SpecialTripAssignment" a where a."tripId" = t.id))::int as sinnave,
         count(*)::int as total
-      from "SpecialTrip" t`,
-    prisma.user.findMany({ where: { role: "DRIVER", isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true, driverProfile: { select: { licenseCategory: true, licenseExpiresAt: true, criminalRecordExpiresAt: true } } } })
+      from "SpecialTrip" t`
   ]);
-  const fleet = vehicles.filter(v => v.isActive && v.kind !== "UTILITARIO");
-  const crew = drivers.map(d => ({ id: d.id, name: d.name ?? d.email, email: d.email, ...papelesDeChofer(d) }));
   const naves = new Map(vehicles.map((v) => [v.id, v.name]));
   const meses = mesesConViajes(dias.map((d) => ({ serviceDate: d.serviceDate, count: d._count._all })));
   const n = conteos[0] ?? { hoy: 0, semana: 0, pendientes: 0, sinnave: 0, total: 0, pedidosweb: 0 };
@@ -150,107 +147,118 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
     }
     return `${base}?${query}`;
   };
+  const totalPages = Math.max(1, Math.ceil(count / porPagina));
+  // Un cambio de estado puede quitar de la vista el último viaje de la última página.
+  if (page > totalPages) redirect(url({ pagina: totalPages > 1 ? String(totalPages) : "" }));
   const desde = count ? (page - 1) * porPagina + 1 : 0;
   const hasta = Math.min(page * porPagina, count);
-  const titulo = filtroMes ? `Viajes de ${meses.find((m) => m.clave === mes)?.label ?? mes}` : vistas[vista];
-  // Los títulos de mes sólo tienen sentido si las filas vienen por fecha.
+  const titulo = filtroMes ? `Viajes de ${meses.find((m) => m.clave === mes)?.label ?? mes}` : soloPedidosWeb ? "Pedidos web" : vistas[vista];
   const porMes = orden.columna === "fecha";
   const grupos = porMes ? agruparPorMes(trips) : [{ clave: "todos", fecha: hoy, items: trips }];
-  const encabezado = (columna: Columna) => (
-    <EncabezadoOrdenable etiqueta={ETIQUETAS[columna]} columna={columna} orden={orden} base={base} params={{ ...params, modo: "listado" }} clavePagina="pagina" />
-  );
+  const filtros = [q, status, vehicleId, mes].filter(Boolean).length;
 
-  return <AdminShell title="Viajes especiales" eyebrow={ROTULO_DE_SERVICIOS} role={user.role} action={<Link href={`${base}/nuevo`} className="button">Nuevo viaje</Link>}>
-    <SpecialTripsViewTabs active="listado" />
-    <section className="plain-card admin-section">
-      <ul className="vesp-vistas" aria-label="Vistas rápidas">
-        {(Object.keys(vistas) as Vista[]).map((v) => <li key={v}>
-          <Link href={url({ vista: v, mes: "", pagina: "" })} className={`dia-chip${v === vista && !filtroMes ? " activo" : ""}`}
-            aria-current={v === vista && !filtroMes ? "page" : undefined} data-alerta={(v === "sinNave" || v === "pendientes") && !!numeros[v]}>
-            {vistas[v]}{numeros[v] !== undefined && <small>{numeros[v]}</small>}
-          </Link>
-        </li>)}
-        {/* Los que entraron por la web y esperan cotización: el número es lo que mira la oficina. */}
-        <li>
-          <Link href={url({ pedido: soloPedidosWeb ? "" : "web", vista: "todos", pagina: "" })}
-            className={`dia-chip${soloPedidosWeb ? " activo" : ""}`} aria-current={soloPedidosWeb ? "page" : undefined}
-            data-alerta={!!n.pedidosweb || undefined}>
-            Pedidos web <small>{n.pedidosweb}</small>
-          </Link>
-        </li>
-      </ul>
-      {/* En el celular los filtros se pliegan; la casilla (sin JS) los deja abiertos si hay alguno activo. */}
-      <input className="vesp-filtros-toggle" id="vesp-filtros-toggle" type="checkbox" defaultChecked={Boolean(q || status || vehicleId || mes)} />
-      <label className="vesp-filtros-summary" htmlFor="vesp-filtros-toggle">
-        Filtros{q || status || vehicleId || mes ? <span className="vesp-filtros-activos">activos</span> : null}
-      </label>
-      <form method="get" className="admin-form-grid vesp-filtros">
-        <input type="hidden" name="modo" value="listado" />
-        <input type="hidden" name="vista" value={vista} />
-        {value("semana") && <input type="hidden" name="semana" value={value("semana")} />}
-        {/* Filtrar no pierde un orden elegido a mano; sin él, manda el sentido de la vista. */}
-        {ordenElegido && <OrdenOculto orden={orden} />}
-        <TemporalField label="Mes del viaje" kind="month" name="mes" defaultValue={mes} />
-        <label>Cliente, destino o contacto<input name="q" defaultValue={q} placeholder="Buscar…" /></label>
-        <label>Estado<select name="estado" defaultValue={status}><option value="">Todos</option>{Object.entries(statuses).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
-        <label>Nave<select name="nave" defaultValue={vehicleId}><option value="">Todas</option>{vehicles.map((v) => <option value={v.id} key={v.id}>{v.name}</option>)}</select></label>
-        <div className="inline-actions">
-          <button className="ghost-button">Filtrar</button>
-          {(q || status || vehicleId || mes) && <Link href={url({ q: "", estado: "", nave: "", mes: "", pagina: "" })}>Limpiar</Link>}
-        </div>
-        {!!meses.length && <div className="dia-field vesp-meses">
-          <span className="dia-label">Por mes</span>
-          <div className="dia-tira">
-            {meses.map((m) => <Link key={m.clave} href={url({ mes: m.clave === mes ? "" : m.clave, pagina: "" })} title={`${m.count} viajes`}
-              className={`dia-chip${m.clave === mes ? " activo" : ""}`} aria-current={m.clave === mes ? "page" : undefined}>{m.label}</Link>)}
+  // Sólo se agrupan fechas consecutivas para respetar también los órdenes por cliente, destino, pasajeros y estado.
+  function diasDelListado(items: typeof trips) {
+    const days: AgendaDay[] = [];
+    for (const trip of items) {
+      const date = claveDia(trip.serviceDate);
+      if (days.at(-1)?.date !== date) days.push({ date, href: `${base}/dia?fecha=${date}#listado-del-dia`, cards: [] });
+      const vehicles = trip.assignments.map(a => naves.get(a.vehicleId) ?? "Nave");
+      const { startsAt, endsAt } = dayInterval(date);
+      const first = trip.assignments.find(a => a.startsAt >= startsAt && a.startsAt < endsAt);
+      const card = tripCard(trip, vehicles, horaDeMinutos(trip.startMinutes), first?.startsAt);
+      const state = tonoFila(trip, !!vehicles.length, hoy);
+      const missing = pendientesDe(trip);
+      const note = [
+        trip.status === "PENDING" && state.label !== card.status.label ? state.label : "",
+        missing.length ? `Falta${missing.length > 1 ? "n" : ""} ${listFormat.format(missing)}` : ""
+      ].filter(Boolean).join(" · ");
+      const several = esDeVariosDias(trip);
+      days.at(-1)!.cards.push({
+        ...card, stage: "", progress: several ? `${cantidadDias(trip)} días` : "",
+        range: several ? [etiquetaRango(trip, hoy), estadoDelDia(trip, hoy)].filter(Boolean).join(" · ") : "",
+        contact: tripContactLabel(trip), note
+      });
+    }
+    return days;
+  }
+
+  return <AdminShell title="Viajes especiales" eyebrow={ROTULO_DE_SERVICIOS} role={user.role} notice={value("notice")}
+    action={<Link href={`${base}/nuevo`} className="button">Nuevo viaje</Link>}>
+    <section className={styles.week} aria-label="Listado de viajes especiales">
+      <div className={styles.views}><SpecialTripsViewTabs active="listado" /></div>
+      <div className="vesp-herramientas">
+        <ul className="vesp-vistas" aria-label="Vistas rápidas">
+          {(Object.keys(vistas) as Vista[]).map((v) => <li key={v}>
+            <Link href={url({ vista: v, mes: "", pagina: "", pedido: "" })} className={`dia-chip${v === vista && !filtroMes && !soloPedidosWeb ? " activo" : ""}`}
+              aria-current={v === vista && !filtroMes && !soloPedidosWeb ? "page" : undefined} data-alerta={(v === "sinNave" || v === "pendientes") && !!numeros[v]}>
+              {vistas[v]}{numeros[v] !== undefined && <small>{numeros[v]}</small>}
+            </Link>
+          </li>)}
+          {/* Los que entraron por la web y esperan cotización: el número es lo que mira la oficina. */}
+          <li>
+            <Link href={url({ pedido: soloPedidosWeb ? "" : "web", vista: "todos", pagina: "", mes: "" })}
+              className={`dia-chip${soloPedidosWeb ? " activo" : ""}`} aria-current={soloPedidosWeb ? "page" : undefined}
+              data-alerta={!!n.pedidosweb || undefined}>
+              Pedidos web <small>{n.pedidosweb}</small>
+            </Link>
+          </li>
+        </ul>
+        <input className="vesp-filtros-toggle" id="vesp-filtros-toggle" type="checkbox" key={url({})} defaultChecked={!!filtros} />
+        <label className={`${styles.toggle} vesp-filtros-summary`} htmlFor="vesp-filtros-toggle">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <path d="M3 7h4m4 0h10M3 17h10m4 0h4" /><circle cx="9" cy="7" r="2" /><circle cx="15" cy="17" r="2" />
+          </svg>
+          Filtros{filtros > 0 && <span>{filtros}</span>}
+        </label>
+        <form method="get" className="admin-form-grid vesp-filtros" key={`filtros-${url({})}`}>
+          {soloPedidosWeb && <input type="hidden" name="pedido" value="web" />}
+          <input type="hidden" name="modo" value="listado" />
+          <input type="hidden" name="vista" value={vista} />
+          {value("semana") && <input type="hidden" name="semana" value={value("semana")} />}
+          {/* Filtrar no pierde un orden elegido a mano; sin él, manda el sentido de la vista. */}
+          {ordenElegido && <OrdenOculto orden={orden} />}
+          <TemporalField label="Mes del viaje" kind="month" name="mes" defaultValue={mes} />
+          <label>Cliente, destino o contacto<input name="q" defaultValue={q} placeholder="Buscar…" /></label>
+          <label>Estado<select name="estado" defaultValue={status}><option value="">Todos</option>{Object.entries(statuses).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
+          <label>Nave<select name="nave" defaultValue={vehicleId}><option value="">Todas</option>{vehicles.map((v) => <option value={v.id} key={v.id}>{v.name}</option>)}</select></label>
+          <div className="inline-actions">
+            <button className="ghost-button">Filtrar</button>
+            {(q || status || vehicleId || mes) && <Link href={url({ q: "", estado: "", nave: "", mes: "", pagina: "" })}>Limpiar</Link>}
           </div>
-        </div>}
-      </form>
-    </section>
-
-    <section className="plain-card admin-section">
-      <h2>{titulo}</h2>
-      <p className="vesp-resumen">
-        <span>{count ? `${desde}–${hasta} de ${count} viajes` : "Sin viajes para esta vista."}</span>
-        {porMes
-          ? <span>{orden.direccion === "asc" ? "Del más próximo al más lejano" : "Del más reciente al más antiguo"}</span>
-          : <span>Por {ETIQUETAS[orden.columna].toLowerCase()}, {orden.direccion === "asc" ? "de menor a mayor" : "de mayor a menor"}</span>}
-      </p>
-      {!!trips.length && <div className="table-scroll"><table className="data-table vesp-tabla">
-        <thead><tr>{encabezado("fecha")}{encabezado("cliente")}{encabezado("destino")}{encabezado("pax")}<th>Nave</th>{encabezado("estado")}<th>Acciones</th></tr></thead>
-        {grupos.map((grupo) => <tbody key={grupo.clave} className="vesp-grupo">
-          {porMes && (grupos.length > 1 || filtroMes === null) && <tr className="vesp-grupo-titulo"><th colSpan={7} scope="rowgroup">{etiquetaGrupo(grupo.fecha)}</th></tr>}
-          {grupo.items.map((trip) => {
-            const asignadas = [...new Set(trip.assignments.map((a) => naves.get(a.vehicleId) ?? "Nave"))];
-            const estado = tonoFila(trip, asignadas.length > 0, hoy);
-            const pendientes = pendientesDe(trip, asignadas.length > 0);
-            return <tr key={trip.id} data-pendientes={pendientes.length > 0 || undefined}>
-              <td className="vesp-num" data-label="Fecha" data-hoy={claveDia(trip.serviceDate) === claveDia(hoy) || Boolean(estadoDelDia(trip, hoy))}>
-                {esDeVariosDias(trip)
-                  ? <>{etiquetaRango(trip, hoy)}<small className="vesp-rango">{estadoDelDia(trip, hoy) ?? `${cantidadDias(trip)} días`}</small></>
-                  : <>{etiquetaRelativa(trip.serviceDate, hoy) && <strong>{etiquetaRelativa(trip.serviceDate, hoy)} · </strong>}{etiquetaFecha(trip.serviceDate, hoy)}</>}
-              </td>
-              <td className="vesp-cliente" data-label="Cliente"><Link href={`${base}/${trip.id}`}>{trip.client}</Link>{tripContactLabel(trip) && <small>{tripContactLabel(trip)}</small>}</td>
-              <td data-label="Destino o servicio">{trip.destinationSearch.replaceAll("\n", " · ")}</td>
-              <td className="vesp-num" data-label="Pax">{trip.passengers ?? "—"}</td>
-              <td className="vesp-nave" data-label="Nave">{asignadas.length ? <strong>{asignadas.join(", ")}</strong> : "Sin nave"}</td>
-              <td data-label="Estado">
-                {!asignadas.length && ["PENDING", "CONFIRMED"].includes(trip.status)
-                  ? <NavesPendientes id={trip.id} version={trip.updatedAt.toISOString()} client={trip.client}
-                      start={claveDia(trip.serviceDate)} end={claveDia(trip.endDate ?? trip.serviceDate)}
-                      label={estado.label} tone={estado.tono} vehicles={fleet} drivers={crew} />
-                  : <span className="pill pill-estado" data-tono={estado.tono}>{estado.label}</span>}
-                {pendientes.length > 0 && <small className="vesp-falta">Falta: {pendientes.join(", ")}</small>}
-              </td>
-              <td data-label="Acciones"><div className="inline-actions">
-                <Link className="table-link" href={`${base}/${trip.id}/editar`}>Editar</Link>
-                {trip.status !== "CANCELLED" && <TripCancellation tripId={trip.id} version={trip.updatedAt.toISOString()} client={trip.client} className="ghost-button modulo-asignar" />}
-              </div></td>
-            </tr>;
+          {!!meses.length && <div className="dia-field vesp-meses">
+            <span className="dia-label">Por mes</span>
+            <div className="dia-tira">
+              {meses.map((m) => <Link key={m.clave} href={url({ mes: m.clave === mes ? "" : m.clave, pagina: "" })} title={`${m.count} viajes`}
+                className={`dia-chip${m.clave === mes ? " activo" : ""}`} aria-current={m.clave === mes ? "page" : undefined}>{m.label}</Link>)}
+            </div>
+          </div>}
+        </form>
+      </div>
+      <div className="vesp-resumen">
+        <div><h2>{titulo}</h2>
+          <span>{count > porPagina ? `${desde}–${hasta} de ${count} viajes` : `${count} ${count === 1 ? "viaje" : "viajes"}`}</span>
+        </div>
+        <nav aria-label="Ordenar viajes">
+          {COLUMNAS.map(columna => {
+            const siguiente = alternarOrden(orden, columna);
+            return <Link key={columna} prefetch={false} aria-current={orden.columna === columna ? "true" : undefined}
+              href={hrefConOrden(base, { ...params, modo: "listado" }, siguiente, "pagina")}
+              title={`Ordenar por ${ETIQUETAS[columna].toLowerCase()} ${siguiente.direccion === "asc" ? "ascendente" : "descendente"}`}>
+              {ETIQUETAS[columna]} {flechaDeOrden(orden, columna)}
+            </Link>;
           })}
-        </tbody>)}
-      </table></div>}
-      <Paginador page={page} totalPages={Math.max(1, Math.ceil(count / porPagina))} total={count} desde={desde} hasta={hasta}
+        </nav>
+      </div>
+      {!trips.length && <div className={styles.empty} role="status">
+        <p>Sin viajes para esta vista.</p>
+        <Link href={`${base}?modo=listado&vista=todos`}>Ver todos los viajes</Link>
+      </div>}
+      {grupos.map(grupo => <div className="vesp-grupo" key={grupo.clave}>
+        {porMes && (grupos.length > 1 || filtroMes === null) && <h3>{etiquetaGrupo(grupo.fecha)}</h3>}
+        <TripAgenda days={diasDelListado(grupo.items)} today={claveDia(hoy)} list />
+      </div>)}
+      <Paginador page={page} totalPages={totalPages} total={count} desde={desde} hasta={hasta}
         hrefPagina={(n) => url({ pagina: n > 1 ? String(n) : "" })} etiqueta="viajes" />
     </section>
 

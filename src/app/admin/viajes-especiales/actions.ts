@@ -29,33 +29,52 @@ function readCancellationReason(form: FormData) {
 }
 
 export async function cancelTrip(id: string, version: string | null, _state: TripFormResult, form: FormData): Promise<TripFormResult> {
+  const result = await setTripStatus(id, version, "CANCELLED", form);
+  if (result.error) return result;
+  redirect(`/admin/viajes-especiales/${id}?cancelado=1`);
+}
+
+/** La edición rápida conserva la vista, los filtros y la página de la que se abrió el modal. */
+export async function changeTripStatus(id: string, version: string, _state: TripFormResult, form: FormData): Promise<TripFormResult> {
+  return setTripStatus(id, version, String(form.get("status") ?? ""), form);
+}
+
+async function setTripStatus(id: string, version: string | null, status: string, form: FormData): Promise<TripFormResult> {
   const user = await getCurrentReservationsUserOrRedirect();
+  if (!Object.hasOwn(statuses, status)) return { error: "Elegí un estado válido." };
+  const cancelling = status === "CANCELLED";
   try {
-    const cancellationReason = readCancellationReason(form);
+    const cancellationReason = cancelling ? readCancellationReason(form) : null;
     await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "SpecialTrip" WHERE id = ${id} FOR UPDATE`;
       const trip = await tx.specialTrip.findUnique({ where: { id } });
-      if (trip?.status === "CANCELLED" && trip.cancellationReason === cancellationReason) return;
+      if (cancelling && trip?.status === "CANCELLED" && trip.cancellationReason === cancellationReason) return;
+      // La reactivación pasa por la edición completa, que vuelve a revisar los cruces de flota.
       if (!trip || trip.updatedAt.toISOString() !== version || trip.status === "CANCELLED") {
-        throw new TripError("El viaje cambió. Volvé a abrir la ficha antes de cancelarlo.");
+        throw new TripError("El viaje cambió. Actualizá la página antes de cambiar el estado.");
       }
-      const updated = await tx.specialTrip.update({ where: { id }, data: { status: "CANCELLED", cancellationReason } });
+      if (trip.status === status) return;
+      const updated = await tx.specialTrip.update({ where: { id }, data: cancelling ? { status, cancellationReason } : { status } });
       await recordEntityAudit(tx, {
-        actor: user, action: "CANCEL", entity: "SPECIAL_TRIP", entityId: id, entityLabel: trip.client.slice(0, 120),
-        summary: "Viaje especial cancelado.", before: trip, after: updated
+        actor: user, action: cancelling ? "CANCEL" : "UPDATE", entity: "SPECIAL_TRIP", entityId: id, entityLabel: trip.client.slice(0, 120),
+        summary: cancelling ? "Viaje especial cancelado." : `Estado del viaje cambiado a ${statuses[status as keyof typeof statuses]}.`,
+        before: trip, after: updated
       });
     });
   } catch (error) {
-    return { error: error instanceof TripError ? error.message : "No pudimos cancelar el viaje. Intentá nuevamente." };
+    return { error: error instanceof TripError ? error.message : "No pudimos guardar el estado. Intentá nuevamente." };
   }
   const path = `/admin/viajes-especiales/${id}`;
   revalidatePath("/admin/viajes-especiales");
+  revalidatePath("/admin/viajes-especiales/semana");
+  revalidatePath("/admin/viajes-especiales/dia");
+  revalidatePath("/admin/viajes-especiales/mes");
   revalidatePath("/admin/salidas-del-dia");
   revalidatePath("/admin/contabilidad");
   revalidatePath("/admin/reportes");
   revalidatePath(path);
   revalidatePath(`${path}/editar`);
-  redirect(`${path}?cancelado=1`);
+  return {};
 }
 
 export async function saveTrip(id: string | null, version: string | null, _state: TripFormResult, form: FormData): Promise<TripFormResult> {

@@ -2,13 +2,15 @@
 
 import { prisma } from "@/lib/db/prisma";
 import { getCurrentReservationsUserOrRedirect, getCurrentAdminOrRedirect } from "@/lib/auth/admin";
-import { localDateKey } from "@/lib/operations/day-board";
+import { dayRange, localDateKey } from "@/lib/operations/day-board";
 import { cargarOcupacionDelDia } from "@/lib/fleet/cargar-ocupacion";
 import { opcionesParaAsignar } from "@/lib/fleet/opciones";
 import { vueloParaSelector, INCLUDE_COMBIS_DEL_VUELO, opcionesDeCombi, vueloDeLaRecorrida } from "@/app/admin/aeropuerto/combi-modal";
 
 import type { FleetKind } from "./service-crew-button";
 import { dateOnly, ventanaDelRecorrido } from "@/lib/special-trips/data";
+import { asignacionesDelDia } from "@/lib/special-trips/dia";
+import { claveDe, vigenteEn } from "@/lib/special-trips/rango";
 
 export async function loadServiceCrew(kind: FleetKind, id: string, returnTo: string, privateId?: string, day?: string) {
   if (kind === "AEROPUERTO") {
@@ -41,14 +43,23 @@ export async function loadServiceCrew(kind: FleetKind, id: string, returnTo: str
       where: { routeId_serviceDate: { routeId: id, serviceDate } }, include: { vehicleDuties: { where: { status: "ACTIVE" }, include } }
     }) : null;
     if (!trip && !operation) return { type: "error", message: "El servicio ya no está disponible." } as const;
-    const firstDay = (trip?.serviceDate ?? operation!.serviceDate).toISOString().slice(0, 10);
-    const lastDay = trip?.endDate?.toISOString().slice(0, 10) ?? firstDay;
+    // Si otras jornadas ya tienen nave, «Sin nave asignada» abre el alta para la fecha que falta.
+    // Para un viaje todavía sin asignaciones se propone todo el recorrido.
+    const uncoveredDay = trip && day && serviceDate && vigenteEn(trip, serviceDate)
+      && trip.assignments.length && !asignacionesDelDia(trip.assignments, day).length ? day : undefined;
+    const departureDay = claveDe(trip?.serviceDate ?? operation!.serviceDate);
+    const firstDay = uncoveredDay ?? departureDay;
+    const lastDay = uncoveredDay ?? (trip?.endDate ? claveDe(trip.endDate) : firstDay);
     const [options, occupations] = await Promise.all([opcionesParaAsignar(), cargarOcupacionDelDia(firstDay, lastDay)]);
-    const units = (trip?.assignments ?? operation!.vehicleDuties).map(u => ({ id: u.id, vehicle: { id: u.vehicle.id, label: u.vehicle.name },
+    const units = uncoveredDay ? [] : (trip?.assignments ?? operation!.vehicleDuties).map(u => ({ id: u.id, vehicle: { id: u.vehicle.id, label: u.vehicle.name },
       driver: u.driver && { id: u.driver.id, label: u.driver.name || u.driver.email } }));
-    // Un viaje sin naves todavía arranca con el horario de su recorrido (si lo tiene cargado), no de 8 a 18:
-    // así el selector marca las naves ocupadas en la franja real (el Panel lo abre desde «Aprovechar la vuelta»).
-    const window = ventanaDelRecorrido(trip?.legs) ?? { start: null, end: null };
+    // La disponibilidad usa los horarios del recorrido. Si solo se cargó la hora de salida,
+    // se propone en el día de partida y se deja la vuelta para que la complete el operador.
+    const window = (uncoveredDay ? null : ventanaDelRecorrido(trip?.legs)) ?? {
+      start: firstDay === departureDay && trip?.startMinutes != null
+        ? +dayRange(firstDay).from + trip.startMinutes * 60_000 : null,
+      end: null
+    };
     return { type: "service" as const, props: { movement: { area: kind, title: trip?.client ?? "Jornada Chapelco", firstDay, lastDay, ...window },
       assignment: { serviceId: id, units }, options: { firstDay, lastDay, canEditRoutes: false, vehicles: kind === "CHAPELCO" ? options.naves.filter(v => v.seats > 0 && v.seats <= 80) : options.naves, drivers: options.choferes, occupations }, returnTo } };
   }

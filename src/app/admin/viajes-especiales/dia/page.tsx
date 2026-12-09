@@ -6,7 +6,7 @@ import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { prisma } from "@/lib/db/prisma";
 import { sumarDias } from "@/lib/school-runs/week";
 import { BarraDelDia, Cifras, ROTULO_DE_SERVICIOS, textoDeAsignar } from "@/components/modulo/modulo";
-import { statuses } from "@/lib/special-trips/data";
+import { TripActions } from "../trip-actions";
 import { navesDelDia, salidaDelDia, salidaProgramada } from "@/lib/special-trips/dia";
 import { estadoDelDia, whereSolapa } from "@/lib/special-trips/rango";
 import { NavesPendientes } from "../naves-pendientes";
@@ -94,7 +94,9 @@ export default async function SpecialTripDayPage({ searchParams }: {
                   <td>{naves.length ? naves.join(", ") : <span className="vesp-falta-dato">Sin nave</span>}</td>
                   <td>{choferesDelDia.length ? choferesDelDia.join(", ") : naves.length ? <span className="vesp-falta-dato">Sin chofer</span> : "—"}{sinChofer && choferesDelDia.length ? <span className="vesp-falta-dato"> · falta uno</span> : null}</td>
                   <td>{trip.passengers ?? "—"}</td>
-                  <td><span className="pill">{statuses[trip.status as keyof typeof statuses] ?? trip.status}</span></td>
+                  <td><TripActions id={trip.id} client={trip.client} status={trip.status}
+                    version={trip.updatedAt.toISOString()} cancellationReason={trip.cancellationReason} compact
+                    subtitle={[fechaLarga.format(fecha), trip.destinationSearch].filter(Boolean).join(" · ")} /></td>
                   <td><div className="inline-actions vesp-acciones-dia">{!["PENDING", "CONFIRMED"].includes(trip.status) ? null : naves.length
                     ? <ServiceCrewButton kind="ESPECIAL" id={trip.id} className="ghost-button modulo-asignar" title={trip.client} trigger={textoDeAsignar(!sinChofer)} />
                     : <NavesPendientes id={trip.id} version={trip.updatedAt.toISOString()} client={trip.client}

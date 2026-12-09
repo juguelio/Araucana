@@ -28,7 +28,7 @@ test.beforeAll(async () => {
     client: multiDayClient, serviceDate: new Date("2040-09-30"), endDate: new Date("2040-10-02"),
     legs: [], destinationSearch: "Terminal", payments: [], status: "PENDING", billingMode: "UNKNOWN", currency: "ARS"
   } });
-  const driver = await db.user.create({ data: { email: driverEmail, name: "Chofer del club", role: "DRIVER" } });
+  const driver = await db.user.create({ data: { email: driverEmail, name: "Chofer del club", role: "DRIVER", isActive: true } });
   const vehicle = await db.vehicle.create({ data: { name: vehicleName } });
   const trip = await db.specialTrip.findFirstOrThrow({ where: { client: nombres[0] } });
   await db.specialTripAssignment.create({ data: {
@@ -110,6 +110,57 @@ test("La agenda semanal oculta días sin viajes y cuenta una vez los viajes que 
   await expect(page).toHaveURL(/semana=2040-10-01$/);
   await expect(days).toHaveCount(2);
 });
+
+for (const byDriver of [false, true]) {
+  test(`Sin nave asignada abre el selector y guarda en la semana por ${byDriver ? "chofer" : "día"}`, async ({ page }) => {
+    const first = "2040-11-05", last = "2040-11-06";
+    const client = `Club ${token}`;
+    const vehicle = await db.vehicle.findFirstOrThrow({ where: { name: vehicleName } });
+    const driver = await db.user.findUniqueOrThrow({ where: { email: driverEmail } });
+    const trip = await db.specialTrip.create({ data: {
+      client, serviceDate: new Date(first), endDate: new Date(last), status: "CONFIRMED", startMinutes: 7 * 60 + 15,
+      legs: [], destinationSearch: "Terminal", payments: [], billingMode: "UNKNOWN", currency: "ARS",
+      assignments: byDriver ? { create: {
+        vehicleId: vehicle.id, driverId: driver.id, startsAt: new Date(first + "T12:00Z"), endsAt: new Date(first + "T14:00Z")
+      } } : undefined
+    } });
+    try {
+      expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
+      const path = `/admin/viajes-especiales/semana?semana=${first}&q=${token}&estado=CONFIRMED${byDriver ? "&vista=chofer" : ""}`;
+      await page.setViewportSize({ width: byDriver ? 1280 : 390, height: 844 });
+      await page.goto(path);
+      const day = byDriver ? page.getByRole("row", { name: /Sin chofer/ }) : page.locator(`article[data-date="${last}"]`);
+      const trigger = day.getByRole("button", { name: `Sin nave asignada · ${client}` });
+      const dialog = page.getByRole("dialog", { name: client });
+      await trigger.click();
+      await expect(dialog.getByRole("searchbox", { name: /^Nave para/ })).toBeVisible();
+      await expect(dialog.getByRole("searchbox", { name: /^Chofer para/ })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(page).toHaveURL(path);
+      await trigger.press("Enter");
+      await dialog.getByRole("radio", { name: new RegExp(vehicleName) }).check();
+      await dialog.getByRole("radio", { name: /Chofer del club/ }).check();
+      await dialog.getByRole("button", { name: "Guardar asignación" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByRole("status").filter({ hasText: "Nave sumada al viaje." })).toBeVisible();
+      await expect(page).toHaveURL(path + "&notice=Nave+sumada+al+viaje.");
+      await expect(page.getByRole("button", { name: /Sin nave asignada/ })).toHaveCount(0);
+      const trips = byDriver ? page.getByRole("row", { name: /Chofer del club/ }) : day;
+      await expect(trips).toContainText(vehicleName);
+      const units = await db.specialTripAssignment.findMany({ where: { tripId: trip.id }, orderBy: { startsAt: "asc" } });
+      expect(units).toHaveLength(byDriver ? 2 : 1);
+      expect(units.at(-1)).toMatchObject({
+        vehicleId: vehicle.id, driverId: driver.id,
+        startsAt: new Date(byDriver ? last + "T11:00Z" : first + "T10:15Z"), endsAt: new Date(last + "T21:00Z")
+      });
+      await trips.getByRole("link", { name: new RegExp(client) }).first().click();
+      await expect(page).toHaveURL(`/admin/viajes-especiales/${trip.id}`);
+    } finally {
+      await db.specialTrip.delete({ where: { id: trip.id } });
+    }
+  });
+}
 
 test("Viajes especiales conserva semana y filtros al alternar Por día y Por chofer", async ({ page }) => {
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
