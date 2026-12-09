@@ -32,7 +32,7 @@ export default async function ChileCrossingPage() {
                 Centralizamos rutas, documentacion y asistencia de frontera
                 para que el pasajero sepa que necesita antes de viajar.
               </p>
-              <Link className="cream-button" href="/rutas" prefetch={true}>
+              <Link className="cream-button" href="/reservar" prefetch={true}>
                 Ver salidas a Chile
               </Link>
             </div>

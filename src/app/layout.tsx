@@ -47,7 +47,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const accountName = user?.name?.trim() || user?.email;
   const links = [
     { label: nav.home, href: "/" },
-    { label: nav.transfers, href: "/rutas" },
+    { label: nav.transfers, href: "/reservar" },
     { label: nav.services, href: "/#servicios" },
     { label: nav.destinations, href: "/#destinos" },
     { label: nav.groups, href: "/#contacto" },

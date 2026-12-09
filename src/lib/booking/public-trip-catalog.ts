@@ -21,7 +21,7 @@ export function airportPlaces(catalog: TripCatalog, locale: Locale) {
   const { salidas, rutas } = expandTripCatalog(catalog.services);
   const origins = origenes(salidas, rutas);
   const sma = origins.find(p => mismoLugar(p.nombre, "San Martín de los Andes"))?.nombre ?? "San Martín de los Andes";
-  const link = (from: string, to = "") => localizePath("/rutas?" + new URLSearchParams(to ? {from, to} : {from}) + "#buscador", locale);
+  const link = (from: string, to = "") => localizePath("/reservar?" + new URLSearchParams(to ? {from, to} : {from}) + "#buscador", locale);
   const detail = (n: number) => n ? `${n} ${n === 1 ? "salida" : "salidas"} con lugar` : "Sin salidas cargadas";
   return {
     desde: origins.filter(p => p.nombre !== sma).map(p => ({ nombre: p.nombre, point: p.point, scroll: true, detalle: detail(p.salidas), href: link(p.nombre) })),

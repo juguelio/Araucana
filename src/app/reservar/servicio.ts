@@ -11,7 +11,7 @@ export const serviciosWeb = {
 export type ServicioWeb = keyof typeof serviciosWeb;
 
 /**
- * Qué pestaña abre `/rutas`. El viaje especial se abre sólo si el link lo pide. Sin tarifa del
+ * Qué pestaña abre `/reservar`. El viaje especial se abre sólo si el link lo pide. Sin tarifa del
  * aeropuerto, esa pestaña no está y abre el transporte público. La pestaña
  * pedida en el link manda; si no hay, un tramo por horario en el link (desde la portada o desde el
  * aeropuerto) abre el transporte público, y si no, arranca por el aeropuerto, igual que «Reservar» del panel.

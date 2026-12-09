@@ -10,7 +10,7 @@ export default function SupportPage() {
             <p className="eyebrow">Soporte</p>
             <h1 className="section-title">Ayuda para pasajeros y operaciones.</h1>
           </div>
-          <Link className="button" href="/rutas">
+          <Link className="button" href="/reservar">
             Ver rutas
           </Link>
         </div>

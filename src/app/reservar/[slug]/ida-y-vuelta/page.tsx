@@ -40,7 +40,7 @@ type RutaPageProps = {
  * reserva (mismo `roundTripId`), así que se paga y se cancela por separado.
  */
 export default async function AirportRoundTripPage({ params, searchParams }: RutaPageProps) {
-  if (!publicBookingEnabled) redirect(localizePath("/rutas", (await getI18n()).locale));
+  if (!publicBookingEnabled) redirect(localizePath("/reservar", (await getI18n()).locale));
   const { slug } = await params;
   const query = await searchParams;
   const route = await getPublicRouteBySlug(slug);

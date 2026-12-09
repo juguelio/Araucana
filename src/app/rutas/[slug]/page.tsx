@@ -99,7 +99,7 @@ export default async function RouteDetailPage({ params }: RouteDetailPageProps) 
                 {publicBookingEnabled && <Link className="cream-button" href={`/reservar/${route.slug}`} prefetch={true}>
                   Reservar asiento
                 </Link>}
-                <Link className="ghost-button" href="/rutas" prefetch={true}>
+                <Link className="ghost-button" href="/reservar" prefetch={true}>
                   Volver a rutas
                 </Link>
               </div>

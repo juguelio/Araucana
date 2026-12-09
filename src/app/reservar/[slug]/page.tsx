@@ -65,7 +65,7 @@ function initialChapelcoServiceDate(route: { serviceStartDate?: string | null })
 }
 
 export default async function ReservationPage({ params, searchParams }: ReservationPageProps) {
-  if (!publicBookingEnabled) redirect(localizePath("/rutas", (await getI18n()).locale));
+  if (!publicBookingEnabled) redirect(localizePath("/reservar", (await getI18n()).locale));
   const { slug } = await params;
   const query = await searchParams;
   const [route, {locale}] = await Promise.all([getPublicRouteBySlug(slug), getI18n()]);

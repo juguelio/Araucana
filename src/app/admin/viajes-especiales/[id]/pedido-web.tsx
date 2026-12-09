@@ -5,7 +5,7 @@ import { MapaDelViaje } from "./mapa-del-viaje";
 const tipos = { inicio: "Sale de", parada: "Pasa por", destino: "Llega a" } as const;
 
 /**
- * Lo que completó el pasajero en «Viaje especial» de `/rutas`, ordenado como lo cargó: quién pide, cuántos
+ * Lo que completó el pasajero en «Viaje especial» de `/reservar`, ordenado como lo cargó: quién pide, cuántos
  * viajan, el recorrido con sus direcciones en el mapa y lo que escribió. La oficina cotiza y confirma con
  * «Editar viaje», como cualquier especial; lo de la oficina (naves, precio, cobros) queda en el resto de la ficha.
  */

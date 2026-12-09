@@ -18,20 +18,20 @@ describe("high intent route prefetching", () => {
 
     expect(source).toContain('localizePath(link.href, locale)');
     expect(source).toContain("prefetch={true}");
-    expect(source).toContain('label: nav.transfers, href: "/rutas"');
+    expect(source).toContain('label: nav.transfers, href: "/reservar"');
   });
 
   it("prefetches route selection links from the home page", () => {
     const source = readAppFile("page.tsx");
 
     expect(source).toContain('const home = (path: string) => localizePath(path, locale)');
-    expect(source).toContain('href={home("/rutas")} prefetch={true}');
+    expect(source).toContain('href={home("/reservar")} prefetch={true}');
     expect(source).toContain('className="chapelco-section page-shell"');
     expect(source).toContain("prefetch={true}");
   });
 
   it("prefetches dynamic route cards and reservation CTAs", () => {
-    // `/rutas` ya no tiene tarjetas de rutas (8-dic): todo sale del buscador, y sus pestañas no se
+    // `/reservar` (antes `/rutas`) no tiene tarjetas de rutas (8-dic): todo sale del buscador, y sus pestañas no se
     // precargan porque la del aeropuerto consulta los vuelos del día.
     expect(readAppFile("rutas/[slug]/page.tsx")).toContain('<Link className="cream-button" href={`/reservar/${route.slug}`} prefetch={true}>');
     expect(readAppFile("cruce-a-chile/page.tsx")).toContain("prefetch={true}");

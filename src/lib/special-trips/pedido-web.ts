@@ -6,7 +6,7 @@ import { leerRango } from "./rango";
 
 /**
  * Pedido de viaje especial (combi privada) que el pasajero deja desde la web, en la pestaña
- * «Viaje especial» de `/rutas`. No es una reserva: entra como viaje especial **Pendiente**, con el
+ * «Viaje especial» de `/reservar`. No es una reserva: entra como viaje especial **Pendiente**, con el
  * importe «por confirmar», y la oficina lo cotiza y lo confirma desde el panel como cualquier otro.
  *
  * Bloqueos:

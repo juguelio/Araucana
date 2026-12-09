@@ -139,8 +139,8 @@ const es = {
     directions: "Cómo llegar"
   },
   routes: {
-    title: "Rutas y horarios",
-    subtitle: "Elegí tu próximo tramo.",
+    title: "Reservas",
+    subtitle: "Reservá tu viaje.",
     allOrigins: "Todos los orígenes",
     allDestinations: "Todos los destinos",
     airportGroup: "Traslado al aeropuerto",
@@ -324,8 +324,8 @@ const en: Dictionary = {
     directions: "Get directions"
   },
   routes: {
-    title: "Routes and schedules",
-    subtitle: "Choose your next leg.",
+    title: "Book",
+    subtitle: "Book your trip.",
     allOrigins: "All departure points",
     allDestinations: "All destinations",
     airportGroup: "Airport transfer",
@@ -507,8 +507,8 @@ const pt: Dictionary = {
     directions: "Como chegar"
   },
   routes: {
-    title: "Rotas e horários",
-    subtitle: "Escolha seu próximo trecho.",
+    title: "Reservas",
+    subtitle: "Reserve sua viagem.",
     allOrigins: "Todas as origens",
     allDestinations: "Todos os destinos",
     airportGroup: "Traslado ao aeroporto",

@@ -79,7 +79,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
   const q = value("q");
   const status = Object.hasOwn(statuses, value("estado")) ? value("estado") : "";
   const vehicleId = value("nave");
-  /** Chip «Pedidos web»: sólo los que entraron desde /rutas y esperan cotización. */
+  /** Chip «Pedidos web»: sólo los que entraron desde /reservar y esperan cotización. */
   const soloPedidosWeb = value("pedido") === "web";
   const week = dateOnly(value("semana")) ?? hoy;
   const weekKey = (days: number) => claveDia(sumarDias(week, days));
