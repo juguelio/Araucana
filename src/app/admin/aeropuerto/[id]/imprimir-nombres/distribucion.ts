@@ -34,7 +34,7 @@ export function asignarNombre(hojas: string[][], excluidos: string[], id: string
   };
 }
 
-type Lote = { personas: NombreCartel[]; total?: number };
+type Lote = { personas: NombreCartel[]; total?: number; enUnaHoja?: boolean };
 
 /** Respetar las hojas elegidas. Los pasajeros agregados después aparecen al final. */
 export function lotesDelCartel(grupos: Grupo[], porReserva: boolean, distribucion: DistribucionCartel | null): Lote[] {
@@ -58,7 +58,8 @@ export function lotesDelCartel(grupos: Grupo[], porReserva: boolean, distribucio
       });
       if (incluidos.length) lotes.push({
         personas: incluidos,
-        total: incluidos.length + incluidos.reduce((sum, persona) => sum + (acompanantes.get(persona.id) ?? 0), 0)
+        total: incluidos.length + incluidos.reduce((sum, persona) => sum + (acompanantes.get(persona.id) ?? 0), 0),
+        enUnaHoja: true
       });
     }
     inicio = 0;

@@ -57,6 +57,22 @@ describe("distribución del cartel", () => {
     expect(hojas[0].ids).toEqual(ids);
   });
 
+  it("respeta la hoja asignada aunque tenga que reducir los tamaños elegidos", () => {
+    const diseno = {
+      ...DISENO_INICIAL,
+      nombresPt: 80,
+      individuales: { c: 120 },
+      distribucion: { hojas: [["a", "c", "privado"]], excluidos: ["b"] }
+    };
+    const hojas = hojasDelCartel(grupos, false, normalizarDiseno(JSON.parse(JSON.stringify(diseno))));
+    expect(ids(hojas)).toEqual([["a", "c", "privado"]]);
+    const [hoja] = hojas;
+    expect(hoja.sinNombre).toBe(2);
+    expect(hoja.ajustados).toEqual(hoja.ids);
+    expect(hoja.puntosPorNombre[0]).toBeLessThan(80);
+    expect(hoja.puntosPorNombre[1] / hoja.puntosPorNombre[0]).toBeCloseTo(1.5);
+  });
+
   it("ignora pasajeros borrados y asignaciones repetidas sin crear hojas vacías", () => {
     const distribucion = normalizarDistribucion({ hojas: [["borrado"], ["a", "a"], ["a", "privado"]], excluidos: ["b", "c", "c"] })!;
     expect(ids(hojasDelCartel(grupos, false, { ...DISENO_INICIAL, distribucion }))).toEqual([["a"], ["privado"]]);

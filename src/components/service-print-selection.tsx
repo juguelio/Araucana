@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { ImprimirTodas } from "@/components/imprimir-todas";
 import { prepareServicePrint } from "./service-print-fit";
+import { PrintTypography, printFontStyle, type PrintFontSizes } from "./service-print-typography";
 import "./service-print-selection.css";
 
 export type ServicePrintDocument = {
@@ -11,31 +12,56 @@ export type ServicePrintDocument = {
   title: string;
   detail: string;
   content: ReactNode;
+  table?: "airport" | "route";
 };
 
 type Choice = { included: boolean; sheet: number };
+type Scope = { documentId?: string };
+type PrintSheet = [number, ServicePrintDocument[]];
+const OpenOrderPreview = createContext<(id: string) => void>(() => {});
 
-export function ServicePrintSelection({ documents, children, defaultGrouped = false }: {
+export function ServiceOrderPrintButton({ documentId }: { documentId: string }) {
+  const open = useContext(OpenOrderPreview);
+  return <button className="ghost-button" type="button" aria-haspopup="dialog" onClick={() => open(documentId)}>Imprimir</button>;
+}
+
+function printSheets(documents: ServicePrintDocument[], choices: Record<string, Choice>): PrintSheet[] {
+  const groups = new Map<number, ServicePrintDocument[]>();
+  for (const document of documents) {
+    const { included, sheet } = choices[document.id];
+    if (!included) continue;
+    const group = groups.get(sheet) ?? [];
+    group.push(document);
+    groups.set(sheet, group);
+  }
+  return [...groups.entries()].sort(([left], [right]) => left - right);
+}
+
+export function ServicePrintSelection({ documents, children, defaultGrouped = false, preview = false }: {
   documents: ServicePrintDocument[];
   children?: ReactNode;
   defaultGrouped?: boolean;
+  preview?: boolean;
 }) {
   const hasOriginal = children != null;
+  const [scope, setScope] = useState<Scope | null>(null);
   const [printConfigured, setPrintConfigured] = useState(false);
   const printRoot = useRef<HTMLDivElement>(null);
-  const [fitSingles, setFitSingles] = useState(false);
+  const [fitSingles, setFitSingles] = useState(preview);
+  const [fontSizes, setFontSizes] = useState<PrintFontSizes>({});
+  const configureOnPrint = hasOriginal || preview;
   useEffect(() => {
     let reset: (() => void) | undefined;
     const beforePrint = () => {
       reset?.();
       if (document.documentElement.hasAttribute("data-imprimir-una")) return;
-      if (hasOriginal) flushSync(() => setPrintConfigured(true));
+      if (configureOnPrint) flushSync(() => setPrintConfigured(true));
       if (printRoot.current) reset = prepareServicePrint(printRoot.current);
     };
     const afterPrint = () => {
       reset?.();
       reset = undefined;
-      if (hasOriginal) setPrintConfigured(false);
+      if (configureOnPrint) setPrintConfigured(false);
     };
     window.addEventListener("beforeprint", beforePrint);
     window.addEventListener("afterprint", afterPrint);
@@ -44,19 +70,16 @@ export function ServicePrintSelection({ documents, children, defaultGrouped = fa
       window.removeEventListener("afterprint", afterPrint);
       reset?.();
     };
-  }, [hasOriginal]);
-  const [choices, setChoices] = useState<Record<string, Choice>>(() =>
+  }, [configureOnPrint]);
+  const [initialChoices] = useState<Record<string, Choice>>(() =>
     Object.fromEntries(documents.map(({ id }, index) => [id, { included: true, sheet: defaultGrouped ? 1 : index + 1 }]))
   );
-
+  const [choices, setChoices] = useState(initialChoices);
   const selected = documents.filter(({ id }) => choices[id].included);
-  const groups = new Map<number, ServicePrintDocument[]>();
-  for (const document of selected) {
-    const { sheet } = choices[document.id];
-    const group = groups.get(sheet) ?? [];
-    group.push(document);
-    groups.set(sheet, group);
-  }
+  const sheets = printSheets(documents, choices);
+  const individual = scope?.documentId ? documents.find(({ id }) => id === scope.documentId) : undefined;
+  const previewSheets: PrintSheet[] = individual ? [[1, [individual]]] : sheets;
+  const availableDocuments = individual ? [individual] : documents;
 
   function change(id: string, update: Partial<Choice>) {
     setChoices((previous) => ({ ...previous, [id]: { ...previous[id], ...update } }));
@@ -81,9 +104,14 @@ export function ServicePrintSelection({ documents, children, defaultGrouped = fa
 
   if (!documents.length) return children ?? null;
 
-  return (
-    <>
-      <fieldset className="driver-print-options plain-card no-print">
+  const fitOption = (
+    <label className="driver-print-choice">
+      <input type="checkbox" checked={fitSingles} onChange={(event) => setFitSingles(event.target.checked)} />
+      {individual || documents.length === 1 ? "Ajustar a una hoja" : "Ajustar también las órdenes individuales a una hoja"}
+    </label>
+  );
+  const options = (!preview || (scope && !individual)) && (
+    <fieldset className={preview ? "driver-print-options" : "driver-print-options plain-card no-print"}>
         <legend>Qué órdenes imprimir</legend>
         {documents.length > 1 && (
           <p className="muted">Elegí el mismo número de hoja para las órdenes que querés imprimir juntas.</p>
@@ -109,36 +137,141 @@ export function ServicePrintSelection({ documents, children, defaultGrouped = fa
           ))}
         </ul>
         <div className="inline-actions driver-print-actions">
-          <label className="driver-print-choice">
-            <input type="checkbox" checked={fitSingles} onChange={(event) => setFitSingles(event.target.checked)} />
-            {documents.length > 1 ? "Ajustar también las órdenes individuales a una hoja" : "Ajustar a una hoja"}
-          </label>
+          {!preview && fitOption}
           {documents.length > 1 && (
             <>
               <button className="ghost-button" type="button" disabled={selected.length === documents.length} onClick={() => markAll(true)}>Marcar todas</button>
               <button className="ghost-button" type="button" disabled={!selected.length} onClick={() => markAll(false)}>Desmarcar todas</button>
-              <button className="ghost-button" type="button" disabled={groups.size < 2} onClick={groupSelected}>Juntar seleccionadas</button>
+              <button className="ghost-button" type="button" disabled={sheets.length < 2} onClick={groupSelected}>Juntar seleccionadas</button>
             </>
           )}
-          {selected.length
+          {!preview && (selected.length
             ? <ImprimirTodas cantidad={selected.length} />
-            : <button className="button" type="button" disabled>Imprimir</button>}
+            : <button className="button" type="button" disabled>Imprimir</button>)}
         </div>
-      </fieldset>
-      {hasOriginal && <div className={printConfigured ? "service-print-original no-print" : "service-print-original"}>{children}</div>}
-      {groups.size > 0 && (!hasOriginal || printConfigured) ? (
-        <div ref={printRoot} className={hasOriginal ? "service-print-output service-print-only" : "service-print-output"}>
-          {[...groups.entries()].sort(([left], [right]) => left - right).map(([sheet, group]) => (
-            <section className="driver-print-sheet" data-fit-page={group.length > 1 || fitSingles}
-              data-compact={group.length > 1} key={sheet}>
-              {documents.length > 1 && <h2 className="driver-print-sheet-title no-print">Hoja {sheet}</h2>}
-              <div className="service-print-content">
-                {group.map(({ id, content }) => <div className="driver-orders-document" key={id}>{content}</div>)}
-              </div>
-            </section>
-          ))}
+    </fieldset>
+  );
+
+  return (
+    <>
+      {preview ? (
+        <div className="service-print-launch no-print">
+          <button className="button" type="button" aria-haspopup="dialog" onClick={() => setScope({})}>
+            {documents.length === 1 ? "Imprimir" : `Imprimir las ${documents.length} órdenes`}
+          </button>
         </div>
-      ) : groups.size === 0 && <p className="plain-card admin-section no-print">Marcá al menos una orden para imprimir.</p>}
+      ) : options}
+      {hasOriginal && (
+        <div className={printConfigured ? "service-print-original no-print" : "service-print-original"}>
+          <OpenOrderPreview.Provider value={(documentId) => setScope({ documentId })}>{children}</OpenOrderPreview.Provider>
+        </div>
+      )}
+      {preview && !hasOriginal && (
+        <div className={printConfigured ? "service-print-original no-print" : "service-print-original"}>
+          <PrintPages sheets={printSheets(documents, initialChoices)} fitSingles={false} showLabels={documents.length > 1} />
+        </div>
+      )}
+      {(printConfigured || (!preview && !hasOriginal)) && (
+        <div ref={printRoot} className={configureOnPrint ? "service-print-output service-print-only" : "service-print-output"}>
+          <PrintPages sheets={previewSheets} fitSingles={fitSingles} showLabels={!preview && documents.length > 1}
+            fontSizes={preview ? fontSizes : undefined} />
+        </div>
+      )}
+      {!preview && sheets.length === 0 && <p className="plain-card admin-section no-print">Marcá al menos una orden para imprimir.</p>}
+      {preview && scope && (
+        <PrintPreview sheets={previewSheets} fitSingles={fitSingles} fontSizes={fontSizes} onClose={() => setScope(null)}>
+          {fitOption}
+          {individual ? <p className="service-print-individual"><strong>{individual.title}</strong><br />{individual.detail}</p> : options}
+          <PrintTypography sizes={fontSizes} onChange={setFontSizes} hasColumns={availableDocuments.some(({ table }) => table != null)}
+            hasPaymentMethod={availableDocuments.some(({ table }) => table === "airport")} />
+        </PrintPreview>
+      )}
     </>
+  );
+}
+
+function PrintPages({ sheets, fitSingles, showLabels, fontSizes }: {
+  sheets: PrintSheet[];
+  fitSingles: boolean;
+  showLabels?: boolean;
+  fontSizes?: PrintFontSizes;
+}) {
+  const style = fontSizes && printFontStyle(fontSizes);
+  return sheets.map(([sheet, group]) => (
+    <section className="driver-print-sheet" data-fit-page={group.length > 1 || fitSingles} key={sheet}>
+      {showLabels && <h3 className="driver-print-sheet-title no-print">Hoja {sheet}</h3>}
+      <div className={fontSizes ? "service-print-content service-print-paper" : "service-print-content"} style={style}>
+        {group.map(({ id, content }) => <div className="driver-orders-document" key={id}>{content}</div>)}
+      </div>
+    </section>
+  ));
+}
+
+function PrintPreview({ sheets, fitSingles, fontSizes, onClose, children }: {
+  sheets: PrintSheet[];
+  fitSingles: boolean;
+  fontSizes: PrintFontSizes;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const titleId = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const pages = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    const container = pages.current;
+    if (!element || !container) return;
+    if (!element.open) element.showModal();
+    const sizePreview = () => {
+      // A4 apaisado a 96 CSS px por pulgada.
+      const scale = Math.min(1, container.clientWidth / (297 * 96 / 25.4));
+      if (scale > 0) container.style.setProperty("--service-preview-scale", String(scale));
+    };
+    sizePreview();
+    const observer = new ResizeObserver(sizePreview);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    const root = pages.current;
+    if (!root) return;
+    let reset = prepareServicePrint(root);
+    let active = true;
+    void document.fonts.ready.then(() => {
+      if (!active) return;
+      reset();
+      reset = prepareServicePrint(root);
+    });
+    return () => { active = false; reset(); };
+  }, [sheets, fitSingles, fontSizes]);
+
+  return (
+    <dialog ref={dialog} className="service-print-dialog no-print" aria-labelledby={titleId} onClose={onClose}>
+      <header className="service-print-dialog-header">
+        <div>
+          <h2 id={titleId}>Vista previa de impresión</h2>
+          <p role="status">A4 horizontal · {sheets.length} {sheets.length === 1 ? "hoja asignada" : "hojas asignadas"}</p>
+        </div>
+        <button className="ghost-button" type="button" autoFocus onClick={() => dialog.current?.close()}>Cerrar</button>
+      </header>
+      <div className="service-print-dialog-body">
+        <section className="service-print-preview" aria-label="Hojas para imprimir">
+          <div ref={pages}>
+            <PrintPages sheets={sheets} fitSingles={fitSingles} showLabels fontSizes={fontSizes} />
+            {sheets.length === 0 && <p className="service-print-empty">Marcá al menos una orden para ver la hoja.</p>}
+          </div>
+        </section>
+        <aside className="service-print-dialog-options" aria-label="Ajustes de impresión">
+          <h3>Ajustes de impresión</h3>
+          {children}
+          {!fitSingles && <p className="muted">Una orden larga puede continuar en otra hoja.</p>}
+        </aside>
+      </div>
+      <footer className="service-print-dialog-footer">
+        <button className="button" type="button" disabled={!sheets.length} onClick={() => window.print()}>Imprimir ahora</button>
+      </footer>
+    </dialog>
   );
 }

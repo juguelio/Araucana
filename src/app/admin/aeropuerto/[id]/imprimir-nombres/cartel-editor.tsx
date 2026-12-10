@@ -10,6 +10,8 @@ import { SizeControl } from "./size-control";
 import { asignarNombre } from "./distribucion";
 import { PageAssignments } from "./page-assignments";
 
+const puntosEditables = (puntos: number) => Math.max(LIMITES_NOMBRES.min, Math.round(puntos));
+
 export function CartelEditor({ flightId, number, backHref, grupos, pie, porReserva }: {
   flightId: string; number: string; backHref: string; grupos: Grupo[]; pie: string; porReserva: boolean;
 }) {
@@ -41,16 +43,19 @@ export function CartelEditor({ flightId, number, backHref, grupos, pie, porReser
   const nombreElegido = nombres.find(nombre => nombre.id === seleccionado) ?? nombres[0];
   const puntosDeNombre = (id: string) => {
     const hoja = hojas.find(hoja => hoja.ids.includes(id));
-    return hoja ? hoja.puntosPorNombre[hoja.ids.indexOf(id)] : 60;
+    return hoja ? puntosEditables(hoja.puntosPorNombre[hoja.ids.indexOf(id)]) : 60;
   };
   const cambiar = (update: Partial<DisenoCartel>) => setDiseno(actual => normalizarDiseno({ ...actual, ...update }));
   const reservas = grupos.filter(grupo => grupo.nombres.length).length;
   const ajustados = hojas.flatMap(hoja => hoja.ajustados);
   const paginas = hojas.map(hoja => hoja.ids);
   const incluidos = new Set(paginas.flat());
+  const excluidos = nombres.filter(nombre => !incluidos.has(nombre.id)).map(nombre => nombre.id);
   function distribuir(id: string, destino: number | "nueva" | "excluir") {
-    const excluidos = nombres.filter(nombre => !incluidos.has(nombre.id)).map(nombre => nombre.id);
     cambiar({ distribucion: asignarNombre(paginas, excluidos, id, destino) });
+  }
+  function juntarEnUnaHoja() {
+    cambiar({ distribucion: { hojas: [paginas.flat()], excluidos } });
   }
   function distribucionAutomatica() {
     const siguiente = { ...diseno, distribucion: null };
@@ -100,7 +105,7 @@ export function CartelEditor({ flightId, number, backHref, grupos, pie, porReser
             </section>
             <section className="cartel-ajustes-seccion" aria-label="Tamaño de los nombres">
               <h3>Nombres</h3>
-              <SizeControl label="Todos los nombres" value={diseno.nombresPt ?? hojas[0]?.puntos ?? 60}
+              <SizeControl label="Todos los nombres" value={diseno.nombresPt ?? puntosEditables(hojas[0]?.puntos ?? 60)}
                 min={LIMITES_NOMBRES.min} max={LIMITES_NOMBRES.max} unit="pt"
                 onChange={nombresPt => cambiar({ nombresPt, individuales: {} })} />
               <button type="button" className="cartel-auto"
@@ -133,7 +138,7 @@ export function CartelEditor({ flightId, number, backHref, grupos, pie, porReser
           </aside>
           <div className="cartel-vista-previa">
             <PageAssignments nombres={nombres} hojas={paginas} personalizada={Boolean(diseno.distribucion)}
-              onMove={distribuir} onReset={distribucionAutomatica} />
+              onMove={distribuir} onMerge={juntarEnUnaHoja} onReset={distribucionAutomatica} />
             <p className="cartel-aeropuerto-resumen" role="status" aria-live="polite">
               A4 {diseno.orientacion} · {hojas.length} {hojas.length === 1 ? "hoja" : "hojas"}
               {diseno.distribucion ? ` · ${incluidos.size} de ${nombres.length} nombres`

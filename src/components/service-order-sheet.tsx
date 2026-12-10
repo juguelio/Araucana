@@ -27,6 +27,7 @@ type ServiceOrderSheetProps = {
   /** `panel` agrega la columna «Acción» con el link a la ficha; un enlace con chofer asignado también permite registrar cobros. */
   variante?: "panel" | "chofer";
   mostrarResumen?: boolean;
+  incluirIds?: boolean;
   enlaceDeCobro?: { token: string; assignmentId: string; driverId: string };
   /** Botones de cada orden (imprimir, Excel, link): sólo el panel. */
   accionesDeOrden?: (block: ServiceOrderBlock) => ReactNode;
@@ -35,9 +36,6 @@ type ServiceOrderSheetProps = {
   /** Lo que va debajo de cada orden (el mapa del recorrido del panel y del enlace del chofer). */
   pieDeOrden?: (block: ServiceOrderBlock) => ReactNode;
 };
-
-/** `id` HTML de una orden: lo usa el botón de imprimir para dejar sólo esa en el papel. */
-export const idDeLaOrden = (block: ServiceOrderBlock) => `orden-${block.key.replace(/[^a-zA-Z0-9_-]+/g, "-")}`;
 
 export function groupAirportPair(blocks: readonly ServiceOrderBlock[]) {
   const [primera, segunda] = blocks;
@@ -50,7 +48,7 @@ export function groupAirportPair(blocks: readonly ServiceOrderBlock[]) {
  * (issue #118). Sale de los mismos `blocks` que arma el .xlsx: una sola fuente para pantalla, papel y
  * Excel. Cada bloque es una orden: un vuelo, o una nave del vuelo cuando sale con más de una.
  */
-export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarResumen = true, enlaceDeCobro, accionesDeOrden, filasDeOrden, pieDeOrden }: ServiceOrderSheetProps) {
+export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarResumen = true, incluirIds = true, enlaceDeCobro, accionesDeOrden, filasDeOrden, pieDeOrden }: ServiceOrderSheetProps) {
   const currency = blocks.find((bloque) => bloque.passengers.length)?.passengers[0]?.currency ?? "ARS";
   const conAcciones = variante === "panel";
   const fecha = fechaDeLaOrden(date);
@@ -71,7 +69,8 @@ export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarRes
           const inicio = inicioDeRecorrida(block);
           const pasajeros = lugaresDeLaOrden(block);
           return (
-          <section className="orden-bloque" key={block.key} id={idDeLaOrden(block)}
+          <section className="orden-bloque" key={block.key}
+            id={incluirIds ? `orden-${block.key.replace(/[^a-zA-Z0-9_-]+/g, "-")}` : undefined}
             data-impresion-compacta={block.passengers.length >= 20 ? true : undefined}>
             <CabeceraOrden fecha={fecha} />
             <div className="orden-bloque-cabeza">

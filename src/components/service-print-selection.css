@@ -47,12 +47,30 @@
   padding: 0 0 1.5mm;
   border-bottom: 2px solid #000;
   line-height: 1.15;
+  overflow-wrap: anywhere;
 }
-.service-print-paper .orden-cabecera :is(.orden-marca, .orden-subtitulo, .orden-fecha) { font-size: 10px; }
-.service-print-paper .orden-cabecera .orden-titulo { font-size: 18px; }
+.service-print-paper .orden-bloque > .orden-cabecera { display: flex; break-after: avoid; }
+.service-print-paper .orden-bloque-cabeza { break-after: avoid; }
+.service-print-paper .orden-cabecera :is(.orden-marca, .orden-subtitulo, .orden-fecha, .orden-empresa small) {
+  font-size: var(--service-print-font-header-text, 10px);
+}
+.service-print-paper .orden-cabecera .orden-titulo,
+.service-print-paper .orden-cabecera .orden-nombre .orden-titulo { font-size: var(--service-print-font-title, 18px); }
 .service-print-paper .orden-fecha { text-align: right; }
-.service-print-paper .orden-fecha strong { font-size: 14px; }
-.service-print-paper .orden-bloque-titulo { padding: 4px 0; border-bottom: 2px solid #000; }
+.service-print-paper .orden-fecha strong { font-size: var(--service-print-font-header-text, 14px); }
+.service-print-paper .orden-bloque-titulo {
+  padding: 4px 0;
+  border-bottom: 2px solid #000;
+  font-size: var(--service-print-font-service-title, 13px);
+  overflow-wrap: anywhere;
+}
+.service-print-paper .orden-nave { font-size: var(--service-print-font-header-text, inherit); }
+.service-print-paper .orden-bloque-titulo,
+.service-print-paper .orden-tabla :is(th, td) { background: #fff; }
+.service-print-paper .orden-bloque-titulo { color: var(--orden-tinta); border-radius: 0; }
+.service-print-paper .orden-inicio-recorrida { background: #fff; border: 2px solid #000; padding: 2px 8px; }
+.service-print-paper .orden-inicio-rotulo { font-size: var(--service-print-font-header-text, 11px); }
+.service-print-paper .orden-inicio-recorrida strong { font-size: var(--service-print-font-header-text, 20px); }
 .service-print-paper .orden-tabla { display: table; width: 100%; table-layout: fixed; }
 .service-print-paper .orden-tabla thead { display: table-header-group; }
 .service-print-paper .orden-tabla :is(tbody, tfoot) { display: table-row-group; }
@@ -60,7 +78,7 @@
 .service-print-paper .orden-tabla :is(th, td) {
   display: table-cell;
   padding: 1px 4px;
-  font-size: 9.5px;
+  font-size: var(--service-print-cell-font, 9.5px);
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
@@ -68,14 +86,23 @@
 .service-print-paper .orden-tabla [data-columna="DNI"],
 .service-print-paper .orden-tabla [data-columna="Derivado por"] { display: none; }
 .service-print-paper .orden-tabla tbody td:is([data-columna="Pasajero"], [data-columna="Alojamiento"], [data-columna="Parada"]) {
-  font-size: 13px;
+  font-size: var(--service-print-cell-font, 13px);
   font-weight: 600;
 }
-.service-print-paper .orden-tabla thead th { font-size: 9px; }
+.service-print-paper .orden-tabla td[data-columna="Pasajero"] { --service-print-cell-font: var(--service-print-font-passenger); }
+.service-print-paper .orden-tabla td:is([data-columna="Alojamiento"], [data-columna="Parada"]) { --service-print-cell-font: var(--service-print-font-location); }
+.service-print-paper .orden-tabla td[data-columna="Cant"] { --service-print-cell-font: var(--service-print-font-quantity); }
+.service-print-paper .orden-tabla td[data-columna="Pago"] { --service-print-cell-font: var(--service-print-font-payment); }
+.service-print-paper .orden-tabla td[data-columna="Contacto"] { --service-print-cell-font: var(--service-print-font-phone); }
+.service-print-paper .orden-tabla td[data-columna="Forma de pago"] { --service-print-cell-font: var(--service-print-font-payment-method); }
+.service-print-paper .orden-tabla thead th { font-size: var(--service-print-font-column-title, 9px); border-bottom: 1px solid #000; }
+.service-print-paper .orden-tabla .orden-ventas-manuales { display: table-row-group; }
+.service-print-paper .orden-tabla tbody tr:nth-child(even) td { background: #fff; }
 .service-print-paper .orden-tabla tfoot td { padding-top: 4px; }
+.service-print-paper .orden-contacto { display: inline; white-space: normal; }
 .service-print-paper .orden-forma-pago-impresa { display: inline; }
 .service-print-paper .orden-whatsapp-boton { display: none; }
-.service-print-paper .orden-forma-pago { display: flex; flex-wrap: wrap; min-width: 0; gap: 2px 4px; font-size: 8px; }
+.service-print-paper .orden-forma-pago { display: flex; flex-wrap: wrap; min-width: 0; gap: 2px 4px; font-size: var(--service-print-font-payment-method, 8px); }
 .service-print-paper .orden-forma-pago-opcion { gap: 2px; }
 .service-print-paper .orden-forma-pago-casillero { width: 9px; height: 9px; font-size: 8px; }
 .service-print-paper .orden-tabla tbody tr { border: 0; padding: 0; margin: 0; }
@@ -84,7 +111,99 @@
 .service-print-paper .orden-especial-datos { margin: 5px 0; gap: 5px 14px; font-size: 12px; }
 .service-print-paper .orden-especial-tramos { margin: 4px 0; font-size: 12px; }
 
+.service-print-launch { margin-bottom: 14px; }
+.service-print-dialog {
+  width: min(1440px, calc(100% - 32px));
+  height: min(960px, calc(100dvh - 32px));
+  max-height: none;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 0;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 24px 80px #12262940;
+}
+.service-print-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+.service-print-dialog::backdrop { background: #15272480; }
+.service-print-dialog-header,
+.service-print-dialog-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+}
+.service-print-dialog-header { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.service-print-dialog-header h2 { margin: 0; font-size: clamp(16px, 2.2vw, 22px); }
+.service-print-dialog-header p { margin: 4px 0 0; color: var(--ink-muted); font-size: 13px; }
+.service-print-dialog-footer { justify-content: flex-end; border-top: 1px solid var(--line); }
+.service-print-dialog-body { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); }
+.service-print-preview {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #e9eeec;
+  padding: 46px 24px 26px;
+}
+.service-print-preview .driver-print-sheet {
+  position: relative;
+  width: 297mm;
+  min-height: 210mm;
+  margin-inline: auto;
+  padding: 8mm;
+  background: #fff;
+  box-shadow: 0 2px 12px #24392f25;
+  zoom: var(--service-preview-scale, 1);
+}
+.service-print-preview .driver-print-sheet + .driver-print-sheet { margin-top: calc(46px / var(--service-preview-scale, 1)); }
+.service-print-preview .driver-print-sheet-title {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px / var(--service-preview-scale, 1));
+  font-size: calc(13px / var(--service-preview-scale, 1));
+  margin: 0;
+}
+.service-print-preview [data-fitted="true"] > .service-print-content {
+  width: var(--service-paper-width);
+  zoom: var(--service-page-scale);
+}
+.service-print-empty { margin: 0 auto; text-align: center; color: var(--ink-muted); }
+.service-print-dialog-options {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 18px 20px;
+  border-left: 1px solid var(--line);
+  font-size: 14px;
+}
+.service-print-dialog-options h3 { margin: 0 0 12px; font-size: 16px; }
+.service-print-dialog-options .driver-print-options { padding: 10px 0 0; margin: 16px 0 0; border: 0; border-top: 1px solid var(--line); }
+.service-print-dialog-options .driver-print-options legend { padding: 0 6px 0 0; }
+.service-print-dialog-options .driver-print-choices > li { flex-wrap: nowrap; }
+.service-print-dialog-options .driver-print-choice { min-width: 0; }
+.service-print-dialog-options .driver-print-sheet-choice { flex: none; font-size: 13px; }
+.service-print-dialog-options .driver-print-actions .ghost-button { min-height: 32px; padding: 5px 10px; font-size: 12px; }
+.service-print-individual { line-height: 1.55; }
+.service-print-typography { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.service-print-typography details { border-bottom: 1px solid var(--line); }
+.service-print-typography summary { padding: 8px 0; font-weight: 700; cursor: pointer; }
+.service-print-font-controls { display: grid; gap: 8px; padding: 4px 0 12px; }
+.service-print-font-control { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.service-print-font-control select { flex: none; width: 88px; }
+.service-print-typography > button { margin-top: 10px; min-height: 32px; padding: 5px 10px; font-size: 12px; }
+
+@media screen and (max-width: 760px) {
+  .service-print-dialog {
+    width: calc(100% - 16px);
+    max-width: none;
+    height: calc(100dvh - 16px);
+  }
+  .service-print-dialog-body { display: block; overflow: auto; overscroll-behavior: contain; }
+  .service-print-preview { max-height: 45dvh; padding: 36px 12px 16px; }
+  .service-print-dialog-options { overflow: visible; border: 0; border-top: 1px solid var(--line); }
+}
+
 @media print {
+  .service-print-dialog { display: none !important; }
   html:not([data-imprimir-una]) .service-print-only { display: block; }
   .driver-print-sheet + .driver-print-sheet { break-before: page; margin-top: 0; }
   .driver-print-sheet[data-fitted="true"] { break-inside: avoid; }

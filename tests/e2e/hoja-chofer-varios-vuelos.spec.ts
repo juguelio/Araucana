@@ -6,8 +6,7 @@ import { createReservationCode, createReservationShortCode } from "../../src/lib
 
 /**
  * En Aeropuerto, «Hoja del chofer» abre un modal donde se eligen las órdenes del día —una por vuelo, o
- * una por combi en las recorridas que salen con varias— y las abre juntas, con el diálogo de impresión,
- * con una página de impresión por orden.
+ * una por combi en las recorridas que salen con varias— y permite armar las hojas en la vista previa.
  */
 if (!process.env.E2E_DATABASE_URL || process.env.E2E_ISOLATED_DATABASE !== "1") throw new Error("Requires isolated E2E database");
 if (!["localhost", "127.0.0.1"].includes(new URL(process.env.E2E_DATABASE_URL).hostname)) throw new Error("Local database only");
@@ -16,6 +15,7 @@ const suffix = randomUUID().slice(0, 8);
 const email = `hoja-${suffix}@example.com`;
 const password = `Test-${suffix}-hoja`;
 const day = "2031-04-09";
+let driverId: string;
 const vuelos: Array<{ id: string; number: string; hour: string }> = [
   { id: "", number: `AR${1000 + Math.floor(Math.random() * 3000)}`, hour: "09:10" },
   { id: "", number: `AR${4000 + Math.floor(Math.random() * 3000)}`, hour: "13:40" },
@@ -26,6 +26,7 @@ const vuelos: Array<{ id: string; number: string; hour: string }> = [
 test.beforeAll(async () => {
   await db.user.create({ data: { email, name: "Admin hoja", role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(password, 10) } });
   const driver = await db.user.create({ data: { email: `chofer-hoja-${suffix}@example.com`, name: `Chofer ${suffix}`, role: "DRIVER" } });
+  driverId = driver.id;
   const vehicle = await db.vehicle.create({ data: { name: `Sprinter ${suffix}`, seats: { create: Array.from({ length: 19 }, (_, i) => ({ number: String(i + 1), row: i + 1, column: 1 })) } } });
   for (const [indice, vuelo] of vuelos.entries()) {
     const direction = indice === 3 ? "ARRIVAL" : "DEPARTURE";
@@ -126,9 +127,16 @@ test("incluye los cuatro vuelos asignados aunque un OUT y un IN estén vacíos",
   }
   const pdf = await page.pdf({ preferCSSPageSize: true });
   expect((pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(4);
+
+  await page.emulateMedia({ media: "screen" });
+  await page.goto(`/admin/choferes/${driverId}/ordenes?fecha=${day}`);
+  await expect(page.getByRole("group", { name: "Qué órdenes imprimir" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Imprimir las 4 órdenes" }).click();
+  const preview = page.getByRole("dialog", { name: "Vista previa de impresión" });
+  await expect(preview.locator(".driver-print-sheet")).toHaveCount(4);
 });
 
-test("«Hoja del chofer» abre las órdenes elegidas y permite decidir cómo imprimirlas", async ({ page, context }) => {
+test("«Hoja del chofer» permite editar las hojas en la vista previa antes de imprimir", async ({ page, context }, info) => {
   await page.goto(`/admin/aeropuerto?date=${day}`);
   const [, , c] = vuelos.map((vuelo) => page.locator(`#vuelo-${vuelo.id}`));
   // Ya no hay casilla «Juntar» en las tarjetas.
@@ -159,32 +167,91 @@ test("«Hoja del chofer» abre las órdenes elegidas y permite decidir cómo imp
   await expect(hoja.locator("section.orden-bloque")).not.toContainText([vuelos[1].number]);
   const imprimir = hoja.getByRole("button", { name: "Imprimir las 2 órdenes" });
   await expect(imprimir).toBeVisible();
-  expect(await hoja.evaluate(() => (window as unknown as { impresiones: number }).impresiones)).toBe(0);
+  await expect(hoja.getByRole("group", { name: "Qué órdenes imprimir" })).toHaveCount(0);
   await imprimir.click();
-  await expect.poll(() => hoja.evaluate(() => (window as unknown as { impresiones: number }).impresiones)).toBe(1);
+  const preview = hoja.getByRole("dialog", { name: "Vista previa de impresión" });
+  const papel = preview.locator(".driver-print-sheet");
+  const ajustes = preview.getByRole("complementary", { name: "Ajustes de impresión" });
+  const confirmar = preview.getByRole("button", { name: "Imprimir ahora" });
+  await expect(preview).toBeVisible();
+  await expect(papel.locator(".orden-bloque > .orden-cabecera:visible")).toHaveCount(2);
+  expect((await ajustes.boundingBox())!.x).toBeGreaterThan((await papel.first().boundingBox())!.x);
+  await expect(papel.first()).toContainText(vuelos[0].number);
+  await expect(papel.nth(1)).toContainText(vuelos[2].number);
+  expect(await hoja.evaluate(() => (window as unknown as { impresiones: number }).impresiones)).toBe(0);
 
-  // En papel (A4 apaisado) cada orden lleva su propia cabecera en una sola hoja.
+  const letras = ajustes.getByRole("region", { name: "Tamaños de letra" });
+  const encabezado = [
+    ["Título principal", "27", ".orden-bloque .orden-titulo", "36px"],
+    ["Título del servicio", "18", ".orden-bloque-titulo", "24px"],
+    ["Textos del encabezado y fecha", "12", ".orden-subtitulo", "16px"]
+  ] as const;
+  const columnas = [
+    ["Títulos de columnas", "12", ".orden-tabla thead th", "16px"],
+    ["Nombre del pasajero", "15", 'td[data-columna="Pasajero"]', "20px"],
+    ["Cantidad", "9", 'td[data-columna="Cant"]', "12px"],
+    ["Alojamiento o parada", "18", 'td[data-columna="Alojamiento"]', "24px"],
+    ["Pago", "15", 'td[data-columna="Pago"]', "20px"],
+    ["Teléfono", "18", 'td[data-columna="Contacto"]', "24px"],
+    ["Forma de pago", "12", ".orden-forma-pago", "16px"]
+  ] as const;
+  await letras.getByText("Encabezado", { exact: true }).click();
+  for (const [label, valor] of encabezado) await letras.getByLabel(label, { exact: true }).selectOption(valor);
+  await letras.getByText("Columnas", { exact: true }).click();
+  for (const [label, valor] of columnas) await letras.getByLabel(label, { exact: true }).selectOption(valor);
+  for (const [, , selector, tamaño] of [...encabezado, ...columnas]) {
+    await expect(papel.first().locator(selector).first()).toHaveCSS("font-size", tamaño);
+  }
+
   await hoja.emulateMedia({ media: "print" });
-  await expect(hoja.locator(".orden-bloque > .orden-cabecera:visible")).toHaveCount(2);
-  await expect(hoja.locator(".orden-total")).toBeHidden();
-  await expect(hoja.locator(".orden-pie")).toBeHidden();
-  await hoja.screenshot({ path: "/tmp/araucana-hoja-impresion.png", fullPage: true });
+  await hoja.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+  const papelImpreso = hoja.locator(".service-print-only .driver-print-sheet").first();
+  for (const [, , selector, tamaño] of [...encabezado, ...columnas]) {
+    await expect(papelImpreso.locator(selector).first()).toHaveCSS("font-size", tamaño);
+  }
+  await hoja.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await hoja.emulateMedia({ media: null });
+  await hoja.screenshot({ path: info.outputPath("vista-previa.png") });
   const pdf = await hoja.pdf({ preferCSSPageSize: true, printBackground: true });
   const paginas = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
   expect(paginas).toBe(2);
 
-  await hoja.emulateMedia({ media: "screen" });
-  await hoja.getByRole("button", { name: "Juntar seleccionadas" }).click();
-  await hoja.emulateMedia({ media: "print" });
-  const pdfJuntas = await hoja.pdf({ preferCSSPageSize: true, printBackground: true });
+  const hojaDelSegundoVuelo = ajustes.getByRole("combobox", { name: new RegExp(vuelos[2].number) });
+  await hojaDelSegundoVuelo.selectOption("1");
+  await expect(papel).toHaveCount(1);
+  await expect(papel).toContainText(vuelos[2].number);
+  const pdfJuntas = await hoja.pdf({ preferCSSPageSize: true, printBackground: true, path: info.outputPath("ordenes-juntas.pdf") });
   expect((pdfJuntas.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(1);
+  await letras.getByRole("button", { name: "Restaurar tamaños" }).click();
+  await expect(papel).toHaveCount(1);
+  await expect(papel.locator('td[data-columna="Pasajero"]').first()).toHaveCSS("font-size", "13px");
 
-  await hoja.emulateMedia({ media: "screen" });
+  await ajustes.getByRole("button", { name: "Desmarcar todas" }).click();
+  await expect(papel).toHaveCount(0);
+  await expect(confirmar).toBeDisabled();
+  await ajustes.getByRole("checkbox", { name: new RegExp(vuelos[0].number) }).check();
+  await expect(confirmar).toBeEnabled();
+  await expect(papel).toHaveCount(1);
+  await expect(papel).not.toContainText(vuelos[2].number);
+  await confirmar.click();
+  await expect.poll(() => hoja.evaluate(() => (window as unknown as { impresiones: number }).impresiones)).toBe(1);
+
+  await hoja.keyboard.press("Escape");
+  await expect(preview).toBeHidden();
+  await expect(imprimir).toBeFocused();
   await hoja.locator("section.orden-bloque").nth(1).getByRole("button", { name: "Imprimir", exact: true }).click();
-  await hoja.emulateMedia({ media: "print" });
-  await expect(hoja.locator("section.orden-bloque:visible")).toHaveCount(1);
+  await expect(papel).toHaveCount(1);
+  await expect(papel).toContainText(vuelos[2].number);
+  await expect(papel).not.toContainText(vuelos[0].number);
   const pdfIndividual = await hoja.pdf({ preferCSSPageSize: true, printBackground: true });
   expect((pdfIndividual.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(1);
+
+  await hoja.setViewportSize({ width: 390, height: 844 });
+  await expect(ajustes.getByLabel("Ajustar a una hoja", { exact: true })).toBeVisible();
+  await expect.poll(async () => (await papel.boundingBox())!.width).toBeLessThan(390);
+  await ajustes.getByLabel("Ajustar a una hoja", { exact: true }).uncheck();
+  await expect(papel).toHaveAttribute("data-fit-page", "false");
+  await hoja.screenshot({ path: info.outputPath("vista-previa-movil.png") });
 });
 
 test("en una recorrida con dos trafics, la hoja del chofer se elige por combi", async ({ page }) => {
@@ -220,8 +287,10 @@ test("«Por chofer» muestra el día de cada trafic, le suma el IN y abre su hoj
   await expect(lago).toContainText(`${recorrida[0].number} + ${recorrida[1].number}`);
   await expect(lago).toContainText("sin IN después");
 
-  await lago.getByLabel(`IN para Trafic Lago ${suffix}`).selectOption(arribo.id);
-  await lago.getByRole("button", { name: "Asignar IN" }).click();
+  await lago.getByRole("button", { name: `Asignar IN a Trafic Lago ${suffix}` }).click();
+  const asignar = page.getByRole("dialog", { name: `Trafic Lago ${suffix}` });
+  await asignar.getByLabel(`IN para Trafic Lago ${suffix}`).selectOption(arribo.id);
+  await asignar.getByRole("button", { name: "Asignar IN", exact: true }).click();
   await expect(page.getByText("Combi asignada al vuelo.")).toBeVisible();
   const lagoDespues = page.locator("#por-chofer li.aero-jornada").filter({ hasText: `Trafic Lago ${suffix}` });
   await expect(lagoDespues).toContainText(`IN 22:40 · ${arribo.number} · 3 pasajeros`);
@@ -236,12 +305,14 @@ test("«Por chofer» muestra el día de cada trafic, le suma el IN y abre su hoj
   await expect(hoja.locator("section.orden-bloque").nth(0)).toContainText(`Trafic Lago ${suffix}`);
   await expect(hoja.locator("section.orden-bloque").nth(0)).toContainText(recorrida[0].number);
   await expect(hoja.locator("section.orden-bloque").nth(1)).toContainText(`Ivo ${suffix}`);
-  await expect(hoja.locator("section.orden-bloque").nth(0).locator(".orden-pasajeros > span"))
+  await expect(hoja.locator("section.orden-bloque").nth(0).locator(".orden-pasajeros:visible > span"))
     .toHaveText(["Pasajeros OUT 8"]);
-  await expect(hoja.locator("section.orden-bloque").nth(1).locator(".orden-pasajeros > span"))
+  await expect(hoja.locator("section.orden-bloque").nth(1).locator(".orden-pasajeros:visible > span"))
     .toHaveText(["Pasajeros IN 3"]);
-  await hoja.emulateMedia({ media: "print" });
-  await expect(hoja.locator(".orden-bloque > .orden-cabecera:visible")).toHaveCount(1);
+  await hoja.getByRole("button", { name: "Imprimir las 2 órdenes" }).click();
+  const preview = hoja.getByRole("dialog", { name: "Vista previa de impresión" });
+  await expect(preview.locator(".driver-print-sheet")).toHaveCount(1);
+  await expect(preview.locator(".orden-bloque")).toHaveCount(2);
   const pdf = await hoja.pdf({ preferCSSPageSize: true });
   expect((pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(1);
   await hoja.close();

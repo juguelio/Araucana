@@ -3,9 +3,10 @@
 import { useId } from "react";
 import type { NombreCartel } from "./distribucion";
 
-export function PageAssignments({ nombres, hojas, personalizada, onMove, onReset }: {
+export function PageAssignments({ nombres, hojas, personalizada, onMove, onMerge, onReset }: {
   nombres: NombreCartel[]; hojas: string[][]; personalizada: boolean;
   onMove: (id: string, destino: number | "nueva" | "excluir") => void;
+  onMerge: () => void;
   onReset: () => void;
 }) {
   const prefix = useId();
@@ -13,7 +14,10 @@ export function PageAssignments({ nombres, hojas, personalizada, onMove, onReset
     <section className="cartel-distribucion" aria-label="Nombres por hoja">
       <div className="cartel-distribucion-titulo">
         <h2>Nombres por hoja</h2>
-        {personalizada && <button type="button" className="cartel-auto" onClick={onReset}>Distribución automática</button>}
+        <div className="cartel-distribucion-acciones">
+          {hojas.length > 1 && <button type="button" className="ghost-button" onClick={onMerge}>Juntar nombres en una hoja</button>}
+          {personalizada && <button type="button" className="cartel-auto" onClick={onReset}>Distribución automática</button>}
+        </div>
       </div>
       <p id={`${prefix}-ayuda`} className="cartel-ayuda">
         Elegí una hoja para cada nombre. «Nueva hoja» lo separa de los demás. Por defecto, los traslados privados van separados.

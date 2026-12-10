@@ -140,6 +140,38 @@ test("permite imprimir sólo a una persona y recupera las hojas después de excl
   expect((pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(1);
 });
 
+test("vuelve a juntar los nombres en una sola hoja aunque el tamaño elegido sea grande", async ({ page }) => {
+  const hojas = page.locator(".cartel-aeropuerto-hoja");
+  await page.getByLabel("Todos los nombres", { exact: true }).fill("80");
+  await expect(hojas).not.toHaveCount(1);
+
+  const valentina = page.getByLabel("Hoja de Valentina Ríos", { exact: true });
+  await valentina.selectOption("0");
+  await expect(valentina).toHaveValue("0");
+  await expect(hojas.first()).toContainText("Valentina");
+
+  const luis = page.getByLabel("Hoja de Luis Díaz", { exact: true });
+  await luis.selectOption("excluir");
+  await page.getByRole("button", { name: "Juntar nombres en una hoja" }).click();
+  await expect(hojas).toHaveCount(1);
+  await expect(hojas.locator("li")).toHaveCount(7);
+  await expect(hojas).toContainText("y 2 acompañantes");
+  await expect(hojas).not.toContainText("Luis Díaz");
+  await expect(page.getByText(/Para que entren completos/)).toBeVisible();
+
+  await page.reload();
+  await expect(luis).toHaveValue("excluir");
+  await expect(hojas).toHaveCount(1);
+  await page.emulateMedia({ media: "print" });
+  const margen = (await hojas.locator("footer").boundingBox())!.y;
+  for (const nombre of await hojas.locator("li").all()) {
+    const rect = (await nombre.boundingBox())!;
+    expect(rect.y + rect.height).toBeLessThan(margen);
+  }
+  const pdf = await page.pdf({ preferCSSPageSize: true });
+  expect((pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(1);
+});
+
 test("cambia la orientación y los tamaños y los conserva en la impresión", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));

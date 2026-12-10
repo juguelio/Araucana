@@ -13,7 +13,7 @@ import { prisma } from "@/lib/db/prisma";
 import { listDriverServiceOrders } from "@/lib/driver/service-orders";
 import { localDateKey } from "@/lib/operations/day-board";
 import { argentina, dateOnly, legSchema, localDateTime, pointsForLeg, tripContactLabel } from "@/lib/special-trips/data";
-import { ServicePrintSelection } from "@/components/service-print-selection";
+import { ServicePrintSelection, type ServicePrintDocument } from "@/components/service-print-selection";
 import "./ordenes.css";
 
 export const metadata = {
@@ -99,15 +99,16 @@ export default async function DriverOrdersPage({ params, searchParams }: {
   const asignadas = new Set(jornada.servicios.map(s => s.id));
   const anteriores = [...new Set(marcas.filter(m => !asignadas.has(m.servicioId)).map(m => m.servicioId))];
 
-  const documents = orders.map((order) => {
+  const documents = orders.map<ServicePrintDocument>((order) => {
     const id = `${order.type}-${order.id}`;
     const time = horaEnSalta(order.at);
     switch (order.type) {
       case "airport":
         return {
           id, title: `${order.block.direction === "ARRIVAL" ? "IN" : "OUT"} · ${order.block.flightNumber}`,
+          table: "airport",
           detail: `${time} · ${order.block.vehicle?.name ?? "Aeropuerto"}`,
-          content: <ServiceOrderSheet date={date} blocks={[order.block]} variante="chofer" mostrarResumen={false} />
+          content: <ServiceOrderSheet date={date} blocks={[order.block]} variante="chofer" mostrarResumen={false} incluirIds={false} />
         };
       case "special":
         return {
@@ -118,6 +119,7 @@ export default async function DriverOrdersPage({ params, searchParams }: {
       case "route":
         return {
           id, title: order.sheet.routeShortLabel,
+          table: "route",
           detail: `Servicio público · ${time} · ${order.vehicles.join(" + ") || "Nave pendiente"}`,
           content: <RouteSheetDocument sheet={order.sheet} assignment={order.vehicles.length ? `Nave asignada: ${order.vehicles.join(" + ")}` : "Nave pendiente"} />
         };
@@ -151,7 +153,7 @@ export default async function DriverOrdersPage({ params, searchParams }: {
           </form>
         </div>
         {documents.length ? (
-          <ServicePrintSelection key={JSON.stringify([driver.id, date, documents.map(({ id }) => id)])} documents={documents} />
+          <ServicePrintSelection key={JSON.stringify([driver.id, date, documents.map(({ id }) => id)])} documents={documents} preview />
         ) : <p className="plain-card admin-section">No hay servicios asignados a este chofer en la fecha elegida.</p>}
         <div className="no-print">{[...asignadas, ...anteriores].map(id => {
           const registros = marcas.filter(m => m.servicioId === id);

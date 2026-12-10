@@ -5,7 +5,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
-import { groupAirportPair, idDeLaOrden, ServiceOrderSheet } from "@/components/service-order-sheet";
+import { groupAirportPair, ServiceOrderSheet } from "@/components/service-order-sheet";
 import { CompartirOrdenChofer } from "@/components/compartir-orden-chofer";
 import { OrdenAcciones } from "@/components/orden-acciones";
 import { RecorridoEditable } from "@/components/recorrido-editable";
@@ -165,7 +165,7 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
         </div>
       ) : null}
       <OrdenAcciones
-        ordenId={idDeLaOrden(block)}
+        documentId={block.key}
         excelHref={query ? `/admin/aeropuerto/orden-de-servicio?${query}` : null}
         link={phone ? null : link}
         restablecer={block.manualOrder && block.flightId ? { date, flightId: block.flightId, codes } : null}
@@ -212,12 +212,12 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
       }
     >
       <p className="orden-ayuda no-print">
-        Seleccioná las órdenes para imprimir. Arrastrá las filas (o usá las flechas)
+        Arrastrá las filas (o usá las flechas)
         para ordenar la recorrida. Si el vuelo usa varios vehículos, podés pasar un pasajero a otro vehículo
         arrastrando su fila o eligiendo el vehículo en la columna «Acción». Los cambios se guardan solos.
       </p>
       <ServicePrintSelection key={JSON.stringify([date, blocks.map(({ key }) => key)])}
-        documents={airportPrintDocuments(date, blocks)} defaultGrouped={groupAirportPair(blocks)}>
+        documents={airportPrintDocuments(date, blocks)} defaultGrouped={groupAirportPair(blocks)} preview>
         <ServiceOrderSheet
           date={date}
           blocks={blocks}

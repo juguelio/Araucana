@@ -2,10 +2,10 @@
 
 import { type ReactNode, useState, useTransition } from "react";
 import { restablecerRecorridoAction } from "@/app/admin/aeropuerto/orden-de-servicio/ver/actions";
+import { ServiceOrderPrintButton } from "./service-print-selection";
 
 type OrdenAccionesProps = {
-  /** `id` del `<section>` de la orden: es lo único que se imprime. */
-  ordenId: string;
+  documentId: string;
   children?: ReactNode;
   excelHref: string | null;
   link: string | null;
@@ -13,30 +13,10 @@ type OrdenAccionesProps = {
   restablecer?: { date: string; flightId: string; codes: string[] } | null;
 };
 
-/**
- * Imprimir, descargar y copiar el link de **una** orden de servicio (un vuelo, o una nave del vuelo).
- *
- * Imprimir marca la orden y el CSS de impresión esconde las demás. La marca se saca en `afterprint`
- * —Safari vuelve de `print()` antes de cerrar el diálogo—; si el evento no llegara, la marca sólo
- * afecta al papel y la próxima impresión la reemplaza.
- */
-export function OrdenAcciones({ ordenId, excelHref, link, restablecer, children }: OrdenAccionesProps) {
+export function OrdenAcciones({ documentId, excelHref, link, restablecer, children }: OrdenAccionesProps) {
   const [copiado, setCopiado] = useState<"no" | "si" | "error">("no");
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [pendiente, startTransition] = useTransition();
-
-  function imprimir() {
-    const raiz = document.documentElement;
-    document.querySelectorAll("[data-imprimir]").forEach((nodo) => nodo.removeAttribute("data-imprimir"));
-    document.getElementById(ordenId)?.setAttribute("data-imprimir", "");
-    raiz.setAttribute("data-imprimir-una", "");
-    const limpiar = () => {
-      raiz.removeAttribute("data-imprimir-una");
-      document.getElementById(ordenId)?.removeAttribute("data-imprimir");
-    };
-    window.addEventListener("afterprint", limpiar, { once: true });
-    window.print();
-  }
 
   async function copiar() {
     if (!link) return;
@@ -59,7 +39,7 @@ export function OrdenAcciones({ ordenId, excelHref, link, restablecer, children 
 
   return (
     <div className="orden-bloque-acciones no-print">
-      <button className="ghost-button" type="button" onClick={imprimir}>Imprimir</button>
+      <ServiceOrderPrintButton documentId={documentId} />
       {excelHref ? <a className="ghost-button" href={excelHref}>Descargar Excel</a> : null}
       {children}
       {link ? (
