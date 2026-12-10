@@ -6,6 +6,7 @@ import { horaEfectivaDelVuelo, type HorarioDeVuelo } from "./effective-time";
 import { conflictKey, dayInterval, driverConflicts, lockFleet, recordAcceptance, specialConflicts, type FleetConflict } from "@/lib/special-trips/conflicts";
 import { localInput } from "@/lib/special-trips/data";
 import { companerosDeRecorrida, vuelosDeLaRecorrida } from "./pickup-group";
+import { airportPickupStart } from "./pickup-start";
 import { airportVehicleBusy, assignPrivateVehicle } from "./private-vehicle";
 import { airportServiceWindow } from "./service-window";
 
@@ -118,7 +119,7 @@ export async function saveAirportFleet(tx: Prisma.TransactionClient, user: Actor
 
   const active = !["CANCELLED", "DIVERTED"].includes(flight.status);
   // La nave se controla al sumarla; al cambiar sólo el chofer, ya estaba en el vuelo.
-  const days = new Set([flight.scheduledAt, flight.estimatedAt, flight.pickupStartOverrideAt ?? flight.pickupStartInitialAt]
+  const days = new Set([flight.scheduledAt, flight.estimatedAt, airportPickupStart(flight)]
     .flatMap((date) => date ? [localInput(date).slice(0, 10)] : []));
   const vehicleHits = active && !previous && !request.pendingFlights ? (await Promise.all(
     [...days].map((day) => specialConflicts(tx, { vehicleId, ...dayInterval(day) }, undefined, true))

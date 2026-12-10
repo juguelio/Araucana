@@ -196,7 +196,7 @@ describe("buildVoucher", () => {
       }
     })).rows;
 
-    expect(fila.recorrida).toEqual({ fecha: "15/11/2026", horario: "12:37", estimada: true });
+    expect(fila.recorrida).toEqual({ fecha: "15/11/2026", horario: "12:30", estimada: true });
     expect(fila.horario).toBe("16:30");
     expect(fila.estimado).toBe(true);
   });
@@ -399,7 +399,7 @@ describe("buildVoucher en el ida y vuelta", () => {
     expect(voucher.rows[1].inicio).toBe("Los Notros 120");
     expect(voucher.rows[1].fin).toContain("Chapelco");
     expect(voucher.rows[1].observaciones).toContain("AR1655");
-    expect(voucher.rows[1].recorrida).toEqual({ fecha: "18/12/2026", horario: "12:40", estimada: true });
+    expect(voucher.rows[1].recorrida).toEqual({ fecha: "18/12/2026", horario: "12:45", estimada: true });
   });
 
   it("en Paihuén muestra el mismo retiro adelantado al abrir cualquiera de los dos tramos", () => {
@@ -414,7 +414,7 @@ describe("buildVoucher en el ida y vuelta", () => {
         airportDetails: actual,
         roundTripPartner: { code: "ARC-2611-OTRO", shortCode: "OTRO1234", direction: otro.direction, airport: otro }
       }));
-      expect(voucher.rows[1].recorrida?.horario).toBe("12:25");
+      expect(voucher.rows[1].recorrida?.horario).toBe("12:30");
     }
   });
 

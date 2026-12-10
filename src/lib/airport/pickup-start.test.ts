@@ -18,8 +18,17 @@ describe("inicio de la recorrida del aeropuerto", () => {
   });
 
   it("respeta la hora coordinada a mano por el operador", () => {
-    const coordinada = new Date("2026-11-12T15:30:00Z");
+    const coordinada = new Date("2026-11-12T15:32:00Z");
     expect(airportPickupStart(partida({ pickupStartOverrideAt: coordinada }))).toBe(coordinada);
+  });
+
+  it.each([
+    ["2026-11-12T14:02:00", "2026-11-12T11:30:00"],
+    ["2026-11-12T14:08:00", "2026-11-12T11:45:00"],
+    ["2026-11-13T02:25:00", "2026-11-13T00:00:00"]
+  ])("redondea la estimación automática para el vuelo de las %s", (programada, esperada) => {
+    const vuelo = { ...partida(), scheduledAt: new Date(`${programada}-03:00`) };
+    expect(airportPickupStart(vuelo)).toEqual(new Date(`${esperada}-03:00`));
   });
 
   it.each(["17:45", "20:45"])("una estimación de las %s conserva el inicio", (hora) => {
@@ -28,12 +37,13 @@ describe("inicio de la recorrida del aeropuerto", () => {
   });
 
   it("la vista previa de restaurar coincide con el inicio guardado aunque haya una coordinación", () => {
-    const inicial = new Date("2026-11-12T16:15:00Z");
+    const inicial = new Date("2026-11-12T16:17:00Z");
+    const redondeada = new Date("2026-11-12T16:15:00Z");
     const manual = new Date("2026-11-12T15:00:00Z");
     const vuelo = { ...partida(), scheduledAt: new Date("2026-11-12T20:00:00Z"), pickupStartInitialAt: inicial, pickupStartOverrideAt: manual };
     expect(airportPickupStart(vuelo)).toEqual(manual);
-    expect(automaticDeparturePickup(vuelo)).toEqual(inicial);
-    expect(airportPickupStart({ ...vuelo, pickupStartOverrideAt: null })).toEqual(inicial);
+    expect(automaticDeparturePickup(vuelo)).toEqual(redondeada);
+    expect(airportPickupStart({ ...vuelo, pickupStartOverrideAt: null })).toEqual(redondeada);
   });
 
   it("no inventa recorrida para llegadas, cancelados ni desviados", () => {

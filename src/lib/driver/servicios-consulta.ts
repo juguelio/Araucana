@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
 import { camposHorarioDeVuelo, horaEfectivaDelVuelo } from "@/lib/airport/effective-time";
-import { airportPickupStart } from "@/lib/airport/pickup-start";
+import { AIRPORT_PICKUP_ROUNDING_MARGIN_MS, airportPickupStart } from "@/lib/airport/pickup-start";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
 import { CHAPELCO_BOOKING_MODE, chapelcoActiveReservationStatuses } from "@/lib/chapelco/constants";
 import { dayRange, localDateKey } from "@/lib/operations/day-board";
@@ -56,7 +56,7 @@ export async function cargarServiciosDelDia(dateKey = localDateKey(new Date())):
           { scheduledAt: { gte: new Date(from.getTime() - 8 * 3_600_000), lt: new Date(to.getTime() + 8 * 3_600_000) } },
           { estimatedAt: { gte: from, lt: to } },
           { pickupStartOverrideAt: { gte: from, lt: to } },
-          { pickupStartInitialAt: { gte: from, lt: to } }
+          { pickupStartInitialAt: { gte: new Date(+from - AIRPORT_PICKUP_ROUNDING_MARGIN_MS), lt: to } }
         ],
         status: { notIn: ["CANCELLED", "DIVERTED"] },
         source: { not: "RETIRADO" }, number: { notIn: [...VUELOS_QUE_NO_SE_OFRECEN] }

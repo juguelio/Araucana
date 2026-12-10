@@ -73,16 +73,16 @@ test("JA3182 usa la programación publicada y conserva la hora manual hasta que 
 
     await tarjeta.getByRole("button", { name: "Coordinar recorrida del JA3182" }).click();
     await expect(modal.getByLabel("Hora en que los busca")).toHaveValue("10/12/2031 12:30");
-    await expect(modal).toContainText(/Al restaurar.*12:37/);
+    await expect(modal).toContainText(/Al restaurar.*12:30/);
     await modal.getByRole("button", { name: "Restaurar horario inicial" }).click();
-    await expect(tarjeta.locator(".flight-info-recorrida")).toContainText("12:37 · Estimada");
+    await expect(tarjeta.locator(".flight-info-recorrida")).toContainText("12:30 · Estimada");
     await expect(etiquetaManual).toHaveCount(0);
 
     // Una demora operativa mantiene la hora que ya se comunicó a los pasajeros.
     await db.flight.update({ where, data: { estimatedAt: hora("17:37") } });
     await page.reload();
     await expect(tarjeta.locator(".flight-time strong")).toHaveText("17:37");
-    await expect(tarjeta.locator(".flight-info-recorrida")).toContainText("12:37 · Estimada");
+    await expect(tarjeta.locator(".flight-info-recorrida")).toContainText("12:30 · Estimada");
   } finally {
     await db.flight.delete({ where });
   }
@@ -130,7 +130,7 @@ test("cada partida abre su modal, suma otra partida y fija la hora de la recorri
   await page.locator(`#vuelo-${vuelos.a.id}`).getByRole("button", { name: `Coordinar recorrida del ${vuelos.a.number}` }).click();
   await expect(modal.getByLabel("Hora en que los busca")).toHaveValue("10/06/2031 12:10");
   await modal.getByRole("button", { name: "Restaurar horario inicial" }).click();
-  await expect(page.locator(`#vuelo-${vuelos.a.id} .flight-info-recorrida`)).toContainText("12:20");
+  await expect(page.locator(`#vuelo-${vuelos.a.id} .flight-info-recorrida`)).toContainText("12:15 · Estimada");
 });
 
 test("una partida adelantada a las 09:57 corrige el inicio y respeta la coordinación válida", async ({ page }) => {
@@ -146,7 +146,7 @@ test("una partida adelantada a las 09:57 corrige el inicio y respeta la coordina
     expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
     await page.goto(`/admin/aeropuerto?date=${dia}`);
     const inicio = page.locator(`#vuelo-${flight.id} .flight-info-recorrida`);
-    await expect(inicio).toContainText("07:27 · Estimada");
+    await expect(inicio).toContainText("07:30 · Estimada");
 
     await db.flight.update({ where, data: { pickupStartOverrideAt: hora("07:30") } });
     await db.flight.update({ where, data: { estimatedAt: hora("09:45") } });

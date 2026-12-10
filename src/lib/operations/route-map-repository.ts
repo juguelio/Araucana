@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
 import { normalizePlaceText } from "@/lib/airport/place-search-area";
 import { privateStopsSchema } from "@/lib/airport/private-transfer";
-import { AIRPORT_PICKUP_LEAD_MINUTES } from "@/lib/airport/pickup-start";
+import { AIRPORT_PICKUP_INTERVAL_MINUTES, AIRPORT_PICKUP_LEAD_MINUTES, AIRPORT_PICKUP_ROUNDING_MARGIN_MS } from "@/lib/airport/pickup-start";
 import { AEROPUERTO_CHAPELCO } from "@/lib/airport/route-order";
 import { airportServiceWindow, ARRIVAL_DROP_OFF_MINUTES, ARRIVAL_WAIT_MINUTES } from "@/lib/airport/service-window";
 import { chapelcoActiveReservationStatuses, CHAPELCO_BOOKING_MODE } from "@/lib/chapelco/constants";
@@ -74,8 +74,12 @@ async function relevantServices(from: Date, until: Date) {
       SELECT f.id, f."pickupGroupId", f.direction, f."scheduledAt",
              CASE WHEN f.source = 'FIDS' AND to_char(f."estimatedAt" - interval '3 hours', 'HH24:MI') = '00:00'
                   THEN f."scheduledAt" ELSE COALESCE(f."estimatedAt", f."scheduledAt") END AS effective,
-             COALESCE(f."pickupStartOverrideAt", f."pickupStartInitialAt",
-                      f."scheduledAt" - ${AIRPORT_PICKUP_LEAD_MINUTES} * interval '1 minute') AS pickup
+             COALESCE(f."pickupStartOverrideAt", date_bin(
+               ${AIRPORT_PICKUP_INTERVAL_MINUTES} * interval '1 minute',
+               COALESCE(f."pickupStartInitialAt", f."scheduledAt" - ${AIRPORT_PICKUP_LEAD_MINUTES} * interval '1 minute')
+                 + ${AIRPORT_PICKUP_ROUNDING_MARGIN_MS} * interval '1 millisecond',
+               timestamp '1970-01-01'
+             )) AS pickup
       FROM "Flight" f
       WHERE f.status NOT IN (${hiddenStatuses}, 'DIVERTED') AND f.source <> 'RETIRADO' AND f.number NOT IN (${excludedFlights})
         AND (EXISTS (SELECT FROM "AirportVehicleAssignment" a WHERE a."flightId" = f.id)

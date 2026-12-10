@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { AIRPORT_PICKUP_LEAD_MINUTES } from "./pickup-start";
+import { AIRPORT_PICKUP_LEAD_MINUTES, AIRPORT_PICKUP_ROUNDING_MARGIN_MS } from "./pickup-start";
 import { ARRIVAL_DROP_OFF_MINUTES, ARRIVAL_WAIT_MINUTES } from "./service-window";
 
 const timeFields = ["scheduledAt", "estimatedAt", "pickupStartInitialAt", "pickupStartOverrideAt"] as const;
@@ -10,8 +10,9 @@ const timeFields = ["scheduledAt", "estimatedAt", "pickupStartInitialAt", "picku
  * abarcar todo el intervalo sin que ninguno de sus horarios caiga dentro de él.
  */
 export function airportWindowCandidates(startsAt: Date, endsAt: Date): Prisma.FlightWhereInput {
-  const earliest = new Date(+startsAt - Math.max(ARRIVAL_DROP_OFF_MINUTES, AIRPORT_PICKUP_LEAD_MINUTES) * 60_000);
-  const latest = new Date(+endsAt + Math.max(ARRIVAL_WAIT_MINUTES, AIRPORT_PICKUP_LEAD_MINUTES) * 60_000);
+  const departureMarginMs = AIRPORT_PICKUP_LEAD_MINUTES * 60_000 + AIRPORT_PICKUP_ROUNDING_MARGIN_MS;
+  const earliest = new Date(+startsAt - Math.max(ARRIVAL_DROP_OFF_MINUTES * 60_000, departureMarginMs));
+  const latest = new Date(+endsAt + Math.max(ARRIVAL_WAIT_MINUTES * 60_000, departureMarginMs));
   return {
     status: { notIn: ["CANCELLED", "DIVERTED"] },
     AND: [

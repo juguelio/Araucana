@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
 import { butacasParaAeropuerto, pasajerosOcupados } from "@/lib/airport/booking";
-import { AIRPORT_PICKUP_LEAD_MINUTES, airportPickupStart } from "@/lib/airport/pickup-start";
+import { AIRPORT_PICKUP_LEAD_MINUTES, AIRPORT_PICKUP_ROUNDING_MARGIN_MS, airportPickupStart } from "@/lib/airport/pickup-start";
 import { horaEfectivaDelVuelo } from "@/lib/airport/effective-time";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
 import { CHAPELCO_BOOKING_MODE, chapelcoActiveReservationStatuses } from "@/lib/chapelco/constants";
@@ -35,7 +35,7 @@ export async function loadBoardRange(first: string, last: string) {
           { scheduledAt: { gte: from, lt: new Date(+to + AIRPORT_PICKUP_LEAD_MINUTES * 60_000) } },
           { estimatedAt: { gte: from, lt: to } },
           { pickupStartOverrideAt: { gte: from, lt: to } },
-          { pickupStartInitialAt: { gte: from, lt: to } }
+          { pickupStartInitialAt: { gte: new Date(+from - AIRPORT_PICKUP_ROUNDING_MARGIN_MS), lt: to } }
         ],
         source: { not: "RETIRADO" }, number: { notIn: [...VUELOS_QUE_NO_SE_OFRECEN] }
       },

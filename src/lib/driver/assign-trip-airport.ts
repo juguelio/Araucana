@@ -4,7 +4,7 @@ import { saveAirportFleet } from "@/lib/airport/fleet-assignment";
 import { vuelosParaElTablero } from "@/lib/airport/flight-board";
 import { horaEfectivaDelVuelo } from "@/lib/airport/effective-time";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
-import { airportPickupStart } from "@/lib/airport/pickup-start";
+import { AIRPORT_PICKUP_ROUNDING_MARGIN_MS, airportPickupStart } from "@/lib/airport/pickup-start";
 import { airportServiceWindow } from "@/lib/airport/service-window";
 import { BookingError } from "@/lib/booking/repository";
 import { prisma } from "@/lib/db/prisma";
@@ -100,7 +100,10 @@ async function readPendingRuns(client: Pick<Prisma.TransactionClient, "flight">,
     where: {
       source: { not: "RETIRADO" },
       number: { notIn: [...VUELOS_QUE_NO_SE_OFRECEN] },
-      OR: [{ scheduledAt: adjacentDays }, { estimatedAt: range }, { pickupStartOverrideAt: range }, { pickupStartInitialAt: range }]
+      OR: [
+        { scheduledAt: adjacentDays }, { estimatedAt: range }, { pickupStartOverrideAt: range },
+        { pickupStartInitialAt: { ...range, gte: new Date(+from - AIRPORT_PICKUP_ROUNDING_MARGIN_MS) } }
+      ]
     },
     select: flightSelect, orderBy: [{ scheduledAt: "asc" }, { id: "asc" }]
   });

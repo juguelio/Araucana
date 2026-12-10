@@ -6,19 +6,23 @@
  * adelantarla o retrasarla por vuelo desde el panel (`pickupStartOverrideAt`).
  */
 export const AIRPORT_PICKUP_LEAD_MINUTES = 150;
+export const AIRPORT_PICKUP_INTERVAL_MINUTES = 15;
 
 const LEAD_MS = AIRPORT_PICKUP_LEAD_MINUTES * 60 * 1000;
+const PICKUP_INTERVAL_MS = AIRPORT_PICKUP_INTERVAL_MINUTES * 60_000;
+export const AIRPORT_PICKUP_ROUNDING_MARGIN_MS = PICKUP_INTERVAL_MS / 2;
 
 export const AIRPORT_PICKUP_COPY =
   "Tené todo listo en la dirección indicada desde esa hora. La camioneta busca a los pasajeros uno por uno y puede pasar más tarde, según el orden de la recorrida.";
 
-/** Hora que se recupera al quitar la coordinación de una partida. La base la actualiza
- * con la programación futura y la conserva ante una demora operativa. */
+/** Estimación al cuarto de hora más cercano. La base guarda el cálculo original
+ * para seguir la programación futura y conservar el inicio ante una demora operativa. */
 export function automaticDeparturePickup(flight: {
   scheduledAt: Date;
   pickupStartInitialAt?: Date | null;
 }) {
-  return flight.pickupStartInitialAt ?? new Date(flight.scheduledAt.getTime() - LEAD_MS);
+  const estimatedMs = flight.pickupStartInitialAt?.getTime() ?? flight.scheduledAt.getTime() - LEAD_MS;
+  return new Date(Math.round(estimatedMs / PICKUP_INTERVAL_MS) * PICKUP_INTERVAL_MS);
 }
 
 export function airportPickupStart(flight: {
