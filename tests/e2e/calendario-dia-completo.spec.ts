@@ -341,10 +341,13 @@ test("un error al consultar un evento permite reintentar sin abandonar el mes", 
   await page.setViewportSize({ width: 1440, height: 900 });
   const path = "/admin/viajes-especiales/mes?mes=2040-09&q=" + token;
   await page.goto(path);
-  await page.route("**/viajes-especiales/*/detalle", route => route.fulfill({ status: 503 }), { times: 1 });
+  let unavailable = true;
+  await page.route(url => /^\/admin\/viajes-especiales\/[^/]+\/detalle$/.test(url.pathname),
+    route => unavailable ? route.fulfill({ status: 503 }) : route.fallback());
   await page.locator(".monthly-calendar").getByRole("link", { name: new RegExp(nombres[12]) }).click();
   const dialog = page.getByRole("dialog", { name: nombres[12] });
   await expect(dialog.getByRole("alert")).toContainText("No se pudo cargar el detalle");
+  unavailable = false;
   await dialog.getByRole("button", { name: "Reintentar" }).click();
   await expect(dialog.getByRole("heading", { name: "Naves y choferes" })).toBeVisible();
   await page.mouse.click(8, 8);

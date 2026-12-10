@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
-import { MonthCalendarFrame } from "@/components/monthly-calendar/monthly-calendar";
+import { CalendarDialogIcon } from "@/components/service-agenda/calendar-dialog";
+import { tituloMes } from "@/components/service-agenda/calendar";
+import { MonthGrid } from "@/components/service-agenda/month-grid";
+import { MonthToolbar } from "@/components/service-agenda/month-toolbar";
+import agenda from "@/components/service-agenda/agenda.module.css";
+import dialog from "@/components/service-agenda/event-dialog.module.css";
+import styles from "@/components/service-agenda/month.module.css";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import {
-  EMPLOYEE_CALENDAR_PATH, EMPLOYEES_PATH, calendarHref,
-  employeeDayLabels, employeeDayStatuses
+  EMPLOYEE_CALENDAR_PATH, EMPLOYEES_PATH, calendarHref, employeeDayLabels, employeeDayStatuses
 } from "@/lib/admin/employee-calendar";
 import { calendarMonth } from "@/lib/admin/monthly-calendar";
 import { getManagedUserRoleName } from "@/lib/admin/users";
@@ -12,30 +17,38 @@ import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { tituloDeNave } from "@/lib/fleet/titulo-de-nave";
 import { localDateKey } from "@/lib/operations/day-board";
-import { fechaUTC } from "@/lib/school-runs/week";
-import { AdminSubmitButton } from "../../form-ui";
+import { fechaUTC, leerSemana } from "@/lib/school-runs/week";
+import { AdminSubmitButton, AdminToast } from "../../form-ui";
 import { saveEmployeeDays } from "../employee-actions";
+import { EmployeeDialog } from "../employee-dialog";
 import { EmployeesNavigation } from "../employees-navigation";
 
-const weekdays = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const fullDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "full", timeZone: "UTC" });
 
-export default async function EmployeeCalendarPage({
-  searchParams
-}: {
+export default async function EmployeeCalendarPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await getCurrentAdminOrRedirect();
   const params = await searchParams;
   const query = (key: string) => typeof params[key] === "string" ? params[key] : undefined;
   const today = localDateKey(new Date());
-  const month = calendarMonth(query("mes"), today, query("dia"));
+  const date = leerSemana(query("dia"));
+  const month = calendarMonth(query("mes") ?? date?.slice(0, 7), today, date);
+  const modalOpen = date === month.selected;
   const people = (await prisma.employee.findMany({ select: { id: true, name: true, user: { select: { role: true } } } }))
-    .map(({ id, name, user }) => ({ id, name, label: `${name} · ${user ? getManagedUserRoleName(user.role) : "Cuenta pendiente"}` }))
-    .sort((a, b) => a.name.localeCompare(b.name, "es-AR"));
+    .map(({ id, name, user }) => ({ id, label: `${name} · ${user ? getManagedUserRoleName(user.role) : "Cuenta pendiente"}` }))
+    .sort((a, b) => a.label.localeCompare(b.label, "es-AR"));
   const employee = people.find(({ id }) => id === query("empleado"));
-  const editing = people.find(({ id }) => id === query("editar")) ?? employee;
+  const editing = modalOpen ? people.find(({ id }) => id === query("editar")) : undefined;
+  const showEditor = modalOpen && (Boolean(editing) || (query("crear") === "1" && people.length > 0));
   const filters: Record<string, string> = employee ? { empleado: employee.id } : {};
+  const monthParams = { mes: month.key, ...filters };
+  const monthHref = calendarHref(monthParams);
+  const dayLink = (day: string, extra: Record<string, string> = {}) => calendarHref({ ...monthParams, dia: day, ...extra });
+  const dayHref = dayLink(month.selected);
+  const createHref = dayLink(month.selected, { crear: "1" });
+  const notice = query("notice");
+
   const records = await prisma.employeeDay.findMany({
     where: { date: month.range, status: { not: "UNSET" }, ...(employee ? { employeeId: employee.id } : {}) },
     select: {
@@ -53,108 +66,130 @@ export default async function EmployeeCalendarPage({
     else byDate.set(day, [record]);
   }
   const selectedDays = byDate.get(month.selected) ?? [];
-  const selectedDate = fullDate.format(fechaUTC(month.selected)!);
+  const event = selectedDays.find(({ employee: person }) => person.id === query("jornada"));
   const selectedRecord = selectedDays.find(({ employee: person }) => person.id === editing?.id);
-  const vehicles = people.length ? await prisma.vehicle.findMany({
+  const vehicles = showEditor ? await prisma.vehicle.findMany({
     where: { OR: [{ isActive: true }, ...(selectedRecord?.vehicle ? [{ id: selectedRecord.vehicle.id }] : [])] },
     select: { id: true, name: true, internalNumber: true },
     orderBy: { internalNumber: "asc" }
   }) : [];
-  const dayLink = (day: string, edit?: string) => calendarHref({
-    mes: month.key, dia: day, ...filters, ...(edit ? { editar: edit } : {})
-  }, edit ? "#editar-jornada" : "#jornadas-del-dia");
   const worked = records.filter(({ status }) => status === "WORK").length;
+  const monthTitle = tituloMes(month.range.gte);
+  const dateTitle = fullDate.format(fechaUTC(month.selected)!);
+  const eventFacts = event && Object.entries({
+    Actividad: event.status === "WORK" && event.activity,
+    "Nave usada": event.status === "WORK" && (event.vehicle ? tituloDeNave(event.vehicle) : event.sourceVehicle),
+    Observación: event.note
+  }).filter(([, value]) => value);
+  const days = month.days.map(day => ({
+    date: day,
+    href: dayLink(day),
+    cards: (byDate.get(day) ?? []).map(({ employee: person, status }) => ({
+      id: person.id, title: person.name, hour: "", stage: employeeDayLabels[status], statusKey: status,
+      detail: `${person.name} · ${employeeDayLabels[status]} · ${fullDate.format(fechaUTC(day)!)}`,
+      href: dayLink(day, { jornada: person.id })
+    }))
+  }));
 
-  return (
-    <AdminShell role={actor.role} eyebrow="CRM" title="Empleados" notice={query("notice")}>
+  return <AdminShell role={actor.role} eyebrow="CRM" title="Empleados" notice={modalOpen ? undefined : notice}
+    action={people.length > 0 ? <Link className="button" href={createHref} scroll={false} aria-haspopup="dialog">Crear jornada</Link> : undefined}>
+    <div className={`${agenda.week} ${styles.month}`}>
       <EmployeesNavigation role={actor.role} current="calendar" />
-      {people.length ? <form method="get" action={EMPLOYEE_CALENDAR_PATH} className="admin-form-grid employees-filter">
-        <input type="hidden" name="mes" value={month.key} />
-        <input type="hidden" name="dia" value={month.selected} />
-        <label>Empleado
-          <select name="empleado" defaultValue={employee?.id ?? ""} key={employee?.id}>
-            <option value="">Todos los empleados</option>
+      <MonthToolbar path={EMPLOYEE_CALENDAR_PATH} key={employee?.id ?? "todos"} month={month.key} label={monthTitle}
+        previous={month.previous} next={month.next} current={today.slice(0, 7)} query={new URLSearchParams(filters).toString()}
+        filterCount={employee ? 1 : 0} showFilters={Boolean(employee)}>
+        <form method="get" action={EMPLOYEE_CALENDAR_PATH} className="admin-form-grid employees-filter">
+          <input type="hidden" name="mes" value={month.key} />
+          <label>Empleado
+            <select name="empleado" defaultValue={employee?.id ?? ""}>
+              <option value="">Todos los empleados</option>
+              {people.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+          <div className="form-actions"><button type="submit" className="button">Filtrar</button></div>
+        </form>
+      </MonthToolbar>
+      <div className={styles.overview}>
+        <div className={styles.totals} aria-live="polite">
+          <strong>{worked} {worked === 1 ? "jornada de trabajo" : "jornadas de trabajo"}</strong><span>en el mes</span>
+        </div>
+        {employee && <Link className={styles.current} href={calendarHref({ mes: month.key })} scroll={false}>Ver todos los empleados</Link>}
+      </div>
+      {people.length === 0 && <p className={styles.empty}>Para empezar, <Link href={`${EMPLOYEES_PATH}?ficha=nueva`}>registrá un empleado</Link>.</p>}
+      <MonthGrid start={month.range.gte} days={days} today={today} label={monthTitle} singular="jornada" plural="jornadas" pageDialogs />
+    </div>
+
+    {showEditor ? <EmployeeDialog key={`editar/${month.selected}/${editing?.id ?? "nueva"}`} title={editing ? "Editar jornada" : "Crear jornada"}
+      eyebrow="Calendario laboral" closeHref={monthHref}>
+      <form className="admin-form-grid employee-modal-form"
+        action={saveEmployeeDays.bind(null, { date: month.selected, employee: employee?.id ?? "", editing: editing?.id })}>
+        <AdminToast message={notice} />
+        <label className="span-2">Empleado de la jornada
+          <select name="employeeId" required defaultValue={editing?.id ?? employee?.id ?? ""}>
+            <option value="" disabled>Elegí un empleado</option>
             {people.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
           </select>
         </label>
-        <div className="form-actions">
-          <button type="submit" className="button">Filtrar</button>
-          <p className="muted">{worked} {worked === 1 ? "jornada de trabajo" : "jornadas de trabajo"} en el mes</p>
+        <TemporalField label="Desde" kind="date" name="from" defaultValue={month.selected} required />
+        <TemporalField label="Hasta (opcional)" kind="date" name="to" />
+        <label className="span-2">Estado de la jornada
+          <select name="status" defaultValue={selectedRecord?.status ?? "WORK"}>
+            {employeeDayStatuses.map(status => <option key={status} value={status}>{employeeDayLabels[status]}</option>)}
+          </select>
+        </label>
+        <label className="span-2">Actividad (opcional)
+          <input name="activity" maxLength={500} defaultValue={selectedRecord?.activity ?? ""} />
+        </label>
+        <label className="span-2">Nave usada (opcional)
+          <select name="vehicleId" defaultValue={selectedRecord?.vehicle?.id ?? ""}>
+            <option value="">Sin nave seleccionada</option>
+            {vehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{tituloDeNave(vehicle)}</option>)}
+          </select>
+        </label>
+        <label className="span-2">Observación (opcional)
+          <textarea name="note" maxLength={300} rows={2} defaultValue={selectedRecord?.note ?? ""} />
+        </label>
+        <div className="form-actions span-2">
+          <AdminSubmitButton>Guardar jornada</AdminSubmitButton>
+          <Link href={dayHref} className="ghost-button" replace scroll={false}>Cancelar</Link>
         </div>
-      </form> : <p>Para empezar, <Link href={`${EMPLOYEES_PATH}?ficha=nueva`}>registrá un empleado</Link>.</p>}
-
-      <MonthCalendarFrame month={month} today={today} path={EMPLOYEE_CALENDAR_PATH} filters={filters}>
-        <div className="monthly-grid employee-month">
-          {weekdays.map((day) => <strong className="monthly-weekday" key={day}>{day}</strong>)}
-          {month.days.map((day, index) => {
-            const entries = byDate.get(day) ?? [];
-            const count = entries.filter(({ status }) => status === "WORK").length;
-            const record = employee ? entries[0] : undefined;
-            const summary = record ? employeeDayLabels[record.status] : employee
-              ? "Sin registro" : `${count} en trabajo, ${entries.length} registros`;
-            return <Link key={day} href={dayLink(day)} prefetch={false} className="monthly-day employee-date"
-              data-selected={day === month.selected || undefined}
-              style={index === 0 ? { gridColumnStart: (month.range.gte.getUTCDay() + 6) % 7 + 1 } : undefined}
-              aria-current={day === today ? "date" : undefined} aria-label={`${fullDate.format(fechaUTC(day)!)}, ${summary}`}>
-              <strong>{Number(day.slice(-2))}</strong>
-              {record && <span className="employee-state" data-state={record.status}>{employeeDayLabels[record.status]}</span>}
-              {!employee && entries.length > 0 && <span className="monthly-count">{count}<span> en trabajo</span></span>}
-              {!employee && entries.filter(({ status }) => status === "WORK").slice(0, 2).map(({ employee: person }) =>
-                <span key={person.id} className="monthly-name">{person.name}</span>)}
-            </Link>;
-          })}
-        </div>
-      </MonthCalendarFrame>
-
-      <section id="jornadas-del-dia" className="employee-day" aria-label="Jornadas del día">
-        <h2>{selectedDate}</h2>
-        <div className="employee-day-layout">
-          <div>
-            {selectedDays.length ? <ul className="employee-day-list">{selectedDays.map(({ employee: person, status, note, activity, sourceVehicle, vehicle }) =>
-              <li key={person.id}>
-                <div>
-                  <strong>{person.name}</strong>
-                  {status === "WORK" && activity && <small>{activity}</small>}
-                  {status === "WORK" && (vehicle || sourceVehicle) && <small>Nave usada · {vehicle ? tituloDeNave(vehicle) : sourceVehicle}</small>}
-                  {note && <small>{note}</small>}
-                </div>
-                <span className="employee-state" data-state={status}>{employeeDayLabels[status]}</span>
-                <Link className="ghost-button" href={dayLink(month.selected, person.id)} aria-label={`Editar jornada de ${person.name}`}>Editar</Link>
-              </li>)}</ul> : <p className="muted">No hay jornadas registradas para esta fecha.</p>}
-          </div>
-          {people.length > 0 && <form id="editar-jornada" key={`${month.selected}/${editing?.id ?? ""}/${selectedRecord?.status ?? ""}/${selectedRecord?.note ?? ""}/${selectedRecord?.activity ?? ""}/${selectedRecord?.vehicle?.id ?? ""}`}
-            action={saveEmployeeDays.bind(null, { date: month.selected, employee: employee?.id ?? "" })}
-            className="admin-form-grid employee-day-form">
-            <h3 className="span-2">{selectedRecord ? "Editar jornada" : "Registrar jornada"}</h3>
-            <label className="span-2">Empleado de la jornada
-              <select name="employeeId" required defaultValue={editing?.id ?? ""}>
-                <option value="" disabled>Elegí un empleado</option>
-                {people.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-              </select>
-            </label>
-            <TemporalField label="Desde" kind="date" name="from" defaultValue={month.selected} required />
-            <TemporalField label="Hasta (opcional)" kind="date" name="to" />
-            <label className="span-2">Estado de la jornada
-              <select name="status" defaultValue={selectedRecord?.status ?? "WORK"}>
-                {employeeDayStatuses.map((status) => <option key={status} value={status}>{employeeDayLabels[status]}</option>)}
-              </select>
-            </label>
-            <label className="span-2">Actividad (opcional)
-              <input name="activity" maxLength={500} defaultValue={selectedRecord?.activity ?? ""} />
-            </label>
-            <label className="span-2">Nave usada (opcional)
-              <select name="vehicleId" defaultValue={selectedRecord?.vehicle?.id ?? ""}>
-                <option value="">Sin nave seleccionada</option>
-                {vehicles.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{tituloDeNave(vehicle)}</option>)}
-              </select>
-            </label>
-            <label className="span-2">Observación (opcional)
-              <textarea name="note" maxLength={300} rows={2} defaultValue={selectedRecord?.note ?? ""} />
-            </label>
-            <div className="form-actions span-2"><AdminSubmitButton>Guardar jornada</AdminSubmitButton></div>
-          </form>}
-        </div>
+      </form>
+    </EmployeeDialog> : modalOpen && event ? <EmployeeDialog key={`jornada/${month.selected}/${event.employee.id}`}
+      title={event.employee.name} closeHref={monthHref}
+      eyebrow={<>Jornada laboral <span className={dialog.badge} data-status={event.status}>
+        <i className={styles.dot} />{employeeDayLabels[event.status]}</span></>}
+      footer={<>
+        <Link href={dayHref} replace scroll={false}>Ver el día completo</Link>
+        <Link href={dayLink(month.selected, { editar: event.employee.id })} className={dialog.edit} replace scroll={false} aria-haspopup="dialog">
+          <CalendarDialogIcon name="edit" />Editar jornada
+        </Link>
+      </>}>
+      <div className={dialog.summary}><span><CalendarDialogIcon name="calendar" /><time dateTime={month.selected}>{dateTitle}</time></span></div>
+      <section aria-label="Detalle de la jornada">
+        {eventFacts?.length ? <dl className={dialog.facts}>{eventFacts.map(([label, value]) =>
+          <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+        )}</dl> : <p>Sin detalles adicionales.</p>}
       </section>
-    </AdminShell>
-  );
+    </EmployeeDialog> : modalOpen && <EmployeeDialog key={`dia/${month.selected}`} title={dateTitle[0].toUpperCase() + dateTitle.slice(1)} eyebrow="Jornadas del día" closeHref={monthHref}
+      footer={<>
+        <Link href={monthHref} replace scroll={false}>Volver al calendario</Link>
+        {people.length > 0 && <Link href={createHref} className={dialog.edit} replace scroll={false} aria-haspopup="dialog">Crear jornada</Link>}
+      </>}>
+      <section aria-label="Jornadas del día" className={styles.month}>
+        <AdminToast message={notice} />
+        {selectedDays.length > 0 ? <ul className="employee-day-list">{selectedDays.map(({ employee: person, status, note, activity, sourceVehicle, vehicle }) =>
+          <li key={person.id}>
+            <div>
+              <Link href={dayLink(month.selected, { jornada: person.id })} aria-haspopup="dialog" replace scroll={false}>{person.name}</Link>
+              {status === "WORK" && activity && <small>{activity}</small>}
+              {status === "WORK" && (vehicle || sourceVehicle) && <small>Nave usada · {vehicle ? tituloDeNave(vehicle) : sourceVehicle}</small>}
+              {note && <small>{note}</small>}
+            </div>
+            <span className={dialog.badge} data-status={status}><i className={styles.dot} />{employeeDayLabels[status]}</span>
+            <Link href={dayLink(month.selected, { editar: person.id })} aria-label={`Editar jornada de ${person.name}`}
+              aria-haspopup="dialog" replace scroll={false}>Editar</Link>
+          </li>)}</ul> : <p>No hay jornadas registradas para esta fecha.</p>}
+      </section>
+    </EmployeeDialog>}
+  </AdminShell>;
 }

@@ -4,8 +4,9 @@ import { EMPLOYEES_PATH, calendarHref } from "@/lib/admin/employee-calendar";
 import { getManagedUserPath, getManagedUserRoleName, isManagedUserRole, managedUserRoles } from "@/lib/admin/users";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
-import { AdminSubmitButton } from "../../form-ui";
+import { AdminSubmitButton, AdminToast } from "../../form-ui";
 import { saveEmployee } from "../employee-actions";
+import { EmployeeDialog } from "../employee-dialog";
 import { EmployeesNavigation } from "../employees-navigation";
 
 export default async function EmployeeRosterPage({
@@ -37,29 +38,13 @@ export default async function EmployeeRosterPage({
     }) : []
   ]);
   const searchFilter: Record<string, string> = { ...(search ? { q: search } : {}), ...(role ? { rol: role } : {}) };
-  const profileLink = (id: string) => `${EMPLOYEES_PATH}?${new URLSearchParams({ ...searchFilter, ficha: id })}#ficha-empleado`;
+  const profileLink = (id: string) => `${EMPLOYEES_PATH}?${new URLSearchParams({ ...searchFilter, ficha: id })}`;
+  const closeHref = search || role ? `${EMPLOYEES_PATH}?${new URLSearchParams(searchFilter)}` : EMPLOYEES_PATH;
 
   return (
-    <AdminShell role={actor.role} eyebrow="CRM" title="Empleados" notice={query("notice")}
-      action={<Link className="button" href={profileLink("nueva")}>Nuevo empleado</Link>}>
+    <AdminShell role={actor.role} eyebrow="CRM" title="Empleados" notice={showForm ? undefined : query("notice")}
+      action={<Link className="button" href={profileLink("nueva")} scroll={false} aria-haspopup="dialog">Nuevo empleado</Link>}>
       <EmployeesNavigation role={actor.role} current="employees" />
-      {showForm && <section id="ficha-empleado" className="employee-day-form">
-        <h2>{employee ? "Editar ficha" : "Registrar empleado"}</h2>
-        <form key={employee?.id ?? "nueva"} className="admin-form-grid employee-profile-form" action={saveEmployee.bind(null, employee?.id ?? "")}>
-          <label>Nombre y apellido<input name="name" required maxLength={120} defaultValue={employee?.name ?? ""} /></label>
-          <label>Cuenta de la app (opcional)
-            <select name="userId" defaultValue={employee?.userId ?? ""}>
-              <option value="">Sin cuenta vinculada</option>
-              {accounts.map(({ id, name, email, role }) =>
-                <option key={id} value={id}>{name ? `${name} · ` : ""}{email} · {getManagedUserRoleName(role)}</option>)}
-            </select>
-          </label>
-          <div className="form-actions span-2">
-            <AdminSubmitButton>Guardar empleado</AdminSubmitButton>
-            <Link href={EMPLOYEES_PATH} className="ghost-button">Cancelar</Link>
-          </div>
-        </form>
-      </section>}
 
       <form method="get" action={EMPLOYEES_PATH} className="admin-form-grid employees-filter employee-roster-filter">
         <label>Nombre o correo<input name="q" type="search" defaultValue={search} /></label>
@@ -83,7 +68,8 @@ export default async function EmployeeRosterPage({
                 <td>{user ? <Link href={getManagedUserPath(undefined, `/${user.id}`)}>{user.email}</Link> : "Cuenta pendiente"}</td>
                 <td><div className="table-actions">
                   <Link className="ghost-button" href={calendarHref({ empleado: id })}>Calendario</Link>
-                  <Link className="ghost-button" href={profileLink(id)} aria-label={`Editar ficha de ${name}`}>Editar ficha</Link>
+                  <Link className="ghost-button" href={profileLink(id)} scroll={false} prefetch={false}
+                    aria-label={`Editar ficha de ${name}`} aria-haspopup="dialog">Editar ficha</Link>
                 </div></td>
               </tr>
             ))}
@@ -91,6 +77,23 @@ export default async function EmployeeRosterPage({
           </tbody>
         </table>
       </div>
+      {showForm && <EmployeeDialog key={employee?.id ?? "nueva"} title={employee ? "Editar ficha" : "Registrar empleado"} eyebrow="Personal" closeHref={closeHref}>
+        <form className="admin-form-grid employee-modal-form" action={saveEmployee.bind(null, employee?.id ?? "", searchFilter)}>
+          <AdminToast message={query("notice")} />
+          <label className="span-2">Nombre y apellido<input name="name" required maxLength={120} defaultValue={employee?.name ?? ""} /></label>
+          <label className="span-2">Cuenta de la app (opcional)
+            <select name="userId" defaultValue={employee?.userId ?? ""}>
+              <option value="">Sin cuenta vinculada</option>
+              {accounts.map(({ id, name, email, role }) =>
+                <option key={id} value={id}>{name ? `${name} · ` : ""}{email} · {getManagedUserRoleName(role)}</option>)}
+            </select>
+          </label>
+          <div className="form-actions span-2">
+            <AdminSubmitButton>Guardar empleado</AdminSubmitButton>
+            <Link href={closeHref} className="ghost-button" replace scroll={false}>Cancelar</Link>
+          </div>
+        </form>
+      </EmployeeDialog>}
     </AdminShell>
   );
 }

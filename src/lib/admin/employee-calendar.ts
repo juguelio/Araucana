@@ -17,8 +17,8 @@ export const employeeDayLabels: Record<EmployeeDayStatus, string> = {
 
 export const employeeDayStatuses = Object.keys(employeeDayLabels) as EmployeeDayStatus[];
 
-export function calendarHref(params: Record<string, string>, anchor = "") {
-  return `${EMPLOYEE_CALENDAR_PATH}?${new URLSearchParams(params)}${anchor}`;
+export function calendarHref(params: Record<string, string>) {
+  return `${EMPLOYEE_CALENDAR_PATH}?${new URLSearchParams(params)}`;
 }
 
 export function employeeDayRange(from: string, to: string) {

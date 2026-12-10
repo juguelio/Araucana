@@ -9,11 +9,11 @@ import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { fechaUTC } from "@/lib/school-runs/week";
 
-export async function saveEmployee(id: string, form: FormData) {
+export async function saveEmployee(id: string, filters: { q?: string; rol?: string }, form: FormData) {
   const actor = await getCurrentAdminOrRedirect();
   const name = String(form.get("name") ?? "").trim();
   const userId = String(form.get("userId") ?? "") || null;
-  const done = (notice: string, ficha = id) => redirect(`${EMPLOYEES_PATH}?${new URLSearchParams({ notice, ...(ficha ? { ficha } : {}) })}`);
+  const done = (notice: string, ficha = id) => redirect(`${EMPLOYEES_PATH}?${new URLSearchParams({ ...filters, notice, ...(ficha ? { ficha } : {}) })}`);
   if (!name || name.length > 120) {
     done("Ingresá un nombre de hasta 120 caracteres.", id || "nueva");
   }
@@ -41,7 +41,7 @@ export async function saveEmployee(id: string, form: FormData) {
   done(id ? "Ficha actualizada." : "Empleado registrado.", "");
 }
 
-export async function saveEmployeeDays(context: { date: string; employee: string }, form: FormData) {
+export async function saveEmployeeDays(context: { date: string; employee: string; editing?: string }, form: FormData) {
   const actor = await getCurrentAdminOrRedirect();
   const employeeId = String(form.get("employeeId") ?? "");
   const from = String(form.get("from") ?? "");
@@ -51,18 +51,19 @@ export async function saveEmployeeDays(context: { date: string; employee: string
   const activity = String(form.get("activity") ?? "").trim();
   const vehicleId = status === "WORK" ? String(form.get("vehicleId") ?? "") || null : null;
   const days = employeeDayRange(from, to);
-  const done = (notice: string, date = context.date, focus = "") => {
+  const done = (notice: string, date = context.date, returnToEditor = false) => {
     const selected = fechaUTC(date) ? date : "";
+    const editor: Record<string, string> = context.editing ? { editar: context.editing } : { crear: "1" };
     redirect(calendarHref({
       notice,
       ...(selected ? { mes: selected.slice(0, 7), dia: selected } : {}),
       ...(context.employee ? { empleado: context.employee } : {}),
-      ...(focus ? { editar: focus } : {})
-    }, "#jornadas-del-dia"));
+      ...(returnToEditor ? editor : {})
+    }));
   };
 
   if (!employeeId || !days || !status || note.length > 300 || activity.length > 500) {
-    return done("Revisá el empleado, el estado, el rango de hasta 366 días y la longitud de los campos.", context.date, employeeId);
+    return done("Revisá el empleado, el estado, el rango de hasta 366 días y la longitud de los campos.", context.date, true);
   }
   const saved = await prisma.$transaction(async (tx) => {
     const employee = await tx.employee.findUnique({ where: { id: employeeId }, select: { name: true } });
@@ -85,7 +86,7 @@ export async function saveEmployeeDays(context: { date: string; employee: string
     return "saved";
   });
   if (saved === "missing") return done("No se encontró el empleado.");
-  if (saved === "vehicle") return done("La nave elegida ya no está disponible.", context.date, employeeId);
+  if (saved === "vehicle") return done("La nave elegida ya no está disponible.", context.date, true);
   revalidatePath(EMPLOYEE_CALENDAR_PATH);
   revalidatePath(EMPLOYEE_REPORT_PATH);
   return done(days.length === 1 ? "Jornada guardada." : `${days.length} jornadas guardadas.`, from);

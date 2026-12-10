@@ -2,9 +2,10 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { CalendarEvent, EventFact } from "@/lib/admin/calendar-event";
+import { CalendarDialog, CalendarDialogIcon as Icon } from "./calendar-dialog";
 import { placeName, PlanIcon } from "./plan-summary";
 import agenda from "./agenda.module.css";
 import month from "./month.module.css";
@@ -12,19 +13,6 @@ import styles from "./event-dialog.module.css";
 
 const ServiceCrewButton = dynamic(() => import("@/components/asignar-flota/service-crew-button").then(mod => mod.ServiceCrewButton),
   { loading: () => <span role="status">Cargando asignación…</span> });
-
-const paths = {
-  calendar: "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4M17 3v4M3 10h18M8 14h2M14 14h2M8 17h2",
-  time: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l3 2",
-  people: "M15 20v-1.5A4.5 4.5 0 0 0 10.5 14h-4A4.5 4.5 0 0 0 2 18.5V20M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a4.5 4.5 0 0 1 4 4.5v1",
-  edit: "m16 4 4 4M4 20l4.7-1L21 6.7a1.5 1.5 0 0 0 0-2.1l-1.6-1.6a1.5 1.5 0 0 0-2.1 0L5 15.3Z",
-  close: "M6 6l12 12M18 6 6 18"
-};
-
-function Icon({ name }: { name: keyof typeof paths }) {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-    strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>;
-}
 
 function Facts({ rows }: { rows: EventFact[] }) {
   return <dl className={styles.facts}>{rows.map(({ label, value, href }, index) =>
@@ -132,15 +120,9 @@ function EventDialog({ href, name, detailHref = href + "/detalle", dismiss }: Ev
     else if (assigning.current) dismiss();
     assigning.current = open;
   }, [dismiss]);
-  const headingId = useId();
   const [data, setData] = useState<CalendarEvent | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const element = dialog.current!;
-    element.showModal();
-    return () => element.close();
-  }, []);
   useEffect(() => {
     const controller = new AbortController();
     async function read() {
@@ -166,44 +148,33 @@ function EventDialog({ href, name, detailHref = href + "/detalle", dismiss }: Ev
     dismiss();
   }
 
-  return <dialog ref={dialog} aria-labelledby={headingId} className={styles.dialog}
-    onCancel={e => { e.preventDefault(); close(); }}
-    onClick={e => { if (e.target === e.currentTarget) close(); }}>
-    <div className={styles.panel}>
-      <header className={month.month}>
-        <div>
-          <div className={styles.eyebrow}>{data?.category ?? "Detalle del servicio"}
-            {data && <span className={styles.badge} data-status={data.statusKey}><i className={month.dot} />{data.status}</span>}
-          </div>
-          <h2 id={headingId}>{data?.title || name}</h2>
-        </div>
-        <button className={styles.close} type="button" aria-label="Cerrar" onClick={close}><Icon name="close" /></button>
-      </header>
-      <div className={styles.content}>
-        {data ? <EventDetails data={data} onCrewChange={onCrewChange} close={close} /> : error ? <div role="alert" className={styles.error}>
-          <p>{error}</p>
-          <button type="button" onClick={() => { setError(""); setAttempt(attempt + 1); }}>Reintentar</button>
-        </div> : <p role="status" className={styles.loading}>Cargando detalle…</p>}
-      </div>
-      <footer>
-        <Link href={href} prefetch={false} onNavigate={close}>{data?.recordLabel ?? "Ver ficha completa"}</Link>
-        {data?.editLabel && <Link className={styles.edit} href={href + "/editar"} prefetch={false} onNavigate={close}>
-          <Icon name="edit" />{data.editLabel}
-        </Link>}
-      </footer>
-    </div>
-  </dialog>;
+  return <CalendarDialog dialogRef={dialog} onDismiss={dismiss} title={data?.title || name}
+    eyebrow={<>{data?.category ?? "Detalle del servicio"}
+      {data && <span className={styles.badge} data-status={data.statusKey}><i className={month.dot} />{data.status}</span>}
+    </>}
+    footer={<>
+      <Link href={href} prefetch={false} onNavigate={close}>{data?.recordLabel ?? "Ver ficha completa"}</Link>
+      {data?.editLabel && <Link className={styles.edit} href={href + "/editar"} prefetch={false} onNavigate={close}>
+        <Icon name="edit" />{data.editLabel}
+      </Link>}
+    </>}>
+    {data ? <EventDetails data={data} onCrewChange={onCrewChange} close={close} /> : error ? <div role="alert" className={styles.error}>
+      <p>{error}</p>
+      <button type="button" onClick={() => { setError(""); setAttempt(attempt + 1); }}>Reintentar</button>
+    </div> : <p role="status" className={styles.loading}>Cargando detalle…</p>}
+  </CalendarDialog>;
 }
 
 /** La navegación normal abre el diálogo. En otra pestaña se puede abrir la ficha directamente. */
-export function CalendarEventLink({ href, detailHref, name, title, statusKey, className, children }: EventLinkTarget & {
-  title: string; statusKey?: string; className?: string; children: ReactNode;
+export function CalendarEventLink({ href, detailHref, name, title, statusKey, className, children, pageDialog }: EventLinkTarget & {
+  title: string; statusKey?: string; className?: string; children: ReactNode; pageDialog?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const dismiss = useCallback(() => setOpen(false), []);
   return <>
-    <Link href={href} prefetch={false} className={className} data-status={statusKey} title={title}
-      aria-label={title} aria-haspopup="dialog" onNavigate={event => { event.preventDefault(); setOpen(true); }}>
+    <Link href={href} prefetch={false} className={className} data-status={statusKey} data-page-dialog={pageDialog || undefined} title={title}
+      aria-label={title} aria-haspopup="dialog" scroll={pageDialog ? false : undefined}
+      onNavigate={pageDialog ? undefined : event => { event.preventDefault(); setOpen(true); }}>
       {children}
     </Link>
     {open && createPortal(<EventDialog href={href} name={name} detailHref={detailHref} dismiss={dismiss} />, document.body)}

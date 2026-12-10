@@ -20,62 +20,14 @@
 }
 
 .admin-form-grid.employees-filter {
-  grid-template-columns: minmax(230px, 360px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 360px) auto;
+  justify-content: start;
   align-items: end;
   margin: 0 0 1rem;
 }
 
 .admin-form-grid.employee-roster-filter {
   grid-template-columns: minmax(180px, 360px) minmax(150px, 240px) minmax(0, 1fr);
-}
-
-.employees-filter .form-actions {
-  align-items: center;
-}
-
-.employees-filter .form-actions p {
-  margin: 0;
-}
-
-.employee-month .monthly-day {
-  min-height: 76px;
-}
-
-.employee-month .employee-date[data-selected] {
-  outline: 2px solid var(--primary);
-  outline-offset: -2px;
-}
-
-.employee-state {
-  display: inline-block;
-  width: fit-content;
-  max-width: 100%;
-  padding: .14rem .4rem;
-  border-radius: .34rem;
-  background: #edf0ee;
-  color: #45534e;
-  font-size: .75rem;
-  font-weight: 700;
-}
-
-.employee-state[data-state="WORK"] { background: #e0f1e8; color: #195542; }
-.employee-state[data-state="VACATION"] { background: #e7edfb; color: #254a7d; }
-.employee-state[data-state="HOLIDAY"] { background: #f5ead9; color: #70460c; }
-.employee-state[data-state="LEAVE"],
-.employee-state[data-state="ABSENT"] { background: #f3e5e8; color: #78424f; }
-
-.employee-day {
-  margin-top: 1.6rem;
-  scroll-margin-top: 1rem;
-}
-
-.employee-day h2::first-letter { text-transform: uppercase; }
-
-.employee-day-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, .75fr);
-  align-items: start;
-  gap: 1rem;
 }
 
 .employee-day-list {
@@ -109,42 +61,23 @@
   color: var(--ink-muted);
 }
 
-.employee-day-list .ghost-button { min-height: 34px; }
+.employee-day-list li > a { padding: 8px 4px; }
 
-.employee-day-form {
-  margin: 0 0 1rem;
-  padding: 1rem;
-  border: 1px solid var(--line);
-  border-radius: .75rem;
-  background: var(--surface);
-  scroll-margin-top: 1rem;
-}
-
-.admin-form-grid.employee-day-form,
-.admin-form-grid.employee-profile-form {
+.admin-form-grid.employee-modal-form {
+  margin: 0;
+  padding: 16px 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.employee-day-form h2,
-.employee-day-form h3 {
-  margin: 0;
-}
+.admin-form-grid.employee-modal-form .span-2 { grid-column: 1 / -1; }
+.admin-form-grid.employee-modal-form textarea { min-height: 72px; }
+.employee-modal-form .ghost-button { text-decoration: none; }
 
 .employee-table { max-width: 100%; overflow-x: auto; }
 
 @media (max-width: 760px) {
-  .admin-form-grid.employees-filter,
-  .employee-day-layout { grid-template-columns: minmax(0, 1fr); }
-}
-
-@media (max-width: 660px) {
-  .admin-form-grid.employee-profile-form { grid-template-columns: minmax(0, 1fr); }
-  .employee-profile-form .span-2 { grid-column: 1; }
-  .employee-month .monthly-day { min-height: 54px; }
-  .employee-month .employee-state {
-    font-size: .58rem;
-    text-align: center;
-    padding-inline: 0;
-    overflow-wrap: anywhere;
+  .admin-form-grid.employees-filter {
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
   }
 }

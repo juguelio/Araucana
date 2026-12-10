@@ -26,31 +26,58 @@ test("CRM conserva las jornadas y el empleado vinculado registra sus días desde
   try {
     const login = await page.request.post("/api/v1/auth/login", { data: { email: admin.email, password: token } });
     expect(login.status()).toBe(200);
+    const adminCookies = await page.context().cookies();
 
     await page.goto("/admin/usuarios");
     await page.getByRole("link", { name: "Empleados", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Empleados", exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Personal", exact: true }).click();
+    await expect(page.getByLabel("Nombre y apellido")).toHaveCount(0);
     await page.getByRole("link", { name: "Nuevo empleado" }).click();
-    await page.getByLabel("Nombre y apellido").fill(name);
-    await page.getByRole("button", { name: "Guardar empleado" }).click();
+    const newProfile = page.getByRole("dialog", { name: "Registrar empleado" });
+    await newProfile.getByLabel("Nombre y apellido").fill(name);
+    await newProfile.getByRole("button", { name: "Guardar empleado" }).click();
     await expect(page.getByText("Empleado registrado.")).toBeVisible();
+    await expect(newProfile).toHaveCount(0);
     const employeeRow = page.getByRole("row").filter({ hasText: name });
     await expect(employeeRow).toContainText("Cuenta pendiente");
     const employee = await db.employee.findFirstOrThrow({ where: { name, userId: null } });
 
-    await page.goto(`${calendar}?mes=2040-09&dia=2040-09-10&empleado=${employee.id}`);
-    await page.getByLabel("Estado de la jornada").selectOption("OFF");
-    await page.getByLabel("Observación (opcional)").fill("Franco coordinado");
-    await page.getByRole("button", { name: "Guardar jornada" }).click();
-    await expect(page.getByText("Jornada guardada.")).toBeVisible();
+    const monthUrl = `${calendar}?mes=2040-09&empleado=${employee.id}`;
+    await page.goto(monthUrl);
+    const month = page.getByRole("region", { name: "Calendario de Septiembre 2040" });
+    const dateCell = month.locator('[data-date="2040-09-10"]');
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByLabel("Estado de la jornada")).toHaveCount(0);
+    await page.getByRole("link", { name: "Crear jornada", exact: true }).click();
+    const create = page.getByRole("dialog", { name: "Crear jornada", exact: true });
+    await expect(create).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(create).toHaveCount(0);
+    await expect(page).toHaveURL(monthUrl);
+    await dateCell.getByRole("link", { name: /Ver el día completo/ }).click();
     const day = page.getByRole("region", { name: "Jornadas del día" });
+    await expect(day).toContainText("No hay jornadas registradas para esta fecha.");
+    await expect(page.getByLabel("Estado de la jornada")).toHaveCount(0);
+    await page.getByRole("dialog").getByRole("link", { name: "Crear jornada" }).click();
+    await expect(create.locator('input[name="from"]')).toHaveValue("2040-09-10");
+    await create.locator('[data-temporal-kind="date"] button').first().click();
+    await expect(page.getByRole("dialog", { name: "Desde", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(create).toBeVisible();
+    await create.getByLabel("Estado de la jornada").selectOption("OFF");
+    await create.getByLabel("Observación (opcional)").fill("Franco coordinado");
+    await create.getByRole("button", { name: "Guardar jornada" }).click();
+    await expect(page.getByText("Jornada guardada.")).toBeVisible();
     await expect(day.getByRole("listitem")).toContainText("Franco coordinado");
+    await page.getByRole("link", { name: "Volver al calendario" }).click();
+    await expect(page).toHaveURL(monthUrl);
 
     await page.getByRole("link", { name: "Personal", exact: true }).click();
     await employeeRow.getByRole("link", { name: `Editar ficha de ${name}` }).click();
-    await page.getByLabel("Cuenta de la app (opcional)").selectOption(worker.id);
-    await page.getByRole("button", { name: "Guardar empleado" }).click();
+    const profile = page.getByRole("dialog", { name: "Editar ficha" });
+    await profile.getByLabel("Cuenta de la app (opcional)").selectOption(worker.id);
+    await profile.getByRole("button", { name: "Guardar empleado" }).click();
     await expect(employeeRow).toContainText("Chofer");
     await employeeRow.getByRole("link", { name: worker.email }).click();
     await expect(page.getByRole("heading", { name: "Editar cuenta" })).toBeVisible();
@@ -63,12 +90,17 @@ test("CRM conserva las jornadas y el empleado vinculado registra sus días desde
     await expect(page).toHaveURL(/rol=SECRETARY/);
     await expect(employeeRow).toContainText("Secretaria");
 
-    await page.goto(`${calendar}?mes=2040-09&dia=2040-09-10&empleado=${employee.id}`);
+    await page.goto(monthUrl);
     await expect(page.locator('select[name="empleado"] option:checked')).toHaveText(`${name} · Secretaria`);
-    await expect(day.getByRole("listitem")).toContainText("Franco coordinado");
-    await page.getByRole("link", { name: `Editar jornada de ${name}` }).click();
-    await page.getByLabel("Estado de la jornada").selectOption("UNSET");
-    await page.getByRole("button", { name: "Guardar jornada" }).click();
+    await dateCell.getByRole("link", { name: `${name} · Franco`, exact: false }).click();
+    const detail = page.getByRole("dialog", { name, exact: true });
+    await expect(detail.getByText("Franco coordinado")).toBeVisible();
+    await expect(page.getByLabel("Estado de la jornada")).toHaveCount(0);
+    await detail.getByRole("link", { name: "Editar jornada" }).click();
+    const edit = page.getByRole("dialog", { name: "Editar jornada" });
+    await expect(edit.getByLabel("Observación (opcional)")).toHaveValue("Franco coordinado");
+    await edit.getByLabel("Estado de la jornada").selectOption("UNSET");
+    await edit.getByRole("button", { name: "Guardar jornada" }).click();
     await expect(page.getByText("No hay jornadas registradas para esta fecha.")).toBeVisible();
 
     await expect(page.getByRole("link", { name: "Importar planilla" })).toHaveCount(0);
@@ -96,11 +128,21 @@ test("CRM conserva las jornadas y el empleado vinculado registra sus días desde
       { date: protectedDate, status: "VACATION", activity: null, reportedByEmployee: false },
       { date, status: "UNSET", activity: null, reportedByEmployee: false }
     ]);
-    expect((await page.request.post("/api/v1/auth/login", { data: { email: admin.email, password: token } })).ok()).toBe(true);
+    await page.context().addCookies(adminCookies);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${calendar}?mes=2026-01&dia=2026-01-04&empleado=${employee.id}`);
     await expect(day.getByRole("listitem")).toContainText("Atención y reservas");
-    expect(await page.locator(".employee-month").evaluate((calendar) => calendar.scrollWidth <= calendar.clientWidth)).toBe(true);
+    await page.getByRole("dialog").getByRole("button", { name: "Cerrar" }).click();
+    await expect(day).toHaveCount(0);
+    const mobileMonth = page.getByRole("region", { name: "Calendario de Enero 2026" });
+    expect(await mobileMonth.evaluate(calendar => calendar.scrollWidth <= calendar.clientWidth)).toBe(true);
+    const mobileAgenda = page.getByRole("region", { name: "Agenda del mes" });
+    await mobileAgenda.getByRole("link", { name: `${name} · Trabajo`, exact: false }).click();
+    await expect(detail.getByText("Atención y reservas")).toBeVisible();
+    await detail.getByRole("link", { name: "Editar jornada" }).click();
+    const form = edit.locator("form");
+    await expect(form).toBeVisible();
+    expect(await form.evaluate(form => form.querySelector('select[name="employeeId"]')!.clientWidth >= form.clientWidth - 2)).toBe(true);
   } finally {
     await db.employee.deleteMany({ where: { name } });
     await db.user.deleteMany({ where: { id: { in: [admin.id, worker.id] } } });

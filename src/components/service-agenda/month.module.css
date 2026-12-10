@@ -11,6 +11,12 @@
 .month [data-status="revisar"], .month [data-status="COMPLETED"], .month [data-status="DEPARTED"] { --badge: #e7edf2; --mark: #6b839a; --letter: #3b5367; }
 .month [data-status="CLOSED"] { --badge: #ecece7; --mark: #86877f; --letter: #51534e; }
 .month [data-status="choque"], .month [data-status="CANCELLED"] { --badge: #fbe6e2; --mark: #ba5548; --letter: #8f342a; }
+.month [data-status="WORK"] { --badge: #e0f1e8; --mark: #35815c; --letter: #195542; }
+.month [data-status="OFF"] { --badge: #edf0ee; --mark: #73837c; --letter: #45534e; }
+.month [data-status="HOLIDAY"] { --badge: #f5ead9; --mark: #b47a25; --letter: #70460c; }
+.month [data-status="VACATION"] { --badge: #e7edfb; --mark: #537eb2; --letter: #254a7d; }
+.month [data-status="LEAVE"] { --badge: #f1eaf6; --mark: #8d66a1; --letter: #634176; }
+.month [data-status="ABSENT"] { --badge: #f3e5e8; --mark: #ad6375; --letter: #78424f; }
 .toolbar, .navigation, .navigation a, .toggle, .overview, .totals, .legend, .legend a, .date, .event, .markers {
   display: flex;
   align-items: center;
@@ -180,7 +186,7 @@
   .day, .outside { align-items: center; min-height: 57px; gap: 3px; padding: 5px 0; font-size: 14px; }
   .outside { padding-top: 11px; }
   .day[data-busy]:not([aria-current]) { background: #eef4ed; }
-  .markers { display: flex; justify-content: center; gap: 2px; color: var(--primary-deep); }
+  .markers { display: flex; flex-wrap: wrap; max-width: 100%; justify-content: center; gap: 2px; color: var(--primary-deep); }
   .markers .dot { width: 6px; height: 6px; }
   .markers b { margin-left: 2px; font-size: 11px; }
   .mobileAgenda { display: block; margin-top: 20px; }
@@ -191,6 +197,7 @@
   .mobileDate strong { font-size: 19px; }
   .mobileDay > div { padding: 4px 12px; }
   .mobileTrip { display: grid; grid-template-columns: auto 46px minmax(0, 1fr); min-height: 44px; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); }
+  .mobileTrip[data-page-dialog] { grid-template-columns: auto auto minmax(0, 1fr); }
   .mobileTrip + .mobileTrip { border-top: 1px solid var(--line); }
   .mobileTrip span, .mobileTrip b { overflow-wrap: anywhere; }
   .mobileDay .more { display: block; padding: 10px 0; }
