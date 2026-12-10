@@ -16,7 +16,10 @@ export type AdminNavGrupo = { titulo: string | null; enlaces: AdminNavLink[]; pi
  */
 export function AdminNav({ grupos }: { grupos: AdminNavGrupo[] }) {
   const pathname = usePathname() ?? "";
+  // Una página con enlace propio (Caja) tiene prioridad sobre su sección (Contabilidad).
+  const exacto = grupos.some(g => g.enlaces.some(e => !e.externo && e.href === pathname));
   const actual = (link: AdminNavLink) => {
+    if (exacto) return link.href === pathname;
     const prefijos = link.activeFor?.length ? link.activeFor : [link.href];
     return prefijos.some((href) =>
       href === "/" ? false : href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`)

@@ -1,0 +1,103 @@
+import Link from "next/link";
+import { etiquetaMedio, medios, type GrupoCaja, type ResumenCaja } from "@/lib/accounting/caja-detalle";
+import { SIN_MEDIO } from "@/lib/accounting/caja";
+import { cantidad, Icono, type Enlace, type Importe } from "./presentacion";
+import type { DatosCaja } from "./data";
+import s from "./caja.module.css";
+
+type Props = { resumen: ResumenCaja; enlace: Enlace; plata: Importe };
+
+function Distribucion({ grupo }: { grupo: GrupoCaja }) {
+  if (!grupo.importe) return null;
+  return <span className={s.barra} aria-hidden="true">
+    {medios.map(medio => grupo.porMedio.has(medio) && <i key={medio} data-medio={medio}
+      style={{ width: (100 * grupo.porMedio.get(medio)! / grupo.importe) + "%" }} />)}
+  </span>;
+}
+
+export function Matriz({ resumen, enlace, plata, choferes }: Props & { choferes: boolean }) {
+  const grupos = choferes ? resumen.porChofer : resumen.porServicio;
+  const conductores = grupos.filter(g => g.tipo === "chofer");
+  const columnas = medios.filter(m => (m !== "OTHER" && m !== SIN_MEDIO) || resumen.total.porMedio.has(m));
+  function fila(g: GrupoCaja) {
+    const total = g.tipo === "total";
+    const nombre = <span className={s.nombre}>
+      {!total && <span className={s.simbolo} data-tipo={g.tipo}>
+        <Icono nombre={choferes ? (g.tipo === "oficina" ? "oficina" : g.tipo === "chofer" ? "persona" : "aviso")
+          : g.id === "chapelco" ? "excursiones" : g.id} />
+      </span>}
+      <span>{g.nombre}<small>{cantidad(g.cantidad, "cobro")}</small></span>
+    </span>;
+    const importe = <span className={s.totalFila}>{plata(g.importe)}<Distribucion grupo={g} /></span>;
+    const href = enlace({ grupo: g.id });
+    return <tr key={g.id} data-inactivo={!g.cantidad || undefined}>
+      <th scope="row">{g.cantidad ? <Link className={s.abrir} aria-label={`Ver cobros de ${g.nombre}`} href={href} prefetch={false}>
+        {nombre}
+      </Link> : nombre}</th>
+      {columnas.map(m => {
+        const valor = g.porMedio.get(m);
+        return <td key={m} data-vacio={valor === undefined || undefined}>
+          <span className={s.etiqueta}><i data-medio={m} />{etiquetaMedio(m)}</span>
+          {valor !== undefined ? <Link href={enlace({ grupo: g.id, medio: m })} prefetch={false}
+            aria-label={`${g.nombre} · ${etiquetaMedio(m)} · ${plata(valor)}`}>{plata(valor)}</Link> : "—"}
+        </td>;
+      })}
+      <td className={s.ultimo}>{g.cantidad ? <Link href={href} prefetch={false} aria-label={`Detalle de ${g.nombre} · ${plata(g.importe)}`}>
+        {importe}<Icono nombre="siguiente" />
+      </Link> : importe}</td>
+    </tr>;
+  }
+  return <>
+    {choferes && (conductores.length ? <p className={s.nota}>
+      <strong>{cantidad(conductores.length, "chofer", "choferes")}</strong> {conductores.length === 1 ? "registró" : "registraron"}{" "}
+      <strong>{plata(conductores.reduce((suma, g) => suma + g.importe, 0))}</strong> en órdenes de servicio.
+    </p> : <p className={s.vacio}>No hay cobros registrados por choferes en este período.</p>)}
+    <table className={s.matriz} aria-label={choferes ? "Cobros por chofer y medio de pago" : "Cobros por servicio y medio de pago"}>
+      <thead><tr>
+        <th scope="col">{choferes ? "Chofer o registro" : "Servicio"}</th>
+        {columnas.map(m => <th scope="col" key={m}><i data-medio={m} />{etiquetaMedio(m)}</th>)}
+        <th scope="col">Total cobrado</th>
+      </tr></thead>
+      <tbody>{grupos.map(fila)}</tbody>
+      <tfoot>{fila(resumen.total)}</tfoot>
+    </table>
+  </>;
+}
+
+export function Arqueo({ resumen, enlace, plata }: Props) {
+  if (!resumen.filas.length) return <p className={s.vacio}>No hay movimientos para arquear en este período.</p>;
+  return <table className={s.arqueo} aria-label="Arqueo por medio de pago">
+    <thead><tr><th>Medio de pago</th><th>Movimientos</th><th>Cobros</th><th>Egresos</th><th>Saldo</th></tr></thead>
+    <tbody>{resumen.filas.map(f => <tr key={f.medio}>
+      <th scope="row"><Link className={s.abrir} href={enlace({ grupo: f.medio })} prefetch={false}>
+        <i data-medio={f.medio} />{f.label}<Icono nombre="siguiente" />
+      </Link></th>
+      <td data-label="Movimientos">{f.movimientos}</td>
+      <td data-label="Cobros">{plata(f.ingresosCents)}</td>
+      <td data-label="Egresos">{plata(f.egresosCents)}</td>
+      <td data-label="Saldo" data-negativo={f.saldoCents < 0 || undefined}><strong>{plata(f.saldoCents)}</strong></td>
+    </tr>)}</tbody>
+    <tfoot><tr><th>Total</th><td data-label="Movimientos">{resumen.movimientos.length}</td>
+      <td data-label="Cobros">{plata(resumen.saldo.ingresosCents)}</td>
+      <td data-label="Egresos">{plata(resumen.saldo.egresosCents)}</td>
+      <td data-label="Saldo">{plata(resumen.saldo.saldoCents)}</td></tr></tfoot>
+  </table>;
+}
+
+export function Actividad({ datos, enlace, plata }: { datos: DatosCaja; enlace: Enlace; plata: Importe }) {
+  return <section className={s.actividad} aria-label="Actividad sin cobros vinculados">
+    <h3>Actividad sin cobros vinculados</h3>
+    <div>
+      <Link href={enlace({ grupo: "concesiones" })} prefetch={false}>
+        <span className={s.simbolo}><Icono nombre="concesiones" /></span>
+        <span><strong>Concesiones</strong><small>{cantidad(datos.concesiones, "servicio")} · Sin importe registrado</small></span>
+        <Icono nombre="siguiente" />
+      </Link>
+      <Link href={enlace({ grupo: "excursiones" })} prefetch={false}>
+        <span className={s.simbolo}><Icono nombre="excursiones" /></span>
+        <span><strong>Excursiones</strong><small>{cantidad(datos.excursiones.cantidad, "venta")} · {plata(datos.excursiones.importe)} en ventas</small></span>
+        <Icono nombre="siguiente" />
+      </Link>
+    </div>
+  </section>;
+}

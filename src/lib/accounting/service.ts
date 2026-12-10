@@ -107,6 +107,11 @@ export function reservationToIncome(reservation: AccountingReservationRecord) {
     id: reservation.id,
     source: "reservation" as const,
     code: reservation.code,
+    // Mismo criterio que Pendientes de cobro para las reservas históricas.
+    bookingMode: reservation.airportDetails || reservation.bookingMode === "AIRPORT" ? "AIRPORT"
+      : reservation.chapelcoDetails ? "CHAPELCO" : reservation.bookingMode,
+    shortCode: reservation.shortCode,
+    passengerName: reservation.passenger && `${reservation.passenger.firstName} ${reservation.passenger.lastName}`.trim(),
     description: `${reservation.code} · ${routeFrom} a ${routeTo}`,
     amountCents,
     currency: approvedPayment?.currency ?? reservation.currency,
@@ -667,6 +672,7 @@ export async function voidAccountingEntry(id: string, razon: string, actor?: Aud
 export async function getAccountingReport(options: {
   period: AccountingPeriod;
   vehicleId?: string;
+  cashView?: "summary" | "detail";
 }) {
   // Las cargas de YPF y las reservas (instantes reales) se consultan en hora argentina; los egresos y
   // los cobros de viajes especiales son fechas sin hora y van con el mes tal cual.
@@ -698,6 +704,9 @@ export async function getAccountingReport(options: {
         ...(options.vehicleId ? { schedule: { vehicleId: options.vehicleId } } : {})
       },
       include: {
+        airportDetails: Boolean(options.cashView) && { select: { id: true } },
+        chapelcoDetails: Boolean(options.cashView) && { select: { id: true } },
+        passenger: options.cashView === "detail" && { select: { firstName: true, lastName: true } },
         payment: {
           select: {
             status: true,
