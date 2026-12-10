@@ -17,7 +17,7 @@ function readCoordinate(input: string, limit: number) {
 
 type MapFieldsProps = {
   name: string; latitude: string; longitude: string; point: PickupPoint | null; focusZoom?: number;
-  scope: "worldwide" | "shared";
+  scope: "worldwide" | "shared" | "private";
   mark: (location: PickupPoint, zoom?: number) => void;
   setLatitude: (value: string) => void; setLongitude: (value: string) => void;
 };
@@ -29,7 +29,7 @@ function MapFields({ name, latitude, longitude, point, focusZoom, scope, mark, s
     {referencePoint && <button type="button" className={styles.pointLink}
       onClick={() => mark(referencePoint, 15)}>Usar referencia de {reference.name}</button>}
     <AirportDraggableMap point={point} focusZoom={focusZoom} approximate={false} disabled={false}
-      initialView={referencePoint ? { center: referencePoint, zoom: 12 } : scope === "shared" ? undefined : { center: [-39.6, -70.8], zoom: 6 }}
+      initialView={referencePoint ? { center: referencePoint, zoom: 12 } : scope === "worldwide" ? { center: [-39.6, -70.8], zoom: 6 } : undefined}
       pointHint="Tocá el mapa o arrastrá el marcador para ajustar la ubicación."
       onSelect={mark} onMove={(location) => { mark(location); return true; }} />
     <details className={styles.coordinateFields}>
@@ -43,7 +43,7 @@ function MapFields({ name, latitude, longitude, point, focusZoom, scope, mark, s
 }
 
 function PointDialog({ label, initialName, initialPoint, maxLength, scope, onSave, onClose }: {
-  label: string; maxLength: number; scope: "shared" | "worldwide"; initialName: string; initialPoint: PickupPoint | null;
+  label: string; maxLength: number; scope: MapFieldsProps["scope"]; initialName: string; initialPoint: PickupPoint | null;
   onSave: (name: string, point: PickupPoint | null) => void; onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -97,7 +97,7 @@ type PlacePickerProps = {
   value: string;
   point?: PickupPoint | null;
   onChange: (name: string, point: PickupPoint | null) => void;
-  scope?: "worldwide" | "shared";
+  scope?: MapFieldsProps["scope"];
   className?: string;
   placeholder?: string;
   required?: boolean;

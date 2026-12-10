@@ -95,5 +95,28 @@ it("limita las búsquedas privadas a la región y descarta homónimos extranjero
   const matches = await suggestProviderAirportPlaces("River Ranch", new AbortController().signal, "private");
   expect(matches).toHaveLength(1);
   expect(matches[0].point).toEqual([-39.99, -71.1]);
-  expect(provider.mock.calls[0][0].searchParams.get("bbox")).toBe("-71.85,-40.9,-70.4,-39.1");
+  expect(provider.mock.calls[0][0].searchParams.get("bbox")).toBe("-72.2,-42.2,-67.4,-36");
+});
+
+it.each([
+  ["Piedra del Aguila", "Piedra del Águila", [-40.05, -70.07778]],
+  ["La represa", "Represa Piedra del Águila", [-40.19022, -69.99187]],
+  ["Mirador Hidroeléctrica PDA", "Mirador de la represa de Piedra del Águila", [-40.17659, -69.98693]]
+])("encuentra %s con su referencia regional aunque el proveedor esté caído", async (query, label, point) => {
+  const provider = vi.fn().mockRejectedValue(new Error("offline"));
+  vi.stubGlobal("fetch", provider);
+  const matches = await suggestAirportPlaces(query, new AbortController().signal, "private");
+  expect(matches[0]).toMatchObject({ label, point, source: "reference", approximate: true });
+  expect(provider).not.toHaveBeenCalled();
+});
+
+it("acepta destinos al este de Chapelco pero descarta un resultado mundial aunque el proveedor lo devuelva", async () => {
+  vi.stubEnv("AIRPORT_GEOCODER_URL", "https://api.locationiq.com/v1/search");
+  vi.stubEnv("AIRPORT_GEOCODER_KEY", "test-key");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json([
+    { display_name: "Piedra del Águila, Neuquén", lat: "-40.05", lon: "-70.07778", type: "town" },
+    { display_name: "Berlín, Alemania", lat: "52.52", lon: "13.40", type: "city" }
+  ])));
+  const matches = await suggestProviderAirportPlaces("Piedra", new AbortController().signal, "private");
+  expect(matches).toMatchObject([{ label: "Piedra del Águila, Neuquén", approximate: true }]);
 });

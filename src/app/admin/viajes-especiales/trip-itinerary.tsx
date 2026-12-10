@@ -23,7 +23,7 @@ type Props = {
   showDescriptions: boolean;
   /**
    * Pedido de viaje especial desde la web (`/reservar`): el mismo recuadro del panel, pero el buscador de
-   * lugares no usa el geocodificador mundial (es sólo del personal) y no se muestran importes ni las
+   * lugares usa el catálogo público y no se muestran importes ni las
    * opciones de recorridos, zonas horarias y paquete.
    */
   publico?: boolean;
@@ -76,7 +76,7 @@ export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDat
     const description = primary ? endpoint : `${endpoint} del recorrido ${index + 1}`;
     return <InlinePlacePicker {...mapPanel(`leg-${index}-${field}`)} label={label} value={legs[index][field]} point={legs[index][pin]}
       className={primary ? "trip-search-field" : undefined} locationLabel={`del ${description}`} mapActionLabel={`Ubicar el ${description} en el mapa`}
-      scope={publico ? "shared" : undefined}
+      scope={publico ? "shared" : "private"}
       routeOptions={publico ? referenciasLocales(legs[index][field]) : isNew && primary ? creator?.specialPlaceOptions(field, legs[index][field],
         field === "origin" ? last.destination : first.origin, serviceDate, Boolean(onConfirmRoute)) : undefined}
       placeholder={primary ? "Buscá ciudad, dirección o lugar" : undefined}
@@ -169,7 +169,7 @@ export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDat
               const change = (patch: Partial<TripPoint>) => savePoints(points.map((item, i) => i === index ? { ...item, ...patch } : item));
               return <div className={`admin-form-grid ${styles.pointRow}`} key={index} role="group" aria-label={`Punto ${index + 1}`}>
                 <InlinePlacePicker {...mapPanel(`stop-${legIndex}-${index}`)} label="Lugar" required value={point.name} point={point.point}
-                  scope={publico ? "shared" : undefined} routeOptions={publico ? referenciasLocales(point.name) : undefined}
+                  scope={publico ? "shared" : "private"} routeOptions={publico ? referenciasLocales(point.name) : undefined}
                   locationLabel={`de la parada ${index + 1} del recorrido ${legIndex + 1}`}
                   mapActionLabel={`Ubicar la parada ${index + 1} del recorrido ${legIndex + 1} en el mapa`}
                   onChange={(name, location) => change({ name, point: location })} />

@@ -198,7 +198,7 @@ test("el mapa busca el destino escrito, permite afinarlo y guarda el punto confi
   const muelle = { label: "Muelle de prueba, Moquehue", point: [-38.944, -71.326], approximate: false };
   await page.route("**/api/v1/airport/address", async route => {
     const { address, scope } = route.request().postDataJSON();
-    expect(scope).toBe("worldwide");
+    expect(scope).toBe("private");
     if (address === "Sin conexión") return route.fulfill({ status: 503, json: {} });
     const places = address === "Moquehue" ? [localidad, calle] : address.startsWith("Muelle") ? [muelle] : [];
     return route.fulfill({ json: { matches: places.map(p => ({

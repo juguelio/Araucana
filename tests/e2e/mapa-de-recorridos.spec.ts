@@ -300,22 +300,23 @@ test("un destino marcado en un especial se proyecta al llegar y pierde el pin al
   await expect(page.getByRole("button", { name: `${renamed} · Llegada sin nave asignada`, exact: true })).toHaveCount(0);
 });
 
-test("Secretaría elige sugerencias internacionales en Desde y Hacia y conserva los puntos en el mapa", async ({ page }) => {
+test("Secretaría elige sugerencias regionales en Desde y Hacia y conserva los puntos en el mapa", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const day = "2032-11-11";
   const mapUrl = `/admin/salidas-del-dia?date=${day}&vista=mapa&hora=16:00`;
-  const origin = { label: "Berlin Hauptbahnhof, Berlín, Alemania", point: [52.52508, 13.36940] };
-  const destination = { label: "Praha hlavní nádraží, Praga, Chequia", point: [50.08303, 14.43530] };
+  const origin = { label: "Terminal de Ómnibus, Zapala, Neuquén", point: [-38.903, -70.064] };
+  const destination = { label: "Muelle de prueba, Villa Pehuenia, Neuquén", point: [-38.879, -71.181] };
   const renamed = "Punto de partida a confirmar";
-  const alternate = { label: "Praha Florenc, Praga, Chequia", point: [50.08936, 14.43908] };
-  const matchesByQuery = new Map([["Berl", [origin]], ["Prag", [alternate, destination]]]);
+  const alternate = { label: "Muelle del lago, Villa Pehuenia, Neuquén", point: [-38.887, -71.166] };
+  const matchesByQuery = new Map([["Terminal Zapala", [origin]], ["Muelle", [alternate, destination]]]);
 
   await page.route("**/api/v1/airport/address", async (route) => {
     const request = route.request();
     if (request.method() !== "POST") return route.fallback();
     const body = request.postDataJSON();
     if (body.kind !== "suggestions") return route.fallback();
-    const places = body.scope === "worldwide" ? matchesByQuery.get(body.address) ?? [] : [];
+    expect(body.scope).toBe("private");
+    const places = matchesByQuery.get(body.address) ?? [];
     const matches = places.map((place) => ({ ...place, source: "photon", precision: "exact", approximate: false }));
     await route.fulfill({ json: { matches } });
   });
@@ -328,13 +329,15 @@ test("Secretaría elige sugerencias internacionales en Desde y Hacia y conserva 
   const fromField = page.getByRole("combobox", { name: "Desde", exact: true });
   const toField = page.getByRole("combobox", { name: "Hacia", exact: true });
   const suggestions = page.getByRole("listbox", { name: "Sugerencias de lugares" });
-  await fromField.fill("Berl");
+  await fromField.fill("Berlín");
+  await expect(page.getByText(/Sin coincidencias/)).toBeVisible();
+  await fromField.fill("Terminal Zapala");
   await expect(suggestions.getByRole("option", { name: origin.label, exact: true })).toBeVisible();
   await fromField.press("ArrowDown");
   await fromField.press("Enter");
   await expect(fromField).toHaveValue(origin.label);
   await toField.evaluate((field) => field.scrollIntoView({ block: "center" }));
-  await toField.fill("Prag");
+  await toField.fill("Muelle");
   const lastOption = suggestions.getByRole("option", { name: destination.label, exact: true });
   await expect(suggestions.getByRole("option")).toHaveCount(2);
   await expect(lastOption).toBeInViewport({ ratio: 0.95 });

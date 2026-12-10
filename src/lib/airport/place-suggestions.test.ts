@@ -510,7 +510,7 @@ it("busca destinos privados más allá de la zona del traslado compartido", asyn
   const signal = new AbortController().signal;
   const matches = await suggestAirportPlaces("Villa Traful", signal, "private");
   expect(matches[0].point).toEqual([-40.65, -71.4]);
-  expect(provider.mock.calls[0][0].searchParams.get("bbox")).toBe("-71.85,-40.9,-70.4,-39.1");
+  expect(provider.mock.calls[0][0].searchParams.get("bbox")).toBe("-72.2,-42.2,-67.4,-36");
   await suggestAirportPlaces("Villa Traful", signal);
   expect(provider.mock.calls[1][0].searchParams.has("bbox")).toBe(true);
 });

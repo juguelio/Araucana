@@ -319,6 +319,33 @@ test("el buscador privado encuentra un departamento del relevamiento y un nombre
   await expect(page.locator(".leaflet-marker-icon")).toBeVisible();
 });
 
+for (const service of ["privado", "especial"]) test(`el buscador ${service} comparte Piedra del Águila, la represa y la esquina de Perito Moreno`, async ({ page }) => {
+  if (service === "privado") {
+    await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
+    await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();
+  } else {
+    await page.goto(`/admin/reservas/nueva?servicio=especial&date=${day}`);
+  }
+  const field = page.getByRole("combobox", { name: service === "privado" ? "Destino 1" : "Hacia", exact: true });
+  const cases = [
+    { query: "Piedra del Aguila", label: /^Piedra del Águila$/ },
+    { query: "La represa", label: /^Represa Piedra del Águila$/ },
+    { query: "P. Moreno y Los Robles", label: /^Perito Moreno y Los Robles, San Martín de los Andes/ }
+  ];
+  for (const { query, label } of cases) {
+    const response = page.waitForResponse(res => res.url().endsWith("/api/v1/airport/address") && res.request().postDataJSON()?.address === query);
+    await field.fill(query);
+    const result = await response;
+    expect(result.request().postDataJSON()?.scope).toBe("private");
+    expect(result.ok()).toBe(true);
+    const { matches } = await result.json();
+    expect(matches.find((match: { label: string }) => label.test(match.label))?.point).toEqual(expect.any(Array));
+    await page.getByRole("option", { name: label }).first().click();
+    await expect(field).toHaveValue(label);
+    await expect(page.getByRole("region", { name: "Mapa del punto del traslado" }).locator(".leaflet-marker-icon")).toBeVisible();
+  }
+});
+
 for (const query of ["River Ranch", "PRG"]) test(`el buscador privado ubica ${query} en el marcador del lodge sin arrastrar el mapa`, async ({ page }) => {
   await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
   await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();

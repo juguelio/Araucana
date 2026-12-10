@@ -107,7 +107,7 @@ export function PrivateStopPlaceInput({ label, value, point, base, disabled, map
         onClick={() => changeMode("map")}>Buscar en el mapa</button>
     </> : <>
       <PlaceSearchInput inline scope="private" disabled={disabled} label={label} value={query} hasPoint={Boolean(point)} maxLength={200}
-        placeholder="Buscá dirección, hotel o lodge de San Martín y la zona"
+        placeholder="Buscá un lugar, una dirección o una esquina de la región"
         onSelect={select} onChange={text => {
           setQuery(text); setResolving(null); setReversePoint(null); setNotice(""); onChange(""); showMap();
         }} />

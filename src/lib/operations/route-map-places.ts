@@ -17,6 +17,12 @@ const references: MapReference[] = [
   ["Villa Traful", [-40.652, -71.407], ["Traful"]],
   ["Villa La Angostura", [-40.763, -71.645], ["VLA", "Villa Angostura"]],
   ["Junín de los Andes", [-39.949, -71.07], ["Junín de los Andes (JDA)"]],
+  // Casco urbano: https://piedradelaguila.neuquen.gov.ar/nosotros/
+  ["Piedra del Águila", [-40.05, -70.07778]],
+  // Referencias distintas del dique y del mirador turístico (OpenStreetMap).
+  // https://www.openstreetmap.org/way/213192859 y https://www.openstreetmap.org/node/13322995355
+  ["Represa Piedra del Águila", [-40.19022, -69.99187], ["Represa de Piedra del Águila", "La represa", "Represea", "La represea", "Dique Piedra del Águila"]],
+  ["Mirador de la represa de Piedra del Águila", [-40.17659, -69.98693], ["Mirador Hidroeléctrica Piedra del Águila", "Mirador Hidroeléctrica PDA"]],
   ["San Carlos de Bariloche", [-41.137, -71.299], ["Bariloche"]],
   ["El Bolsón", [-41.98, -71.534]],
   ["Lago Puelo", [-42.067, -71.598]],

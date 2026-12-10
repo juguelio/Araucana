@@ -4,8 +4,9 @@ import { localStreetReference, streetKey } from "./street-reference";
 import { z } from "zod";
 import { ApiError } from "@/lib/api/responses";
 import { lookupAirportIntersection } from "./intersection-lookup";
+import { suggestRouteMapPlaces } from "@/lib/operations/route-map-places";
 import {
-  airportSearchBounds, airportPrivateSearchBounds, airportSearchCenter, airportSearchLocality, intersectionStreets, isIntersectionQuery,
+  airportSearchBounds, regionalPlaceSearchBounds, airportSearchCenter, airportSearchLocality, intersectionStreets, isIntersectionQuery,
   lodgingSearchQuery, normalizePlaceText, prioritizeLocalPlaces, splitPlaceQuery, splitStreetAddress
 } from "./place-search-area";
 import type { PickupPoint } from "./pickup-zone";
@@ -30,7 +31,7 @@ export type AirportPlaceSuggestion = {
    * punto lo marca el operador en el mapa. Nunca se inventan coordenadas.
    */
   point: PickupPoint | null;
-  source: "georef" | "locationiq" | "photon" | "municipal" | "establishment" | "directory" | "osm";
+  source: "georef" | "locationiq" | "photon" | "municipal" | "establishment" | "directory" | "osm" | "reference";
   lodgingId?: string;
   isLodging?: true;
   locationMatch?: "address" | "establishment";
@@ -126,7 +127,7 @@ async function fetchNamedPlaces(url: URL, provider: "locationiq" | "photon", que
     // Una instancia de Photon configurada para aeropuerto puede traer sesgo en su URL.
     for (const param of ["bbox", "lat", "lon", "countrycode", "countrycodes", "viewbox", "bounded"]) url.searchParams.delete(param);
   } else {
-    const area = scope === "private" ? airportPrivateSearchBounds : airportSearchBounds;
+    const area = scope === "private" ? regionalPlaceSearchBounds : airportSearchBounds;
     const bounds = [area.west, area.south, area.east, area.north].join(",");
     const params = provider === "locationiq"
       ? { viewbox: bounds, bounded: "1", countrycodes: "ar" }
@@ -145,7 +146,7 @@ async function fetchNamedPlaces(url: URL, provider: "locationiq" | "photon", que
       return localResults(locationIqResponse.parse(payload).map((place) => {
         const type = place.type ?? "";
         const coarse = areaTypes.has(type) || ["place", "boundary", "highway"].includes(place.class ?? "") ||
-          (scope === "worldwide" && regionalTypes.has(type));
+          (scope !== "shared" && regionalTypes.has(type));
         return {
           ...(place.class === "tourism" && lodgingTypes.has(place.type ?? "") ? { isLodging: true as const } : {}),
           label: place.display_name, point: [place.lat, place.lon] as PickupPoint, source: "locationiq" as const,
@@ -158,11 +159,11 @@ async function fetchNamedPlaces(url: URL, provider: "locationiq" | "photon", que
       const { name, street, housenumber, district, city, type } = properties;
       const address = [street, housenumber].filter(Boolean).join(" ");
       const primary = name || address;
-      const region = scope === "worldwide" ? [properties.state, properties.country] : [];
+      const region = scope === "shared" ? [] : [properties.state, properties.country];
       const label = [...new Set([primary, address, district, city, ...region].filter(Boolean))].join(", ");
       if (!label) return [];
       const [lon, lat] = geometry.coordinates;
-      const coarse = areaTypes.has(type ?? "") || (scope === "worldwide" && regionalTypes.has(type ?? ""));
+      const coarse = areaTypes.has(type ?? "") || (scope !== "shared" && regionalTypes.has(type ?? ""));
       return [{ ...(properties.osm_key === "tourism" && lodgingTypes.has(properties.osm_value ?? "") ? { isLodging: true as const } : {}), label, point: [lat, lon] as PickupPoint, source: "photon" as const, approximate: coarse, precision: coarse ? "interpolated" as const : "exact" as const }];
     }), scope);
   } catch {
@@ -172,7 +173,7 @@ async function fetchNamedPlaces(url: URL, provider: "locationiq" | "photon", que
 
 function localResults(matches: AirportPlaceSuggestion[], scope: SearchScope) {
   if (scope !== "private") return matches;
-  const { south, west, north, east } = airportPrivateSearchBounds;
+  const { south, west, north, east } = regionalPlaceSearchBounds;
   return matches.filter(({ point }) => point && point[0] >= south && point[0] <= north && point[1] >= west && point[1] <= east);
 }
 
@@ -460,6 +461,15 @@ export async function suggestAirportPlaces(query: string, signal: AbortSignal, s
   if (scope !== "worldwide" && !isIntersectionQuery(query)) {
     const local = suggestLocalPlaces(query);
     if (local.length && splitStreetAddress(splitPlaceQuery(query).name)) return withMunicipalLodgings(query, local);
+    if (scope === "private") {
+      const references = suggestRouteMapPlaces(query).slice(0, 4);
+      if (references.length) return [
+        ...references.map(({ name, coords }): AirportPlaceSuggestion => ({
+          label: name, point: coords, source: "reference", approximate: true, precision: "interpolated"
+        })),
+        ...withMunicipalLodgings(query, local)
+      ];
+    }
     const lodgings = suggestMunicipalLodgings(query);
     if (lodgings.length) return withMunicipalLodgings(query, []);
     if (local.length) return local;

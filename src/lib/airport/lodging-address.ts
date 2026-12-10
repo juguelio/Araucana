@@ -92,7 +92,7 @@ export async function resolveMunicipalLodging(id: string, requestSignal: AbortSi
     // preciso: la puerta del establecimiento (exact) antes que el eje de la calle (interpolated).
     const ranked = [...candidates].sort((a, b) => Number(matchesAddress(b)) - Number(matchesAddress(a)) || precisionRank(b) - precisionRank(a));
     const match = ranked[0];
-    if (!match?.point || match.source === "municipal" || match.source === "establishment" || match.source === "directory" || (match.source === "osm" && !match.coordinateSourceUrl)) return fallback;
+    if (!match?.point || match.source === "municipal" || match.source === "establishment" || match.source === "directory" || match.source === "reference" || (match.source === "osm" && !match.coordinateSourceUrl)) return fallback;
     // El guard de ~20 m queda, pero sólo entre candidatos igual de válidos: mismo domicilio y misma
     // precisión. Dos fuentes que ubican así el mismo lugar y no coinciden son un empate, y ahí es
     // preferible que el operador marque el punto antes que mandar un chofer a la dirección equivocada.
