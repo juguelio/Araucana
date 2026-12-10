@@ -32,9 +32,9 @@ test.beforeAll(async () => {
   await db.flight.createMany({ data: vuelos });
   const pagos = [
     [0, "Efectivo", 45000, 3], [0, "Transferencia", 52500, 3], [0, "Tarjeta de crédito", 69500, 0],
-    [0, "Efectivo", 38000, 4], [1, "TR", 56000, 0], [1, "EF", 22500, 4], [1, null, 13000, null],
+    [0, "Efectivo", 30000, 4], [1, "TR", 56000, 0], [1, "EF", 22500, 4], [1, null, 13000, null],
     [2, "Tarjeta", 68000, 0], [0, "pendiente", 12000, null], [0, "USD", 225, 4], [0, "TR", 30000, 3],
-    [0, "Efectivo", 9000, 3], [0, "Efectivo", 7000, 3]
+    [0, "Efectivo", 9000, 3], [0, "Efectivo", 7000, 3], [0, "TR", 8000, 4]
   ] as const;
   for (const [i, [servicio, metodo, monto, actor]] of pagos.entries()) {
     const currency = metodo === "USD" ? "USD" : "ARS";
@@ -47,7 +47,7 @@ test.beforeAll(async () => {
       id: id + i, code: id + i, shortCode: id.slice(0, 6).toUpperCase() + i, totalCents: monto * 100, currency,
       createdAt: occurred, status: "CONFIRMED", bookingMode: i === 0 ? "SEATED" : ["AIRPORT", "SEATED", "CHAPELCO"][servicio],
       // Reserva histórica con el modo por defecto y ficha de aeropuerto.
-      airportDetails: servicio !== 0 ? undefined : { create: i === 3
+      airportDetails: servicio !== 0 ? undefined : { create: i === 3 || i === 13
         ? { direction: "ARRIVAL", serviceDate: fecha(3), flightNumber: "JA3182" }
         : { direction: vuelo.direction, serviceDate: vuelo.scheduledAt, flightNumber: vuelo.number, flight: { connect: { id: vuelo.id } } } },
       route: { connect: { id: id + servicio } },
@@ -106,7 +106,7 @@ test("Caja separa lo cobrado de las confirmaciones, las ventas y los recorridos"
   await expect(page.getByRole("link", { name: "Semana", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Mes", exact: true })).toHaveCount(0);
   const tabla = page.getByRole("table", { name: "Cobros por servicio y medio de pago" });
-  await expect(tabla.getByRole("row").filter({ hasText: "Aeropuerto" })).toContainText(/83\.000,00.*82\.500,00.*69\.500,00.*235\.000,00/);
+  await expect(tabla.getByRole("row").filter({ hasText: "Aeropuerto" })).toContainText(/75\.000,00.*90\.500,00.*69\.500,00.*235\.000,00/);
   await page.getByRole("link", { name: /Concesiones.*1 servicio/ }).click();
   await expect(page.getByText("Escuela del Lago")).toBeVisible();
   await page.getByRole("link", { name: "Por servicio", exact: true }).last().click();
@@ -123,13 +123,21 @@ test("Aeropuerto abre los totales por vuelo y solo llega a las reservas al selec
   await page.setViewportSize({ width: 1440, height: 1020 });
   await entrar(page);
   await page.getByRole("link", { name: "Ver cobros de Aeropuerto" }).click();
-  const tabla = page.getByRole("table", { name: "Cobros por vuelo y medio de pago" });
+  const tabla = page.getByRole("region", { name: "Vuelos agrupados por fecha" });
+  const diaElegido = page.getByRole("region", { name: "Vuelos del 04 dic 2041", exact: true });
+  const diaAnterior = page.getByRole("region", { name: "Vuelos del 03 dic 2041", exact: true });
+  const total = page.getByLabel("Total Aeropuerto", { exact: true });
+  await expect(tabla.locator("section")).toHaveCount(2);
+  await expect(tabla.locator("section").first()).toHaveAttribute("aria-label", "Vuelos del 04 dic 2041");
+  await expect(diaElegido.getByRole("table").locator("tbody tr")).toHaveCount(2);
+  await expect(diaElegido.locator("tfoot")).toContainText(/45\.000,00.*82\.500,00.*69\.500,00.*197\.000,00/);
+  await expect(diaAnterior.locator("tfoot")).toContainText(/30\.000,00.*8\.000,00.*38\.000,00/);
   await expect(tabla.locator("tbody tr")).toHaveCount(3);
   await expect(tabla).not.toContainText("Lagos");
   await expect(tabla.getByRole("row").filter({ hasText: "AR1656" })).toContainText(/Arribo.*11:15.*3 cobros.*45\.000,00.*82\.500,00.*127\.500,00/);
   await expect(tabla.getByRole("row").filter({ hasText: "AR1657" })).toContainText(/Partida.*Ezeiza.*69\.500,00/);
   await expect(tabla).not.toContainText("AR1660");
-  await expect(tabla.locator("tfoot")).toContainText(/83\.000,00.*82\.500,00.*69\.500,00.*235\.000,00/);
+  await expect(total).toContainText(/235\.000,00.*75\.000,00.*90\.500,00.*69\.500,00/);
   await tabla.getByRole("link", { name: /AR1656.*Transferencia/ }).click();
   const reservas = page.getByRole("table", { name: "Reservas del vuelo" });
   await expect(page.getByRole("heading", { name: "AR1656 · Transferencia" })).toBeVisible();
@@ -145,15 +153,28 @@ test("Aeropuerto abre los totales por vuelo y solo llega a las reservas al selec
   await page.getByRole("link", { name: "Por servicio", exact: true }).last().click();
   await page.getByRole("link", { name: /Aeropuerto · Efectivo/ }).click();
   await expect(tabla.locator("tbody tr")).toHaveCount(2);
-  await expect(tabla.locator("tfoot")).toContainText("83.000,00");
+  await expect(total).toContainText("75.000,00");
   await tabla.getByRole("link", { name: /AR1656.*Efectivo/ }).click();
   await expect(reservas).toContainText("Luisa Lagos");
   await expect(reservas).not.toContainText(/Marcos Lagos|Gabriel Lagos/);
   await page.getByRole("link", { name: "Volver a vuelos" }).click();
   await expect(tabla.locator("tbody tr")).toHaveCount(2);
   await page.getByRole("link", { name: "Todos", exact: true }).click();
+  await page.getByRole("navigation", { name: "Filtrar vuelos por medio de pago" }).getByRole("link", { name: /^Transferencia/ }).click();
+  await expect(tabla.locator("section")).toHaveCount(2);
+  await expect(diaElegido.locator("tfoot")).toContainText("82.500,00");
+  await expect(diaAnterior.locator("tfoot")).toContainText("8.000,00");
+  await expect(total).toContainText("90.500,00");
+  await diaAnterior.getByRole("link", { name: /JA3182.*Transferencia/ }).click();
+  await expect(page.getByRole("heading", { name: "JA3182 · Transferencia" })).toBeVisible();
+  await expect(reservas.locator("tbody tr")).toHaveCount(1);
+  await expect(reservas).toContainText("8.000,00");
+  await expect(reservas).not.toContainText("52.500,00");
+  await page.getByRole("link", { name: "Volver a vuelos" }).click();
+  await expect(diaAnterior.locator('tr[aria-current="location"]')).toBeInViewport();
+  await page.getByRole("link", { name: "Todos", exact: true }).click();
   await page.getByRole("link", { name: "USD", exact: true }).click();
-  await expect(tabla.locator("tfoot")).toContainText(/1 cobro.*225,00/);
+  await expect(total).toContainText(/225,00.*1 cobro/);
   await expect(tabla).not.toContainText("45.000,00");
 });
 
@@ -161,11 +182,11 @@ test("el contador consulta vuelos en el celular incluso en días sin ingresos", 
   await page.setViewportSize({ width: 390, height: 844 });
   await entrar(page, 1);
   await page.getByRole("link", { name: /Detalle de Aeropuerto/ }).click();
-  const tabla = page.getByRole("table", { name: "Cobros por vuelo y medio de pago" });
+  const tabla = page.getByRole("region", { name: "Vuelos agrupados por fecha" });
   await expect(tabla).toContainText(/AR1656.*04 dic 2041.*3 cobros.*45\.000,00/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await tabla.getByRole("link", { name: /AR1656.*Efectivo/ }).click();
-  await expect(page.getByRole("table")).toContainText("Luisa Lagos");
+  await expect(page.getByRole("table", { name: "Reservas del vuelo" })).toContainText("Luisa Lagos");
   await expect(page.locator('a[href^="/admin/reservas/"]')).toHaveCount(0);
   await page.goto("/admin/contabilidad/caja?fecha=" + dia(9));
   await page.getByRole("link", { name: "Ver cobros de Aeropuerto" }).click();

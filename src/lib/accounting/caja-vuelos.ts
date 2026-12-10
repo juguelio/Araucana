@@ -15,6 +15,20 @@ export type FilaVuelo = TotalesCobros & {
   porDia: Map<string, number>; cobros: MovimientoCaja[];
 };
 
+export function agruparVuelosPorDia(filas: FilaVuelo[], diaCaja: string) {
+  const dias = new Map<string, { dia: string; vuelos: FilaVuelo[]; total: TotalesCobros }>();
+  for (const vuelo of filas) {
+    const grupo = dias.get(vuelo.dia) ?? { dia: vuelo.dia, vuelos: [], total: totalesVacios() };
+    grupo.vuelos.push(vuelo);
+    for (const cobro of vuelo.cobros) sumarCobro(grupo.total, cobro);
+    dias.set(vuelo.dia, grupo);
+  }
+  return [...dias.values()].sort((a, b) =>
+    Number(b.dia === diaCaja) - Number(a.dia === diaCaja) ||
+    Number(!a.dia) - Number(!b.dia) || a.dia.localeCompare(b.dia)
+  );
+}
+
 const horaLocal = new Intl.DateTimeFormat("es-AR", {
   timeZone: "America/Argentina/Salta", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
 });
