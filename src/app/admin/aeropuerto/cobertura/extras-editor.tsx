@@ -26,6 +26,14 @@ export function ExtrasEditor({ initialExtras }: { initialExtras: AirportExtras }
           <small className="muted">Esquí, snowboard, bicicleta, tabla. En 0 no se ofrece en el checkout.</small>
           {errors.sportsLuggage ? <span className="field-error" role="alert">{errors.sportsLuggage}</span> : null}
         </label>
+        {([
+          ["zoneExtraUsd", "Recargo por zona (USD por reserva)", initialExtras.zoneExtraUsdCents],
+          ["sportsLuggageUsd", "Equipaje deportivo (USD por bulto)", initialExtras.sportsLuggageUsdCents],
+          ["paihuenUsd", "Tarifa final Paihuén (USD por persona)", initialExtras.paihuenUsdCents]
+        ] as const).map(([name, label, initial]) => <label key={name}>{label}
+          <input name={name} inputMode="decimal" defaultValue={pesos(initial ?? 0)} aria-invalid={Boolean(errors[name])} />
+          {errors[name] && <span className="field-error" role="alert">{errors[name]}</span>}
+        </label>)}
         <label>Cierre de reservas de salidas (minutos antes de que arranque la recorrida)
           <input name="departureCutoff" type="number" min={0} max={180} step={1} defaultValue={initialExtras.departureCutoffMinutes} aria-invalid={Boolean(errors.departureCutoff)} />
           <small className="muted">Con 0 minutos, las reservas cierran a la hora de inicio de la recorrida.</small>

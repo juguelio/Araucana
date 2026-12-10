@@ -5,6 +5,7 @@ import { horaConocida } from "@/lib/booking/admin-travel-order";
 import { adminReservationWhere, argentinaDateKey, argentinaDayStart, travelDayKey } from "@/lib/booking/admin-filters";
 import { DISABILITY_DOCUMENT_PROVIDER } from "@/lib/booking/disability-fare";
 import { plataDelViaje } from "@/lib/clients/clientes-corporativos";
+import { appliedPaymentCents } from "@/lib/payments/currency";
 import type { AccountingPeriod } from "./types";
 
 export const serviciosDeCobro = {
@@ -15,13 +16,13 @@ export type ServicioDeCobro = keyof typeof serviciosDeCobro;
 export type Pendiente = { servicio: ServicioDeCobro; fecha: string; nombre: string; href: string; moneda: string; saldo: number | null; accionReserva?: "cobrar" | "revisar" | "editar" };
 
 type Reserva = { totalCents: number; currency: string; status: string;
-  payment: { status: string; provider: string; currency: string; amountCents: number } | null };
+  payment: { status: string; provider: string; currency: string; amountCents: number; appliedCents?: number | null } | null };
 
 export function saldoDeReserva({ totalCents, currency, payment, status }: Reserva): number | null {
   if (status === "CANCELLED" || status === "DOCUMENTATION_PENDING" || payment?.provider.toUpperCase() === DISABILITY_DOCUMENT_PROVIDER || totalCents === 0) return 0;
   if (payment?.status !== "APPROVED") return totalCents;
-  if (payment.currency !== currency) return null;
-  return Math.max(0, totalCents - payment.amountCents);
+  const aplicado = appliedPaymentCents(currency, payment);
+  return aplicado === null ? null : Math.max(0, totalCents - aplicado);
 }
 
 export function sumarPendientes(filas: readonly Pendiente[]) {
@@ -40,7 +41,7 @@ export async function pendientesDelMes(periodo: AccountingPeriod): Promise<Pendi
     prisma.reservation.findMany({
       where: { ...adminReservationWhere({ vista: "todas", date: desde, until: hasta }), status: { in: ["CONFIRMED", "PENDING_PAYMENT"] }, totalCents: { gt: 0 } },
       select: { code: true, shortCode: true, bookingMode: true, totalCents: true, currency: true, status: true,
-        payment: { select: { status: true, provider: true, currency: true, amountCents: true, receiptBlobPathname: true } },
+        payment: { select: { status: true, provider: true, currency: true, amountCents: true, appliedCents: true, receiptBlobPathname: true } },
         passenger: { select: { firstName: true, lastName: true } }, airportDetails: { select: { serviceDate: true, flight: { select: camposHorarioDeVuelo } } },
         chapelcoDetails: { select: { serviceDate: true } }, schedule: { select: { departureAt: true } } }
     }),

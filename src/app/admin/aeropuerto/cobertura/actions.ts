@@ -58,6 +58,9 @@ export async function saveExtrasAction(_previous: AdminFormState, formData: Form
   const text = (name: string) => String(formData.get(name) ?? "").trim() || "0";
   const zoneExtraCents = parseReservationPrice(text("zoneExtra"));
   const sportsLuggageCents = parseReservationPrice(text("sportsLuggage"));
+  const zoneExtraUsdCents = parseReservationPrice(text("zoneExtraUsd"));
+  const sportsLuggageUsdCents = parseReservationPrice(text("sportsLuggageUsd"));
+  const paihuenUsdCents = parseReservationPrice(text("paihuenUsd"));
   const cutoff = text("arrivalCutoff");
   const arrivalCutoffMinutes = /^\d{1,3}$/.test(cutoff) && Number(cutoff) <= 180 ? Number(cutoff) : null;
   const cutoffSalida = text("departureCutoff");
@@ -66,14 +69,18 @@ export async function saveExtrasAction(_previous: AdminFormState, formData: Form
   const fieldErrors: Record<string, string> = {};
   if (zoneExtraCents === null) fieldErrors.zoneExtra = reservationPriceError;
   if (sportsLuggageCents === null) fieldErrors.sportsLuggage = reservationPriceError;
+  if (zoneExtraUsdCents === null) fieldErrors.zoneExtraUsd = reservationPriceError;
+  if (sportsLuggageUsdCents === null) fieldErrors.sportsLuggageUsd = reservationPriceError;
+  if (paihuenUsdCents === null) fieldErrors.paihuenUsd = reservationPriceError;
   if (arrivalCutoffMinutes === null) fieldErrors.arrivalCutoff = "Ingresá minutos enteros entre 0 y 180.";
   if (departureCutoffMinutes === null) fieldErrors.departureCutoff = "Ingresá minutos enteros entre 0 y 180.";
-  if (zoneExtraCents === null || sportsLuggageCents === null || arrivalCutoffMinutes === null || departureCutoffMinutes === null) {
+  if (zoneExtraCents === null || sportsLuggageCents === null || zoneExtraUsdCents === null || sportsLuggageUsdCents === null || paihuenUsdCents === null || arrivalCutoffMinutes === null || departureCutoffMinutes === null) {
     return errorState("Revisá los campos marcados.", fieldErrors);
   }
 
   const previous = await readForAudit(() => getAirportExtras());
-  const next = { zoneExtraCents, sportsLuggageCents, arrivalCutoffMinutes, departureCutoffMinutes };
+  const next = { zoneExtraCents, sportsLuggageCents, zoneExtraUsdCents, sportsLuggageUsdCents, paihuenUsdCents,
+    arrivalCutoffMinutes, departureCutoffMinutes };
   await saveAirportExtras(next, user.id);
   await auditSetting({ actor: user, entityLabel: "Extras y cierres del aeropuerto", summary: "Extras y cierres de reserva del aeropuerto modificados.", before: previous, after: next });
   revalidateAirport();

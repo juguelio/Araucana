@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { collectionCurrency, fullPaymentAmounts } from "@/lib/payments/currency";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { recordAudit } from "@/lib/audit/record";
@@ -17,13 +18,14 @@ const destino = z.union([
 ]);
 const schema = z.object({
   destino, operation: z.enum(["register", "edit"]), method: z.enum(["", ...MEDIOS_DE_PAGO_NOMBRES]),
-  amountCents: z.number().int().positive(), currency: z.string().min(1).max(8)
+  amountCents: z.int32().positive(), currency: z.string().min(1).max(8),
+  paymentCurrency: collectionCurrency.optional(), paymentAmountCents: z.int32().positive().optional()
 });
 
 export async function guardarFormaDePagoAction(input: z.input<typeof schema>): Promise<{ error?: string; ok?: string }> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { error: "Revisá los datos del cobro." };
-  const { destino, operation, method, amountCents, currency } = parsed.data;
+  const { destino, operation, method, amountCents, currency, paymentCurrency, paymentAmountCents } = parsed.data;
   const link = "token" in destino ? leerTokenDeOrden(destino.token) : null;
   const noAutorizado = { error: "Esta orden ya no permite registrar el cobro de ese pasajero." };
   if ("token" in destino && (!link?.collectionDriver || !link.flight || !link.vehicle || operation !== "register")) return noAutorizado;
@@ -47,7 +49,7 @@ export async function guardarFormaDePagoAction(input: z.input<typeof schema>): P
           airportDetails: { is: { serviceDate: { gte: desde, lt: hasta } } }
         },
         select: { id: true, code: true, status: true, totalCents: true, currency: true,
-          payment: { select: { method: true, provider: true, status: true, amountCents: true } } }
+          payment: { select: { method: true, provider: true, status: true, amountCents: true, currency: true, appliedCents: true } } }
       });
       if (!reserva || reserva.totalCents !== amountCents || reserva.currency !== currency) {
         return { error: "Los datos de la reserva cambiaron. Recargá la orden antes de registrar el cobro." };
@@ -56,12 +58,15 @@ export async function guardarFormaDePagoAction(input: z.input<typeof schema>): P
       const metodo = method || null;
       const corregible = canCorrectManualPayment(reserva.status, payment);
       const success = { code: reserva.code, ok: operation === "edit" ? "Forma de pago guardada." : "Cobro registrado." };
-      if (corregible && payment?.method === metodo && (operation === "edit" || payment.amountCents === amountCents)) return success;
+      const received = fullPaymentAmounts(reserva, { currency: paymentCurrency, amountCents: paymentAmountCents });
+      if (operation === "register" && !received) return { error: "Ingresá el importe recibido en la moneda elegida." };
+      if (corregible && payment?.method === metodo && (operation === "edit" ||
+          (payment.currency === received?.currency && payment.amountCents === received?.amountCents))) return success;
       if (operation === "register") {
         if (!canRegisterManualPayment(reserva.status, reserva.totalCents, payment)) {
           return { error: "La reserva ya no admite un cobro. Recargá la orden para ver el pago actual." };
         }
-        const data = { amountCents: reserva.totalCents, currency: reserva.currency, method: metodo, status: "APPROVED" };
+        const data = { ...received!, approvedAt: new Date(), method: metodo, status: "APPROVED" };
         await tx.payment.upsert({
           where: { reservationId: reserva.id }, update: data,
           create: { reservationId: reserva.id, provider: "MANUAL", ...data }
@@ -77,7 +82,8 @@ export async function guardarFormaDePagoAction(input: z.input<typeof schema>): P
           : link ? "Cobro registrado desde el enlace de la orden del chofer." : "Cobro registrado desde la orden de servicio.",
         changes: { "payment.method": { before: payment?.method ?? null, after: metodo },
           ...(operation === "register" ? { "payment.status": { before: payment?.status ?? null, after: "APPROVED" },
-            "payment.amountCents": { before: payment?.amountCents ?? null, after: reserva.totalCents } } : {}) }
+            "payment.amountCents": { before: payment?.amountCents ?? null, after: received?.amountCents },
+            "payment.currency": { before: payment?.currency ?? null, after: received?.currency } } : {}) }
       });
       return success;
     }, { isolationLevel: "Serializable" });

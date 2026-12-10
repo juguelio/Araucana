@@ -46,7 +46,7 @@ export function Matriz({ resumen, enlace, plata, choferes, desplegado }: Props &
     const nombre = <span className={s.nombre}>
       {!total && <span className={s.simbolo} data-tipo={g.tipo}>
         <Icono nombre={choferes ? (g.tipo === "oficina" ? "oficina" : g.tipo === "chofer" ? "persona" : "aviso")
-          : g.id === "chapelco" ? "excursiones" : g.id} />
+          : g.id === "chapelco" || g.id === "cobrosExcursiones" ? "excursiones" : g.id} />
       </span>}
       <span>{g.nombre}<small>{cantidad(g.cantidad, "cobro")}</small></span>
     </span>;

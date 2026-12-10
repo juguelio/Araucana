@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CobrarExcursion } from "./cobrar-excursion";
 import { headers } from "next/headers";
 import { CopiarLink } from "@/components/copiar-link";
 import { linkDeLaPlanilla } from "@/lib/airport/service-order-link";
@@ -31,7 +32,7 @@ function diaDeHoy() {
 export default async function PlanillaDeExcursionesPage({
   searchParams
 }: {
-  searchParams: Promise<{ date?: string; excursion?: string }>;
+  searchParams: Promise<{ date?: string; excursion?: string; notice?: string }>;
 }) {
   const usuario = await getCurrentReservationsUserOrRedirect();
   const params = await searchParams;
@@ -65,10 +66,11 @@ export default async function PlanillaDeExcursionesPage({
         </div>
       }
     >
+      {params.notice && <p role="status" className="plain-card no-print">{params.notice}</p>}
       <CopiarLink url={linkGuia} rotulo="Link para el guía" etiquetaBoton="Copiar link del guía" ayuda="La abre sin usuario y vence al día siguiente de la excursión. Mandásela por WhatsApp." />
       <ServicePrintSelection key={JSON.stringify([date, blocks.map((block) => block.key)])}
         documents={excursionPrintDocuments(date, blocks)}>
-        <ExcursionSheet date={date} blocks={blocks} variante="panel" />
+        <ExcursionSheet date={date} blocks={blocks} variante="panel" collect={booking => <CobrarExcursion booking={booking} query={query} />} />
       </ServicePrintSelection>
     </AdminShell>
   );

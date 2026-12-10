@@ -26,11 +26,14 @@ export async function PlataDeViajes({ nombre }: { nombre: string }) {
   const historico = plataPorMoneda(viajes);
   return (
     <>
-      {historico.map((t) => <div className="cc-cifras" key={t.moneda}><Cifras etiqueta={`Histórico en ${t.moneda}`} cifras={[
-        { rotulo: `Acordado histórico · ${t.moneda}`, valor: plata(t.facturado, t.moneda) },
-        { rotulo: "Cobrado histórico", valor: plata(t.cobrado, t.moneda) },
-        { rotulo: t.saldo < 0 ? "A favor histórico" : "Pendiente histórico", valor: plata(Math.abs(t.saldo), t.moneda) }
-      ]}/></div>)}
+      {historico.map((t) => {
+        const cobrado = { rotulo: "Cobrado histórico", valor: plata(t.cobrado, t.moneda) };
+        const cifras = !t.viajes && t.cobrado ? [cobrado] : [
+          { rotulo: `Acordado histórico · ${t.moneda}`, valor: plata(t.facturado, t.moneda) }, cobrado,
+          { rotulo: t.saldo < 0 ? "A favor histórico" : "Pendiente histórico", valor: plata(Math.abs(t.saldo), t.moneda) }
+        ];
+        return <div className="cc-cifras" key={t.moneda}><Cifras etiqueta={`Histórico en ${t.moneda}`} cifras={cifras} /></div>;
+      })}
       {reservas.length || excursiones.length ? (
         <section className="plain-card admin-section cc-seccion" aria-labelledby="cc-derivo">
           <header>

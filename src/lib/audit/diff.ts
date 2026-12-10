@@ -3,7 +3,7 @@
  * el valor de antes y el de después. Un campo que quedó igual no se guarda.
  */
 
-export type AuditChange = { before: unknown; after: unknown };
+export type AuditChange = { before: unknown; after: unknown; currency?: string };
 export type AuditChanges = Record<string, AuditChange>;
 
 /** Campos que nunca se copian a la auditoría: se anota que cambiaron, no su valor. */
@@ -56,6 +56,13 @@ export function diffRecords(
     changes[field] = SECRET_FIELD.test(field)
       ? { before: from === null ? null : HIDDEN_VALUE, after: to === null ? null : HIDDEN_VALUE }
       : { before: from, after: to };
+    if ((typeof from === "number" || typeof to === "number") && field.endsWith("Cents")) {
+      const currencyField = field === "payment.amountCents" ? "payment.currency" : "currency";
+      const currency = next[currencyField];
+      if (currency === previous[currencyField] && typeof currency === "string" && currency !== "ARS" && /^[A-Z]{3}$/.test(currency)) {
+        changes[field].currency = currency;
+      }
+    }
   }
   return changes;
 }

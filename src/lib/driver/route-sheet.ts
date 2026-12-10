@@ -6,8 +6,8 @@ import {
   documentoDelPasajero,
   fechaDeLaOrden,
   horaEnSalta,
-  paymentLabel,
-  plata
+  orderTotals,
+  paymentLabel
 } from "@/lib/airport/service-order";
 import { ordenarPorRecorrido, whatsappLink, type PickupCoords } from "@/lib/airport/route-order";
 import { lugarDeTerminal } from "@/lib/booking/terminals";
@@ -33,6 +33,7 @@ export type RouteSheetReservationInput = {
   currency: string;
   /** Estado del pago (`Payment.status`); `null` cuando todavía no hay pago asociado. */
   paymentStatus: string | null;
+  received?: { amountCents: number; currency: string } | null;
   passenger: {
     firstName: string;
     lastName: string;
@@ -81,8 +82,7 @@ export type RouteSheet = {
   driver: string | null;
   vehicle: string;
   passengers: RouteSheetPassenger[];
-  totalCents: number;
-  currency: string;
+  total: string;
   totalSeats: number;
 };
 
@@ -146,7 +146,6 @@ function diaDeLaSalida(departureAt: Date) {
 
 export function buildRouteSheet(input: RouteSheetInput): RouteSheet {
   const stops = normalizeRouteSheetStops(input.route.stops);
-  const currency = input.reservations[0]?.currency ?? "ARS";
 
   const passengers = input.reservations.map((reservation) => ({
     // El código del ticket es lo que el chofer puede ver; el `code` de la reserva es el link privado
@@ -158,7 +157,7 @@ export function buildRouteSheet(input: RouteSheetInput): RouteSheet {
     segment: reservation.boardingStop ? `${reservation.boardingStop} → ${reservation.dropoffStop || input.route.to}` : undefined,
     stop: reservation.dropoffStop?.trim() || "",
     referredBy: reservation.referredBy?.trim() ? reservation.referredBy.trim() : null,
-    payment: paymentLabel(reservation.paymentStatus, reservation.totalCents, reservation.currency),
+    payment: paymentLabel(reservation.paymentStatus, reservation.totalCents, reservation.currency, undefined, reservation.received),
     amountCents: reservation.totalCents,
     currency: reservation.currency,
     contact: reservation.passenger.phone || reservation.passenger.email
@@ -186,8 +185,7 @@ export function buildRouteSheet(input: RouteSheetInput): RouteSheet {
       ? `${input.vehicle.name} (${input.vehicle.licensePlate})`
       : input.vehicle.name,
     passengers: routeSheetOrder(passengers, stops),
-    totalCents: input.reservations.reduce((suma, reservation) => suma + reservation.totalCents, 0),
-    currency,
+    total: orderTotals(passengers),
     totalSeats: passengers.reduce((suma, passenger) => suma + passenger.seats, 0)
   };
 }
@@ -293,7 +291,7 @@ export async function buildRouteSheetWorkbook(
     total.getCell(1).font = { bold: true };
     total.getCell(2).value = sheet.totalSeats;
     total.getCell(2).font = { bold: true };
-    total.getCell(6).value = plata(sheet.totalCents, sheet.currency);
+    total.getCell(6).value = sheet.total;
     total.getCell(6).font = { bold: true };
   }
 

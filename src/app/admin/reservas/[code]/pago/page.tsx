@@ -24,7 +24,7 @@ export default async function RegisterReservationPaymentPage({ params, searchPar
       action={<Link className="ghost-button" href={vuelta ?? detailPath}>{vuelta ? "Volver a Contabilidad" : "Volver al detalle"}</Link>}>
       <section className="plain-card admin-section">
         <h2>{reservation.passenger.firstName} {reservation.passenger.lastName}</h2>
-        <RegistrarPagoForm code={reservation.code} total={total} totalCents={reservation.totalCents} cobros={vuelta ? cobros : undefined} />
+        <RegistrarPagoForm code={reservation.code} total={total} totalCents={reservation.totalCents} currency={reservation.currency} cobros={vuelta ? cobros : undefined} />
       </section>
     </AdminShell>
   );

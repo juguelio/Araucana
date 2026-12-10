@@ -1,3 +1,4 @@
+import { MonedaDelCobro } from "@/components/moneda-del-cobro";
 import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
@@ -173,6 +174,7 @@ function RegistrarPagoForm({ reservation, listQuery }: { reservation: AdminReser
       <input type="hidden" name="operation" value="payment" />
       <input type="hidden" name="expectedTotalCents" value={reservation.totalCents} />
       <div className="reservas-registro-campos">
+        <MonedaDelCobro currency={reservation.currency} />
         <FormaDePagoCampo tarjetas />
         <label>Referencia (opcional)<input name="reference" maxLength={120} placeholder="Ej. número de operación" /></label>
         <CampoComprobante label="Comprobante (opcional)" />
@@ -190,14 +192,15 @@ function ArchivoDeReserva({ reservation }: { reservation: AdminReservationRowDto
     fileName={reservation.receiptFileName} subido={fechaDeSubida(reservation.receiptUploadedAt)} />;
 }
 
-function ValidarPagoForm({ code, listQuery }: { code: string; listQuery: string }) {
+function ValidarPagoForm({ code, listQuery, currency }: { code: string; listQuery: string; currency: string }) {
   return (
     <form className="reservas-modal-form reservas-revisar" action={approveManualPaymentAction}>
       <Ocultos code={code} listQuery={listQuery} />
       <p>Al validar el pago se confirma la reserva.</p>
+      <MonedaDelCobro currency={currency} />
       <div className="reservas-modal-acciones">
         <button className="button" type="submit">Validar pago</button>
-        <button className="ghost-button" formAction={rejectManualPaymentAction} type="submit">Rechazar comprobante</button>
+        <button className="ghost-button" formAction={rejectManualPaymentAction} formNoValidate type="submit">Rechazar comprobante</button>
       </div>
     </form>
   );
@@ -283,7 +286,7 @@ function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: Adm
           {puedeAdjuntar ? (
             <ReceiptUploadForm code={reservation.code} replace={false} />
           ) : muestraPagoAprobado && !tieneComprobanteAprobado ? <p className="muted">Este pago no tiene un comprobante adjunto.</p> : null}
-          {estado.validaPagoManual && <ValidarPagoForm code={reservation.code} listQuery={listQuery} />}
+          {estado.validaPagoManual && <ValidarPagoForm code={reservation.code} listQuery={listQuery} currency={reservation.currency} />}
           {estado.revisaDocumentacion && <RevisarDocumentacionForm reservation={reservation} listQuery={listQuery} />}
           {registraPago && <RegistrarPagoForm reservation={reservation} listQuery={listQuery} />}
         </div>
@@ -399,7 +402,7 @@ function FilaDeReserva({
         {estado.accion === "validar-pago" ? (
           <RowModal triggerLabel="Validar pago" triggerClassName="button table-action" trigger={accion} eyebrow="Comprobante de pago" title={formatTotal(reservation)} subtitle={subtitulo} modalClassName="reservas-modal-estado reservas-modal-con-archivo">
             <ArchivoDeReserva reservation={reservation} />
-            <ValidarPagoForm code={reservation.code} listQuery={listQuery} />
+            <ValidarPagoForm code={reservation.code} listQuery={listQuery} currency={reservation.currency} />
           </RowModal>
         ) : estado.accion === "aprobar-documentacion" ? (
           <RowModal triggerLabel="Revisar documentación" triggerClassName="button table-action" trigger={accion} eyebrow="Documentación" title="Tarifa sin cargo" subtitle={subtitulo} modalClassName="reservas-modal-estado reservas-modal-con-archivo">

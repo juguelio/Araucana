@@ -78,7 +78,7 @@ export async function getAirportServiceOrderInputs(
     select: {
       id: true, code: true, status: true, referredBy: !soloRecorrido, totalCents: true, currency: true, passengerCount: true,
       passenger: soloRecorrido ? false : { select: { firstName: true, lastName: true, phone: true, documentType: true, documentId: true } },
-      payment: soloRecorrido ? false : { select: { status: true, method: true, provider: true } },
+      payment: soloRecorrido ? false : { select: { status: true, method: true, provider: true, amountCents: true, currency: true } },
       airportDetails: {
         select: {
           id: true, isPrivate: true, privateStops: true, direction: true, flightNumber: true, offlinePickupPending: true,
@@ -124,6 +124,8 @@ export async function getAirportServiceOrderInputs(
         currency: reserva.currency,
         passengerCount: reserva.passengerCount,
         paymentStatus: reserva.payment?.status ?? null,
+        paidAmountCents: reserva.payment?.amountCents,
+        paidCurrency: reserva.payment?.currency,
         paymentMethod: reserva.payment?.method ?? null,
         direction: detalle.direction,
         flightNumber: detalle.flightNumber,

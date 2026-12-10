@@ -6,13 +6,14 @@ import { ACCOUNTING_CATEGORY_LABELS, type AccountingExpenseRecord, type Accounti
 
 export const servicios = {
   aeropuerto: "Aeropuerto", publico: "Servicio público", especiales: "Viajes especiales",
-  chapelco: "Cerro Chapelco", otros: "Otras reservas"
+  chapelco: "Cerro Chapelco", cobrosExcursiones: "Excursiones", otros: "Otras reservas"
 };
 export const medios = ["CASH", "TRANSFER", "CARD", "OTHER", SIN_MEDIO] as const;
 type Servicio = keyof typeof servicios;
 
 export function servicioDeCaja(ingreso: AccountingIncomeItem): Servicio {
   if (ingreso.source === "special-trip") return "especiales";
+  if (ingreso.source === "excursion") return "cobrosExcursiones";
   switch (ingreso.bookingMode) {
     case "AIRPORT": return "aeropuerto";
     case "SEATED": return "publico";
@@ -76,10 +77,11 @@ function detalleIngreso(i: AccountingIncomeItem, cobradores: Map<string, Cobrado
   return {
     id: i.id, tipo: cobrado ? "cobro" : "confirmada", fecha: fechaDelIngreso(i),
     hora: reserva ? hora.format(i.occurredAt) : undefined,
-    concepto: reserva ? i.passengerName || i.shortCode || codigoCorto(i.code) : i.code,
+    concepto: reserva ? i.passengerName || i.shortCode || codigoCorto(i.code) : i.source === "excursion" ? i.routeTo : i.code,
     referencia: reserva ? [i.shortCode || codigoCorto(i.code), rutaCorta(i.routeFrom, i.routeTo)].join(" · ")
       : [i.paymentStatus, i.routeTo].filter(Boolean).join(" · "),
-    href: reserva ? "/admin/reservas/" + encodeURIComponent(i.code) : i.tripId ? "/admin/viajes-especiales/" + encodeURIComponent(i.tripId) : undefined,
+    href: reserva ? "/admin/reservas/" + encodeURIComponent(i.code) : i.tripId ? "/admin/viajes-especiales/" + encodeURIComponent(i.tripId)
+      : i.source === "excursion" && i.departureAt ? `/admin/excursiones/planilla?date=${argentinaDateKey(i.departureAt)}` : undefined,
     importe: i.amountCents, servicio, viaje, cancelado: i.status === "CANCELLED",
     cobrador: cobrado ? (reserva && cobradores.get(i.id)) || sinDato : undefined,
     medio: normalizarMedio(i.method), medioOriginal: i.method
@@ -164,7 +166,7 @@ export function resumenDeCaja(ingresos: AccountingIncomeItem[], gastos: Accounti
   const orden = (a: MovimientoCaja, b: MovimientoCaja) => b.fecha.localeCompare(a.fecha) ||
     (b.hora ?? "").localeCompare(a.hora ?? "") || a.id.localeCompare(b.id);
   const porServicio = (Object.keys(servicios) as Servicio[]).flatMap(id =>
-    serviciosMes.get(id) ?? (["chapelco", "otros"].includes(id) ? [] : grupo(id, servicios[id], "servicio")));
+    serviciosMes.get(id) ?? (["chapelco", "cobrosExcursiones", "otros"].includes(id) ? [] : grupo(id, servicios[id], "servicio")));
   const porChofer = [...personas.values()].sort((a, b) => Number(b.tipo === "chofer") - Number(a.tipo === "chofer")
     || b.importe - a.importe || a.nombre.localeCompare(b.nombre, "es"));
   return {

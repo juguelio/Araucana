@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import ExcelJS from "exceljs";
 import sharp from "sharp";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { createReservationShortCode } from "../../src/lib/booking/codes";
@@ -14,7 +15,7 @@ const db = new PrismaClient({ datasourceUrl: process.env.E2E_DATABASE_URL });
 const suffix = randomUUID();
 const email = `modales-${suffix}@example.com`;
 const password = `Test-${suffix}`;
-const codes = { pago: "", estado: "", comprobante: "", porValidar: "", borrar: "", editar: "", pagada: "", pagadaSinArchivo: "", pagadaPorConfirmar: "", quitarPago: "", cancelar: "", documentacion: "", precio: "", precioCero: "", precioSimultaneo: "" };
+const codes = { pago: "", estado: "", comprobante: "", porValidar: "", borrar: "", editar: "", pagada: "", pagadaSinArchivo: "", pagadaPorConfirmar: "", quitarPago: "", cancelar: "", documentacion: "", precio: "", precioCero: "", precioSimultaneo: "", moneda: "", precioEnUsd: "", comprobanteUsd: "", bancoUsd: "" };
 
 test.beforeAll(async () => {
   await db.user.create({ data: { email, name: "Admin modales", role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(password, 10) } });
@@ -25,16 +26,18 @@ test.beforeAll(async () => {
   for (const key of Object.keys(codes) as Array<keyof typeof codes>) {
     const code = `ARC-2611-${randomUUID().replaceAll("-", "").toUpperCase()}`;
     const confirmada = key === "pagada" || key === "quitarPago" || key === "pagadaSinArchivo";
-    const conComprobante = key === "pagada" || key === "quitarPago" || key === "porValidar";
+    const conComprobante = key === "pagada" || key === "quitarPago" || key === "porValidar" || key === "comprobanteUsd";
     const pagada = confirmada || key === "pagadaPorConfirmar";
+    const totalCents = key === "precioEnUsd" ? 2500 : key === "precioCero" ? 0 : 1500000;
+    const currency = key === "precioEnUsd" ? "USD" : "ARS";
     codes[key] = code;
     await db.reservation.create({ data: {
       code, shortCode: createReservationShortCode(), route: { connect: { id: route.id } }, schedule: { connect: { id: schedule.id } },
       bookingMode: key === "quitarPago" ? "CHARTER" : "SEATED",
-      passengerCount: 1, status: confirmada || key === "precioCero" ? "CONFIRMED" : "PENDING_PAYMENT", totalCents: key === "precioCero" ? 0 : 1500000, currency: "ARS",
+      passengerCount: 1, status: confirmada || key === "precioCero" ? "CONFIRMED" : "PENDING_PAYMENT", totalCents, currency,
       passenger: { create: { firstName: "Modal", lastName: key, email: "modal@example.com", phone: "+5492944000000", documentType: "DNI", documentId: "30111222" } },
       payment: key === "precioCero" ? undefined : { create: {
-        provider: "MANUAL", status: pagada ? "APPROVED" : "PENDING", amountCents: 1500000, currency: "ARS",
+        provider: "MANUAL", status: pagada ? "APPROVED" : "PENDING", amountCents: totalCents, currency,
         ...(key === "pagada" ? { method: "Transferencia", externalRef: "OP-2481" } : {}),
         ...(conComprobante ? { receiptBlobPathname: "local/pago.png", receiptFileName: "pago.png", receiptUploadedAt: new Date() } : {})
       } }
@@ -360,6 +363,134 @@ test("cerrar el modal descarta el domicilio y una edición simultánea conserva 
   await expect(modal.getByRole("alert")).toContainText("El traslado cambió mientras editabas");
   expect((await db.airportReservationDetails.findUniqueOrThrow({ where: { reservationId: id } })).pickupAddress)
     .toBe("Domicilio de otro operador");
+});
+
+test("administra las tarifas de aeropuerto y Chapelco en dólares", async ({ page }) => {
+  page.setDefaultTimeout(7000);
+  const airport = await db.travelRoute.create({ data: {
+    slug: `tarifa-aeropuerto-${suffix}`, from: `Aeropuerto ${suffix}`, to: "San Martín", via: "Directo",
+    durationMin: 30, priceCents: 1500000, currency: "ARS", bookingMode: "AIRPORT", specialType: "ARRIVAL",
+    category: "Argentina", description: "Tarifa de prueba", stops: []
+  } });
+  const chapelco = await db.travelRoute.findFirstOrThrow({ where: { bookingMode: "CHAPELCO", specialType: "CHAPELCO" } });
+  try {
+    await page.goto("/admin/aeropuerto/rutas");
+    const airportFare = page.locator("details").filter({ has: page.locator(`input[name=id][value="${airport.id}"]`) });
+    await airportFare.locator(":scope > summary").click();
+    await airportFare.locator("input[name=price]").fill("10");
+    await airportFare.locator("select[name=currency]").selectOption("USD");
+    await airportFare.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page.getByText("Ruta guardada con exito.", { exact: true })).toBeVisible();
+    expect(await db.travelRoute.findUnique({ where: { id: airport.id } })).toMatchObject({ priceCents: 1000, currency: "USD" });
+
+    await page.goto("/admin/chapelco");
+    await page.locator("summary").filter({ hasText: "Tarifa por persona" }).click();
+    await page.getByLabel("Precio por persona").fill("10,50");
+    await page.getByLabel("Moneda de la tarifa").selectOption("USD");
+    await page.getByRole("button", { name: "Guardar tarifa" }).click();
+    await expect(page.getByText("Tarifa actualizada.", { exact: true })).toBeVisible();
+    expect(await db.travelRoute.findUnique({ where: { id: chapelco.id } })).toMatchObject({ priceCents: 1050, currency: "USD" });
+  } finally {
+    await db.travelRoute.delete({ where: { id: airport.id } });
+    await db.travelRoute.update({ where: { id: chapelco.id }, data: { currency: chapelco.currency, priceCents: chapelco.priceCents } });
+  }
+});
+
+test("cobra en dólares una tarifa en pesos y conserva ambas monedas en el voucher, la planilla y Caja", async ({ page }) => {
+  const code = codes.moneda;
+  await page.goto(`/admin/reservas/${code}/pago`);
+  await page.getByLabel("Moneda recibida").selectOption("USD");
+  await page.getByLabel("Importe recibido (USD)").fill("10");
+  await page.getByRole("button", { name: "Registrar pago", exact: true }).click();
+  await expect(page.getByText("Pago registrado", { exact: true })).toBeVisible();
+  const saved = await db.reservation.findUniqueOrThrow({ where: { code }, include: { payment: true } });
+  expect(saved).toMatchObject({ currency: "ARS", totalCents: 1500000,
+    payment: { status: "APPROVED", currency: "USD", amountCents: 1000, appliedCents: 1500000 } });
+  await page.goto(`/reservas/${code}/voucher`);
+  await expect(page.getByText(/USD.*10|10.*USD/).first()).toBeVisible();
+  await expect(page.locator(".voucher-saldo dd")).toHaveText(/^\$\s*0 ARS$/);
+
+  await page.goto(`/admin/rutas/${saved.routeId}/salidas/${saved.scheduleId}/planilla`);
+  const filaPagada = page.getByRole("row").filter({ hasText: "Modal moneda" });
+  await expect(filaPagada.locator('[data-columna="Pago"]')).toHaveText(/Pagado US\$\s*10$/);
+  await expect(page.locator(".orden-total strong")).toHaveText(/\$\s*[\d.]+ · US\$\s*25$/);
+  const excel = await page.request.get((await page.getByRole("link", { name: "Descargar Excel" }).getAttribute("href"))!);
+  expect(excel.ok()).toBe(true);
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(await excel.body() as unknown as Parameters<typeof workbook.xlsx.load>[0]);
+  const sheet = workbook.getWorksheet("Planilla de la salida")!;
+  const rows = sheet.getRows(7, sheet.rowCount - 6)!;
+  expect(rows.find(row => row.getCell(1).text === "Modal moneda")?.getCell(6).text).toMatch(/Pagado US\$\s*10$/);
+  expect(rows.at(-1)?.getCell(6).text).toMatch(/\$\s*[\d.]+ · US\$\s*25$/);
+
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Salta" }).format(saved.payment!.approvedAt!);
+  await page.goto(`/admin/contabilidad/caja?fecha=${day}&moneda=USD`);
+  await expect(page.getByRole("region", { name: "Resumen de caja en USD" }).getByText("Cobrado en el día")).toBeVisible();
+});
+
+test("concilia un depósito en dólares contra una reserva en pesos", async ({ page }) => {
+  const code = codes.bancoUsd;
+  const description = `Transferencia USD ${suffix}`;
+  const movement = await db.bankTransaction.create({ data: { externalId: suffix, description,
+    postedAt: new Date(), currency: "USD", amountCents: 1000 } });
+  try {
+    await page.goto("/admin/contabilidad/banco");
+    const row = page.getByRole("row").filter({ hasText: description });
+    await row.locator("select[name=code]").selectOption(code);
+    await row.getByLabel("Equivalente aplicado (ARS)").fill("15000");
+    await row.getByRole("button", { name: "Conciliar cobro" }).click();
+    await expect(page.getByText(`Cobro conciliado: ${code}.`, { exact: true })).toBeVisible();
+    const saved = await db.reservation.findUniqueOrThrow({ where: { code }, include: { payment: true } });
+    expect(saved.payment).toMatchObject({ currency: "USD", amountCents: 1000, appliedCents: 1500000, status: "APPROVED" });
+    expect(await db.bankTransaction.findUnique({ where: { id: movement.id } })).toMatchObject({
+      status: "MATCHED", matchedKind: "PAYMENT", matchedId: saved.payment!.id
+    });
+  } finally {
+    await db.bankTransaction.delete({ where: { id: movement.id } });
+  }
+});
+
+test("la API valida un comprobante en la moneda recibida", async ({ page }) => {
+  const code = codes.comprobanteUsd;
+  const url = `/api/v1/admin/reservations/${code}/approve-payment`;
+  const incomplete = await page.request.post(url, { data: { currency: "USD", expectedCurrency: "ARS" } });
+  expect(incomplete.status()).toBe(400);
+  const approved = await page.request.post(url, { data: { currency: "USD", amountCents: 1000, expectedCurrency: "ARS" } });
+  expect(approved.status()).toBe(200);
+  expect((await approved.json()).reservation).toMatchObject({ currency: "ARS", status: "CONFIRMED",
+    payment: { status: "APPROVED", currency: "USD", amountCents: 1000, appliedCents: 1500000 } });
+});
+
+test("imputa una seña en dólares al saldo en pesos de un viaje especial", async ({ page }) => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Salta" }).format(new Date());
+  const trip = await db.specialTrip.create({ data: {
+    serviceDate: new Date(today), client: `Viaje con cobro USD ${suffix.slice(0, 8)}`, status: "CONFIRMED", legs: [],
+    destinationSearch: "San Martín de los Andes", billingMode: "FIXED", totalCents: 5000000, currency: "ARS", payments: []
+  } });
+  await page.goto(`/admin/viajes-especiales/${trip.id}`);
+  const editor = page.locator("details").filter({ has: page.getByText("Registrar seña o pago", { exact: true }) });
+  await editor.getByText("Registrar seña o pago", { exact: true }).click();
+  await editor.getByLabel("Tipo de cobro").selectOption("DEPOSIT");
+  await editor.getByLabel("Moneda recibida").selectOption("USD");
+  await editor.getByLabel("Importe recibido (USD)").fill("10");
+  await editor.getByLabel("Equivalente aplicado (ARS)").fill("15000");
+  await editor.getByRole("button", { name: "Registrar cobro" }).click();
+  await expect(page.getByText("Cobro registrado.", { exact: true })).toBeVisible();
+  const saved = await db.specialTrip.findUniqueOrThrow({ where: { id: trip.id } });
+  expect(saved.payments).toMatchObject([{ currency: "USD", appliedAmount: "15000.00", amount: "10.00", kind: "DEPOSIT" }]);
+  await expect(page.getByText("Saldo pendiente", { exact: true }).locator("..")).toContainText("35.000");
+
+  const detalle = await page.request.get(`/admin/viajes-especiales/${trip.id}/detalle`);
+  expect(detalle.ok()).toBe(true);
+  expect((await detalle.json()).sections).toEqual(expect.arrayContaining([
+    expect.objectContaining({ title: "Facturación", rows: expect.arrayContaining([{ label: "Cobrado", value: expect.stringMatching(/US\$\s*10$/) }]) })
+  ]));
+
+  const cuenta = new URLSearchParams({ seccion: "viajes", month: today.slice(0, 7), cliente: trip.client });
+  await page.goto(`/admin/contabilidad?${cuenta}`);
+  await expect(page.locator('dl[aria-label="Cuenta en USD"]')).toContainText(/US\$\s*10$/);
+  await expect(page.locator('dl[aria-label="Cuenta en ARS"]').getByText("Saldo pendiente", { exact: true }).locator("..")).toContainText("35.000");
+  await expect(page.locator('table[aria-label^="Viajes de"]').getByText(/^US\$\s*10 · 1 registro$/)).toBeVisible();
 });
 
 test("«Registrar pago» abre el modal y registra el pago", async ({ page }) => {

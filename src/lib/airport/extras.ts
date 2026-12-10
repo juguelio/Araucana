@@ -11,6 +11,9 @@ export type AirportExtras = {
   zoneExtraCents: number;
   /** Precio por bulto de equipaje deportivo, en centavos. */
   sportsLuggageCents: number;
+  zoneExtraUsdCents?: number;
+  sportsLuggageUsdCents?: number;
+  paihuenUsdCents?: number;
   /** Minutos antes del arribo en que se cierran las reservas de un vuelo que llega. */
   arrivalCutoffMinutes: number;
   /**
@@ -22,6 +25,15 @@ export type AirportExtras = {
 };
 
 export const defaultAirportExtras: AirportExtras = { zoneExtraCents: 0, sportsLuggageCents: 0, arrivalCutoffMinutes: 20, departureCutoffMinutes: 0 };
+
+export type AirportExtraPrices = Pick<AirportExtras, "zoneExtraCents" | "sportsLuggageCents" | "zoneExtraUsdCents" | "sportsLuggageUsdCents" | "paihuenUsdCents">;
+
+export function airportExtraPrices(extras: AirportExtraPrices, currency: string) {
+  return currency === "ARS" ? extras : currency === "USD" ? {
+    zoneExtraCents: extras.zoneExtraUsdCents ?? 0,
+    sportsLuggageCents: extras.sportsLuggageUsdCents ?? 0
+  } : { zoneExtraCents: 0, sportsLuggageCents: 0 };
+}
 
 export const MAX_SPORTS_LUGGAGE = 24;
 

@@ -116,6 +116,6 @@ export function enHoraArgentina(period: AccountingPeriod): AccountingPeriod {
  */
 export function fechaDelIngreso(ingreso: { source: string; occurredAt: Date }): string {
   const instante = new Date(ingreso.occurredAt);
-  const corrido = ingreso.source === "reservation" ? new Date(instante.getTime() - DESFASE_ARGENTINO_MS) : instante;
+  const corrido = ingreso.source !== "special-trip" ? new Date(instante.getTime() - DESFASE_ARGENTINO_MS) : instante;
   return corrido.toISOString().slice(0, 10);
 }

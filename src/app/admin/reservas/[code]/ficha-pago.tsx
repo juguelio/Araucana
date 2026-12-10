@@ -1,3 +1,4 @@
+import { MonedaDelCobro } from "@/components/moneda-del-cobro";
 import { formatPrice } from "@/app/reservas/[code]/presentation";
 import { canCorrectManualPayment, canEditReservationTotal, canRegisterManualPayment } from "@/lib/booking/admin-price";
 import { DISABILITY_DOCUMENT_PROVIDER, DISABILITY_PENDING_STATUS } from "@/lib/booking/disability-fare";
@@ -39,7 +40,8 @@ export function ResumenDePago({ reserva, estado, editar }: PagoProps & { editar:
       {!camposEditables && <strong>{formatPrice(reserva.totalCents, reserva.currency)}</strong>}
       <span className="pill pill-estado" data-tono={estado.pagada ? "ok" : estado.documentacion || !reserva.totalCents ? "normal" : "atencion"}>{estado.etiqueta}</span>
     </div>
-    {!estado.documentacion && !(editar && estado.corregir) && (estado.metodo || reserva.payment?.externalRef) && <dl className="ficha-datos">
+    {!estado.documentacion && !(editar && estado.corregir) && (estado.pagada || estado.metodo || reserva.payment?.externalRef) && <dl className="ficha-datos">
+      {estado.pagada && reserva.payment && <Dato titulo="Importe recibido">{formatPrice(reserva.payment.amountCents, reserva.payment.currency)}</Dato>}
       {estado.metodo && <Dato titulo="Forma de pago">{estado.metodo}</Dato>}
       {reserva.payment?.externalRef && <Dato titulo="Referencia">{reserva.payment.externalRef}</Dato>}
     </dl>}
@@ -57,15 +59,16 @@ export function OperacionesDePago({ reserva, estado, cobros, editar }: PagoProps
     {visor && (estado.revision ? visor : <details className="ficha-desplegable"><summary>{estado.documentacion ? "Ver documentación" : "Ver comprobante"}</summary>{visor}</details>)}
     {estado.revision && <form className="ficha-botones" action={estado.documentacion ? approveDisabilityDocumentAction : approveManualPaymentAction}>
       {ocultos}
-      {estado.documentacion && <input type="hidden" name="receiptVersion" value={payment!.receiptUploadedAt!.toISOString()} />}
+      {estado.documentacion ? <input type="hidden" name="receiptVersion" value={payment!.receiptUploadedAt!.toISOString()} />
+        : <MonedaDelCobro currency={reserva.currency} />}
       <button className="button" type="submit">{estado.documentacion ? "Aprobar documentación" : "Validar pago"}</button>
-      <button className="ghost-button" type="submit" formAction={estado.documentacion ? rejectDisabilityDocumentAction : rejectManualPaymentAction}>
+      <button className="ghost-button" type="submit" formAction={estado.documentacion ? rejectDisabilityDocumentAction : rejectManualPaymentAction} formNoValidate>
         {estado.documentacion ? "Rechazar documentación" : "Rechazar comprobante"}
       </button>
     </form>}
     {estado.registrar ? <div className="ficha-subseccion">
       <h3>Registrar pago</h3>
-      <RegistrarPagoForm code={code} totalCents={reserva.totalCents} cobros={cobros} tarjetas={editar}
+      <RegistrarPagoForm code={code} totalCents={reserva.totalCents} currency={reserva.currency} cobros={cobros} tarjetas={editar}
         mostrarArchivo={!estado.archivo || estado.politica === "reemplazar"} soloArchivo={estado.politica === "subir" || estado.politica === "reemplazar"} />
     </div> : estado.politica !== "bloqueado" ? <details className="ficha-desplegable" id="adjuntar-comprobante">
       <summary>{estado.documentacion ? "Adjuntar documentación" : estado.politica === "reemplazar" ? "Reemplazar comprobante" : "Adjuntar comprobante"}</summary>

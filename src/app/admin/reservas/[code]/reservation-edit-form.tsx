@@ -1,6 +1,7 @@
 "use client";
 
 import { FichaLayout, SeccionFicha, type ContenidoFicha } from "./ficha-layout";
+import { CurrencySelect } from "@/components/currency-select";
 import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
 import { fareCounts, MAX_STORED_PASSENGERS, seatsFromFares } from "@/lib/booking/passenger-fares";
 import { ReferralAgencyField } from "@/components/referral-agency-field";
@@ -30,7 +31,7 @@ type ReservationEditFormProps = {
   action: (state: AdminFormState, formData: FormData) => Promise<AdminFormState>;
   code: string;
   passenger: PassengerDto;
-  financial?: { operation: "price" | "correctPayment"; currency: string; total: string; method: string; reference: string };
+  financial?: { operation: "price" | "correctPayment"; currency: string; total: string; method: string; reference: string; paymentCurrency?: string; paymentAmount?: string; paymentUpdatedAt?: string };
   /** Quién derivó la venta (#109); vacío cuando la reserva se vendió directo. */
   referredBy: string;
   /**
@@ -74,6 +75,8 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
   });
   const [notes, setNotes] = useState(transfer?.notes ?? "");
   const [total, setTotal] = useState(financial?.total ?? "");
+  const [paymentCurrency, setPaymentCurrency] = useState(financial?.paymentCurrency ?? financial?.currency ?? "ARS");
+  const [paymentAmount, setPaymentAmount] = useState(financial?.paymentAmount ?? "");
   const [method, setMethod] = useState(financial?.method ?? "");
   const [reference, setReference] = useState(financial?.reference ?? "");
   const [referredBy, setReferredBy] = useState(initialReferredBy);
@@ -91,6 +94,12 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
     setCorrectedFields((current) => ({ ...current, ...Object.fromEntries(fields.map((field) => [field, true])) }));
   }
   const priceChanged = Boolean(financial && total.trim() !== financial.total);
+  const differentPaymentCurrency = paymentCurrency !== financial?.currency;
+  const receivedChanged = financial?.operation === "correctPayment" && (
+    paymentCurrency !== (financial.paymentCurrency ?? financial.currency) ||
+    (differentPaymentCurrency && paymentAmount.trim() !== financial.paymentAmount)
+  );
+  const invalidReceived = receivedChanged && differentPaymentCurrency && !parseReservationPrice(paymentAmount);
   const methodChanged = financial?.operation === "correctPayment" && method.trim() !== financial.method;
   const referenceChanged = financial?.operation === "correctPayment" && reference.trim() !== financial.reference;
   const changedPassenger = cambiosDePasajero(initialPassenger, draft);
@@ -144,12 +153,12 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
   const zoneChanged = zoneNext !== zoneNow;
   const stopPrice = counts && segmentPrice(counts.route, boarding, dropoffFinal);
   // Tarifa por persona después del cambio de servicio: la de la ruta nueva o la del otro sentido.
-  const movedPrice = move?.mode === "SEATED" && otraRuta ? move.priceCents
+  const movedFare = move?.mode === "SEATED" && otraRuta ? move
     : move?.mode === "AIRPORT" && service?.mode === "AIRPORT" && move.direction !== service.currentDirection
-      ? service.prices[move.direction] ?? undefined
+      ? service.prices[move.direction]
       : undefined;
   // Mismo cálculo que el servidor: si el total guardado fue corregido a mano, no se recalcula.
-  const proposal = counts ? totalAlEditar({
+  const proposal = counts && counts.route.currency === counts.currency && (!movedFare || movedFare.currency === counts.currency) ? totalAlEditar({
     basis: counts.price,
     totalCents: counts.totalCents,
     passengerCount: countValid ? parsedCount : counts.price.passengerCount,
@@ -160,7 +169,7 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
     paihuenFareCents: charges?.paihuenFareCents,
     sportsLuggageUnitCents: charges?.sportsLuggageUnitCents,
     zoneExtraCents: zoneNext,
-    priceCents: movedPrice ?? stopPrice
+    priceCents: movedFare?.priceCents ?? stopPrice
   }) : null;
   const totalChanged = Boolean(proposal?.seRecalcula && proposal.totalCents !== counts?.totalCents);
   const moved = move !== null;
@@ -168,11 +177,11 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
   // Un precio escrito a mano manda sobre la cuenta automática: ahí no hay diferencia que confirmar.
   const needsAcknowledgement = Boolean(counts?.paymentApproved && totalChanged && !priceChanged);
   const hasChanges = changedPassenger.length > 0 || addressChanged || notesChanged || pickupNameChanged || referredByChanged
-    || countChanged || minorsChanged || luggageChanged || boardingChanged || dropoffChanged || moved || priceChanged || methodChanged || referenceChanged;
+    || countChanged || minorsChanged || luggageChanged || boardingChanged || dropoffChanged || moved || priceChanged || receivedChanged || methodChanged || referenceChanged;
   const savePickup = canSavePickup(addressChanged, pickup, { airport, outside });
   const priceInputError = priceChanged && !reservationPriceCents.safeParse(parseReservationPrice(total)).success
     ? reservationPriceError : undefined;
-  const canSave = hasChanges && countsValid && !serviceIncomplete && !priceInputError && (!needsAcknowledgement || acknowledged) && savePickup;
+  const canSave = hasChanges && countsValid && !serviceIncomplete && !priceInputError && !invalidReceived && (!needsAcknowledgement || acknowledged) && savePickup;
   /**
    * Por qué el guardado no está disponible, dicho al pie del formulario (#343). Los avisos de campo
    * viven donde está el campo —el del mapa, arriba del domicilio—, así que un bloqueo por el tilde de
@@ -224,9 +233,14 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
     if (addressChanged) {
       for (const [field, value] of Object.entries(pickupFormFields(pickup))) changes.set(field, value);
     }
-    if (financial && (priceChanged || methodChanged || referenceChanged)) {
+    if (financial && (priceChanged || receivedChanged || methodChanged || referenceChanged)) {
       changes.set("financialOperation", financial.operation);
       if (priceChanged) changes.set("customPrice", total);
+      if (receivedChanged) {
+        changes.set("paymentCurrency", paymentCurrency);
+        if (differentPaymentCurrency) changes.set("paymentAmount", paymentAmount);
+      }
+      if (financial.paymentUpdatedAt) changes.set("expectedPaymentUpdatedAt", financial.paymentUpdatedAt);
       if (methodChanged) changes.set("method", method);
       if (referenceChanged) changes.set("reference", reference);
     }
@@ -264,6 +278,17 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
           </label>
           {financial.operation === "correctPayment" ? (
             <>
+              <label>Moneda recibida
+                <CurrencySelect value={paymentCurrency} disabled={pending} onChange={event => {
+                  setPaymentCurrency(event.target.value);
+                  setPaymentAmount(event.target.value === financial.paymentCurrency ? financial.paymentAmount ?? "" : "");
+                }} />
+              </label>
+              {differentPaymentCurrency && <label>Importe recibido ({paymentCurrency})
+                <input inputMode="decimal" value={paymentAmount} disabled={pending} aria-invalid={invalidReceived}
+                  onChange={event => setPaymentAmount(event.target.value)} />
+                {invalidReceived && <small>Ingresá el importe recibido en la moneda elegida.</small>}
+              </label>}
               <FormaDePagoCampo tarjetas form="editar-reserva" value={method} onValueChange={(value) => { setMethod(value); clearFieldErrors("method"); }} disabled={pending}
                 errorId={errors.method ? "reservation-method-error" : undefined} />
               <FieldError id="reservation-method-error" message={errors.method} />
@@ -280,7 +305,7 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
           {totalChanged && !priceChanged && proposal ? `Total al guardar: ${money(proposal.totalCents)}. ` : ""}
           Guardá el precio antes de operar sobre el pago.
         </p>}
-        <fieldset className="ficha-operaciones-campo" aria-label="Acciones del pago" disabled={priceChanged || totalChanged || pending}>
+        <fieldset className="ficha-operaciones-campo" aria-label="Acciones del pago" disabled={priceChanged || receivedChanged || totalChanged || pending}>
           {ficha.operacionesPago}
         </fieldset>
       </>}>

@@ -6,7 +6,7 @@ import {
   FILAS_PARA_VENTA_MANUAL,
   inicioDeRecorrida,
   lugaresDeLaOrden,
-  plata,
+  orderTotals,
   SERVICE_ORDER_COLUMNS,
   serviceOrderRow,
   tituloDelTotal,
@@ -49,7 +49,6 @@ export function groupAirportPair(blocks: readonly ServiceOrderBlock[]) {
  * Excel. Cada bloque es una orden: un vuelo, o una nave del vuelo cuando sale con más de una.
  */
 export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarResumen = true, incluirIds = true, enlaceDeCobro, accionesDeOrden, filasDeOrden, pieDeOrden }: ServiceOrderSheetProps) {
-  const currency = blocks.find((bloque) => bloque.passengers.length)?.passengers[0]?.currency ?? "ARS";
   const conAcciones = variante === "panel";
   const fecha = fechaDeLaOrden(date);
   const mismaHoja = groupAirportPair(blocks);
@@ -136,7 +135,7 @@ export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarRes
                       <span>Pasajeros {block.direction === "ARRIVAL" ? "IN" : "OUT"} <strong>{pasajeros}</strong></span>
                     </div>
                   </CeldaPieDeLaOrden>
-                  <td colSpan={3}>{tituloDelTotal(block)} · {plata(block.totalCents, currency)}</td>
+                  <td colSpan={3}>{tituloDelTotal(block)} · {orderTotals(block.passengers)}</td>
                   {conAcciones ? <td className="no-print" /> : null}
                 </tr>
               </tfoot>
@@ -151,7 +150,7 @@ export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarRes
       {mostrarResumen && blocks.length > 0 ? (
         <footer className="orden-total no-print">
           {totalesPorSentido(blocks).map(total => (
-            <strong key={total.sentido}>Total {total.sentido} · {total.pasajeros} pasajeros · {plata(total.monto, currency)}</strong>
+            <strong key={total.sentido}>Total {total.sentido} · {total.pasajeros} pasajeros · {total.importe}</strong>
           ))}
         </footer>
       ) : null}

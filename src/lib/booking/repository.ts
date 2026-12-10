@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { fullPaymentAmounts } from "@/lib/payments/currency";
 import { privateStopsSchema } from "@/lib/airport/private-transfer";
 import { camposHorarioDeVuelo, type HorarioDeVuelo } from "@/lib/airport/effective-time";
 import { airportLocalDay, reliableEstimate } from "@/lib/airport/data-quality";
@@ -105,6 +106,7 @@ type PaymentRecord = {
   status: string;
   amountCents: number;
   currency: string;
+  appliedCents?: number | null;
   method?: string | null;
   externalRef?: string | null;
   receiptBlobUrl?: string | null;
@@ -529,6 +531,7 @@ function mapReservation(reservation: ReservationRecord): ReservationDetailDto {
           amountCents: reservation.payment.amountCents,
           amount: centsToPrice(reservation.payment.amountCents),
           currency: reservation.payment.currency,
+          appliedCents: reservation.payment.appliedCents,
           method: reservation.payment.method,
           externalRef: reservation.payment.externalRef,
           receiptBlobUrl: reservation.payment.receiptBlobUrl,
@@ -744,7 +747,8 @@ async function tramoCompanero(client: BookingTransactionClient, roundTripId: str
       schedule: { select: { departureAt: true, route: { select: { from: true, to: true } } } },
       status: true,
       totalCents: true,
-      payment: { select: { status: true, amountCents: true, provider: true } },
+      currency: true,
+      payment: { select: { status: true, amountCents: true, provider: true, currency: true, appliedCents: true } },
       airportDetails: {
         select: {
           direction: true,
@@ -770,6 +774,7 @@ async function tramoCompanero(client: BookingTransactionClient, roundTripId: str
     shortCode: socio.shortCode,
     status: socio.status,
     totalCents: socio.totalCents,
+    currency: socio.currency,
     payment: socio.payment ?? null,
     direction: airport?.direction ?? null,
     seated: socio.schedule ? {
@@ -1014,7 +1019,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
     return code;
   }
 
-  async function reviewReceipt(code: string, decision: "APPROVED" | "REJECTED", provider = "MANUAL", receiptVersion?: string, actor?: AuditActor | null) {
+  async function reviewReceipt(code: string, decision: "APPROVED" | "REJECTED", provider = "MANUAL", receiptVersion?: string, actor?: AuditActor | null, received?: { currency: string; amountCents?: number; expectedCurrency?: string }) {
     const normalizedCode = code.trim().toUpperCase();
     for (let attempt = 1; ; attempt += 1) {
       try {
@@ -1060,9 +1065,18 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
               }
             }
           }
+          let amounts;
+          if (decision === "APPROVED" && provider === "MANUAL" && received) {
+            if (received.expectedCurrency && received.expectedCurrency !== reservation.currency) {
+              throw new BookingError("PAYMENT_LOCKED", "Cambió la moneda de la reserva. Volvé a abrir el comprobante.");
+            }
+            amounts = fullPaymentAmounts(reservation, received);
+            if (!amounts) throw new BookingError("INVALID_AMOUNT", "Ingresá el importe recibido en la moneda elegida.");
+          }
           // La foto de antes se toma antes de escribir: no depende de que `reservation` siga intacto.
-          const beforeReview = { status: reservation.status, "payment.status": reservation.payment.status };
-          await tx.payment.update({ where: { reservationId: reservation.id }, data: { status: decision, approvedAt: decision === "APPROVED" ? new Date() : null } });
+          const beforeReview = { status: reservation.status, "payment.status": reservation.payment.status,
+            ...(amounts && { "payment.currency": reservation.payment.currency, "payment.amountCents": reservation.payment.amountCents }) };
+          await tx.payment.update({ where: { reservationId: reservation.id }, data: { status: decision, approvedAt: decision === "APPROVED" ? new Date() : null, ...amounts } });
           const nextStatus = decision === "APPROVED" || reservation.status === "CONFIRMED" ? "CONFIRMED" : pendingStatus;
           await tx.reservation.update({
             where: { id: reservation.id },
@@ -1080,7 +1094,8 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
             summary: withShortCode(disability
               ? (decision === "APPROVED" ? "Documentación aprobada: reserva sin cargo confirmada." : "Documentación rechazada.")
               : (decision === "APPROVED" ? "Comprobante de pago validado." : "Comprobante de pago rechazado."), reservation.shortCode),
-            changes: diffRecords(beforeReview, { status: nextStatus, "payment.status": decision })
+            changes: diffRecords(beforeReview, { status: nextStatus, "payment.status": decision,
+              ...(amounts && { "payment.currency": amounts.currency, "payment.amountCents": amounts.amountCents }) })
           });
           const detail = await getReservationByCodeWithClient(tx, normalizedCode);
           if (!detail) throw new BookingError("RESERVATION_NOT_FOUND", "Reserva no encontrada.");
@@ -1473,7 +1488,8 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
       }
     },
 
-    approveManualPayment: (code: string, actor?: AuditActor | null) => reviewReceipt(code, "APPROVED", undefined, undefined, actor),
+    approveManualPayment: (code: string, actor?: AuditActor | null, received?: Parameters<typeof reviewReceipt>[5]) =>
+      reviewReceipt(code, "APPROVED", undefined, undefined, actor, received),
     rejectManualPayment: (code: string, actor?: AuditActor | null) => reviewReceipt(code, "REJECTED", undefined, undefined, actor),
     reviewDisabilityDocument: (code: string, decision: "APPROVED" | "REJECTED", version: string, actor?: AuditActor | null) =>
       reviewReceipt(code, decision, DISABILITY_DOCUMENT_PROVIDER, version, actor),

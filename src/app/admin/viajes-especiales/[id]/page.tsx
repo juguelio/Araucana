@@ -21,6 +21,7 @@ import { dateOnly, localInput } from "@/lib/special-trips/data";
 import { unirViajesAction } from "../unir-actions";
 import { CobrosDelViaje } from "../cobros-del-viaje";
 import { claveDeCobro, comprobantesDe, type ComprobanteGuardado } from "@/lib/accounting/attachments";
+import { MonedaDelCobro } from "@/components/moneda-del-cobro";
 import { marcarViajePagadoAction } from "../actions";
 import { TripCancellation } from "../trip-cancellation";
 import { PedidoWebDelViaje } from "./pedido-web";
@@ -252,14 +253,13 @@ export default async function TripPage({ params, searchParams }: { params: Promi
             <div className="summary-list viaje-resumen">
               <div><span>Modalidad</span><strong>{billingModes[trip.billingMode as keyof typeof billingModes] ?? trip.billingMode}</strong></div>
               <div><span>Total</span><strong>{total}</strong></div>
-              <div><span>Cobrado</span><strong>{money.format(paid / 100)}</strong></div>
+              <div><span>{payments.some(payment => payment.appliedAmount) ? "Aplicado al saldo" : "Cobrado"}</span><strong>{money.format(paid / 100)}</strong></div>
               <div><span>{balance !== null && balance < 0 ? "Saldo a favor" : "Saldo pendiente"}</span><strong>{balance === null ? "Por determinar" : money.format(Math.abs(balance) / 100)}</strong></div>
               {trip.paymentStatus ? <div><span>Nota de pago</span><strong>{trip.paymentStatus}</strong></div> : null}
               {trip.supplier ? <div><span>Proveedor</span><strong>{trip.supplier}</strong></div> : null}
               {trip.invoice ? <div><span>Factura</span><strong>{trip.invoice}{trip.invoiceDate ? ` · ${dateFormat.format(trip.invoiceDate)}` : ""}</strong></div> : null}
             </div>
-            {payments.length ? (
-              <CobrosDelViaje
+            <CobrosDelViaje
                 viaje={{
                   id: trip.id, currency: trip.currency, status: trip.status, billingMode: trip.billingMode,
                   totalCents: trip.totalCents, payments: trip.payments
@@ -267,13 +267,13 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                 hoy={hoy.toISOString().slice(0, 10)}
                 comprobantes={comprobantes}
                 volver={`/admin/viajes-especiales/${trip.id}`}
-              />
-            ) : null}
+            />
             {trip.status !== "CANCELLED" && trip.billingMode !== "INCLUDED" && balance !== null && balance > 0 ? (
               <form action={marcarViajePagadoAction} className="viaje-marcar-pagado">
                 <input type="hidden" name="id" value={trip.id} />
                 <input type="hidden" name="operationId" value={randomUUID()} />
                 <input type="hidden" name="date" value={hoy.toISOString().slice(0, 10)} />
+                <MonedaDelCobro currency={trip.currency} />
                 <label>
                   Forma de pago del saldo
                   <select name="method" defaultValue="Efectivo">

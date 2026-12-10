@@ -8,6 +8,9 @@ const cents = z.number().int().min(0).max(2_147_483_647);
 export const airportExtrasSchema = z.object({
   zoneExtraCents: cents,
   sportsLuggageCents: cents,
+  zoneExtraUsdCents: cents.optional(),
+  sportsLuggageUsdCents: cents.optional(),
+  paihuenUsdCents: cents.optional(),
   arrivalCutoffMinutes: z.number().int().min(0).max(180),
   departureCutoffMinutes: z.number().int().min(0).max(180)
 });

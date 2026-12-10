@@ -5,7 +5,7 @@ import {
   fechaDeLaOrden,
   horaEnSalta,
   paymentLabel,
-  plata
+  orderTotals
 } from "@/lib/airport/service-order";
 
 /**
@@ -27,6 +27,7 @@ export type ExcursionSheetPassenger = {
   referredBy: string | null;
   payment: string;
   amountCents: number;
+  canCollect?: boolean;
   currency: string;
   contact: string;
 };
@@ -54,6 +55,8 @@ export type ExcursionSheetBookingInput = {
   totalCents: number;
   currency: string;
   status: string;
+  paidAmountCents?: number | null;
+  paidCurrency?: string | null;
   referredBy: string | null;
   passenger: {
     firstName: string;
@@ -110,7 +113,10 @@ export function buildExcursionSheetBlocks(bookings: ExcursionSheetBookingInput[]
       seats: booking.passengerCount,
       document: documentoDelPasajero(booking.passenger.documentType, booking.passenger.documentId),
       referredBy: booking.referredBy?.trim() ? booking.referredBy.trim() : null,
-      payment: paymentLabel(booking.status, booking.totalCents, booking.currency),
+      payment: booking.status === "CONFIRMED"
+        ? paymentLabel("APPROVED", booking.paidAmountCents ?? booking.totalCents, booking.paidCurrency ?? booking.currency)
+        : paymentLabel(booking.status, booking.totalCents, booking.currency),
+      canCollect: booking.status === "PENDING_PAYMENT" && booking.totalCents > 0,
       amountCents: booking.totalCents,
       currency: booking.currency,
       contact: booking.passenger.phone || booking.passenger.email
@@ -174,8 +180,7 @@ export async function buildExcursionSheetWorkbook(
 
   let fila = 6;
   const totalPasajeros = blocks.reduce((suma, bloque) => suma + bloque.passengers.reduce((n, p) => n + p.seats, 0), 0);
-  const totalDelDia = blocks.reduce((suma, bloque) => suma + bloque.totalCents, 0);
-  const currency = blocks[0]?.passengers[0]?.currency ?? "ARS";
+  const totalDelDia = orderTotals(blocks.flatMap(block => block.passengers));
 
   if (blocks.length === 0) {
     sheet.getCell(fila, 1).value = "No hay ventas de excursiones para ese día.";
@@ -211,7 +216,7 @@ export async function buildExcursionSheetWorkbook(
     const total = sheet.getRow(fila);
     total.getCell(1).value = `Total ${bloque.excursionName}`;
     total.getCell(1).font = { bold: true };
-    total.getCell(5).value = plata(bloque.totalCents, currency);
+    total.getCell(5).value = orderTotals(bloque.passengers);
     total.getCell(5).font = { bold: true };
     fila += 2;
   }
@@ -219,7 +224,7 @@ export async function buildExcursionSheetWorkbook(
   if (blocks.length > 0) {
     const resumen = sheet.getRow(fila);
     resumen.getCell(1).value = `${totalPasajeros} pasajero(s) · ${blocks.length} salida(s)`;
-    resumen.getCell(5).value = `TOTAL DEL DÍA ${plata(totalDelDia, currency)}`;
+    resumen.getCell(5).value = `TOTAL DEL DÍA ${totalDelDia}`;
     resumen.getCell(5).font = { bold: true };
   }
 

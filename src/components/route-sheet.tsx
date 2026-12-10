@@ -4,7 +4,7 @@ import {
   routeSheetRow,
   type RouteSheet
 } from "@/lib/driver/route-sheet";
-import { fechaDeLaOrden, plata } from "@/lib/airport/service-order";
+import { fechaDeLaOrden } from "@/lib/airport/service-order";
 import { CeldaDeLaOrden, CeldaPieDeLaOrden } from "./service-order-cells";
 import "./service-order-sheet.css";
 
@@ -62,7 +62,7 @@ export function RouteSheetDocument({ sheet, assignment }: { sheet: RouteSheet; a
                 <CeldaPieDeLaOrden colSpan={ROUTE_SHEET_COLUMNS.length - 2}>
                   Total {sheet.routeLabel} · {sheet.totalSeats} pasajero(s)
                 </CeldaPieDeLaOrden>
-                <td>{plata(sheet.totalCents, sheet.currency)}</td>
+                <td>{sheet.total}</td>
                 <td />
               </tr>
             </tfoot>
@@ -75,7 +75,7 @@ export function RouteSheetDocument({ sheet, assignment }: { sheet: RouteSheet; a
           <span>
             {sheet.totalSeats} pasajero(s) · {sheet.passengers.length} reserva(s)
           </span>
-          <strong>TOTAL DEL VIAJE {plata(sheet.totalCents, sheet.currency)}</strong>
+          <strong>TOTAL DEL VIAJE {sheet.total}</strong>
         </footer>
       ) : null}
 

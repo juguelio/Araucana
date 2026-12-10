@@ -1,5 +1,7 @@
 "use server";
 
+import { collectionCurrency } from "@/lib/payments/currency";
+import { parseReservationPrice, reservationPriceCents, reservationPriceError } from "@/lib/booking/admin-price";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { bookingLocationsSchema } from "@/lib/booking/map-locations";
@@ -31,7 +33,8 @@ const ventaSchema = z.object({
   documentType: z.string().trim().min(1, "Seleccioná el tipo de documento."),
   documentId: z.string(),
   passengerCount: z.coerce.number().min(1, "Tiene que ser al menos un lugar.").pipe(z.int32()),
-  total: z.coerce.number().min(0, "El importe no puede ser negativo."),
+  total: reservationPriceCents,
+  currency: collectionCurrency.optional(),
   referredBy: z.string().trim().max(120, "El origen puede tener hasta 120 caracteres.").optional().default(""),
   notes: z.string().trim().max(400, "La nota puede tener hasta 400 caracteres.").optional().default("")
 });
@@ -68,7 +71,8 @@ export async function crearVentaDeExcursionAction(bookingCode: string, _state: A
     documentType: form.get("documentType"),
     documentId: form.get("documentId"),
     passengerCount: form.get("passengerCount"),
-    total: form.get("total"),
+    total: parseReservationPrice(String(form.get("total") ?? "")),
+    currency: form.get("currency") ?? undefined,
     referredBy: form.get("referredBy") ?? "",
     notes: form.get("notes") ?? ""
   });
@@ -79,6 +83,7 @@ export async function crearVentaDeExcursionAction(bookingCode: string, _state: A
       const campo = issue.path.join(".");
       if (campo && !fieldErrors[campo]) fieldErrors[campo] = issue.message;
     }
+    if (fieldErrors.total) fieldErrors.total = reservationPriceError;
     return errorState("Revisá los campos marcados.", fieldErrors);
   }
 
@@ -100,7 +105,8 @@ export async function crearVentaDeExcursionAction(bookingCode: string, _state: A
       excursionId: data.excursionId,
       departureAt,
       passengerCount: data.passengerCount,
-      totalCents: Math.round(data.total * 100),
+      totalCents: data.total,
+      currency: data.currency,
       referredBy: data.referredBy,
       notes: data.notes,
       locations: locations.data,
@@ -127,7 +133,7 @@ export async function crearVentaDeExcursionAction(bookingCode: string, _state: A
     actor, entity: "EXCURSION", entityLabel: `${excursion?.name ?? "Excursión"} · venta ${creada.shortCode}`,
     summary: `Venta de excursión registrada para ${data.firstName} ${data.lastName}.`,
     after: {
-      departureAt, passengerCount: data.passengerCount, totalCents: Math.round(data.total * 100),
+      departureAt, passengerCount: data.passengerCount, totalCents: data.total, currency: creada.currency,
       referredBy: data.referredBy || null, notes: data.notes || null
     }
   });

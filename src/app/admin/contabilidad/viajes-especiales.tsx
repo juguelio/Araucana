@@ -6,6 +6,7 @@ import { PlataDeViajes } from "../clientes/corporativos/plata-de-viajes";
 import Link from "next/link";
 import { importarDatosFiscalesAction } from "./actions";
 import { Cifras } from "@/components/modulo/modulo";
+import { cobrosRecibidos } from "@/lib/special-trips/data";
 import {
   ORDENES, agruparPorCliente, claveDeCliente, filtrarClientes, leerOrden, ordenarClientes, pagosDelViaje, plataDelViaje, plataPorMes, plataPorMoneda
 } from "@/lib/clients/clientes-corporativos";
@@ -62,7 +63,7 @@ export async function ViajesEspecialesEnContabilidad({
   const total = plataPorMoneda(abierto ? viajesDelAbierto : viajes);
   const mayor = Math.max(1, ...todos.map((c) => enPesos(c.plata)?.facturado ?? 0));
   const meses = plataPorMes(abierto ? viajesDelAbierto : viajes, anio, "ARS");
-  const mayorMes = Math.max(1, ...meses.map((m) => Math.max(m.facturado, m.cobrado)));
+  const mayorMes = Math.max(1, ...meses.map((m) => Math.max(m.facturado, m.aplicado)));
 
   return (
     <>
@@ -76,17 +77,20 @@ export async function ViajesEspecialesEnContabilidad({
         </nav>
         <p className="muted">Viajes por fecha de salida. Los cobros incluyen las señas y pagos registrados para esos viajes.</p>
       </header>
-      {total.map((t) => <div className="cc-cifras" key={t.moneda}><Cifras etiqueta={`Cuenta en ${t.moneda}`} cifras={[
-        { rotulo: `Acordado · ${t.moneda}`, valor: plata(t.facturado, t.moneda) },
-        { rotulo: "Cobrado", valor: plata(t.cobrado, t.moneda) },
-        { rotulo: t.saldo < 0 ? "Saldo a favor" : "Saldo pendiente", valor: plata(Math.abs(t.saldo), t.moneda), alerta: t.saldo > 0 },
-        { rotulo: "Importes por confirmar", valor: t.porConfirmar }
-      ]}/></div>)}
+      {total.map((t) => {
+        const cobrado = { rotulo: "Cobrado", valor: plata(t.cobrado, t.moneda) };
+        const cifras = !t.viajes && t.cobrado ? [cobrado] : [
+          { rotulo: `Acordado · ${t.moneda}`, valor: plata(t.facturado, t.moneda) }, cobrado,
+          { rotulo: t.saldo < 0 ? "Saldo a favor" : "Saldo pendiente", valor: plata(Math.abs(t.saldo), t.moneda), alerta: t.saldo > 0 },
+          { rotulo: "Importes por confirmar", valor: t.porConfirmar }
+        ];
+        return <div className="cc-cifras" key={t.moneda}><Cifras etiqueta={`Cuenta en ${t.moneda}`} cifras={cifras} /></div>;
+      })}
 
       {anual && <section className="plain-card admin-section cc-seccion" aria-labelledby="cont-cc-meses">
         <header>
           <h2 id="cont-cc-meses">{anio}, mes por mes</h2>
-          <p className="muted">En pesos, por fecha del viaje. La barra llena es lo acordado; la clara, lo cobrado de esos viajes.</p>
+          <p className="muted">Importes en pesos por fecha del viaje. La barra llena muestra lo acordado y la clara, lo aplicado al saldo.</p>
         </header>
         <ol className="cc-meses">
           {meses.map((m) => (
@@ -94,10 +98,10 @@ export async function ViajesEspecialesEnContabilidad({
               <span className="cc-mes">{MESES[m.mes - 1]}</span>
               <span className="cc-mes-barras" aria-hidden="true">
                 <span className="cc-mes-facturado" style={{ height: `${(m.facturado / mayorMes) * 100}%` }} />
-                <span className="cc-mes-cobrado" style={{ height: `${(m.cobrado / mayorMes) * 100}%` }} />
+                <span className="cc-mes-cobrado" style={{ height: `${(m.aplicado / mayorMes) * 100}%` }} />
               </span>
               <span className="cc-mes-valor">{m.viajes ? plata(m.facturado) : "—"}</span>
-              <span className="sr-only">{m.viajes} viajes, cobrado {plata(m.cobrado)}</span>
+              <span className="sr-only">{m.viajes} viajes, aplicado al saldo {plata(m.aplicado)}</span>
             </li>
           ))}
         </ol>
@@ -137,8 +141,9 @@ export async function ViajesEspecialesEnContabilidad({
               <thead><tr><th>Fecha</th><th>Destino</th><th>Pasajeros</th><th>Estado</th><th>Acordado</th><th>Pagos registrados</th><th>Saldo</th><th>Factura</th></tr></thead>
               <tbody>
                 {viajesDelAbierto.map((v) => {
-                  const p = plataDelViaje(v);
                   const pagos = pagosDelViaje(v.payments);
+                  const p = plataDelViaje(v, pagos);
+                  const recibido = [...cobrosRecibidos(v.currency, pagos)].map(([moneda, importe]) => plata(importe, moneda)).join(" · ");
                   return (
                     <tr key={v.id} id={`viaje-${v.id}`}>
                       <td data-l="Fecha"><Link href={`/admin/viajes-especiales/${v.id}`}>{FECHA.format(v.serviceDate)}</Link></td>
@@ -159,7 +164,7 @@ export async function ViajesEspecialesEnContabilidad({
                       <td data-l="Pagos registrados">
                         {pagos.length ? (
                           <details>
-                            <summary>{plata(p.cobrado, v.currency)} · {pagos.length} {pagos.length === 1 ? "registro" : "registros"}</summary>
+                            <summary>{recibido || plata(0, v.currency)} · {pagos.length} {pagos.length === 1 ? "registro" : "registros"}</summary>
                             <CobrosDelViaje viaje={v} cuenta={enlace().split("?")[1]} hoy={argentinaDateKey()} compacto soloLectura={soloLectura} comprobantes={comprobantes} volver={enlace()}
                               hrefIngresos={({ date }) => `/admin/contabilidad?${new URLSearchParams({
                                 seccion: "ingresos", vista: "dia", dia: date, month: date.slice(0, 7), qIngresos: v.client
@@ -243,6 +248,7 @@ export async function ViajesEspecialesEnContabilidad({
                 {clientes.map((c) => {
                   const p = enPesos(c.plata);
                   const resto = otrasMonedas(c.plata);
+                  const tarifas = resto.filter(o => o.viajes > 0);
                   const sinImporte = c.plata.every((t) => !t.cobrado && t.viajes === t.porConfirmar);
                   return (
                     <tr key={c.clave} data-sin-ficha={c.enLista ? undefined : true}>
@@ -276,10 +282,10 @@ export async function ViajesEspecialesEnContabilidad({
                       <td data-l="Viajes" className="cc-num">{c.viajes.length}</td>
                       <td data-l="Acordado" className="cc-facturado"><div className="cc-barra-celda">
                         <span className="cc-barra" aria-hidden="true"><span style={{ width: `${((p?.facturado ?? 0) / mayor) * 100}%` }} /></span>
-                        <span className="cc-num">{sinImporte ? <span className="muted">sin importe</span> : p ? plata(p.facturado) : "—"}{resto.map((o) => <small key={o.moneda} className="muted">{plata(o.facturado, o.moneda)}</small>)}</span>
+                        <span className="cc-num">{sinImporte ? <span className="muted">sin importe</span> : p?.viajes ? plata(p.facturado) : "—"}{tarifas.map((o) => <small key={o.moneda} className="muted">{plata(o.facturado, o.moneda)}</small>)}</span>
                       </div></td>
                       <td data-l="Cobrado" className="cc-num">{p && !sinImporte ? plata(p.cobrado) : "—"}{resto.map((o) => <small key={o.moneda}>{plata(o.cobrado, o.moneda)}</small>)}</td>
-                      <td data-l="Falta cobrar" className="cc-num" data-debe={(p?.saldo ?? 0) > 0 || undefined}>{p && !sinImporte ? plata(p.saldo) : "—"}{resto.map((o) => <small key={o.moneda}>{plata(o.saldo, o.moneda)}</small>)}</td>
+                      <td data-l="Falta cobrar" className="cc-num" data-debe={(p?.saldo ?? 0) > 0 || undefined}>{p?.viajes && !sinImporte ? plata(p.saldo) : "—"}{tarifas.map((o) => <small key={o.moneda}>{plata(o.saldo, o.moneda)}</small>)}</td>
                       <td data-l="Último viaje" className="cc-num">{c.ultimoViaje ? FECHA.format(c.ultimoViaje) : "—"}</td>
                     </tr>
                   );

@@ -1,7 +1,10 @@
 import { dateOnly } from "@/lib/special-trips/data";
 import { ServiceCrewModal } from "@/components/asignar-flota/service-crew-modal";
 import { cargarOcupacionDelDia } from "@/lib/fleet/cargar-ocupacion";
-import { releaseChapelcoVehicle } from "./actions";
+import { CurrencySelect } from "@/components/currency-select";
+import { formatPrice } from "@/app/reservas/[code]/presentation";
+import { isAdminRole } from "@/lib/auth/roles";
+import { releaseChapelcoVehicle, updateChapelcoFareAction } from "./actions";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -129,6 +132,14 @@ export default async function ChapelcoAdminPage({ searchParams }: ChapelcoAdminP
 
   return (
     <AdminShell title="Chapelco" notice={params?.notice} role={user.role}>
+      {isAdminRole(user.role) && <details className="plain-card admin-section">
+        <summary>Tarifa por persona · {formatPrice(route.priceCents, route.currency)}</summary>
+        <form className="admin-form-grid" action={updateChapelcoFareAction.bind(null, route.id, route.updatedAt.toISOString(), serviceDate)}>
+          <label>Precio por persona<input name="price" inputMode="decimal" defaultValue={(route.priceCents / 100).toFixed(2)} required /></label>
+          <label>Moneda de la tarifa<CurrencySelect defaultValue={route.currency} /></label>
+          <button type="submit" className="button">Guardar tarifa</button>
+        </form>
+      </details>}
       <section className="plain-card admin-section">
         <h2>Asignaciones de naves · {serviceDate}</h2>
         <ServiceCrewModal movement={{ area: "CHAPELCO", title: "Jornada de Chapelco", firstDay: serviceDate, lastDay: serviceDate, start: null, end: null }}

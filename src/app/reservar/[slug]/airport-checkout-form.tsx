@@ -34,7 +34,7 @@ import { AirportGooglePickup } from "@/components/airport-google-pickup";
 import { googlePickupConfigured } from "@/lib/airport/google-maps";
 import { isInsideAirportPickupZone, OUTSIDE_PICKUP_ZONE, type AirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
 import type { AirportOfficePickup } from "@/lib/airport/office-pickup";
-import { MAX_SPORTS_LUGGAGE, type AirportExtras } from "@/lib/airport/extras";
+import { airportExtraPrices, MAX_SPORTS_LUGGAGE, type AirportExtraPrices } from "@/lib/airport/extras";
 import { FormErrorSummary, useFocusFirstError } from "@/components/form-errors";
 import {
   buildPassengerPayload,
@@ -94,7 +94,7 @@ type AirportCheckoutFormProps = {
   initialFlights: FlightOption[];
   coverage: AirportCoverage;
   /** Recargo de zona y equipaje deportivo vigentes (el servidor recalcula al reservar). */
-  extras: Pick<AirportExtras, "zoneExtraCents" | "sportsLuggageCents">;
+  extras: AirportExtraPrices;
   /** Atajo «salir desde la sucursal» (#34): sólo llega si está activo y con punto. */
   officePickup?: (AirportOfficePickup & { point: [number, number] }) | null;
   fromAdmin?: boolean;
@@ -278,7 +278,8 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
   const passengerCount = fullFareCount + halfFareCount + freeFareCount;
   const maxSeats = selected?.available ?? Infinity;
   const overrideTotalCents = fromAdmin ? reservationPriceOverride(customPrice, referredBy) : undefined;
-  const ofreceEquipaje = extras.sportsLuggageCents > 0;
+  const precioEquipaje = airportExtraPrices(extras, moneda).sportsLuggageCents;
+  const ofreceEquipaje = precioEquipaje > 0;
   const { extras: adicionales, totalCents: total, priceCents: precioPorPersona, paihuenFareCents } = airportLegQuote({
     priceCents: tarifa?.priceCents ?? route.priceCents, currency: moneda, name: pickupName,
     label: pickupAddress, point: pickupPoint, overrideTotalCents
@@ -817,7 +818,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                   <>
                     <QuantityPicker
                       icon="sports"
-                      label={paihuenFareCents ? "Equipaje deportivo incluido (bultos)" : `Equipaje deportivo · ${formatPrice(extras.sportsLuggageCents, moneda)} por bulto`}
+                      label={paihuenFareCents ? "Equipaje deportivo incluido (bultos)" : `Equipaje deportivo · ${formatPrice(precioEquipaje, moneda)} por bulto`}
                       value={sportsLuggageCount}
                       min={0}
                       max={MAX_SPORTS_LUGGAGE}

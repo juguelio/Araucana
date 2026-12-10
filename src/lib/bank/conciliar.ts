@@ -3,6 +3,8 @@ import { createAccountingEntry, parseAccountingEntryInput } from "@/lib/accounti
 import { recordAudit, type AuditActor } from "@/lib/audit/record";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { pagosDelViaje } from "@/lib/clients/clientes-corporativos";
+import { appliedPaymentCents, collectionCurrency } from "@/lib/payments/currency";
+import { reservationPriceCents } from "@/lib/booking/admin-price";
 import { prisma } from "@/lib/db/prisma";
 import { MAX_TRIP_PAYMENTS, topeDeCobro, tripPaymentTotals } from "@/lib/special-trips/data";
 import { importeArgentino, importeDeCobroDeViaje, type CandidatoDeCobro } from "./reconcile";
@@ -98,11 +100,22 @@ export async function importarExtracto(input: {
 
 const PREFIJO_VIAJE = "viaje:";
 
+function importeAplicadoAlConciliar(currency: string, movimiento: { currency: string; amountCents: number }, appliedCents?: number) {
+  if (currency === movimiento.currency) return movimiento.amountCents;
+  if (!collectionCurrency.safeParse(currency).success || !collectionCurrency.safeParse(movimiento.currency).success) {
+    throw new Error("La moneda del movimiento no coincide con la del servicio.");
+  }
+  if (!appliedCents || !reservationPriceCents.safeParse(appliedCents).success) {
+    throw new Error(`Ingresá el equivalente a aplicar en ${currency}.`);
+  }
+  return appliedCents;
+}
+
 /** Las reservas admiten un pago por el total. Los viajes especiales admiten pagos parciales. */
-export async function conciliarCobro(input: { transactionId: string; code: string; actor: AuditActor }) {
+export async function conciliarCobro(input: { transactionId: string; code: string; actor: AuditActor; appliedCents?: number }) {
   const ref = input.code.trim();
   if (ref.toLowerCase().startsWith(PREFIJO_VIAJE)) {
-    return conciliarCobroDeViaje({ transactionId: input.transactionId, tripId: ref.slice(PREFIJO_VIAJE.length), actor: input.actor });
+    return conciliarCobroDeViaje({ ...input, tripId: ref.slice(PREFIJO_VIAJE.length), actor: input.actor });
   }
   const code = ref.toUpperCase();
 
@@ -114,19 +127,20 @@ export async function conciliarCobro(input: { transactionId: string; code: strin
 
     const reserva = await tx.reservation.findUnique({
       where: { code },
-      select: { id: true, code: true, status: true, totalCents: true, currency: true, payment: { select: { id: true, status: true, amountCents: true } } }
+      select: { id: true, code: true, status: true, totalCents: true, currency: true, payment: { select: { id: true, status: true, amountCents: true, currency: true, appliedCents: true } } }
     });
     if (!reserva) throw new Error(`No encontramos la reserva ${code}.`);
     if (reserva.status === "CANCELLED") throw new Error("La reserva está cancelada.");
-    if (reserva.currency !== movimiento.currency) throw new Error("La moneda del movimiento no coincide con la de la reserva.");
+    const distinto = reserva.currency !== movimiento.currency;
+    const aplicado = importeAplicadoAlConciliar(reserva.currency, movimiento, input.appliedCents);
 
-    const cobrado = reserva.payment?.status === "APPROVED" ? reserva.payment.amountCents : 0;
+    const cobrado = reserva.payment?.status === "APPROVED" ? appliedPaymentCents(reserva.currency, reserva.payment) ?? 0 : 0;
     if (reserva.totalCents - cobrado <= 0) throw new Error("Esa reserva ya está cobrada.");
 
     if (reserva.payment?.status === "APPROVED") {
       throw new Error("La reserva tiene un pago parcial aprobado. Revisá ese pago en Reservas antes de conciliar.");
     }
-    if (movimiento.amountCents !== reserva.totalCents) {
+    if (aplicado !== reserva.totalCents) {
       throw new Error("El importe del depósito debe coincidir con el total de la reserva. Revisá el movimiento antes de conciliar.");
     }
 
@@ -136,7 +150,8 @@ export async function conciliarCobro(input: { transactionId: string; code: strin
     const datos = {
       status: "APPROVED",
       amountCents: movimiento.amountCents,
-      currency: reserva.currency,
+      currency: movimiento.currency,
+      appliedCents: distinto ? aplicado : null,
       method: "TRANSFER",
       externalRef: movimiento.reference ?? movimiento.externalId,
       // La fecha del banco: es la que decide en qué mes de Contabilidad cae el cobro.
@@ -176,7 +191,7 @@ export async function conciliarCobro(input: { transactionId: string; code: strin
  * `SpecialTrip.payments`. Se escribe el importe **del movimiento** (no el total del viaje) porque un
  * viaje se cobra en señas y parciales; el saldo del viaje es el tope.
  */
-async function conciliarCobroDeViaje(input: { transactionId: string; tripId: string; actor: AuditActor }) {
+async function conciliarCobroDeViaje(input: { transactionId: string; tripId: string; actor: AuditActor; appliedCents?: number }) {
   return prisma.$transaction(async (tx) => {
     const movimiento = await tx.bankTransaction.findUnique({ where: { id: input.transactionId } });
     if (!movimiento) throw new Error("Ese movimiento no existe.");
@@ -189,7 +204,8 @@ async function conciliarCobroDeViaje(input: { transactionId: string; tripId: str
     if (!viaje) throw new Error("Ese viaje especial no existe.");
     if (viaje.status === "CANCELLED") throw new Error("El viaje está cancelado.");
     if (viaje.billingMode === "INCLUDED") throw new Error("El viaje está incluido en otro servicio: no se cobra aparte.");
-    if (viaje.currency !== movimiento.currency) throw new Error("La moneda del movimiento no coincide con la del viaje.");
+    const distinto = viaje.currency !== movimiento.currency;
+    const aplicado = importeAplicadoAlConciliar(viaje.currency, movimiento, input.appliedCents);
 
     const originales = Array.isArray(viaje.payments) ? viaje.payments : [];
     const pagos = pagosDelViaje(originales);
@@ -197,9 +213,9 @@ async function conciliarCobroDeViaje(input: { transactionId: string; tripId: str
     if (pagos.length >= MAX_TRIP_PAYMENTS) throw new Error("El viaje alcanzó el límite de cobros registrados.");
 
     const saldo = topeDeCobro(viaje.totalCents, pagos);
-    if (saldo !== null && movimiento.amountCents > saldo) {
+    if (saldo !== null && aplicado > saldo) {
       throw new Error(
-        `El movimiento (${importeArgentino(movimiento.amountCents)}) supera el saldo del viaje (${importeArgentino(saldo)}).`
+        `El importe aplicado (${importeArgentino(aplicado)} ${viaje.currency}) supera el saldo del viaje (${importeArgentino(saldo)} ${viaje.currency}).`
       );
     }
 
@@ -211,6 +227,7 @@ async function conciliarCobroDeViaje(input: { transactionId: string; tripId: str
       // La fecha del banco: el ingreso del viaje cae en el mes en que entró la plata.
       date: fecha,
       amount: importeDeCobroDeViaje(movimiento.amountCents),
+      ...(distinto && { currency: movimiento.currency, appliedAmount: importeDeCobroDeViaje(aplicado) }),
       note: ["Conciliado del extracto", movimiento.description].filter(Boolean).join(" · ").slice(0, 500),
       method: "TRANSFER"
     };

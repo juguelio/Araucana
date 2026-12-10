@@ -11,6 +11,7 @@ import { recordEntityAudit } from "@/lib/audit/entity";
 import { recordAudit } from "@/lib/audit/record";
 import { isAdminRole } from "@/lib/auth/roles";
 import type { PublicUser } from "@/lib/auth/session";
+import { fullPaymentAmounts } from "@/lib/payments/currency";
 import { canRegisterManualPayment } from "@/lib/booking/admin-price";
 import { saveOfflineRouteReservation } from "@/lib/booking/repository";
 import { pagosDelViaje } from "@/lib/clients/clientes-corporativos";
@@ -101,7 +102,8 @@ async function apply(tx: Prisma.TransactionClient, actor: PublicUser, operation:
     case "payment": {
       const id = command.reservationId ?? await resultOf(tx, actor, command.reservationOperationId!, command.leg);
       const reservation = await tx.reservation.findUnique({ where: { id }, include: { payment: true } });
-      if (!reservation || reservation.totalCents !== command.amountCents || reservation.currency !== command.currency) {
+      if (!reservation || reservation.totalCents !== (command.expectedTotalCents ?? command.amountCents) ||
+          reservation.currency !== (command.expectedCurrency ?? command.currency)) {
         throw new OfflineReview("La reserva o el importe cambió. Revisá el cobro registrado en el equipo.");
       }
       if (!canRegisterManualPayment(reservation.status, reservation.totalCents, reservation.payment)) {
@@ -109,7 +111,9 @@ async function apply(tx: Prisma.TransactionClient, actor: PublicUser, operation:
       }
       const approvedAt = new Date(`${command.occurredOn}T12:00:00-03:00`);
       await ensureOpenPeriod(tx, approvedAt);
-      const payment = { approvedAt, status: "APPROVED", amountCents: command.amountCents, currency: command.currency,
+      const amounts = fullPaymentAmounts(reservation, command);
+      if (!amounts) throw new OfflineReview("Falta el importe recibido en la moneda elegida.");
+      const payment = { approvedAt, status: "APPROVED", ...amounts,
         method: command.method, externalRef: command.reference || null };
       await tx.payment.upsert({ where: { reservationId: id }, update: payment,
         create: { ...payment, reservationId: id, provider: "MANUAL" } });
@@ -120,19 +124,22 @@ async function apply(tx: Prisma.TransactionClient, actor: PublicUser, operation:
     case "special-payment": {
       const id = command.tripId ?? await resultOf(tx, actor, command.tripOperationId!);
       const trip = await tx.specialTrip.findUnique({ where: { id } });
-      if (!trip || trip.status === "CANCELLED" || trip.billingMode === "INCLUDED" || trip.currency !== command.currency ||
+      if (!trip || trip.status === "CANCELLED" || trip.billingMode === "INCLUDED" || trip.currency !== (command.expectedCurrency ?? command.currency) ||
           !Array.isArray(trip.payments)) {
         throw new OfflineReview("Cambió el viaje especial. Revisá el cobro.");
       }
       const payments = pagosDelViaje(trip.payments);
       const available = topeDeCobro(trip.totalCents, payments);
+      const distinta = command.currency !== trip.currency;
+      const aplicado = distinta ? command.appliedCents : command.amountCents;
       if (payments.length !== trip.payments.length || payments.length >= MAX_TRIP_PAYMENTS ||
-          payments.some(payment => parseMoney(payment.amount) == null) || (available !== null && command.amountCents > available)) {
+          payments.some(payment => parseMoney(payment.amount) == null) || !aplicado || (available !== null && aplicado > available)) {
         throw new OfflineReview("El cobro supera el saldo pendiente o hay pagos anteriores para revisar.");
       }
       await ensureOpenPeriod(tx, new Date(`${command.occurredOn}T00:00:00Z`));
       const payment = { id: operation.id, date: command.occurredOn, kind: command.paymentKind,
-        amount: centsAsAmount(command.amountCents), note: "", method: command.method };
+        amount: centsAsAmount(command.amountCents), note: "", method: command.method,
+        ...(distinta && { currency: command.currency, appliedAmount: centsAsAmount(aplicado) }) };
       const updated = await tx.specialTrip.update({ where: { id }, data: { payments: [...trip.payments, payment] as Prisma.InputJsonValue } });
       await recordEntityAudit(tx, { actor, entity: "SPECIAL_TRIP", entityId: id, entityLabel: trip.client,
         summary: "Cobro de viaje especial registrado durante el corte.", before: trip, after: updated, json: ["payments"] });

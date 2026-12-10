@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
+import { MonedaDelCobro } from "@/components/moneda-del-cobro";
 import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
 import { manageReservationAction } from "../actions";
 import { CampoComprobante } from "../campo-comprobante";
@@ -11,7 +12,7 @@ function Acciones({ adjuntar }: { adjuntar?: (data: FormData) => void }) {
   const { pending } = useFormStatus();
   return <div className="ficha-botones reservation-edit-wide">
     <button className="button" disabled={pending} type="submit">Registrar pago</button>
-    {adjuntar && <button className="ghost-button" disabled={pending} type="submit" formAction={adjuntar}>Solo adjuntar comprobante</button>}
+    {adjuntar && <button className="ghost-button" disabled={pending} type="submit" formAction={adjuntar} formNoValidate>Solo adjuntar comprobante</button>}
   </div>;
 }
 
@@ -19,8 +20,8 @@ function Acciones({ adjuntar }: { adjuntar?: (data: FormData) => void }) {
  * Registrar un pago recibido (efectivo, transferencia…) de una reserva: lo usan la página `/pago`
  * y la edición de la reserva. Al guardar vuelve al detalle con el aviso.
  */
-export function RegistrarPagoForm({ code, total, totalCents, cobros, soloArchivo = false, mostrarArchivo = true, tarjetas = false }: {
-  code: string; total?: string; totalCents: number; cobros?: string; soloArchivo?: boolean; mostrarArchivo?: boolean; tarjetas?: boolean;
+export function RegistrarPagoForm({ code, total, totalCents, currency, cobros, soloArchivo = false, mostrarArchivo = true, tarjetas = false }: {
+  code: string; total?: string; totalCents: number; currency: string; cobros?: string; soloArchivo?: boolean; mostrarArchivo?: boolean; tarjetas?: boolean;
 }) {
   const [state, adjuntar, pending] = useActionState(uploadReceiptFromAdminAction, { ok: false, message: "" });
   return (
@@ -30,6 +31,7 @@ export function RegistrarPagoForm({ code, total, totalCents, cobros, soloArchivo
         {cobros && <input type="hidden" name="cobros" value={cobros} />}
         <input type="hidden" name="expectedTotalCents" value={totalCents} />
         <input type="hidden" name="operation" value="payment" />
+        <MonedaDelCobro currency={currency} />
         <FormaDePagoCampo tarjetas={tarjetas} disabled={pending} />
         <label>Referencia (opcional)<input name="reference" maxLength={120} disabled={pending} /></label>
         {mostrarArchivo && <CampoComprobante label="Comprobante (opcional)" />}

@@ -145,9 +145,9 @@ export default async function VoucherPage({ params }: VoucherPageProps) {
               <p className="voucher-sin-cargo">Sin cargo · tarifa por discapacidad</p>
             ) : (
               <dl>
-                <div><dt>Valor total</dt><dd>{importeDelVoucher(voucher.totalCents, voucher.currency)}</dd></div>
-                <div><dt>Pago registrado</dt><dd>{importeDelVoucher(voucher.paidCents, voucher.currency)}</dd></div>
-                <div className="voucher-saldo"><dt>Saldo</dt><dd>{importeDelVoucher(voucher.balanceCents, voucher.currency)}</dd></div>
+                <div><dt>Valor total</dt><dd>{voucher.balances.map(b => importeDelVoucher(b.totalCents, b.currency)).join(" · ")}</dd></div>
+                <div><dt>Pago registrado</dt><dd>{voucher.received.length ? voucher.received.map(p => importeDelVoucher(p.amountCents, p.currency)).join(" · ") : importeDelVoucher(0, voucher.currency)}</dd></div>
+                <div className="voucher-saldo"><dt>Saldo</dt><dd>{voucher.balances.map(b => importeDelVoucher(b.totalCents - b.paidCents, b.currency)).join(" · ")}</dd></div>
               </dl>
             )}
           </section>

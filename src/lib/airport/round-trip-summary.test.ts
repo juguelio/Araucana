@@ -21,9 +21,12 @@ describe("cotización de ida y vuelta", () => {
     expect(quote.departure.totalCents).toBe(d);
     expect(quote.totals).toEqual([{ currency: "ARS", amountCents: a + d }]);
   });
-  it("no convierte dólares en pesos ni los suma", () => {
-    const quote = roundTripQuote({ ...input, departure: { ...input.departure, currency: "USD" } });
-    expect(quote.totals).toEqual([{ currency: "ARS", amountCents: 17000 }, { currency: "USD", amountCents: 32000 }]);
+  it("cotiza los adicionales en la moneda de cada tramo", () => {
+    const departure = { ...input.departure, currency: "USD" };
+    const withoutUsdExtras = roundTripQuote({ ...input, departure });
+    expect(withoutUsdExtras.totals).toEqual([{ currency: "ARS", amountCents: 17000 }, { currency: "USD", amountCents: 30000 }]);
+    const withUsdExtras = roundTripQuote({ ...input, departure, extras: { ...input.extras, sportsLuggageUsdCents: 250 } });
+    expect(withUsdExtras.totals).toEqual([{ currency: "ARS", amountCents: 17000 }, { currency: "USD", amountCents: 30500 }]);
   });
   it("no aplica recargo cuando cobertura está deshabilitada", () => {
     const quote = roundTripQuote({ ...input, arrival: { ...input.arrival, point: extra }, coverage: { ...coverage, enabled: false }, sportsLuggageCount: 0 });

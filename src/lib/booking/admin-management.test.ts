@@ -34,7 +34,7 @@ const pending = {
   status: "PENDING_PAYMENT",
   totalCents: 1200000,
   currency: "ARS",
-  payment: { status: "PENDING", provider: "MANUAL" }
+  payment: { status: "PENDING", provider: "MANUAL", currency: "ARS" }
 };
 
 beforeEach(() => {
@@ -48,7 +48,18 @@ describe("administración de reservas", () => {
   it("registra el importe de la reserva sin confirmar el viaje", async () => {
     await manageReservation(code, { operation: "payment", reference: "Efectivo" });
     expect(tx.payment.upsert).toHaveBeenCalledWith(expect.objectContaining({
-      update: { status: "APPROVED", approvedAt: expect.any(Date), amountCents: pending.totalCents, currency: "ARS", externalRef: "Efectivo" }
+      update: { status: "APPROVED", approvedAt: expect.any(Date), amountCents: pending.totalCents, currency: "ARS", appliedCents: null, externalRef: "Efectivo" }
+    }));
+    expect(tx.reservation.update).not.toHaveBeenCalled();
+  });
+
+  it("aplica el total en pesos y registra el importe recibido en dólares", async () => {
+    await expect(manageReservation(code, { operation: "payment", reference: "", paymentCurrency: "USD" }))
+      .rejects.toMatchObject({ code: "INVALID_AMOUNT" });
+    expect(tx.payment.upsert).not.toHaveBeenCalled();
+    await manageReservation(code, { operation: "payment", reference: "", paymentCurrency: "USD", paymentAmountCents: 1000 });
+    expect(tx.payment.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      update: expect.objectContaining({ amountCents: 1000, currency: "USD", appliedCents: pending.totalCents })
     }));
     expect(tx.reservation.update).not.toHaveBeenCalled();
   });
@@ -604,7 +615,7 @@ describe("cantidad de pasajeros y adicionales en la edición (#267)", () => {
 
   it("guarda la cantidad nueva y recalcula el total cuando salió del cálculo", async () => {
     tx.reservation.findUnique.mockResolvedValue(seated);
-    tx.travelRoute.findUnique.mockResolvedValue({ priceCents: 100000 });
+    tx.travelRoute.findUnique.mockResolvedValue({ currency: "ARS", priceCents: 100000 });
     tx.schedule.findUnique.mockResolvedValue(salida);
 
     await manageReservation(code, { operation: "edit", passenger: {}, passengerCount: 3 });
@@ -612,6 +623,18 @@ describe("cantidad de pasajeros y adicionales en la edición (#267)", () => {
     expect(tx.reservation.update).toHaveBeenCalledWith({ where: { id: pending.id }, data: { passengerCount: 3 } });
     expect(tx.reservation.update).toHaveBeenCalledWith({ where: { id: pending.id }, data: { totalCents: 300000 } });
     expect(tx.payment.update).toHaveBeenCalledWith({ where: { reservationId: pending.id }, data: { amountCents: 300000 } });
+  });
+
+  it("conserva el precio acordado si el tarifario cambió de moneda", async () => {
+    tx.reservation.findUnique.mockResolvedValue(seated);
+    tx.travelRoute.findUnique.mockResolvedValue({ currency: "USD", priceCents: 100000 });
+    tx.schedule.findUnique.mockResolvedValue(salida);
+
+    await manageReservation(code, { operation: "edit", passenger: {}, passengerCount: 3 });
+
+    expect(tx.reservation.update).toHaveBeenCalledWith({ where: { id: pending.id }, data: { passengerCount: 3 } });
+    expect(tx.reservation.update).not.toHaveBeenCalledWith({ where: { id: pending.id }, data: { totalCents: 300000 } });
+    expect(tx.payment.update).not.toHaveBeenCalled();
   });
 
   it("rechaza una cantidad que excede los lugares libres del servicio", async () => {
@@ -652,7 +675,7 @@ describe("cantidad de pasajeros y adicionales en la edición (#267)", () => {
 
   it("suma el equipaje deportivo con el precio unitario guardado y actualiza el pago pendiente", async () => {
     tx.reservation.findUnique.mockResolvedValue(airport);
-    tx.travelRoute.findUnique.mockResolvedValue({ priceCents: 55000 });
+    tx.travelRoute.findUnique.mockResolvedValue({ currency: "ARS", priceCents: 55000 });
 
     await manageReservation(code, { operation: "edit", passenger: {}, sportsLuggageCount: 2 });
 
@@ -669,7 +692,7 @@ describe("cantidad de pasajeros y adicionales en la edición (#267)", () => {
       ...airport, totalCents: airport.totalCents + 2_600_000,
       airportDetails: { ...airport.airportDetails, paihuenUnitCents: 1_300_000 }
     });
-    tx.travelRoute.findUnique.mockResolvedValue({ priceCents: 55000 });
+    tx.travelRoute.findUnique.mockResolvedValue({ currency: "ARS", priceCents: 55000 });
     await manageReservation(code, { operation: "edit", passenger: {}, halfFareCount: 1 });
     expect(tx.airportReservationDetails.update).toHaveBeenCalledWith({
       where: { reservationId: pending.id },
@@ -686,14 +709,14 @@ describe("cantidad de pasajeros y adicionales en la edición (#267)", () => {
     vi.mocked(getAirportCoverage).mockResolvedValue({
       enabled: true, boundary: [], exclusions: [], extraBoundary: [[-41, -72], [-41, -71], [-40, -71], [-40, -72]]
     });
-    tx.travelRoute.findUnique.mockResolvedValue({ priceCents: 55000 });
+    tx.travelRoute.findUnique.mockResolvedValue({ currency: "ARS", priceCents: 55000 });
     await manageReservation(code, { operation: "edit", passenger: {}, pickup: { address: "Otro hotel", point: [-40.15, -71.35] } });
     expect(tx.payment.update).toHaveBeenCalledWith({ where: { reservationId: pending.id }, data: { amountCents: 270000 } });
   });
 
   it("no pisa una corrección manual del precio al cambiar el equipaje", async () => {
     tx.reservation.findUnique.mockResolvedValue({ ...airport, totalCents: 999999 });
-    tx.travelRoute.findUnique.mockResolvedValue({ priceCents: 55000 });
+    tx.travelRoute.findUnique.mockResolvedValue({ currency: "ARS", priceCents: 55000 });
 
     await manageReservation(code, { operation: "edit", passenger: {}, sportsLuggageCount: 2 });
 
@@ -705,9 +728,9 @@ describe("cantidad de pasajeros y adicionales en la edición (#267)", () => {
   });
 
   it("con el pago aprobado exige confirmar la diferencia antes de mover el importe", async () => {
-    const paid = { ...airport, status: "CONFIRMED", payment: { status: "APPROVED", provider: "MANUAL" } };
+    const paid = { ...airport, status: "CONFIRMED", payment: { ...pending.payment, status: "APPROVED" } };
     tx.reservation.findUnique.mockResolvedValue(paid);
-    tx.travelRoute.findUnique.mockResolvedValue({ priceCents: 55000 });
+    tx.travelRoute.findUnique.mockResolvedValue({ currency: "ARS", priceCents: 55000 });
 
     await expect(manageReservation(code, { operation: "edit", passenger: {}, sportsLuggageCount: 3 }))
       .rejects.toMatchObject({ code: "PAYMENT_LOCKED", message: expect.stringContaining("diferencia"), confirmation: "140000:160000" });
@@ -731,7 +754,7 @@ describe("cantidad de pasajeros y adicionales en la edición (#267)", () => {
     tx.chapelcoReservationDetails.findUnique.mockResolvedValue({ ascentSlot: "08:30", serviceDate });
     tx.vehicle.findMany.mockResolvedValue([{ _count: { seats: 10 } }]);
     tx.reservation.findMany.mockResolvedValue([]);
-    tx.travelRoute.findUnique.mockResolvedValue({ priceCents: 100000 });
+    tx.travelRoute.findUnique.mockResolvedValue({ currency: "ARS", priceCents: 100000 });
 
     await manageReservation(code, { operation: "edit", passenger: {}, passengerCount: 3 });
 
@@ -759,7 +782,7 @@ describe("cantidad de pasajeros y adicionales en la edición (#267)", () => {
       ...airport,
       payment: { status: "PENDING", provider: "MANUAL", receiptBlobPathname: "receipts/1.pdf" }
     });
-    tx.travelRoute.findUnique.mockResolvedValue({ priceCents: 55000 });
+    tx.travelRoute.findUnique.mockResolvedValue({ currency: "ARS", priceCents: 55000 });
 
     await expect(manageReservation(code, { operation: "edit", passenger: {}, sportsLuggageCount: 2 }))
       .rejects.toMatchObject({ code: "PAYMENT_LOCKED", message: expect.stringContaining("comprobante") });
@@ -769,7 +792,7 @@ describe("cantidad de pasajeros y adicionales en la edición (#267)", () => {
 
   it("cambia los menores y recalcula el total; en el aeropuerto sincroniza la copia del detalle", async () => {
     tx.reservation.findUnique.mockResolvedValue({ ...seated, passengerCount: 3, totalCents: 300000 });
-    tx.travelRoute.findUnique.mockResolvedValue({ priceCents: 100000, from: "A", to: "B", stops: [] });
+    tx.travelRoute.findUnique.mockResolvedValue({ currency: "ARS", priceCents: 100000, from: "A", to: "B", stops: [] });
 
     await manageReservation(code, { operation: "edit", passenger: {}, halfFareCount: 1, freeFareCount: 1 });
 
@@ -781,7 +804,7 @@ describe("cantidad de pasajeros y adicionales en la edición (#267)", () => {
 
     vi.clearAllMocks();
     tx.reservation.findUnique.mockResolvedValue(airport);
-    tx.travelRoute.findUnique.mockResolvedValue({ priceCents: 55000 });
+    tx.travelRoute.findUnique.mockResolvedValue({ currency: "ARS", priceCents: 55000 });
     await manageReservation(code, { operation: "edit", passenger: {}, halfFareCount: 1 });
     expect(tx.airportReservationDetails.update).toHaveBeenCalledWith({ where: { reservationId: pending.id }, data: { halfFareCount: 1 } });
   });
@@ -797,7 +820,7 @@ describe("cantidad de pasajeros y adicionales en la edición (#267)", () => {
   });
 
   it("cambia la bajada a una parada con tarifa y recalcula con su precio", async () => {
-    const ruta = { priceCents: 100000, from: "San Martín", to: "Bariloche", stops: [{ name: "Villa La Angostura", priceCents: 60000 }] };
+    const ruta = { currency: "ARS", priceCents: 100000, from: "San Martín", to: "Bariloche", stops: [{ name: "Villa La Angostura", priceCents: 60000 }] };
     tx.reservation.findUnique.mockResolvedValue({ ...seated, passengerCount: 2, totalCents: 200000 });
     tx.travelRoute.findUnique.mockResolvedValue(ruta);
 
@@ -823,7 +846,7 @@ describe("cantidad de pasajeros y adicionales en la edición (#267)", () => {
 
   it("quita el recargo por zona cuando el punto sale de la zona con recargo", async () => {
     tx.reservation.findUnique.mockResolvedValue(airport);
-    tx.travelRoute.findUnique.mockResolvedValue({ priceCents: 55000 });
+    tx.travelRoute.findUnique.mockResolvedValue({ currency: "ARS", priceCents: 55000 });
 
     await manageReservation(code, { operation: "edit", passenger: {}, pickup: { address: "Centro", point: [-40.15, -71.35] } });
 
@@ -894,7 +917,7 @@ describe("edición de cantidad en una recorrida compartida", () => {
       flight: fila("reservation", 12)
     });
     tx.flight.findMany.mockResolvedValue([fila("reservation", 12), fila("otra", 12)]);
-    tx.travelRoute.findUnique.mockResolvedValue({ priceCents: 10000, from: "A", to: "B", stops: [] });
+    tx.travelRoute.findUnique.mockResolvedValue({ currency: "ARS", priceCents: 10000, from: "A", to: "B", stops: [] });
 
     await manageReservation(code, { operation: "edit", passenger: {}, passengerCount: 11 });
 
@@ -920,7 +943,7 @@ describe("pasar la reserva a otro servicio", () => {
   it("pasa la reserva a otra salida con el primer asiento libre", async () => {
     tx.reservation.findUnique.mockResolvedValue(seated);
     tx.schedule.findUnique.mockResolvedValue(salidaNueva([{ id: "otra", status: "CONFIRMED", passengerCount: 1, seatId: "s1", seatNumber: "1" }]));
-    tx.travelRoute.findUnique.mockResolvedValue({ priceCents: 100000, from: "A", to: "B", stops: [] });
+    tx.travelRoute.findUnique.mockResolvedValue({ currency: "ARS", priceCents: 100000, from: "A", to: "B", stops: [] });
 
     await manageReservation(code, { operation: "edit", passenger: {}, move: { mode: "SEATED", scheduleId: "nueva" } });
 
@@ -975,7 +998,7 @@ describe("pasar la reserva a otro servicio", () => {
     });
     tx.travelRoute.findFirst.mockResolvedValue({ id: "ruta-salida" });
     tx.travelRoute.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) =>
-      where.id === "ruta-salida" ? { priceCents: 60000, from: "Hotel", to: "CPC", stops: [] } : { priceCents: 55000, from: "CPC", to: "Hotel", stops: [] });
+      where.id === "ruta-salida" ? { currency: "ARS", priceCents: 60000, from: "Hotel", to: "CPC", stops: [] } : { currency: "ARS", priceCents: 55000, from: "CPC", to: "Hotel", stops: [] });
 
     await manageReservation(code, { operation: "edit", passenger: {}, move: { mode: "AIRPORT", flightId: "f-nuevo" } });
 

@@ -391,7 +391,7 @@ test("la forma de pago se guarda desde la orden y se imprime en los casilleros",
   await expect(casilleros).toHaveText(["", ""]);
 });
 
-test("el chofer registra la transferencia y administración copia los datos del pasajero", async ({ page, context, browser }) => {
+test("el chofer registra la transferencia en dólares y administración copia los datos del pasajero", async ({ page, context, browser }) => {
   const driver = await db.user.create({ data: { email: `cobro-${suffix}@example.com`, role: "DRIVER", name: "Chofer de cobro" } });
   await db.airportVehicleAssignment.update({ where: { id: naves.a.assignment }, data: { driverId: driver.id } });
   const anonimo = await browser.newContext();
@@ -411,13 +411,19 @@ test("el chofer registra la transferencia y administración copia los datos del 
     const medios = hoja.getByRole("combobox", { name: `Forma de pago de Ana ${suffix}` });
     await expect(medios.locator("option")).toHaveText(["Sin indicar", "Efectivo", "Transferencia"]);
     await medios.selectOption("Transferencia");
-    await hoja.getByRole("button", { name: "Registrar cobro" }).click();
-    await expect(hoja.locator('.orden-bloque tbody [data-columna="Pago"]')).toContainText("Pagado");
+    await hoja.getByRole("combobox", { name: `Moneda recibida de Ana ${suffix}` }).selectOption("USD");
+    const registrar = hoja.getByRole("button", { name: "Registrar cobro" });
+    await expect(registrar).toBeDisabled();
+    await hoja.getByRole("textbox", { name: `Importe recibido de Ana ${suffix} en USD` }).fill("10,25");
+    await registrar.click();
+    await expect(hoja.locator('.orden-bloque tbody [data-columna="Pago"]')).toContainText(/Pagado US\$\s*10,25/);
     await expect(hoja.getByRole("button", { name: "Registrar cobro" })).toHaveCount(0);
     await page.reload();
-    await expect(a.locator('tbody [data-columna="Pago"]')).toContainText("Pagado");
-    expect((await db.reservation.findUniqueOrThrow({ where: { code: pasajeros.ana.code }, include: { payment: true } })).payment)
-      .toMatchObject({ provider: "MANUAL", method: "Transferencia", status: "APPROVED", amountCents: 3000000 });
+    await expect(a.locator('tbody [data-columna="Pago"]')).toContainText(/Pagado US\$\s*10,25/);
+    expect(await db.reservation.findUniqueOrThrow({ where: { code: pasajeros.ana.code }, include: { payment: true } }))
+      .toMatchObject({ currency: "ARS", totalCents: 3000000, payment: {
+        provider: "MANUAL", method: "Transferencia", status: "APPROVED", currency: "USD", amountCents: 1025, appliedCents: 3000000
+      } });
   } finally {
     await anonimo.close();
     await db.airportVehicleAssignment.update({ where: { id: naves.a.assignment }, data: { driverId: null } });

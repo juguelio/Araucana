@@ -79,6 +79,16 @@ describe("fila de auditoría", () => {
 });
 
 describe("lectura en pantalla", () => {
+  it("retiene la moneda y los centavos al corregir un cobro en dólares", () => {
+    const changes = diffRecords(
+      { currency: "ARS", "payment.currency": "USD", "payment.amountCents": 1005 },
+      { currency: "ARS", "payment.currency": "USD", "payment.amountCents": 1125 }
+    );
+    expect(auditChangeLines(changes)).toEqual([expect.objectContaining({
+      field: "payment.amountCents", before: expect.stringMatching(/US\$\s*10,05/), after: expect.stringMatching(/US\$\s*11,25/)
+    })]);
+  });
+
   it("traduce campos, estados e importes", () => {
     expect(auditChangeLines({
       status: { before: "PENDING_PAYMENT", after: "CANCELLED" },

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { plata } from "@/app/admin/clientes/corporativos/formato";
 import { claveDeCobro, comprobantesDe } from "@/lib/accounting/attachments";
 import { calendarEventResponse, fullDate, type CalendarEvent, type EventFact } from "@/lib/admin/calendar-event";
 import { isAccountingRole, isOfficeRole, type AppRole } from "@/lib/auth/roles";
@@ -8,7 +9,7 @@ import { listDepartureSheetsForSpecialTrip } from "@/lib/departure-sheets/reposi
 import { departureSheetLabel } from "@/lib/departure-sheets/types";
 import { tituloDeNave } from "@/lib/fleet/titulo-de-nave";
 import {
-  billingModes, horaDeMinutos, localInput, parseMoney, paymentKinds, paymentSchema,
+  billingModes, cobrosRecibidos, horaDeMinutos, localInput, parseMoney, paymentKinds, paymentSchema,
   pointsForLeg, statuses, tripPaymentTotals
 } from "@/lib/special-trips/data";
 import { leerNotasDelPedido, paradasDelViaje } from "@/lib/special-trips/pedido-web";
@@ -68,11 +69,12 @@ async function tripEvent(id: string, role: AppRole, requestedDate: string | null
     const filled = rows.filter(row => row.value);
     if (filled.length) sections.push({ title, rows: filled, collapsible });
   }
-  const { paid, balance } = tripPaymentTotals(trip.totalCents, payments);
+  const { balance } = tripPaymentTotals(trip.totalCents, payments);
+  const recibido = [...cobrosRecibidos(trip.currency, payments)].map(([moneda, importe]) => plata(importe, moneda)).join(" · ");
   section("Facturación", [
     { label: "Modalidad", value: billingModes[trip.billingMode as keyof typeof billingModes] ?? trip.billingMode },
     { label: "Total", value: trip.totalCents === null ? (trip.billingMode === "INCLUDED" ? "Incluido" : "Por confirmar") : money(trip.totalCents) },
-    { label: "Cobrado", value: money(paid) },
+    { label: "Cobrado", value: recibido || money(0) },
     { label: balance !== null && balance < 0 ? "Saldo a favor" : "Saldo pendiente", value: balance === null ? "Por determinar" : money(Math.abs(balance)) },
     { label: "Nota de pago", value: trip.paymentStatus ?? "" },
     { label: "Proveedor", value: trip.supplier ?? "" },
@@ -82,7 +84,7 @@ async function tripEvent(id: string, role: AppRole, requestedDate: string | null
     const amount = parseMoney(p.amount);
     const files = p.id ? receipts?.get(claveDeCobro(id, p.id)) : null;
     return [
-      { label: join(paymentKinds[p.kind ?? "PAYMENT"], simpleDate(p.date)), value: join(amount === null ? p.amount : money(amount), p.method, p.note) },
+      { label: join(paymentKinds[p.kind ?? "PAYMENT"], simpleDate(p.date)), value: join(amount === null ? p.amount : plata(amount, p.currency ?? trip.currency), p.method, p.note) },
       ...(files ?? []).map(file => ({ label: "Comprobante", value: file.fileName, href: "/admin/contabilidad/comprobante/" + file.id }))
     ];
   }));

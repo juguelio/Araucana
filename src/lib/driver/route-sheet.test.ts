@@ -131,7 +131,7 @@ describe("planilla del chofer de una salida (issue #136)", () => {
     const sheet = buildRouteSheet(salida({ reservations: [] }));
 
     expect(sheet.passengers).toEqual([]);
-    expect(sheet.totalCents).toBe(0);
+    expect(sheet.total).toMatch(/\$\s*0/);
     expect(sheet.totalSeats).toBe(0);
 
     const workbook = await buildRouteSheetWorkbook(sheet, { generatedAt: new Date("2026-11-14T12:00:00.000Z") });
@@ -165,6 +165,18 @@ describe("planilla del chofer de una salida (issue #136)", () => {
 
     expect(pendiente.passengers[0].payment.startsWith("Cobrar")).toBe(true);
     expect(pagado.passengers[0].payment.startsWith("Pagado")).toBe(true);
+  });
+
+  it("imprime el pago en la moneda recibida y totaliza los precios por separado", () => {
+    const sheet = buildRouteSheet(salida({ reservations: [
+      reserva({ ticketCode: "TK-PAGADO", totalCents: 1500000, currency: "ARS", paymentStatus: "APPROVED",
+        received: { amountCents: 1000, currency: "USD" } }),
+      reserva({ ticketCode: "TK-PENDIENTE", totalCents: 2500, currency: "USD" })
+    ] }));
+
+    expect(sheet.passengers.find(p => p.code === "TK-PAGADO")?.payment).toMatch(/^Pagado US\$\s*10$/);
+    expect(sheet.passengers.find(p => p.code === "TK-PENDIENTE")?.payment).toMatch(/^Cobrar US\$\s*25$/);
+    expect(sheet.total).toMatch(/^\$\s*15\.000 · US\$\s*25$/);
   });
 
   it("normaliza las paradas del JSON sin inventar nombres ni coordenadas", () => {

@@ -1,5 +1,6 @@
 "use server";
 
+import { parseReservationPrice } from "@/lib/booking/admin-price";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
@@ -67,10 +68,11 @@ export async function conciliarCobroAction(formData: FormData) {
   const actor = await getCurrentAdminOrRedirect();
   const transactionId = texto(formData, "transactionId");
   const code = texto(formData, "code");
+  const appliedCents = parseReservationPrice(texto(formData, "appliedAmount")) ?? undefined;
 
   let mensaje: string;
   try {
-    const resultado = await conciliarCobro({ transactionId, code, actor });
+    const resultado = await conciliarCobro({ transactionId, code, actor, appliedCents });
     mensaje = `Cobro conciliado: ${resultado.code}.`;
   } catch (error) {
     mensaje = error instanceof Error ? error.message : "No pudimos conciliar el movimiento.";

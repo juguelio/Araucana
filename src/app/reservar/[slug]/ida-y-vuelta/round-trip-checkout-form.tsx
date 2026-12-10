@@ -1,5 +1,6 @@
 "use client";
 
+import type { AirportExtraPrices } from "@/lib/airport/extras";
 import { AvisoReservaEnPrueba, useReservaConfirmable } from "@/components/reserva-web";
 import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { PickupMapSection } from "@/components/pickup-map-section";
@@ -82,7 +83,7 @@ type RoundTripCheckoutFormProps = {
   initialFlights: FlightOption[];
   coverage: AirportCoverage;
   /** Precio por bulto de equipaje deportivo (esquí, snowboard, bici), vigente al reservar. */
-  extras: { sportsLuggageCents: number; zoneExtraCents: number };
+  extras: AirportExtraPrices;
   /** Atajo «salir desde la sucursal» (#34): sólo llega si está activo y con punto. */
   officePickup?: (AirportOfficePickup & { point: [number, number] }) | null;
   /** A dónde llevan las tarjetas «Llegada» y «Salida»: la reserva de un tramo, con ese sentido elegido. */

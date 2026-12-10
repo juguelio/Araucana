@@ -43,6 +43,8 @@ export type ServiceOrderReservationInput = {
   currency: string;
   passengerCount: number;
   paymentStatus: string | null;
+  paidAmountCents?: number;
+  paidCurrency?: string;
   paymentMethod?: string | null;
   direction: string;
   flightNumber: string;
@@ -186,6 +188,14 @@ export function fechaDeLaOrden(date: string) {
   return `${DIAS[valor.getUTCDay()]} ${String(valor.getUTCDate()).padStart(2, "0")}-${MESES[valor.getUTCMonth()]}-${valor.getUTCFullYear()}`;
 }
 
+export function orderTotals(passengers: readonly { currency: string; amountCents: number }[]) {
+  const totals = new Map<string, number>();
+  for (const { currency, amountCents } of passengers) {
+    totals.set(currency, (totals.get(currency) ?? 0) + amountCents);
+  }
+  return [...totals].map(([currency, amount]) => plata(amount, currency)).join(" · ") || plata(0);
+}
+
 export function plata(cents: number, currency = "ARS") {
   return new Intl.NumberFormat("es-AR", {
     style: "currency",
@@ -207,10 +217,13 @@ export function plata(cents: number, currency = "ARS") {
  * - **La agencia va siempre en la misma línea**, cobrando o pagado, porque la orden de servicio es
  *   el papel con el que secretaría arma después la cuenta corriente de esa agencia.
  */
-export function paymentLabel(status: string | null, cents: number, currency = "ARS", referredBy?: string | null) {
+export function paymentLabel(status: string | null, cents: number, currency = "ARS", referredBy?: string | null,
+  received?: { amountCents?: number; currency?: string } | null) {
   const agencia = referredBy?.trim();
-  if (cents === 0) return agencia ? `Voucher · ${agencia}` : "Voucher";
-  const monto = plata(cents, currency);
+  const cobrado = status === "APPROVED" ? received : null;
+  const importe = cobrado?.amountCents ?? cents;
+  if (importe === 0) return agencia ? `Voucher · ${agencia}` : "Voucher";
+  const monto = plata(importe, cobrado?.currency ?? currency);
   const conAgencia = (texto: string) => (agencia ? `${texto} · ${agencia}` : texto);
 
   if (status === "APPROVED") return conAgencia(`Pagado ${monto}`);
@@ -582,7 +595,9 @@ export function buildServiceOrderBlocks(
       lodgingDetail,
       ...(reserva.pickupNotes?.trim() ? { pickupNotes: reserva.pickupNotes.trim() } : {}),
       referredBy: reserva.referredBy?.trim() || null,
-      payment: paymentLabel(reserva.paymentStatus, reserva.totalCents, reserva.currency, reserva.referredBy),
+      payment: paymentLabel(reserva.paymentStatus, reserva.totalCents, reserva.currency, reserva.referredBy, {
+        amountCents: reserva.paidAmountCents, currency: reserva.paidCurrency
+      }),
       paymentMethod: reserva.paymentMethod?.trim() || null,
       amountCents: reserva.totalCents,
       currency: reserva.currency,
@@ -808,7 +823,7 @@ export function totalesPorSentido(blocks: ServiceOrderBlock[]) {
     return [{
       sentido: direction === "ARRIVAL" ? "IN" : "OUT",
       pasajeros: ordenes.reduce((sum, block) => sum + lugaresDeLaOrden(block), 0),
-      monto: ordenes.reduce((sum, block) => sum + block.totalCents, 0)
+      importe: orderTotals(ordenes.flatMap(block => block.passengers))
     }];
   });
 }
@@ -1064,7 +1079,7 @@ export async function buildServiceOrderWorkbook(
         },
         {
           font: { size: 10, color: { argb: "FFD5E1DC" } },
-          text: plata(block.totalCents, block.passengers[0]?.currency ?? "ARS")
+          text: orderTotals(block.passengers)
         }
       ]
     };
@@ -1179,7 +1194,7 @@ export async function buildServiceOrderWorkbook(
     // Texto, no número: el importe se arma con el mismo formateador que la columna Pago, así se
     // lee igual en Excel, en Numbers y en la vista previa del sistema (cada uno formatea distinto
     // un número con moneda, y la hoja terminaba mezclando «$ 10.400» con «ARS 10,400»).
-    montoSubtotal.value = plata(block.totalCents, block.passengers[0]?.currency ?? "ARS");
+    montoSubtotal.value = orderTotals(block.passengers);
     montoSubtotal.font = { bold: true, size: 10, color: { argb: TINTA } };
     montoSubtotal.alignment = { horizontal: "right", vertical: "middle" };
     for (let columna = 1; columna <= SERVICE_ORDER_COLUMNS.length; columna += 1) {
@@ -1202,10 +1217,7 @@ export async function buildServiceOrderWorkbook(
     etiquetaTotal.font = { bold: true, size: 12, color: { argb: "FFFFFFFF" } };
     etiquetaTotal.alignment = { horizontal: "right", vertical: "middle" };
     const montoTotal = total.getCell(6);
-    montoTotal.value = plata(
-      resumen.monto,
-      blocks[0].passengers[0]?.currency ?? "ARS"
-    );
+    montoTotal.value = resumen.importe;
     montoTotal.font = { bold: true, size: 12, color: { argb: "FFFFFFFF" } };
     montoTotal.alignment = { horizontal: "right", vertical: "middle" };
     pintarFila(sheet, { fila, desde: 1, hasta: SERVICE_ORDER_COLUMNS.length }, VERDE_HONDO);

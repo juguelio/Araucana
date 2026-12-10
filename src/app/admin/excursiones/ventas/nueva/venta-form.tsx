@@ -1,5 +1,7 @@
 "use client";
 
+import { CurrencySelect } from "@/components/currency-select";
+import { formatPrice } from "@/app/reservas/[code]/presentation";
 import { PassengerEmailField } from "@/components/passenger-email-field";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { startTransition, useActionState, useState } from "react";
@@ -8,7 +10,7 @@ import { FieldError } from "@/app/admin/form-ui";
 import { initialAdminFormState, type AdminFormState } from "@/app/admin/form-state";
 import { crearVentaDeExcursionAction } from "../actions";
 
-type ExcursionOption = { id: string; name: string; priceCents: number | null };
+type ExcursionOption = { id: string; name: string; priceCents: number | null; currency: string };
 
 /**
  * Formulario de venta manual de una excursión (#110). Mismo criterio que el alta del aeropuerto: el
@@ -19,6 +21,8 @@ export function VentaDeExcursionForm({ excursiones, bookingCode, porDefecto }: {
   bookingCode: string;
   porDefecto: { excursionId?: string; date?: string; referredBy?: string };
 }) {
+  const [excursionId, setExcursionId] = useState(porDefecto.excursionId ?? excursiones[0]?.id ?? "");
+  const excursion = excursiones.find(item => item.id === excursionId);
   const [email, setEmail] = useState("");
   const [attempt] = useState(bookingCode);
   const [state, formAction, pending] = useActionState<AdminFormState, FormData>(
@@ -38,11 +42,11 @@ export function VentaDeExcursionForm({ excursiones, bookingCode, porDefecto }: {
       <div className="admin-form-grid">
         <label>
           Excursión
-          <select aria-label="Excursión" name="excursionId" defaultValue={porDefecto.excursionId ?? excursiones[0]?.id ?? ""} required>
+          <select aria-label="Excursión" name="excursionId" value={excursionId} onChange={event => setExcursionId(event.target.value)} required>
             {excursiones.map((excursion) => (
               <option key={excursion.id} value={excursion.id}>
                 {excursion.name}
-                {excursion.priceCents != null ? ` · $${(excursion.priceCents / 100).toLocaleString("es-AR")}` : ""}
+                {excursion.priceCents != null ? ` · ${formatPrice(excursion.priceCents, excursion.currency)}` : ""}
               </option>
             ))}
           </select>
@@ -99,6 +103,7 @@ export function VentaDeExcursionForm({ excursiones, bookingCode, porDefecto }: {
 
       <h3>Cómo se vendió</h3>
       <div className="admin-form-grid">
+        <label>Moneda del precio <CurrencySelect key={excursionId} defaultValue={excursion?.currency ?? "ARS"} /></label>
         <label>
           Importe total
           <input name="total" inputMode="decimal" placeholder="0,00" required />

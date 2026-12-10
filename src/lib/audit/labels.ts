@@ -1,5 +1,4 @@
 import { ACCOUNTING_CATEGORY_LABELS, type AccountingCategory } from "@/lib/accounting/types";
-import { formatCurrency } from "@/lib/admin/salary";
 import type { AuditChanges } from "./diff";
 import type { AuditAction, AuditEntity } from "./record";
 
@@ -81,7 +80,9 @@ const fieldLabels: Record<string, string> = {
   restoredByName: "Restituida por",
   "payment.provider": "Pago · medio de cobro",
   "payment.status": "Pago · estado",
-  "payment.amountCents": "Pago · importe",
+  "payment.amountCents": "Pago · importe recibido",
+  "payment.currency": "Pago · moneda recibida",
+  "payment.appliedCents": "Pago · importe aplicado",
   "payment.method": "Pago · forma de pago",
   "payment.externalRef": "Pago · referencia",
   "payment.receiptFileName": "Pago · comprobante",
@@ -234,7 +235,12 @@ export function formatAuditDate(date: Date) {
 export function formatAuditValue(field: string, value: unknown, currency = "ARS") {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? "Sí" : "No";
-  if (typeof value === "number" && /Cents$/.test(field)) return formatCurrency(value, currency);
+  if (typeof value === "number" && field.endsWith("Cents")) {
+    const moneda = /^[A-Z]{3}$/.test(currency) ? currency : "ARS";
+    return new Intl.NumberFormat("es-AR", {
+      style: "currency", currency: moneda, minimumFractionDigits: 0, maximumFractionDigits: 2
+    }).format(value / 100);
+  }
   if (typeof value === "string") {
     // La fecha de un movimiento contable es un día, no un instante: se muestra sin hora ni huso.
     // Un día sin hora (fecha de un movimiento, de un servicio, de una factura, de una temporada) se
@@ -258,15 +264,18 @@ export type AuditChangeLine = { field: string; label: string; before: string; af
 export function auditChangeLines(changes: unknown): AuditChangeLine[] {
   if (!changes || typeof changes !== "object" || Array.isArray(changes)) return [];
   const entries = Object.entries(changes as AuditChanges);
-  const currencyChange = (changes as AuditChanges).currency;
-  const currency = typeof currencyChange?.after === "string" ? currencyChange.after
-    : typeof currencyChange?.before === "string" ? currencyChange.before : "ARS";
+  const currencyFor = (field: string, side: "before" | "after") => {
+    const all = changes as AuditChanges;
+    const change = field === "payment.amountCents" ? all["payment.currency"] ?? all.currency : all.currency;
+    const value = change?.[side] ?? change?.[side === "after" ? "before" : "after"];
+    return typeof value === "string" ? value : "ARS";
+  };
   return entries
     .filter(([, change]) => change && typeof change === "object" && "before" in change && "after" in change)
     .map(([field, change]) => ({
       field,
       label: auditFieldLabel(field),
-      before: formatAuditValue(field, change.before, currency),
-      after: formatAuditValue(field, change.after, currency)
+      before: formatAuditValue(field, change.before, change.currency ?? currencyFor(field, "before")),
+      after: formatAuditValue(field, change.after, change.currency ?? currencyFor(field, "after"))
     }));
 }

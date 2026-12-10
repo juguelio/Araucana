@@ -23,6 +23,7 @@ export async function EditarFicha({ reserva: reservation, ficha, pago, cobros }:
     serviceMoveFor(reservation)
   ]);
 
+  const reservaPago = pago.corregir ? reservation.payment : null;
   return (
     <ReservationEditForm cobros={cobros} ficha={ficha} action={updateReservationAction} code={reservation.code} passenger={reservation.passenger}
       referredBy={reservation.referredBy ?? ""}
@@ -38,7 +39,7 @@ export async function EditarFicha({ reserva: reservation, ficha, pago, cobros }:
         route: reservation.route,
         boardingStop: reservation.boardingStop ?? "",
         dropoffStop: reservation.dropoffStop ?? "",
-        extras: { zoneExtraCents: extras?.zoneExtraCents ?? 0, sportsLuggageCents: extras?.sportsLuggageCents ?? 0 },
+        extras: extras ?? { zoneExtraCents: 0, sportsLuggageCents: 0 },
         paymentApproved: reservation.payment?.status === "APPROVED" && reservation.payment.provider !== DISABILITY_DOCUMENT_PROVIDER,
         paymentReceiptPending: reservation.payment?.status === "PENDING" && Boolean(reservation.payment.receiptBlobPathname)
           && reservation.payment.provider !== DISABILITY_DOCUMENT_PROVIDER
@@ -50,6 +51,9 @@ export async function EditarFicha({ reserva: reservation, ficha, pago, cobros }:
       financial={pago.precioEditable || pago.corregir ? {
         operation: pago.corregir ? "correctPayment" : "price",
         currency: reservation.currency,
+        paymentCurrency: reservaPago?.currency,
+        paymentAmount: reservaPago ? (reservaPago.amountCents / 100).toFixed(2) : undefined,
+        paymentUpdatedAt: reservaPago?.updatedAt?.toISOString(),
         total: (reservation.totalCents / 100).toFixed(2),
         method: pago.metodo,
         reference: reservation.payment?.externalRef ?? ""

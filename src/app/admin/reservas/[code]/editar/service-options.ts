@@ -1,3 +1,4 @@
+import { getAirportFares, type AirportFares } from "@/lib/airport/fares";
 import { prisma } from "@/lib/db/prisma";
 import { horaEfectivaDelVuelo } from "@/lib/airport/effective-time";
 import { chapelcoAscentSlots } from "@/lib/chapelco/constants";
@@ -15,6 +16,7 @@ export type SalidaOption = {
   /** «San Martín → Bariloche · 24/11 08:00 · 12 libres». */
   label: string;
   priceCents: number;
+  currency: string;
   free: number;
 };
 
@@ -29,7 +31,7 @@ export type ServiceMove =
       currentDate: string;
       currentDirection: string;
       /** Tarifa por persona de cada sentido: cambiar a un vuelo del otro sentido usa la otra. */
-      prices: Record<"ARRIVAL" | "DEPARTURE", number | null>;
+      prices: AirportFares;
     }
   | { mode: "CHAPELCO"; serviceDate: string; ascentSlot: string; slots: readonly string[] };
 
@@ -54,7 +56,7 @@ async function salidasAbiertas(reservation: ReservationDto): Promise<SalidaOptio
     orderBy: { departureAt: "asc" },
     take: 400,
     include: {
-      route: { select: { id: true, from: true, to: true, priceCents: true } },
+      route: { select: { id: true, from: true, to: true, priceCents: true, currency: true } },
       vehicle: { select: { id: true, isActive: true, name: true, _count: { select: { seats: true } } } },
       extraUnits: extraUnitsCountInclude,
       reservations: { where: { status: { not: "CANCELLED" } }, select: { id: true, passengerCount: true } }
@@ -70,6 +72,7 @@ async function salidasAbiertas(reservation: ReservationDto): Promise<SalidaOptio
       routeId: salida.route.id,
       label: `${salida.route.from} → ${salida.route.to} · ${fechaHora.format(salida.departureAt)} · ${free} ${free === 1 ? "libre" : "libres"}`,
       priceCents: salida.route.priceCents,
+      currency: salida.route.currency,
       free
     };
   });
@@ -88,12 +91,7 @@ export async function serviceMoveFor(reservation: ReservationDto): Promise<Servi
   }
   if (reservation.bookingMode === "AIRPORT" && reservation.airportDetails) {
     const detalles = reservation.airportDetails;
-    const rutas = await prisma.travelRoute.findMany({
-      where: { bookingMode: "AIRPORT", isActive: true, specialType: { in: ["ARRIVAL", "DEPARTURE"] } },
-      orderBy: { createdAt: "asc" },
-      select: { specialType: true, priceCents: true }
-    });
-    const precio = (sentido: string) => rutas.find((ruta) => ruta.specialType === sentido)?.priceCents ?? null;
+    const prices = await getAirportFares();
     const horario = detalles.flight ? horaEfectivaDelVuelo(detalles.flight) : detalles.serviceDate;
     return {
       mode: "AIRPORT",
@@ -103,7 +101,7 @@ export async function serviceMoveFor(reservation: ReservationDto): Promise<Servi
       currentLabel: `${detalles.direction === "ARRIVAL" ? "Arribo" : "Salida"} ${detalles.flightNumber} · ${fechaHora.format(horario)}`,
       currentDate: diaArgentina.format(detalles.flight?.scheduledAt ?? detalles.serviceDate),
       currentDirection: detalles.direction,
-      prices: { ARRIVAL: precio("ARRIVAL"), DEPARTURE: precio("DEPARTURE") }
+      prices
     };
   }
   if (reservation.bookingMode === "CHAPELCO" && reservation.chapelcoDetails) {

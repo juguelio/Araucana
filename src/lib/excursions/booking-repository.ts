@@ -40,6 +40,8 @@ export async function getExcursionBookingsForDay(
     totalCents: booking.totalCents,
     currency: booking.currency,
     status: booking.status,
+    paidAmountCents: booking.paidAmountCents,
+    paidCurrency: booking.paidCurrency,
     referredBy: booking.referredBy,
     locations: readBookingLocations(booking.locations),
     passenger: {
@@ -90,6 +92,7 @@ export async function createExcursionBooking(input: NuevaVentaDeExcursion) {
       }
     });
 
+    const excursion = await tx.excursion.findUniqueOrThrow({ where: { id: input.excursionId }, select: { currency: true } });
     return tx.excursionBooking.create({
       data: {
         code: input.code,
@@ -99,7 +102,7 @@ export async function createExcursionBooking(input: NuevaVentaDeExcursion) {
         passengerId: passenger.id,
         passengerCount: input.passengerCount,
         totalCents: input.totalCents,
-        currency: input.currency ?? "ARS",
+        currency: input.currency ?? excursion.currency,
         referredBy: input.referredBy?.trim() || null,
         ...(input.locations && Object.keys(input.locations).length > 0 && { locations: input.locations }),
         notes: input.notes?.trim() || null

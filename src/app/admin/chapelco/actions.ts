@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
+import { parseReservationPrice } from "@/lib/booking/admin-price";
+import { collectionCurrency } from "@/lib/payments/currency";
+import { getCurrentAdminOrRedirect, getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { CHAPELCO_BOOKING_MODE, chapelcoAscentSlots } from "@/lib/chapelco/constants";
 import { addChapelcoVehicleDuty, createChapelcoRunInTransaction, ChapelcoError } from "@/lib/chapelco/repository";
 import { conflictKey, dayInterval, lockFleet, recordAcceptance, specialConflicts, type FleetConflict } from "@/lib/special-trips/conflicts";
@@ -26,6 +28,31 @@ function serviceDateFromKey(dateKey: string) {
 
 function isDateKey(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+export async function updateChapelcoFareAction(routeId: string, version: string, serviceDate: string, form: FormData) {
+  const actor = await getCurrentAdminOrRedirect();
+  const priceCents = parseReservationPrice(value(form, "price"));
+  const currency = collectionCurrency.safeParse(value(form, "currency"));
+  if (priceCents === null || !currency.success) chapelcoRedirect(serviceDate, "Revisá el precio y la moneda de la tarifa.");
+
+  const slug = await prisma.$transaction(async tx => {
+    const before = await tx.travelRoute.findUnique({
+      where: { id: routeId, bookingMode: CHAPELCO_BOOKING_MODE, specialType: "CHAPELCO" },
+      select: { slug: true, priceCents: true, currency: true, updatedAt: true }
+    });
+    if (!before || before.updatedAt.toISOString() !== version) return null;
+    const after = { priceCents, currency: currency.data };
+    const result = await tx.travelRoute.updateMany({ where: { id: routeId, updatedAt: before.updatedAt }, data: after });
+    if (!result.count) return null;
+    await recordEntityAudit(tx, { actor, entity: "ROUTE", entityId: routeId, entityLabel: "Cerro Chapelco",
+      summary: "Tarifa de Chapelco actualizada.", before: { priceCents: before.priceCents, currency: before.currency }, after });
+    return before.slug;
+  });
+
+  if (!slug) chapelcoRedirect(serviceDate, "La tarifa cambió. Volvé a abrirla antes de guardar.");
+  for (const path of ["/", "/admin/chapelco", "/admin/reservas/nueva", "/reservar", `/reservar/${slug}`, "/rutas", `/rutas/${slug}`]) revalidatePath(path);
+  chapelcoRedirect(serviceDate, "Tarifa actualizada.");
 }
 
 export async function updateChapelcoSeasonAction(formData: FormData) {

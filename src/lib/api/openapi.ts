@@ -238,7 +238,16 @@ export function getOpenApiSpec(baseUrl = "https://araucana.app"): OpenApiSpec {
         patch: adminPath("Actualiza datos de pasajero de una reserva.", "#/components/schemas/ReservationEnvelope")
       },
       "/api/v1/admin/reservations/{code}/approve-payment": {
-        post: adminPath("Aprueba un pago manual con comprobante.", "#/components/schemas/ReservationEnvelope")
+        post: {
+          ...adminPath("Aprueba un pago manual con comprobante.", "#/components/schemas/ReservationEnvelope"),
+          requestBody: { required: false, content: { "application/json": { schema: {
+            type: "object", dependentRequired: { amountCents: ["currency"], expectedCurrency: ["currency"] }, properties: {
+              currency: { type: "string", enum: ["ARS", "USD"] },
+              amountCents: { type: "integer", minimum: 1, maximum: 2147483647, description: "Importe recibido, necesario si la moneda difiere de la reserva." },
+              expectedCurrency: { type: "string", enum: ["ARS", "USD"], description: "Moneda de la reserva que vio el operador." }
+            }
+          } } } }
+        }
       }
     },
     components: {

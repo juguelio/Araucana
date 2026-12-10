@@ -1,5 +1,7 @@
 "use server";
 
+import { parseReservationPrice } from "@/lib/booking/admin-price";
+import { collectionCurrency } from "@/lib/payments/currency";
 import { publicServiceRouteWhere } from "@/lib/booking/admin-filters";
 import { removePublicServiceRoute } from "@/lib/public-service/remove-route";
 import { revalidatePath } from "next/cache";
@@ -74,7 +76,8 @@ function routeData(formData: FormData) {
   const via = value(formData, "via");
   const slug = value(formData, "slug") || slugify(`${from}-${to}-${via}`);
   const durationMin = positiveNumber(formData, "durationMin");
-  const price = positiveNumber(formData, "price");
+  const priceCents = parseReservationPrice(value(formData, "price"));
+  const currency = collectionCurrency.safeParse(value(formData, "currency") || "ARS");
   const fieldErrors: AdminFieldErrors = {};
 
   if (!from) {
@@ -97,11 +100,13 @@ function routeData(formData: FormData) {
     fieldErrors.durationMin = "Ingresa una duracion mayor a cero.";
   }
 
-  if (!price) {
+  if (!priceCents) {
     fieldErrors.price = "Ingresa un precio mayor a cero.";
   }
 
-  if (Object.keys(fieldErrors).length) {
+  if (!currency.success) fieldErrors.currency = "Elegí pesos o dólares.";
+
+  if (!priceCents || !currency.success || Object.keys(fieldErrors).length) {
     throw new FormValidationError("Revisa los campos marcados para guardar la ruta.", fieldErrors);
   }
 
@@ -111,13 +116,13 @@ function routeData(formData: FormData) {
     to,
     via,
     durationMin,
-    priceCents: Math.round(price * 100),
-    currency: value(formData, "currency") || "ARS",
+    priceCents,
+    currency: currency.data,
     category: value(formData, "category") || "Argentina",
     description: value(formData, "description"),
     featured: formData.get("featured") === "on",
     isActive: formData.get("isActive") === "on",
-    stops: parseStops(value(formData, "stops"), { from, to, priceCents: Math.round(price * 100) })
+    stops: parseStops(value(formData, "stops"), { from, to, priceCents })
   };
 }
 

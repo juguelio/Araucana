@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CurrencySelect } from "@/components/currency-select";
 import { useActionState } from "react";
 import { AdminFormAlert, AdminSubmitButton, FieldError } from "../form-ui";
 import { initialAdminFormState, type AdminFormState } from "../form-state";
@@ -100,9 +101,7 @@ export function RouteForm({ action, route, submitLabel, cancelHref = "/admin/rut
         Precio
         <input
           name="price"
-          type="number"
-          min="1"
-          step="1"
+          inputMode="decimal"
           defaultValue={route?.price}
           required
           aria-invalid={Boolean(errors.price)}
@@ -112,7 +111,7 @@ export function RouteForm({ action, route, submitLabel, cancelHref = "/admin/rut
       </label>
       <label>
         Moneda
-        <input
+        <CurrencySelect
           name="currency"
           defaultValue={route?.currency ?? "ARS"}
           required

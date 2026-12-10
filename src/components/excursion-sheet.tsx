@@ -5,7 +5,7 @@ import {
   excursionSheetRow,
   type ExcursionSheetBlock
 } from "@/lib/excursions/sheet";
-import { fechaDeLaOrden, plata } from "@/lib/airport/service-order";
+import { fechaDeLaOrden, orderTotals } from "@/lib/airport/service-order";
 import { CeldaPieDeLaOrden, PagoDeLaOrden } from "./service-order-cells";
 import "./service-order-sheet.css";
 
@@ -14,16 +14,16 @@ type ExcursionSheetProps = {
   blocks: ExcursionSheetBlock[];
   /** `panel` agrega la columna «Código»; `guia` es de sólo lectura para el link público. */
   variante?: "panel" | "guia";
+  collect?: (passenger: ExcursionSheetBlock["passengers"][number]) => React.ReactNode;
 };
 
 /**
  * La planilla de excursiones como documento (issue #110): misma hoja de estilos y misma estructura que
  * la orden de servicio del chofer — banda por salida, columnas de pasajero y **«Derivado por»**.
  */
-export function ExcursionSheet({ date, blocks, variante = "panel" }: ExcursionSheetProps) {
+export function ExcursionSheet({ date, blocks, variante = "panel", collect }: ExcursionSheetProps) {
   const totalPasajeros = blocks.reduce((suma, bloque) => suma + bloque.passengers.reduce((n, p) => n + p.seats, 0), 0);
-  const totalDelDia = blocks.reduce((suma, bloque) => suma + bloque.totalCents, 0);
-  const currency = blocks[0]?.passengers[0]?.currency ?? "ARS";
+  const totalDelDia = orderTotals(blocks.flatMap(block => block.passengers));
   const mostrarCodigo = variante === "panel";
 
   return (
@@ -74,6 +74,7 @@ export function ExcursionSheet({ date, blocks, variante = "panel" }: ExcursionSh
                     {mostrarCodigo ? (
                       <td className="orden-acciones no-print">
                         <span className="orden-vacio">{pasajero.shortCode}</span>
+                        {pasajero.canCollect && collect?.(pasajero)}
                       </td>
                     ) : null}
                   </tr>
@@ -82,7 +83,7 @@ export function ExcursionSheet({ date, blocks, variante = "panel" }: ExcursionSh
               <tfoot>
                 <tr>
                   <CeldaPieDeLaOrden colSpan={EXCURSION_SHEET_COLUMNS.length - 2}>Total {block.excursionName}</CeldaPieDeLaOrden>
-                  <td>{plata(block.totalCents, currency)}</td>
+                  <td>{orderTotals(block.passengers)}</td>
                   <td />
                   {mostrarCodigo ? <td className="no-print" /> : null}
                 </tr>
@@ -97,7 +98,7 @@ export function ExcursionSheet({ date, blocks, variante = "panel" }: ExcursionSh
           <span>
             {totalPasajeros} pasajero(s) · {blocks.length} salida(s)
           </span>
-          <strong>TOTAL DEL DÍA {plata(totalDelDia, currency)}</strong>
+          <strong>TOTAL DEL DÍA {totalDelDia}</strong>
         </footer>
       ) : null}
 

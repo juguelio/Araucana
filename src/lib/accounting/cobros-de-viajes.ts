@@ -1,3 +1,4 @@
+import { collectionCurrency } from "@/lib/payments/currency";
 import { prisma } from "@/lib/db/prisma";
 import { dateOnly, parseMoney, paymentKinds } from "@/lib/special-trips/data";
 import type { AccountingIncomeItem, AccountingPeriod } from "./types";
@@ -5,7 +6,7 @@ import type { AccountingIncomeItem, AccountingPeriod } from "./types";
 type Cobro = {
   tripId: string; client: string; currency: string; destination: string; status: string;
   serviceDate?: Date; endDate?: Date | null;
-  indice: number; pago: { id?: string; date?: string; amount?: string; kind?: string; method?: string; note?: string };
+  indice: number; pago: { id?: string; date?: string; amount?: string; kind?: string; method?: string; note?: string; currency?: string };
   vehicleId: string | null; vehicleName: string | null; driverId: string | null; driverName: string | null;
 };
 
@@ -19,7 +20,7 @@ export function ingresoDeCobro(row: Cobro): AccountingIncomeItem | null {
   return {
     id: `viaje:${row.tripId}:${row.indice}`, tripId: row.tripId, source: "special-trip", code: row.client,
     description: [row.client, tipo, pago.method, pago.note, destino].filter(Boolean).join(" · "),
-    amountCents: importe, currency: row.currency, occurredAt: fecha, departureAt: row.serviceDate, endDate: row.endDate,
+    amountCents: importe, currency: collectionCurrency.safeParse(pago.currency).data ?? row.currency, occurredAt: fecha, departureAt: row.serviceDate, endDate: row.endDate,
     vehicleId: row.vehicleId ?? "sin-nave", vehicleName: row.vehicleName ?? "Sin nave individualizada",
     driverId: row.driverId, driverName: row.driverName, routeFrom: "Viaje especial", routeTo: destino,
     routeLabel: `Viaje especial · ${destino}`, status: row.status, paymentStatus: tipo,

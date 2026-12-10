@@ -48,11 +48,13 @@ export const offlineCommand = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("payment"), reservationId: key.optional(), reservationOperationId: z.uuid().optional(),
     leg: z.number().int().min(0).max(1).default(0), amountCents: positiveMoney,
-    currency, occurredOn: z.iso.date(), method: z.enum(["CASH", "TRANSFER", "CARD", "OTHER"]), reference: paragraph
+    currency, expectedCurrency: currency.optional(), expectedTotalCents: positiveMoney.optional(),
+    occurredOn: z.iso.date(), method: z.enum(["CASH", "TRANSFER", "CARD", "OTHER"]), reference: paragraph
   }).refine(value => Boolean(value.reservationId) !== Boolean(value.reservationOperationId), "Elegí una reserva."),
   z.object({
     kind: z.literal("special-payment"), tripId: key.optional(), tripOperationId: z.uuid().optional(),
-    amountCents: positiveMoney, currency, occurredOn: z.iso.date(), method: z.enum(EXPENSE_METHODS), paymentKind: z.enum(["DEPOSIT", "PAYMENT"])
+    amountCents: positiveMoney, currency, expectedCurrency: currency.optional(), appliedCents: positiveMoney.optional(),
+    occurredOn: z.iso.date(), method: z.enum(EXPENSE_METHODS), paymentKind: z.enum(["DEPOSIT", "PAYMENT"])
   }).refine(value => Boolean(value.tripId) !== Boolean(value.tripOperationId), "Elegí un viaje."),
   z.object({
     kind: z.literal("expense"), category: z.enum(EXPENSE_CATEGORIES), amountCents: positiveMoney,

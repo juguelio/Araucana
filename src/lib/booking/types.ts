@@ -79,6 +79,7 @@ export type PaymentDto = {
   amountCents: number;
   amount: number;
   currency: string;
+  appliedCents?: number | null;
   method?: string | null;
   externalRef?: string | null;
   receiptBlobUrl?: string | null;
@@ -133,7 +134,8 @@ export type ReservationDetailDto = {
     /** Estado, importe y pago del otro tramo: el voucher del ida y vuelta suma los dos. */
     status?: string;
     totalCents?: number;
-    payment?: { status: string; amountCents: number; provider: string } | null;
+    currency?: string;
+    payment?: { status: string; amountCents: number; provider: string; currency?: string; appliedCents?: number | null } | null;
     direction: string | null;
     seated?: { from: string; to: string; departureAt: Date; serviceOrigin?: string };
     /** Datos del tramo compañero que imprime el voucher. `null` si no es un traslado al aeropuerto. */

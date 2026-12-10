@@ -10,7 +10,8 @@
  * Puro: recibe viajes y fichas ya leídos. Los importes son en centavos y nunca se suman monedas
  * distintas.
  */
-import { tripPaymentTotals, type PaymentInput } from "@/lib/special-trips/data";
+import { collectionCurrency } from "@/lib/payments/currency";
+import { cobrosRecibidos, tripPaymentTotals, type PaymentInput } from "@/lib/special-trips/data";
 
 /** «ATEN », «Aten» y «ATÉN» son el mismo cliente. */
 export const claveDeCliente = (nombre: string) =>
@@ -31,7 +32,7 @@ export type ViajeContable = {
 export type PlataDelViaje = {
   /** Lo acordado. null = importe por confirmar (todavía no se sabe cuánto se le cobra). */
   facturado: number | null;
-  cobrado: number;
+  aplicado: number;
   /** Lo que falta cobrar; null si no hay importe acordado. */
   saldo: number | null;
   /** Cancelado o incluido en otro servicio: se lista, pero no suma plata. */
@@ -42,17 +43,20 @@ export function pagosDelViaje(valor: unknown): PaymentInput[] {
   if (!Array.isArray(valor)) return [];
   return valor.flatMap((p) => {
     if (!p || typeof p.amount !== "string") return [];
-    return [{ amount: p.amount, date: typeof p.date === "string" ? p.date : "", note: typeof p.note === "string" ? p.note : "",
+    return [{ id: typeof p.id === "string" ? p.id : undefined, amount: p.amount,
+      currency: collectionCurrency.safeParse(p.currency).data,
+      appliedAmount: typeof p.appliedAmount === "string" ? p.appliedAmount : undefined, date: typeof p.date === "string" ? p.date : "", note: typeof p.note === "string" ? p.note : "",
       method: typeof p.method === "string" ? p.method : undefined,
       kind: p.kind === "DEPOSIT" || p.kind === "PAYMENT" ? p.kind : undefined }];
   });
 }
 
-export function plataDelViaje(viaje: Pick<ViajeContable, "status" | "billingMode" | "totalCents" | "payments">): PlataDelViaje {
+export function plataDelViaje(viaje: Pick<ViajeContable, "status" | "billingMode" | "totalCents" | "payments">,
+  pagos: readonly PaymentInput[] = pagosDelViaje(viaje.payments)): PlataDelViaje {
   const noSuma = viaje.status === "CANCELLED" || viaje.billingMode === "INCLUDED";
   const total = noSuma ? 0 : viaje.billingMode === "UNKNOWN" ? null : viaje.totalCents;
-  const { paid, balance } = tripPaymentTotals(total, pagosDelViaje(viaje.payments));
-  return { facturado: total, cobrado: noSuma ? 0 : paid, saldo: noSuma ? 0 : balance, noSuma };
+  const { paid, balance } = tripPaymentTotals(total, pagos);
+  return { facturado: total, aplicado: noSuma ? 0 : paid, saldo: noSuma ? 0 : balance, noSuma };
 }
 
 export type Plata = { moneda: string; viajes: number; facturado: number; cobrado: number; saldo: number; porConfirmar: number };
@@ -60,17 +64,23 @@ export type Plata = { moneda: string; viajes: number; facturado: number; cobrado
 /** La plata de un grupo de viajes, separada por moneda (ARS primero). */
 export function plataPorMoneda(viajes: readonly ViajeContable[]): Plata[] {
   const porMoneda = new Map<string, Plata>();
+  function filaDe(moneda: string) {
+    const fila = porMoneda.get(moneda) ?? { moneda, viajes: 0, facturado: 0, cobrado: 0, saldo: 0, porConfirmar: 0 };
+    porMoneda.set(moneda, fila);
+    return fila;
+  }
   for (const viaje of viajes) {
-    const plata = plataDelViaje(viaje);
-    const fila = porMoneda.get(viaje.currency) ?? { moneda: viaje.currency, viajes: 0, facturado: 0, cobrado: 0, saldo: 0, porConfirmar: 0 };
-    if (!plata.noSuma) fila.viajes += 1;
-    fila.cobrado += plata.cobrado;
+    const pagos = pagosDelViaje(viaje.payments);
+    const plata = plataDelViaje(viaje, pagos);
+    const fila = filaDe(viaje.currency);
+    if (plata.noSuma) continue;
+    fila.viajes += 1;
+    for (const [moneda, importe] of cobrosRecibidos(viaje.currency, pagos)) filaDe(moneda).cobrado += importe;
     if (plata.facturado == null) fila.porConfirmar += 1;
     else {
       fila.facturado += plata.facturado;
       fila.saldo += plata.saldo ?? 0;
     }
-    porMoneda.set(viaje.currency, fila);
   }
   return [...porMoneda.values()].sort((a, b) => (a.moneda === "ARS" ? -1 : b.moneda === "ARS" ? 1 : a.moneda.localeCompare(b.moneda)));
 }
@@ -180,11 +190,11 @@ export function ordenarClientes(clientes: readonly ClienteConViajes[], orden: Or
   }
 }
 
-export type Mes = { mes: number; facturado: number; cobrado: number; viajes: number };
+export type Mes = { mes: number; facturado: number; aplicado: number; viajes: number };
 
 /** Los 12 meses de un año para una moneda, por fecha del viaje. */
 export function plataPorMes(viajes: readonly ViajeContable[], anio: number, moneda: string): Mes[] {
-  const meses: Mes[] = Array.from({ length: 12 }, (_, i) => ({ mes: i + 1, facturado: 0, cobrado: 0, viajes: 0 }));
+  const meses: Mes[] = Array.from({ length: 12 }, (_, i) => ({ mes: i + 1, facturado: 0, aplicado: 0, viajes: 0 }));
   for (const viaje of viajes) {
     if (viaje.currency !== moneda || viaje.serviceDate.getUTCFullYear() !== anio) continue;
     const plata = plataDelViaje(viaje);
@@ -192,7 +202,7 @@ export function plataPorMes(viajes: readonly ViajeContable[], anio: number, mone
     const mes = meses[viaje.serviceDate.getUTCMonth()];
     mes.viajes += 1;
     mes.facturado += plata.facturado ?? 0;
-    mes.cobrado += plata.cobrado;
+    mes.aplicado += plata.aplicado;
   }
   return meses;
 }

@@ -87,6 +87,15 @@ describe("accounting service", () => {
     expect(income?.occurredAt.toISOString()).toBe("2026-05-03T12:00:00.000Z");
   });
 
+  it("conserva en Caja un cobro en dólares aunque se corrija el precio de la reserva a cero", () => {
+    const income = reservationToIncome(reservation({ totalCents: 0,
+      payment: { status: "APPROVED", amountCents: 1000, currency: "USD",
+        updatedAt: new Date("2026-05-03T12:00:00Z"), approvedAt: new Date("2026-05-03T12:00:00Z") }
+    }));
+    expect(income).toMatchObject({ amountCents: 1000, currency: "USD", paymentStatus: "APPROVED" });
+    expect(reservationToIncome(reservation({ status: "CONFIRMED", totalCents: 0 }))).toBeNull();
+  });
+
   it("excludes pending or cancelled reservations without approved payments", () => {
     expect(reservationToIncome(reservation({ status: "PENDING_PAYMENT" }))).toBeNull();
     expect(reservationToIncome(reservation({ status: "CANCELLED" }))).toBeNull();

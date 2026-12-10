@@ -34,6 +34,6 @@ export async function OtherServiceForm({ service, from, to, params }: Props) {
   if (!excursions.length) return <section className="plain-card admin-section">
     <p>Todavía no hay excursiones cargadas. <Link href="/admin/excursiones/nueva">Crear excursión</Link></p>
   </section>;
-  return <VentaDeExcursionForm excursiones={excursions.map(({ id, name, priceCents }) => ({ id, name, priceCents }))}
+  return <VentaDeExcursionForm excursiones={excursions.map(({ id, name, priceCents, currency }) => ({ id, name, priceCents, currency }))}
     bookingCode={createReservationCode()} porDefecto={{ excursionId: params.excursion, date, referredBy: params.agencia?.trim().slice(0, 120) }} />;
 }

@@ -95,7 +95,7 @@ export function reservationToIncome(reservation: AccountingReservationRecord) {
   const isConfirmed = reservation.status === "CONFIRMED";
 
   const amountCents = approvedPayment?.amountCents ?? reservation.totalCents;
-  if (reservation.totalCents === 0 || amountCents === 0 || (!approvedPayment && !isConfirmed)) {
+  if (amountCents === 0 || (!approvedPayment && !isConfirmed)) {
     return null;
   }
 
@@ -134,6 +134,7 @@ export function reservationToIncome(reservation: AccountingReservationRecord) {
 export function buildAccountingReport(input: {
   reservations: AccountingReservationRecord[];
   tripPayments?: AccountingIncomeItem[];
+  excursionPayments?: AccountingIncomeItem[];
   expenses: AccountingExpenseRecord[];
   period?: AccountingPeriod;
 }): AccountingReport {
@@ -148,6 +149,10 @@ export function buildAccountingReport(input: {
 
   for (const payment of input.tripPayments ?? []) {
     if (!period || isWithinPeriod(payment.occurredAt, period)) incomes.push(payment);
+  }
+
+  for (const payment of input.excursionPayments ?? []) {
+    if (!periodoDeReservas || isWithinPeriod(payment.occurredAt, periodoDeReservas)) incomes.push(payment);
   }
 
   // Un egreso anulado no suma nunca, aunque venga en la lista: la consulta ya los excluye, pero el
@@ -685,8 +690,13 @@ export async function getAccountingReport(options: {
   // los cobros de viajes especiales son fechas sin hora y van con el mes tal cual.
   const limiteCombustible = instantesEnHusoArgentino(options.period);
   const limiteReservas = enHoraArgentina(options.period);
-  const [tripPayments, reservations, expenses, combustible] = await Promise.all([
+  const [tripPayments, excursions, reservations, expenses, combustible] = await Promise.all([
     cobrosDeViajes(options.period, options.vehicleId),
+    options.vehicleId ? [] : prisma.excursionBooking.findMany({
+      where: { paidAt: { gte: limiteReservas.from, lt: limiteReservas.to } },
+      select: { id: true, code: true, shortCode: true, status: true, departureAt: true, paidAt: true,
+        paidAmountCents: true, paidCurrency: true, paymentMethod: true, excursion: { select: { name: true } } }
+    }),
     prisma.reservation.findMany({
       // Sólo las del período, con la misma fecha que usa reservationToIncome: la aprobación del pago
       // o, si se confirmó sin pago aprobado, la creación. Antes traía todas las reservas confirmadas
@@ -820,8 +830,19 @@ export async function getAccountingReport(options: {
     })
   ]);
 
+  const excursionPayments: AccountingIncomeItem[] = excursions.flatMap(venta => {
+    if (!venta.paidAt || !venta.paidCurrency || !venta.paidAmountCents) return [];
+    const name = venta.excursion.name;
+    return [{
+      id: venta.id, source: "excursion", code: venta.code, shortCode: venta.shortCode,
+      description: `${venta.shortCode} · ${name}`, routeFrom: "Excursión", routeTo: name, routeLabel: name,
+      amountCents: venta.paidAmountCents, currency: venta.paidCurrency, occurredAt: venta.paidAt, departureAt: venta.departureAt,
+      vehicleId: "sin-nave", vehicleName: "Sin nave asignada", driverId: null, driverName: null,
+      status: venta.status, paymentStatus: "APPROVED", method: venta.paymentMethod
+    }];
+  });
   return buildAccountingReport({
-    reservations, tripPayments,
+    reservations, tripPayments, excursionPayments,
     expenses: [...expenses, ...cargasAEgresos(combustible)],
     period: options.period
   });

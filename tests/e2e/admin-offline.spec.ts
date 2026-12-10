@@ -219,6 +219,8 @@ test("Servicio Público emite el boleto al sincronizar y Caja conserva la fecha 
 
     await page.getByRole("link", { name: "Caja", exact: true }).click();
     await page.getByLabel("Reserva", { exact: true }).selectOption({ label: await page.getByLabel("Reserva", { exact: true }).locator("option").nth(1).textContent() ?? "" });
+    await page.getByLabel("Moneda recibida", { exact: true }).selectOption("USD");
+    await page.getByLabel("Importe recibido (USD)", { exact: true }).fill("10");
     await page.getByRole("button", { name: "Guardar movimiento" }).click();
     await expect(page.getByText("2 por sincronizar · 0 en revisión")).toBeVisible();
     await page.getByLabel("Tipo", { exact: true }).selectOption("expense");
@@ -260,7 +262,8 @@ test("Servicio Público emite el boleto al sincronizar y Caja conserva la fecha 
     const [booking] = await db.reservation.findMany({ where: { scheduleId: schedule.id }, include: { payment: true, serviceTickets: true } });
     expect(booking.status).toBe("CONFIRMED");
     expect(booking.serviceTickets.map(ticket => ticket.displayNumber)).toEqual([expect.stringMatching(/^W\d+$/)]);
-    expect(booking.payment?.status).toBe("APPROVED");
+    expect(booking.payment).toMatchObject({ status: "APPROVED", currency: "USD", amountCents: 1000, appliedCents: 100000 });
+    expect(booking.currency).toBe("ARS");
     const expense = await db.accountingEntry.findFirstOrThrow({ where: { vendor: tag } });
     expect(expense.occurredAt.toISOString().slice(0, 10)).toBe(yesterday);
     expect(expense.amountCents).toBe(1450);

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_CATEGORIES, EXPENSE_METHOD_LABELS, EXPENSE_METHODS } from "@/lib/accounting/types";
+import { CurrencySelect } from "@/components/currency-select";
 import { receiptAccept } from "@/lib/payments/receipt-validation";
 import { shiftDateKey } from "@/lib/operations/day-board";
 import type { OfflineSnapshot } from "@/lib/admin-offline/snapshot";
@@ -47,9 +48,12 @@ function CashForm({ snapshot, operations, save }: { snapshot: OfflineSnapshot; o
   const state = useSubmit(save);
   const [kind, setKind] = useState<"payment" | "special-payment" | "expense">("payment");
   const [selected, select] = useState("");
+  const [receivedCurrency, setReceivedCurrency] = useState("");
   const { reservations, specials } = cashBookings(snapshot, operations);
   const choices = (kind === "special-payment" ? specials : reservations).filter(item => !item.used && (kind === "special-payment" || item.amount > 0));
   const item = choices.find(row => row.token === selected);
+  const moneda = receivedCurrency || item?.currency || "ARS";
+  const distinta = item && moneda !== item.currency;
   function build(data: FormData): OfflineCommand {
     const occurredOn = read(data, "date");
     const method = read(data, "method") as typeof EXPENSE_METHODS[number];
@@ -60,20 +64,23 @@ function CashForm({ snapshot, operations, save }: { snapshot: OfflineSnapshot; o
     }
     if (!item) throw new Error("Elegí una reserva o un viaje.");
     const [source, id, leg] = item.token.split(":");
-    const currency = asCurrency(item.currency);
+    const currency = asCurrency(moneda);
+    const expectedCurrency = asCurrency(item.currency);
     if (kind === "special-payment") return {
       kind, ...(source === "local" ? { tripOperationId: id } : { tripId: source }), amountCents: asAmount(read(data, "amount")),
-      currency, occurredOn, method, paymentKind: read(data, "paymentKind") === "DEPOSIT" ? "DEPOSIT" : "PAYMENT"
+      currency, expectedCurrency, appliedCents: distinta ? asAmount(read(data, "appliedAmount")) : undefined,
+      occurredOn, method, paymentKind: read(data, "paymentKind") === "DEPOSIT" ? "DEPOSIT" : "PAYMENT"
     };
     return {
       kind, ...(source === "local" ? { reservationOperationId: id, leg: Number(leg) } : { reservationId: source, leg: 0 }),
-      currency, occurredOn, method, amountCents: item.amount, reference: read(data, "reference")
+      currency, expectedCurrency, expectedTotalCents: item.amount, occurredOn, method,
+      amountCents: distinta ? asAmount(read(data, "amount")) : item.amount, reference: read(data, "reference")
     };
   }
   return <form className="local-card" onSubmit={event => void state.submit(event, build)}>
     <h2>Registrar movimiento</h2>
     <div className="local-grid">
-      <Field label="Tipo"><select value={kind} onChange={event => { setKind(event.currentTarget.value as typeof kind); select(""); }}>
+      <Field label="Tipo"><select value={kind} onChange={event => { setKind(event.currentTarget.value as typeof kind); select(""); setReceivedCurrency(""); }}>
         <option value="payment">Cobro de reserva</option>
         <option value="special-payment">Cobro de viaje especial</option>
         <option value="expense">Egreso</option>
@@ -83,7 +90,7 @@ function CashForm({ snapshot, operations, save }: { snapshot: OfflineSnapshot; o
         <option key={method} value={method}>{EXPENSE_METHOD_LABELS[method]}</option>
       ))}</select></Field>
       {kind !== "expense" ? <>
-        <Field label={kind === "special-payment" ? "Viaje especial" : "Reserva"}><select value={selected} required onChange={event => select(event.currentTarget.value)}>
+        <Field label={kind === "special-payment" ? "Viaje especial" : "Reserva"}><select value={selected} required onChange={event => { select(event.currentTarget.value); setReceivedCurrency(""); }}>
           <option value="">Seleccioná</option>{choices.map(row => <option key={row.token} value={row.token}>{row.label}</option>)}
         </select></Field>
         {kind === "payment" && <Field label="Referencia"><input name="reference" maxLength={500} /></Field>}
@@ -94,10 +101,14 @@ function CashForm({ snapshot, operations, save }: { snapshot: OfflineSnapshot; o
         <Field label="Nave"><select name="vehicleId"><option value="">Sin nave asociada</option>{snapshot.vehicles.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>
         <Field label="Detalle"><input name="notes" maxLength={500} /></Field>
       </>}
-      {kind !== "payment" && <Field label="Importe"><input name="amount" inputMode="decimal" required /></Field>}
+      {item && <Field label="Moneda recibida"><CurrencySelect value={moneda} onChange={event => setReceivedCurrency(event.target.value)} /></Field>}
+      {(kind !== "payment" || distinta) && <Field label={item ? `Importe recibido (${moneda})` : "Importe"}><input name="amount" inputMode="decimal" required /></Field>}
+      {kind === "special-payment" && distinta && <Field label={`Equivalente aplicado (${item.currency})`}>
+        <input name="appliedAmount" inputMode="decimal" required />
+      </Field>}
       <Field label="Comprobante"><input name="attachment" type="file" accept={receiptAccept} /></Field>
     </div>
-    {item && kind === "payment" && <p>Importe a registrar <strong>{money(item.amount, item.currency)}</strong></p>}
+    {item && kind === "payment" && <p>Total acordado <strong>{money(item.amount, item.currency)}</strong></p>}
     <Submit state={state}>Guardar movimiento</Submit>
   </form>;
 }

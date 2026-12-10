@@ -87,6 +87,7 @@ const VISTA_ETIQUETA: Record<VistaDeIngresos, string> = { mes: "Mes", semana: "S
 
 function etiquetaDeIngreso(ingreso: { source: string; status: string; paymentStatus: string | null }) {
   if (ingreso.source === "special-trip") return `${ingreso.paymentStatus} de viaje especial`;
+  if (ingreso.source === "excursion") return "Cobro de excursión";
   if (ingreso.status === "CANCELLED") {
     return ingreso.paymentStatus === "APPROVED" ? "Cancelada con pago" : "Cancelada";
   }

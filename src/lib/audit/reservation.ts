@@ -24,7 +24,7 @@ const RESERVATION_FIELDS = [
   "status", "totalCents", "currency", "passengerCount", "halfFareCount", "freeFareCount", "seatNumber", "boardingStop", "dropoffStop", "referredBy",
   "cancellationReason", "cancelledByName", "restoredByName"
 ] as const;
-const PAYMENT_FIELDS = ["provider", "status", "amountCents", "method", "externalRef"] as const;
+const PAYMENT_FIELDS = ["provider", "status", "amountCents", "currency", "appliedCents", "method", "externalRef"] as const;
 const PASSENGER_FIELDS = ["firstName", "lastName", "email", "phone", "documentType", "documentId", "nationality"] as const;
 const PICKUP_FIELDS = ["pickupName", "pickupAddress", "pickupLatitude", "pickupLongitude", "pickupNotes"] as const;
 /** Adicionales editables del aeropuerto (#267): sin esto, un cambio de equipaje no dejaba fila. */

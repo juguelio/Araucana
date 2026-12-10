@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencySelect } from "@/components/currency-select";
 import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
 import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
 import { TemporalField } from "@/components/temporal/temporal-field";
@@ -212,7 +213,16 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
                 return <fieldset className="admin-form-grid" key={payment.id ?? index}>
                   <legend>{payment.kind ? paymentKinds[payment.kind] : "Cobro"} {index + 1}</legend>
                   <TemporalField label="Fecha" kind="date" required={Boolean(payment.kind)} value={payment.date} onValueChange={next => change({ date: next })} />
-                  <label>Importe<input required inputMode="decimal" value={payment.amount} onChange={(e) => change({ amount: e.target.value })} /></label>
+                  <label>Moneda recibida
+                    <CurrencySelect value={payment.currency ?? currency} onChange={event => {
+                      const next = event.target.value;
+                      if (next === "ARS" || next === "USD") change({ currency: next === currency ? undefined : next, appliedAmount: undefined });
+                    }} />
+                  </label>
+                  <label>Importe recibido<input required inputMode="decimal" value={payment.amount} onChange={(e) => change({ amount: e.target.value })} /></label>
+                  {payment.currency && payment.currency !== currency && <label>Equivalente aplicado ({currency})
+                    <input required inputMode="decimal" value={payment.appliedAmount ?? ""} onChange={event => change({ appliedAmount: event.target.value })} />
+                  </label>}
                   <FormaDePagoCampo value={payment.method ?? ""} onValueChange={method => change({ method })} />
                   <label className="span-2">Referencia del cobro<input maxLength={500} value={payment.note} onChange={(e) => change({ note: e.target.value })} /></label>
                   <button type="button" className="ghost-button" onClick={() => setPayments(payments.filter((_, i) => i !== index))}>Quitar cobro {index + 1}</button>
@@ -241,7 +251,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
               <div><span>Duración</span><strong>{dias} {dias === 1 ? "día" : "días"}</strong></div>
               {distancia.tipo === "ruta" && <div><span>Distancia estimada por ruta</span><strong>{kilometros(distancia.metros)}</strong></div>}
               <div><span>Importe acordado</span><strong>{cents === null ? "Por confirmar" : money(cents)}</strong></div>
-              <div><span>Cobrado</span><strong>{money(paid)}</strong></div>
+              <div><span>{payments.some(payment => payment.currency && payment.currency !== currency) ? "Aplicado al saldo" : "Cobrado"}</span><strong>{money(paid)}</strong></div>
               <div><span>{balance !== null && balance < 0 ? "Saldo a favor" : "Saldo pendiente"}</span><strong>{balance === null ? "Por determinar" : money(Math.abs(balance))}</strong></div>
             </div>
             {state.error && <p className="form-alert error" role="alert">{state.error}</p>}

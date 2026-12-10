@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { collectionCurrency } from "@/lib/payments/currency";
 
 export const statuses = { PENDING: "Pendiente", CONFIRMED: "Confirmado", COMPLETED: "Realizado", CANCELLED: "Cancelado" };
 export const MAX_CANCELLATION_REASON = 1000;
@@ -81,7 +82,9 @@ export const paymentKinds = { DEPOSIT: "Seña", PAYMENT: "Pago" } as const;
 export const paymentSchema = z.object({
   date: line, amount: line, note: line, method: z.string().trim().max(60).optional(),
   kind: z.enum(["DEPOSIT", "PAYMENT"]).optional(),
-  id: z.string().uuid().optional()
+  id: z.string().uuid().optional(),
+  currency: collectionCurrency.optional(),
+  appliedAmount: line.optional()
 });
 export const MAX_TRIP_PAYMENTS = 100;
 export type Leg = z.infer<typeof legBase>;
@@ -94,8 +97,23 @@ export function pointsForLeg(leg: Pick<Leg, "points" | "stops">): TripPoint[] {
 export type AssignmentInput = z.infer<typeof assignmentSchema>;
 export type PaymentInput = z.infer<typeof paymentSchema>;
 
+export function tripPaymentAppliedCents(payment: PaymentInput) {
+  return parseMoney(payment.appliedAmount ?? payment.amount);
+}
+
+export function cobrosRecibidos(currency: string, payments: readonly PaymentInput[]) {
+  const totals = new Map<string, number>();
+  for (const payment of payments) {
+    const amount = parseMoney(payment.amount);
+    if (!amount) continue;
+    const moneda = payment.currency ?? currency;
+    totals.set(moneda, (totals.get(moneda) ?? 0) + amount);
+  }
+  return totals;
+}
+
 export function tripPaymentTotals(totalCents: number | null, payments: readonly PaymentInput[]) {
-  const paid = payments.reduce((sum, payment) => sum + (parseMoney(payment.amount) ?? 0), 0);
+  const paid = payments.reduce((sum, payment) => sum + (tripPaymentAppliedCents(payment) ?? 0), 0);
   return { paid, balance: totalCents === null ? null : totalCents - paid };
 }
 
@@ -139,7 +157,7 @@ export function topeDeCobro(
 ): number | null {
   if (totalCents === null || totalCents <= 0) return null;
   const otros = excluyendoId ? payments.filter((payment) => payment.id !== excluyendoId) : payments;
-  return totalCents - otros.reduce((sum, payment) => sum + (parseMoney(payment.amount) ?? 0), 0);
+  return totalCents - otros.reduce((sum, payment) => sum + (tripPaymentAppliedCents(payment) ?? 0), 0);
 }
 
 /**

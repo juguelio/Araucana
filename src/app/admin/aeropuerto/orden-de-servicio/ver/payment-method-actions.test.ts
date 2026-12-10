@@ -14,7 +14,7 @@ import { guardarFormaDePagoAction } from "./payment-method-actions";
 const date = "2031-03-14";
 const input = { destino: { date, code: "ARA-123" }, operation: "register" as const, method: "Efectivo" as const, amountCents: 123456, currency: "ARS" };
 const reserva = { id: "r1", code: "ARA-123", status: "CONFIRMED", totalCents: input.amountCents, currency: "ARS" };
-const manual = { method: "Efectivo", provider: "MANUAL", status: "APPROVED", amountCents: input.amountCents };
+const manual = { method: "Efectivo", provider: "MANUAL", status: "APPROVED", amountCents: input.amountCents, currency: "ARS" };
 function enlace(collectionDriver?: string) {
   return { token: crearTokenDeOrden({ date, flight: "f1", vehicle: "a1", collectionDriver, exp: Date.now() / 1000 + 300 }), reservationId: reserva.id };
 }
@@ -30,7 +30,7 @@ beforeEach(() => {
 describe("cobros desde la orden", () => {
   it.each(["Efectivo", "Transferencia"] as const)("registra y audita el importe de la reserva mediante %s", async method => {
     expect(await guardarFormaDePagoAction({ ...input, method })).toEqual({ ok: "Cobro registrado." });
-    const data = { amountCents: input.amountCents, currency: "ARS", method, status: "APPROVED" };
+    const data = { amountCents: input.amountCents, currency: "ARS", appliedCents: null, approvedAt: expect.any(Date), method, status: "APPROVED" };
     expect(mocks.upsert).toHaveBeenCalledWith({ where: { reservationId: "r1" }, update: data,
       create: { ...data, reservationId: "r1", provider: "MANUAL" } });
     expect(mocks.audit).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ action: "PAYMENT_REGISTERED", actorId: "secre" }) }));

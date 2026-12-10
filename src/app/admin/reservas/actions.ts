@@ -1,5 +1,6 @@
 "use server";
 
+import { collectionCurrency } from "@/lib/payments/currency";
 import { parseReservationPrice, reservationPriceError, reservationPriceOverride } from "@/lib/booking/admin-price";
 import { idempotencyKeySchema } from "@/lib/airport/validation";
 import { prisma } from "@/lib/db/prisma";
@@ -219,8 +220,16 @@ async function reviewPaymentAction(formData: FormData, decision: "approve" | "re
     ? { path: `/admin/reservas/${code}`, query: new URLSearchParams({ cobros }).toString() }
     : origen;
   if (!code) redirect(reservationNotice(path, "Falta el código de reserva.", query));
+  const currency = collectionCurrency.safeParse(value(formData, "paymentCurrency"));
+  const expectedCurrency = value(formData, "expectedCurrency") || undefined;
+  if (decision === "approve" && formData.has("paymentCurrency") && !currency.success) {
+    redirect(reservationNotice(path, "Elegí pesos o dólares.", query));
+  }
   try {
-    await (decision === "approve" ? approveManualPayment(code, actor) : rejectManualPayment(code, actor));
+    await (decision === "approve" ? approveManualPayment(code, actor, currency.success ? {
+      currency: currency.data, expectedCurrency,
+      amountCents: parseReservationPrice(value(formData, "paymentAmount")) ?? undefined
+    } : undefined) : rejectManualPayment(code, actor));
   } catch (error) {
     if (error instanceof BookingError) {
       redirect(reservationNotice(path, error.message, query));
@@ -313,7 +322,7 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
     }
   }
   const priceChanged = formData.has("customPrice");
-  const paymentChanged = formData.has("method") || formData.has("reference");
+  const paymentChanged = formData.has("method") || formData.has("reference") || formData.has("paymentCurrency");
   const totalCents = priceChanged ? parseReservationPrice(value(formData, "customPrice")) : undefined;
   if (totalCents === null) return errorState("", { customPrice: reservationPriceError });
   // Cantidad de pasajeros y equipaje (#267): sólo viajan si el formulario los mandó, así una
@@ -349,6 +358,9 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
     operation: value(formData, "financialOperation"),
     totalCents,
     expectedTotalCents: formData.has("expectedTotalCents") ? Number(value(formData, "expectedTotalCents")) : undefined,
+    paymentCurrency: value(formData, "paymentCurrency") || undefined,
+    paymentAmountCents: formData.has("paymentAmount") ? parseReservationPrice(value(formData, "paymentAmount")) : undefined,
+    expectedPaymentUpdatedAt: value(formData, "expectedPaymentUpdatedAt") || undefined,
     method: formData.has("method") ? value(formData, "method") : undefined,
     reference: formData.has("reference") ? value(formData, "reference") : undefined
   } : undefined;
@@ -430,6 +442,9 @@ export async function manageReservationAction(formData: FormData) {
   const command = reservationManagementSchema.safeParse({
     operation: value(formData, "operation"),
     expectedPaymentUpdatedAt: value(formData, "expectedPaymentUpdatedAt"),
+    expectedCurrency: value(formData, "expectedCurrency") || undefined,
+    paymentCurrency: value(formData, "paymentCurrency") || undefined,
+    paymentAmountCents: formData.has("paymentAmount") ? parseReservationPrice(value(formData, "paymentAmount")) : undefined,
     expectedTotalCents: formData.has("expectedTotalCents") ? Number(value(formData, "expectedTotalCents")) : undefined,
     reason: value(formData, "reason"),
     totalCents: parseReservationPrice(value(formData, "customPrice")),
@@ -448,9 +463,14 @@ export async function manageReservationAction(formData: FormData) {
   const errorQuery = listQuery ?? (volverACobros(cobros) ? new URLSearchParams({ cobros }).toString() : "");
   const returnPath = listQuery === null ? detailPath : "/admin/reservas";
   if (!command.success || command.data.operation === "edit") {
-    const invalidPrice = !command.success && command.error.issues.some((issue) => issue.path[0] === "totalCents");
+    const invalidPrice = !command.success && command.error.issues.some((issue) => ["totalCents", "paymentAmountCents"].includes(String(issue.path[0])));
     const invalidReason = !command.success && command.error.issues.some((issue) => issue.path[0] === "reason");
     redirect(reservationNotice(returnPath, invalidReason ? "Escribí el motivo de la cancelación (al menos 3 caracteres)." : invalidPrice ? reservationPriceError : "Revisá los datos ingresados.", errorQuery));
+  }
+
+  if (command.data.operation === "payment" && command.data.paymentCurrency && command.data.expectedCurrency &&
+      command.data.paymentCurrency !== command.data.expectedCurrency && !command.data.paymentAmountCents) {
+    redirect(reservationNotice(returnPath, "Ingresá el importe recibido en la moneda elegida.", errorQuery));
   }
 
   // Registrar el pago con su comprobante: el archivo se adjunta primero, mientras el pago todavía está

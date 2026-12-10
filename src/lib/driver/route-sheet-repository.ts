@@ -31,7 +31,7 @@ export async function getRouteSheetInput(scheduleId: string): Promise<RouteSheet
           totalCents: true,
           currency: true,
           ticket: { select: { code: true } },
-          payment: { select: { status: true } },
+          payment: { select: { status: true, amountCents: true, currency: true } },
           passenger: {
             select: {
               firstName: true,
@@ -75,6 +75,7 @@ export async function getRouteSheetInput(scheduleId: string): Promise<RouteSheet
       totalCents: reservation.totalCents,
       currency: reservation.currency,
       paymentStatus: reservation.payment?.status ?? null,
+      received: reservation.payment,
       passenger: reservation.passenger
     }))
   };

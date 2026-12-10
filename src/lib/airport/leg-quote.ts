@@ -1,5 +1,5 @@
 import { fareCounts, reservationTotalCents } from "@/lib/booking/passenger-fares";
-import { airportExtrasBreakdown, type AirportExtras } from "./extras";
+import { airportExtraPrices, airportExtrasBreakdown, type AirportExtraPrices } from "./extras";
 import { isPaihuen, PAIHUEN_UNIT_CENTS } from "./paihuen";
 import { chargesZoneExtra, type AirportCoverage, type PickupPoint } from "./pickup-zone";
 
@@ -19,16 +19,21 @@ export type AirportQuoteOptions = {
   freeFareCount: number;
   sportsLuggageCount?: number;
   coverage: AirportCoverage;
-  extras: Pick<AirportExtras, "zoneExtraCents" | "sportsLuggageCents">;
+  extras: AirportExtraPrices;
 };
 
+function paihuenPrice(currency: string, extras: AirportExtraPrices) {
+  if (currency === "ARS") return PAIHUEN_UNIT_CENTS;
+  return currency === "USD" ? extras.paihuenUsdCents ?? 0 : 0;
+}
+
 export function airportLegQuote(fare: AirportLegFare, options: AirportQuoteOptions) {
-  const paihuenFareCents = !fare.privateTransfer && fare.currency === "ARS" && isPaihuen(fare.name, fare.label, fare.point)
-    ? PAIHUEN_UNIT_CENTS : 0;
+  const paihuenFareCents = !fare.privateTransfer && isPaihuen(fare.name, fare.label, fare.point)
+    ? paihuenPrice(fare.currency, options.extras) : 0;
   const extras = airportExtrasBreakdown({
     zoneExtra: !fare.privateTransfer && !paihuenFareCents && chargesZoneExtra(fare.point, options.coverage),
     sportsLuggageCount: options.sportsLuggageCount
-  }, paihuenFareCents ? { zoneExtraCents: 0, sportsLuggageCents: 0 } : options.extras);
+  }, paihuenFareCents ? { zoneExtraCents: 0, sportsLuggageCents: 0 } : airportExtraPrices(options.extras, fare.currency));
   const priceCents = paihuenFareCents || fare.priceCents;
   const passengerTotal = reservationTotalCents(priceCents, fareCounts(options.passengerCount, options.halfFareCount, options.freeFareCount));
   return {
@@ -58,14 +63,15 @@ export function editedAirportCharges(
   const previousFare = previous.paihuenFareCents ?? 0;
   const keptPaihuen = !changed.address && !changed.name && (previousFare || previous.paihuenUnitCents);
   const atPaihuen = keptPaihuen || isPaihuen(fare.name, fare.label, fare.point);
-  const paihuenFareCents = fare.currency === "ARS" && atPaihuen ? previousFare || PAIHUEN_UNIT_CENTS : 0;
+  const paihuenFareCents = atPaihuen ? previousFare || paihuenPrice(fare.currency, extras) : 0;
+  const prices = airportExtraPrices(extras, fare.currency);
   const zoneNow = previous.zoneExtraCents ?? 0;
   let zoneExtraCents = zoneNow;
   let sportsLuggageUnitCents = previous.sportsLuggageUnitCents ?? 0;
   if (paihuenFareCents) return { paihuenFareCents, paihuenUnitCents: 0, zoneExtraCents: 0, sportsLuggageUnitCents: 0 };
-  if (previousFare) sportsLuggageUnitCents = extras.sportsLuggageCents;
+  if (previousFare) sportsLuggageUnitCents = prices.sportsLuggageCents;
   if (fare.point && (changed.address || previousFare)) {
-    zoneExtraCents = chargesZoneExtra(fare.point, coverage) ? zoneNow || extras.zoneExtraCents : 0;
+    zoneExtraCents = chargesZoneExtra(fare.point, coverage) ? zoneNow || prices.zoneExtraCents : 0;
   }
   return {
     paihuenFareCents,

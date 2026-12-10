@@ -125,7 +125,7 @@ function capacityAlerts(reservations: AlertReservation[], flights: AlertFlight[]
 async function readCash(today: string) {
   const report = await getAccountingReport({ period: createRangePeriod(shiftDateKey(today, -7), today), cashView: "detail" });
   return [
-    ...report.incomes.filter(item => item.paymentStatus === "APPROVED").map(item => ({
+    ...report.incomes.filter(item => item.source !== "reservation" || item.paymentStatus === "APPROVED").map(item => ({
       id: item.id, kind: "payment" as const, day: item.source === "special-trip" ? item.occurredAt.toISOString().slice(0, 10) : localDateKey(item.occurredAt),
       amountCents: item.amountCents, currency: item.currency, method: item.method ?? null, label: item.description
     })),

@@ -15,6 +15,7 @@ describe("pendiente por servicio", () => {
     expect(saldoDeReserva({ ...reserva, status: "CANCELLED" })).toBe(0);
     expect(saldoDeReserva({ ...reserva, payment: { ...pago, provider: "DISABILITY_DOCUMENT" } })).toBe(0);
     expect(saldoDeReserva({ ...reserva, payment: { ...pago, currency: "USD" } })).toBeNull();
+    expect(saldoDeReserva({ ...reserva, payment: { ...pago, currency: "USD", amountCents: 1000, appliedCents: 10000 } })).toBe(0);
   });
   it("suma importes conocidos por moneda sin compensar el crédito de otro servicio", () => {
     const fila: Pendiente = { servicio: "especiales", moneda: "ARS", fecha: "", nombre: "", href: "", saldo: 100 };

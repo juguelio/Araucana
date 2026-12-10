@@ -1,3 +1,4 @@
+import { appliedPaymentCents } from "@/lib/payments/currency";
 import { horaEfectivaDelVuelo } from "@/lib/airport/effective-time";
 import { reliableEstimate } from "@/lib/airport/data-quality";
 import { isPaihuenReservation, paihuenPickupTime } from "@/lib/airport/paihuen";
@@ -103,6 +104,8 @@ export type VoucherData = {
   rows: VoucherRow[];
   totalCents: number;
   paidCents: number;
+  received: { currency: string; amountCents: number }[];
+  balances: { currency: string; totalCents: number; paidCents: number }[];
   balanceCents: number;
   currency: string;
   status: string;
@@ -216,19 +219,25 @@ export function buildVoucher(reservation: ReservationDetailDto, now = new Date()
   // El voucher suma los dos, así no muestra la mitad del valor ni la mitad de lo pagado.
   const conImporte = ((airport && socio?.airport) || socio?.seated) && typeof socio.totalCents === "number";
   const tramosCobrados = [
-    { totalCents: reservation.totalCents, payment: reservation.payment ?? null },
-    ...(conImporte ? [{ totalCents: socio.totalCents as number, payment: socio.payment ?? null }] : [])
+    { currency: reservation.currency, totalCents: reservation.totalCents, payment: reservation.payment ?? null },
+    ...(conImporte ? [{ currency: socio.currency ?? reservation.currency, totalCents: socio.totalCents as number, payment: socio.payment ?? null }] : [])
   ];
   const noCharge = tramosCobrados.every((tramo) => tramo.payment?.provider === PROVEEDOR_SIN_CARGO);
-  const totalCents = noCharge
-    ? 0
-    : tramosCobrados.reduce((suma, tramo) => suma + (tramo.payment?.provider === PROVEEDOR_SIN_CARGO ? 0 : tramo.totalCents), 0);
-  const pagado = tramosCobrados.reduce(
-    (suma, tramo) =>
-      suma + (tramo.payment?.status === "APPROVED" && tramo.payment.provider !== PROVEEDOR_SIN_CARGO ? tramo.payment.amountCents : 0),
-    0
-  );
-  const paidCents = noCharge ? 0 : Math.min(pagado, totalCents);
+  const porMoneda = new Map<string, { currency: string; totalCents: number; paidCents: number }>();
+  const recibido = new Map<string, number>();
+  for (const tramo of tramosCobrados) {
+    const { currency, payment } = tramo;
+    if (payment?.provider === PROVEEDOR_SIN_CARGO) continue;
+    const saldo = porMoneda.get(currency) ?? { currency, totalCents: 0, paidCents: 0 };
+    saldo.totalCents += tramo.totalCents;
+    if (payment?.status === "APPROVED") {
+      saldo.paidCents += Math.min(tramo.totalCents, appliedPaymentCents(currency, payment) ?? 0);
+      const actual = payment.currency ?? currency;
+      recibido.set(actual, (recibido.get(actual) ?? 0) + payment.amountCents);
+    }
+    porMoneda.set(currency, saldo);
+  }
+  const { totalCents, paidCents } = porMoneda.get(reservation.currency) ?? { totalCents: 0, paidCents: 0 };
 
   return {
     passengerName: `${reservation.passenger.firstName} ${reservation.passenger.lastName}`.trim(),
@@ -242,6 +251,8 @@ export function buildVoucher(reservation: ReservationDetailDto, now = new Date()
     rows,
     totalCents,
     paidCents,
+    received: [...recibido].map(([currency, amountCents]) => ({ currency, amountCents })),
+    balances: [...porMoneda.values()],
     balanceCents: Math.max(totalCents - paidCents, 0),
     currency: reservation.currency,
     status: reservation.status,

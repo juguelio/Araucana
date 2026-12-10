@@ -18,10 +18,10 @@ describe("Clientes corporativos", () => {
     ]);
   });
 
-  it("calcula facturado, cobrado y saldo de un viaje", () => {
-    expect(plataDelViaje(viaje("A", "2026-11-02", 500_000_00, ["200000", "50000,50"]))).toEqual({ facturado: 500_000_00, cobrado: 250_000_50, saldo: 249_999_50, noSuma: false });
-    expect(plataDelViaje(viaje("A", "2026-11-02", null, ["1000"]))).toMatchObject({ facturado: null, saldo: null, cobrado: 1000_00 });
-    expect(plataDelViaje(viaje("A", "2026-11-02", 9_00, ["9"], { status: "CANCELLED" }))).toMatchObject({ facturado: 0, cobrado: 0, noSuma: true });
+  it("calcula facturado, aplicado y saldo de un viaje", () => {
+    expect(plataDelViaje(viaje("A", "2026-11-02", 500_000_00, ["200000", "50000,50"]))).toEqual({ facturado: 500_000_00, aplicado: 250_000_50, saldo: 249_999_50, noSuma: false });
+    expect(plataDelViaje(viaje("A", "2026-11-02", null, ["1000"]))).toMatchObject({ facturado: null, saldo: null, aplicado: 1000_00 });
+    expect(plataDelViaje(viaje("A", "2026-11-02", 9_00, ["9"], { status: "CANCELLED" }))).toMatchObject({ facturado: 0, aplicado: 0, noSuma: true });
     expect(plataDelViaje(viaje("A", "2026-11-02", 9_00, [], { billingMode: "INCLUDED" })).noSuma).toBe(true);
   });
 
@@ -31,6 +31,19 @@ describe("Clientes corporativos", () => {
       { moneda: "ARS", viajes: 2, facturado: 100_00, cobrado: 40_00, saldo: 60_00, porConfirmar: 1 },
       { moneda: "USD", viajes: 1, facturado: 50_00, cobrado: 0, saldo: 50_00, porConfirmar: 0 }
     ]);
+  });
+
+  it("imputa la seña a la deuda en pesos y la cuenta como ingreso recibido en dólares", () => {
+    const viajeEnPesos = viaje("A", "2026-11-02", 50_000_00, [], { payments: [
+      { date: "2026-11-02", amount: "10.25", currency: "USD", appliedAmount: "15000", kind: "DEPOSIT" },
+      { date: "2026-11-02", amount: "5000" }
+    ] });
+
+    expect(plataPorMoneda([viajeEnPesos])).toEqual([
+      { moneda: "ARS", viajes: 1, facturado: 50_000_00, cobrado: 5_000_00, saldo: 30_000_00, porConfirmar: 0 },
+      { moneda: "USD", viajes: 0, facturado: 0, cobrado: 10_25, saldo: 0, porConfirmar: 0 }
+    ]);
+    expect(plataPorMes([viajeEnPesos], 2026, "ARS")[10]).toMatchObject({ aplicado: 20_000_00 });
   });
 
   it("agrupa por cliente: con la ficha toma su nombre, sin ficha el más escrito", () => {
@@ -47,7 +60,7 @@ describe("Clientes corporativos", () => {
 
   it("reparte la plata del año por mes, en una moneda", () => {
     const meses = plataPorMes([viaje("A", "2026-03-10", 100_00, ["100"]), viaje("A", "2026-03-20", 50_00), viaje("A", "2025-03-01", 999_00)], 2026, "ARS");
-    expect(meses[2]).toEqual({ mes: 3, facturado: 150_00, cobrado: 100_00, viajes: 2 });
+    expect(meses[2]).toEqual({ mes: 3, facturado: 150_00, aplicado: 100_00, viajes: 2 });
     expect(meses.reduce((t, m) => t + m.facturado, 0)).toBe(150_00);
   });
 });

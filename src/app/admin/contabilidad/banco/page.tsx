@@ -47,8 +47,11 @@ export default async function BancoPage({ searchParams }: Props) {
 
   // Las candidatas se traen una vez por moneda: sugerir no puede hacer una consulta por fila.
   const monedas = [...new Set(movimientos.filter((m) => m.amountCents > 0).map((m) => m.currency))];
-  const candidatos = new Map<string, CandidatoDeCobro[]>();
-  for (const moneda of monedas) candidatos.set(moneda, await candidatosDeCobro(moneda));
+  const monedasDeCobro = monedas.some(moneda => moneda === "ARS" || moneda === "USD")
+    ? [...new Set([...monedas, "ARS", "USD"])] : monedas;
+  const candidatos = new Map<string, CandidatoDeCobro[]>(await Promise.all(
+    monedasDeCobro.map(async moneda => [moneda, await candidatosDeCobro(moneda)] as const)
+  ));
 
   const pendientes = await prisma.bankTransaction.groupBy({
     by: ["currency"],
@@ -127,6 +130,8 @@ export default async function BancoPage({ searchParams }: Props) {
                   }
                   return 0;
                 });
+                const monedaAlternativa = movimiento.currency === "ARS" ? "USD" : movimiento.currency === "USD" ? "ARS" : "";
+                const alternativos = candidatos.get(monedaAlternativa) ?? [];
                 const reservasOpciones = todos.filter((c) => c.kind !== "SPECIAL_TRIP");
                 const viajesOpciones = todos.filter((c) => c.kind === "SPECIAL_TRIP");
 
@@ -175,8 +180,17 @@ export default async function BancoPage({ searchParams }: Props) {
                                 ))}
                               </optgroup>
                             ) : null}
+                            {alternativos.length > 0 && <optgroup label={`Precio acordado en ${monedaAlternativa}`}>
+                              {alternativos.map(c => <option key={c.id} value={c.id}>
+                                {c.shortCode} · {c.nombre} · {c.saldoCents === null ? "sin precio acordado" : dinero(c.saldoCents, c.currency)}
+                              </option>)}
+                            </optgroup>}
                           </select>
-                          <button className="button" type="submit" disabled={!todos.length}>
+                          {alternativos.length > 0 && <label>Equivalente aplicado ({monedaAlternativa})
+                            <input name="appliedAmount" inputMode="decimal" />
+                            <small>Completalo si elegís un servicio con precio en otra moneda.</small>
+                          </label>}
+                          <button className="button" type="submit" disabled={!todos.length && !alternativos.length}>
                             Conciliar cobro
                           </button>
                           {sugerencia ? (
@@ -184,7 +198,7 @@ export default async function BancoPage({ searchParams }: Props) {
                               {sugerencia.motivo} ({sugerencia.puntaje})
                             </p>
                           ) : (
-                            <p className="muted">{todos.length ? "Elegí la reserva o el viaje que corresponde al depósito." : "Sin coincidencias por importe y moneda. Revisá el depósito y los saldos pendientes."}</p>
+                            <p className="muted">{todos.length || alternativos.length ? "Elegí la reserva o el viaje que corresponde al depósito." : "Sin coincidencias por importe y moneda. Revisá el depósito y los saldos pendientes."}</p>
                           )}
                         </form>
                       ) : null}

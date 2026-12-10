@@ -4,6 +4,7 @@ import { getAirportExtras } from "@/lib/airport/extras-settings";
 import { MAX_SPORTS_LUGGAGE } from "@/lib/airport/extras";
 import { privateDestination, privatePassengerCount, privateStopsSchema } from "@/lib/airport/private-transfer";
 import { z } from "zod";
+import { collectionCurrency, fullPaymentAmounts } from "@/lib/payments/currency";
 import { prisma } from "@/lib/db/prisma";
 import { getAirportCoverage } from "@/lib/airport/pickup-zone-settings";
 import { isInsideAirportPickupZone, OUTSIDE_PICKUP_ZONE } from "@/lib/airport/pickup-zone";
@@ -29,6 +30,11 @@ import { esFranjaDeChapelco, hayLugar, lugaresLibres, personasQueBloqueanLaFranj
 const paymentFields = {
   method: z.string().trim().max(60).optional(),
   reference: z.string().trim().max(120)
+};
+
+const receivedFields = {
+  paymentCurrency: collectionCurrency.optional(),
+  paymentAmountCents: reservationPriceCents.min(1).optional()
 };
 
 const priceChange = z.object({
@@ -60,8 +66,9 @@ export const reservationManagementSchema = z.discriminatedUnion("operation", [
     restoredBy: z.string().trim().max(120).optional()
   }),
   z.object({ operation: z.literal("undoPayment"), expectedPaymentUpdatedAt: z.iso.datetime() }),
-  z.object({ operation: z.literal("payment"), expectedTotalCents: reservationPriceCents.optional(), ...paymentFields }),
-  z.object({ operation: z.literal("correctPayment"), ...paymentFields, totalCents: reservationPriceCents }),
+  z.object({ operation: z.literal("payment"), expectedTotalCents: reservationPriceCents.optional(),
+    expectedCurrency: z.string().optional(), ...paymentFields, ...receivedFields }),
+  z.object({ operation: z.literal("correctPayment"), ...paymentFields, ...receivedFields, totalCents: reservationPriceCents }),
   priceChange,
   z.object({
     operation: z.literal("edit"),
@@ -136,8 +143,10 @@ export const reservationManagementSchema = z.discriminatedUnion("operation", [
         operation: z.literal("correctPayment"),
         totalCents: reservationPriceCents.optional(),
         method: paymentFields.method,
-        reference: paymentFields.reference.optional()
-      }).refine(({ totalCents, method, reference }) => totalCents !== undefined || method !== undefined || reference !== undefined)
+        reference: paymentFields.reference.optional(),
+        ...receivedFields,
+        expectedPaymentUpdatedAt: z.iso.datetime().optional()
+      }).refine(({ totalCents, method, reference, paymentCurrency }) => totalCents !== undefined || method !== undefined || reference !== undefined || paymentCurrency !== undefined)
     ]).optional()
   })
 ]);
@@ -328,17 +337,19 @@ export async function manageReservation(code: string, command: ReservationOperat
           await tx.reservation.update({ where: { id }, data: { status: "CONFIRMED" } });
           break;
         case "payment":
-          if (command.expectedTotalCents !== undefined && command.expectedTotalCents !== reservation.totalCents) {
+          if ((command.expectedTotalCents !== undefined && command.expectedTotalCents !== reservation.totalCents) ||
+              (command.expectedCurrency !== undefined && command.expectedCurrency !== reservation.currency)) {
             throw new BookingError("PAYMENT_LOCKED", "El total cambió mientras registrabas el pago. Revisá el importe actualizado antes de cobrar.");
           }
           if (!canRegisterManualPayment(status, reservation.totalCents, payment)) {
             throw new BookingError("PAYMENT_LOCKED", "La reserva no admite un nuevo pago manual.");
           }
+          const received = fullPaymentAmounts(reservation, { currency: command.paymentCurrency, amountCents: command.paymentAmountCents });
+          if (!received) throw new BookingError("INVALID_AMOUNT", "Ingresá el importe recibido en la moneda elegida.");
           const paymentData = {
             status: "APPROVED",
             approvedAt: new Date(),
-            amountCents: reservation.totalCents,
-            currency: reservation.currency,
+            ...received,
             ...(command.method ? { method: command.method } : {}),
             externalRef: command.reference || null
           };
@@ -355,7 +366,7 @@ export async function manageReservation(code: string, command: ReservationOperat
           }
           await tx.payment.update({
             where: { reservationId: id },
-            data: { status: "PENDING", approvedAt: null, method: null, externalRef: null }
+            data: { status: "PENDING", approvedAt: null, method: null, externalRef: null, ...fullPaymentAmounts(reservation)! }
           });
           break;
         case "correctPayment":
@@ -370,19 +381,32 @@ export async function manageReservation(code: string, command: ReservationOperat
               throw new BookingError("BOOKING_BUSY", "El precio cambió mientras editabas. Volvé a abrir el importe para ver el valor actualizado.");
             }
             await tx.reservation.update({ where: { id }, data: { totalCents: financial.totalCents } });
-            if (payment) await tx.payment.update({ where: { reservationId: id }, data: { amountCents: financial.totalCents } });
+            if (payment) await tx.payment.update({ where: { reservationId: id }, data: { amountCents: financial.totalCents,
+              ...(payment.currency !== reservation.currency && { currency: reservation.currency, appliedCents: null })
+            } });
           } else if (financial?.operation === "correctPayment") {
             if (!canCorrectManualPayment(status, payment)) {
               throw new BookingError("PAYMENT_LOCKED", "Esta reserva no tiene un pago manual que se pueda corregir.");
             }
-            const { totalCents, method, reference } = financial;
+            const { totalCents, method, reference, paymentCurrency, paymentAmountCents } = financial;
+            if ("expectedPaymentUpdatedAt" in financial && financial.expectedPaymentUpdatedAt &&
+                financial.expectedPaymentUpdatedAt !== payment?.updatedAt.toISOString()) {
+              throw new BookingError("PAYMENT_LOCKED", "El cobro cambió. Volvé a abrir la reserva.");
+            }
+            const nuevoTotal = totalCents ?? reservation.totalCents;
+            const received = paymentCurrency ? fullPaymentAmounts({ currency: reservation.currency, totalCents: nuevoTotal },
+              { currency: paymentCurrency, amountCents: paymentAmountCents }) : null;
+            if (paymentCurrency && (!received || nuevoTotal === 0)) {
+              throw new BookingError("INVALID_AMOUNT", "Ingresá un importe válido para corregir el cobro.");
+            }
             if (totalCents !== undefined) {
               await tx.reservation.update({ where: { id }, data: { totalCents } });
             }
             await tx.payment.update({
               where: { reservationId: id },
               data: {
-                ...(totalCents !== undefined && { amountCents: totalCents }),
+                ...received,
+                ...(!received && totalCents !== undefined && payment?.currency === reservation.currency && { amountCents: totalCents }),
                 ...((method !== undefined || command.operation === "correctPayment") && { method: method || null }),
                 ...(reference !== undefined && { externalRef: reference || null })
               }
@@ -698,7 +722,8 @@ export async function manageReservation(code: string, command: ReservationOperat
           const precioEscrito = financial !== undefined && (
             financial.operation === "price" || (financial.operation === "correctPayment" && financial.totalCents !== undefined)
           );
-          if (!privada && detalle?.offlineAgreedTotalCents == null && !precioEscrito && editaPrecioAutomatico && rutaDeLaReserva && rutaFinal) {
+          if (!privada && detalle?.offlineAgreedTotalCents == null && !precioEscrito && editaPrecioAutomatico &&
+              rutaDeLaReserva?.currency === reservation.currency && rutaFinal?.currency === reservation.currency) {
             const total = totalAlEditar({
               basis: reservationPriceBasis({ ...reservation, route: rutaDeLaReserva }),
               totalCents: reservation.totalCents,
@@ -724,11 +749,17 @@ export async function manageReservation(code: string, command: ReservationOperat
               if (payment?.status === "APPROVED" && (!command.acknowledgeTotalChange ||
                 (command.confirmedTotals !== undefined && command.confirmedTotals !== totals))) {
                 const money = new Intl.NumberFormat("es-AR", { style: "currency", currency: reservation.currency, minimumFractionDigits: 0, maximumFractionDigits: 2 });
+                if (payment.currency !== reservation.currency) {
+                  throw new BookingError("PAYMENT_LOCKED",
+                    `El precio pasa de ${money.format(reservation.totalCents / 100)} a ${money.format(total.totalCents / 100)}. Confirmá la diferencia para guardar.`, totals);
+                }
                 throw new BookingError("PAYMENT_LOCKED",
                   `El pago aprobado pasa de ${money.format(reservation.totalCents / 100)} a ${money.format(total.totalCents / 100)}. Confirmá la diferencia para guardar.`, totals);
               }
               await tx.reservation.update({ where: { id }, data: { totalCents: total.totalCents } });
-              if (payment) await tx.payment.update({ where: { reservationId: id }, data: { amountCents: total.totalCents } });
+              if (payment?.currency === reservation.currency) {
+                await tx.payment.update({ where: { reservationId: id }, data: { amountCents: total.totalCents } });
+              }
             }
           }
           // El origen de la venta no es logística: se puede corregir incluso con la reserva

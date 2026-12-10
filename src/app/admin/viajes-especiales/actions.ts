@@ -1,5 +1,6 @@
 "use server";
 
+import { collectionCurrency } from "@/lib/payments/currency";
 import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -9,7 +10,7 @@ import { pagosDelViaje } from "@/lib/clients/clientes-corporativos";
 import { prisma } from "@/lib/db/prisma";
 import {
   argentina, assignmentSchema, billingModes, dateOnly, legSchema, localDateTime, MAX_CANCELLATION_REASON, MAX_TRIP_PAYMENTS, MAX_TRIP_POINTS, minutosDeHora, parseMoney,
-  normalizarImporteDeCobro, paymentSchema, sinElPago, statuses, topeDeCobro, tripPaymentTotals, type Leg
+  normalizarImporteDeCobro, paymentSchema, sinElPago, statuses, topeDeCobro, tripPaymentAppliedCents, tripPaymentTotals, type Leg
 } from "@/lib/special-trips/data";
 import { conflictKey, fleetConflicts, lockFleet, recordAcceptance, type FleetConflict } from "@/lib/special-trips/conflicts";
 import { canSaveTripPoints } from "@/lib/special-trips/map-coordinates";
@@ -143,7 +144,8 @@ export async function saveTrip(id: string | null, version: string | null, _state
       throw new TripError("Unificá las ocupaciones superpuestas de una misma nave en este viaje.");
     }
     const payments = z.array(paymentSchema).max(MAX_TRIP_PAYMENTS).parse(JSON.parse(value("payments")));
-    if (payments.some((p) => (parseMoney(p.amount) ?? 0) <= 0 || ((p.date || p.kind) && !dateOnly(p.date)))) {
+    if (payments.some((p) => (parseMoney(p.amount) ?? 0) <= 0 || (p.currency && p.currency !== currency
+      ? !p.appliedAmount || !(parseMoney(p.appliedAmount) ?? 0) : p.appliedAmount !== undefined) || ((p.date || p.kind) && !dateOnly(p.date)))) {
       throw new TripError("Revisá las fechas y los importes de los cobros.");
     }
 
@@ -175,7 +177,7 @@ export async function saveTrip(id: string | null, version: string | null, _state
       const previousPayments = z.array(paymentSchema).parse(previous?.payments ?? []);
       const previousTotals = tripPaymentTotals(previous?.totalCents ?? null, previousPayments);
       if (previous && previous.currency !== currency && previousTotals.paid > 0) {
-        throw new TripError("El viaje ya tiene cobros en otra moneda. La moneda debe coincidir con la de los cobros registrados.");
+        throw new TripError("El viaje ya tiene cobros registrados. Conservá la moneda del importe acordado.");
       }
       if (balance !== null && balance < 0 && (previous?.totalCents !== totalCents || paid > previousTotals.paid)) {
         throw new TripError("La suma de los cobros supera el importe acordado.");
@@ -290,7 +292,7 @@ export async function editarCobroAction(
   });
   const amountCents = parsed.success ? parseMoney(parsed.data.amount) : null;
   if (!parsed.success || !amountCents || !dateOnly(parsed.data.date)) return { error: "Ingresá una fecha y un importe de cobro válidos." };
-  const corregido = { ...parsed.data, amount: (amountCents / 100).toFixed(2) };
+
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -301,8 +303,9 @@ export async function editarCobroAction(
       const originales = z.array(paymentSchema).safeParse(trip.payments);
       if (!originales.success) throw new TripError("Hay un cobro anterior con datos inválidos. Revisá el viaje antes de continuar.");
       if (!originales.data.some((payment) => payment.id === paymentId)) throw new TripError("Ese cobro ya no estaba en el viaje.");
+      const corregido = cobroConMoneda(form, trip.currency, parsed.data, amountCents);
       const tope = topeDeCobro(trip.totalCents, originales.data, paymentId);
-      if (tope !== null && amountCents > tope) throw new TripError("El cobro supera el saldo pendiente.");
+      if (tope !== null && (tripPaymentAppliedCents(corregido) ?? 0) > tope) throw new TripError("El cobro supera el saldo pendiente.");
       const pagos = originales.data.map((payment) => (payment.id === paymentId ? corregido : payment));
       const updated = await tx.specialTrip.update({ where: { id }, data: { payments: pagos } });
       await recordEntityAudit(tx, {
@@ -328,6 +331,17 @@ function destinoDeVuelta(id: string, cuenta: string | undefined, aviso: string):
   return `/admin/contabilidad?${regreso}#cont-cc-cliente`;
 }
 
+function cobroConMoneda(form: FormData, tripCurrency: string, payment: z.infer<typeof paymentSchema>, amountCents: number) {
+  if (form.get("currency") !== tripCurrency) throw new TripError("La moneda del viaje cambió. Volvé a abrir la ficha.");
+  const currency = collectionCurrency.safeParse(form.get("paymentCurrency") ?? tripCurrency);
+  if (!currency.success) throw new TripError("Elegí pesos o dólares.");
+  const datos = { ...payment, amount: (amountCents / 100).toFixed(2) };
+  if (currency.data === tripCurrency) return datos;
+  const aplicado = parseMoney(normalizarImporteDeCobro(String(form.get("appliedAmount") ?? "")));
+  if (!aplicado) throw new TripError("Ingresá el equivalente en la moneda del viaje.");
+  return { ...datos, currency: currency.data, appliedAmount: (aplicado / 100).toFixed(2) };
+}
+
 async function guardarCobro(id: string, operationId: string, form: FormData, user: Awaited<ReturnType<typeof getCurrentReservationsUserOrRedirect>>): Promise<TripFormResult> {
   const parsed = paymentSchema.safeParse({
     id: operationId, kind: form.get("kind"), date: form.get("date"),
@@ -335,7 +349,7 @@ async function guardarCobro(id: string, operationId: string, form: FormData, use
   });
   const amountCents = parsed.success ? parseMoney(parsed.data.amount) : null;
   if (!parsed.success || !amountCents || !dateOnly(parsed.data.date)) return { error: "Ingresá una fecha y un importe de cobro válidos." };
-  const payment = { ...parsed.data, amount: (amountCents / 100).toFixed(2) };
+
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -350,11 +364,14 @@ async function guardarCobro(id: string, operationId: string, form: FormData, use
         throw new TripError("Hay un cobro anterior con importe inválido. Revisá el viaje antes de continuar.");
       }
       if (trip.status === "CANCELLED" || trip.billingMode === "INCLUDED") throw new TripError("Este viaje está cancelado o incluido en otro servicio.");
-      if (trip.currency !== form.get("currency")) throw new TripError("La moneda del viaje cambió. Volvé a abrir la ficha.");
+      const payment = cobroConMoneda(form, trip.currency, parsed.data, amountCents);
       // Sin precio acordado no hay tope: el cobro puede llegar antes de que se confirme el precio, y
       // bloquearlo por «saldo 0» dejaba viajes imposibles de cobrar (7-dic).
       const tope = topeDeCobro(trip.totalCents, payments);
-      if (tope !== null && amountCents > tope) throw new TripError("El cobro supera el saldo pendiente.");
+      if (form.has("expectedBalance") && tope !== Number(form.get("expectedBalance"))) {
+        throw new TripError("El saldo cambió. Volvé a abrir la ficha antes de cobrarlo.");
+      }
+      if (tope !== null && (tripPaymentAppliedCents(payment) ?? 0) > tope) throw new TripError("El cobro supera el saldo pendiente.");
       if (payments.length >= MAX_TRIP_PAYMENTS) throw new TripError("El viaje alcanzó el límite de cobros registrados.");
       const updated = await tx.specialTrip.update({ where: { id }, data: { payments: [...originales, payment] } });
       await recordEntityAudit(tx, {
@@ -402,10 +419,17 @@ export async function marcarViajePagadoAction(form: FormData): Promise<void> {
   if (balance <= 0) redirect(volver("El viaje ya está pago."));
 
   const datos = new FormData();
+  const expectedCurrency = String(form.get("expectedCurrency") ?? trip.currency);
+  if (expectedCurrency !== trip.currency) redirect(volver("La moneda del viaje cambió. Volvé a abrir la ficha."));
+  const receivedCurrency = String(form.get("paymentCurrency") ?? trip.currency);
+  const distinta = receivedCurrency !== trip.currency;
   datos.set("currency", trip.currency);
+  datos.set("paymentCurrency", receivedCurrency);
+  datos.set("expectedBalance", String(balance));
+  if (distinta) datos.set("appliedAmount", (balance / 100).toFixed(2));
   datos.set("kind", "PAYMENT");
   datos.set("date", String(form.get("date") ?? "").trim() || new Date().toISOString().slice(0, 10));
-  datos.set("amount", (balance / 100).toFixed(2));
+  datos.set("amount", distinta ? String(form.get("paymentAmount") ?? "") : (balance / 100).toFixed(2));
   datos.set("method", String(form.get("method") ?? "").trim());
   datos.set("note", "Saldo completo");
 

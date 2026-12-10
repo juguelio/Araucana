@@ -448,6 +448,7 @@ for (const withPickup of [false, true]) {
       await destination.fill("");
     }
     await form.getByRole("combobox", { name: "Excursión", exact: true }).selectOption(excursionId);
+    await form.getByLabel("Moneda del precio").selectOption(withPickup ? "ARS" : "USD");
     await form.getByLabel("Cantidad de lugares").fill("85");
     await form.getByLabel("Fecha de la salida").fill(date.split("-").reverse().join("/"));
     await form.getByLabel("Hora de la salida").fill("10:20");
@@ -464,12 +465,22 @@ for (const withPickup of [false, true]) {
     await expect(page.getByRole("main")).toContainText(firstName);
     const bookings = await db.excursionBooking.findMany({ where: { excursionId, passenger: { firstName } } });
     expect(bookings).toHaveLength(1);
-    expect(bookings[0].passengerCount).toBe(85);
+    expect(bookings[0]).toMatchObject({ passengerCount: 85, currency: withPickup ? "ARS" : "USD" });
     await expect(page.getByRole("main")).toContainText(name);
     await expect(page.getByRole("main")).toContainText(bookings[0].shortCode);
     if (withPickup) {
       expect(bookings[0].locations).toEqual({ origin: { name: hotelLabel, point: hotel.point } });
       expect(bookings[0].referredBy).toBe(name);
+    } else {
+      const row = page.getByRole("row").filter({ hasText: bookings[0].shortCode });
+      await row.locator("summary", { hasText: "Registrar cobro" }).click();
+      await row.getByLabel("Moneda recibida").selectOption("ARS");
+      await row.getByLabel("Importe recibido (ARS)").fill("1500000");
+      await row.getByRole("button", { name: "Registrar cobro" }).click();
+      await expect(page.getByText("Cobro registrado.", { exact: true })).toBeVisible();
+      expect(await db.excursionBooking.findUnique({ where: { id: bookings[0].id } })).toMatchObject({
+        status: "CONFIRMED", totalCents: 1200000, currency: "USD", paidCurrency: "ARS", paidAmountCents: 150000000
+      });
     }
   });
 }

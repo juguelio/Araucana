@@ -16,7 +16,7 @@ export async function leerPasajeroDeFila(code: string) {
     select: {
       bookingMode: true, status: true, passengerCount: true, halfFareCount: true, freeFareCount: true,
       currency: true, totalCents: true, boardingStop: true, dropoffStop: true,
-      route: { select: { from: true, to: true, priceCents: true, stops: true } },
+      route: { select: { from: true, to: true, priceCents: true, currency: true, stops: true } },
       passenger: { select: { firstName: true, lastName: true, email: true, phone: true, documentType: true, documentId: true, nationality: true } },
       airportDetails: { select: {
         isPrivate: true, privateStops: true, flightId: true, pickupName: true, pickupAddress: true, pickupLatitude: true, pickupLongitude: true,
@@ -36,7 +36,7 @@ export async function leerPasajeroDeFila(code: string) {
   else if (singlePassenger) countLock = "Esta tarifa corresponde a un solo pasajero.";
   else if (isPrivate && (!stops?.success || !airportDetails?.flightId)) countLock = "Revisá las paradas y el vuelo en la ficha del traslado privado.";
   else if (!isPrivate && payment?.status === "PENDING" && payment.receiptBlobPathname) countLock = "Validá el comprobante pendiente para cambiar las cantidades.";
-  const price = route && !isPrivate ? reservationPriceBasis({ ...reservation, route }) : null;
+  const price = route && route.currency === currency && !isPrivate ? reservationPriceBasis({ ...reservation, route }) : null;
   let charges;
   if (price && airportDetails && !countLock) {
     const [coverage, extras] = await Promise.all([getAirportCoverage(), getAirportExtras()]);

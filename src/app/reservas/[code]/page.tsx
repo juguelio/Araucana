@@ -282,7 +282,7 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
               total={formatPrice(reservation.totalCents, reservation.currency)}
               shortCode={formatShortCode(reservation.shortCode)}
               rejected={reservation.payment.status === "REJECTED"}
-              bankDetails={disabilityFare ? null : getManualBankDetails()}
+              bankDetails={disabilityFare ? null : getManualBankDetails(process.env, reservation.currency)}
               receiptUploadEnabled={Boolean(process.env.BLOB_READ_WRITE_TOKEN)}
               existingReceipt={{
                 fileName: reservation.payment.receiptFileName ?? null,

@@ -983,6 +983,8 @@ model Payment {
   status              String      @default("PENDING")
   amountCents         Int
   currency            String      @default("ARS")
+  /// Equivalente en la moneda de la reserva cuando el cobro se recibe en otra moneda.
+  appliedCents        Int?
   method              String?
   externalRef         String?
   receiptBlobUrl      String?
@@ -1356,6 +1358,10 @@ model ExcursionBooking {
   currency       String    @default("ARS")
   /// `PENDING_PAYMENT` | `CONFIRMED` | `CANCELLED`.
   status         String    @default("PENDING_PAYMENT")
+  paidAmountCents Int?
+  paidCurrency    String?
+  paidAt          DateTime?
+  paymentMethod   String?
   /// Quién derivó la venta; `null` cuando se vendió directo.
   referredBy     String?
   locations      Json?
@@ -1365,6 +1371,7 @@ model ExcursionBooking {
 
   @@index([departureAt])
   @@index([excursionId, departureAt])
+  @@index([paidAt])
 }
 
 /// Planilla de service de una nave: la que hoy el taller llena en papel. `checks` guarda

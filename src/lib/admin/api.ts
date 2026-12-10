@@ -9,6 +9,7 @@ const VIA_API = " (por la API)";
 const routeLabel = (route: { from: string; to: string }) => `${route.from} → ${route.to}`;
 import { lockFleet, savePublicSchedule } from "@/lib/special-trips/conflicts";
 import { primaryVehicleProblem } from "@/lib/booking/schedule-unit-service";
+import { collectionCurrency } from "@/lib/payments/currency";
 import { z, type ZodError } from "zod";
 import { publicServiceRouteWhere } from "@/lib/booking/admin-filters";
 import { removePublicServiceRoute } from "@/lib/public-service/remove-route";
@@ -544,6 +545,15 @@ export async function patchAdminApiReservation(code: string, payload: unknown, a
   return updatePassengerForReservation(normalizeReservationCode(code), input.passenger, actor);
 }
 
-export async function approveAdminApiReservationPayment(code: string, actor?: AuditActor | null) {
-  return approveManualPayment(normalizeReservationCode(code), actor);
+const receivedPaymentSchema = z.object({
+  currency: collectionCurrency.optional(),
+  amountCents: z.int32().positive().optional(),
+  expectedCurrency: collectionCurrency.optional()
+}).refine(value => Boolean(value.currency) || (value.amountCents === undefined && value.expectedCurrency === undefined), {
+  path: ["currency"], message: "Elegí pesos o dólares."
+});
+
+export async function approveAdminApiReservationPayment(code: string, actor?: AuditActor | null, payload?: unknown) {
+  const received = payload === undefined ? undefined : parseAdminPayload(receivedPaymentSchema, payload);
+  return approveManualPayment(normalizeReservationCode(code), actor, received?.currency ? { ...received, currency: received.currency } : undefined);
 }

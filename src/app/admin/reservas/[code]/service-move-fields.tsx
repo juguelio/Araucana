@@ -9,7 +9,7 @@ import type { ServiceMove } from "./editar/service-options";
 
 /** Lo que eligió el operador: `null` = se queda en el servicio actual. */
 export type ServiceMoveDraft =
-  | { mode: "SEATED"; scheduleId: string; routeId: string; priceCents: number }
+  | { mode: "SEATED"; scheduleId: string; routeId: string; priceCents: number; currency: string }
   | { mode: "AIRPORT"; flightId: string; direction: "ARRIVAL" | "DEPARTURE"; allowStarted?: boolean }
   | { mode: "CHAPELCO"; serviceDate: string; ascentSlot: string }
   | null;
@@ -61,7 +61,7 @@ function SalidaFields({ service, disabled, error, onChange }: Props & { service:
           const id = event.target.value;
           setScheduleId(id);
           const option = service.options.find((item) => item.id === id);
-          onChange(id === service.currentScheduleId || !option ? null : { mode: "SEATED", scheduleId: id, routeId: option.routeId, priceCents: option.priceCents });
+          onChange(id === service.currentScheduleId || !option ? null : { mode: "SEATED", scheduleId: id, routeId: option.routeId, priceCents: option.priceCents, currency: option.currency });
         }}>
         {actualEnLista ? null : <option value={service.currentScheduleId}>La salida actual (ya pasó o está cerrada)</option>}
         {service.options.map((option) => (

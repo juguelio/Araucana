@@ -77,8 +77,9 @@ export function CobrosDelViaje({ viaje, cuenta, hoy, compacto, hrefIngresos, sol
             </span>
             <strong>{(() => {
               const cents = parseMoney(cobro.amount);
-              return cents === null ? cobro.amount || "—" : formatear(cents, viaje.currency);
+              return cents === null ? cobro.amount || "—" : formatear(cents, cobro.currency ?? viaje.currency);
             })()}</strong>
+            {cobro.appliedAmount && <span className="muted">Aplicado {formatear(parseMoney(cobro.appliedAmount) ?? 0, viaje.currency)}</span>}
             {cobro.method ? <span>{cobro.method}</span> : null}
             {cobro.note ? <span className="muted">{cobro.note}</span> : null}
             {hrefIngresos && cobro.date && (parseMoney(cobro.amount) ?? 0) > 0 ? (
