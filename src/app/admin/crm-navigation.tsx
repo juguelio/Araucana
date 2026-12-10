@@ -3,7 +3,7 @@ import { isAdminRole, type AppRole } from "@/lib/auth/roles";
 import "./crm.css";
 
 const sections = [
-  { id: "usuarios", href: "/admin/usuarios", label: "Usuarios y roles" },
+  { id: "usuarios", href: "/admin/usuarios/calendario", label: "Empleados" },
   { id: "pasajeros", href: "/admin/pasajeros", label: "Pasajeros" },
   // Los clientes son empresas, agencias y organismos: la sección se llama por lo que es (5-dic).
   { id: "clientes", href: "/admin/clientes", label: "Agencias" }

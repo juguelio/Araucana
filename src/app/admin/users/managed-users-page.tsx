@@ -12,7 +12,7 @@ import { EXPIRY_LABELS, LICENSE_SCOPES, expiryDaysLabel, expiryStatus, formatExp
 import { EncabezadoOrdenable, OrdenOculto } from "@/components/admin-list/encabezado-ordenable";
 import { Paginador } from "@/components/admin-list/paginador";
 import { hrefDePagina, leerOrden, leerPagina, ordenarEnMemoria, paginar, type OrdenDeListado } from "@/lib/admin/list-order";
-import { CrmNavigation } from "../crm-navigation";
+import { EmployeesNavigation } from "../usuarios/employees-navigation";
 import "./users.css";
 import { deleteManagedUserAction, setManagedUserActiveAction } from "./actions";
 
@@ -106,12 +106,12 @@ export async function ManagedUsersPage({ role, notice, query = "", access = "adm
 
   return (
     <AdminShell role={sessionUser.role}
-      title={esChoferes ? "Choferes" : role ? getManagedUserRoleName(role) : "CRM · Usuarios y roles"}
+      title={esChoferes ? "Choferes" : role ? getManagedUserRoleName(role) : "CRM · Empleados"}
       eyebrow="Panel de administración"
       notice={notice}
       action={<Link className="button" href={`${basePath}/nuevo`}>{esChoferes ? "Crear chofer" : "Crear usuario"}</Link>}
     >
-      {!role && !esChoferes && <CrmNavigation current="usuarios" role={sessionUser.role} />}
+      {!role && !esChoferes && <EmployeesNavigation current="accounts" role={sessionUser.role} />}
       <section className="admin-grid">
         <div className="admin-card"><span className="muted">{esChoferes ? "Inactivos" : "Pendientes"}</span><strong>{esChoferes ? users.length - activeCount : pendingCount}</strong></div>
         <div className="admin-card"><span className="muted">Activos</span><strong>{activeCount}</strong></div>

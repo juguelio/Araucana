@@ -16,8 +16,8 @@ export function isManagedUserRole(role: string): role is ManagedUserRole {
   return managedUserRoles.includes(role as ManagedUserRole);
 }
 
-export function getManagedUserRoleName(role: ManagedUserRole) {
-  return roleNames[role];
+export function getManagedUserRoleName(role: string) {
+  return isManagedUserRole(role) ? roleNames[role] : role;
 }
 
 export function getManagedUserPath(_role?: ManagedUserRole, suffix = "") {

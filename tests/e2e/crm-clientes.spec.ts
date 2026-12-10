@@ -23,7 +23,7 @@ for (const role of ["ADMIN", "SECRETARY"] as const) {
       await expect(crm).toHaveAttribute("aria-current", "page");
       await crm.click();
       if (role === "ADMIN") {
-        await expect(tabs.getByRole("link", { name: "Usuarios y roles" })).toHaveAttribute("aria-current", "page");
+        await expect(tabs.getByRole("link", { name: "Empleados" })).toHaveAttribute("aria-current", "page");
         await tabs.getByRole("link", { name: "Pasajeros" }).click();
         await expect(tabs.getByRole("link", { name: "Pasajeros" })).toHaveAttribute("aria-current", "page");
         await expect(crm).toHaveAttribute("aria-current", "page");

@@ -6,6 +6,7 @@ import { Prisma } from "@prisma/client";
 import { getCurrentAdminOrRedirect, getCurrentDriverManagerOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { hashPassword, isValidPassword } from "@/lib/auth/password";
+import { EMPLOYEE_CALENDAR_PATH, EMPLOYEES_PATH } from "@/lib/admin/employee-calendar";
 import { parseMonthlySalaryCents } from "@/lib/admin/salary";
 import { getManagedUserPath, isManagedUserRole, type ManagedUserRole } from "@/lib/admin/users";
 import { canManageManagedUser, canSeeSalary, forcedManagedRole, managedUsersBasePath } from "@/lib/admin/driver-access";
@@ -61,6 +62,8 @@ function driverEditPath(formData: FormData, id: string) {
 function refreshUsers() {
   revalidatePath("/admin");
   revalidatePath(getManagedUserPath());
+  revalidatePath(EMPLOYEES_PATH);
+  revalidatePath(EMPLOYEE_CALENDAR_PATH);
   revalidatePath("/admin/secretarias");
   revalidatePath("/admin/choferes");
 }

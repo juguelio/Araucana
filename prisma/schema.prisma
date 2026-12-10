@@ -37,6 +37,45 @@ model User {
   scheduleUnitDuties ScheduleUnit[]
   driverProfile DriverProfile?
   driverAbsences DriverAbsence[]
+  employee Employee?
+}
+
+model Employee {
+  id        String @id @default(cuid())
+  name      String
+  userId    String? @unique
+  user      User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  days      EmployeeDay[]
+  importNames EmployeeImportName[]
+}
+
+enum EmployeeDayStatus {
+  WORK
+  OFF
+  HOLIDAY
+  VACATION
+  LEAVE
+  ABSENT
+  UNSET
+}
+
+model EmployeeDay {
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date       DateTime @db.Date
+  status     EmployeeDayStatus
+  note       String?
+
+  @@id([employeeId, date])
+  @@index([date])
+}
+
+model EmployeeImportName {
+  nameKey    String @id
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
 }
 
 model DriverAbsence {

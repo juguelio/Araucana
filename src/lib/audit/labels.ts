@@ -44,7 +44,8 @@ export const auditEntityLabels: Record<AuditEntity, string> = {
   BANK_STATEMENT: "Extractos bancarios",
   BANK_TRANSACTION: "Movimientos del banco",
   AIRPORT: "Aeropuerto",
-  CHAPELCO: "Chapelco"
+  CHAPELCO: "Chapelco",
+  EMPLOYEE: "Empleados"
 };
 
 const roleLabels: Record<string, string> = {
