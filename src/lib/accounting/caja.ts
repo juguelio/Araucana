@@ -39,7 +39,7 @@ export type FilaDeCaja = {
   movimientos: number;
 };
 
-type IngresoParaCaja = Pick<AccountingIncomeItem, "amountCents" | "currency"> & {
+type IngresoParaCaja = Pick<AccountingIncomeItem, "amountCents" | "currency" | "source" | "paymentStatus"> & {
   method?: string | null;
 };
 
@@ -133,6 +133,7 @@ export function arqueoPorMedio(
   };
 
   for (const ingreso of ingresos) {
+    if (ingreso.source === "reservation" && ingreso.paymentStatus !== "APPROVED") continue;
     const actual = fila(normalizarMedio(ingreso.method), ingreso.currency);
     actual.ingresosCents += ingreso.amountCents;
     actual.movimientos += 1;

@@ -67,9 +67,12 @@ async function cargar() {
 }
 
 describe("workbook contable", () => {
-  it("genera un xlsx legible por exceljs con las cinco hojas", async () => {
+  it("genera un xlsx legible por exceljs con las seis hojas", async () => {
     const { buffer, workbook } = await cargar();
 
+    expect(workbook.getWorksheet("Caja por medio")?.getRow(2).values).toEqual([
+      undefined, "Sin medio registrado", "ARS", 15_000, 500, 14_500, 2
+    ]);
     expect(buffer.byteLength).toBeGreaterThan(4000);
     expect(buffer.subarray(0, 2).toString()).toBe("PK");
     expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([
@@ -77,7 +80,8 @@ describe("workbook contable", () => {
       "Ingresos",
       "Gastos",
       "Sueldos",
-      "Por nave"
+      "Por nave",
+      "Caja por medio"
     ]);
   });
 

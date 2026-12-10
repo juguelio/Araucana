@@ -124,13 +124,14 @@ describe("export contable: importes", () => {
 });
 
 describe("export contable: hojas", () => {
-  it("arma las cinco hojas en orden", () => {
+  it("arma las seis hojas en orden", () => {
     expect(buildExportSheets(report(), meta).map((sheet) => sheet.name)).toEqual([
       "Resumen",
       "Ingresos",
       "Gastos",
       "Sueldos",
-      "Por nave"
+      "Por nave",
+      "Caja por medio"
     ]);
   });
 

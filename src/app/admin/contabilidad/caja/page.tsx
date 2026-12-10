@@ -47,7 +47,10 @@ export default async function CajaPage({ searchParams }: {
   const props = { resumen, enlace, plata };
 
   return <AdminShell role={actor.role} eyebrow="Contabilidad" title="Caja" action={
-    <Link className={s.retorno} href={`/admin/contabilidad?month=${rango.mes}`}><Icono nombre="volver" /> Volver a Contabilidad</Link>}>
+    <>
+      <a className="ghost-button" href={`/admin/reportes/export?month=${rango.mes}`} download>Descargar Excel del mes</a>
+      <Link className={s.retorno} href={`/admin/contabilidad?month=${rango.mes}`}><Icono nombre="volver" /> Volver a Contabilidad</Link>
+    </>}>
     <div className={s.caja}>
       <div className={s.barraFecha}>
         <nav className={s.calendario} aria-label="Día de caja">

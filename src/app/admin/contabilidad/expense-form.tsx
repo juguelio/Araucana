@@ -24,6 +24,7 @@ export type EgresoEditable = {
   id: string;
   category: string;
   amountCents: number;
+  currency: string;
   occurredAt: Date;
   vehicleId: string | null;
   vendor: string | null;
@@ -75,7 +76,7 @@ export function ExpenseForm({ combustible, action, vehicles, mes, fecha, seccion
         </select>
       </label>}
       <label>
-        Monto
+        Monto ({inicial?.currency ?? "ARS"})
         <input name="amount" inputMode="decimal" placeholder="Ej: 85000" required
           defaultValue={inicial ? montoEditable(inicial.amountCents) : undefined} />
       </label>

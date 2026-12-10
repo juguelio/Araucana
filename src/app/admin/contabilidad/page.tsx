@@ -258,6 +258,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
     id: entry.id,
     category: entry.category,
     amountCents: entry.amountCents,
+    currency: entry.currency,
     occurredAt: entry.occurredAt,
     vehicleId: entry.vehicle?.id ?? null,
     vendor: entry.vendor,

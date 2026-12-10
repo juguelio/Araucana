@@ -1,3 +1,4 @@
+import { arqueoPorMedio } from "./caja";
 import { fechaDelIngreso } from "./period";
 import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_METHOD_LABELS, type AccountingCategory, type AccountingReport } from "./types";
 
@@ -34,13 +35,8 @@ export type ExportMeta = {
 
 export const SALARY_CATEGORIES: AccountingCategory[] = ["SECRETARY_SALARY", "DRIVER_SALARY"];
 
-/**
- * Criterio real de `getAccountingReport`: entra una reserva si el pago está aprobado
- * **o** si la reserva está confirmada. No es caja cobrada y el importe es el total de
- * la reserva, no el del pago. Va escrito en el archivo para que no se lea como recaudación.
- */
 export const INCOME_CRITERION =
-  "Los ingresos incluyen reservas confirmadas o con pago aprobado, y el importe es el total de la reserva (no el monto del pago). En viajes especiales se suma cada seña o pago por su fecha de cobro. El total combinado no representa sólo caja efectivamente cobrada.";
+  "Ingresos incluye los pagos aprobados de reservas por el importe cobrado y las reservas confirmadas pendientes por su total. Las señas y pagos de viajes especiales entran por su fecha de cobro. Caja por medio muestra los cobros efectivos y los egresos del período.";
 
 export function centsToAmount(cents: number) {
   return Math.round(cents) / 100;
@@ -260,6 +256,16 @@ export function buildExportSheets(report: AccountingReport, meta: ExportMeta): E
       widths: [30, 16, 16, 16, 10, 13],
       rows: porNave,
       rightColumns: [1, 2, 3, 5]
+    },
+    {
+      name: "Caja por medio",
+      header: ["Medio", "Moneda", "Ingresos", "Egresos", "Neto del período", "Movimientos"],
+      widths: [24, 10, 16, 16, 20, 14],
+      rows: arqueoPorMedio(report.incomes, report.expenses).map((fila) => [
+        text(fila.label), text(fila.currency), money(fila.ingresosCents), money(fila.egresosCents),
+        money(fila.saldoCents), int(fila.movimientos)
+      ]),
+      rightColumns: [2, 3, 4, 5]
     }
   ];
 }

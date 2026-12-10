@@ -290,22 +290,26 @@ function camposDelEgreso(entry: {
 const etiquetaDeCategoria = (category: string) =>
   ACCOUNTING_CATEGORY_LABELS[category as AccountingCategory] ?? category;
 
-export async function createAccountingEntry(input: AccountingEntryInput, actor?: AuditActor | null) {
-  await assertMesAbierto(input.occurredAt);
-  // El movimiento y su auditoría van juntos: no queda un egreso sin saber quién lo cargó.
-  return prisma.$transaction(async (tx) => {
-    const entry = await tx.accountingEntry.create({ data: input });
-    await recordAudit(tx, {
-      actor,
-      action: "CREATE",
-      entity: "ACCOUNTING_ENTRY",
-      entityId: entry.id,
-      entityLabel: etiquetaDeCategoria(entry.category),
-      summary: SALARY_CATEGORIES.has(entry.category as AccountingCategory) ? "Pago de sueldo registrado." : "Egreso registrado.",
-      changes: diffRecords(null, camposDelEgreso(entry))
-    });
-    return entry;
+export async function createAccountingEntry(
+  input: AccountingEntryInput, actor?: AuditActor | null, transaction?: Prisma.TransactionClient
+) {
+  if (transaction) return insertAccountingEntry(transaction, input, actor);
+  return prisma.$transaction((tx) => insertAccountingEntry(tx, input, actor));
+}
+
+async function insertAccountingEntry(tx: Prisma.TransactionClient, input: AccountingEntryInput, actor?: AuditActor | null) {
+  await assertMesAbierto(input.occurredAt, tx);
+  const entry = await tx.accountingEntry.create({ data: input });
+  await recordAudit(tx, {
+    actor,
+    action: "CREATE",
+    entity: "ACCOUNTING_ENTRY",
+    entityId: entry.id,
+    entityLabel: etiquetaDeCategoria(entry.category),
+    summary: SALARY_CATEGORIES.has(entry.category as AccountingCategory) ? "Pago de sueldo registrado." : "Egreso registrado.",
+    changes: diffRecords(null, camposDelEgreso(entry))
   });
+  return entry;
 }
 
 /**
@@ -313,12 +317,13 @@ export async function createAccountingEntry(input: AccountingEntryInput, actor?:
  * Se audita con el antes y el después, y un egreso anulado no se puede editar: primero se restaura.
  */
 export async function updateAccountingEntry(id: string, input: AccountingEntryInput, actor?: AuditActor | null) {
-  await assertMesAbierto(input.occurredAt);
   return prisma.$transaction(async (tx) => {
+    await assertMesAbierto(input.occurredAt, tx);
     const antes = await tx.accountingEntry.findUnique({ where: { id } });
     if (!antes) throw new Error("Ese egreso ya no existe.");
     if (antes.voidedAt) throw new Error("Ese egreso está anulado: no se puede editar.");
-    const entry = await tx.accountingEntry.update({ where: { id }, data: input });
+    if (mesDeFecha(antes.occurredAt) !== mesDeFecha(input.occurredAt)) await assertMesAbierto(antes.occurredAt, tx);
+    const entry = await tx.accountingEntry.update({ where: { id }, data: { ...input, currency: antes.currency } });
     await recordAudit(tx, {
       actor,
       action: "UPDATE",

@@ -15,6 +15,7 @@ function texto(formData: FormData, clave: string): string {
 
 function revalidar() {
   revalidatePath(BASE);
+  revalidatePath("/admin/contabilidad/caja");
   revalidatePath("/admin/contabilidad");
   revalidatePath("/admin/reservas");
   revalidatePath("/admin/reportes");

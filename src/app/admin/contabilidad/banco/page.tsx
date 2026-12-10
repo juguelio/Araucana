@@ -50,7 +50,9 @@ export default async function BancoPage({ searchParams }: Props) {
   const candidatos = new Map<string, CandidatoDeCobro[]>();
   for (const moneda of monedas) candidatos.set(moneda, await candidatosDeCobro(moneda));
 
-  const pendientes = await prisma.bankTransaction.aggregate({
+  const pendientes = await prisma.bankTransaction.groupBy({
+    by: ["currency"],
+    orderBy: { currency: "asc" },
     where: { status: "NEW" },
     _count: { _all: true },
     _sum: { amountCents: true }
@@ -73,8 +75,8 @@ export default async function BancoPage({ searchParams }: Props) {
         <FormularioDeExtracto action={importarExtractoAction} />
         <div className="banco-estado">
           <p>
-            <strong>{pendientes._count._all}</strong> movimientos sin conciliar
-            {pendientes._sum.amountCents ? <> · neto {dinero(pendientes._sum.amountCents, "ARS")}</> : null}
+            <strong>{pendientes.reduce((count, p) => count + p._count._all, 0)}</strong> movimientos sin conciliar
+            {pendientes.map(p => <span key={p.currency}> · Neto {p.currency} {dinero(p._sum.amountCents ?? 0, p.currency)}</span>)}
           </p>
           {ultimaImportacion ? (
             <p className="muted">
@@ -114,8 +116,11 @@ export default async function BancoPage({ searchParams }: Props) {
             <tbody>
               {movimientos.map((movimiento) => {
                 const ingreso = movimiento.amountCents > 0;
-                const sugerencia = ingreso ? sugerirCobro(movimiento, candidatos.get(movimiento.currency) ?? []) : null;
-                const todos = [...(candidatos.get(movimiento.currency) ?? [])].sort((a, b) => {
+                const compatibles = (candidatos.get(movimiento.currency) ?? []).filter(c => c.kind === "SPECIAL_TRIP"
+                  ? c.saldoCents === null || c.saldoCents >= movimiento.amountCents
+                  : c.saldoCents === movimiento.amountCents);
+                const sugerencia = ingreso ? sugerirCobro(movimiento, compatibles) : null;
+                const todos = compatibles.sort((a, b) => {
                   if (sugerencia) {
                     if (a.id === sugerencia.candidato.id) return -1;
                     if (b.id === sugerencia.candidato.id) return 1;
@@ -152,7 +157,7 @@ export default async function BancoPage({ searchParams }: Props) {
                           <input type="hidden" name="transactionId" value={movimiento.id} />
                           <select name="code" defaultValue={sugerencia?.candidato.id ?? ""} required>
                             <option value="" disabled>
-                              Elegí la reserva
+                              Elegí una reserva o un viaje
                             </option>
                             <optgroup label="Reservas">
                               {reservasOpciones.map((c) => (
@@ -171,7 +176,7 @@ export default async function BancoPage({ searchParams }: Props) {
                               </optgroup>
                             ) : null}
                           </select>
-                          <button className="button" type="submit">
+                          <button className="button" type="submit" disabled={!todos.length}>
                             Conciliar cobro
                           </button>
                           {sugerencia ? (
@@ -179,7 +184,7 @@ export default async function BancoPage({ searchParams }: Props) {
                               {sugerencia.motivo} ({sugerencia.puntaje})
                             </p>
                           ) : (
-                            <p className="muted">Sin sugerencia: elegí la reserva a mano.</p>
+                            <p className="muted">{todos.length ? "Elegí la reserva o el viaje que corresponde al depósito." : "Sin coincidencias por importe y moneda. Revisá el depósito y los saldos pendientes."}</p>
                           )}
                         </form>
                       ) : null}

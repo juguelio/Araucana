@@ -27,7 +27,7 @@ function escribirCelda(cell: ExcelJS.Cell, origen: ExportCell) {
 }
 
 /**
- * Genera el .xlsx del reporte contable con las hojas Resumen, Ingresos, Gastos, Sueldos y Por nave.
+ * Genera el .xlsx del reporte contable con las hojas Resumen, Ingresos, Gastos, Sueldos, Por nave y Caja por medio.
  * `extra` suma hojas al final (el paquete del contador agrega Anulados y Adelantos).
  */
 export async function buildAccountingWorkbook(

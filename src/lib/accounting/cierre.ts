@@ -93,9 +93,9 @@ export async function cierreDelMes(period: string): Promise<CierreDeMes | null> 
  * Corta la escritura si el mes está cerrado. Se llama desde cada camino que crea o mueve un egreso,
  * no desde la pantalla: así un POST directo tampoco lo saltea.
  */
-export async function assertMesAbierto(fecha: Date) {
+export async function assertMesAbierto(fecha: Date, db: Pick<typeof prisma, "accountingPeriodClose"> = prisma) {
   const period = mesDeFecha(fecha);
-  const cierre = await prisma.accountingPeriodClose.findUnique({ where: { period } });
+  const cierre = await db.accountingPeriodClose.findUnique({ where: { period } });
   if (estaCerrado(cierre)) {
     const vencida = cierre?.reopenedUntil && cierre.reopenedUntil.getTime() <= Date.now();
     throw new Error(vencida

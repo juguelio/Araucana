@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { arqueoPorMedio, normalizarMedio, SIN_MEDIO, totalesDeCaja } from "./caja";
 
 const ingreso = (amountCents: number, method?: string | null, currency = "ARS") => ({
+  source: "reservation" as const,
+  paymentStatus: "APPROVED",
   amountCents,
   currency,
   method
@@ -45,6 +47,18 @@ describe("normalizarMedio", () => {
 });
 
 describe("arqueoPorMedio", () => {
+  it("incluye el importe aprobado y la seña del viaje, incluso con reservas pendientes en el informe", () => {
+    const filas = arqueoPorMedio([
+      ingreso(12_000, "TRANSFER"),
+      { ...ingreso(80_000, null), paymentStatus: null },
+      { ...ingreso(40_000, null), paymentStatus: "REJECTED" },
+      { ...ingreso(20_000, null), paymentStatus: "PENDING" },
+      { ...ingreso(5_000, "TRANSFER"), source: "special-trip", paymentStatus: "Seña" }
+    ], []);
+    expect(filas).toHaveLength(1);
+    expect(filas[0]).toMatchObject({ ingresosCents: 17_000, movimientos: 2 });
+  });
+
   it("cruza ingresos y egresos del mismo medio", () => {
     const filas = arqueoPorMedio([ingreso(100_000, "CASH"), ingreso(50_000, "CASH")], [egreso(30_000, "CASH")]);
 
