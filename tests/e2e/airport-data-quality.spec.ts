@@ -61,17 +61,35 @@ test("una fecha futura muestra los vuelos estimados en el panel", async ({ page 
   await page.screenshot({ path: "/tmp/araucana-airport-future-date.png", fullPage: true });
 });
 
-test("siempre hay día anterior y siguiente, y no aparece el botón «Hoy»", async ({ page }) => {
+test("el campo muestra la fecha completa al elegirla y al navegar entre días", async ({ page }) => {
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
   await page.goto(`/admin/aeropuerto?date=${date}`);
+  const dayField = page.getByRole("textbox", { name: "Día", exact: true });
+  await expect(dayField).toHaveValue("14/11/2031");
+  expect((await dayField.boundingBox())?.width).toBeGreaterThanOrEqual(100);
   await expect(page.getByRole("link", { name: "Hoy", exact: true })).toHaveCount(0);
+
+  // Un borrador del campo no debe quedar pegado al navegar con las flechas.
+  await dayField.fill("12/11/2031");
   await page.getByRole("link", { name: "Día siguiente" }).click();
   await expect(page).toHaveURL(new RegExp(`date=${futureDate}`));
+  await expect(dayField).toHaveValue("15/11/2031");
   await expect(page.locator(`#vuelo-${futureIds[0]}`)).toBeVisible();
   await page.getByRole("link", { name: "Día anterior" }).click();
   await expect(page).toHaveURL(new RegExp(`date=${date}`));
+  await expect(dayField).toHaveValue("14/11/2031");
   await page.getByRole("link", { name: "Día anterior" }).click();
   await expect(page).toHaveURL(/date=2031-11-13/);
+  await expect(dayField).toHaveValue("13/11/2031");
   await expect(page.getByRole("link", { name: "Día siguiente" })).toBeVisible();
-  await page.screenshot({ path: "/tmp/araucana-aeropuerto-dias.png" });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await dayField.boundingBox())?.width).toBeGreaterThanOrEqual(100);
+  await page.getByRole("button", { name: "Abrir selector · Fecha" }).click();
+  await page.getByRole("dialog", { name: "Día" }).getByRole("grid").getByText("14", { exact: true }).click();
+  await expect(dayField).toHaveValue("14/11/2031");
+  await page.getByRole("button", { name: "Ver", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`date=${date}`));
+  await expect(dayField).toHaveValue("14/11/2031");
+  await expect(page.locator(`#vuelo-${ids[1]}`)).toBeVisible();
 });

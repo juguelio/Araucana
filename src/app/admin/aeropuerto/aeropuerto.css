@@ -142,6 +142,7 @@
 .aero-combi-boton.aero-combi-vacia { color: var(--ink-muted); border-style: dashed; }
 /* Día anterior / siguiente a los costados del selector de fecha. */
 .flights-date { flex-wrap: wrap; }
+.flights-date .flights-day-field { width: min(10rem, 100%); }
 .flights-date .flights-dia-paso { min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
 
 /* Casilla para juntar varias hojas del chofer en una sola impresión. */

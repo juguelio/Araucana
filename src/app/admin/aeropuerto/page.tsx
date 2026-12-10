@@ -447,7 +447,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
           <Link className="ghost-button flights-dia-paso" href={link("", shiftDateKey(fecha, -1))} aria-label="Día anterior">
             ‹ Anterior
           </Link>
-          <TemporalField label="Día" kind="date" name="date" defaultValue={fecha} />
+          <TemporalField key={fecha} className="flights-day-field" label="Día" kind="date" name="date" defaultValue={fecha} />
           {soloAlerta ? <input type="hidden" name="solo" value="alerta" /> : null}
           <button className="button" type="submit">Ver</button>
           <Link className="ghost-button flights-dia-paso" href={link("", shiftDateKey(fecha, 1))} aria-label="Día siguiente">
