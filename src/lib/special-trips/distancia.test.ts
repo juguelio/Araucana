@@ -72,6 +72,17 @@ describe("kilómetros para cotizar un viaje especial", () => {
     expect(distanciaDelViaje([ida, leg])).toMatchObject({ tipo: "recta", mapa: undefined });
   });
 
+  it("distingue el pueblo, el acceso a la represa y el mirador al cotizar por ruta", () => {
+    const tramo = (origin: string, destination: string) => porRuta({ ...ida, origin, destination });
+    const pueblo = "Piedra del Águila", represa = "La represa", mirador = "Mirador Hidroeléctrica PDA";
+    expect(tramo("SMA", pueblo)).toBeLessThan(tramo("SMA", mirador));
+    expect(tramo("SMA", mirador)).toBeLessThan(tramo("SMA", represa));
+    expect(tramo(represa, mirador)).toBeGreaterThan(0);
+    expect(tramo(pueblo, "SMA")).not.toBe(tramo("SMA", pueblo));
+    expect(porRuta({ ...ida, destination: mirador, points: [parada(pueblo)] }))
+      .toBe(tramo("SMA", pueblo) + tramo(pueblo, mirador));
+  });
+
   it("cubre todas las bases del buscador y muestra kilómetros con coma decimal", () => {
     for (const { name } of regionalBases) {
       if (name !== "San Martín de los Andes") expect(porRuta({ ...ida, destination: name })).toBeGreaterThan(0);
