@@ -58,29 +58,31 @@ const camposVuelo = {
   id: true, number: true, direction: true, origin: true, destination: true, ...camposHorarioDeVuelo
 } as const;
 
-export async function vuelosCaja(periodo: AccountingPeriod, resumen: ResumenCaja, medio: string) {
+export async function vuelosCaja(periodo: AccountingPeriod, resumen: ResumenCaja, dia: string, medio: string) {
   const cobros = resumen.movimientos.filter(m => m.tipo === "cobro" && m.servicio === "aeropuerto");
   const { from, to } = enHoraArgentina(periodo);
   const rango = { gte: from, lt: to };
   const operativo = { status: { notIn: ["CANCELLED", "DIVERTED"] }, source: { not: "RETIRADO" } };
   // Como en la orden de servicio, también hay viajes con nave asignada y sin cobros.
-  // Un pago vigente siempre entra, aunque el vuelo sea de otro período o se haya cancelado.
+  // Los traslados con pagos se resuelven por reserva, inclusive si se cancelaron.
   const [traslados, asignados] = await Promise.all([
     prisma.airportReservationDetails.findMany({
       where: { OR: [
         { reservationId: { in: cobros.map(c => c.id) } },
-        { serviceDate: rango, reservation: { status: { not: "CANCELLED" } },
-          OR: [{ flightId: null }, { flight: operativo }] }
+        { reservation: { status: { not: "CANCELLED" } }, OR: [
+          { serviceDate: rango, OR: [{ flightId: null }, { flight: operativo }] },
+          { flight: { ...operativo, OR: [{ scheduledAt: rango }, { estimatedAt: rango }] } }
+        ] }
       ] },
       select: { reservationId: true, flightNumber: true, direction: true, serviceDate: true, flight: { select: camposVuelo } }
     }),
     prisma.flight.findMany({
-      where: { scheduledAt: rango, ...operativo, number: { notIn: [...VUELOS_QUE_NO_SE_OFRECEN] },
+      where: { OR: [{ scheduledAt: rango }, { estimatedAt: rango }], ...operativo, number: { notIn: [...VUELOS_QUE_NO_SE_OFRECEN] },
         assignments: { some: { privateReservationId: null } } },
       select: camposVuelo
     })
   ]);
-  return agruparPorVuelo(cobros, traslados, asignados, medio);
+  return agruparPorVuelo(cobros, traslados, asignados, dia, medio);
 }
 
 export async function actividadCaja(tipo: "concesiones" | "excursiones", periodo: AccountingPeriod, datos: DatosCaja, pagina: number) {

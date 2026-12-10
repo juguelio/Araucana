@@ -1,4 +1,5 @@
 import { arqueoPorMedio, MEDIO_LABELS, normalizarMedio, SIN_MEDIO, totalesDeCaja } from "./caja";
+import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { fechaDelIngreso } from "./period";
 import { codigoCorto, rutaCorta } from "./secciones";
 import { ACCOUNTING_CATEGORY_LABELS, type AccountingExpenseRecord, type AccountingIncomeItem } from "./types";
@@ -50,7 +51,7 @@ export type MovimientoCaja = {
   id: string; fecha: string; hora?: string; concepto: string; referencia: string; importe: number;
   tipo: "cobro" | "egreso" | "confirmada"; medio: string; medioOriginal?: string | null;
   servicio?: Servicio; cobrador?: Cobrador; href?: string; cancelado?: boolean;
-  viaje?: { id: string; nombre: string; detalle?: string; salida?: Date };
+  viaje?: { id: string; nombre: string; detalle?: string; salida: Date; desde: string; hasta?: string };
 };
 
 const hora = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Salta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -60,16 +61,17 @@ function detalleIngreso(i: AccountingIncomeItem, cobradores: Map<string, Cobrado
   const cobrado = !reserva || i.paymentStatus === "APPROVED";
   const servicio = servicioDeCaja(i);
   let viaje: MovimientoCaja["viaje"];
-  if (servicio === "publico") {
-    const ruta = rutaCorta(i.routeFrom, i.routeTo);
+  if (servicio === "publico" && i.scheduleId && i.departureAt) {
     viaje = {
-      id: i.scheduleId ? "salida:" + i.scheduleId : "ruta:" + (i.routeId || i.routeLabel),
-      nombre: ruta,
-      detalle: i.scheduleId ? i.vehicleName : "Sin salida asignada",
-      salida: i.departureAt
+      id: "salida:" + i.scheduleId,
+      nombre: rutaCorta(i.routeFrom, i.routeTo),
+      detalle: i.vehicleName,
+      salida: i.departureAt,
+      desde: argentinaDateKey(i.departureAt)
     };
-  } else if (servicio === "especiales") {
-    viaje = { id: i.tripId || i.id, nombre: i.code, detalle: i.routeTo, salida: i.departureAt };
+  } else if (servicio === "especiales" && i.departureAt) {
+    viaje = { id: i.tripId || i.id, nombre: i.code, detalle: i.routeTo, salida: i.departureAt,
+      desde: i.departureAt.toISOString().slice(0, 10), hasta: i.endDate?.toISOString().slice(0, 10) };
   }
   return {
     id: i.id, tipo: cobrado ? "cobro" : "confirmada", fecha: fechaDelIngreso(i),
@@ -113,22 +115,27 @@ export function sumarCobro(g: TotalesCobros, m: MovimientoCaja) {
   g.porMedio.set(m.medio, (g.porMedio.get(m.medio) ?? 0) + m.importe);
 }
 
-export function cobrosPorViaje(movimientos: MovimientoCaja[], servicio: "publico" | "especiales", medio: string) {
+export function cobrosPorViaje(movimientos: MovimientoCaja[], servicio: "publico" | "especiales", dia: string, medio: string) {
   type GrupoViaje = NonNullable<MovimientoCaja["viaje"]> & TotalesCobros & { cobros: MovimientoCaja[] };
   const viajes = new Map<string, GrupoViaje>();
   const total = totalesVacios();
+  const totalDia = totalesVacios();
   for (const cobro of movimientos) {
-    if (cobro.tipo !== "cobro" || cobro.servicio !== servicio || !cobro.viaje || (medio && cobro.medio !== medio)) continue;
-    const viaje = viajes.get(cobro.viaje.id) ?? { ...cobro.viaje, ...totalesVacios(), cobros: [] };
+    const datos = cobro.viaje;
+    if (cobro.tipo !== "cobro" || cobro.servicio !== servicio || cobro.fecha !== dia || !datos) continue;
+    if (dia < datos.desde || dia > (datos.hasta ?? datos.desde)) continue;
+    sumarCobro(totalDia, cobro);
+    if (medio && cobro.medio !== medio) continue;
+    const viaje = viajes.get(datos.id) ?? { ...datos, ...totalesVacios(), cobros: [] };
     sumarCobro(viaje, cobro);
     sumarCobro(total, cobro);
     viaje.cobros.push(cobro);
     viajes.set(viaje.id, viaje);
   }
   const filas = [...viajes.values()].sort((a, b) =>
-    (a.salida?.getTime() ?? Number.MAX_SAFE_INTEGER) - (b.salida?.getTime() ?? Number.MAX_SAFE_INTEGER) ||
+    +a.salida - +b.salida ||
     a.nombre.localeCompare(b.nombre, "es") || a.id.localeCompare(b.id));
-  return { filas, total };
+  return { filas, total, totalDia };
 }
 
 export function resumenDeCaja(ingresos: AccountingIncomeItem[], gastos: AccountingExpenseRecord[], moneda: string, cobradores: Map<string, Cobrador>) {

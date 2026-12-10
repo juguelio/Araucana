@@ -13,12 +13,11 @@ const fechaSalida = new Intl.DateTimeFormat("es-AR", {
   timeZone: "America/Argentina/Salta"
 });
 
-export function ViajesCaja({ resumen, grupo, medio, viaje, pago, pagina, enlace, plata, abrirFichas }: {
-  resumen: ResumenCaja; grupo: "publico" | "especiales"; medio: string; viaje: string; pago?: string;
+export function ViajesCaja({ resumen, grupo, fecha, medio, viaje, pago, pagina, enlace, plata, abrirFichas }: {
+  resumen: ResumenCaja; grupo: "publico" | "especiales"; fecha: string; medio: string; viaje: string; pago?: string;
   pagina: number; enlace: Enlace; plata: Importe; abrirFichas: boolean;
 }) {
-  const { filas, total } = cobrosPorViaje(resumen.movimientos, grupo, medio);
-  const servicio = resumen.porServicio.find(fila => fila.id === grupo);
+  const { filas, total, totalDia } = cobrosPorViaje(resumen.movimientos, grupo, fecha, medio);
   const publico = grupo === "publico";
   const titulo = publico ? "Cobros por salida" : "Cobros por viaje";
   const columnas = medio ? [] : columnasDeCobros(total);
@@ -28,8 +27,9 @@ export function ViajesCaja({ resumen, grupo, medio, viaje, pago, pagina, enlace,
   return <>
     <header className={s.detalle}>
       <div className={s.cabecera}><h3>{titulo}</h3><span>{cantidad(total.cantidad, "cobro")} · <strong>{plata(total.importe)}</strong></span></div>
-      {servicio && <FiltrosViaje {...{ grupo, medio, enlace, plata }} total={servicio}
-        etiqueta={publico ? "Filtrar salidas por medio de pago" : "Filtrar viajes especiales por medio de pago"} />}
+      <p>Cobros del {formatTravelDay(fecha)} para {publico ? "salidas" : "viajes"} de ese día.</p>
+      <FiltrosViaje {...{ grupo, medio, enlace, plata }} total={totalDia}
+        etiqueta={publico ? "Filtrar salidas por medio de pago" : "Filtrar viajes especiales por medio de pago"} />
     </header>
     {filas.length ? <table aria-label={titulo + " y medio de pago"} className={s.matriz + " " + s.vuelos}>
       <thead><tr>
@@ -42,8 +42,9 @@ export function ViajesCaja({ resumen, grupo, medio, viaje, pago, pagina, enlace,
         const abierto = viaje === fila.id && pago && fila.porMedio.has(pago) ? pago : undefined;
         const cobros = abierto ? fila.cobros.filter(cobro => cobro.medio === abierto) : [];
         const id = "cobros-viaje-" + fila.id;
-        const fecha = fila.salida && (publico ? fechaSalida.format(fila.salida) : formatTravelDay(fila.salida.toISOString().slice(0, 10)));
-        const descripcion = [fecha, fila.detalle].filter(Boolean).join(" · ");
+        const fechas = fila.hasta && fila.hasta !== fila.desde ? [fila.desde, fila.hasta] : [fila.desde];
+        const horario = publico ? fechaSalida.format(fila.salida) : fechas.map(formatTravelDay).join(" – ");
+        const descripcion = [horario, fila.detalle].filter(Boolean).join(" · ");
 
         return <Fragment key={fila.id}>
           <tr data-expandido={Boolean(abierto) || undefined}>

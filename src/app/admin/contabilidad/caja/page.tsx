@@ -49,8 +49,8 @@ export default async function CajaPage({ searchParams }: {
   const props = { resumen, enlace, plata };
   const abrirFichas = isAdminRole(actor.role);
   const detalleDesplegado = servicioDesplegado === "aeropuerto"
-    ? <VuelosCaja {...props} {...{ periodo, medio, vuelo, pago, pagina, abrirFichas }} />
-    : servicioDesplegado && <ViajesCaja {...props} {...{ medio, viaje, pago, pagina, abrirFichas }} grupo={servicioDesplegado} />;
+    ? <VuelosCaja {...props} {...{ periodo, fecha, medio, vuelo, pago, pagina, abrirFichas }} />
+    : servicioDesplegado && <ViajesCaja {...props} {...{ fecha, medio, viaje, pago, pagina, abrirFichas }} grupo={servicioDesplegado} />;
 
   return <AdminShell role={actor.role} eyebrow="Contabilidad" title="Caja" action={
     <>

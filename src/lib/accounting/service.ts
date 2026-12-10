@@ -107,7 +107,6 @@ export function reservationToIncome(reservation: AccountingReservationRecord) {
     id: reservation.id,
     source: "reservation" as const,
     code: reservation.code,
-    routeId: reservation.routeId,
     scheduleId: reservation.schedule?.id,
     departureAt: reservation.schedule?.departureAt,
     // Mismo criterio que Pendientes de cobro para las reservas históricas.

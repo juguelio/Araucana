@@ -136,26 +136,6 @@
 .vuelos .cobrosVuelo { font-size: 13px; white-space: normal; }
 .vuelos .ultimo > .totalFila { padding-right: 0; }
 .vuelos > thead > tr > th:last-child, .vuelos tr > .ultimo { padding-right: 22px; }
-.gruposVuelos { display: grid; gap: 18px; padding: 18px; background: #f3f5f0; border-top: 1px solid var(--borde); }
-.grupoVuelos { min-width: 0; border: 1px solid var(--borde); border-radius: 12px; overflow: hidden; background: var(--papel); }
-.diaVuelos { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; background: #e8efea; }
-.diaVuelos[data-elegido] { background: #dcebe1; border-left: 4px solid var(--primary); padding-left: 16px; }
-.fechaVuelo { display: flex; align-items: center; gap: 10px; color: var(--suave); font-size: 11px; font-weight: 650; }
-.fechaVuelo b { background: var(--primary); color: white; border-radius: 5px; padding: 3px 6px; font-size: 10px; }
-.diaVuelos h4 { margin: 5px 0 4px; color: var(--primary-deep); font: 750 18px/1.3 var(--body); letter-spacing: -.02em; }
-.diaVuelos small { color: var(--suave); font-size: 12px; }
-.subtotalVuelos { display: grid; text-align: right; gap: 4px; }
-.subtotalVuelos span { color: var(--suave); font-size: 12px; }
-.subtotalVuelos strong { color: var(--primary-deep); font-size: 19px; white-space: nowrap; }
-.grupoVuelos .vuelos > :is(thead, tbody) > tr > th:first-child { width: 28%; }
-.totalVuelos { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px 28px; background: #e6efe7; padding: 20px 24px; color: var(--primary-deep); border-top: 1px solid var(--borde); }
-.totalVuelos > div { display: grid; gap: 4px; }
-.totalVuelos > div > span { font-size: 14px; font-weight: 700; }
-.totalVuelos strong { font-size: 24px; letter-spacing: -.025em; }
-.totalVuelos small { font-size: 12px; color: var(--suave); }
-.totalVuelos dl { display: flex; flex-wrap: wrap; gap: 12px 26px; margin: 0; }
-.totalVuelos dt { font-size: 12px; color: var(--suave); }
-.totalVuelos dd { margin: 5px 0 0; font-size: 14px; font-weight: 700; }
 @media (max-width: 760px) {
   :global(.admin-top):has(> .retorno) { flex-direction: row; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
   .retorno { padding-inline: 9px; font-size: 12px; gap: 4px; }
@@ -171,7 +151,6 @@
   .nombre { gap: 6px; }
 }
 @container (max-width: 940px) {
-  .grupoVuelos .vuelos > :is(thead, tbody) > tr > th:first-child { width: auto; }
   .panel .matriz, .matriz :is(tbody, tfoot), .panel .lista, .lista tbody { display: block; }
   .matriz thead, .lista thead { display: none; }
   .matriz tr, .lista tr { display: grid; padding: 15px 18px; gap: 6px 12px; border-top: 1px solid var(--borde); }
@@ -226,14 +205,6 @@
   .vistas { scroll-margin-top: 130px; }
 }
 @container (max-width: 520px) {
-  .gruposVuelos { padding: 10px; gap: 14px; }
-  .diaVuelos { padding: 13px; gap: 8px; flex-wrap: wrap; }
-  .diaVuelos[data-elegido] { padding-left: 9px; }
-  .diaVuelos h4 { font-size: 16px; }
-  .subtotalVuelos { margin-left: auto; }
-  .subtotalVuelos strong { font-size: 17px; }
-  .totalVuelos { padding: 16px; }
-  .totalVuelos dl { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .calendario { gap: 0; }
   .calendario [data-temporal-kind] button { font-size: 17px; }
   .calendario a { width: 34px; height: 35px; }
