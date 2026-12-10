@@ -92,6 +92,7 @@ test("excursiones guarda la sugerencia y el marcador manual y los abre desde la 
 
 test("Chapelco descarta el punto al cambiar el texto y guarda el hotel elegido", async ({ page }) => {
   test.skip(process.env.PUBLIC_BOOKING_ENABLED !== "true", "El checkout público está deshabilitado.");
+  await page.route("https://tile.openstreetmap.org/**", route => route.abort());
   await page.route("**/api/v1/airport/address", async route => {
     const query = route.request().postDataJSON();
     expect(query.scope).toBe("shared");
@@ -125,6 +126,10 @@ test("Chapelco descarta el punto al cambiar el texto y guarda el hotel elegido",
   await page.goto(`/admin${new URL(page.url()).pathname}`);
   await page.getByText("Ver mapa", { exact: true }).click();
   await expect(page.getByRole("link", { name: "Abrir en OpenStreetMap" })).toHaveAttribute("href", mapUrl);
-  await expect(page.getByTitle("Ubicación de la dirección en OpenStreetMap")).toHaveAttribute("src",
-    /^https:\/\/www\.openstreetmap\.org\/export\/embed\.html\?.*marker=-40\.15%2C-71\.35/);
+  const preview = page.getByRole("region", { name: "Ubicación de la dirección en OpenStreetMap" });
+  await expect(preview.getByTitle("Ubicación de la dirección")).toBeVisible();
+  await preview.hover();
+  const zoomedTiles = page.waitForRequest("https://tile.openstreetmap.org/17/**");
+  await page.mouse.wheel(0, -50);
+  await zoomedTiles;
 });

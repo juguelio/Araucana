@@ -59,7 +59,7 @@ function MapaDelRecorrido({ roadPath, roadNote, paradas, sentido, titulo, oficin
     async function armar() {
       const L = await import("leaflet");
       if (cancelado || !contenedor.current) return;
-      const instancia = L.map(contenedor.current, { scrollWheelZoom: false });
+      const instancia = L.map(contenedor.current, { scrollWheelZoom: true });
       mapa.current = instancia;
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',

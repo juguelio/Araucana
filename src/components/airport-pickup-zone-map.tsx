@@ -29,7 +29,7 @@ export function AirportPickupZoneMap({ coverage, point, onSelect, selectedRing, 
     async function setup() {
       const L = await import("leaflet");
       if (cancelled || !container.current) return;
-      const instance = L.map(container.current, { scrollWheelZoom: false }).setView([-40.153, -71.344], 14);
+      const instance = L.map(container.current, { scrollWheelZoom: true }).setView([-40.153, -71.344], 14);
       map.current = instance;
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',

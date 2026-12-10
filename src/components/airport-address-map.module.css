@@ -11,7 +11,7 @@
   text-underline-offset: 3px;
 }
 
-.map iframe {
+.previewCanvas {
   width: 100%;
   height: clamp(250px, 42vw, 340px);
   border: 1px solid var(--line-strong);

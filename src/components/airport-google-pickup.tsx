@@ -44,7 +44,7 @@ export function AirportGooglePickup({
     void Promise.all([loadGoogleLibrary("maps"), loadGoogleLibrary("marker")]).then(([maps, markers]) => {
       if (!active) return;
       const instance = new maps.Map(host, {
-        center: firstCenter.current, zoom: 13, mapId: googlePickupMapId, gestureHandling: "cooperative",
+        center: firstCenter.current, zoom: 13, mapId: googlePickupMapId, gestureHandling: "greedy",
         mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false
       });
       marker.current = new markers.AdvancedMarkerElement({ title: "Punto marcado para el traslado", gmpDraggable: true });

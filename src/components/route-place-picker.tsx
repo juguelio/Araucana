@@ -13,9 +13,9 @@ import type { Locale } from "@/i18n/config";
 import styles from "./place-picker.module.css";
 
 const copy = {
-  es: { open: "Ubicar en el mapa", search: "Buscar una parada", map: "Mapa de las paradas", pick: "Elegir parada", close: "Cancelar", empty: "No hay paradas con ese nombre.", hint: "Los marcadores indican la ubicación de referencia de cada parada.", from: "Parada de subida", to: "Parada de bajada" },
-  en: { open: "Locate on map", search: "Search for a stop", map: "Map of stops", pick: "Select stop", close: "Cancel", empty: "No stops match that name.", hint: "Markers show approximate locations.", from: "Boarding stop", to: "Drop-off stop" },
-  pt: { open: "Localizar no mapa", search: "Buscar parada", map: "Mapa das paradas", pick: "Escolher parada", close: "Cancelar", empty: "Não há paradas com esse nome.", hint: "Os marcadores são referências de localidade.", from: "Parada de embarque", to: "Parada de desembarque" }
+  es: { open: "Ubicar en el mapa", search: "Buscar una parada", map: "Mapa de las paradas", pick: "Elegir parada", close: "Cancelar", empty: "No hay paradas con ese nombre.", hint: "Los marcadores indican la ubicación de referencia de cada parada.", from: "Parada de subida", to: "Parada de bajada", externalMap: "Buscar esta parada en Google Maps" },
+  en: { open: "Locate on map", search: "Search for a stop", map: "Map of stops", pick: "Select stop", close: "Cancel", empty: "No stops match that name.", hint: "Markers show approximate locations.", from: "Boarding stop", to: "Drop-off stop", externalMap: "Find this stop on Google Maps" },
+  pt: { open: "Localizar no mapa", search: "Buscar parada", map: "Mapa das paradas", pick: "Escolher parada", close: "Cancelar", empty: "Não há paradas com esse nome.", hint: "Os marcadores são referências de localidade.", from: "Parada de embarque", to: "Parada de desembarque", externalMap: "Buscar esta parada no Google Maps" }
 };
 
 type StopLink = (name: string) => { href: string; scroll?: boolean } | undefined;
@@ -48,7 +48,7 @@ function StopDialog({ pointFor, linkFor, names, current, label, t, onClose, onCh
   }), [matches, pointFor]);
   const selected = matches.includes(chosen) ? chosen : matches.length === 1 ? matches[0] : "";
   const link = selected ? linkFor?.(selected) : undefined;
-  const preview = selected && !pins.some(pin => pin.name === selected) ? selected : "";
+  const stopWithoutPoint = Boolean(selected) && !pins.some(pin => pin.name === selected);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -58,12 +58,13 @@ function StopDialog({ pointFor, linkFor, names, current, label, t, onClose, onCh
   }, []);
 
   useEffect(() => {
-    if (preview || !pins.length || failed) return;
+    if (!pins.length || failed) return;
     let cancelled = false;
     let map: LeafletMap | undefined;
     void import("leaflet").then(L => {
       if (cancelled || !canvas.current) return;
-      map = L.map(canvas.current, { scrollWheelZoom: false });
+      // El diálogo puede cerrarse al elegir una parada mientras la rueda todavía está ampliando.
+      map = L.map(canvas.current, { scrollWheelZoom: true, zoomAnimation: false });
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19
       }).addTo(map);
@@ -76,18 +77,20 @@ function StopDialog({ pointFor, linkFor, names, current, label, t, onClose, onCh
       map.fitBounds(L.latLngBounds(pins.map(pin => pin.coords)), { padding: [24, 24], maxZoom: 12 });
     }).catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; map?.remove(); };
-  }, [pins, preview, failed]);
+  }, [pins, failed]);
 
   return <dialog ref={dialog} className={styles.pointDialog} aria-labelledby={title} onCancel={onClose}
     onKeyDown={event => { if (event.key === "Escape") event.stopPropagation(); }}>
     <h2 id={title}>{label}</h2>
     <label>{t.search}<input type="search" autoComplete="off" onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} value={query} onChange={event => setQuery(event.target.value)} /></label>
-    {preview ? <iframe className={styles.stopMap} title={t.map} referrerPolicy="strict-origin-when-cross-origin"
-      src={`https://www.google.com/maps?${new URLSearchParams({ q: lugarDeTerminal(preview), output: "embed" })}`} />
-      : pins.length > 0 && !failed && <>
-        <div ref={canvas} className={styles.stopMap} role="region" aria-label={t.map} />
-        <small>{t.hint}</small>
-      </>}
+    {pins.length > 0 && !failed && <>
+      <div ref={canvas} className={styles.stopMap} role="region" aria-label={t.map} />
+      <small>{t.hint}</small>
+    </>}
+    {stopWithoutPoint && <a className={styles.pointLink} target="_blank" rel="noreferrer"
+      href={`https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: lugarDeTerminal(selected) })}`}>
+      {t.externalMap} ↗
+    </a>}
     <div className={styles.stopChoices} role="group" aria-label={label}>
       {matches.map(name => <button type="button" key={name} aria-pressed={selected === name}
         onClick={() => setChosen(name)}>{name}</button>)}

@@ -44,6 +44,25 @@ async function waitForCheckout(page: Page) {
   });
 }
 
+test("el selector público de paradas permite zoom con la rueda y conserva la elección", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("https://tile.openstreetmap.org/**", route => route.abort());
+  await page.goto("/reservar?from=R%C3%ADo+Hermoso");
+  const search = page.locator(".public-trip-search");
+  await search.locator(".trip-search-field").filter({ has: page.locator('[data-campo="hacia"]') }).getByText("Ubicar en el mapa").click();
+  const dialog = page.getByRole("dialog", { name: "Parada de bajada" });
+  await dialog.getByRole("searchbox").fill("Falkner");
+  const map = dialog.getByRole("region", { name: "Mapa de las paradas" });
+  await expect(map.getByTitle("Falkner", { exact: true })).toBeVisible();
+  await map.hover();
+  const zoomedTiles = page.waitForRequest("https://tile.openstreetmap.org/13/**");
+  await page.mouse.wheel(0, -50);
+  await zoomedTiles;
+  await dialog.getByRole("button", { name: "Elegir parada" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(search.locator('[data-campo="hacia"]')).toContainText("Falkner");
+});
+
 test("reserva y cobra dos tramos intermedios desde el buscador", async ({ page }) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto("/");

@@ -69,7 +69,7 @@ export function RouteMapCanvas({ movements, present, at, selected, onSelect, hig
     let observer: ResizeObserver | undefined;
     void import("leaflet").then((L) => {
       if (disposed || !container.current) return;
-      map = L.map(container.current, { scrollWheelZoom: false }).setView([-39.8, -70.4], 7);
+      map = L.map(container.current, { scrollWheelZoom: true }).setView([-39.8, -70.4], 7);
       map.createPane("departurePreview").style.zIndex = "450";
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',

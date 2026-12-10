@@ -457,7 +457,7 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
         ) : null}
         <PickupMapSection hasPoint={Boolean(lugar.point)} disabled={deshabilitado}>
           <AirportDraggableMap point={lugar.point} approximate={lugar.approximate} precision={lugar.precision}
-            expanded={fromAdmin} scrollWheelZoom={fromAdmin} disabled={deshabilitado}
+            expanded={fromAdmin} disabled={deshabilitado}
             onMove={(point) => { markPoint(point); return true; }} onSelect={markPoint} />
         </PickupMapSection>
         {unified && lugar.point && !lugar.elegido && !outside ? (

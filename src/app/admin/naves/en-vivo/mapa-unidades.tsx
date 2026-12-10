@@ -46,7 +46,7 @@ export function MapaUnidades({ naves, recorridos, mostrar, seleccion, onSeleccio
     let observer: ResizeObserver | undefined;
     void import("leaflet").then((L) => {
       if (cancelado || !contenedor.current) return;
-      const map = L.map(contenedor.current, { scrollWheelZoom: false }).setView([-40.1579, -71.3534], 12);
+      const map = L.map(contenedor.current, { scrollWheelZoom: true }).setView([-40.1579, -71.3534], 12);
       // OSM estándar (sin API key) y el fondo se atenúa por CSS: así quedan las calles como referencia
       // pero el color de los recorridos gana. Los mapas claros de CARTO ahora exigen clave y meten marca.
       const capaPlanes = map.createPane("planes");

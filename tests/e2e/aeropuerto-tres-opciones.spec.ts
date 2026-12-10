@@ -24,6 +24,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await db.$disconnect(); });
 
 async function checkAirportChoices(page: Page, path: string, roundTrip: RegExp) {
+  await page.route("https://tile.openstreetmap.org/**", route => route.abort());
   await page.goto(path);
   const search = page.locator(".trip-search").first();
   const fromAdmin = path.startsWith("/admin/");
@@ -39,6 +40,11 @@ async function checkAirportChoices(page: Page, path: string, roundTrip: RegExp) 
   await pickup.getByRole("button", { name: "Ubicar en el mapa" }).click();
   const map = pickup.getByRole("region", { name: "Mapa del punto del traslado" });
   await expect(map.locator(".leaflet-control-zoom")).toBeVisible();
+  await map.hover();
+  const zoomedTiles = page.waitForRequest("https://tile.openstreetmap.org/15/**");
+  await page.mouse.wheel(0, -50);
+  await zoomedTiles;
+  await expect(map.locator(".leaflet-zoom-anim")).toHaveCount(0);
   await map.click({ position: { x: 150, y: 100 } });
   await expect(map.locator(".leaflet-marker-icon")).toBeVisible();
   await places.getByRole("link", { name: /Agregar vuelta/ }).click();

@@ -698,7 +698,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                     />
                   ) : (
                     <AirportDraggableMap point={pickupPoint} approximate={approximateAddress} precision={pickupPrecision}
-                      expanded={fromAdmin} scrollWheelZoom={fromAdmin} disabled={isSubmitting}
+                      expanded={fromAdmin} disabled={isSubmitting}
                       onMove={(point) => { markPickupPoint(point); return true; }} onSelect={markPickupPoint} />
                   )}
                 </PickupMapSection>
