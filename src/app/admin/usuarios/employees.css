@@ -29,13 +29,11 @@
   grid-template-columns: minmax(180px, 360px) minmax(150px, 240px) minmax(0, 1fr);
 }
 
-.employees-filter .form-actions,
-.employee-import-mapping .form-actions {
+.employees-filter .form-actions {
   align-items: center;
 }
 
-.employees-filter .form-actions p,
-.employee-import-mapping .form-actions p {
+.employees-filter .form-actions p {
   margin: 0;
 }
 
@@ -134,18 +132,9 @@
 
 .employee-table { max-width: 100%; overflow-x: auto; }
 
-.employee-import-mapping h2 { margin-bottom: 0; }
-.employee-import-review { border-inline-start: 3px solid #b47a31; padding: .7rem 1rem; background: #faf2e5; }
-.employee-import-review ul { margin: .25rem 0 0; padding-inline-start: 1rem; }
-.employee-import-table { max-height: 33rem; margin-block: .75rem; }
-.employee-import-table thead { background: var(--surface); position: sticky; top: 0; z-index: 1; }
-.employee-import-table tbody th { text-align: left; }
-.employee-import-table select { width: 100%; max-width: min(46vw, 32rem); padding: .4rem; }
-
 @media (max-width: 760px) {
   .admin-form-grid.employees-filter,
   .employee-day-layout { grid-template-columns: minmax(0, 1fr); }
-  .employee-import-table select { max-width: min(44vw, 32rem); }
 }
 
 @media (max-width: 660px) {

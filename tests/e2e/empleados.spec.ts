@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import ExcelJS from "exceljs";
 
 const url = process.env.E2E_DATABASE_URL;
 if (!url || process.env.E2E_ISOLATED_DATABASE !== "1") throw new Error("Se requiere una base de pruebas aislada.");
@@ -10,7 +9,7 @@ const db = new PrismaClient({ datasourceUrl: url });
 const calendar = "/admin/usuarios/calendario";
 test.afterAll(() => db.$disconnect());
 
-test("CRM conserva las jornadas al vincular una cuenta, cambiar su rol y reimportar la planilla", async ({ page }) => {
+test("CRM conserva las jornadas y el empleado vinculado registra sus días desde la app", async ({ page }) => {
   test.setTimeout(120_000);
   page.setDefaultTimeout(15_000);
   const token = randomUUID();
@@ -18,10 +17,12 @@ test("CRM conserva las jornadas al vincular una cuenta, cambiar su rol y reimpor
     data: { email: `empleados-${token}@example.test`, passwordHash: await bcrypt.hash(token, 4), role: "ADMIN", isActive: true }
   });
   const name = `Mecánico Prueba ${token}`;
-  const worker = await db.user.create({ data: { name, email: `taller-${token}@example.test`, role: "DRIVER" } });
+  const worker = await db.user.create({
+    data: { name, email: `taller-${token}@example.test`, role: "DRIVER", isActive: true, passwordHash: await bcrypt.hash(token, 4) }
+  });
   const date = new Date("2040-09-10");
-  const secondDate = new Date("2040-09-11");
-  const workDate = new Date("2040-09-12");
+  const editableDate = new Date("2026-01-04");
+  const protectedDate = new Date("2026-01-05");
   try {
     const login = await page.request.post("/api/v1/auth/login", { data: { email: admin.email, password: token } });
     expect(login.status()).toBe(200);
@@ -70,40 +71,35 @@ test("CRM conserva las jornadas al vincular una cuenta, cambiar su rol y reimpor
     await page.getByRole("button", { name: "Guardar jornada" }).click();
     await expect(page.getByText("No hay jornadas registradas para esta fecha.")).toBeVisible();
 
-    await db.employeeDay.create({ data: { employeeId: employee.id, date: workDate, status: "WORK", note: "Observación del CRM" } });
-    const workbook = new ExcelJS.Workbook();
-    const sheet = workbook.addWorksheet("Septiembre 2040");
-    sheet.addRows([
-      [name + " Septiembre 2040"], ["Fecha", "Viaje", null, "Vehículo"],
-      [date, "Taller", null, 17], [secondDate, "Vacaciones"], [workDate, "Traslado de personal", null, "14 y 153"]
-    ]);
-    const file = { name: "jornadas.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from(await workbook.xlsx.writeBuffer()) };
-
-    for (const expected of [1, 0]) {
-      await page.getByRole("link", { name: "Importar planilla" }).click();
-      await page.getByLabel("Archivo de jornadas").setInputFiles(file);
-      await page.getByRole("button", { name: "Revisar planilla" }).click();
-      await expect(page.getByRole("heading", { name: "Vista previa" })).toBeVisible();
-      await expect(page.getByLabel(`Ficha para ${name}`)).toHaveValue(employee.id);
-      await expect(page.getByLabel(`Ficha para ${name}`).locator("option:checked")).toContainText("Secretaria");
-      await page.getByRole("button", { name: "Importar jornadas" }).click();
-      await expect(page.getByText(new RegExp(`Jornadas importadas: ${expected}\\.`))).toBeVisible();
-    }
+    await expect(page.getByRole("link", { name: "Importar planilla" })).toHaveCount(0);
+    await db.employeeDay.create({ data: { employeeId: employee.id, date: protectedDate, status: "VACATION" } });
+    expect((await page.request.post("/api/v1/auth/login", { data: { email: worker.email, password: token } })).ok()).toBe(true);
+    await page.goto("/perfil");
+    await expect(page.getByRole("link", { name: "Mis jornadas" })).toBeVisible();
+    await page.goto("/perfil/jornadas?fecha=2026-01-04");
+    await page.getByLabel("Actividad realizada").fill("Atención en oficina");
+    await page.getByRole("button", { name: "Guardar jornada" }).click();
+    await expect(page.getByText("Tu jornada quedó guardada.")).toBeVisible();
+    await page.getByLabel("Actividad realizada").fill("Atención y reservas");
+    await page.getByRole("button", { name: "Guardar jornada" }).click();
+    await expect(page.getByRole("listitem").filter({ hasText: "Atención y reservas" })).toBeVisible();
+    await page.goto("/perfil/jornadas?fecha=2026-01-05");
+    await page.getByLabel("Actividad realizada").fill("Intento sobre un día aprobado");
+    await page.getByRole("button", { name: "Guardar jornada" }).click();
+    await expect(page.getByText("Esa fecha ya tiene una jornada registrada por administración.")).toBeVisible();
 
     expect(await db.employeeDay.findMany({
       where: { employeeId: employee.id }, orderBy: { date: "asc" },
-      select: { date: true, status: true, note: true, sourceActivity: true, sourceVehicle: true }
+      select: { date: true, status: true, activity: true, reportedByEmployee: true }
     })).toEqual([
-      { date, status: "UNSET", note: null, sourceActivity: null, sourceVehicle: null },
-      { date: secondDate, status: "VACATION", note: null, sourceActivity: null, sourceVehicle: null },
-      { date: workDate, status: "WORK", note: "Observación del CRM", sourceActivity: "Traslado de personal", sourceVehicle: "14 y 153" }
+      { date: editableDate, status: "WORK", activity: "Atención y reservas", reportedByEmployee: true },
+      { date: protectedDate, status: "VACATION", activity: null, reportedByEmployee: false },
+      { date, status: "UNSET", activity: null, reportedByEmployee: false }
     ]);
+    expect((await page.request.post("/api/v1/auth/login", { data: { email: admin.email, password: token } })).ok()).toBe(true);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${calendar}?mes=2040-09&empleado=${employee.id}`);
-    await page.getByRole("link", { name: /11 de septiembre de 2040, Vacaciones/ }).click();
-    await expect(day.getByRole("listitem")).toContainText("Vacaciones");
-    await page.getByRole("link", { name: /12 de septiembre de 2040, Trabajo/ }).click();
-    await expect(day.getByRole("listitem")).toContainText("Nave del servicio según planilla · 14 y 153");
+    await page.goto(`${calendar}?mes=2026-01&dia=2026-01-04&empleado=${employee.id}`);
+    await expect(day.getByRole("listitem")).toContainText("Atención y reservas");
     expect(await page.locator(".employee-month").evaluate((calendar) => calendar.scrollWidth <= calendar.clientWidth)).toBe(true);
   } finally {
     await db.employee.deleteMany({ where: { name } });

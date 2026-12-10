@@ -66,11 +66,15 @@ model EmployeeDay {
   date       DateTime @db.Date
   status     EmployeeDayStatus
   note       String?
-  sourceActivity String?
+  activity      String? @map("sourceActivity")
   sourceVehicle  String?
+  vehicleId String?
+  vehicle   Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  reportedByEmployee Boolean @default(false)
 
   @@id([employeeId, date])
   @@index([date])
+  @@index([vehicleId])
 }
 
 model EmployeeImportName {
@@ -247,6 +251,7 @@ model Vehicle {
   /// Chofer a cargo de la nave fuera del horario de servicio.
   overnightDriverId String? @unique
   overnightDriver User? @relation("VehicleOvernightDriver", fields: [overnightDriverId], references: [id], onDelete: SetNull)
+  employeeDays EmployeeDay[]
   seats        Seat[]
   schedules    Schedule[]
   scheduleUnits ScheduleUnit[]

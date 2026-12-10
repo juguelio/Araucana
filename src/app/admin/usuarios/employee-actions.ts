@@ -3,7 +3,7 @@
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { EMPLOYEE_CALENDAR_PATH, EMPLOYEES_PATH, calendarHref, employeeDayLabels, employeeDayRange, employeeDayStatuses } from "@/lib/admin/employee-calendar";
+import { EMPLOYEE_CALENDAR_PATH, EMPLOYEE_REPORT_PATH, EMPLOYEES_PATH, calendarHref, employeeDayLabels, employeeDayRange, employeeDayStatuses } from "@/lib/admin/employee-calendar";
 import { recordAudit } from "@/lib/audit/record";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -48,6 +48,8 @@ export async function saveEmployeeDays(context: { date: string; employee: string
   const to = String(form.get("to") || from);
   const status = employeeDayStatuses.find((value) => value === form.get("status"));
   const note = String(form.get("note") ?? "").trim();
+  const activity = String(form.get("activity") ?? "").trim();
+  const vehicleId = status === "WORK" ? String(form.get("vehicleId") ?? "") || null : null;
   const days = employeeDayRange(from, to);
   const done = (notice: string, date = context.date, focus = "") => {
     const selected = fechaUTC(date) ? date : "";
@@ -59,27 +61,32 @@ export async function saveEmployeeDays(context: { date: string; employee: string
     }, "#jornadas-del-dia"));
   };
 
-  if (!employeeId || !days || !status || note.length > 300) {
-    return done("Elegí un empleado, un estado y un rango de hasta 366 días.", context.date, employeeId);
+  if (!employeeId || !days || !status || note.length > 300 || activity.length > 500) {
+    return done("Revisá el empleado, el estado, el rango de hasta 366 días y la longitud de los campos.", context.date, employeeId);
   }
   const saved = await prisma.$transaction(async (tx) => {
     const employee = await tx.employee.findUnique({ where: { id: employeeId }, select: { name: true } });
-    if (!employee) return false;
-    // UNSET conserva la decisión de quitar el registro ante una futura reimportación.
+    if (!employee) return "missing";
+    if (vehicleId && !await tx.vehicle.findUnique({ where: { id: vehicleId }, select: { id: true } })) return "vehicle";
+    // UNSET conserva la decisión de quitar la jornada frente a una nueva carga del empleado.
     const storedNote = status === "UNSET" ? null : note || null;
+    const storedActivity = status === "WORK" ? activity || null : null;
     const rows = days.map((date) =>
-      Prisma.sql`(${employeeId}, ${date.toISOString().slice(0, 10)}::date, ${status}::"EmployeeDayStatus", ${storedNote})`);
+      Prisma.sql`(${employeeId}, ${date.toISOString().slice(0, 10)}::date, ${status}::"EmployeeDayStatus", ${storedNote}, ${storedActivity}, ${vehicleId})`);
     await tx.$executeRaw`
-      INSERT INTO "EmployeeDay" ("employeeId", "date", "status", "note") VALUES ${Prisma.join(rows)}
-      ON CONFLICT ("employeeId", "date") DO UPDATE SET "status" = EXCLUDED."status", "note" = EXCLUDED."note"
+      INSERT INTO "EmployeeDay" ("employeeId", "date", "status", "note", "sourceActivity", "vehicleId") VALUES ${Prisma.join(rows)}
+      ON CONFLICT ("employeeId", "date") DO UPDATE SET "status" = EXCLUDED."status", "note" = EXCLUDED."note",
+        "sourceActivity" = EXCLUDED."sourceActivity", "vehicleId" = EXCLUDED."vehicleId", "reportedByEmployee" = false
     `;
     await recordAudit(tx, {
       actor, action: "UPDATE", entity: "EMPLOYEE", entityId: employeeId, entityLabel: employee.name,
       summary: `Calendario laboral · ${from}${from === to ? "" : ` al ${to}`} · ${employeeDayLabels[status]}`
     });
-    return true;
+    return "saved";
   });
+  if (saved === "missing") return done("No se encontró el empleado.");
+  if (saved === "vehicle") return done("La nave elegida ya no está disponible.", context.date, employeeId);
   revalidatePath(EMPLOYEE_CALENDAR_PATH);
-  return saved ? done(days.length === 1 ? "Jornada guardada." : `${days.length} jornadas guardadas.`, from)
-    : done("No se encontró el empleado.");
+  revalidatePath(EMPLOYEE_REPORT_PATH);
+  return done(days.length === 1 ? "Jornada guardada." : `${days.length} jornadas guardadas.`, from);
 }

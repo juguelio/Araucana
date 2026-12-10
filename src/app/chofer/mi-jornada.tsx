@@ -2,6 +2,8 @@
 
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { EMPLOYEE_REPORT_PATH } from "@/lib/admin/employee-calendar";
 import type { ServicioApp } from "@/lib/driver/jornada-app-types";
 import { borrarCopia } from "./almacen";
 import { claveServicio, diaLocal, enHorario, hora, nombreNave } from "./estado-jornada";
@@ -71,6 +73,7 @@ export function MiJornada({ identidad }: { identidad: string | null }) {
       {hoja && <button className="jc-volver" onClick={volver}>← Mi jornada</button>}
       <div className="jc-titulo"><h1>{hoja ? "Hoja de ruta" : "Mi jornada"}</h1>
         <span>{hoja ? largoFmt.format(new Date(hoja.fecha + "T12:00:00Z")) : hoy ? largoFmt.format(new Date(hoy + "T12:00:00Z")) : ""}</span></div>
+      {identidad && !hoja && <Link className="ghost-button" href={EMPLOYEE_REPORT_PATH}>Registrar jornada trabajada</Link>}
       <div className="jc-sync" role="status">
         <span>{datos ? (alDia ? "Actualizado" : "Copia guardada") + " · " + new Date(datos.sincronizada).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) : mensaje ? "Jornada sin descargar" : "Consultando tu jornada"}</span>
         {datos && <button onClick={actualizar}>Actualizar</button>}

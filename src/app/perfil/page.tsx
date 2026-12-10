@@ -5,6 +5,7 @@ import { LogoutButton } from "@/app/admin/logout-button";
 import { getDefaultPathForRole } from "@/lib/auth/roles";
 import { getAppUserFromToken } from "@/lib/auth/service";
 import { prisma } from "@/lib/db/prisma";
+import { EMPLOYEE_REPORT_PATH } from "@/lib/admin/employee-calendar";
 import { PasswordForm, ProfileForm } from "./profile-forms";
 import "./profile.css";
 
@@ -19,7 +20,7 @@ export default async function ProfilePage() {
 
   const account = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { passwordHash: true, googleSub: true }
+    select: { passwordHash: true, googleSub: true, employee: { select: { id: true } } }
   });
   if (!account) redirect("/login");
 
@@ -44,6 +45,7 @@ export default async function ProfilePage() {
         )}
       </div>
       <div className="profile-actions">
+        {user.isActive && account.employee && <Link className="ghost-button" href={EMPLOYEE_REPORT_PATH}>Mis jornadas</Link>}
         {panelPath !== "/" ? (
           <Link className="button" href={panelPath}>{user.isActive ? "Ir al panel" : "Ver estado de acceso"}</Link>
         ) : null}

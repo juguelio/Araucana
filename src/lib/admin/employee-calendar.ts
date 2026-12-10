@@ -3,7 +3,7 @@ import { fechaUTC } from "@/lib/school-runs/week";
 
 export const EMPLOYEES_PATH = "/admin/usuarios/personal";
 export const EMPLOYEE_CALENDAR_PATH = "/admin/usuarios/calendario";
-export const EMPLOYEE_IMPORT_PATH = "/admin/usuarios/importar";
+export const EMPLOYEE_REPORT_PATH = "/perfil/jornadas";
 
 export const employeeDayLabels: Record<EmployeeDayStatus, string> = {
   WORK: "Trabajo",
