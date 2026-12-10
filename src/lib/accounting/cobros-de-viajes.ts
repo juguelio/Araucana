@@ -4,6 +4,7 @@ import type { AccountingIncomeItem, AccountingPeriod } from "./types";
 
 type Cobro = {
   tripId: string; client: string; currency: string; destination: string; status: string;
+  serviceDate?: Date;
   indice: number; pago: { id?: string; date?: string; amount?: string; kind?: string; method?: string; note?: string };
   vehicleId: string | null; vehicleName: string | null; driverId: string | null; driverName: string | null;
 };
@@ -18,7 +19,7 @@ export function ingresoDeCobro(row: Cobro): AccountingIncomeItem | null {
   return {
     id: `viaje:${row.tripId}:${row.indice}`, tripId: row.tripId, source: "special-trip", code: row.client,
     description: [row.client, tipo, pago.method, pago.note, destino].filter(Boolean).join(" · "),
-    amountCents: importe, currency: row.currency, occurredAt: fecha,
+    amountCents: importe, currency: row.currency, occurredAt: fecha, departureAt: row.serviceDate,
     vehicleId: row.vehicleId ?? "sin-nave", vehicleName: row.vehicleName ?? "Sin nave individualizada",
     driverId: row.driverId, driverName: row.driverName, routeFrom: "Viaje especial", routeTo: destino,
     routeLabel: `Viaje especial · ${destino}`, status: row.status, paymentStatus: tipo,
@@ -29,7 +30,7 @@ export function ingresoDeCobro(row: Cobro): AccountingIncomeItem | null {
 /** Un ingreso por cobro fechado. El día es el escrito en la seña/pago, incluso si el viaje sale otro mes. */
 export async function cobrosDeViajes(period: AccountingPeriod, vehicleId?: string) {
   const filas = await prisma.$queryRaw<Cobro[]>`
-    SELECT t.id AS "tripId", t.client, t.currency, t.status, t."destinationSearch" AS destination,
+    SELECT t.id AS "tripId", t.client, t.currency, t.status, t."serviceDate", t."destinationSearch" AS destination,
       p.valor AS pago, p.ordinal::int AS indice, equipo."vehicleId", v.name AS "vehicleName",
       equipo."driverId", COALESCE(u.name, u.email) AS "driverName"
     FROM "SpecialTrip" t

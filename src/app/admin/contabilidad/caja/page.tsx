@@ -7,10 +7,11 @@ import { SIN_MEDIO } from "@/lib/accounting/caja";
 import { medios } from "@/lib/accounting/caja-detalle";
 import { leerPagina } from "@/lib/admin/list-order";
 import { datosCaja } from "./data";
-import { Actividad, Arqueo, Matriz } from "./desglose";
+import { Actividad, Arqueo, esServicioDesplegable, Matriz } from "./desglose";
 import { Detalle, DetalleActividad } from "./detalle";
 import { FechaCaja } from "./fecha-caja";
 import { VuelosCaja } from "./vuelos";
+import { ViajesCaja } from "./viajes";
 import { cantidad, formatearImportes, Icono, type Enlace } from "./presentacion";
 import { enlaceCaja, periodoCaja, vistas, type VistaCaja } from "./periodo";
 import s from "./caja.module.css";
@@ -30,21 +31,26 @@ export default async function CajaPage({ searchParams }: {
   const grupo = valor("grupo");
   const pagina = leerPagina(query.pagina);
   const actividad = vista === "servicios" && (grupo === "concesiones" || grupo === "excursiones");
-  const vuelos = vista === "servicios" && grupo === "aeropuerto";
+  const servicioDesplegado = vista === "servicios" && esServicioDesplegable(grupo) ? grupo : undefined;
   const medio = medios.find(m => m === query.medio) ?? "";
   const vuelo = valor("vuelo");
+  const viaje = valor("viaje");
   const pago = medios.find(m => m === query.pago && (!medio || m === medio));
-  const detalle = !!grupo && !actividad && (!vuelos || !!(vuelo && pago));
+  const detalle = Boolean(grupo && !actividad && (!servicioDesplegado || ((vuelo || viaje) && pago)));
   const datos = await datosCaja(periodo, valor("moneda"), { detalle, conCobradores: vista === "choferes" || (detalle && grupo !== "confirmadas") });
   const { resumen, monedas } = datos;
   const { saldo, moneda, total, cantidadEgresos, confirmadas } = resumen;
   const plata = formatearImportes(moneda);
-  const seleccion = { vista, moneda, ...(vuelos && { grupo, medio }) };
+  const seleccion = { vista, moneda, ...(servicioDesplegado && { grupo: servicioDesplegado, medio }) };
   const enlace: Enlace = (cambios = {}, ancla = "desglose") =>
-    enlaceCaja(fecha, { vista, moneda, ...cambios }) + "#" + encodeURIComponent(ancla);
+    enlaceCaja(fecha, { vista, moneda, ...cambios }) + (ancla ? "#" + encodeURIComponent(ancla) : "");
   const titulo = vista === "medios" ? "Arqueo por medio de pago" : vista === "choferes" ? "Cobros por chofer" : "Cobros por servicio";
   const sinDatos = !resumen.movimientos.length && !confirmadas.length;
   const props = { resumen, enlace, plata };
+  const abrirFichas = isAdminRole(actor.role);
+  const detalleDesplegado = servicioDesplegado === "aeropuerto"
+    ? <VuelosCaja {...props} {...{ periodo, medio, vuelo, pago, pagina, abrirFichas }} />
+    : servicioDesplegado && <ViajesCaja {...props} {...{ medio, viaje, pago, pagina, abrirFichas }} grupo={servicioDesplegado} />;
 
   return <AdminShell role={actor.role} eyebrow="Contabilidad" title="Caja" action={
     <>
@@ -96,18 +102,17 @@ export default async function CajaPage({ searchParams }: {
         {(Object.keys(vistas) as VistaCaja[]).map(v => <Link key={v} aria-current={vista === v ? "page" : undefined}
           href={enlaceCaja(fecha, { vista: v, moneda })} prefetch={false} scroll={false}>{vistas[v]}</Link>)}
       </nav>
-      <section className={s.panel} aria-label={vuelos ? "Aeropuerto por vuelo" : titulo}>
-        {vuelos ? <VuelosCaja {...props} periodo={periodo} medio={medio} vuelo={vuelo} pago={pago}
-          pagina={pagina} abrirFichas={isAdminRole(actor.role)} />
-          : actividad ? <DetalleActividad grupo={grupo} periodo={periodo} datos={datos} pagina={pagina} enlace={enlace} plata={plata} />
-          : grupo ? <Detalle {...props} vista={vista} grupo={grupo} medio={medio} pagina={pagina} abrirFichas={isAdminRole(actor.role)} />
+      <section className={s.panel} aria-label={titulo}>
+        {actividad ? <DetalleActividad grupo={grupo} periodo={periodo} datos={datos} pagina={pagina} enlace={enlace} plata={plata} />
+          : grupo && !servicioDesplegado ? <Detalle {...props} {...{ vista, grupo, medio, pagina, abrirFichas }} />
           : <>
             <header className={s.cabecera}><h2>{titulo}</h2><span>Importes en {moneda}</span></header>
             {sinDatos && vista === "servicios" && <p className={s.vacio}>Sin movimientos en este día.</p>}
-            {vista === "medios" ? <Arqueo {...props} /> : <Matriz {...props} choferes={vista === "choferes"} />}
+            {vista === "medios" ? <Arqueo {...props} /> : <Matriz {...props} choferes={vista === "choferes"}
+              desplegado={servicioDesplegado && { grupo: servicioDesplegado, contenido: detalleDesplegado }} />}
           </>}
       </section>
-      {vista === "servicios" && !grupo && <Actividad datos={datos} enlace={enlace} plata={plata} />}
+      {vista === "servicios" && (!grupo || servicioDesplegado) && <Actividad datos={datos} enlace={enlace} plata={plata} />}
       <p className={s.criterio}>El saldo suma los cobros registrados en este día, menos los egresos vigentes.
         {!!confirmadas.length && <> El saldo contable con las reservas confirmadas sin pago es {plata(saldo.saldoCents + resumen.importeConfirmado)}.</>}
       </p>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment, type ReactNode } from "react";
 import { etiquetaMedio, medios, type GrupoCaja, type ResumenCaja, type TotalesCobros } from "@/lib/accounting/caja-detalle";
 import { SIN_MEDIO } from "@/lib/accounting/caja";
 import { cantidad, Icono, type Enlace, type Importe } from "./presentacion";
@@ -19,13 +20,29 @@ export function Distribucion({ grupo }: { grupo: TotalesCobros }) {
   </span>;
 }
 
-export function Matriz({ resumen, enlace, plata, choferes }: Props & { choferes: boolean }) {
+export const serviciosDesplegables = ["aeropuerto", "publico", "especiales"] as const;
+
+export function esServicioDesplegable(grupo: string): grupo is (typeof serviciosDesplegables)[number] {
+  return serviciosDesplegables.some(servicio => servicio === grupo);
+}
+
+export function FilaDesplegada({ id, columnas, children }: { id: string; columnas: number; children: ReactNode }) {
+  return <tr className={s.filaDesplegada}>
+    <td colSpan={columnas}><div id={id} className={s.desplegado}>{children}</div></td>
+  </tr>;
+}
+
+export function Matriz({ resumen, enlace, plata, choferes, desplegado }: Props & {
+  choferes: boolean; desplegado?: { grupo: string; contenido: ReactNode };
+}) {
   const grupos = choferes ? resumen.porChofer : resumen.porServicio;
   const conductores = grupos.filter(g => g.tipo === "chofer");
   const columnas = columnasDeCobros(resumen.total);
   function fila(g: GrupoCaja) {
     const total = g.tipo === "total";
-    const abrir = g.cantidad > 0 || g.id === "aeropuerto";
+    const desplegable = !choferes && esServicioDesplegable(g.id);
+    const expandido = desplegable && desplegado?.grupo === g.id;
+    const abrir = g.cantidad > 0 || desplegable;
     const nombre = <span className={s.nombre}>
       {!total && <span className={s.simbolo} data-tipo={g.tipo}>
         <Icono nombre={choferes ? (g.tipo === "oficina" ? "oficina" : g.tipo === "chofer" ? "persona" : "aviso")
@@ -34,23 +51,32 @@ export function Matriz({ resumen, enlace, plata, choferes }: Props & { choferes:
       <span>{g.nombre}<small>{cantidad(g.cantidad, "cobro")}</small></span>
     </span>;
     const importe = <span className={s.totalFila}>{plata(g.importe)}<Distribucion grupo={g} /></span>;
-    const href = enlace({ grupo: g.id });
-    return <tr key={g.id} data-inactivo={!g.cantidad || undefined}>
-      <th scope="row">{abrir ? <Link className={s.abrir} aria-label={`Ver cobros de ${g.nombre}`} href={href} prefetch={false}>
+    const href = enlace(expandido ? {} : { grupo: g.id }, desplegable ? "" : undefined);
+    const idDetalle = "detalle-servicio-" + g.id;
+    const atributos = { "aria-expanded": desplegable ? expandido : undefined, "aria-controls": expandido ? idDetalle : undefined };
+    return <Fragment key={g.id}>
+    <tr data-inactivo={!g.cantidad || undefined} data-expandido={expandido || undefined}>
+      <th scope="row">{abrir ? <Link className={s.abrir + (desplegable ? " " + s.activarFila : "")} aria-label={`Ver cobros de ${g.nombre}`}
+        href={href} prefetch={false} scroll={desplegable ? false : undefined} {...atributos}>
         {nombre}
+        {desplegable && <Icono nombre="desplegar" />}
       </Link> : nombre}</th>
       {columnas.map(m => {
         const valor = g.porMedio.get(m);
         return <td key={m} data-vacio={valor === undefined || undefined}>
           <span className={s.etiqueta}><i data-medio={m} />{etiquetaMedio(m)}</span>
-          {valor !== undefined ? <Link href={enlace({ grupo: g.id, medio: m })} prefetch={false}
+          {valor !== undefined ? <Link href={enlace({ grupo: g.id, medio: m }, desplegable ? "" : undefined)}
+            prefetch={false} scroll={desplegable ? false : undefined}
             aria-label={`${g.nombre} · ${etiquetaMedio(m)} · ${plata(valor)}`}>{plata(valor)}</Link> : "—"}
         </td>;
       })}
-      <td className={s.ultimo}>{abrir ? <Link href={href} prefetch={false} aria-label={`Detalle de ${g.nombre} · ${plata(g.importe)}`}>
-        {importe}<Icono nombre="siguiente" />
+      <td className={s.ultimo}>{abrir ? <Link href={href} prefetch={false} scroll={desplegable ? false : undefined}
+        aria-label={`Detalle de ${g.nombre} · ${plata(g.importe)}`} {...atributos}>
+        {importe}<Icono nombre={desplegable ? "desplegar" : "siguiente"} />
       </Link> : importe}</td>
-    </tr>;
+    </tr>
+    {expandido && <FilaDesplegada id={idDetalle} columnas={columnas.length + 2}>{desplegado.contenido}</FilaDesplegada>}
+    </Fragment>;
   }
   return <>
     {choferes && (conductores.length ? <p className={s.nota}>

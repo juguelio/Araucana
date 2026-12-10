@@ -50,6 +50,7 @@ export type MovimientoCaja = {
   id: string; fecha: string; hora?: string; concepto: string; referencia: string; importe: number;
   tipo: "cobro" | "egreso" | "confirmada"; medio: string; medioOriginal?: string | null;
   servicio?: Servicio; cobrador?: Cobrador; href?: string; cancelado?: boolean;
+  viaje?: { id: string; nombre: string; detalle?: string; salida?: Date };
 };
 
 const hora = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Salta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -57,6 +58,19 @@ const hora = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Sal
 function detalleIngreso(i: AccountingIncomeItem, cobradores: Map<string, Cobrador>): MovimientoCaja {
   const reserva = i.source === "reservation";
   const cobrado = !reserva || i.paymentStatus === "APPROVED";
+  const servicio = servicioDeCaja(i);
+  let viaje: MovimientoCaja["viaje"];
+  if (servicio === "publico") {
+    const ruta = rutaCorta(i.routeFrom, i.routeTo);
+    viaje = {
+      id: i.scheduleId ? "salida:" + i.scheduleId : "ruta:" + (i.routeId || i.routeLabel),
+      nombre: ruta,
+      detalle: i.scheduleId ? i.vehicleName : "Sin salida asignada",
+      salida: i.departureAt
+    };
+  } else if (servicio === "especiales") {
+    viaje = { id: i.tripId || i.id, nombre: i.code, detalle: i.routeTo, salida: i.departureAt };
+  }
   return {
     id: i.id, tipo: cobrado ? "cobro" : "confirmada", fecha: fechaDelIngreso(i),
     hora: reserva ? hora.format(i.occurredAt) : undefined,
@@ -64,7 +78,7 @@ function detalleIngreso(i: AccountingIncomeItem, cobradores: Map<string, Cobrado
     referencia: reserva ? [i.shortCode || codigoCorto(i.code), rutaCorta(i.routeFrom, i.routeTo)].join(" · ")
       : [i.paymentStatus, i.routeTo].filter(Boolean).join(" · "),
     href: reserva ? "/admin/reservas/" + encodeURIComponent(i.code) : i.tripId ? "/admin/viajes-especiales/" + encodeURIComponent(i.tripId) : undefined,
-    importe: i.amountCents, servicio: servicioDeCaja(i), cancelado: i.status === "CANCELLED",
+    importe: i.amountCents, servicio, viaje, cancelado: i.status === "CANCELLED",
     cobrador: cobrado ? (reserva && cobradores.get(i.id)) || sinDato : undefined,
     medio: normalizarMedio(i.method), medioOriginal: i.method
   };
@@ -97,6 +111,24 @@ export function sumarCobro(g: TotalesCobros, m: MovimientoCaja) {
   g.cantidad++;
   g.importe += m.importe;
   g.porMedio.set(m.medio, (g.porMedio.get(m.medio) ?? 0) + m.importe);
+}
+
+export function cobrosPorViaje(movimientos: MovimientoCaja[], servicio: "publico" | "especiales", medio: string) {
+  type GrupoViaje = NonNullable<MovimientoCaja["viaje"]> & TotalesCobros & { cobros: MovimientoCaja[] };
+  const viajes = new Map<string, GrupoViaje>();
+  const total = totalesVacios();
+  for (const cobro of movimientos) {
+    if (cobro.tipo !== "cobro" || cobro.servicio !== servicio || !cobro.viaje || (medio && cobro.medio !== medio)) continue;
+    const viaje = viajes.get(cobro.viaje.id) ?? { ...cobro.viaje, ...totalesVacios(), cobros: [] };
+    sumarCobro(viaje, cobro);
+    sumarCobro(total, cobro);
+    viaje.cobros.push(cobro);
+    viajes.set(viaje.id, viaje);
+  }
+  const filas = [...viajes.values()].sort((a, b) =>
+    (a.salida?.getTime() ?? Number.MAX_SAFE_INTEGER) - (b.salida?.getTime() ?? Number.MAX_SAFE_INTEGER) ||
+    a.nombre.localeCompare(b.nombre, "es") || a.id.localeCompare(b.id));
+  return { filas, total };
 }
 
 export function resumenDeCaja(ingresos: AccountingIncomeItem[], gastos: AccountingExpenseRecord[], moneda: string, cobradores: Map<string, Cobrador>) {

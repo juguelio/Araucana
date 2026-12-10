@@ -30,6 +30,10 @@ test.beforeAll(async () => {
     { id: id + "C", number: "AR1660", direction: "ARRIVAL", origin: "COR", destination: "CPC", scheduledAt: fecha(9) }
   ];
   await db.flight.createMany({ data: vuelos });
+  await db.schedule.createMany({ data: ["08:30", "17:00"].map((horario, i) => {
+    const departureAt = new Date(dia(4) + "T" + horario + ":00-03:00");
+    return { id: `${id}-salida-${i}`, routeId: id + "1", departureAt, arrivalAt: new Date(departureAt.getTime() + 3600000) };
+  }) });
   const pagos = [
     [0, "Efectivo", 45000, 3], [0, "Transferencia", 52500, 3], [0, "Tarjeta de crédito", 69500, 0],
     [0, "Efectivo", 30000, 4], [1, "TR", 56000, 0], [1, "EF", 22500, 4], [1, null, 13000, null],
@@ -51,6 +55,7 @@ test.beforeAll(async () => {
         ? { direction: "ARRIVAL", serviceDate: fecha(3), flightNumber: "JA3182" }
         : { direction: vuelo.direction, serviceDate: vuelo.scheduledAt, flightNumber: vuelo.number, flight: { connect: { id: vuelo.id } } } },
       route: { connect: { id: id + servicio } },
+      schedule: i === 4 || i === 5 ? { connect: { id: `${id}-salida-${i - 4}` } } : undefined,
       passenger: { create: { id: id + i, firstName: ["Luisa", "Marcos", "Lucía", "Gabriel"][i % 4], lastName: "Lagos",
         phone: "", documentType: "DNI", documentId: id + i, email: "" } },
       payment: metodo === "pendiente" ? undefined : { create: { method: metodo === "USD" ? "Efectivo" : metodo,
@@ -85,6 +90,7 @@ test.afterAll(async () => {
   await db.excursion.deleteMany({ where });
   await db.specialTrip.deleteMany({ where });
   await db.reservation.deleteMany({ where });
+  await db.schedule.deleteMany({ where });
   await db.flight.deleteMany({ where });
   await db.passenger.deleteMany({ where });
   await db.travelRoute.deleteMany({ where });
@@ -122,11 +128,20 @@ test("Caja separa lo cobrado de las confirmaciones, las ventas y los recorridos"
 test("Aeropuerto abre los totales por vuelo y solo llega a las reservas al seleccionar un medio de ese vuelo", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1020 });
   await entrar(page);
-  await page.getByRole("link", { name: "Ver cobros de Aeropuerto" }).click();
+  const servicios = page.getByRole("table", { name: "Cobros por servicio y medio de pago" });
+  const aeropuerto = servicios.getByRole("link", { name: "Ver cobros de Aeropuerto" });
+  await aeropuerto.click();
   const tabla = page.getByRole("region", { name: "Vuelos agrupados por fecha" });
   const diaElegido = page.getByRole("region", { name: "Vuelos del 04 dic 2041", exact: true });
   const diaAnterior = page.getByRole("region", { name: "Vuelos del 03 dic 2041", exact: true });
   const total = page.getByLabel("Total Aeropuerto", { exact: true });
+  await expect(aeropuerto).toHaveAttribute("aria-expanded", "true");
+  await expect(servicios.locator('tr[data-expandido] + tr').getByRole("region", { name: "Vuelos agrupados por fecha" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Resumen de caja en ARS" })).toContainText("624.500,00");
+  await aeropuerto.click();
+  await expect(tabla).toHaveCount(0);
+  await expect(aeropuerto).toHaveAttribute("aria-expanded", "false");
+  await aeropuerto.click();
   await expect(tabla.locator("section")).toHaveCount(2);
   await expect(tabla.locator("section").first()).toHaveAttribute("aria-label", "Vuelos del 04 dic 2041");
   await expect(diaElegido.getByRole("table").locator("tbody tr")).toHaveCount(2);
@@ -141,11 +156,11 @@ test("Aeropuerto abre los totales por vuelo y solo llega a las reservas al selec
   await tabla.getByRole("link", { name: /AR1656.*Transferencia/ }).click();
   const reservas = page.getByRole("table", { name: "Reservas del vuelo" });
   await expect(page.getByRole("heading", { name: "AR1656 · Transferencia" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Aeropuerto por vuelo" })).toContainText(/2 reservas.*82\.500,00/);
+  await expect(diaElegido).toContainText(/2 reservas.*82\.500,00/);
   await expect(reservas).toContainText(/Marcos Lagos.*Transferencia.*Ana Ríos.*52\.500,00/);
   await expect(reservas).toContainText(/Lucía Lagos.*Transferencia.*Ana Ríos.*30\.000,00/);
   await expect(reservas.locator("tbody tr")).toHaveCount(2);
-  await page.getByRole("link", { name: "Volver a vuelos" }).click();
+  await page.getByRole("link", { name: "Cerrar detalle" }).click();
   await expect(tabla.locator("tbody tr")).toHaveCount(3);
   const vueloActual = tabla.locator('tr[aria-current="location"]');
   await expect(vueloActual).toContainText("AR1656");
@@ -157,7 +172,7 @@ test("Aeropuerto abre los totales por vuelo y solo llega a las reservas al selec
   await tabla.getByRole("link", { name: /AR1656.*Efectivo/ }).click();
   await expect(reservas).toContainText("Luisa Lagos");
   await expect(reservas).not.toContainText(/Marcos Lagos|Gabriel Lagos/);
-  await page.getByRole("link", { name: "Volver a vuelos" }).click();
+  await page.getByRole("link", { name: "Cerrar detalle" }).click();
   await expect(tabla.locator("tbody tr")).toHaveCount(2);
   await page.getByRole("link", { name: "Todos", exact: true }).click();
   await page.getByRole("navigation", { name: "Filtrar vuelos por medio de pago" }).getByRole("link", { name: /^Transferencia/ }).click();
@@ -170,12 +185,43 @@ test("Aeropuerto abre los totales por vuelo y solo llega a las reservas al selec
   await expect(reservas.locator("tbody tr")).toHaveCount(1);
   await expect(reservas).toContainText("8.000,00");
   await expect(reservas).not.toContainText("52.500,00");
-  await page.getByRole("link", { name: "Volver a vuelos" }).click();
+  await page.getByRole("link", { name: "Cerrar detalle" }).click();
   await expect(diaAnterior.locator('tr[aria-current="location"]')).toBeInViewport();
   await page.getByRole("link", { name: "Todos", exact: true }).click();
   await page.getByRole("link", { name: "USD", exact: true }).click();
   await expect(total).toContainText(/225,00.*1 cobro/);
   await expect(tabla).not.toContainText("45.000,00");
+});
+
+test("Servicio público y Viajes especiales muestran sus cobros por salida o viaje en el mismo listado", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await entrar(page);
+  const servicios = page.getByRole("table", { name: "Cobros por servicio y medio de pago" });
+  const publico = servicios.getByRole("link", { name: "Ver cobros de Servicio público" });
+  await publico.click();
+  const salidas = servicios.getByRole("table", { name: "Cobros por salida y medio de pago" });
+  await expect(salidas.getByRole("row").filter({ hasText: "08:30" })).toContainText("56.000,00");
+  await expect(salidas.getByRole("row").filter({ hasText: "17:00" })).toContainText("22.500,00");
+  await expect(salidas.getByRole("row").filter({ hasText: "Sin salida asignada" })).toContainText("13.000,00");
+  await expect(salidas.locator("tfoot")).toContainText("91.500,00");
+  await salidas.getByRole("link", { name: /08:30.*Transferencia/ }).click();
+  const detalle = servicios.getByRole("table", { name: "Detalle de movimientos" });
+  await expect(detalle).toContainText(/Luisa Lagos.*Transferencia.*56\.000,00/);
+  await expect(detalle.locator("tbody tr")).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  const especiales = servicios.getByRole("link", { name: "Ver cobros de Viajes especiales" });
+  await especiales.click();
+  await expect(publico).toHaveAttribute("aria-expanded", "false");
+  await expect(salidas).toHaveCount(0);
+  const viajes = servicios.getByRole("table", { name: "Cobros por viaje y medio de pago" });
+  await expect(viajes.getByRole("row").filter({ hasText: "Circuito de los Lagos" })).toContainText(/22 dic 2041.*Neuquén.*85\.000,00.*110\.000,00.*35\.000,00.*230\.000,00/s);
+  await viajes.getByRole("link", { name: /Circuito de los Lagos.*Otro/ }).click();
+  await expect(detalle).toContainText(/voucher.*35\.000,00/);
+  await expect(detalle.locator("tbody tr")).toHaveCount(1);
+  expect(new URL(page.url()).pathname).toBe("/admin/contabilidad/caja");
+  await expect(page.getByRole("region", { name: "Resumen de caja en ARS" })).toContainText("624.500,00");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("el contador consulta vuelos en el celular incluso en días sin ingresos", async ({ page }) => {
@@ -234,7 +280,9 @@ test("el contador consulta desde el celular sin enlaces de gestión y secretarí
 test("la fecha y las flechas consultan un día argentino y los enlaces viejos tampoco amplían el período", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await entrar(page);
-  await page.getByRole("link", { name: "Por chofer", exact: true }).click();
+  const choferes = page.getByRole("link", { name: "Por chofer", exact: true });
+  await choferes.click();
+  await expect(choferes).toHaveAttribute("aria-current", "page");
   await page.getByRole("link", { name: "Día siguiente" }).click();
   await expect(page).toHaveURL(/fecha=2041-12-05&vista=choferes/);
   await expect(page.getByRole("table")).toContainText(/Ana Ríos.*7\.000,00/);

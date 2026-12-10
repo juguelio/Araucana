@@ -59,6 +59,7 @@ export type AccountingPeriod = {
 export type AccountingReservationRecord = {
   id: string;
   code: string;
+  routeId?: string | null;
   shortCode?: string;
   bookingMode?: string;
   airportDetails?: { id: string } | null;
@@ -83,6 +84,7 @@ export type AccountingReservationRecord = {
   } | null;
   schedule: {
     id: string;
+    departureAt?: Date;
     vehicle: {
       id: string;
       name: string;
@@ -140,6 +142,9 @@ export type AccountingIncomeItem = {
   shortCode?: string;
   passengerName?: string;
   tripId?: string;
+  routeId?: string | null;
+  scheduleId?: string;
+  departureAt?: Date;
   code: string;
   description: string;
   amountCents: number;

@@ -70,9 +70,21 @@
 .panel thead th { background: #f3f5f0; color: var(--ink-soft); padding-block: 12px; font-size: 12px; font-weight: 650; }
 .panel tbody tr:hover { background: #f7f9f4; }
 .panel tfoot { background: #edf3ee; color: var(--primary-deep); font-weight: 750; }
-.matriz td, .arqueo td, .lista td:last-child { white-space: nowrap; }
+.matriz > :is(tbody, tfoot) > tr > td, .arqueo td, .lista td:last-child { white-space: nowrap; }
 .matriz tbody td[data-vacio] { color: #9aa69f; }
 .abrir { color: var(--primary-deep); }
+.activarFila { display: inline-flex; align-items: center; gap: 10px; }
+.caja a[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.panel tr[data-expandido] { background: #eff6ef; }
+.panel .filaDesplegada > td { padding: 0; text-align: left; white-space: normal; }
+.desplegado { background: var(--papel); border-inline-start: 3px solid var(--primary); scroll-margin-top: 140px; }
+.desplegado .desplegado { border-inline-start: 0; background: #fcfdfb; }
+.desplegado .cabecera { padding-top: 0; }
+.desplegado .cabecera h3, .cabeceraDetalleViaje h4 { margin: 0; color: var(--primary-deep); font: 750 17px/1.25 var(--body); }
+.cabeceraDetalleViaje { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; padding: 14px 18px; }
+.cabeceraDetalleViaje h4 { margin-bottom: 4px; font-size: 15px; }
+.cabeceraDetalleViaje span, .cabeceraDetalleViaje a { font-size: 13px; color: var(--suave); }
+.cabeceraDetalleViaje a { font-weight: 650; color: var(--primary); }
 .nombre, .ultimo a { display: flex; align-items: center; gap: 10px; }
 .nombre { text-align: left; overflow-wrap: anywhere; }
 .simbolo { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; color: var(--primary); background: #e5f0e9; }
@@ -81,8 +93,8 @@
 .matriz .ultimo { padding-right: 13px; font-size: 15px; font-weight: 750; color: var(--primary-deep); }
 .ultimo a { justify-content: flex-end; gap: 4px; }
 .ultimo svg, .actividad a > svg, .arqueo svg { width: 16px; height: 16px; color: var(--suave); }
-.ultimo > .totalFila, .matriz thead th:last-child { padding-right: 20px; }
-.matriz thead th:last-child { padding-right: 33px; }
+.ultimo > .totalFila { padding-right: 20px; }
+.matriz > thead > tr > th:last-child { padding-right: 33px; }
 .totalFila { display: inline-grid; justify-items: end; gap: 5px; }
 .barra { display: flex; width: 96px; height: 4px; border-radius: 5px; overflow: hidden; }
 .caja .barra i[data-medio] { height: 100%; border-radius: 0; margin: 0; }
@@ -113,28 +125,29 @@
 .vuelo { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; color: var(--primary-deep); font-size: 15px; overflow-wrap: anywhere; }
 .vuelo [data-sentido] { padding: 3px 7px; border-radius: 6px; background: #e2f1e8; color: #24634a; font-size: 11px; }
 .vuelo [data-sentido="DEPARTURE"] { background: #e8eff8; color: #315b83; }
-.vuelos small { display: block; margin-top: 4px; font-size: 12px; font-weight: 500; color: var(--suave); }
+.vuelos > tbody > tr > th small { display: block; margin-top: 4px; font-size: 12px; font-weight: 500; color: var(--suave); overflow-wrap: anywhere; }
 .importeVuelo { display: inline-block; padding-block: 5px; color: var(--primary-deep); font-weight: 650; text-decoration: underline dotted #88a49a; text-underline-offset: 4px; }
-.vuelos td:has(.importeVuelo) { position: relative; }
+.vuelos > tbody > tr > td:has(.importeVuelo) { position: relative; }
 .importeVuelo::after { content: ""; position: absolute; inset: 0; }
+.importeVuelo[aria-expanded="true"] { text-decoration-style: solid; }
 .vuelos tbody tr { scroll-margin-top: 140px; }
 .vuelos tbody tr[aria-current] { background: #eff6ef; box-shadow: inset 3px 0 var(--primary); }
 .vuelos tr[data-inactivo] .ultimo, .vuelos tr[data-inactivo] .cobrosVuelo { color: var(--suave); }
 .vuelos .cobrosVuelo { font-size: 13px; white-space: normal; }
 .vuelos .ultimo > .totalFila { padding-right: 0; }
-.vuelos thead th:last-child, .vuelos tr > .ultimo { padding-right: 22px; }
+.vuelos > thead > tr > th:last-child, .vuelos tr > .ultimo { padding-right: 22px; }
 .gruposVuelos { display: grid; gap: 18px; padding: 18px; background: #f3f5f0; border-top: 1px solid var(--borde); }
 .grupoVuelos { min-width: 0; border: 1px solid var(--borde); border-radius: 12px; overflow: hidden; background: var(--papel); }
 .diaVuelos { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; background: #e8efea; }
 .diaVuelos[data-elegido] { background: #dcebe1; border-left: 4px solid var(--primary); padding-left: 16px; }
 .fechaVuelo { display: flex; align-items: center; gap: 10px; color: var(--suave); font-size: 11px; font-weight: 650; }
 .fechaVuelo b { background: var(--primary); color: white; border-radius: 5px; padding: 3px 6px; font-size: 10px; }
-.diaVuelos h3 { margin: 5px 0 4px; color: var(--primary-deep); font: 750 18px/1.3 var(--body); letter-spacing: -.02em; }
+.diaVuelos h4 { margin: 5px 0 4px; color: var(--primary-deep); font: 750 18px/1.3 var(--body); letter-spacing: -.02em; }
 .diaVuelos small { color: var(--suave); font-size: 12px; }
 .subtotalVuelos { display: grid; text-align: right; gap: 4px; }
 .subtotalVuelos span { color: var(--suave); font-size: 12px; }
 .subtotalVuelos strong { color: var(--primary-deep); font-size: 19px; white-space: nowrap; }
-.grupoVuelos .vuelos th:first-child { width: 28%; }
+.grupoVuelos .vuelos > :is(thead, tbody) > tr > th:first-child { width: 28%; }
 .totalVuelos { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px 28px; background: #e6efe7; padding: 20px 24px; color: var(--primary-deep); border-top: 1px solid var(--borde); }
 .totalVuelos > div { display: grid; gap: 4px; }
 .totalVuelos > div > span { font-size: 14px; font-weight: 700; }
@@ -152,27 +165,29 @@
   .panel :is(td, th) { padding-inline: 8px; }
   .panel tr > :first-child { padding-left: 14px; }
   .panel tr > :last-child { padding-right: 14px; }
-  .matriz thead th:last-child { padding-right: 33px; }
+  .matriz > thead > tr > th:last-child { padding-right: 33px; }
   .matriz .ultimo { font-size: 14px; }
   .resumen > div { padding: 16px; }
   .nombre { gap: 6px; }
 }
 @container (max-width: 940px) {
-  .grupoVuelos .vuelos th:first-child { width: auto; }
+  .grupoVuelos .vuelos > :is(thead, tbody) > tr > th:first-child { width: auto; }
   .panel .matriz, .matriz :is(tbody, tfoot), .panel .lista, .lista tbody { display: block; }
   .matriz thead, .lista thead { display: none; }
   .matriz tr, .lista tr { display: grid; padding: 15px 18px; gap: 6px 12px; border-top: 1px solid var(--borde); }
-  .matriz tr { grid-template-columns: minmax(0, 1fr) auto; }
+  .matriz > :is(tbody, tfoot) > tr { grid-template-columns: minmax(0, 1fr) auto; }
   .matriz :is(th, td), .lista :is(th, td), .matriz tr > :first-child, .matriz tr > :last-child, .lista tr > :first-child, .lista tr > :last-child {
     padding: 0; border: 0; max-width: none;
   }
   .matriz tbody tr[data-inactivo] .ultimo { color: var(--suave); }
   .matriz .ultimo { grid-column: 2; grid-row: 1; align-self: center; }
-  .matriz tr > :first-child { align-self: center; font-size: 14px; }
-  .matriz td:not(.ultimo) { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding-left: 40px; min-height: 24px; }
-  .matriz td[data-vacio]:not(.ultimo) { display: none; }
-  .matriz tfoot td:not(.ultimo) { padding-left: 0; }
-  .vuelos td:not(.ultimo) { padding-left: 0; }
+  .matriz > :is(tbody, tfoot) > tr > :first-child { align-self: center; font-size: 14px; }
+  .matriz > :is(tbody, tfoot) > tr:not(.filaDesplegada) > td:not(.ultimo) { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding-left: 40px; min-height: 24px; }
+  .matriz > tbody > tr > td[data-vacio]:not(.ultimo) { display: none; }
+  .matriz > tfoot > tr > td:not(.ultimo), .vuelos > :is(tbody, tfoot) > tr:not(.filaDesplegada) > td:not(.ultimo) { padding-left: 0; }
+  .matriz > tbody > .filaDesplegada { display: block; padding: 0; }
+  .matriz > tbody > .filaDesplegada > td { display: block; }
+  .matriz > tbody > .filaDesplegada > td > .desplegado { min-width: 0; }
   .vuelos tr > .ultimo { padding-right: 0; }
   .vuelos .cobrosVuelo { gap: 10px; align-items: baseline; }
   .etiqueta { display: inline-flex; align-items: center; color: var(--ink-soft); font-weight: 500; }
@@ -214,7 +229,7 @@
   .gruposVuelos { padding: 10px; gap: 14px; }
   .diaVuelos { padding: 13px; gap: 8px; flex-wrap: wrap; }
   .diaVuelos[data-elegido] { padding-left: 9px; }
-  .diaVuelos h3 { font-size: 16px; }
+  .diaVuelos h4 { font-size: 16px; }
   .subtotalVuelos { margin-left: auto; }
   .subtotalVuelos strong { font-size: 17px; }
   .totalVuelos { padding: 16px; }
@@ -227,7 +242,7 @@
   .vistas a { font-size: 13px; text-align: center; }
   .matriz tr, .lista tr { padding-inline: 14px; }
   .matriz .simbolo { display: none; }
-  .matriz td:not(.ultimo) { padding-left: 0; }
+  .matriz > :is(tbody, tfoot) > tr:not(.filaDesplegada) > td:not(.ultimo) { padding-left: 0; }
   .matriz .ultimo { padding-right: 0; }
   .nombre small { font-size: 11px; }
   .caja .panel .lista tr > th[scope=row] { max-width: 100%; }
