@@ -1,8 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
+import offlineRoutes from "../../public/admin-offline-routes.json";
+import { OFFLINE_ADMIN_PATH } from "@/lib/admin-offline/session";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+
+const OfficeSync = dynamic(() => import("./office-sync"), { ssr: false });
 
 export type AdminNavLink = { href: string; label: string; activeFor?: string[]; externo?: boolean };
 export type AdminNavGrupo = { titulo: string | null; enlaces: AdminNavLink[]; pie?: boolean };
@@ -14,8 +19,9 @@ export type AdminNavGrupo = { titulo: string | null; enlaces: AdminNavLink[]; pi
  * barra visible, y ahí los títulos no se ven (los grupos quedan separados por una línea). Los
  * enlaces, los grupos y los roles los decide `AdminShell`.
  */
-export function AdminNav({ grupos }: { grupos: AdminNavGrupo[] }) {
+export function AdminNav({ grupos, offlineEnabled = false }: { grupos: AdminNavGrupo[]; offlineEnabled?: boolean }) {
   const pathname = usePathname() ?? "";
+  const [workerReady, setWorkerReady] = useState(false);
   // Una página con enlace propio (Caja) tiene prioridad sobre su sección (Contabilidad).
   const exacto = grupos.some(g => g.enlaces.some(e => !e.externo && e.href === pathname));
   const actual = (link: AdminNavLink) => {
@@ -70,7 +76,8 @@ export function AdminNav({ grupos }: { grupos: AdminNavGrupo[] }) {
   };
 
   return (
-    <div className="admin-nav-row" data-izquierda={bordes.izquierda} data-derecha={bordes.derecha}>
+    <div className="admin-nav-row" data-local-ready={workerReady || undefined} data-izquierda={bordes.izquierda} data-derecha={bordes.derecha}>
+      {offlineEnabled && <OfficeSync onReady={setWorkerReady} />}
       <div className="admin-nav-scroller" ref={scroller}>
         <nav aria-label="Administración">
           {grupos.map((grupo, indice) => (
@@ -90,6 +97,8 @@ export function AdminNav({ grupos }: { grupos: AdminNavGrupo[] }) {
                     {link.label} <span aria-hidden="true">↗</span>
                     <span className="sr-only"> (se abre en otra pestaña)</span>
                   </a>
+                ) : workerReady && (link.href === OFFLINE_ADMIN_PATH || Object.hasOwn(offlineRoutes, link.href)) ? (
+                  <a href={link.href} key={link.href} aria-current={actual(link) ? "page" : undefined}>{link.label}</a>
                 ) : (
                   <Link href={link.href} key={link.href} aria-current={actual(link) ? "page" : undefined}>
                     {link.label}

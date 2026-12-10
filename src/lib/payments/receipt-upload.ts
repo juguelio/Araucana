@@ -20,7 +20,7 @@ export async function assertReceiptUploadAllowed(code: string, request?: Request
         status: reservation.payment.status,
         hasReceipt: Boolean(reservation.payment.receiptBlobPathname)
       }
-    : null);
+    : null, Boolean(reservation.offlineConfirmedAt));
   if (politica === "bloqueado") {
     throw new ApiError("PAYMENT_LOCKED", "El pago ya no admite comprobantes.", 409);
   }

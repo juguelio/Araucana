@@ -698,7 +698,7 @@ export async function manageReservation(code: string, command: ReservationOperat
           const precioEscrito = financial !== undefined && (
             financial.operation === "price" || (financial.operation === "correctPayment" && financial.totalCents !== undefined)
           );
-          if (!privada && !precioEscrito && editaPrecioAutomatico && rutaDeLaReserva && rutaFinal) {
+          if (!privada && detalle?.offlineAgreedTotalCents == null && !precioEscrito && editaPrecioAutomatico && rutaDeLaReserva && rutaFinal) {
             const total = totalAlEditar({
               basis: reservationPriceBasis({ ...reservation, route: rutaDeLaReserva }),
               totalCents: reservation.totalCents,
@@ -769,7 +769,8 @@ export async function manageReservation(code: string, command: ReservationOperat
                 }
               }
               await tx.airportReservationDetails.update({
-                where, data: { ...notesData, ...(addressData && { ...addressData, pickupAddress: addressData.pickupAddress || null }), ...airportName }
+                where, data: { ...notesData, ...(addressData && { ...addressData, pickupAddress: addressData.pickupAddress || null,
+                  ...(detalle?.offlinePickupPending && addressData.pickupLatitude !== null && { offlinePickupPending: false }) }), ...airportName }
               });
             } else if (reservation.bookingMode === "CHAPELCO") {
               if (pickup) {

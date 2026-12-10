@@ -81,7 +81,7 @@ export async function getAirportServiceOrderInputs(
       payment: soloRecorrido ? false : { select: { status: true, method: true, provider: true } },
       airportDetails: {
         select: {
-          id: true, isPrivate: true, privateStops: true, direction: true, flightNumber: true,
+          id: true, isPrivate: true, privateStops: true, direction: true, flightNumber: true, offlinePickupPending: true,
           pickupName: true, pickupAddress: true, pickupNotes: !soloRecorrido, pickupLatitude: true, pickupLongitude: true,
           assignmentId: true, routePosition: true,
           flight: { select: selectVuelo }
@@ -129,7 +129,7 @@ export async function getAirportServiceOrderInputs(
         flightNumber: detalle.flightNumber,
         pickupName: detalle.pickupName,
         pickupAddress: detalle.pickupAddress,
-        pickupNotes: detalle.pickupNotes,
+        pickupNotes: detalle.offlinePickupPending ? [detalle.pickupNotes, "Punto de retiro por verificar"].filter(Boolean).join(" · ") : detalle.pickupNotes,
         pickupLatitude: detalle.pickupLatitude,
         pickupLongitude: detalle.pickupLongitude,
         assignmentId: detalle.assignmentId,

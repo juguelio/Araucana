@@ -586,6 +586,8 @@ model AirportReservationDetails {
   pickupLatitude Float?
   pickupLongitude Float?
   pickupNotes   String?
+  offlinePickupPending Boolean @default(false)
+  offlineAgreedTotalCents Int?
   halfFareCount Int         @default(0)
   /// Bultos de equipaje deportivo y precio unitario vigente al reservar.
   sportsLuggageCount     Int @default(0)
@@ -930,6 +932,7 @@ model Reservation {
   // Cancelación con motivo (#108): el cliente pidió que al cancelar se pida una descripción del
   // porqué y que la reserva cancelada se siga viendo en gris en el listado. Nullable porque las
   // cancelaciones que ya existen en la base no tienen motivo y la cancelación desde la web no lo pide.
+  offlineConfirmedAt DateTime?
   cancellationReason String?
   cancelledAt        DateTime?
   cancelledByName    String?
@@ -1543,4 +1546,13 @@ model BankTransaction {
 
   @@index([postedAt])
   @@index([status, postedAt])
+}
+
+/// Acuse duradero de una operación de oficina. La fila se escribe con el cambio de negocio.
+model AdminOfflineOperation {
+  id          String   @id
+  actorId     String
+  fingerprint String
+  result      Json
+  createdAt   DateTime @default(now())
 }

@@ -1,6 +1,7 @@
 import { ParadasDeLaReserva } from "./paradas-de-la-reserva";
 import { isPaihuenReservation, paihuenPickupTime } from "@/lib/airport/paihuen";
-import { DISABILITY_DOCUMENT_PROVIDER, receiptPendingStatus } from "@/lib/booking/disability-fare";
+import { DISABILITY_DOCUMENT_PROVIDER } from "@/lib/booking/disability-fare";
+import { aceptaComprobantePendiente } from "@/lib/payments/receipt-policy";
 import { AIRPORT_PICKUP_COPY, airportPickupStart } from "@/lib/airport/pickup-start";
 import { formatDateTime, formatPrice, paymentLabel, statusBadge, statusHeading, statusCopy, statusTone, placesLabel } from "./presentation";
 import { requireReservationAccess } from "@/lib/booking/access";
@@ -76,8 +77,8 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
   const tripTitle = airport
     ? airport.direction === "ARRIVAL" ? "Traslado desde el Aeropuerto Chapelco" : "Traslado al Aeropuerto Chapelco"
     : `${reservation.boardingStop ?? reservation.route.from} → ${reservation.dropoffStop ?? reservation.route.to}`;
-  const showPaymentPanel = Boolean(reservation.payment && reservation.status === receiptPendingStatus(reservation.payment.provider) && ["PENDING", "REJECTED"].includes(reservation.payment.status));
-  const receiptRejected = reservation.payment?.status === "REJECTED" && reservation.status === "PENDING_PAYMENT";
+  const showPaymentPanel = Boolean(reservation.payment && aceptaComprobantePendiente(reservation.status, reservation.payment.provider, Boolean(reservation.offlineConfirmedAt)) && ["PENDING", "REJECTED"].includes(reservation.payment.status));
+  const receiptRejected = showPaymentPanel && reservation.payment?.status === "REJECTED";
   const paymentText = disabilityFare ? "Sin cargo" : paymentLabel(reservation.payment?.status);
   const paymentTone = disabilityFare || reservation.payment?.status === "APPROVED" ? "ok" : reservation.payment?.status === "REJECTED" ? "grave" : "atencion";
   const [headingMain, headingRest] = statusHeading(reservation.status).split(" · ");

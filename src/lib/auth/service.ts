@@ -144,6 +144,11 @@ function verifyAccessToken(token: string): JwtPayload | null {
   }
 }
 
+export function sessionExpiresAt(token: string | null) {
+  const expires = token ? verifyAccessToken(token)?.exp : undefined;
+  return typeof expires === "number" ? new Date(expires * 1000) : null;
+}
+
 export async function getAppUserFromToken(token?: string | null): Promise<AppUser | null> {
   let resolvedToken = token;
   if (resolvedToken === undefined) {

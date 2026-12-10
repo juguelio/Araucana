@@ -1,0 +1,13 @@
+{
+  "/admin": "salidas",
+  "/admin/salidas-del-dia": "salidas",
+  "/admin/aeropuerto": "aeropuerto",
+  "/admin/aeropuerto/reservar": "aeropuerto",
+  "/admin/aeropuerto/orden-de-servicio/ver": "aeropuerto",
+  "/admin/reservas": "reservas",
+  "/admin/reservas/nueva": "reservas",
+  "/admin/servicio-publico": "reservas",
+  "/admin/viajes-especiales": "especiales",
+  "/admin/viajes-especiales/nuevo": "especiales",
+  "/admin/contabilidad/caja": "caja"
+}

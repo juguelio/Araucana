@@ -78,10 +78,10 @@ export async function addScheduleUnit(input: {
   vehicleId: string;
   driverId: string | null;
   confirmation: string;
-}): Promise<UnitResult> {
-  const invalid = await validateInputs(input.vehicleId, input.driverId);
+}, transaction?: Prisma.TransactionClient): Promise<UnitResult> {
+  const invalid = transaction ? null : await validateInputs(input.vehicleId, input.driverId);
   if (invalid) return { error: invalid };
-  return prisma.$transaction(async (tx) => {
+  const persist = async (tx: Prisma.TransactionClient): Promise<UnitResult> => {
     const schedule = await tx.schedule.findUnique({ where: { id: input.scheduleId }, select: scheduleForUnits });
     if (!schedule) return { error: "La salida ya no existe." };
     if (schedule.vehicleId === input.vehicleId || schedule.extraUnits.some((unit) => unit.vehicleId === input.vehicleId)) {
@@ -105,7 +105,8 @@ export async function addScheduleUnit(input: {
       auditRow(schedule, schedule.extraUnits),
       auditRow(schedule, [...schedule.extraUnits, { vehicleId: input.vehicleId, driverId: input.driverId }]));
     return done(schedule, "Nave sumada a la salida.");
-  });
+  };
+  return transaction ? persist(transaction) : prisma.$transaction(persist);
 }
 
 /** Cambia la nave o el chofer de una nave extra de la salida. */

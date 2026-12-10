@@ -419,6 +419,7 @@ type CrearTramoParams = {
   /** Clave de idempotencia de esta fila (#139): en el ida y vuelta viene con el sufijo del tramo. */
   idempotencyKey?: string | null;
   creator?: ReservationCreationContext["creator"];
+  offline?: { confirmedAt: Date; pickupPending: boolean };
 };
 
 /** Ida y vuelta (#139): la clave del viaje se guarda por tramo, con el sentido como sufijo. */
@@ -467,7 +468,7 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
     params.reglas.extras.arrivalCutoffMinutes,
     params.reglas.extras.departureCutoffMinutes
   );
-  if (!tramo.privateTransfer && disponible !== null && passengerCount > disponible) {
+  if (!params.offline && !tramo.privateTransfer && disponible !== null && passengerCount > disponible) {
     throw new BookingError("CAPACITY_FULL", "No hay suficientes lugares en ese vuelo");
   }
 
@@ -502,7 +503,8 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
       passengerId,
       passengerCount,
       bookingMode: "AIRPORT",
-      status: "PENDING_PAYMENT",
+      status: params.offline ? "CONFIRMED" : "PENDING_PAYMENT",
+      ...(params.offline && { offlineConfirmedAt: params.offline.confirmedAt }),
       totalCents: quote.totalCents,
       halfFareCount: fares.half,
       freeFareCount: fares.free,
@@ -521,6 +523,10 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
           pickupLatitude: tramo.pickupPoint?.[0] ?? null,
           pickupLongitude: tramo.pickupPoint?.[1] ?? null,
           pickupNotes: tramo.pickupNotes ?? null,
+          ...(params.offline && {
+            offlinePickupPending: params.offline.pickupPending,
+            offlineAgreedTotalCents: quote.totalCents
+          }),
           sportsLuggageCount: adicionales.sportsLuggageCount,
           sportsLuggageUnitCents: adicionales.sportsLuggageUnitCents,
           paihuenFareCents: quote.paihuenFareCents,
@@ -571,6 +577,56 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
   await recordReservationCreated(tx, reservation, params.creator, "traslado al aeropuerto");
 
   return reservation;
+}
+
+/** Una reserva ya confirmada por la oficina entra con el importe pactado y su fecha efectiva.
+ * El acuse y todos los tramos se escriben en la transacción del sincronizador.
+ */
+export async function saveOfflineAirportReservation(tx: Tx, input: {
+  passenger: AdminAirportReservationInput["passenger"];
+  passengerCount: number;
+  halfFareCount: number;
+  freeFareCount: number;
+  sportsLuggageCount: number;
+  confirmedAt: Date;
+  creator: NonNullable<ReservationCreationContext["creator"]>;
+  legs: Array<{ flightId: string; currency: string; totalCents: number; address: string; pickupPending: boolean;
+    pickupPoint?: [number, number]; privateTransfer?: PrivateTransfer }>;
+}) {
+  const [coverage, extras] = await Promise.all([getAirportCoverage(tx), getAirportExtras(tx)]);
+  const passenger = await tx.passenger.create({ data: input.passenger });
+  const roundTripId = input.legs.length === 2 ? randomUUID() : undefined;
+  const result: Array<{ id: string; code: string; shortCode: string; review?: string }> = [];
+  for (const leg of input.legs) {
+    const flight = await tx.flight.findUnique({ where: { id: leg.flightId }, include: incluirCupoDelVuelo });
+    if (!flight || (flight.direction !== "ARRIVAL" && flight.direction !== "DEPARTURE")) {
+      throw new BookingError("FLIGHT_NOT_FOUND", "El vuelo cambió. Verificá la reserva confirmada antes de incorporarla.");
+    }
+    const route = await tx.travelRoute.findFirst({
+      where: { bookingMode: "AIRPORT", specialType: flight.direction, isActive: true }, orderBy: { createdAt: "asc" }
+    });
+    if (route?.currency !== leg.currency) {
+      throw new BookingError("INVALID_AMOUNT", "Cambió la moneda del traslado. Revisá el importe que se acordó con el pasajero.");
+    }
+    if (leg.privateTransfer && leg.privateTransfer.stops.reduce((count, stop) => count + stop.passengers, 0) !== input.passengerCount) {
+      throw new BookingError("INVALID_AMOUNT", "Las paradas del traslado privado deben incluir a todos los pasajeros.");
+    }
+    const serviceDate = new Date(+flight.scheduledAt + TZ_OFFSET_MIN * 60_000).toISOString().slice(0, 10);
+    const { desde } = rangoDelDia(serviceDate);
+    const saved = await crearTramo(tx, {
+      tramo: { flightNumber: flight.number, direction: flight.direction, serviceDate, pickupAddress: leg.address,
+        pickupPoint: leg.pickupPoint, privateTransfer: leg.privateTransfer },
+      passengerId: passenger.id, passengerCount: input.passengerCount, halfFareCount: input.halfFareCount,
+      freeFareCount: input.freeFareCount, overrideTotalCents: leg.totalCents, roundTripId,
+      reglas: { coverage, extras, sportsLuggageCount: input.sportsLuggageCount }, creator: input.creator,
+      offline: { confirmedAt: input.confirmedAt, pickupPending: leg.pickupPending }
+    }, { vuelo: flight, desde, disponible: null });
+    const review = ["CANCELLED", "DIVERTED"].includes(flight.status)
+      ? "Cambió el estado del vuelo. Coordiná el traslado confirmado."
+      : vueloYaEmpezado(flight) ? "El traslado ya empezó. Revisá esta reserva confirmada." : undefined;
+    result.push({ id: saved.id, code: saved.code, shortCode: saved.shortCode, ...(review && { review }) });
+  }
+  return result;
 }
 
 /** ¿El error es de los que se resuelven reintentando la transacción entera? */

@@ -11,6 +11,7 @@ import { currentPath, getI18n } from "@/i18n/server";
 import { LOCALE_TAGS, localizePath, type Locale } from "@/i18n/config";
 import { getAppUserFromToken } from "@/lib/auth/service";
 import { SearchableSelects } from "@/components/searchable-selects";
+import { OFFLINE_ADMIN_PATH } from "@/lib/admin-offline/session";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -37,7 +38,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [{ locale, dict }, path] = await Promise.all([getI18n(), currentPath()]);
-  if (path.startsWith("/agencias/widget/")) {
+  if (path.startsWith("/agencias/widget/") || path === OFFLINE_ADMIN_PATH) {
     return <html lang={LOCALE_TAGS[locale]}><body className={poppins.variable}>
       <TemporalLocaleProvider locale={locale}>{children}</TemporalLocaleProvider>
     </body></html>;

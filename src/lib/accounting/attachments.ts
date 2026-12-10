@@ -74,10 +74,10 @@ export type ComprobanteGuardado = {
   uploadedByName: string | null;
 };
 
-async function guardarArchivo(key: string, file: File) {
+export async function guardarArchivoDeContabilidad(key: string, file: File, retry = false) {
   if (process.env.BLOB_READ_WRITE_TOKEN) {
     const { put } = await import("@vercel/blob");
-    await put(key, file, { access: "private", contentType: file.type, addRandomSuffix: false });
+    await put(key, file, { access: "private", contentType: file.type, addRandomSuffix: false, ...(retry && { allowOverwrite: true }) });
     return key;
   }
 
@@ -115,7 +115,7 @@ export async function adjuntarComprobante(input: {
   if (!esTipoPermitido(file.type)) {
     throw new Error("Ese formato no se puede adjuntar. Mandá el comprobante como PDF, JPG o PNG.");
   }
-  const key = await guardarArchivo(storageKeyDeComprobante(input.target, input.targetId, file.name, file.type), file);
+  const key = await guardarArchivoDeContabilidad(storageKeyDeComprobante(input.target, input.targetId, file.name, file.type), file);
 
   const nombre = file.name.replace(/[\r\n"\\]/g, "_").slice(0, 120) || `comprobante.${EXTENSION_POR_TIPO[file.type]}`;
 

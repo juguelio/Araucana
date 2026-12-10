@@ -119,6 +119,7 @@ export type ServiceTicketDto = {
 
 export type ReservationDetailDto = {
   id: string;
+  offlineConfirmedAt?: Date;
   code: string;
   /** Ida y vuelta del aeropuerto (#36): id del viaje que comparten los dos tramos. */
   roundTripId?: string | null;

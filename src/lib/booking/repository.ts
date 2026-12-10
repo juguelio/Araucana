@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { privateStopsSchema } from "@/lib/airport/private-transfer";
 import { camposHorarioDeVuelo, type HorarioDeVuelo } from "@/lib/airport/effective-time";
 import { airportLocalDay, reliableEstimate } from "@/lib/airport/data-quality";
@@ -22,7 +23,7 @@ import { canEditReservationTotal, reservationPriceCents, reservationAmountOutOfR
 import { fareCounts, reservationTotalCents, seatsFromFares } from "./passenger-fares";
 import { adminPassengerSchema, adminReservationSchema, adminRouteRoundTripSchema, createReservationSchema, type AdminReservationInput, type AdminRouteRoundTripInput, type CreateReservationInput, type PassengerIdentityInput, type PassengerInput } from "./validation";
 import { manualPaymentProvider } from "@/lib/payments/manual-provider";
-import { politicaDeComprobante } from "@/lib/payments/receipt-policy";
+import { aceptaComprobantePendiente, politicaDeComprobante } from "@/lib/payments/receipt-policy";
 import { DISABILITY_DOCUMENT_PROVIDER, DISABILITY_PENDING_STATUS, receiptPendingStatus } from "./disability-fare";
 import { diffRecords, hasChanges } from "@/lib/audit/diff";
 import { guestActor, recordAudit, type AuditActor, type AuditClient } from "@/lib/audit/record";
@@ -144,6 +145,7 @@ type PassengerIdentityRecord = {
 
 type ReservationRecord = {
   id: string;
+  offlineConfirmedAt?: Date | null;
   code: string;
   shortCode: string;
   roundTripId?: string | null;
@@ -213,6 +215,7 @@ type ReservationRecord = {
 /** Lo que hace falta para crear un tramo de salida regular (ver `crearTramoDeSalida`). */
 type TramoDeSalida = {
   adminSubmissionKey?: string;
+  offlineConfirmedAt?: Date;
   scheduleId: string;
   boardingStop?: string;
   dropoffStop?: string;
@@ -473,6 +476,7 @@ function mapReservation(reservation: ReservationRecord): ReservationDetailDto {
 
   return {
     id: reservation.id,
+    ...(reservation.offlineConfirmedAt && { offlineConfirmedAt: reservation.offlineConfirmedAt }),
     code: reservation.code,
     shortCode: reservation.shortCode,
     roundTripId: reservation.roundTripId ?? null,
@@ -831,7 +835,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
       throw new BookingError("SCHEDULE_NOT_FOUND", "Schedule not found");
     }
 
-    if (!["OPEN", "DOCUMENTATION"].includes(schedule.status) || schedule.departureAt <= new Date() || !schedule.route.isActive || !schedule.vehicle || schedule.vehicle.isActive === false) {
+    if (!tramo.offlineConfirmedAt && (!["OPEN", "DOCUMENTATION"].includes(schedule.status) || schedule.departureAt <= new Date() || !schedule.route.isActive || !schedule.vehicle || schedule.vehicle.isActive === false)) {
       throw new BookingError("SCHEDULE_CLOSED", "Schedule is not available for reservations");
     }
 
@@ -865,7 +869,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
     const seatPool = scheduleSeatPool(schedule);
     const availableSeats = Math.max(seatPool.length - occupiedSeats, 0);
 
-    if (requestedSeats > availableSeats) {
+    if (!tramo.offlineConfirmedAt && requestedSeats > availableSeats) {
       throw new BookingError("CAPACITY_FULL", `Only ${availableSeats} seats are available for this schedule`);
     }
 
@@ -897,7 +901,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
       if (existingReservation) {
         throw new BookingError("SEAT_OCCUPIED", `Seat ${seat.number} is already occupied`);
       }
-    } else {
+    } else if (!tramo.offlineConfirmedAt || requestedSeats <= availableSeats) {
       // La reserva web no elige asiento: se toma un lugar libre como control interno de cupo.
       const activeReservations = (schedule.reservations ?? []).filter(
         (reservation) => reservation.status !== "CANCELLED"
@@ -908,7 +912,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
         new Set(activeReservations.map((reservation) => reservation.seatNumber))
       );
 
-      if (!seat) {
+      if (!seat && !tramo.offlineConfirmedAt) {
         throw new BookingError("CAPACITY_FULL", "No seats are available for this schedule");
       }
     }
@@ -951,7 +955,8 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
         halfFareCount: fares.half,
         freeFareCount: fares.free,
         bookingMode: "SEATED",
-        status: disabilityFare ? DISABILITY_PENDING_STATUS : "PENDING_PAYMENT",
+        status: disabilityFare ? DISABILITY_PENDING_STATUS : tramo.offlineConfirmedAt ? "CONFIRMED" : "PENDING_PAYMENT",
+        ...(tramo.offlineConfirmedAt && { offlineConfirmedAt: tramo.offlineConfirmedAt }),
         ...(tramo.boardingStop && { boardingStop: tramo.boardingStop }),
         ...(tramo.dropoffStop && { dropoffStop: tramo.dropoffStop }),
         totalCents,
@@ -1020,7 +1025,8 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
           if (!reservation) throw new BookingError("RESERVATION_NOT_FOUND", "Reserva no encontrada.");
           if (!reservation.payment) throw new BookingError("PAYMENT_NOT_FOUND", "Pago no encontrado.");
           const pendingStatus = receiptPendingStatus(provider);
-          if (reservation.status !== pendingStatus || reservation.payment.provider !== provider || reservation.payment.status !== "PENDING") {
+          if (!aceptaComprobantePendiente(reservation.status, provider, Boolean(reservation.offlineConfirmedAt)) ||
+              reservation.payment.provider !== provider || reservation.payment.status !== "PENDING") {
             throw new BookingError("PAYMENT_LOCKED", "El pago ya fue revisado o la reserva no admite cambios.");
           }
           if (!reservation.payment.receiptBlobPathname) {
@@ -1057,7 +1063,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
           // La foto de antes se toma antes de escribir: no depende de que `reservation` siga intacto.
           const beforeReview = { status: reservation.status, "payment.status": reservation.payment.status };
           await tx.payment.update({ where: { reservationId: reservation.id }, data: { status: decision, approvedAt: decision === "APPROVED" ? new Date() : null } });
-          const nextStatus = decision === "APPROVED" ? "CONFIRMED" : pendingStatus;
+          const nextStatus = decision === "APPROVED" || reservation.status === "CONFIRMED" ? "CONFIRMED" : pendingStatus;
           await tx.reservation.update({
             where: { id: reservation.id },
             data: { status: nextStatus }
@@ -1408,7 +1414,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
               provider: reservation.payment.provider,
               status: reservation.payment.status,
               hasReceipt: Boolean(reservation.payment.receiptBlobPathname)
-            });
+            }, Boolean(reservation.offlineConfirmedAt));
             if (politica === "bloqueado") {
               throw new BookingError("PAYMENT_LOCKED", "El pago ya no admite comprobantes.");
             }
@@ -1664,6 +1670,10 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
       };
     },
 
+    guardarReservaDeRutaOffline(tx: Prisma.TransactionClient, tramo: TramoDeSalida & { offlineConfirmedAt: Date }) {
+      return crearTramoDeSalida(tx as unknown as BookingTransactionClient, tramo);
+    },
+
     /** Cuántas reservas hay con esos filtros: el panel no necesita traerlas para contarlas. */
     async countAdminReservations(filters: AdminReservationFilters = {}): Promise<number> {
       return client.reservation.count({ where: adminReservationWhere(filters) });
@@ -1673,6 +1683,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
 
 const defaultRepository = createBookingRepository(prisma as unknown as BookingClient);
 
+export const saveOfflineRouteReservation = defaultRepository.guardarReservaDeRutaOffline;
 export const listPublicRoutes = defaultRepository.listPublicRoutes;
 export const listPublicAirportRoutes = defaultRepository.listPublicAirportRoutes;
 export const getPublicRouteBySlug = defaultRepository.getPublicRouteBySlug;

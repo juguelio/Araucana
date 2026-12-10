@@ -3,7 +3,7 @@ import { canCorrectManualPayment, canEditReservationTotal, canRegisterManualPaym
 import { DISABILITY_DOCUMENT_PROVIDER, DISABILITY_PENDING_STATUS } from "@/lib/booking/disability-fare";
 import { normalizarMedioDePago } from "@/lib/booking/payment-methods";
 import type { ReservationDetailDto } from "@/lib/booking/types";
-import { politicaDeComprobante } from "@/lib/payments/receipt-policy";
+import { aceptaComprobantePendiente, politicaDeComprobante } from "@/lib/payments/receipt-policy";
 import { approveDisabilityDocumentAction, approveManualPaymentAction, manageReservationAction, rejectDisabilityDocumentAction, rejectManualPaymentAction } from "../actions";
 import { ComprobanteViewer, fechaDeSubida } from "../comprobante-viewer";
 import { ReceiptUploadForm } from "../receipt-upload-form";
@@ -19,8 +19,8 @@ export function pagoDeFicha(reserva: ReservationDetailDto, esAdmin: boolean) {
   const pagada = pago?.status === "APPROVED" && !documentacion;
   const revision = archivo && visible && pago?.status === "PENDING" && (documentacion
     ? reserva.status === DISABILITY_PENDING_STATUS && Boolean(pago.receiptUploadedAt)
-    : reserva.status === "PENDING_PAYMENT");
-  const politica = visible && pago ? politicaDeComprobante(reserva.status, { ...pago, hasReceipt: archivo }) : "bloqueado";
+    : aceptaComprobantePendiente(reserva.status, "MANUAL", Boolean(reserva.offlineConfirmedAt)));
+  const politica = visible && pago ? politicaDeComprobante(reserva.status, { ...pago, hasReceipt: archivo }, Boolean(reserva.offlineConfirmedAt)) : "bloqueado";
   const registrar = !revision && canRegisterManualPayment(reserva.status, reserva.totalCents, pago);
   const corregir = canCorrectManualPayment(reserva.status, pago);
   const precioEditable = canEditReservationTotal(reserva.status, pago);

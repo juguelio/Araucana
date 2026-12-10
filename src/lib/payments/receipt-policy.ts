@@ -20,7 +20,11 @@ const ESPERA_REVISION = ["PENDING", "REJECTED"];
 /** Estados en los que la plata ya está registrada: el comprobante se adjunta como respaldo. */
 const PAGADA = ["PENDING_PAYMENT", "CONFIRMED"];
 
-export function politicaDeComprobante(status: string, payment: PagoParaComprobante | null | undefined): PoliticaDeComprobante {
+export function aceptaComprobantePendiente(status: string, provider: string, offlineConfirmed = false) {
+  return status === receiptPendingStatus(provider) || (offlineConfirmed && provider === "MANUAL" && status === "CONFIRMED");
+}
+
+export function politicaDeComprobante(status: string, payment: PagoParaComprobante | null | undefined, offlineConfirmed = false): PoliticaDeComprobante {
   if (!payment) return "bloqueado";
   if (status === "CANCELLED") return "bloqueado";
   const esperaRevision = ESPERA_REVISION.includes(payment.status);
@@ -31,7 +35,7 @@ export function politicaDeComprobante(status: string, payment: PagoParaComproban
   }
 
   if (payment.provider !== "MANUAL") return "bloqueado";
-  if (status === receiptPendingStatus("MANUAL") && esperaRevision) {
+  if (aceptaComprobantePendiente(status, "MANUAL", offlineConfirmed) && esperaRevision) {
     return payment.hasReceipt ? "reemplazar" : "subir";
   }
   // Registrar el pago manual lo deja aprobado de una y el comprobante de la transferencia puede

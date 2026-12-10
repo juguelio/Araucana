@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { OFFLINE_ADMIN_PATH } from "@/lib/admin-offline/session";
 import { DEFAULT_LOCALE, LOCALE_HEADER, PATH_HEADER, isLocale, isPrivatePath } from "@/i18n/config";
 
 /**
@@ -8,6 +9,11 @@ import { DEFAULT_LOCALE, LOCALE_HEADER, PATH_HEADER, isLocale, isPrivatePath } f
  */
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (pathname === OFFLINE_ADMIN_PATH) {
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set(PATH_HEADER, pathname);
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
   if (isPrivatePath(pathname)) return NextResponse.next();
 
   const [first, ...rest] = pathname.split("/").filter(Boolean);

@@ -33,16 +33,17 @@ function safeFileStem(fileName: string) {
   return normalized || "comprobante";
 }
 
-export async function storeManualPaymentReceipt(reservationCode: string, file: File, disabilityDocument = false): Promise<StoredReceipt> {
+export async function storeManualPaymentReceipt(reservationCode: string, file: File, disabilityDocument = false, offlineKey?: string): Promise<StoredReceipt> {
   const uploadedAt = new Date();
   const extension = extensionForContentType(file.type);
   const folder = disabilityDocument ? "disability-documents" : "manual-payment-receipts";
   const stem = disabilityDocument ? "documentacion" : safeFileStem(file.name);
-  const pathname = `${folder}/${reservationCode}/${uploadedAt.getTime()}-${stem}.${extension}`;
+  const pathname = `${folder}/${reservationCode}/${offlineKey ?? `${uploadedAt.getTime()}-${stem}`}.${extension}`;
   const blob = await put(pathname, file, {
     access: "private",
     contentType: file.type,
-    addRandomSuffix: true
+    addRandomSuffix: offlineKey === undefined,
+    ...(offlineKey && { allowOverwrite: true })
   });
 
   return {
