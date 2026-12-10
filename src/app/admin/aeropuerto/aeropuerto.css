@@ -141,9 +141,18 @@
 .aero-combi-boton.aero-combi-ok { color: var(--moss); border-color: var(--moss); }
 .aero-combi-boton.aero-combi-vacia { color: var(--ink-muted); border-style: dashed; }
 /* Día anterior / siguiente a los costados del selector de fecha. */
-.flights-date { flex-wrap: wrap; }
-.flights-date .flights-day-field { width: min(10rem, 100%); }
-.flights-date .flights-dia-paso { min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
+.aero-flights-toolbar { container-type: inline-size; }
+.aero-flights-toolbar .flights-date { max-width: 100%; }
+.aero-flights-toolbar .flights-day-field { width: 10rem; }
+.aero-flights-toolbar .flights-dia-paso { white-space: nowrap; }
+
+@container (max-width: 30rem) {
+  .aero-flights-toolbar .flights-date { gap: 4px; }
+  .aero-flights-toolbar .flights-dia-paso,
+  .aero-flights-toolbar .flights-date > button { min-width: 44px; padding-inline: 0; }
+  .aero-flights-toolbar .flights-dia-texto { display: none; }
+  .aero-flights-toolbar .flights-dia-flecha { font-size: 1.4rem; line-height: 1; }
+}
 
 /* Casilla para juntar varias hojas del chofer en una sola impresión. */
 

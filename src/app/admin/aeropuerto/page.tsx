@@ -441,17 +441,19 @@ export default async function AirportPage({ searchParams }: PageProps) {
         </div>
       }
     >
-      <section className="flights-toolbar">
+      <section className="flights-toolbar aero-flights-toolbar">
         {/* Siempre las dos flechas, para ir de un día al otro sin volver a «hoy». */}
         <form className="flights-date" method="get">
           <Link className="ghost-button flights-dia-paso" href={link("", shiftDateKey(fecha, -1))} aria-label="Día anterior">
-            ‹ Anterior
+            <span className="flights-dia-flecha" aria-hidden="true">‹</span>
+            <span className="flights-dia-texto">Anterior</span>
           </Link>
           <TemporalField key={fecha} className="flights-day-field" label="Día" kind="date" name="date" defaultValue={fecha} />
           {soloAlerta ? <input type="hidden" name="solo" value="alerta" /> : null}
           <button className="button" type="submit">Ver</button>
           <Link className="ghost-button flights-dia-paso" href={link("", shiftDateKey(fecha, 1))} aria-label="Día siguiente">
-            Siguiente ›
+            <span className="flights-dia-texto">Siguiente</span>
+            <span className="flights-dia-flecha" aria-hidden="true">›</span>
           </Link>
         </form>
         <div className="flights-filters">

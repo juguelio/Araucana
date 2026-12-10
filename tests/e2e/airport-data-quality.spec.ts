@@ -83,8 +83,21 @@ test("el campo muestra la fecha completa al elegirla y al navegar entre días", 
   await expect(dayField).toHaveValue("13/11/2031");
   await expect(page.getByRole("link", { name: "Día siguiente" })).toBeVisible();
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect((await dayField.boundingBox())?.width).toBeGreaterThanOrEqual(100);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [previous, field, submit, next] = await Promise.all([
+      page.getByRole("link", { name: "Día anterior" }).boundingBox(),
+      dayField.boundingBox(),
+      page.getByRole("button", { name: "Ver", exact: true }).boundingBox(),
+      page.getByRole("link", { name: "Día siguiente" }).boundingBox()
+    ]);
+    expect(field!.width).toBeGreaterThanOrEqual(100);
+    expect(field!.x).toBeGreaterThanOrEqual(previous!.x + previous!.width);
+    expect(submit!.x).toBeGreaterThanOrEqual(field!.x + field!.width);
+    expect(next!.x).toBeGreaterThanOrEqual(submit!.x + submit!.width);
+    expect(next!.x + next!.width).toBeLessThanOrEqual(width);
+    expect(next!.y + next!.height).toBeCloseTo(previous!.y + previous!.height, 0);
+  }
   await page.getByRole("button", { name: "Abrir selector · Fecha" }).click();
   await page.getByRole("dialog", { name: "Día" }).getByRole("grid").getByText("14", { exact: true }).click();
   await expect(dayField).toHaveValue("14/11/2031");
