@@ -319,20 +319,21 @@ test("el buscador privado encuentra un departamento del relevamiento y un nombre
   await expect(page.locator(".leaflet-marker-icon")).toBeVisible();
 });
 
-test("el buscador privado encuentra River Ranch local y permite marcar su entrada", async ({ page }) => {
+for (const query of ["River Ranch", "PRG"]) test(`el buscador privado ubica ${query} en el marcador del lodge sin arrastrar el mapa`, async ({ page }) => {
   await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
   await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();
   const destino = page.getByRole("combobox", { name: "Destino 1" });
-  await destino.fill("River Ranch");
+  const response = page.waitForResponse(r => r.url().endsWith("/api/v1/airport/address") && r.request().postDataJSON()?.address === query && r.request().postDataJSON()?.kind === "suggestions");
+  await destino.fill(query);
+  const data = await (await response).json();
+  expect(data.matches[0]).toMatchObject({ lodgingId: "local-patagonia-river-ranch", point: [-40.0917636, -70.9219849] });
   const ranch = page.getByRole("option", { name: /The River Ranch by PRG/ });
   await expect(ranch).toHaveCount(1);
   await expect(ranch).toContainText("Chimehuín");
   await expect(page.getByRole("listbox", { name: "Sugerencias de lugares" }).getByRole("option").filter({ hasText: /Australia|Nevada|Montana/ })).toHaveCount(0);
   await ranch.click();
   await expect(destino).toHaveValue(/The River Ranch by PRG/);
-  await expect(page.getByText("No encontramos el punto exacto. Marcalo en el mapa o anotá la dirección.")).toBeVisible();
-  const map = page.locator('.leaflet-container').first();
-  await map.click({ position: { x: 220, y: 170 } });
+  await expect(page.getByText("No encontramos el punto exacto. Marcalo en el mapa o anotá la dirección.")).toHaveCount(0);
   await expect(page.locator('.leaflet-marker-icon')).toBeVisible();
   await expect(destino).toHaveValue(/The River Ranch by PRG/);
 });

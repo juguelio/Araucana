@@ -34,14 +34,28 @@ it("conserva las alturas aproximadas y exige identificar la entrada cuando sólo
   expect(suggestLocalPlaces("Perito Moreno y Los Robles")).toEqual([]);
 });
 
-it.each(["River Ranch", "Patagonia River Ranch", "The River Ranch by PRG", "Rive Ranch"])("encuentra el lodge local por %s incluso sin geocodificador", async query => {
+it.each(["River Ranch", "Patagonia River Ranch", "The River Ranch by PRG", "Rive Ranch", "PRG", "PRG River Ranch", "Patagonia River Ranch Lodge"])("encuentra el lodge local por %s incluso sin geocodificador", async query => {
   const provider = vi.fn().mockRejectedValue(new Error("offline"));
   vi.stubGlobal("fetch", provider);
   const matches = await suggestAirportPlaces(query, new AbortController().signal, "private");
   expect(matches.length).toBeGreaterThanOrEqual(1);
-  expect(matches[0]).toMatchObject({ lodgingId: "local-patagonia-river-ranch", source: "establishment", point: null, precision: "none" });
+  expect(matches[0]).toMatchObject({ lodgingId: "local-patagonia-river-ranch", source: "establishment",
+    point: [-40.0917636, -70.9219849], precision: "interpolated", coordinateSourceUrl: "https://maps.app.goo.gl/SsZGPBSsTU7THC3h8" });
   expect(matches[0].label).toContain("Chimehuín");
   expect(matches[0].label).not.toMatch(/Australia|Nevada|Montana/);
+  expect(provider).not.toHaveBeenCalled();
+});
+
+it("resuelve River Ranch en su marcador rural, sin confundirlo con la oficina, la localidad o el centro del visor", async () => {
+  const provider = vi.fn().mockRejectedValue(new Error("offline"));
+  vi.stubGlobal("fetch", provider);
+  const result = await resolveMunicipalLodging("local-patagonia-river-ranch", new AbortController().signal);
+  expect(result?.point).toEqual([-40.0917636, -70.9219849]);
+  expect(result?.point).not.toEqual([-40.1621542, -71.3555652]);
+  expect(result?.point).not.toEqual([-39.945465, -71.06981]);
+  expect(result?.point).not.toEqual([-40.0922131, -70.9254262]);
+  expect(result?.point).not.toEqual([-39.733821, -71.1468448]);
+  expect(result?.label).toContain("La Rinconada");
   expect(provider).not.toHaveBeenCalled();
 });
 

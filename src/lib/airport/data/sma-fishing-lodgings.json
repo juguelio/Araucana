@@ -1,8 +1,8 @@
 {
-  "checkedOn": "2026-12-09",
-  "description": "Lodges del corredor de traslados de Chapelco. Los nombres, zonas y domicilios se contrastaron con el operador. Sólo se incluyen coordenadas cuando hay un objeto OSM identificable del establecimiento. Sin coordenadas se debe marcar la entrada en el mapa. No amplía la cobertura del traslado compartido.",
+  "checkedOn": "2026-12-10",
+  "description": "Lodges del corredor de traslados de Chapelco. Los nombres, zonas y domicilios se contrastaron con el operador. Las coordenadas provienen de objetos OSM identificables o de marcadores del establecimiento confirmados con su fuente en cada ficha. Sin coordenadas se debe marcar la entrada en el mapa. No amplía la cobertura del traslado compartido.",
   "lodgings": [
-    { "id": "local-patagonia-river-ranch", "name": "The River Ranch by PRG", "type": "Lodges de pesca", "address": "Río Chimehuín, zona rural", "zone": "Alrededores de San Martín y Junín de los Andes", "sourceUrl": "https://www.patagoniariverguides.com/fly-fishing-lodges/the-river-ranch/" },
+    { "id": "local-patagonia-river-ranch", "name": "The River Ranch by PRG", "type": "Lodges de pesca", "address": "Río Chimehuín, zona rural", "zone": "La Rinconada, alrededores de San Martín y Junín de los Andes", "sourceUrl": "https://www.patagoniariverguides.com/fly-fishing-lodges/the-river-ranch/", "point": [-40.0917636, -70.9219849], "coordinateSourceUrl": "https://maps.app.goo.gl/SsZGPBSsTU7THC3h8", "checkedOn": "2026-12-10", "evidence": "Marcador de Patagonia River Ranch Lodge confirmado con el enlace compartido por el usuario. Se tomaron las coordenadas del establecimiento !3d/!4d, no el centro del visor @. Distingue el lodge rural de la oficina de Almirante Brown 325 y del centro de Junín. Confirmar la entrada." },
     { "id": "local-tipiliuke", "name": "Tipiliuke Lodge", "type": "Lodges de pesca", "address": "Estancia Cerro de los Pinos, ríos Chimehuín y Quilquihue", "zone": "Alrededores de San Martín y Junín de los Andes", "sourceUrl": "https://www.tipiliuke.com/" },
     { "id": "local-spring-creek", "name": "Spring Creek Lodge", "type": "Lodges de pesca", "address": "Ruta Provincial 61 km 5", "zone": "Junín de los Andes", "sourceUrl": "https://www.thespringcreeklodge.com/" },
     { "id": "local-river-house", "name": "River House Lodge", "type": "Lodges de pesca", "address": "Río Chimehuín, zona rural", "zone": "Entre San Martín y Junín de los Andes", "sourceUrl": "https://www.patagonia-outfitters.com/service/river-house-lodge/" },
@@ -23,7 +23,7 @@
     { "id": "local-alumine-river-lodge", "name": "Aluminé River Lodge", "type": "Lodges de pesca", "address": "Río Aluminé", "zone": "Valle del Aluminé, Neuquén", "sourceUrl": "https://alumineriverlodge.wixsite.com/alumineriverlodge" }
   ],
   "aliases": {
-    "local-patagonia-river-ranch": ["River Ranch", "Patagonia River Ranch", "River Ranch PRG", "The River Ranch"],
+    "local-patagonia-river-ranch": ["River Ranch", "Patagonia River Ranch", "River Ranch PRG", "The River Ranch", "PRG", "PRG River Ranch", "Patagonia River Ranch Lodge"],
     "local-tipiliuke": ["Tipi Lodge", "Tipiliuke", "Estancia Cerro de los Pinos"],
     "local-spring-creek": ["Spring Creek", "The Spring Creek Lodge"],
     "local-river-house": ["River House", "The River House"],
