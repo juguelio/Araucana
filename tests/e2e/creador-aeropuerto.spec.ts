@@ -338,31 +338,49 @@ for (const query of ["River Ranch", "PRG"]) test(`el buscador privado ubica ${qu
   await expect(destino).toHaveValue(/The River Ranch by PRG/);
 });
 
-test("el mapa privado es alto y permite acercar y alejar con la rueda", async ({ page }) => {
+for (const mode of ["privado", "compartido", "de ida y vuelta"]) test(`el mapa ${mode} es alto y permite acercar y alejar con la rueda`, async ({ page }) => {
   await page.route("https://tile.openstreetmap.org/**", route => route.fulfill({
     contentType: "image/png",
     body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=", "base64")
   }));
-  await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
-  await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();
+  const direction = mode === "compartido" ? "DEPARTURE" : "ARRIVAL";
+  await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=${direction}&date=${day}`);
+  const place = page.getByRole("combobox", { name: mode === "privado" ? "Destino 1" : "Hotel, cabaña o dirección" });
+  let initialZoom = 14;
+  if (mode === "privado") {
+    await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();
+  } else {
+    await page.locator(`[data-campo="${direction}"]`).click();
+    await page.locator(".trip-search-flight").filter({ hasText: numbers[direction] }).click();
+    if (mode === "de ida y vuelta") {
+      await page.getByRole("link", { name: /Agregar vuelta/ }).click();
+      await page.locator(".trip-search-flight").filter({ hasText: numbers.DEPARTURE }).click();
+    }
+    await place.fill("River Ranch");
+    await page.getByRole("option", { name: /The River Ranch by PRG/ }).click();
+    initialZoom = 18;
+  }
   const map = page.getByRole("region", { name: "Mapa del punto del traslado" });
   await expect(map).toBeVisible();
+  if (mode !== "privado") await expect(map.locator(".leaflet-marker-icon")).toBeVisible();
   const heightInViewports = await map.evaluate(element => element.clientHeight / window.innerHeight);
   expect(heightInViewports).toBeGreaterThanOrEqual(0.65);
 
   const tiles = (zoom: number) => map.locator(`.leaflet-tile-loaded[src*="openstreetmap.org/${zoom}/"]`).first();
-  await expect(tiles(14)).toBeAttached();
+  await expect(tiles(initialZoom)).toBeAttached();
+  await page.addStyleTag({ content: "html { scroll-behavior: auto; }" });
+  await map.scrollIntoViewIfNeeded();
   await map.hover({ position: { x: 120, y: 100 } });
   const scrollBeforeZoom = await page.evaluate(() => window.scrollY);
   await page.mouse.wheel(0, -50);
-  await expect(tiles(15)).toBeAttached();
+  await expect(tiles(initialZoom + 1)).toBeAttached();
   await expect(map.locator(".leaflet-zoom-anim")).toHaveCount(0);
   await page.mouse.wheel(0, 50);
-  await expect(tiles(15)).toHaveCount(0);
-  await expect(tiles(14)).toBeAttached();
+  await expect(tiles(initialZoom + 1)).toHaveCount(0);
+  await expect(tiles(initialZoom)).toBeAttached();
   expect(await page.evaluate(() => window.scrollY)).toBe(scrollBeforeZoom);
 
-  await page.getByRole("combobox", { name: "Destino 1" }).hover();
+  await place.hover();
   const scrollBeforeFormScroll = await page.evaluate(() => window.scrollY);
   await page.mouse.wheel(0, 200);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollBeforeFormScroll);

@@ -33,6 +33,10 @@
   border-radius: 12px;
 }
 
+.zoneCanvas[data-expanded] {
+  height: clamp(300px, 70svh, 900px);
+}
+
 .crosshair {
   position: absolute;
   z-index: 500;

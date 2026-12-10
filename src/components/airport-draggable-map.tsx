@@ -7,13 +7,14 @@ import "leaflet/dist/leaflet.css";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import styles from "./airport-address-map.module.css";
 
-export function AirportDraggableMap({ point, approximate, precision, pointHint, initialView, focusZoom, scrollWheelZoom = false, disabled, onMove, onSelect }: {
+export function AirportDraggableMap({ point, approximate, precision, pointHint, initialView, focusZoom, expanded = false, scrollWheelZoom = false, disabled, onMove, onSelect }: {
   point: PickupPoint | null;
   approximate: boolean;
   precision?: PickupPrecision | null;
   pointHint?: string;
   initialView?: { center: PickupPoint; zoom: number };
   focusZoom?: number;
+  expanded?: boolean;
   scrollWheelZoom?: boolean;
   disabled: boolean;
   onMove: (point: PickupPoint) => boolean;
@@ -89,7 +90,7 @@ export function AirportDraggableMap({ point, approximate, precision, pointHint, 
   return (
     <div className={styles.map}>
       <div className={styles.zoneMap}>
-        <div ref={container} className={styles.zoneCanvas} role="region" aria-label="Mapa del punto del traslado" />
+        <div ref={container} className={styles.zoneCanvas} data-expanded={expanded || undefined} role="region" aria-label="Mapa del punto del traslado" />
       </div>
       {ready && point ? (
         <p className="muted">{pointHint ?? (precision === "street"

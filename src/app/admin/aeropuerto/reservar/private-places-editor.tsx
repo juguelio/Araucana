@@ -116,7 +116,7 @@ export function PrivateStopPlaceInput({ label, value, point, base, disabled, map
       <button type="button" className="private-place-map-action" disabled={disabled} onClick={() => changeMode("manual")}>Anotar dirección</button>
       {point && approximate && <small role="status">Ubicación aproximada. Podés ajustar el marcador hasta la entrada.</small>}
       {mapOpen ? <div className="private-place-map">
-        <AirportDraggableMap point={point ?? null} initialView={base?.point && { center: base.point, zoom: 14 }} scrollWheelZoom
+        <AirportDraggableMap point={point ?? null} initialView={base?.point && { center: base.point, zoom: 14 }} expanded scrollWheelZoom
           approximate={approximate} pointHint="Arrastrá el marcador o tocá el mapa para ajustar el punto." disabled={disabled}
           onMove={location => { mark(location); return true; }} onSelect={mark} />
         {point && reversePoint === point && <MapPointAddress scope="private" point={point} onResult={address => {

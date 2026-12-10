@@ -697,7 +697,9 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                       onUnavailable={() => setUseGooglePickup(false)}
                     />
                   ) : (
-                    <AirportDraggableMap point={pickupPoint} approximate={approximateAddress} precision={pickupPrecision} disabled={isSubmitting} onMove={(point) => { markPickupPoint(point); return true; }} onSelect={markPickupPoint} />
+                    <AirportDraggableMap point={pickupPoint} approximate={approximateAddress} precision={pickupPrecision}
+                      expanded={fromAdmin} scrollWheelZoom={fromAdmin} disabled={isSubmitting}
+                      onMove={(point) => { markPickupPoint(point); return true; }} onSelect={markPickupPoint} />
                   )}
                 </PickupMapSection>
                 {manual && manual.point === pickupPoint ? <MapPointAddress point={manual.point} onResult={(address) => {

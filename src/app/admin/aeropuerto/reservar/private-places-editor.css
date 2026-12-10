@@ -89,10 +89,6 @@
   margin-block: 4px;
 }
 
-.private-place-map [role="region"] {
-  height: clamp(300px, 70svh, 900px);
-}
-
 .private-place-map p {
   color: var(--ink-soft);
   font-size: 13px;
