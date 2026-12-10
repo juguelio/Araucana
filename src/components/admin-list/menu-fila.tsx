@@ -5,7 +5,7 @@ import "./menu-fila.css";
 
 /**
  * Menú «⋯» de una fila de un listado del panel (reservas, naves): las acciones que no son la
- * principal (editar, cancelar, WhatsApp, comprobante…) quedan acá en vez de ocupar la fila.
+ * principal (editar, cancelar, voucher…) quedan acá en vez de ocupar la fila.
  *
  * Es un `<details>`, así que abre y cierra sin JavaScript; esto sólo lo cierra al tocar afuera o con
  * Escape. Los modales de adentro se dibujan en el `body` (portal), así que siguen abiertos aunque el
@@ -43,9 +43,7 @@ export function MenuFila({ etiqueta, children, trigger }: { etiqueta: string; ch
         className="menu-fila-lista"
         onClick={(event) => {
           // Elegir una opción cierra el menú (el modal que abra sigue abierto: está en el body).
-          // «Copiar voucher» (`data-mantener`) no lo cierra: así se ve el «¡Voucher copiado!».
           const destino = event.target as HTMLElement;
-          if (destino.closest("[data-mantener]")) return;
           if (destino.closest("a, button") && ref.current) ref.current.open = false;
         }}
       >

@@ -79,6 +79,21 @@ test("el voucher de cualquiera de los tramos trae los dos, con el total del viaj
   await expect(page.getByText("12:17", { exact: true })).toBeVisible();
 });
 
+test("Reservas abre el voucher desde el listado y reúne sus acciones en el documento", async ({ page }) => {
+  expect((await page.request.post("/api/v1/auth/login", { data: { email: adminEmail, password: roundTripId } })).status()).toBe(200);
+  const { ida } = tramos;
+  await page.goto(`/admin/reservas?code=${ida.shortCode}&vista=todas`);
+  const row = page.getByRole("listitem").filter({ has: page.locator(`a[href="/admin/reservas/${ida.code}"]`) });
+  await row.locator("summary.menu-fila-boton").click();
+  await expect(row.getByRole("button", { name: "Copiar voucher" })).toHaveCount(0);
+  await expect(row.getByRole("link", { name: /WhatsApp/ })).toHaveCount(0);
+  await row.getByRole("link", { name: "Voucher", exact: true }).click();
+  await expect(page).toHaveURL(`/reservas/${ida.code}/voucher`);
+  await expect(page.getByRole("button", { name: "Copiar voucher" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Enviar por WhatsApp" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Imprimir", exact: true })).toBeVisible();
+});
+
 test("al cargar o borrar una estimación coinciden el tablero, la orden de servicio, las reservas y los vouchers", async ({ page }) => {
   expect((await page.request.post("/api/v1/auth/login", { data: { email: adminEmail, password: roundTripId } })).status()).toBe(200);
   for (const estimada of [true, false]) {

@@ -17,10 +17,8 @@ import {
   type AdminReservationView
 } from "@/lib/booking/admin-filters";
 import { Paginador } from "@/components/admin-list/paginador";
-import { CopiarVoucher } from "@/components/copiar-voucher";
-import { absoluteUrl, whatsappShareUrl } from "@/lib/booking/voucher";
-import { comprobanteDe, comprobanteLabel, comprobanteMessage, comprobantePath } from "@/lib/booking/comprobante";
-import { siteOrigin } from "@/lib/site-origin";
+import { voucherPath } from "@/lib/booking/voucher";
+import { comprobanteDe } from "@/lib/booking/comprobante";
 import { approveDisabilityDocumentAction, rejectDisabilityDocumentAction, approveManualPaymentAction, rejectManualPaymentAction, manageReservationAction } from "./actions";
 import { reservationRowClassName } from "./row-style";
 import { RowModal } from "./row-modal";
@@ -334,26 +332,17 @@ function FilaDeReserva({
   reservation,
   esAdmin,
   hoy,
-  listQuery,
-  origen
+  listQuery
 }: {
   reservation: AdminReservationRowDto;
   esAdmin: boolean;
   hoy: string;
   listQuery: string;
-  origen: string;
 }) {
   const estado = estadoDeFila(reservation, { esAdmin });
   const detailPath = `/admin/reservas/${reservation.code}`;
   const codigo = formatShortCode(reservation.shortCode);
   const subtitulo = `${reservation.passenger} · ${codigo}`;
-  const comprobante = comprobanteDe(reservation.bookingMode);
-  const comprobanteNombre = comprobanteLabel(comprobante);
-  const comprobanteUrl = absoluteUrl(comprobantePath(reservation.code, comprobante), origen);
-  const whatsappUrl = whatsappShareUrl(
-    reservation.passengerPhone,
-    comprobanteMessage({ firstName: reservation.passenger.split(" ")[0], shortCode: codigo, kind: comprobante, url: comprobanteUrl })
-  );
   const companero = reservation.roundTripPartner;
   const pideAtencion = estado.accion === "validar-pago" || estado.accion === "aprobar-documentacion";
   const motivo = motivoDeCancelacion(reservation);
@@ -417,31 +406,14 @@ function FilaDeReserva({
           <form action={manageReservationAction}>
             <Ocultos code={reservation.code} listQuery={listQuery} />
             <input type="hidden" name="operation" value="confirm" />
-            <button className="button table-action" type="submit" title={`El pago ya está registrado: confirma la reserva y habilita el ${comprobanteNombre}.`}>{accion}</button>
+            <button className="button table-action" type="submit" title={`Confirma la reserva y habilita el ${comprobanteDe(reservation.bookingMode)} para el pasajero.`}>{accion}</button>
           </form>
-        ) : estado.accion === "whatsapp" && whatsappUrl ? (
-          <a
-            className="ghost-button table-action reservas-whatsapp"
-            href={whatsappUrl}
-            rel="noopener noreferrer"
-            target="_blank"
-            title={`Enviar el ${comprobanteNombre} por WhatsApp a ${reservation.passenger}`}
-            aria-label={`Enviar el ${comprobanteNombre} por WhatsApp a ${reservation.passenger}`}
-          >
-            WhatsApp
-          </a>
         ) : null}
       </div>
       <div className="reservas-fila-menu">
         <MenuFila etiqueta={`Más opciones de ${subtitulo}`}>
           <Link className="menu-fila-item" href={`${detailPath}/editar`}>Editar reserva</Link>
-          {whatsappUrl && estado.accion !== "whatsapp" ? (
-            <a className="menu-fila-item" href={whatsappUrl} rel="noopener noreferrer" target="_blank">Enviar {comprobanteNombre} por WhatsApp</a>
-          ) : null}
-          {!whatsappUrl ? <span className="menu-fila-nota">Sin teléfono para WhatsApp</span> : null}
-          <span className="menu-fila-copiar" data-mantener>
-            <CopiarVoucher url={comprobanteUrl} kind={comprobante} />
-          </span>
+          <Link className="menu-fila-item" href={voucherPath(reservation.code)} prefetch={false}>Voucher</Link>
           {reservation.hasReceipt && estado.canViewReceipt ? (
             <RowModal trigger="Ver comprobante" triggerLabel="Ver comprobante" triggerClassName="menu-fila-item"
               eyebrow={estado.disabilityFare ? "Documentación" : "Comprobante de pago"} title={reservation.passenger}
@@ -498,8 +470,6 @@ export default async function AdminReservationsPage({ searchParams }: AdminReser
   const desde = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const hasta = Math.min(page * pageSize, total);
   const listQuery = paginaHref(page, filtros).split("?")[1];
-  // El voucher se comparte fuera de la app, así que el link del mensaje tiene que ser absoluto (#243).
-  const origen = await siteOrigin();
   const masFiltrosActivos = ["date", "until", "cargada", "cargadaHasta", "flight", "route", "scheduleId", "code"].some((clave) => Boolean(filtros[clave])) || filtros.payment === "rejected";
 
   const pestanas: Array<{ id: Pestana; etiqueta: string; cuenta: number | null; alerta?: boolean }> = [
@@ -590,7 +560,7 @@ export default async function AdminReservationsPage({ searchParams }: AdminReser
             </h2>
             <ul className="reservas-lista">
               {grupo.reservas.map((reservation) => (
-                <FilaDeReserva key={reservation.code} reservation={reservation} esAdmin={esAdmin} hoy={hoy} listQuery={listQuery} origen={origen} />
+                <FilaDeReserva key={reservation.code} reservation={reservation} esAdmin={esAdmin} hoy={hoy} listQuery={listQuery} />
               ))}
             </ul>
           </section>

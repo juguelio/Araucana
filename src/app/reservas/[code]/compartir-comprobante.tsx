@@ -1,8 +1,8 @@
-import { CopiarVoucher } from "@/components/copiar-voucher";
+import { CompartirDocumento } from "@/components/compartir-comprobante";
 import { formatShortCode } from "@/lib/booking/codes";
 import { comprobanteMessage, comprobantePath, type ComprobanteKind } from "@/lib/booking/comprobante";
 import type { ReservationDetailDto } from "@/lib/booking/types";
-import { absoluteUrl, whatsappShareUrl } from "@/lib/booking/voucher";
+import { absoluteUrl } from "@/lib/booking/voucher";
 import { siteOrigin } from "@/lib/site-origin";
 
 export async function CompartirComprobante({ reservation, kind }: {
@@ -13,11 +13,5 @@ export async function CompartirComprobante({ reservation, kind }: {
   const message = comprobanteMessage({
     firstName: reservation.passenger.firstName, shortCode: formatShortCode(reservation.shortCode), kind, url
   });
-  const whatsapp = whatsappShareUrl(reservation.passenger.phone, message) ?? `https://wa.me/?text=${encodeURIComponent(message)}`;
-  return (
-    <>
-      <CopiarVoucher url={url} kind={kind} />
-      <a className="ghost-button" href={whatsapp} target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
-    </>
-  );
+  return <CompartirDocumento url={url} phone={reservation.passenger.phone} message={message} kind={kind} />;
 }

@@ -5,7 +5,7 @@ import type { AdminReservationRowDto } from "@/lib/booking/types";
 export type TonoDeEstado = "ok" | "atencion" | "grave" | "normal";
 
 /** La acción que se ve en la fila; el resto queda en el menú «⋯». */
-export type AccionPrincipal = "validar-pago" | "aprobar-documentacion" | "registrar-pago" | "confirmar" | "whatsapp" | null;
+export type AccionPrincipal = "validar-pago" | "aprobar-documentacion" | "registrar-pago" | "confirmar" | null;
 
 /**
  * Texto del botón de la fila. «Confirmar» a secas se leía como si confirmara el pago —que ya está
@@ -16,8 +16,7 @@ const ETIQUETA_DE_ACCION: Record<Exclude<AccionPrincipal, null>, string> = {
   "validar-pago": "Validar pago",
   "aprobar-documentacion": "Revisar docs",
   "registrar-pago": "Registrar pago",
-  confirmar: "Confirmar reserva",
-  whatsapp: "WhatsApp"
+  confirmar: "Confirmar reserva"
 };
 
 export function etiquetaDeAccion(accion: AccionPrincipal): string | null {
@@ -41,7 +40,7 @@ export type EstadoDeFila = {
 
 type Fila = Pick<
   AdminReservationRowDto,
-  "status" | "paymentStatus" | "paymentProvider" | "totalCents" | "hasReceipt" | "receiptUploadedAt" | "passengerPhone"
+  "status" | "paymentStatus" | "paymentProvider" | "totalCents" | "hasReceipt" | "receiptUploadedAt"
 >;
 
 /**
@@ -80,7 +79,6 @@ export function estadoDeFila(reserva: Fila, { esAdmin }: { esAdmin: boolean }): 
   else if (revisaDocumentacion) accion = "aprobar-documentacion";
   else if (puedeRegistrarPago) accion = "registrar-pago";
   else if (reserva.status === "PENDING_PAYMENT" && pagada) accion = "confirmar";
-  else if (!cancelada && reserva.passengerPhone.trim()) accion = "whatsapp";
 
   return { etiqueta, tono, accion, disabilityFare, canViewReceipt, puedeRegistrarPago, validaPagoManual, revisaDocumentacion, cancelada, pagada };
 }

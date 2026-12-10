@@ -20,10 +20,6 @@ export function comprobantePath(code: string, kind: ComprobanteKind) {
   return kind === "boleto" ? boletoPath(code) : voucherPath(code);
 }
 
-export function comprobanteLabel(kind: ComprobanteKind) {
-  return kind;
-}
-
 export function comprobanteTitle(kind: ComprobanteKind) {
   return kind === "boleto" ? "Boleto" : "Voucher";
 }

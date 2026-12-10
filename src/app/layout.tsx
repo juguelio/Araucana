@@ -38,7 +38,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [{ locale, dict }, path] = await Promise.all([getI18n(), currentPath()]);
-  if (path.startsWith("/agencias/widget/") || path === OFFLINE_ADMIN_PATH) {
+  if (path.startsWith("/agencias/widget/") || path.startsWith("/voucher/viaje-especial/") || path === OFFLINE_ADMIN_PATH) {
     return <html lang={LOCALE_TAGS[locale]}><body className={poppins.variable}>
       <TemporalLocaleProvider locale={locale}>{children}</TemporalLocaleProvider>
     </body></html>;

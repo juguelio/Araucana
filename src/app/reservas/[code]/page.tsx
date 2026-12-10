@@ -13,9 +13,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { getReservationByCode } from "@/lib/booking/repository";
 import { locationMapUrl } from "@/lib/booking/map-locations";
 import { formatShortCode } from "@/lib/booking/codes";
-import { absoluteUrl, whatsappShareUrl } from "@/lib/booking/voucher";
-import { comprobanteDe, comprobanteMessage, comprobantePath } from "@/lib/booking/comprobante";
-import { siteOrigin } from "@/lib/site-origin";
+import { comprobanteDe, comprobantePath } from "@/lib/booking/comprobante";
 import { ManualPaymentPanel } from "./manual-payment-panel";
 import { BoletoCard } from "./boleto-card";
 import "./reserva.css";
@@ -58,15 +56,6 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
     : null;
   const comprobante = comprobanteDe(reservation.bookingMode);
   const comprobanteHref = comprobantePath(reservation.code, comprobante);
-  const comprobanteWhatsApp = whatsappShareUrl(
-    reservation.passenger.phone,
-    comprobanteMessage({
-      firstName: reservation.passenger.firstName,
-      shortCode: formatShortCode(reservation.shortCode),
-      kind: comprobante,
-      url: absoluteUrl(comprobanteHref, await siteOrigin())
-    })
-  );
 
   const departureLabel = isChapelco && reservation.chapelcoDetails
     ? `${formatDateTime(reservation.chapelcoDetails.serviceDate)} · ${reservation.chapelcoDetails.ascentSlot}`
@@ -132,11 +121,6 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
               <Link className="ghost-button" href={`/reservas/${reservation.code}/boleto`}>
                 {boletos.length > 1 ? "Ver mis boletos para imprimir" : "Ver mi boleto para imprimir"}
               </Link>
-              {comprobanteWhatsApp ? (
-                <a className="ghost-button" href={comprobanteWhatsApp} target="_blank" rel="noopener noreferrer">
-                  Compartir boleto por WhatsApp
-                </a>
-              ) : null}
             </div>
           </section>
         ) : null}
@@ -149,9 +133,6 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
             </div>
             <div className="form-actions">
               <Link className="button" href={comprobanteHref}>Ver mi voucher</Link>
-              {comprobanteWhatsApp ? (
-                <a className="ghost-button" href={comprobanteWhatsApp} target="_blank" rel="noopener noreferrer">Compartir por WhatsApp</a>
-              ) : null}
             </div>
           </section>
         ) : null}

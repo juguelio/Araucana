@@ -182,7 +182,9 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
                 <label>Pasajeros<input name="passengers" type="number" min="1" defaultValue={draft.passengers ?? ""} /></label>
                 <label>Estado<select name="status" value={status} onChange={(e) => setStatus(e.target.value)}>{Object.entries(statuses).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
                 {status === "CANCELLED" && <CancellationReasonField initialReason={draft.cancellationReason} />}
-                <label className="span-2">Observaciones<textarea name="notes" maxLength={12000} defaultValue={draft.notes ?? ""} /></label>
+                <label className="span-2">Observaciones<textarea name="notes" maxLength={12000} defaultValue={draft.notes ?? ""} />
+                  <small className="muted">Se muestran en el voucher del cliente.</small>
+                </label>
               </div>
             </section>
             <section className={`plain-card admin-section ${styles.section}`}>

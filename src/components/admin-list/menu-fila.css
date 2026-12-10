@@ -31,8 +31,7 @@
   background: var(--surface);
   box-shadow: 0 14px 30px -14px rgba(24, 59, 50, .45);
 }
-.menu-fila-item,
-.menu-fila-copiar .ghost-button {
+.menu-fila-item {
   display: block;
   width: 100%;
   min-height: 38px;
@@ -49,9 +48,7 @@
   cursor: pointer;
   justify-content: flex-start;
 }
-.menu-fila-item:hover, .menu-fila-item:focus-visible,
-.menu-fila-copiar .ghost-button:hover, .menu-fila-copiar .ghost-button:focus-visible { background: #f4efe4; outline: none; }
+.menu-fila-item:hover, .menu-fila-item:focus-visible { background: #f4efe4; outline: none; }
 .menu-fila-peligro { color: var(--accent); }
-.menu-fila-nota { padding: 6px 10px; color: var(--ink-muted); font-size: 12px; }
 .menu-fila form { margin: 0; }
 

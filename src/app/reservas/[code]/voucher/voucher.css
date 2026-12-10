@@ -127,6 +127,7 @@
 
 .voucher-servicios,
 .voucher-valores,
+.voucher-observaciones,
 .voucher-politicas {
   margin-top: 24px;
 }
@@ -151,6 +152,17 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-soft);
+}
+
+.voucher-tabla td,
+.voucher-observaciones p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.voucher-observaciones p {
+  margin: 0;
+  font-size: 13px;
 }
 
 .voucher-recorrida {
@@ -210,6 +222,12 @@
   margin: 0;
   font-size: 16px;
   font-weight: 600;
+}
+
+.voucher-valores .voucher-nota-de-pago {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-soft);
 }
 
 .voucher-saldo {

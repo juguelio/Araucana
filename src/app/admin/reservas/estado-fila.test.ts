@@ -7,8 +7,7 @@ const base = {
   paymentProvider: "MANUAL",
   totalCents: 3000000,
   hasReceipt: false,
-  receiptUploadedAt: null,
-  passengerPhone: "+5492944000001"
+  receiptUploadedAt: null
 };
 
 describe("estadoDeFila: una etiqueta y una acción por reserva (listado del 20-nov)", () => {
@@ -33,16 +32,12 @@ describe("estadoDeFila: una etiqueta y una acción por reserva (listado del 20-n
     expect(estadoDeFila({ ...base, paymentStatus: "APPROVED" }, { esAdmin: false })).toMatchObject({ etiqueta: "Pagada · sin confirmar", accion: "confirmar" });
   });
 
-  it("confirmada y pagada: la acción es mandar el voucher por WhatsApp", () => {
+  it("una reserva confirmada y pagada queda sin acción de cobro", () => {
     expect(estadoDeFila({ ...base, status: "CONFIRMED", paymentStatus: "APPROVED" }, { esAdmin: false })).toMatchObject({
       etiqueta: "Pagada",
       tono: "ok",
-      accion: "whatsapp"
+      accion: null
     });
-  });
-
-  it("sin teléfono no hay acción de WhatsApp", () => {
-    expect(estadoDeFila({ ...base, status: "CONFIRMED", paymentStatus: "APPROVED", passengerPhone: " " }, { esAdmin: false }).accion).toBeNull();
   });
 
   it("cancelada: apagada y sin acción principal", () => {
@@ -65,7 +60,6 @@ describe("etiquetaDeAccion: el botón de la fila dice qué hace", () => {
     expect(etiquetaDeAccion("validar-pago")).toBe("Validar pago");
     expect(etiquetaDeAccion("aprobar-documentacion")).toBe("Revisar docs");
     expect(etiquetaDeAccion("registrar-pago")).toBe("Registrar pago");
-    expect(etiquetaDeAccion("whatsapp")).toBe("WhatsApp");
   });
 
   it("sin acción no hay botón", () => {

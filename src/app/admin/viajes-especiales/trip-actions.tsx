@@ -66,6 +66,7 @@ function TripControls({ trip }: { trip: Trip }) {
   const path = `${base}/${id}`;
   const links = [
     ["Editar viaje", `${path}/editar`], ["Ver ficha", path],
+    ["Voucher", `${path}/voucher`],
     ["Orden de servicio", `${path}/orden-de-servicio`], ["Ver cobros", `${path}#facturacion`]
   ];
   return <div className={styles.actions} data-compact={compact || undefined}>
