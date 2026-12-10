@@ -1,0 +1,13 @@
+.price {
+  display: grid;
+  grid-column: 1 / -1;
+  align-items: start;
+  min-width: 0;
+  gap: 12px;
+}
+
+.withCurrency { grid-template-columns: minmax(0, 1fr) minmax(0, min(48%, 18rem)); }
+
+@media (max-width: 620px) {
+  .withCurrency { grid-template-columns: minmax(0, 1fr); }
+}

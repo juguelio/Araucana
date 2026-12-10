@@ -95,10 +95,11 @@ async function guardarReservaDelPanel(formData: FormData, creator: Awaited<Retur
   // Los errores vuelven como estado del formulario, no como `?notice=`: el usuario ve el campo
   // marcado, el foco va ahí y no pierde lo que ya cargó (#242).
   if (overrideTotalCents === null) return errorState(reservationPriceError, { customPrice: reservationPriceError });
+  const price = { overrideTotalCents, overrideCurrency: value(formData, "overrideCurrency") || undefined };
   // Con «+ Agregar vuelta» el formulario manda la salida de la vuelta: se crean los dos tramos juntos.
-  if (value(formData, "returnScheduleId")) return createAdminRouteRoundTrip(formData, overrideTotalCents, creator, adminSubmissionKey);
+  if (value(formData, "returnScheduleId")) return createAdminRouteRoundTrip(formData, price, creator, adminSubmissionKey);
   const parsed = adminReservationSchema.safeParse({
-    overrideTotalCents,
+    ...price,
     scheduleId: value(formData, "scheduleId"),
     requestDisabilityFare: formData.get("requestDisabilityFare") === "on",
     boardingStop: value(formData, "boardingStop") || undefined,
@@ -160,12 +161,12 @@ function mensajeDeAlta(error: unknown) {
  */
 async function createAdminRouteRoundTrip(
   formData: FormData,
-  overrideTotalCents: number | undefined,
+  price: { overrideTotalCents?: number; overrideCurrency?: string },
   creator: Awaited<ReturnType<typeof getCurrentReservationsUserOrRedirect>>,
   adminSubmissionKey?: string
 ): Promise<AdminFormState> {
   const parsed = adminRouteRoundTripSchema.safeParse({
-    overrideTotalCents,
+    ...price,
     scheduleId: value(formData, "scheduleId"),
     returnScheduleId: value(formData, "returnScheduleId"),
     requestDisabilityFare: formData.get("requestDisabilityFare") === "on",

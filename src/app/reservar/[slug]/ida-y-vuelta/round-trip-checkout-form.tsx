@@ -4,9 +4,12 @@ import type { AirportExtraPrices } from "@/lib/airport/extras";
 import { AvisoReservaEnPrueba, useReservaConfirmable } from "@/components/reserva-web";
 import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { PickupMapSection } from "@/components/pickup-map-section";
+import { formatPrice } from "@/app/reservas/[code]/presentation";
 
 import { reservationPriceOverride, reservationPriceError } from "@/lib/booking/admin-price";
 import { ReferralAgencyField } from "@/components/referral-agency-field";
+import { ReservationPriceField } from "@/components/reservation-price-field";
+import type { CollectionCurrency } from "@/lib/payments/currency";
 
 import { avisoItinerario } from "@/lib/airport/data-quality";
 import { tramoDeVuelo } from "@/lib/airport/airports";
@@ -155,10 +158,6 @@ function fechaCorta(dia: string) {
   return anio && mes && d ? `${d}/${mes}/${anio}` : dia;
 }
 
-function formatPrice(cents: number, currency: string) {
-  return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
-}
-
 function formatShortCode(code: string) {
   return code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code;
 }
@@ -226,6 +225,8 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
   // Derivación de otra agencia (#109): sólo existe en el alta del panel y vale para los dos tramos.
   const [customPrice, setCustomPrice] = useState("");
   const [departurePrice, setDeparturePrice] = useState("");
+  const [customCurrency, setCustomCurrency] = useState<CollectionCurrency>();
+  const [departureCurrency, setDepartureCurrency] = useState<CollectionCurrency>();
   const [referredBy, setReferredBy] = useState(initialAgency);
   const [passenger, setPassenger] = useState<PassengerForm>(initialPassenger);
   const [fieldErrors, setFieldErrors] = useState<PassengerFieldErrors>({});
@@ -489,12 +490,20 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
   const arrivalOverride = price != null && sameCurrency ? Math.floor(price / 2) : price;
   const departureOverride = sameCurrency ? (price != null ? price - Math.floor(price / 2) : price)
     : fromAdmin ? reservationPriceOverride(departurePrice, referredBy) : undefined;
+  const arrivalOverrideCurrency = arrivalOverride !== undefined ? customCurrency : undefined;
+  const departureOverrideCurrency = departureOverride !== undefined ? (sameCurrency ? customCurrency : departureCurrency) : undefined;
   const quote = roundTripQuote({
-    arrival: { priceCents: precioLlegada, currency: moneda, point: pickupLlegada.point, label: pickupLlegada.label, overrideTotalCents: arrivalOverride ?? undefined },
-    departure: { priceCents: precioVuelta, currency: monedaVuelta, point: pickupVuelta.point, label: pickupVuelta.label, overrideTotalCents: departureOverride ?? undefined },
+    arrival: { priceCents: precioLlegada, currency: moneda, point: pickupLlegada.point, label: pickupLlegada.label,
+      overrideTotalCents: arrivalOverride, overrideCurrency: arrivalOverrideCurrency },
+    departure: { priceCents: precioVuelta, currency: monedaVuelta, point: pickupVuelta.point, label: pickupVuelta.label,
+      overrideTotalCents: departureOverride, overrideCurrency: departureOverrideCurrency },
     passengerCount, halfFareCount, freeFareCount, sportsLuggageCount, coverage, extras
   });
   const totalTexto = quote.totals.map((total) => formatPrice(total.amountCents, total.currency)).join(" + ");
+  const tarifasAutomaticas = [
+    ...(arrivalOverride == null ? [`${formatPrice(quote.arrival.priceCents, moneda)} la llegada`] : []),
+    ...(departureOverride == null ? [`${formatPrice(quote.departure.priceCents, monedaVuelta)} la salida`] : [])
+  ];
   const resumenTramos = orderedRoundTrip(
     { flight: llegada, quote: quote.arrival, override: arrivalOverride },
     { flight: vuelta, quote: quote.departure, override: departureOverride }, orden
@@ -665,12 +674,14 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
           passenger: buildPassengerPayload(passenger),
           arrival: {
             overrideTotalCents: arrivalOverride,
+            overrideCurrency: arrivalOverrideCurrency,
             flightNumber: llegada!.number,
             serviceDate: fechaLlegada,
             ...pickupDelPedido(pickupLlegada)
           },
           departure: {
             overrideTotalCents: departureOverride,
+            overrideCurrency: departureOverrideCurrency,
             flightNumber: vuelta!.number,
             serviceDate: fechaVuelta,
             ...pickupDelPedido(pickupVuelta)
@@ -904,13 +915,18 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
               {fromAdmin ? (
                 <div className="checkout-fields">
                   <ReferralAgencyField value={referredBy} disabled={isSubmitting} onChange={setReferredBy} />
-                  <label>Precio total {sameCurrency ? "del ida y vuelta" : "de llegada"} ({moneda})
-                    <input placeholder={referredBy ? "0" : "Tarifa automática"} inputMode="decimal" value={customPrice} disabled={isSubmitting} onChange={e => setCustomPrice(e.target.value)} />
+                  <ReservationPriceField label={sameCurrency ? "Precio total del ida y vuelta" : "Precio total de llegada"}
+                    currency={moneda} overrideCurrency={arrivalOverrideCurrency} currencyLabel={sameCurrency ? undefined : "Moneda del precio de llegada"}
+                    onCurrencyChange={arrivalOverride !== undefined ? setCustomCurrency : undefined}
+                    input={{ placeholder: referredBy ? "0" : "Tarifa automática", value: customPrice, disabled: isSubmitting,
+                      onChange: event => setCustomPrice(event.target.value) }}>
                     {sameCurrency && <small>El importe se reparte entre los dos tramos.</small>}
-                  </label>
-                  {!sameCurrency && <label>Precio total de salida ({monedaVuelta})
-                    <input placeholder={referredBy ? "0" : "Tarifa automática"} inputMode="decimal" value={departurePrice} disabled={isSubmitting} onChange={e => setDeparturePrice(e.target.value)} />
-                  </label>}
+                  </ReservationPriceField>
+                  {!sameCurrency && <ReservationPriceField label="Precio total de salida" currency={monedaVuelta}
+                    overrideCurrency={departureOverrideCurrency} currencyLabel="Moneda del precio de salida"
+                    onCurrencyChange={departureOverride !== undefined ? setDepartureCurrency : undefined}
+                    input={{ placeholder: referredBy ? "0" : "Tarifa automática", value: departurePrice, disabled: isSubmitting,
+                      onChange: event => setDeparturePrice(event.target.value) }} />}
                 </div>
               ) : null}
 
@@ -979,10 +995,10 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
               {sportsLuggageCount > 0 ? ` · ${sportsLuggageCount} bulto(s) deportivo(s)` : ""}
             </strong>
           </div>
-          <div>
+          {tarifasAutomaticas.length > 0 && <div>
             <span>Tarifa</span>
-            <strong>{formatPrice(quote.arrival.priceCents, moneda)} la llegada · {formatPrice(quote.departure.priceCents, monedaVuelta)} la salida, por persona</strong>
-          </div>
+            <strong>{tarifasAutomaticas.join(" · ")}, por persona</strong>
+          </div>}
         </div>
         {resumenTramos.filter(({ value }) => value.override == null && value.quote.paihuenFareCents > 0).map(({ label, value }) => (
           <p className="muted" key={label}>{label} · Tarifa final Paihuén de {formatPrice(value.quote.paihuenFareCents, value.quote.currency)} por persona</p>

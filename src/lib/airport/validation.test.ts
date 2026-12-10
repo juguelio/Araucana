@@ -21,12 +21,11 @@ const reserva = {
 };
 
 describe("contrato de la reserva de aeropuerto", () => {
-  it("la reserva pública ignora el precio que mande el turista", () => {
-    // El cliente lo pidió explícito: la tarifa la fija Araucana, no el pasajero. Si alguien agrega
-    // `overrideTotalCents` al schema público, este test se cae.
-    const parsed = airportReservationSchema.safeParse({ ...reserva, overrideTotalCents: 1 });
+  it("la reserva pública aplica la tarifa configurada", () => {
+    const parsed = airportReservationSchema.safeParse({ ...reserva, overrideTotalCents: 1, overrideCurrency: "USD" });
     expect(parsed.success).toBe(true);
     expect(parsed.success && "overrideTotalCents" in parsed.data).toBe(false);
+    expect(parsed.success && "overrideCurrency" in parsed.data).toBe(false);
   });
 
   it("el origen de la venta lo carga sólo el panel, no el formulario público (#109)", () => {
@@ -45,9 +44,10 @@ describe("contrato de la reserva de aeropuerto", () => {
   });
 
   it("sólo el alta desde el panel acepta un precio a medida", () => {
-    const parsed = adminAirportReservationSchema.safeParse({ ...reserva, overrideTotalCents: 450_000 });
+    const parsed = adminAirportReservationSchema.safeParse({ ...reserva, overrideTotalCents: 450_000, overrideCurrency: "USD" });
     expect(parsed.success).toBe(true);
-    expect(parsed.success && parsed.data.overrideTotalCents).toBe(450_000);
+    expect(parsed.success && parsed.data).toMatchObject({ overrideTotalCents: 450_000, overrideCurrency: "USD" });
+    expect(adminAirportReservationSchema.safeParse({ ...reserva, overrideTotalCents: 1, overrideCurrency: "EUR" }).success).toBe(false);
   });
 
   it("el turista sí elige bultos de equipaje deportivo: el monto lo calcula el servidor", () => {

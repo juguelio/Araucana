@@ -4,6 +4,8 @@ import { ManualFlightButton, type ManualFlight } from "@/app/reservar/[slug]/man
 import { BookingRouteFieldsContext, BookingRoutePanel } from "@/components/booking-route-panel";
 import { useContext, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ReferralAgencyField } from "@/components/referral-agency-field";
+import { ReservationPriceField } from "@/components/reservation-price-field";
+import type { CollectionCurrency } from "@/lib/payments/currency";
 import { useRouter } from "next/navigation";
 import { PassengerFields, buildPassengerPayload, initialPassenger, validateCheckoutPassenger, type PassengerFieldErrors } from "@/app/reservar/[slug]/passenger-fields";
 import { PrivateAirportChoiceContext, PrivateAirportContext, type PrivateAirportLeg } from "@/app/reservar/[slug]/private-airport-context";
@@ -20,7 +22,7 @@ import { otherAirportBase, type CreatorPlace } from "../../reservas/nueva/creato
 
 function initialLeg(place?: CreatorPlace) {
   return {
-    manualFor: "", manualFlight: null as ManualFlight | null, price: "", crew: [] as CrewPair[],
+    manualFor: "", manualFlight: null as ManualFlight | null, price: "", overrideCurrency: undefined as CollectionCurrency | undefined, crew: [] as CrewPair[],
     stops: [{ destination: place?.name ?? "", point: place?.point, passengers: 1 }] as PrivateStop[]
   };
 }
@@ -32,15 +34,17 @@ function manualKey(leg: Pick<PrivateAirportLeg, "direction" | "date">) {
 
 function legPayload(leg: PrivateAirportLeg, draft: Draft, agency: string) {
   const manual = !leg.flight && draft.manualFor === manualKey(leg) ? draft.manualFlight : null;
+  const totalCents = reservationPriceOverride(draft.price, agency);
   return {
     flightNumber: leg.flight?.number ?? manual?.number ?? "",
     serviceDate: leg.date,
+    overrideCurrency: totalCents !== undefined ? draft.overrideCurrency : undefined,
     privateFlight: manual ? { number: manual.number, scheduledAt: `${leg.date}T${manual.time}:00-03:00`,
       pickupTime: leg.direction === "DEPARTURE" ? manual.pickupTime || undefined : undefined,
       airline: manual.airline.trim() || undefined, origin: manual.origin.trim() || undefined } : undefined,
     privateTransfer: {
       flightId: leg.flight?.id, stops: draft.stops, crew: draft.crew.length ? draft.crew : undefined,
-      totalCents: reservationPriceOverride(draft.price, agency)
+      totalCents
     }
   };
 }
@@ -163,9 +167,14 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
         <ReferralAgencyField value={referredBy} disabled={pending} onChange={setReferredBy} />
         {legs.map((leg, i) => {
           const [draft, change] = i === 0 ? [first, setFirst] as const : [second, setSecond] as const;
-          return <label key={leg.direction}>Precio total del tramo {i === 0 ? "de ida" : "de vuelta"} ({fares[leg.direction]?.currency})
-            <input placeholder={referredBy ? "0" : "Tarifa automática"} inputMode="decimal" value={draft.price} onChange={event => change({ ...draft, price: event.target.value })} />
-          </label>;
+          const tramo = i === 0 ? "de ida" : "de vuelta";
+          const precioManual = Boolean(referredBy || draft.price.trim());
+          return <ReservationPriceField key={leg.direction} label={`Precio total del tramo ${tramo}`}
+            currency={fares[leg.direction]?.currency ?? "ARS"} overrideCurrency={precioManual ? draft.overrideCurrency : undefined}
+            currencyLabel={legs.length > 1 ? `Moneda del tramo ${tramo}` : undefined}
+            onCurrencyChange={precioManual ? overrideCurrency => change(current => ({ ...current, overrideCurrency })) : undefined}
+            input={{ placeholder: referredBy ? "0" : "Tarifa automática", value: draft.price, disabled: pending,
+              onChange: event => change({ ...draft, price: event.target.value }) }} />;
         })}
         {error && <p className="error" role="alert">{error}</p>}
         <button type="submit" className="button" disabled={pending}>{pending ? "Guardando…" : "Crear reserva privada"}</button>

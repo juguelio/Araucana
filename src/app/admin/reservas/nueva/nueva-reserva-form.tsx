@@ -3,6 +3,8 @@
 import { formatPrice } from "@/app/reservas/[code]/presentation";
 import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { ReferralAgencyField } from "@/components/referral-agency-field";
+import { ReservationPriceField } from "@/components/reservation-price-field";
+import type { CollectionCurrency } from "@/lib/payments/currency";
 
 import Link from "next/link";
 import { configuredStopPoints, routeStopPoint } from "@/lib/booking/route-stops";
@@ -75,6 +77,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
   const [state, formAction, pending] = useActionState(createAdminReservationAction, initialAdminFormState);
   const [claveDeAlta] = useState(submissionKey);
   const [draft, setDraft] = useState<Draft>({ ...VACIOS, referredBy: agencia });
+  const [customCurrency, setCustomCurrency] = useState<CollectionCurrency>();
   const [pasajero, setPasajero] = useState<PassengerForm>(initialPassenger);
   const formRef = useRef<HTMLFormElement>(null);
   // Los errores vienen del servidor o de revisar el pasajero antes de mandar (como el aeropuerto); cada
@@ -160,6 +163,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
   const total = totalDelViaje(tramosDelPrecio, { lugares, media, sinCargo });
   const precioManual = sinCosto ? 0 : reservationPriceOverride(draft.customPrice, draft.referredBy);
   const precioAjustado = precioManual !== undefined;
+  const monedaManual = !sinCosto && precioAjustado ? customCurrency : undefined;
 
   const campo = (name: keyof Draft) => ({
     name,
@@ -221,6 +225,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
     <form className="checkout-layout alta-template" action={formAction} onSubmit={revisarAntesDeMandar} ref={formRef} noValidate>
       <input type="hidden" name="submissionKey" value={claveDeAlta} />
       <input type="hidden" name="scheduleId" value={salidaIda?.id ?? ""} />
+      <input type="hidden" name="overrideCurrency" value={monedaManual ?? ""} />
       {vuelta.activa ? <input type="hidden" name="returnScheduleId" value={salidaVuelta?.id ?? ""} /> : null}
       {unified && <BookingRoutePanel>{scheduleSearch}</BookingRoutePanel>}
       <div className="checkout-main">
@@ -350,13 +355,13 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
                 <div className="checkout-fields">
                   <ReferralAgencyField value={draft.referredBy} disabled={pending} onChange={name =>
                     setDraft(current => ({ ...current, referredBy: name }))} />
-                  <label id="campo-customPrice">
-                    Precio total {vuelta.activa ? "del ida y vuelta" : "de la reserva"} ({moneda})
-                    <input {...campo("customPrice")} value={sinCosto ? "" : draft.customPrice}
-                      placeholder={draft.referredBy || sinCosto ? "0" : formatPrice(total, moneda)} inputMode="decimal" disabled={pending || sinCosto} />
+                  <ReservationPriceField label={vuelta.activa ? "Precio total del ida y vuelta" : "Precio total de la reserva"}
+                    currency={moneda} overrideCurrency={monedaManual} onCurrencyChange={!sinCosto && precioAjustado ? setCustomCurrency : undefined}
+                    input={{ ...campo("customPrice"), id: "campo-customPrice", value: sinCosto ? "" : draft.customPrice,
+                      placeholder: draft.referredBy || sinCosto ? "0" : formatPrice(total, moneda), disabled: pending || sinCosto }}>
                     {vuelta.activa && <small>El importe se reparte entre los dos tramos.</small>}
                     <FieldError id="error-customPrice" message={errores.customPrice} />
-                  </label>
+                  </ReservationPriceField>
                 </div>
               </section>
             </div>
@@ -387,7 +392,7 @@ export function NuevaReservaForm({ schedules: salidasCrudas, rutas: rutasCrudas 
           ) : null}
           {sinCosto ? <span>Viaje gratuito por discapacidad</span> : precioAjustado ? <span>Precio total ajustado por administración</span> : null}
         </div>
-        <strong className="price">{salidaIda && precioManual !== null ? formatPrice(precioManual ?? total, moneda) : "—"}</strong>
+        <strong className="price">{salidaIda && precioManual !== null ? formatPrice(precioManual ?? total, monedaManual ?? moneda) : "—"}</strong>
         {!salidaIda ? (
           <button className="button checkout-submit" type="button" onClick={() => abrirCasillero("ida")}>Elegí la salida de ida</button>
         ) : vuelta.activa && !salidaVuelta ? (

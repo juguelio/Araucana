@@ -1,5 +1,5 @@
 import { optionalPassengerEmailSchema, passengerEmailSchema } from "./passenger-email";
-import { reservationPriceCents } from "./admin-price";
+import { reservationPriceOverrideFields } from "./admin-price";
 import { z } from "zod";
 import { fareCounts, hasFullFare, sinAdultoMensaje } from "./passenger-fares";
 import { normalizePassengerDocument, normalizePassengerPhone, passengerDocumentError, phoneFormatError } from "./passenger-contact";
@@ -151,7 +151,7 @@ export const createReservationSchema = reservationFields
 export const adminReservationSchema = reservationFields
   .extend({
     passenger: adminPassengerSchema,
-    overrideTotalCents: reservationPriceCents.optional(),
+    ...reservationPriceOverrideFields,
     referredBy: referredBySchema
   })
   .refine(faresFitPassengers, faresNotFitError)
@@ -169,7 +169,7 @@ export const adminRouteRoundTripSchema = reservationFields
     returnBoardingStop: z.string().trim().min(1).max(160).optional(),
     returnDropoffStop: z.string().trim().min(1).max(160).optional(),
     passenger: adminPassengerSchema,
-    overrideTotalCents: reservationPriceCents.optional(),
+    ...reservationPriceOverrideFields,
     referredBy: referredBySchema
   })
   .refine(faresFitPassengers, faresNotFitError)

@@ -10,6 +10,7 @@ if (!url || process.env.E2E_ISOLATED_DATABASE !== "1" || !["localhost", "127.0.0
 const db = new PrismaClient({ datasourceUrl: url });
 const run = randomUUID().slice(0, 8);
 const email = `creador-airport-${run}@example.com`;
+const pricingAgency = `Agencia Moneda ${run}`;
 const day = new Date(Date.now() + 16 * 86400000).toISOString().slice(0, 10);
 const office = { enabled: true, label: "la sucursal", address: "Mariano Moreno 829", point: [-40.16, -71.35] };
 const hotel = "Hotel Paraíso Casa de Montaña";
@@ -20,6 +21,7 @@ test.beforeAll(async () => {
   const value = JSON.stringify(office);
   await db.appSetting.upsert({ where: { key: "airport.officePickup" }, create: { key: "airport.officePickup", value }, update: { value } });
   await db.user.create({ data: { email, passwordHash: await bcrypt.hash(run, 4), role: "ADMIN", isActive: true } });
+  await db.referralAgency.create({ data: { name: pricingAgency, nameKey: pricingAgency.toLowerCase() } });
   for (const direction of directions) {
     const arrives = direction === "ARRIVAL";
     await db.travelRoute.create({ data: {
@@ -177,11 +179,25 @@ for (const direction of directions) {
     await page.getByLabel("Apellido", { exact: true }).fill("Creador");
     await page.getByLabel("Codigo de pais").selectOption("+54");
     await page.getByLabel("Telefono", { exact: true }).fill("9 294 400 0000");
+    const moneda = page.getByRole("radiogroup", { name: "Moneda del precio" });
+    await expect(moneda).toHaveCount(0);
+    if (arrives) {
+      await page.getByLabel("Derivado por (opcional)").selectOption({ label: pricingAgency });
+      await expect(moneda.getByRole("radio", { name: /ARS/ })).toBeChecked();
+      await moneda.getByRole("radio", { name: /USD/ }).check();
+      await page.getByLabel("Precio total de la reserva (USD)").fill("10,25");
+      await expect(page.locator("aside .price")).toHaveText(/^US\$\s*10,25$/);
+    }
     await page.locator("aside").getByRole("button", { name: "Reservar", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
     const code = new URL(page.url()).pathname.split("/").at(-1)!;
-    const saved = await db.reservation.findUniqueOrThrow({ where: { code }, include: { airportDetails: true } });
-    if (!arrives) expect(saved).toMatchObject({ passengerCount: 3, halfFareCount: 1, freeFareCount: 1 });
+    const saved = await db.reservation.findUniqueOrThrow({ where: { code }, include: { airportDetails: true, payment: true } });
+    if (arrives) {
+      expect(saved).toMatchObject({ referredBy: pricingAgency, totalCents: 1025, currency: "USD",
+        payment: { amountCents: 1025, currency: "USD" } });
+    } else {
+      expect(saved).toMatchObject({ passengerCount: 3, halfFareCount: 1, freeFareCount: 1, totalCents: 2250000, currency: "ARS" });
+    }
     expect(saved.airportDetails).toMatchObject({
       isPrivate: false, direction, flightNumber, pickupName, pickupAddress: expect.stringContaining(pickupAddress),
       pickupLatitude: point[0], pickupLongitude: point[1]
@@ -215,16 +231,22 @@ test("ida y vuelta guarda la dirección elegida después de los vuelos en ambos 
   await page.getByLabel("Apellido", { exact: true }).fill("Creador");
   await page.getByLabel("Codigo de pais").selectOption("+54");
   await page.getByLabel("Telefono", { exact: true }).fill("9 294 400 0000");
+  await page.getByLabel("Derivado por (opcional)").selectOption({ label: pricingAgency });
+  await page.getByRole("radiogroup", { name: "Moneda del precio" }).getByRole("radio", { name: /USD/ }).check();
+  await page.getByLabel("Precio total del ida y vuelta (USD)").fill("21,01");
+  await expect(page.locator("aside .price")).toHaveText(/^US\$\s*21,01$/);
   await page.locator("aside").getByRole("button", { name: "Reservar ida y vuelta" }).click();
   await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
   const code = new URL(page.url()).pathname.split("/").at(-1)!;
   const { roundTripId } = await db.reservation.findUniqueOrThrow({ where: { code } });
   expect(roundTripId).toBeTruthy();
-  const legs = await db.reservation.findMany({ where: { roundTripId: roundTripId! }, include: { airportDetails: true } });
+  const legs = await db.reservation.findMany({ where: { roundTripId: roundTripId! }, include: { airportDetails: true, payment: true } });
   expect(legs).toHaveLength(2);
   for (const direction of directions) {
+    const amountCents = direction === "ARRIVAL" ? 1050 : 1051;
     expect(legs.find(leg => leg.airportDetails?.direction === direction)).toMatchObject({
-      passengerCount: 3, halfFareCount: 1, freeFareCount: 1, airportDetails: { sportsLuggageCount: 1 }
+      passengerCount: 3, halfFareCount: 1, freeFareCount: 1, airportDetails: { sportsLuggageCount: 1 },
+      referredBy: pricingAgency, totalCents: amountCents, currency: "USD", payment: { amountCents, currency: "USD" }
     });
     expect(legs.find(leg => leg.airportDetails?.direction === direction)?.airportDetails).toMatchObject({
       flightNumber: direction === "ARRIVAL" ? arrivalNumber : numbers.DEPARTURE, pickupAddress: address, pickupLatitude: point[0], pickupLongitude: point[1]
@@ -668,7 +690,11 @@ for (const direction of directions) {
       await page.getByRole("button", { name: "Anotar dirección", exact: true }).click();
       await page.getByRole("button", { name: "Listo", exact: true }).click();
       if (departure) await page.getByLabel(/Precio total del tramo de ida/).fill("18000,01");
-      else await page.getByLabel("Derivado por (opcional)").selectOption({ label: agency });
+      else {
+        await page.getByLabel("Derivado por (opcional)").selectOption({ label: agency });
+        await page.getByRole("radiogroup", { name: "Moneda del precio" }).getByRole("radio", { name: /USD/ }).check();
+        await expect(page.getByLabel("Precio total del tramo de ida (USD)")).toHaveAttribute("placeholder", "0");
+      }
       const keys: string[] = [];
       if (!departure) {
         await page.route("**/api/v1/airport/reservations?source=admin", async route => {
@@ -685,8 +711,9 @@ for (const direction of directions) {
       await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
       const bookings = await db.reservation.findMany({ where: { passenger: { lastName: number } }, include: { payment: true, airportDetails: { include: { flight: true } } } });
       const cents = departure ? 1800001 : 0;
+      const currency = departure ? "ARS" : "USD";
       expect(bookings).toHaveLength(1);
-      expect(bookings[0]).toMatchObject({ totalCents: cents, referredBy: departure ? null : agency, airportDetails: {
+      expect(bookings[0]).toMatchObject({ totalCents: cents, currency, payment: { amountCents: cents, currency }, referredBy: departure ? null : agency, airportDetails: {
         direction, isPrivate: true, flightNumber: number, privateStops: [{ destination: place, passengers: 1 }]
       } });
       if (departure) {

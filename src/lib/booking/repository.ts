@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { fullPaymentAmounts } from "@/lib/payments/currency";
+import { fullPaymentAmounts, type CollectionCurrency } from "@/lib/payments/currency";
 import { privateStopsSchema } from "@/lib/airport/private-transfer";
 import { camposHorarioDeVuelo, type HorarioDeVuelo } from "@/lib/airport/effective-time";
 import { airportLocalDay, reliableEstimate } from "@/lib/airport/data-quality";
@@ -229,6 +229,7 @@ type TramoDeSalida = {
   additionalPassengers?: PassengerIdentityInput[];
   requestDisabilityFare?: boolean;
   overrideTotalCents?: number;
+  overrideCurrency?: CollectionCurrency;
   referredBy?: string | null;
   /** El pasajero a crear, o el ya creado (el ida y vuelta lo crea una vez para los dos tramos). */
   pasajero: { data: AdminReservationInput["passenger"] } | { id: string };
@@ -867,9 +868,10 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
     if (disabilityFare && (schedule.route.bookingMode !== "SEATED" || requestedSeats !== 1 || seatsFromFares(fares) !== 1 || fares.half || fares.free)) {
       throw new BookingError("DISABILITY_FARE_NOT_AVAILABLE", "La solicitud de viaje gratuito corresponde a un pasajero de transporte público.");
     }
-    const totalCents = disabilityFare
-      ? 0
-      : tramo.overrideTotalCents ?? (tramo.referredBy ? 0 : reservationTotalCents(unitPrice, fares));
+    const agreedTotal = tramo.overrideTotalCents ?? (tramo.referredBy ? 0 : undefined);
+    const totalCents = disabilityFare ? 0 : agreedTotal ?? reservationTotalCents(unitPrice, fares);
+    const currency = !disabilityFare && agreedTotal !== undefined
+      ? tramo.overrideCurrency ?? schedule.route.currency : schedule.route.currency;
     // El cupo es el de todas las naves de la salida, no sólo el de la principal.
     const seatPool = scheduleSeatPool(schedule);
     const availableSeats = Math.max(seatPool.length - occupiedSeats, 0);
@@ -965,16 +967,16 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
         ...(tramo.boardingStop && { boardingStop: tramo.boardingStop }),
         ...(tramo.dropoffStop && { dropoffStop: tramo.dropoffStop }),
         totalCents,
-        currency: schedule.route.currency
+        currency
       }
     });
 
     const payment = disabilityFare
-      ? { provider: DISABILITY_DOCUMENT_PROVIDER, status: "PENDING", amountCents: 0, currency: schedule.route.currency, externalRef: null }
+      ? { provider: DISABILITY_DOCUMENT_PROVIDER, status: "PENDING", amountCents: 0, currency, externalRef: null }
       : await paymentProvider.createPendingPayment({
       reservationCode: code,
       amountCents: totalCents,
-      currency: schedule.route.currency
+      currency
     });
     await tx.payment.create({
       data: {
@@ -998,6 +1000,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
       ...Array(tarifas[1] ?? 0).fill(Math.round(unitPrice / 2)),
       ...Array(tarifas[2] ?? 0).fill(0)
     ];
+    const totalEnBoletoTitular = pasajeros.length === 1 || currency !== schedule.route.currency;
     for (const [index] of pasajeros.entries()) {
       await emitServiceTicket(tx as unknown as TicketTransactionClient, {
         reservationId: reservation.id,
@@ -1007,9 +1010,9 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
         destination: tramo.dropoffStop ?? schedule.route.to,
         serviceDate: schedule.departureAt,
         departureAt: schedule.departureAt,
-        // En mostrador se puede cargar sólo el titular. Su boleto cubre todos los lugares y el precio pactado.
-        fareCents: pasajeros.length === 1 ? totalCents : (tarifaPorPasajero[index] ?? Math.round(totalCents / pasajeros.length)),
-        currency: schedule.route.currency,
+        // El boleto del titular cubre el importe acordado por toda la reserva si se vende en otra moneda.
+        fareCents: totalEnBoletoTitular ? (index === 0 ? totalCents : 0) : (tarifaPorPasajero[index] ?? Math.round(totalCents / pasajeros.length)),
+        currency,
         issuedById: tramo.creator?.id ?? null,
         issuedByName: tramo.creator ? tramo.creator.name?.trim() || tramo.creator.email : null
       });
@@ -1258,6 +1261,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
         additionalPassengers: parsed.additionalPassengers,
         requestDisabilityFare: parsed.requestDisabilityFare,
         referredBy: parsed.referredBy,
+        overrideCurrency: parsed.overrideCurrency,
         creator
       };
 

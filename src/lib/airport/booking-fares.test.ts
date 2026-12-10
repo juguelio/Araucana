@@ -118,10 +118,12 @@ describe("reserva de aeropuerto: ruta y tarifa del mismo sentido", () => {
     expect(pago.amountCents).toBe(8000000);
   });
 
-  it("usa un total manual solo para la carga administrativa", async () => {
-    await expect(reserva({ overrideTotalCents: 123456 }, true)).resolves.toMatchObject({ totalCents: 123456 });
-    expect(mocks.createPayment.mock.calls[0][0].data.amountCents).toBe(123456);
-    await expect(reserva({ overrideTotalCents: 123456 })).resolves.toMatchObject({ totalCents: 8000000 });
+  it("usa el total y la moneda manuales solo para la carga administrativa", async () => {
+    const precio = { overrideTotalCents: 123456, overrideCurrency: "USD" };
+    await expect(reserva(precio, true)).resolves.toMatchObject({ totalCents: 123456, currency: "USD" });
+    expect(mocks.createPayment.mock.calls[0][0].data).toMatchObject({ amountCents: 123456, currency: "USD" });
+    await expect(reserva(precio)).resolves.toMatchObject({ totalCents: 8000000, currency: "ARS" });
+    await expect(reserva({ overrideCurrency: "USD" }, true)).resolves.toMatchObject({ totalCents: 8000000, currency: "ARS" });
   });
 
   it("cobra media tarifa al menor y conserva su lugar en el cupo", async () => {

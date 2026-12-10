@@ -1498,11 +1498,15 @@ describe("ida y vuelta de una ruta regular (Nueva reserva del panel, 18-nov)", (
     expect(client.reservations.map((item) => (item as ReservationRecord & { halfFareCount?: number }).halfFareCount)).toEqual([1, 1]);
   });
 
-  it("el precio ajustado es el total del viaje y se reparte mitad por tramo", async () => {
+  it("reparte el precio ajustado del viaje en la moneda acordada", async () => {
     const client = new FakeBookingClient();
     conVuelta(client);
-    await repositorio(client).createRouteRoundTripReservation({ ...viaje, overrideTotalCents: 5000001 });
+    await repositorio(client).createRouteRoundTripReservation({ ...viaje, overrideTotalCents: 5000001, overrideCurrency: "USD" });
     expect(client.reservations.map((item) => item.totalCents)).toEqual([2500000, 2500001]);
+    expect(client.reservations.map((item) => item.currency)).toEqual(["USD", "USD"]);
+    expect(client.payments.map(({ amountCents, currency }) => ({ amountCents, currency }))).toEqual([
+      { amountCents: 2500000, currency: "USD" }, { amountCents: 2500001, currency: "USD" }
+    ]);
   });
 
   it("rechaza una vuelta que no es la ruta inversa y no crea nada", async () => {

@@ -46,7 +46,7 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   const stops = ["Hotel Lago, Villa La Angostura", "Cabañas del Río, Junín", "Hostería del Bosque, Traful"];
   await page.route("**/api/v1/airport/address", async route => {
     const query = route.request().postDataJSON();
-    const matches = query.kind === "suggestions" && query.scope === "worldwide" && query.address === "Hotel Lago"
+    const matches = query.kind === "suggestions" && query.scope === "private" && query.address === "Hotel Lago"
       ? [{ label: stops[0], point: [-40.765, -71.644], source: "photon", precision: "exact", approximate: false }]
       : [];
     await route.fulfill({ json: { matches } });
@@ -72,12 +72,11 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   const agencySelect = page.getByLabel("Derivado por (opcional)");
   await agencySelect.selectOption("");
   await expect(page.getByLabel(/Precio total del tramo/)).toBeEditable();
-  await agencySelect.click();
-  await page.getByPlaceholder("Buscar…").fill(suffix);
-  await page.getByRole("option", { name: `Agencia ${suffix}` }).click();
-  await page.getByLabel(/Precio total del tramo/).fill("100000,50");
+  await agencySelect.selectOption({ label: `Agencia ${suffix}` });
+  await page.getByRole("radiogroup", { name: "Moneda del precio" }).getByRole("radio", { name: /USD/ }).check();
+  await page.getByLabel(/Precio total del tramo/).fill("1000,50");
   await agencySelect.selectOption("");
-  await expect(page.getByLabel(/Precio total del tramo/)).toHaveValue("100000,50");
+  await expect(page.getByLabel(/Precio total del tramo.*\(USD\)/)).toHaveValue("1000,50");
   await page.locator('[name="firstName"]').fill("Silvia");
   await page.locator('[name="lastName"]').fill("Del Valle");
   await page.locator('[name="phone"]').fill("2944123456");
@@ -85,7 +84,8 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
   const code = page.url().split("/").pop()!;
   const saved = await db.reservation.findUniqueOrThrow({ where: { code }, include: { payment: true, privateAirportVehicles: true, airportDetails: true } });
-  expect(saved).toMatchObject({ referredBy: null, passengerCount: 5, totalCents: 10000050, privateAirportVehicles: [], payment: { amountCents: 10000050 }, airportDetails: { isPrivate: true } });
+  expect(saved).toMatchObject({ referredBy: null, passengerCount: 5, totalCents: 100050, currency: "USD", privateAirportVehicles: [],
+    payment: { amountCents: 100050, currency: "USD" }, airportDetails: { isPrivate: true } });
   const recorded = privateStopsSchema.parse(saved.airportDetails?.privateStops);
   expect(recorded).toMatchObject(stops.map((destination, i) => ({ destination, passengers: i === 2 ? 1 : 2 })));
   expect(recorded.map(stop => stop.point ?? null)).toEqual([[-40.765, -71.644], null, null]);

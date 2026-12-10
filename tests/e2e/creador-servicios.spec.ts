@@ -575,8 +575,9 @@ for (const sale of ["familia", "discapacidad", "agencia"] as const) {
       for (let i = 1; i < 28; i++) await sumar.click();
       await expect(sumar).toBeDisabled();
       await page.getByLabel("Derivado por (opcional)").selectOption({ label: from });
-      await page.getByLabel(/Precio total de la reserva/).fill("2500,01");
-      await expect(page.locator("aside .price")).toContainText(/2\.?500,01/);
+      await page.getByRole("radiogroup", { name: "Moneda del precio" }).getByRole("radio", { name: /USD/ }).check();
+      await page.getByLabel("Precio total de la reserva (USD)").fill("2500,01");
+      await expect(page.locator("aside .price")).toHaveText(/^US\$\s*2\.?500,01$/);
     }
     const nationality = page.getByRole("combobox", { name: /Nacionalidad/ });
     await expect(nationality).toHaveValue("Argentina");
@@ -610,9 +611,10 @@ for (const sale of ["familia", "discapacidad", "agencia"] as const) {
     const nationalities = { familia: "Argentina", agencia: "Chile", discapacidad: null };
     expect(booking.passenger.nationality).toBe(nationalities[sale]);
     const cents = sale === "familia" ? 975000 : sale === "agencia" ? 250001 : 0;
-    expect(booking).toMatchObject({ totalCents: cents, passengerCount: sale === "familia" ? 3 : sale === "agencia" ? 28 : 1,
+    const currency = sale === "agencia" ? "USD" : "ARS";
+    expect(booking).toMatchObject({ totalCents: cents, currency, passengerCount: sale === "familia" ? 3 : sale === "agencia" ? 28 : 1,
       halfFareCount: sale === "familia" ? 1 : 0, freeFareCount: sale === "familia" ? 1 : 0,
-      referredBy: sale === "agencia" ? from : null, payment: { amountCents: cents } });
+      referredBy: sale === "agencia" ? from : null, payment: { amountCents: cents, currency } });
     if (sale === "familia") expect(booking.dropoffStop).toBe("Mirador");
     if (sale === "discapacidad") {
       expect(booking).toMatchObject({ status: "DOCUMENTATION_PENDING", payment: { provider: "DISABILITY_DOCUMENT" } });
@@ -620,13 +622,14 @@ for (const sale of ["familia", "discapacidad", "agencia"] as const) {
       expect(booking.serviceTickets).toMatchObject([{ fareCents: 0 }]);
     } else {
       expect(booking.serviceTickets.length).toBeGreaterThan(0);
+      expect(booking.serviceTickets.every(ticket => ticket.currency === currency)).toBe(true);
       const ticketCents = booking.serviceTickets.reduce((sum, ticket) => sum + ticket.fareCents, 0);
       expect(ticketCents).toBe(booking.totalCents);
       const [boleto] = await Promise.all([
         page.waitForEvent("popup"),
         page.getByRole("link", { name: "Ver boleto", exact: true }).click()
       ]);
-      const printedPrice = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 0 }).format(cents / 100);
+      const printedPrice = new Intl.NumberFormat("es-AR", { style: "currency", currency, minimumFractionDigits: 0 }).format(cents / 100);
       await expect(boleto.locator(".boleto")).toContainText(printedPrice);
       await boleto.close();
       await page.goto(`/admin/reservas?code=${booking.code}`);

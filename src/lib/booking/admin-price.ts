@@ -1,9 +1,15 @@
 import { z } from "zod";
+import { collectionCurrency } from "@/lib/payments/currency";
 import { parseMoney } from "@/lib/special-trips/data";
 
 export const reservationPriceError = "Ingresá un precio válido, sin separadores de miles y con hasta dos decimales.";
 
 export const reservationPriceCents = z.number().int().min(0).max(2_147_483_647);
+
+export const reservationPriceOverrideFields = {
+  overrideTotalCents: reservationPriceCents.optional(),
+  overrideCurrency: collectionCurrency.optional()
+};
 
 export const reservationAmountOutOfRange = "El importe total supera el máximo que admite una reserva (21.474.836,47).";
 

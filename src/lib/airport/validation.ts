@@ -1,4 +1,4 @@
-import { reservationPriceCents } from "@/lib/booking/admin-price";
+import { reservationPriceOverrideFields } from "@/lib/booking/admin-price";
 import { airportPickupPointSchema } from "./pickup-point-schema";
 import { privateTransferSchema, privatePassengerCount, type PrivateTransfer } from "./private-transfer";
 import { z } from "zod";
@@ -110,7 +110,7 @@ export const adminAirportReservationSchema = airportReservationFields.extend({
   passenger: adminPassengerSchema,
   privateFlight: adminPrivateFlightSchema.optional(),
   privateTransfer: privateTransferSchema.optional(),
-  overrideTotalCents: reservationPriceCents.optional(),
+  ...reservationPriceOverrideFields,
   referredBy: referredBySchema
 })
   .refine(v => stopsMatchCount(v.privateTransfer, v.passengerCount), stopCountError)
@@ -174,8 +174,8 @@ export const airportRoundTripSchema = airportRoundTripFields
 export const adminAirportRoundTripSchema = airportRoundTripFields
   .extend({
     passenger: adminPassengerSchema, referredBy: referredBySchema,
-    arrival: airportLegFields.extend({ overrideTotalCents: reservationPriceCents.optional(), privateTransfer: privateTransferSchema.optional() }),
-    departure: airportLegFields.extend({ privateFlight: adminPrivateFlightSchema.optional(), overrideTotalCents: reservationPriceCents.optional(), privateTransfer: privateTransferSchema.optional() })
+    arrival: airportLegFields.extend({ ...reservationPriceOverrideFields, privateTransfer: privateTransferSchema.optional() }),
+    departure: airportLegFields.extend({ ...reservationPriceOverrideFields, privateFlight: adminPrivateFlightSchema.optional(), privateTransfer: privateTransferSchema.optional() })
   })
   .refine(v => stopsMatchCount(v.arrival.privateTransfer, v.passengerCount) && stopsMatchCount(v.departure.privateTransfer, v.passengerCount), stopCountError)
   .refine(halfFareFitsSeats, halfFareCountError)

@@ -15,6 +15,7 @@ import { reservationPriceCents, reservationAmountOutOfRange } from "@/lib/bookin
 import { fareCounts } from "@/lib/booking/passenger-fares";
 import { createReservationCode, createReservationShortCode } from "@/lib/booking/codes";
 import { manualPaymentProvider } from "@/lib/payments/manual-provider";
+import type { CollectionCurrency } from "@/lib/payments/currency";
 import { BookingError } from "@/lib/booking/repository";
 import { prisma } from "@/lib/db/prisma";
 import { recordReservationCreated } from "@/lib/audit/reservation";
@@ -410,6 +411,7 @@ type CrearTramoParams = {
   halfFareCount: number;
   freeFareCount: number;
   overrideTotalCents?: number;
+  overrideCurrency?: CollectionCurrency;
   /** Quién derivó la venta (agencia, voucher): sólo lo carga el panel (#109). */
   referredBy?: string | null;
   /** Extras del aeropuerto: se cobran por tramo (el recargo de zona, según el pickup de ese tramo). */
@@ -472,9 +474,7 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
     throw new BookingError("CAPACITY_FULL", "No hay suficientes lugares en ese vuelo");
   }
 
-  // La ruta canónica del sentido real del vuelo manda para todo: `routeId`, tarifa y moneda
-  // tienen que salir de la misma ruta. Antes el ID salía de acá y el precio de la ruta del
-  // slug, así que una reserva podía quedar con la tarifa del otro sentido.
+  // La ruta canónica del sentido real del vuelo determina el ID y la tarifa automática.
   const rutaDelSentido = await tx.travelRoute.findFirst({
     where: { bookingMode: "AIRPORT", specialType: vuelo.direction, isActive: true },
     orderBy: { createdAt: "asc" }
@@ -485,7 +485,8 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
 
   const quote = airportLegQuote({
     ...rutaDelSentido, name: tramo.pickupName, label: tramo.pickupAddress, point: tramo.pickupPoint,
-    privateTransfer: Boolean(tramo.privateTransfer), overrideTotalCents: tramo.privateTransfer?.totalCents ?? params.overrideTotalCents
+    privateTransfer: Boolean(tramo.privateTransfer), overrideTotalCents: tramo.privateTransfer?.totalCents ?? params.overrideTotalCents,
+    overrideCurrency: params.overrideCurrency
   }, { ...params.reglas, passengerCount, halfFareCount, freeFareCount });
   if (!reservationPriceCents.safeParse(quote.totalCents).success) {
     throw new BookingError("INVALID_AMOUNT", reservationAmountOutOfRange);
@@ -508,7 +509,7 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
       totalCents: quote.totalCents,
       halfFareCount: fares.half,
       freeFareCount: fares.free,
-      currency: rutaDelSentido.currency,
+      currency: quote.currency,
       referredBy: params.referredBy || null,
       airportDetails: {
         create: {
@@ -683,6 +684,7 @@ export async function createAirportReservation(input: AdminAirportReservationInp
           halfFareCount: parsed.halfFareCount ?? 0,
           freeFareCount: parsed.freeFareCount ?? 0,
           overrideTotalCents: parsed.overrideTotalCents ?? (parsed.referredBy ? 0 : undefined),
+          overrideCurrency: parsed.overrideCurrency,
           referredBy: parsed.referredBy ?? null,
           reglas,
           creator,
@@ -749,8 +751,16 @@ export async function createAirportRoundTripReservation(input: AirportRoundTripI
         }
         const passenger = await tx.passenger.create({ data: parsed.passenger });
         const base = { passengerId: passenger.id, passengerCount, halfFareCount, freeFareCount, roundTripId, referredBy: parsed.referredBy ?? null, reglas, creator };
-        const arrival = await crearTramo(tx, { ...base, overrideTotalCents: parsed.arrival.overrideTotalCents ?? (parsed.referredBy ? 0 : undefined), tramo: arrivalLeg, idempotencyKey: claves?.arrival ?? null }, arrivalFlight);
-        const departure = await crearTramo(tx, { ...base, overrideTotalCents: parsed.departure.overrideTotalCents ?? (parsed.referredBy ? 0 : undefined), tramo: departureLeg, idempotencyKey: claves?.departure ?? null }, departureFlight);
+        const arrival = await crearTramo(tx, {
+          ...base, tramo: arrivalLeg, idempotencyKey: claves?.arrival ?? null,
+          overrideTotalCents: parsed.arrival.overrideTotalCents ?? (parsed.referredBy ? 0 : undefined),
+          overrideCurrency: parsed.arrival.overrideCurrency
+        }, arrivalFlight);
+        const departure = await crearTramo(tx, {
+          ...base, tramo: departureLeg, idempotencyKey: claves?.departure ?? null,
+          overrideTotalCents: parsed.departure.overrideTotalCents ?? (parsed.referredBy ? 0 : undefined),
+          overrideCurrency: parsed.departure.overrideCurrency
+        }, departureFlight);
 
         return { roundTripId, arrival, departure };
       }, { isolationLevel: "Serializable" });

@@ -5,8 +5,11 @@ import { horarioVisibleDelVuelo } from "@/lib/airport/effective-time";
 import { emptyFlight, ManualFlightButton, type ManualFlight } from "./manual-flight-button";
 import { BookingRoutePanel } from "@/components/booking-route-panel";
 import { PickupMapSection } from "@/components/pickup-map-section";
+import { formatPrice } from "@/app/reservas/[code]/presentation";
 
 import { ReferralAgencyField } from "@/components/referral-agency-field";
+import { ReservationPriceField } from "@/components/reservation-price-field";
+import type { CollectionCurrency } from "@/lib/payments/currency";
 
 import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -181,10 +184,6 @@ function estadoDe(f: FlightOption) {
   return f.status === "DELAYED" ? estadoTexto(f) : statusLabel(f.status);
 }
 
-function formatPrice(cents: number, currency: string) {
-  return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
-}
-
 export function AirportCheckoutForm({ route, fares, initialDirection, initialDate, initialFlights, coverage, extras, officePickup = null, fromAdmin = false, roundTripHref, startAtFlights = false, openFirstFlight, initialFlightId, lugaresExtra, locale, unified = false, initialAgency = "" }: AirportCheckoutFormProps) {
   // Reserva online apagada: se ve todo, menos el botón de confirmar (ver reserva-web).
   const confirmable = useReservaConfirmable();
@@ -193,6 +192,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
   const router = useRouter();
   const [fullFareCount, setFullFareCount] = useState(1);
   const [customPrice, setCustomPrice] = useState("");
+  const [customCurrency, setCustomCurrency] = useState<CollectionCurrency>();
   // Derivación de otra agencia (#109): sólo existe en el alta del panel.
   const [referredBy, setReferredBy] = useState(initialAgency);
   const [halfFareCount, setHalfFareCount] = useState(0);
@@ -274,15 +274,16 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
     : null;
   // La tarifa es la de la ruta canónica de ese sentido: la misma que graba la reserva.
   const tarifa = fares[sentidoDelVuelo] ?? null;
-  const moneda = tarifa?.currency ?? route.currency;
+  const monedaTarifa = tarifa?.currency ?? route.currency;
   const passengerCount = fullFareCount + halfFareCount + freeFareCount;
   const maxSeats = selected?.available ?? Infinity;
   const overrideTotalCents = fromAdmin ? reservationPriceOverride(customPrice, referredBy) : undefined;
-  const precioEquipaje = airportExtraPrices(extras, moneda).sportsLuggageCents;
+  const overrideCurrency = overrideTotalCents !== undefined ? customCurrency : undefined;
+  const precioEquipaje = airportExtraPrices(extras, monedaTarifa).sportsLuggageCents;
   const ofreceEquipaje = precioEquipaje > 0;
-  const { extras: adicionales, totalCents: total, priceCents: precioPorPersona, paihuenFareCents } = airportLegQuote({
-    priceCents: tarifa?.priceCents ?? route.priceCents, currency: moneda, name: pickupName,
-    label: pickupAddress, point: pickupPoint, overrideTotalCents
+  const { extras: adicionales, totalCents: total, priceCents: precioPorPersona, currency: moneda, paihuenFareCents } = airportLegQuote({
+    priceCents: tarifa?.priceCents ?? route.priceCents, currency: monedaTarifa, name: pickupName,
+    label: pickupAddress, point: pickupPoint, overrideTotalCents, overrideCurrency
   }, { passengerCount, halfFareCount, freeFareCount, sportsLuggageCount: ofreceEquipaje ? sportsLuggageCount : 0, coverage, extras });
   const puedeSeguir = Boolean(tarifa) && (esPrivado ? privadoListo : Boolean(selected && selected.bookable));
 
@@ -518,6 +519,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
           freeFareCount,
           sportsLuggageCount: adicionales.sportsLuggageCount,
           overrideTotalCents,
+          overrideCurrency,
           referredBy: fromAdmin ? referredBy.trim() || undefined : undefined,
           passenger: buildPassengerPayload(passenger),
           pickupAddress: pickupMode === "location" ? undefined : pickupAddress.trim() || undefined,
@@ -711,7 +713,7 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                   <p className={outsideCoverage ? "field-error" : "muted"} role="status">
                     {outsideCoverage ? (
                       <>{OUTSIDE_PICKUP_ZONE} <a href="https://wa.me/5492944649049" target="_blank" rel="noreferrer">Consultar por WhatsApp ↗</a></>
-                    ) : adicionales.zoneExtraCents > 0
+                    ) : overrideTotalCents == null && adicionales.zoneExtraCents > 0
                       ? `El punto marcado está en la zona con recargo: se suman ${formatPrice(adicionales.zoneExtraCents, moneda)} a la reserva.`
                       : "El punto marcado está dentro de la cobertura."}
                   </p>
@@ -818,7 +820,8 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
                   <>
                     <QuantityPicker
                       icon="sports"
-                      label={paihuenFareCents ? "Equipaje deportivo incluido (bultos)" : `Equipaje deportivo · ${formatPrice(precioEquipaje, moneda)} por bulto`}
+                      label={overrideTotalCents != null ? "Equipaje deportivo (bultos)"
+                        : paihuenFareCents ? "Equipaje deportivo incluido (bultos)" : `Equipaje deportivo · ${formatPrice(precioEquipaje, moneda)} por bulto`}
                       value={sportsLuggageCount}
                       min={0}
                       max={MAX_SPORTS_LUGGAGE}
@@ -835,11 +838,13 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
               {fromAdmin ? (
                 <div className="checkout-fields">
                   <ReferralAgencyField value={referredBy} disabled={isSubmitting} onChange={setReferredBy} />
-                  <label>Precio total de la reserva ({moneda})
-                    <input placeholder={referredBy ? "0" : "Tarifa automática"} inputMode="decimal" value={customPrice} onChange={event => setCustomPrice(event.target.value)}
-                      disabled={isSubmitting} aria-invalid={Boolean(fieldErrors.customPrice)} />
-                    {fieldErrors.customPrice && <span className="field-error" role="alert">{fieldErrors.customPrice}</span>}
-                  </label>
+                  <ReservationPriceField label="Precio total de la reserva" currency={monedaTarifa} overrideCurrency={overrideCurrency}
+                    onCurrencyChange={overrideTotalCents !== undefined ? setCustomCurrency : undefined}
+                    input={{ placeholder: referredBy ? "0" : "Tarifa automática", value: customPrice, onChange: event => setCustomPrice(event.target.value),
+                      disabled: isSubmitting, "aria-invalid": Boolean(fieldErrors.customPrice),
+                      "aria-describedby": fieldErrors.customPrice ? "airport-price-error" : undefined }}>
+                    {fieldErrors.customPrice && <span id="airport-price-error" className="field-error" role="alert">{fieldErrors.customPrice}</span>}
+                  </ReservationPriceField>
                 </div>
               ) : null}
 
