@@ -411,7 +411,7 @@ test("el chofer registra la transferencia en dólares y administración copia lo
     const medios = hoja.getByRole("combobox", { name: `Forma de pago de Ana ${suffix}` });
     await expect(medios.locator("option")).toHaveText(["Sin indicar", "Efectivo", "Transferencia"]);
     await medios.selectOption("Transferencia");
-    await hoja.getByRole("combobox", { name: `Moneda recibida de Ana ${suffix}` }).selectOption("USD");
+    await hoja.getByRole("radiogroup", { name: `Moneda recibida de Ana ${suffix}` }).getByRole("radio", { name: /USD/ }).check();
     const registrar = hoja.getByRole("button", { name: "Registrar cobro" });
     await expect(registrar).toBeDisabled();
     await hoja.getByRole("textbox", { name: `Importe recibido de Ana ${suffix} en USD` }).fill("10,25");

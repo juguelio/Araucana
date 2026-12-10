@@ -1,7 +1,7 @@
 import { dateOnly } from "@/lib/special-trips/data";
 import { ServiceCrewModal } from "@/components/asignar-flota/service-crew-modal";
 import { cargarOcupacionDelDia } from "@/lib/fleet/cargar-ocupacion";
-import { CurrencySelect } from "@/components/currency-select";
+import { CurrencyField } from "@/components/currency-field";
 import { formatPrice } from "@/app/reservas/[code]/presentation";
 import { isAdminRole } from "@/lib/auth/roles";
 import { releaseChapelcoVehicle, updateChapelcoFareAction } from "./actions";
@@ -136,7 +136,7 @@ export default async function ChapelcoAdminPage({ searchParams }: ChapelcoAdminP
         <summary>Tarifa por persona · {formatPrice(route.priceCents, route.currency)}</summary>
         <form className="admin-form-grid" action={updateChapelcoFareAction.bind(null, route.id, route.updatedAt.toISOString(), serviceDate)}>
           <label>Precio por persona<input name="price" inputMode="decimal" defaultValue={(route.priceCents / 100).toFixed(2)} required /></label>
-          <label>Moneda de la tarifa<CurrencySelect defaultValue={route.currency} /></label>
+          <CurrencyField label="Moneda de la tarifa" name="currency" defaultValue={route.currency} />
           <button type="submit" className="button">Guardar tarifa</button>
         </form>
       </details>}

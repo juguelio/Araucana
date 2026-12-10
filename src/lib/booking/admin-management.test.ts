@@ -1000,7 +1000,13 @@ describe("pasar la reserva a otro servicio", () => {
     tx.travelRoute.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) =>
       where.id === "ruta-salida" ? { currency: "ARS", priceCents: 60000, from: "Hotel", to: "CPC", stops: [] } : { currency: "ARS", priceCents: 55000, from: "CPC", to: "Hotel", stops: [] });
 
-    await manageReservation(code, { operation: "edit", passenger: {}, move: { mode: "AIRPORT", flightId: "f-nuevo" } });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-10T14:00:00.000Z"));
+      await manageReservation(code, { operation: "edit", passenger: {}, move: { mode: "AIRPORT", flightId: "f-nuevo" } });
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(tx.reservation.update).toHaveBeenCalledWith({ where: { id: pending.id }, data: { routeId: "ruta-salida" } });
     expect(tx.airportReservationDetails.update).toHaveBeenCalledWith({

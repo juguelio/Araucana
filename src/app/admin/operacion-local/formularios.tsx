@@ -2,6 +2,7 @@
 
 import { cloneElement, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { TemporalField } from "@/components/temporal/temporal-field";
+import { CurrencyField } from "@/components/currency-field";
 import { parseReservationPrice } from "@/lib/booking/admin-price";
 import { fareCounts } from "@/lib/booking/passenger-fares";
 import { argentina, emptyLeg, timezones, type Leg } from "@/lib/special-trips/data";
@@ -151,7 +152,7 @@ export function SpecialForm({ snapshot, save, onSaved }: { snapshot: OfflineSnap
       <TemporalField kind="date" label="Vuelve el" name="endDate" min={day} />
       <Field label="Pasajeros"><input name="passengers" type="number" min="1" max="250" required /></Field>
       <Field label="Precio final"><input name="total" inputMode="decimal" required /></Field>
-      <Field label="Moneda"><select name="currency"><option>ARS</option><option>USD</option></select></Field>
+      <CurrencyField label="Moneda" name="currency" />
     </div>
     {legs.map((id, index) => <fieldset key={id}>
       <legend>Tramo {index + 1}</legend>

@@ -13,8 +13,10 @@ describe("formularios de excursiones: render real", () => {
     expect(html).toContain("Crear borrador");
     expect(html).toMatch(/name="price"[^>]*value=""/);
     expect(html).toMatch(/name="departures"[^>]*value="\[\]"/);
-    expect(html.match(/<input[^>]*name="isPublished"[^>]*>/)?.[0]).toContain('disabled=""');
-    expect(html).not.toContain('checked=""');
+    const publicar = html.match(/<input[^>]*name="isPublished"[^>]*>/)?.[0];
+    expect(publicar).toContain('disabled=""');
+    expect(publicar).not.toContain('checked=""');
+    expect(html).toMatch(/name="currency"[^>]*checked=""[^>]*value="ARS"/);
     expect(html).toContain("Sin fechas cargadas");
   });
 
@@ -30,7 +32,7 @@ describe("formularios de excursiones: render real", () => {
     }));
     expect(html).toContain('value="Lago &amp; bosque"');
     expect(html).toContain('value="12345.67"');
-    expect(html).toContain('value="USD" selected=""');
+    expect(html).toMatch(/name="currency"[^>]*checked=""[^>]*value="USD"/);
     expect(html).toMatch(/name="isPublished"[^>]*checked=""/);
     expect(html).toContain('data-temporal-kind="datetime-local"');
     expect(html).toContain('value="01/12/2026 10:30"');

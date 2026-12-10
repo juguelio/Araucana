@@ -156,6 +156,14 @@ td.orden-solo-papel { display: var(--orden-papel-celda, none); }
   text-align: right;
 }
 
+.orden-acciones .orden-cobro-excursion {
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 10rem;
+  margin-top: 8px;
+  gap: 8px;
+  text-align: left;
+}
+
 .orden-acciones a {
   color: var(--orden-verde);
   font-weight: 600;

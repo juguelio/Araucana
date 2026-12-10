@@ -219,7 +219,7 @@ test("Servicio Público emite el boleto al sincronizar y Caja conserva la fecha 
 
     await page.getByRole("link", { name: "Caja", exact: true }).click();
     await page.getByLabel("Reserva", { exact: true }).selectOption({ label: await page.getByLabel("Reserva", { exact: true }).locator("option").nth(1).textContent() ?? "" });
-    await page.getByLabel("Moneda recibida", { exact: true }).selectOption("USD");
+    await page.getByRole("radiogroup", { name: "Moneda recibida", exact: true }).getByRole("radio", { name: /USD/ }).check();
     await page.getByLabel("Importe recibido (USD)", { exact: true }).fill("10");
     await page.getByRole("button", { name: "Guardar movimiento" }).click();
     await expect(page.getByText("2 por sincronizar · 0 en revisión")).toBeVisible();

@@ -1,6 +1,6 @@
 "use client";
 
-import { CurrencySelect } from "@/components/currency-select";
+import { CurrencyField } from "@/components/currency-field";
 import { formatPrice } from "@/app/reservas/[code]/presentation";
 import { PassengerEmailField } from "@/components/passenger-email-field";
 import { TemporalField } from "@/components/temporal/temporal-field";
@@ -103,7 +103,7 @@ export function VentaDeExcursionForm({ excursiones, bookingCode, porDefecto }: {
 
       <h3>Cómo se vendió</h3>
       <div className="admin-form-grid">
-        <label>Moneda del precio <CurrencySelect key={excursionId} defaultValue={excursion?.currency ?? "ARS"} /></label>
+        <CurrencyField label="Moneda del precio" name="currency" key={excursionId} defaultValue={excursion?.currency} />
         <label>
           Importe total
           <input name="total" inputMode="decimal" placeholder="0,00" required />

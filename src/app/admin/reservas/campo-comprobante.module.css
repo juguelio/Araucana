@@ -1,5 +1,6 @@
 .campo {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   min-width: 0;
   gap: 6px;
@@ -31,7 +32,7 @@
 }
 
 .selector svg { box-sizing: content-box; flex: none; padding: 7px; border-radius: 9px; background: #e3ede5; }
-.texto { display: grid; gap: 2px; min-width: 0; }
+.texto { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .texto strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .arrastrar { font-weight: 400; }
 .texto small { color: var(--ink-soft); font-size: 12px; line-height: 1.35; }
@@ -64,3 +65,8 @@
 }
 
 .quitar:hover { background: var(--primary-soft); }
+
+@media (max-width: 420px) and (max-height: 610px) {
+  .selector { min-height: 44px; gap: 6px; padding: 5px 7px; }
+  .selector svg { display: none; }
+}

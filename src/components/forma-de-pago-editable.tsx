@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { guardarFormaDePagoAction } from "@/app/admin/aeropuerto/orden-de-servicio/ver/payment-method-actions";
-import { CurrencySelect } from "./currency-select";
+import { CurrencyField } from "./currency-field";
 import { parseReservationPrice } from "@/lib/booking/admin-price";
 import { FormaDePagoOrden } from "./forma-de-pago-orden";
 import { MEDIOS_DE_COBRO_EN_ORDEN, MEDIOS_DE_PAGO_NOMBRES, esCobroEnOrden, esMedioDePago, normalizarMedioDePago } from "@/lib/booking/payment-methods";
@@ -34,9 +34,8 @@ export function FormaDePagoEditable({ destino, operation, nombre, metodo, amount
           {medios.map((nombre) => <option key={nombre} value={nombre}>{nombre}</option>)}
           {!registrar && valor && !esMedioDePago(valor) ? <option value={valor}>{valor}</option> : null}
         </select>
-        {registrar && <CurrencySelect aria-label={`Moneda recibida de ${nombre}`} value={moneda} disabled={pendiente}
-          onChange={event => {
-            const value = event.target.value;
+        {registrar && <CurrencyField label={`Moneda recibida de ${nombre}`} compact value={moneda} disabled={pendiente}
+          onValueChange={value => {
             if (value === "ARS" || value === "USD") setPaymentCurrency(value);
             setEstado(null);
           }} />}

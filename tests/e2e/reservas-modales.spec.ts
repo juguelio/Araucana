@@ -378,7 +378,11 @@ test("administra las tarifas de aeropuerto y Chapelco en dólares", async ({ pag
     const airportFare = page.locator("details").filter({ has: page.locator(`input[name=id][value="${airport.id}"]`) });
     await airportFare.locator(":scope > summary").click();
     await airportFare.locator("input[name=price]").fill("10");
-    await airportFare.locator("select[name=currency]").selectOption("USD");
+    const monedasAeropuerto = airportFare.getByRole("radiogroup", { name: "Moneda", exact: true });
+    const pesos = monedasAeropuerto.getByRole("radio", { name: /ARS/ });
+    await expect(pesos).toBeChecked();
+    await pesos.press("ArrowRight");
+    await expect(monedasAeropuerto.getByRole("radio", { name: /USD/ })).toBeChecked();
     await airportFare.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(page.getByText("Ruta guardada con exito.", { exact: true })).toBeVisible();
     expect(await db.travelRoute.findUnique({ where: { id: airport.id } })).toMatchObject({ priceCents: 1000, currency: "USD" });
@@ -386,7 +390,7 @@ test("administra las tarifas de aeropuerto y Chapelco en dólares", async ({ pag
     await page.goto("/admin/chapelco");
     await page.locator("summary").filter({ hasText: "Tarifa por persona" }).click();
     await page.getByLabel("Precio por persona").fill("10,50");
-    await page.getByLabel("Moneda de la tarifa").selectOption("USD");
+    await page.getByRole("radiogroup", { name: "Moneda de la tarifa" }).getByRole("radio", { name: /USD/ }).check();
     await page.getByRole("button", { name: "Guardar tarifa" }).click();
     await expect(page.getByText("Tarifa actualizada.", { exact: true })).toBeVisible();
     expect(await db.travelRoute.findUnique({ where: { id: chapelco.id } })).toMatchObject({ priceCents: 1050, currency: "USD" });
@@ -399,7 +403,7 @@ test("administra las tarifas de aeropuerto y Chapelco en dólares", async ({ pag
 test("cobra en dólares una tarifa en pesos y conserva ambas monedas en el voucher, la planilla y Caja", async ({ page }) => {
   const code = codes.moneda;
   await page.goto(`/admin/reservas/${code}/pago`);
-  await page.getByLabel("Moneda recibida").selectOption("USD");
+  await page.getByRole("radiogroup", { name: "Moneda recibida" }).getByRole("radio", { name: /USD/ }).check();
   await page.getByLabel("Importe recibido (USD)").fill("10");
   await page.getByRole("button", { name: "Registrar pago", exact: true }).click();
   await expect(page.getByText("Pago registrado", { exact: true })).toBeVisible();
@@ -471,7 +475,7 @@ test("imputa una seña en dólares al saldo en pesos de un viaje especial", asyn
   const editor = page.locator("details").filter({ has: page.getByText("Registrar seña o pago", { exact: true }) });
   await editor.getByText("Registrar seña o pago", { exact: true }).click();
   await editor.getByLabel("Tipo de cobro").selectOption("DEPOSIT");
-  await editor.getByLabel("Moneda recibida").selectOption("USD");
+  await editor.getByRole("radiogroup", { name: "Moneda recibida" }).getByRole("radio", { name: /USD/ }).check();
   await editor.getByLabel("Importe recibido (USD)").fill("10");
   await editor.getByLabel("Equivalente aplicado (ARS)").fill("15000");
   await editor.getByRole("button", { name: "Registrar cobro" }).click();
@@ -494,10 +498,21 @@ test("imputa una seña en dólares al saldo en pesos de un viaje especial", asyn
 });
 
 test("«Registrar pago» abre el modal y registra el pago", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   const row = await fila(page, codes.pago);
   await row.getByRole("button", { name: "Registrar pago" }).click();
   const modal = page.getByRole("dialog");
   await expect(modal).toContainText("$ 15.000");
+  const monedas = modal.getByRole("radiogroup", { name: "Moneda recibida" });
+  const pesos = monedas.getByRole("radio", { name: /ARS/ });
+  const dolares = monedas.getByRole("radio", { name: /USD/ });
+  await expect(pesos).toBeInViewport({ ratio: 1 });
+  await expect(dolares).toBeInViewport({ ratio: 1 });
+  await expect(pesos).toBeChecked();
+  await dolares.check();
+  await expect(modal.getByLabel("Importe recibido (USD)")).toBeVisible();
+  await pesos.check();
+  await expect(modal.getByLabel("Importe recibido (USD)")).toHaveCount(0);
   const medios = modal.getByRole("group", { name: "Forma de pago" });
   await expect(medios.getByRole("radio", { name: "Sin indicar" })).toBeChecked();
   await medios.getByText("Tarjeta", { exact: true }).click();

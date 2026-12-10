@@ -1,6 +1,6 @@
 "use client";
 
-import { CurrencySelect } from "@/components/currency-select";
+import { CurrencyField } from "@/components/currency-field";
 import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
 import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
 import { TemporalField } from "@/components/temporal/temporal-field";
@@ -205,7 +205,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
                   setTotal(e.target.value);
                   if (e.target.value && billingMode === "UNKNOWN") setBillingMode("FIXED");
                 }} /></label>
-                <label>Moneda<select name="currency" value={currency} onChange={(e) => setCurrency(e.target.value)}><option>ARS</option><option>USD</option></select></label>
+                <CurrencyField label="Moneda" name="currency" value={currency} onValueChange={setCurrency} />
                 <label className="span-2">Condición de cobro<select name="billingMode" value={billingMode} onChange={(e) => setBillingMode(e.target.value)}>{Object.entries(billingModes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
               </div>
               {payments.map((payment, index) => {
@@ -213,12 +213,9 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
                 return <fieldset className="admin-form-grid" key={payment.id ?? index}>
                   <legend>{payment.kind ? paymentKinds[payment.kind] : "Cobro"} {index + 1}</legend>
                   <TemporalField label="Fecha" kind="date" required={Boolean(payment.kind)} value={payment.date} onValueChange={next => change({ date: next })} />
-                  <label>Moneda recibida
-                    <CurrencySelect value={payment.currency ?? currency} onChange={event => {
-                      const next = event.target.value;
-                      if (next === "ARS" || next === "USD") change({ currency: next === currency ? undefined : next, appliedAmount: undefined });
-                    }} />
-                  </label>
+                  <CurrencyField label="Moneda recibida" value={payment.currency ?? currency} onValueChange={next => {
+                    if (next === "ARS" || next === "USD") change({ currency: next === currency ? undefined : next, appliedAmount: undefined });
+                  }} />
                   <label>Importe recibido<input required inputMode="decimal" value={payment.amount} onChange={(e) => change({ amount: e.target.value })} /></label>
                   {payment.currency && payment.currency !== currency && <label>Equivalente aplicado ({currency})
                     <input required inputMode="decimal" value={payment.appliedAmount ?? ""} onChange={event => change({ appliedAmount: event.target.value })} />

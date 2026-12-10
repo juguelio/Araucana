@@ -385,7 +385,7 @@ test("el acceso de regreso conserva los parámetros del panel y el cliente corpo
   await form.getByLabel("Pasajeros", { exact: true }).fill("100001");
   await form.locator('select[name="status"]').selectOption("CONFIRMED");
   await form.getByRole("textbox", { name: "Importe acordado", exact: true }).fill("250,50");
-  await form.locator('select[name="currency"]').selectOption("USD");
+  await form.getByRole("radiogroup", { name: "Moneda", exact: true }).getByRole("radio", { name: /USD/ }).check();
   await form.getByRole("button", { name: "Cargar seña" }).click();
   const deposit = form.getByRole("group", { name: "Seña 1" });
   await deposit.getByLabel("Importe").fill("50");
@@ -448,7 +448,7 @@ for (const withPickup of [false, true]) {
       await destination.fill("");
     }
     await form.getByRole("combobox", { name: "Excursión", exact: true }).selectOption(excursionId);
-    await form.getByLabel("Moneda del precio").selectOption(withPickup ? "ARS" : "USD");
+    await form.getByRole("radiogroup", { name: "Moneda del precio" }).getByRole("radio", { name: withPickup ? /ARS/ : /USD/ }).check();
     await form.getByLabel("Cantidad de lugares").fill("85");
     await form.getByLabel("Fecha de la salida").fill(date.split("-").reverse().join("/"));
     await form.getByLabel("Hora de la salida").fill("10:20");
@@ -474,7 +474,7 @@ for (const withPickup of [false, true]) {
     } else {
       const row = page.getByRole("row").filter({ hasText: bookings[0].shortCode });
       await row.locator("summary", { hasText: "Registrar cobro" }).click();
-      await row.getByLabel("Moneda recibida").selectOption("ARS");
+      await row.getByRole("radiogroup", { name: "Moneda recibida" }).getByRole("radio", { name: /ARS/ }).check();
       await row.getByLabel("Importe recibido (ARS)").fill("1500000");
       await row.getByRole("button", { name: "Registrar cobro" }).click();
       await expect(page.getByText("Cobro registrado.", { exact: true })).toBeVisible();

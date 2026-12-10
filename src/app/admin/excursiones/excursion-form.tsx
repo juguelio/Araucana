@@ -1,6 +1,7 @@
 "use client";
 
 import { TemporalField } from "@/components/temporal/temporal-field";
+import { CurrencyField } from "@/components/currency-field";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { initialAdminFormState, type AdminFormState } from "../form-state";
@@ -65,15 +66,11 @@ export function ExcursionForm({ action, excursion, photoCount = 0 }: ExcursionFo
         <small id="excursion-price-help" className={styles.help}>Sin separadores de miles. Vacío: precio a consultar.</small>
         <FieldError id="excursion-price-error" message={errors.price} />
       </label>
-      <label>
-        Moneda
-        <select name="currency" value={currency} onChange={(event) => setCurrency(event.target.value)}
-          aria-invalid={Boolean(errors.currency)} aria-describedby={errors.currency ? "excursion-currency-error" : undefined}>
-          <option value="ARS">ARS · Pesos argentinos</option>
-          <option value="USD">USD · Dólares estadounidenses</option>
-        </select>
+      <div>
+        <CurrencyField label="Moneda" name="currency" value={currency} onValueChange={setCurrency}
+          errorId={errors.currency ? "excursion-currency-error" : undefined} />
         <FieldError id="excursion-currency-error" message={errors.currency} />
-      </label>
+      </div>
 
       <fieldset className={`span-2 ${styles.departures}`} aria-describedby="excursion-departures-help excursion-departures-error">
         <legend>Fechas de salida</legend>

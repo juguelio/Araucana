@@ -328,7 +328,6 @@
   gap: 14px;
 }
 .reservas-registro-campos > fieldset { grid-column: 1 / -1; }
-.reservas-registro-campos:has(> label + label) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.8fr); }
 .reservas-registro-campos input[name="reference"] { min-height: 54px; background: var(--surface); }
 .reservas-registro-enviar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .reservas-registro-enviar small, .reservas-confirmar small { font-size: 12px; color: var(--ink-soft); }
@@ -403,7 +402,7 @@
 }
 @container registro-pago (max-width: 500px) {
   .reservas-registro-campos { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .reservas-registro-campos:has(> label + label) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reservas-registro-campos:has(> label > input[name="paymentAmount"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .reservas-registro-campos > div { grid-column: 1 / -1; }
   .reservas-registro-campos input[name="reference"] { min-height: 40px; }
   .formas-pago-grilla { display: flex; flex-wrap: wrap; }
@@ -434,6 +433,15 @@
   .reservas-modal-estado .comprobante-viewer { padding: 8px; }
   .reservas-modal-form .forma-pago-tarjeta { min-height: 40px; }
   .reservas-modal-estado .reservas-acciones-reserva { column-gap: 10px; }
+}
+@media (max-width: 420px) and (max-height: 610px) {
+  .reservas-registro-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reservas-registro-campos > [role="radiogroup"]:not(:has(+ label > input[name="paymentAmount"])) {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: center;
+  }
+  .reservas-registro-campos > div:has(input[type="file"]) { grid-column: auto; }
 }
 @media (min-width: 640px) and (max-height: 480px) {
   .reservas-modal.reservas-modal-estado { width: min(960px, 100%); --alto-comprobante: 39dvh; }

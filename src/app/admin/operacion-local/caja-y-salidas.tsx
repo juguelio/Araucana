@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_CATEGORIES, EXPENSE_METHOD_LABELS, EXPENSE_METHODS } from "@/lib/accounting/types";
-import { CurrencySelect } from "@/components/currency-select";
+import { CurrencyField } from "@/components/currency-field";
 import { receiptAccept } from "@/lib/payments/receipt-validation";
 import { shiftDateKey } from "@/lib/operations/day-board";
 import type { OfflineSnapshot } from "@/lib/admin-offline/snapshot";
@@ -101,7 +101,7 @@ function CashForm({ snapshot, operations, save }: { snapshot: OfflineSnapshot; o
         <Field label="Nave"><select name="vehicleId"><option value="">Sin nave asociada</option>{snapshot.vehicles.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>
         <Field label="Detalle"><input name="notes" maxLength={500} /></Field>
       </>}
-      {item && <Field label="Moneda recibida"><CurrencySelect value={moneda} onChange={event => setReceivedCurrency(event.target.value)} /></Field>}
+      {item && <CurrencyField label="Moneda recibida" value={moneda} onValueChange={setReceivedCurrency} />}
       {(kind !== "payment" || distinta) && <Field label={item ? `Importe recibido (${moneda})` : "Importe"}><input name="amount" inputMode="decimal" required /></Field>}
       {kind === "special-payment" && distinta && <Field label={`Equivalente aplicado (${item.currency})`}>
         <input name="appliedAmount" inputMode="decimal" required />

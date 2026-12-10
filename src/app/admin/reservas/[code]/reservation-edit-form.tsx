@@ -1,7 +1,7 @@
 "use client";
 
 import { FichaLayout, SeccionFicha, type ContenidoFicha } from "./ficha-layout";
-import { CurrencySelect } from "@/components/currency-select";
+import { CurrencyField } from "@/components/currency-field";
 import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
 import { fareCounts, MAX_STORED_PASSENGERS, seatsFromFares } from "@/lib/booking/passenger-fares";
 import { ReferralAgencyField } from "@/components/referral-agency-field";
@@ -278,12 +278,10 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
           </label>
           {financial.operation === "correctPayment" ? (
             <>
-              <label>Moneda recibida
-                <CurrencySelect value={paymentCurrency} disabled={pending} onChange={event => {
-                  setPaymentCurrency(event.target.value);
-                  setPaymentAmount(event.target.value === financial.paymentCurrency ? financial.paymentAmount ?? "" : "");
-                }} />
-              </label>
+              <CurrencyField label="Moneda recibida" value={paymentCurrency} disabled={pending} onValueChange={value => {
+                setPaymentCurrency(value);
+                setPaymentAmount(value === financial.paymentCurrency ? financial.paymentAmount ?? "" : "");
+              }} />
               {differentPaymentCurrency && <label>Importe recibido ({paymentCurrency})
                 <input inputMode="decimal" value={paymentAmount} disabled={pending} aria-invalid={invalidReceived}
                   onChange={event => setPaymentAmount(event.target.value)} />
