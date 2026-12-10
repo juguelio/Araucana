@@ -369,7 +369,7 @@ body:has(.cartel-aeropuerto) .site-header {
   --mm: calc(100cqw / var(--papel-ancho));
   position: relative;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
   aspect-ratio: var(--papel-ancho) / var(--papel-alto);
   padding: calc(8 * var(--mm)) calc(16 * var(--mm));
@@ -455,16 +455,8 @@ body:has(.cartel-aeropuerto) .site-header {
   white-space: nowrap;
 }
 
-.cartel-aeropuerto-acompanantes {
-  grid-row: 3;
-  margin: 0 0 calc(3 * var(--mm));
-  font-size: calc(26 * .3528 * var(--mm));
-  line-height: 1.1;
-  font-weight: 700;
-}
-
 .cartel-aeropuerto-hoja footer {
-  grid-row: 4;
+  grid-row: 3;
   font-size: calc(11 * .3528 * var(--mm));
   line-height: 1.2;
   color: #444;

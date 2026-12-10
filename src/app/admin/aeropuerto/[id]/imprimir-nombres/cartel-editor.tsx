@@ -163,9 +163,6 @@ export function CartelEditor({ flightId, number, backHref, grupos, pie, porReser
                       {renglones.map((renglon, numero) => <span key={numero}>{renglon}</span>)}
                     </li>)}
                   </ul>
-                  {hoja.sinNombre > 0 && <p className="cartel-aeropuerto-acompanantes">
-                    y {hoja.sinNombre} {hoja.sinNombre === 1 ? "acompañante" : "acompañantes"}
-                  </p>}
                   <footer>{pie}{porReserva ? ` · ${hoja.pasajeros} ${hoja.pasajeros === 1 ? "pasajero" : "pasajeros"}` : ""}</footer>
                 </section>
               </div>

@@ -13,7 +13,7 @@ describe("distribución del cartel", () => {
   it("separa cada traslado privado y reúne a los pasajeros del servicio compartido", () => {
     const hojas = hojasDelCartel(grupos, false);
     expect(ids(hojas)).toEqual([["a", "b", "c"], ["privado"]]);
-    expect(hojas.map(hoja => hoja.sinNombre)).toEqual([0, 2]);
+    expect(hojas.map(hoja => hoja.pasajeros)).toEqual([3, 3]);
     expect(ids(hojasDelCartel(grupos, true))).toEqual([["a", "b"], ["privado"], ["c"]]);
   });
 
@@ -22,7 +22,7 @@ describe("distribución del cartel", () => {
     const juntas = asignarNombre(separada.hojas, separada.excluidos, "c", 2);
     const hojas = hojasDelCartel(grupos, false, { ...DISENO_INICIAL, distribucion: juntas });
     expect(ids(hojas)).toEqual([["a"], ["privado"], ["b", "c"]]);
-    expect(hojas[1].sinNombre).toBe(2);
+    expect(hojas[1].pasajeros).toBe(3);
   });
 
   it("elimina las hojas vacías y permite no imprimir un nombre y volver a incluirlo", () => {
@@ -67,7 +67,7 @@ describe("distribución del cartel", () => {
     const hojas = hojasDelCartel(grupos, false, normalizarDiseno(JSON.parse(JSON.stringify(diseno))));
     expect(ids(hojas)).toEqual([["a", "c", "privado"]]);
     const [hoja] = hojas;
-    expect(hoja.sinNombre).toBe(2);
+    expect(hoja.pasajeros).toBe(5);
     expect(hoja.ajustados).toEqual(hoja.ids);
     expect(hoja.puntosPorNombre[0]).toBeLessThan(80);
     expect(hoja.puntosPorNombre[1] / hoja.puntosPorNombre[0]).toBeCloseTo(1.5);
@@ -86,6 +86,6 @@ describe("distribución del cartel", () => {
     const recuperada = asignarNombre([], excluidos, "privado", "nueva");
     const hojas = hojasDelCartel(grupos, false, { ...DISENO_INICIAL, distribucion: recuperada });
     expect(ids(hojas)).toEqual([["privado"]]);
-    expect(hojas[0].sinNombre).toBe(2);
+    expect(hojas[0].pasajeros).toBe(3);
   });
 });

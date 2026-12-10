@@ -12,7 +12,6 @@ export { nombresDelCartel } from "./distribucion";
 /** En mm, según cartel.css. Del alto de 210 se reservan 16 para los márgenes,
  * 99 para el encabezado, 5 para el pie y 2 de separación. */
 export const ZONA = { ancho: 265, alto: 88 };
-const ALTO_ACOMPANANTES = 13;
 export type Orientacion = "horizontal" | "vertical";
 export type DisenoCartel = {
   orientacion: Orientacion;
@@ -105,7 +104,7 @@ export type Grupo = { nombres: string[]; ids?: string[]; privado?: boolean; /** 
 /** `nombres`: cada uno en uno o dos renglones (un nombre largo se parte entre palabras para ir más grande). */
 export type Hoja = {
   nombres: string[][]; ids: string[]; puntosPorNombre: number[]; ajustados: string[];
-  sinNombre: number; puntos: number; columnas: 1 | 2; pasajeros: number;
+  puntos: number; columnas: 1 | 2; pasajeros: number;
 };
 
 /** «María de los Ángeles Fernández» → dos renglones parejos, cortando entre palabras. */
@@ -145,9 +144,8 @@ function puntosPara(nombres: string[][], columnas: 1 | 2, altoDisponible: number
  * Prueba cada nombre entero o partido en dos renglones, en una o dos columnas, y se queda con la letra
  * más grande (partir o pasar a dos columnas tiene que ganar al menos un 15 %: entero y en una se lee mejor).
  */
-export function medidaDelCartel(nombres: string[], conAcompanantes = false, diseno = DISENO_INICIAL, ids: string[] = [], enUnaHoja = false) {
+export function medidaDelCartel(nombres: string[], diseno = DISENO_INICIAL, ids: string[] = [], enUnaHoja = false) {
   const zona = zonaDelCartel(diseno);
-  const altoDisponible = zona.alto - (conAcompanantes ? ALTO_ACOMPANANTES : 0);
   const enteros = nombres.map((nombre) => [nombre]);
   // Con varios nombres sólo se parte uno largo: si se parten todos, no se sabe qué apellido va con qué nombre.
   const partidos = nombres.map((nombre) => nombres.length === 1 || nombre.length > LARGO_PARA_PARTIR ? enDosRenglones(nombre) : [nombre]);
@@ -156,7 +154,7 @@ export function medidaDelCartel(nombres: string[], conAcompanantes = false, dise
     { renglones: partidos, columnas: 1 as const, peso: 1.15 },
     ...(nombres.length > 2 ? [{ renglones: enteros, columnas: 2 as const, peso: 1.15 }, { renglones: partidos, columnas: 2 as const, peso: 1.3 }] : [])
   ].map((opcion) => {
-    const automatico = puntosPara(opcion.renglones, opcion.columnas, altoDisponible, zona.ancho);
+    const automatico = puntosPara(opcion.renglones, opcion.columnas, zona.alto, zona.ancho);
     const puntos = Math.floor(Math.min(PUNTOS.maximo, Math.max(PUNTOS.minimo, automatico)));
     const puntosPorNombre = nombres.map((_, i) => diseno.individuales[ids[i]] ?? diseno.nombresPt ?? puntos);
     const ancho = (zona.ancho - (opcion.columnas - 1) * ENTRE_COLUMNAS) / opcion.columnas;
@@ -166,7 +164,7 @@ export function medidaDelCartel(nombres: string[], conAcompanantes = false, dise
     let alto = 0;
     for (let i = 0; i < altos.length; i += opcion.columnas) alto += Math.max(...altos.slice(i, i + opcion.columnas));
     alto += Math.max(0, Math.ceil(altos.length / opcion.columnas) - 1) * ENTRE_NOMBRES * puntos * MM_POR_PUNTO;
-    const escala = Math.min(1, ancho * AIRE / anchoTexto, altoDisponible / alto);
+    const escala = Math.min(1, ancho * AIRE / anchoTexto, zona.alto / alto);
     return { ...opcion, puntos, puntosPorNombre, escala, automatico };
   });
   // La preferencia por una columna no debe forzar al mínimo una letra que ya no entra.
@@ -187,38 +185,34 @@ export function medidaDelCartel(nombres: string[], conAcompanantes = false, dise
 /**
  * Las hojas a imprimir. `porReserva`: una hoja por reserva (un grupo que viaja junto busca un solo
  * cartel); si no, todos los nombres del vuelo seguidos, de a `NOMBRES_POR_HOJA`.
- * Una reserva de 3 con sólo el titular cargado dice «y 2 acompañantes».
  */
 export function hojasDelCartel(grupos: Grupo[], porReserva: boolean, diseno = DISENO_INICIAL): Hoja[] {
   const hojas: Hoja[] = [];
   function imprimir(personas: NombreCartel[], total?: number, enUnaHoja = false) {
     const nombres = personas.map(p => p.texto);
     const ids = personas.map(p => p.id);
-    const faltantes = Math.max(0, (total ?? nombres.length) - nombres.length);
     let inicio = 0;
     while (inicio < nombres.length) {
       // Sólo la distribución automática puede agregar hojas si el tamaño elegido no entra.
       let fin = enUnaHoja ? nombres.length : Math.min(inicio + NOMBRES_POR_HOJA, nombres.length);
-      let medida = medidaDelCartel(nombres.slice(inicio, fin), fin === nombres.length && faltantes > 0, diseno, ids.slice(inicio, fin), enUnaHoja);
+      let medida = medidaDelCartel(nombres.slice(inicio, fin), diseno, ids.slice(inicio, fin), enUnaHoja);
       while (!medida.cabe && fin > inicio + 1) {
         fin--;
-        medida = medidaDelCartel(nombres.slice(inicio, fin), false, diseno, ids.slice(inicio, fin));
+        medida = medidaDelCartel(nombres.slice(inicio, fin), diseno, ids.slice(inicio, fin));
       }
       const ajustados = medida.reducido ? ids.slice(inicio, fin) : [];
       if (!medida.cabe && fin === inicio + 1) {
         // Un nombre aislado puede superar el ancho aun en dos renglones. Ajustarlo al papel evita cortes.
-        const automatico = medidaDelCartel(nombres.slice(inicio, fin), fin === nombres.length && faltantes > 0,
-          { ...diseno, nombresPt: null, individuales: {} });
+        const automatico = medidaDelCartel(nombres.slice(inicio, fin), { ...diseno, nombresPt: null, individuales: {} });
         const zona = zonaDelCartel(diseno);
-        const maximo = puntosPara(automatico.renglones, 1,
-          zona.alto - (fin === nombres.length && faltantes > 0 ? ALTO_ACOMPANANTES : 0), zona.ancho);
+        const maximo = puntosPara(automatico.renglones, 1, zona.alto, zona.ancho);
         medida = { ...automatico, puntosPorNombre: [Math.max(1, Math.floor(maximo))], columnas: 1, cabe: true };
         ajustados.push(ids[inicio]);
       }
       hojas.push({
         nombres: medida.renglones, ids: ids.slice(inicio, fin), puntos: medida.puntos,
         puntosPorNombre: medida.puntosPorNombre, ajustados, columnas: medida.columnas,
-        pasajeros: total ?? fin - inicio, sinNombre: fin === nombres.length ? faltantes : 0
+        pasajeros: total ?? fin - inicio
       });
       inicio = fin;
     }

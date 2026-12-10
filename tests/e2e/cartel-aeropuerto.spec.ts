@@ -53,12 +53,12 @@ test("el cartel A4 horizontal muestra la marca y los nombres y separa los privad
     const cantidad = porReserva ? grupos.length : 2;
     await expect(hojas).toHaveCount(cantidad);
     await expect(hojas.locator("li")).toHaveCount(grupos.flat().length);
-    await expect(hojas.first()).toContainText("y 2 acompañantes");
     await expect(hojas.first().locator("li")).toHaveCount(1);
     await expect(hojas.first()).toContainText("Sofía");
 
     for (const media of ["screen", "print"] as const) {
       await page.emulateMedia({ media });
+      await expect(hojas.first()).not.toContainText(/acompañantes?/i);
       for (const hoja of await hojas.all()) {
         const logo = hoja.getByRole("img", { name: "La Araucana Viajes" });
         await logo.evaluate(element => (element as HTMLImageElement).decode());
@@ -67,14 +67,13 @@ test("el cartel A4 horizontal muestra la marca y los nombres y separa los privad
         const saludo = (await hoja.getByText("Bienvenidos").boundingBox())!;
         const nombres = (await hoja.locator("ul").boundingBox())!;
         const pie = (await hoja.locator("footer").boundingBox())!;
-        const debajo = (await hoja.locator("ul + *").boundingBox())!;
         expect(rect.width / rect.height).toBeCloseTo(297 / 210, 2);
         expect(marca.width).toBeGreaterThan(rect.width * 0.4);
         expect(marca.y + marca.height).toBeLessThan(saludo.y);
         expect(saludo.height).toBeGreaterThan(rect.height * 0.11);
         expect(saludo.y + saludo.height).toBeLessThan(nombres.y);
         expect(nombres.width).toBeLessThan(rect.width);
-        expect(nombres.y + nombres.height).toBeLessThan(debajo.y);
+        expect(nombres.y + nombres.height).toBeLessThan(pie.y);
         expect(pie.y + pie.height).toBeLessThan(rect.y + rect.height);
       }
     }
@@ -132,7 +131,7 @@ test("permite imprimir sólo a una persona y recupera las hojas después de excl
   await expect(cartel).toHaveCount(1);
   await expect(cartel.locator("li")).toHaveCount(1);
   await expect(cartel).toContainText("Sofía");
-  await expect(cartel).toContainText("y 2 acompañantes");
+  await expect(cartel).not.toContainText(/acompañantes?/i);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.screenshot({ path: info.outputPath("privado-movil.png"), fullPage: true });
@@ -155,7 +154,7 @@ test("vuelve a juntar los nombres en una sola hoja aunque el tamaño elegido sea
   await page.getByRole("button", { name: "Juntar nombres en una hoja" }).click();
   await expect(hojas).toHaveCount(1);
   await expect(hojas.locator("li")).toHaveCount(7);
-  await expect(hojas).toContainText("y 2 acompañantes");
+  await expect(hojas).not.toContainText(/acompañantes?/i);
   await expect(hojas).not.toContainText("Luis Díaz");
   await expect(page.getByText(/Para que entren completos/)).toBeVisible();
 

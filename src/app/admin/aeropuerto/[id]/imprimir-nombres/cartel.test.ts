@@ -63,7 +63,7 @@ describe("ajustes de impresión", () => {
     const puntos = Object.fromEntries(hojas.flatMap(hoja => hoja.ids.map((id, i) => [id, hoja.puntosPorNombre[i]])));
     expect(puntos).toEqual({ a: 32, b: 32, c: 32, d: 72 });
     expect(hojas.flatMap(hoja => hoja.nombres.map(nombre => nombre.join(" ")))).toEqual(grupos[0].nombres);
-    expect(hojas.reduce((sum, hoja) => sum + hoja.sinNombre, 0)).toBe(2);
+    expect(hojas[0].pasajeros).toBe(6);
   });
 
   it("reparte los nombres grandes en más hojas sin reducir el tamaño pedido", () => {
@@ -98,31 +98,34 @@ describe("hojasDelCartel", () => {
     { nombres: [], total: 2 }
   ];
 
-  it("por reserva: una hoja por grupo, con los acompañantes sin nombre", () => {
+  it("por reserva: una hoja por grupo, con los nombres cargados y el total de pasajeros", () => {
     const hojas = hojasDelCartel(grupos, true);
-    expect(hojas.map((hoja) => [hoja.nombres.map((n) => n.join(" ")), hoja.sinNombre, hoja.pasajeros])).toEqual([
-      [["Soledad Martinez"], 2, 3],
-      [["Norma Leal", "Segundo Muñoz", "Ines Martin"], 0, 3]
+    expect(hojas.map((hoja) => [hoja.nombres.map((n) => n.join(" ")), hoja.pasajeros])).toEqual([
+      [["Soledad Martinez"], 3],
+      [["Norma Leal", "Segundo Muñoz", "Ines Martin"], 3]
     ]);
   });
 
-  it("deja lugar debajo del encabezado para ocho nombres largos y sus acompañantes", () => {
+  it("deja lugar debajo del encabezado para ocho nombres largos", () => {
     const nombres = Array.from({ length: 8 }, () => "Daniel Santiago Rodríguez");
     const hojas = hojasDelCartel([{ nombres, total: 10 }], true);
     expect(hojas).toHaveLength(1);
     const [hoja] = hojas;
-    expect(hoja.sinNombre).toBe(2);
-    expect(hoja.columnas).toBe(2);
     expect(hoja.nombres.map(nombre => nombre.join(" "))).toEqual(nombres);
     expect(hoja.puntos).toBeGreaterThanOrEqual(PUNTOS.minimo);
-    // Cuatro filas, cada una con dos renglones. La leyenda de acompañantes ocupa otros 13 mm.
-    expect((8 * 1.1 + 3 * 0.25) * hoja.puntos * 0.3528 + 13).toBeLessThanOrEqual(ZONA.alto);
+    const filas = Array.from({ length: Math.ceil(hoja.nombres.length / hoja.columnas) }, (_, fila) => {
+      const inicio = fila * hoja.columnas;
+      return Math.max(...hoja.nombres.slice(inicio, inicio + hoja.columnas).map(nombre => nombre.length));
+    });
+    const alto = (filas.reduce((total, renglones) => total + renglones * 1.1, 0) + (filas.length - 1) * 0.25) * hoja.puntos * 0.3528;
+    expect(alto).toBeLessThanOrEqual(ZONA.alto);
   });
 
-  it("si no entra la leyenda, continúa en otra hoja sin perder nombres ni repetir acompañantes", () => {
+  it("el total de pasajeros no cambia el espacio disponible para los nombres", () => {
     const nombres = Array.from({ length: 8 }, (_, i) => `Julián Antonio Weissenberg Wittgenstein ${i + 1}`);
     const hojas = hojasDelCartel([{ nombres, total: 10 }], true);
-    expect(hojas.map(hoja => hoja.sinNombre)).toEqual([0, 2]);
+    const soloNombrados = hojasDelCartel([{ nombres, total: nombres.length }], true);
+    expect(hojas.map(({ puntos, ids }) => ({ puntos, ids }))).toEqual(soloNombrados.map(({ puntos, ids }) => ({ puntos, ids })));
     expect(hojas.flatMap(hoja => hoja.nombres.map(nombre => nombre.join(" ")))).toEqual(nombres);
     expect(hojas.every(hoja => hoja.pasajeros === 10)).toBe(true);
   });
