@@ -7,7 +7,7 @@ export type VistaCaja = keyof typeof vistas;
 export const periodos = { dia: "Día", semana: "Semana", mes: "Mes" };
 export type PeriodoCaja = keyof typeof periodos;
 type Params = Record<string, string | undefined>;
-type Seleccion = { vista: VistaCaja; moneda: string; grupo?: string; medio?: string; pagina?: number };
+export type Seleccion = { vista: VistaCaja; moneda: string; grupo?: string; medio?: string; vuelo?: string; pago?: string; pagina?: number };
 
 const etiqueta = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const clave = (dia: Date) => dia.toISOString().slice(0, 10);
@@ -33,6 +33,8 @@ export function enlaceCaja(tipo: PeriodoCaja, fecha: string, seleccion: Seleccio
   if (seleccion.moneda) q.set("moneda", seleccion.moneda);
   if (seleccion.grupo) q.set("grupo", seleccion.grupo);
   if (seleccion.medio) q.set("medio", seleccion.medio);
+  if (seleccion.vuelo) q.set("vuelo", seleccion.vuelo);
+  if (seleccion.pago) q.set("pago", seleccion.pago);
   if (seleccion.pagina && seleccion.pagina > 1) q.set("pagina", String(seleccion.pagina));
   return rutaCaja + "?" + q;
 }

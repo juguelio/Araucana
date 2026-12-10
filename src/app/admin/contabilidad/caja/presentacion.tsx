@@ -1,6 +1,6 @@
-import type { VistaCaja } from "./periodo";
+import type { Seleccion } from "./periodo";
 
-export type Enlace = (filtros?: { vista?: VistaCaja; grupo?: string; medio?: string; pagina?: number; moneda?: string }) => string;
+export type Enlace = (filtros?: Partial<Seleccion>, ancla?: string) => string;
 export type Importe = (centavos: number) => string;
 
 export function formatearImportes(moneda: string): Importe {

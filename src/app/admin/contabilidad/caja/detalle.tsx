@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Paginador } from "@/components/admin-list/paginador";
 import { paginar } from "@/lib/admin/list-order";
 import { SIN_MEDIO } from "@/lib/accounting/caja";
-import { etiquetaMedio, medios, servicios, type ResumenCaja } from "@/lib/accounting/caja-detalle";
+import { etiquetaMedio, medios, servicios, type MovimientoCaja, type ResumenCaja } from "@/lib/accounting/caja-detalle";
 import type { AccountingPeriod } from "@/lib/accounting/types";
 import { actividadCaja, type DatosCaja } from "./data";
 import { cantidad, Icono, type Enlace, type Importe } from "./presentacion";
@@ -29,7 +29,6 @@ export function Detalle({ resumen, vista, grupo, medio, pagina, enlace, plata, a
   const filtro = !arqueo && !confirmadas && usados.has(medio) ? medio : "";
   const filas = filtro ? movimientos.filter(m => m.medio === filtro) : movimientos;
   const total = filas.reduce((suma, m) => suma + (m.tipo === "egreso" ? -m.importe : m.importe), 0);
-  const paginado = paginar(filas, pagina, 20);
   return <>
     <div className={s.detalle}>
       <Volver enlace={enlace} vista={vista} />
@@ -44,23 +43,35 @@ export function Detalle({ resumen, vista, grupo, medio, pagina, enlace, plata, a
           aria-current={filtro === m ? "true" : undefined}><i data-medio={m} />{etiquetaMedio(m)}</Link>)}
       </nav>}
     </div>
-    {filas.length ? <table className={s.lista} aria-label="Detalle de movimientos">
-      <thead><tr><th>Fecha</th><th>{confirmadas ? "Reserva" : "Movimiento"}</th><th>Servicio</th>
+    <ListadoMovimientos filas={filas} pagina={pagina} plata={plata} abrirFichas={abrirFichas} confirmadas={confirmadas}
+      hrefPagina={pagina => enlace({ grupo, medio: filtro, pagina })} />
+  </>;
+}
+
+export function ListadoMovimientos({ filas, pagina, plata, abrirFichas, confirmadas = false, porVuelo = false, hrefPagina }: {
+  filas: MovimientoCaja[]; pagina: number; plata: Importe; abrirFichas: boolean; confirmadas?: boolean;
+  porVuelo?: boolean; hrefPagina: (pagina: number) => string;
+}) {
+  const paginado = paginar(filas, pagina, 20);
+  return <>
+    {filas.length ? <table className={s.lista} aria-label={porVuelo ? "Reservas del vuelo" : "Detalle de movimientos"}>
+      <thead><tr><th>{porVuelo ? "Fecha de cobro" : "Fecha"}</th><th>{confirmadas || porVuelo ? "Reserva" : "Movimiento"}</th>
+        {!porVuelo && <th>Servicio</th>}
         {!confirmadas && <><th>Medio</th><th>Registrado por</th></>}<th>Importe</th></tr></thead>
       <tbody>{paginado.items.map(m => <tr key={m.tipo + m.id}>
-        <td data-label="Fecha"><time dateTime={m.fecha}>{fecha(m.fecha)} {m.hora}</time></td>
+        <td data-label={porVuelo ? "Fecha de cobro" : "Fecha"}><time dateTime={m.fecha}>{fecha(m.fecha)} {m.hora}</time></td>
         <th scope="row">
           {abrirFichas && m.href ? <Link className={s.ficha} href={m.href} prefetch={false}>{m.concepto}</Link> : m.concepto}
           <small>{m.referencia}</small>{m.cancelado && <small>Servicio cancelado con cobro</small>}
         </th>
-        <td data-label="Servicio">{m.servicio ? servicios[m.servicio] : "Egreso"}</td>
+        {!porVuelo && <td data-label="Servicio">{m.servicio ? servicios[m.servicio] : "Egreso"}</td>}
         {!confirmadas && <><td data-label="Medio"><span><i data-medio={m.medio} />{etiquetaMedio(m.medio)}
           {m.medioOriginal && (m.medio === SIN_MEDIO || m.medio === "OTHER") && <small>{m.medioOriginal}</small>}</span></td>
           <td data-label="Registrado por">{m.cobrador?.tipo === "oficina" ? "Oficina" : m.cobrador?.nombre ?? "—"}</td></>}
         <td data-label="Importe" data-negativo={m.tipo === "egreso" || undefined}>{plata(m.tipo === "egreso" ? -m.importe : m.importe)}</td>
       </tr>)}</tbody>
     </table> : <p className={s.vacio}>No hay movimientos en esta selección.</p>}
-    <Paginador {...paginado} etiqueta="movimientos de caja" hrefPagina={pagina => enlace({ grupo, medio: filtro, pagina })} />
+    <Paginador {...paginado} etiqueta={porVuelo ? "reservas del vuelo" : "movimientos de caja"} hrefPagina={hrefPagina} />
   </>;
 }
 

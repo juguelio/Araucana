@@ -4,11 +4,13 @@ import { getCurrentAccountingReaderOrRedirect } from "@/lib/auth/admin";
 import { isAdminRole } from "@/lib/auth/roles";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { SIN_MEDIO } from "@/lib/accounting/caja";
+import { medios } from "@/lib/accounting/caja-detalle";
 import { leerPagina } from "@/lib/admin/list-order";
 import { datosCaja } from "./data";
 import { Actividad, Arqueo, Matriz } from "./desglose";
 import { Detalle, DetalleActividad } from "./detalle";
 import { FechaCaja } from "./fecha-caja";
+import { VuelosCaja } from "./vuelos";
 import { cantidad, formatearImportes, Icono, type Enlace } from "./presentacion";
 import { enlaceCaja, periodoCaja, periodos, vistas, type PeriodoCaja, type VistaCaja } from "./periodo";
 import s from "./caja.module.css";
@@ -28,13 +30,18 @@ export default async function CajaPage({ searchParams }: {
   const grupo = valor("grupo");
   const pagina = leerPagina(query.pagina);
   const actividad = vista === "servicios" && (grupo === "concesiones" || grupo === "excursiones");
-  const detalle = !!grupo && !actividad;
+  const vuelos = vista === "servicios" && grupo === "aeropuerto";
+  const medio = medios.find(m => m === query.medio) ?? "";
+  const vuelo = valor("vuelo");
+  const pago = medios.find(m => m === query.pago && (!medio || m === medio));
+  const detalle = !!grupo && !actividad && (!vuelos || !!(vuelo && pago));
   const datos = await datosCaja(periodo, valor("moneda"), { detalle, conCobradores: vista === "choferes" || (detalle && grupo !== "confirmadas") });
   const { resumen, monedas } = datos;
   const { saldo, moneda, total, cantidadEgresos, confirmadas } = resumen;
   const plata = formatearImportes(moneda);
-  const seleccion = { vista, moneda };
-  const enlace: Enlace = (cambios = {}) => enlaceCaja(tipo, fecha, { ...seleccion, ...cambios }) + "#desglose";
+  const seleccion = { vista, moneda, ...(vuelos && { grupo, medio }) };
+  const enlace: Enlace = (cambios = {}, ancla = "desglose") =>
+    enlaceCaja(tipo, fecha, { vista, moneda, ...cambios }) + "#" + encodeURIComponent(ancla);
   const titulo = vista === "medios" ? "Arqueo por medio de pago" : vista === "choferes" ? "Cobros por chofer" : "Cobros por servicio";
   const sinDatos = !resumen.movimientos.length && !confirmadas.length;
   const props = { resumen, enlace, plata };
@@ -45,7 +52,7 @@ export default async function CajaPage({ searchParams }: {
       <div className={s.barraFecha}>
         <nav className={s.calendario} aria-label="Navegación del período">
           <Link href={enlaceCaja(tipo, rango.anterior, seleccion)} scroll={false} aria-label="Período anterior"><Icono nombre="anterior" /></Link>
-          <FechaCaja fecha={fecha} tipo={tipo} texto={rango.texto} vista={vista} moneda={moneda} />
+          <FechaCaja fecha={fecha} tipo={tipo} texto={rango.texto} seleccion={seleccion} />
           <Link href={enlaceCaja(tipo, rango.siguiente, seleccion)} scroll={false} aria-label="Período siguiente"><Icono nombre="siguiente" /></Link>
         </nav>
         {!rango.actual && <Link className={s.hoy} href={enlaceCaja(tipo, hoy, seleccion)} scroll={false}>
@@ -76,7 +83,7 @@ export default async function CajaPage({ searchParams }: {
       </section>
 
       {monedas.length > 1 && <nav className={s.monedas} aria-label="Moneda">
-        Ver en {monedas.map(m => <Link key={m} href={enlaceCaja(tipo, fecha, { vista, moneda: m })}
+        Ver en {monedas.map(m => <Link key={m} href={enlaceCaja(tipo, fecha, { ...seleccion, moneda: m })}
           aria-current={m === moneda ? "page" : undefined} prefetch={false} scroll={false}>{m}</Link>)}
       </nav>}
       <div className={s.avisos}>
@@ -91,9 +98,11 @@ export default async function CajaPage({ searchParams }: {
         {(Object.keys(vistas) as VistaCaja[]).map(v => <Link key={v} aria-current={vista === v ? "page" : undefined}
           href={enlaceCaja(tipo, fecha, { vista: v, moneda })} prefetch={false} scroll={false}>{vistas[v]}</Link>)}
       </nav>
-      <section className={s.panel} aria-label={titulo}>
-        {actividad ? <DetalleActividad grupo={grupo} periodo={periodo} datos={datos} pagina={pagina} enlace={enlace} plata={plata} />
-          : grupo ? <Detalle {...props} vista={vista} grupo={grupo} medio={valor("medio")} pagina={pagina} abrirFichas={isAdminRole(actor.role)} />
+      <section className={s.panel} aria-label={vuelos ? "Aeropuerto por vuelo" : titulo}>
+        {vuelos ? <VuelosCaja {...props} periodo={periodo} medio={medio} vuelo={vuelo} pago={pago}
+          pagina={pagina} abrirFichas={isAdminRole(actor.role)} />
+          : actividad ? <DetalleActividad grupo={grupo} periodo={periodo} datos={datos} pagina={pagina} enlace={enlace} plata={plata} />
+          : grupo ? <Detalle {...props} vista={vista} grupo={grupo} medio={medio} pagina={pagina} abrirFichas={isAdminRole(actor.role)} />
           : <>
             <header className={s.cabecera}><h2>{titulo}</h2><span>Importes en {moneda}</span></header>
             {sinDatos && vista === "servicios" && <p className={s.vacio}>Sin movimientos en este período.</p>}

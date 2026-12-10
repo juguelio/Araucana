@@ -81,14 +81,19 @@ function detalleEgreso(e: AccountingExpenseRecord): MovimientoCaja {
 
 export type GrupoCaja = {
   id: string; nombre: string; tipo: "servicio" | Cobrador["tipo"] | "total";
-  cantidad: number; importe: number; porMedio: Map<string, number>;
-};
+} & TotalesCobros;
 
-function grupo(id: string, nombre: string, tipo: GrupoCaja["tipo"]): GrupoCaja {
-  return { id, nombre, tipo, cantidad: 0, importe: 0, porMedio: new Map() };
+export type TotalesCobros = { cantidad: number; importe: number; porMedio: Map<string, number> };
+
+export function totalesVacios(): TotalesCobros {
+  return { cantidad: 0, importe: 0, porMedio: new Map() };
 }
 
-function sumar(g: GrupoCaja, m: MovimientoCaja) {
+function grupo(id: string, nombre: string, tipo: GrupoCaja["tipo"]): GrupoCaja {
+  return { id, nombre, tipo, ...totalesVacios() };
+}
+
+export function sumarCobro(g: TotalesCobros, m: MovimientoCaja) {
   g.cantidad++;
   g.importe += m.importe;
   g.porMedio.set(m.medio, (g.porMedio.get(m.medio) ?? 0) + m.importe);
@@ -113,7 +118,7 @@ export function resumenDeCaja(ingresos: AccountingIncomeItem[], gastos: Accounti
     const persona = m.cobrador!;
     const actividad = serviciosMes.get(servicio) ?? grupo(servicio, servicios[servicio], "servicio");
     const responsable = personas.get(persona.id) ?? grupo(persona.id, persona.nombre, persona.tipo);
-    for (const g of [total, actividad, responsable]) sumar(g, m);
+    for (const g of [total, actividad, responsable]) sumarCobro(g, m);
     serviciosMes.set(servicio, actividad);
     personas.set(persona.id, responsable);
   }

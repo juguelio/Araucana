@@ -110,6 +110,21 @@
 .lista td:first-child { white-space: nowrap; font-size: 13px; color: var(--suave); }
 .lista td:last-child { font-weight: 700; }
 .ficha { color: var(--primary); }
+.vuelo { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; color: var(--primary-deep); font-size: 15px; overflow-wrap: anywhere; }
+.vuelo [data-sentido] { padding: 3px 7px; border-radius: 6px; background: #e2f1e8; color: #24634a; font-size: 11px; }
+.vuelo [data-sentido="DEPARTURE"] { background: #e8eff8; color: #315b83; }
+.vuelos small { display: block; margin-top: 4px; font-size: 12px; font-weight: 500; color: var(--suave); }
+.importeVuelo { display: inline-block; padding-block: 5px; color: var(--primary-deep); font-weight: 650; text-decoration: underline dotted #88a49a; text-underline-offset: 4px; }
+.vuelos td:has(.importeVuelo) { position: relative; }
+.importeVuelo::after { content: ""; position: absolute; inset: 0; }
+.vuelos tbody tr { scroll-margin-top: 140px; }
+.vuelos tbody tr[aria-current] { background: #eff6ef; box-shadow: inset 3px 0 var(--primary); }
+.vuelos tr[data-inactivo] .ultimo, .vuelos tr[data-inactivo] .fechas { color: var(--suave); }
+.vuelos .fechas { font-size: 13px; white-space: normal; }
+.fechas summary { cursor: pointer; color: var(--primary); font-weight: 650; }
+.fechas details div { font-size: 12px; margin-top: 6px; }
+.vuelos .ultimo > .totalFila { padding-right: 0; }
+.vuelos thead th:last-child, .vuelos tr > .ultimo { padding-right: 22px; }
 @media (max-width: 760px) {
   :global(.admin-top):has(> .retorno) { flex-direction: row; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
   .retorno { padding-inline: 9px; font-size: 12px; gap: 4px; }
@@ -138,6 +153,13 @@
   .matriz td:not(.ultimo) { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding-left: 40px; min-height: 24px; }
   .matriz td[data-vacio]:not(.ultimo) { display: none; }
   .matriz tfoot td:not(.ultimo) { padding-left: 0; }
+  .vuelos td:not(.ultimo) { padding-left: 0; }
+  .vuelos tr > .ultimo { padding-right: 0; }
+  .vuelos .fechas { gap: 10px; align-items: baseline; }
+  .fechas small { display: inline; }
+  .fechas small::before { content: " · "; }
+  .fechas details + small { display: block; }
+  .fechas details + small::before { content: none; }
   .etiqueta { display: inline-flex; align-items: center; color: var(--ink-soft); font-weight: 500; }
   .lista tr { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
   .lista tr > th[scope=row] { grid-row: 1; grid-column: 1; }

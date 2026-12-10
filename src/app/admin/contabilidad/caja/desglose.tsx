@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { etiquetaMedio, medios, type GrupoCaja, type ResumenCaja } from "@/lib/accounting/caja-detalle";
+import { etiquetaMedio, medios, type GrupoCaja, type ResumenCaja, type TotalesCobros } from "@/lib/accounting/caja-detalle";
 import { SIN_MEDIO } from "@/lib/accounting/caja";
 import { cantidad, Icono, type Enlace, type Importe } from "./presentacion";
 import type { DatosCaja } from "./data";
@@ -7,7 +7,11 @@ import s from "./caja.module.css";
 
 type Props = { resumen: ResumenCaja; enlace: Enlace; plata: Importe };
 
-function Distribucion({ grupo }: { grupo: GrupoCaja }) {
+export function columnasDeCobros(total: TotalesCobros) {
+  return medios.filter(m => (m !== "OTHER" && m !== SIN_MEDIO) || total.porMedio.has(m));
+}
+
+export function Distribucion({ grupo }: { grupo: TotalesCobros }) {
   if (!grupo.importe) return null;
   return <span className={s.barra} aria-hidden="true">
     {medios.map(medio => grupo.porMedio.has(medio) && <i key={medio} data-medio={medio}
@@ -18,9 +22,10 @@ function Distribucion({ grupo }: { grupo: GrupoCaja }) {
 export function Matriz({ resumen, enlace, plata, choferes }: Props & { choferes: boolean }) {
   const grupos = choferes ? resumen.porChofer : resumen.porServicio;
   const conductores = grupos.filter(g => g.tipo === "chofer");
-  const columnas = medios.filter(m => (m !== "OTHER" && m !== SIN_MEDIO) || resumen.total.porMedio.has(m));
+  const columnas = columnasDeCobros(resumen.total);
   function fila(g: GrupoCaja) {
     const total = g.tipo === "total";
+    const abrir = g.cantidad > 0 || g.id === "aeropuerto";
     const nombre = <span className={s.nombre}>
       {!total && <span className={s.simbolo} data-tipo={g.tipo}>
         <Icono nombre={choferes ? (g.tipo === "oficina" ? "oficina" : g.tipo === "chofer" ? "persona" : "aviso")
@@ -31,7 +36,7 @@ export function Matriz({ resumen, enlace, plata, choferes }: Props & { choferes:
     const importe = <span className={s.totalFila}>{plata(g.importe)}<Distribucion grupo={g} /></span>;
     const href = enlace({ grupo: g.id });
     return <tr key={g.id} data-inactivo={!g.cantidad || undefined}>
-      <th scope="row">{g.cantidad ? <Link className={s.abrir} aria-label={`Ver cobros de ${g.nombre}`} href={href} prefetch={false}>
+      <th scope="row">{abrir ? <Link className={s.abrir} aria-label={`Ver cobros de ${g.nombre}`} href={href} prefetch={false}>
         {nombre}
       </Link> : nombre}</th>
       {columnas.map(m => {
@@ -42,7 +47,7 @@ export function Matriz({ resumen, enlace, plata, choferes }: Props & { choferes:
             aria-label={`${g.nombre} · ${etiquetaMedio(m)} · ${plata(valor)}`}>{plata(valor)}</Link> : "—"}
         </td>;
       })}
-      <td className={s.ultimo}>{g.cantidad ? <Link href={href} prefetch={false} aria-label={`Detalle de ${g.nombre} · ${plata(g.importe)}`}>
+      <td className={s.ultimo}>{abrir ? <Link href={href} prefetch={false} aria-label={`Detalle de ${g.nombre} · ${plata(g.importe)}`}>
         {importe}<Icono nombre="siguiente" />
       </Link> : importe}</td>
     </tr>;
