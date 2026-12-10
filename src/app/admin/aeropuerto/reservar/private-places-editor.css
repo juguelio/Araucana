@@ -90,7 +90,7 @@
 }
 
 .private-place-map [role="region"] {
-  height: clamp(190px, 32vh, 280px);
+  height: clamp(300px, 70svh, 900px);
 }
 
 .private-place-map p {

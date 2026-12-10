@@ -7,13 +7,14 @@ import "leaflet/dist/leaflet.css";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import styles from "./airport-address-map.module.css";
 
-export function AirportDraggableMap({ point, approximate, precision, pointHint, initialView, focusZoom, disabled, onMove, onSelect }: {
+export function AirportDraggableMap({ point, approximate, precision, pointHint, initialView, focusZoom, scrollWheelZoom = false, disabled, onMove, onSelect }: {
   point: PickupPoint | null;
   approximate: boolean;
   precision?: PickupPrecision | null;
   pointHint?: string;
   initialView?: { center: PickupPoint; zoom: number };
   focusZoom?: number;
+  scrollWheelZoom?: boolean;
   disabled: boolean;
   onMove: (point: PickupPoint) => boolean;
   onSelect: (point: PickupPoint) => void;
@@ -61,6 +62,12 @@ export function AirportDraggableMap({ point, approximate, precision, pointHint, 
       marker.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (!ready || !map.current) return;
+    if (scrollWheelZoom) map.current.scrollWheelZoom.enable();
+    else map.current.scrollWheelZoom.disable();
+  }, [ready, scrollWheelZoom]);
 
   useEffect(() => {
     const instance = map.current;

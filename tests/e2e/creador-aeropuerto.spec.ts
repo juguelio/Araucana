@@ -338,6 +338,36 @@ for (const query of ["River Ranch", "PRG"]) test(`el buscador privado ubica ${qu
   await expect(destino).toHaveValue(/The River Ranch by PRG/);
 });
 
+test("el mapa privado es alto y permite acercar y alejar con la rueda", async ({ page }) => {
+  await page.route("https://tile.openstreetmap.org/**", route => route.fulfill({
+    contentType: "image/png",
+    body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=", "base64")
+  }));
+  await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
+  await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();
+  const map = page.getByRole("region", { name: "Mapa del punto del traslado" });
+  await expect(map).toBeVisible();
+  const heightInViewports = await map.evaluate(element => element.clientHeight / window.innerHeight);
+  expect(heightInViewports).toBeGreaterThanOrEqual(0.65);
+
+  const tiles = (zoom: number) => map.locator(`.leaflet-tile-loaded[src*="openstreetmap.org/${zoom}/"]`).first();
+  await expect(tiles(14)).toBeAttached();
+  await map.hover({ position: { x: 120, y: 100 } });
+  const scrollBeforeZoom = await page.evaluate(() => window.scrollY);
+  await page.mouse.wheel(0, -50);
+  await expect(tiles(15)).toBeAttached();
+  await expect(map.locator(".leaflet-zoom-anim")).toHaveCount(0);
+  await page.mouse.wheel(0, 50);
+  await expect(tiles(15)).toHaveCount(0);
+  await expect(tiles(14)).toBeAttached();
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBeforeZoom);
+
+  await page.getByRole("combobox", { name: "Destino 1" }).hover();
+  const scrollBeforeFormScroll = await page.evaluate(() => window.scrollY);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollBeforeFormScroll);
+});
+
 test("busca una puerta del catálogo local en un traslado privado antes de elegir el vuelo", async ({ page }) => {
   await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
   await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();
