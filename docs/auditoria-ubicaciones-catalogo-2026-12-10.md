@@ -2,18 +2,20 @@
 
 10 de diciembre de 2026 · Buscador de reservas
 
-El catálogo ofrece 542 fichas de alojamiento. Al inicio había 57 sin marcador y 6 con una referencia de calle o zona. La revisión incorporó 30 marcadores, diferenció los dos sectores de Espejo Chico y corroboró el marcador existente de Río Hermoso con el kilómetro de ruta publicado por Turismo de Neuquén. [Ficha de Río Hermoso](https://turismo.neuquen.gob.ar/alojamientos/rio-hermoso/)
+El catálogo ofrece 542 fichas de alojamiento. Al inicio había 57 sin marcador y 6 con una referencia de calle o zona. La revisión incorporó 34 marcadores, diferenció los dos sectores de Espejo Chico y corroboró el marcador existente de Río Hermoso con el kilómetro de ruta publicado por Turismo de Neuquén. [Ficha de Río Hermoso](https://turismo.neuquen.gob.ar/alojamientos/rio-hermoso/)
 
 | Ubicación ofrecida | Fichas |
 | --- | ---: |
 | Marcador del establecimiento o domicilio identificado | 250 |
-| Punto aproximado o altura interpolada | 261 |
+| Punto aproximado o altura interpolada | 265 |
 | Referencia de calle o zona | 4 |
-| Sin marcador confirmado | 27 |
+| Sin marcador confirmado | 23 |
 
 Se revisaron también las coordenadas de 301 domicilios, 918 lugares, 962 nodos de intersección y 22 referencias regionales del catálogo estático. Todas están dentro de la región. Los lugares e intersecciones provienen del relevamiento de OpenStreetMap, y las 22 referencias regionales identifican la localidad o el punto de interés indicado en su ficha. [OpenStreetMap](https://www.openstreetmap.org/copyright)
 
 Las nuevas ubicaciones y su evidencia están en [el registro de marcadores](../src/lib/airport/data/sma-lodging-locations.json). Allí figuran las coordenadas publicadas por Tipiliuke y River House, el mapa de Turismo de Junín para Spring Creek y la ubicación facilitada por el operador de Estancia Pilolil. [Tipiliuke](https://www.tipiliuke.com/location), [River House](https://www.theriverhousegroup.com/river-house/), [Spring Creek](https://junindelosandes.tur.ar/spring-creek-lodge/), [Estancia Pilolil](https://estanciapilolil.com/es/location/)
+
+La Morada SMA, Roca Urbano, La Casa de las Margaritas y Los Teros 2 ya muestran una referencia aproximada por calle y altura. Se cotejó cada punto con la dirección de la ficha y el tramo de la calle en OpenStreetMap.
 
 ## Referencias de calle o zona
 
@@ -46,12 +48,8 @@ En reservas se puede elegir la ficha y marcar en el mapa el punto de recogida ac
 | Casas Estancia Miralejos | La guía repite la latitud en el campo de longitud. Falta el lote o marcador de las casas. |
 | Rucachaw | Península de Lago Meliquina. Falta identificar el acceso de la propiedad. |
 | Rincón del Arroyo | La guía dice «a orillas del arroyo». Falta identificar el domicilio o la entrada. |
-| La Morada SMA | Paseo del Pionero 182. Falta un marcador para la altura. |
 | Casona en la Montaña | La guía indica San Martín de los Andes. Falta un domicilio. |
-| Roca Urbano | General Roca 1323. Falta un marcador para la altura. |
 | Edificio Curruhinca | Curruhuinca 755. Falta identificar el edificio y confirmar la calle. |
-| La Casa de las Margaritas | Núñez 568. Falta un marcador para la altura. |
-| Los Teros 2 | Luis Goñi 200. Falta un marcador para la altura. |
 | Casa Kumel | Avenida Mirador 105, barrio Kumelkayen. Falta un marcador para la altura. |
 | Elilu | Altos de Chapelco. Falta un domicilio o marcador del alojamiento. |
 | La Oxidadita | Loteo Río Quilquihue, Lago Lolog. Falta identificar el lote. |

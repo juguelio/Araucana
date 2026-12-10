@@ -4181,5 +4181,57 @@
     "sourceUrl": "https://www.google.com/maps/place/Alumine+River+Lodge/data=!4m7!3m6!1s0x95bcd1b1e12448ef:0x6d682057219a753f!8m2!3d-39.6630228!4d-70.9305118!16s%2Fg%2F11lw37plfz",
     "checkedOn": "2026-12-10",
     "evidence": "Marcador junto al río al sur de Pilo Lil con enlace al sitio oficial alumineriverlodge.com; otra ficha homónima aparece en la ciudad de Aluminé."
+  },
+  "local-wa-55fb83ea3215": {
+    "name": "La Morada SMA",
+    "address": "Paseo del Pionero 182",
+    "point": [
+      -40.12753803,
+      -71.31898755
+    ],
+    "precision": "interpolated",
+    "locationMatch": "address",
+    "sourceUrl": "https://www.openstreetmap.org/way/1360812981",
+    "checkedOn": "2026-12-10",
+    "evidence": "El buscador geocodifica Paseo del Pionero 182 en San Martín de los Andes. El punto queda a unos 10 metros del tramo de la misma calle en OpenStreetMap. Altura aproximada; confirmar la entrada."
+  },
+  "local-wa-680d11eb34ca": {
+    "name": "Roca Urbano",
+    "address": "Tte. Gral Roca 1323",
+    "point": [
+      -40.15350491,
+      -71.3447566
+    ],
+    "precision": "interpolated",
+    "locationMatch": "address",
+    "sourceUrl": "https://www.openstreetmap.org/way/433207060",
+    "checkedOn": "2026-12-10",
+    "evidence": "El buscador geocodifica Teniente General Roca 1323 en San Martín de los Andes. El punto queda a unos 13 metros del tramo de la misma calle en OpenStreetMap. Altura aproximada; confirmar la entrada."
+  },
+  "local-wa-afb4dd5e8659": {
+    "name": "La Casa de las Margaritas",
+    "address": "Nuñez 568",
+    "point": [
+      -40.13313583,
+      -71.30089777
+    ],
+    "precision": "interpolated",
+    "locationMatch": "address",
+    "sourceUrl": "https://www.openstreetmap.org/way/169405015",
+    "checkedOn": "2026-12-10",
+    "evidence": "El buscador geocodifica Luis Ernesto Núñez 568 en San Martín de los Andes. El punto queda a unos 8 metros del tramo de la misma calle en OpenStreetMap. Altura aproximada; confirmar la entrada."
+  },
+  "local-wa-ba99e3126f10": {
+    "name": "Los Teros 2",
+    "address": "Luis Goñi 200",
+    "point": [
+      -40.1363711,
+      -71.2954459
+    ],
+    "precision": "interpolated",
+    "locationMatch": "address",
+    "sourceUrl": "https://www.openstreetmap.org/way/169405011",
+    "checkedOn": "2026-12-10",
+    "evidence": "El buscador geocodifica Luis Goñi 200 en San Martín de los Andes. El punto queda a unos 10 metros del tramo de la misma calle en OpenStreetMap. Altura aproximada; confirmar la entrada."
   }
 }
