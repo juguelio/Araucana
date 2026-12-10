@@ -12,17 +12,17 @@
 .retorno, .volver, .hoy, .avisos a, .filtros a { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 650; color: var(--primary); }
 .retorno { border: 1px solid var(--line-strong); background: var(--surface); border-radius: 11px; min-height: 40px; padding: 8px 14px; }
 .retorno:hover, .calendario a:hover { background: var(--primary-soft); }
-.barraFecha, .calendario, .selector, .monedas, .avisos, .vistas, .cabecera, .filtros { display: flex; align-items: center; }
+.barraFecha, .calendario, .monedas, .avisos, .vistas, .cabecera, .filtros { display: flex; align-items: center; }
 .barraFecha { margin: 8px 0 18px; gap: 16px; flex-wrap: wrap; }
 .calendario { gap: 4px; min-width: 0; }
 .calendario a { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--papel); color: var(--primary); }
 .calendario [data-temporal-kind] { border: 0; background: transparent; }
 .calendario [data-temporal-kind] button { flex-direction: row-reverse; gap: 9px; min-height: 38px; font: 750 23px/1.2 var(--body); letter-spacing: -.035em; color: var(--primary-deep); padding-inline: 9px; }
 .calendario [data-temporal-kind] svg { color: var(--suave); width: 17px; height: 17px; }
-.selector { margin-left: auto; padding: 4px; border-radius: 12px; background: #e0e5de; gap: 2px; }
-.selector a, .monedas a { text-align: center; padding: 9px 17px; font-size: 13px; font-weight: 700; color: var(--ink-soft); border-radius: 9px; }
-.selector a[aria-current], .monedas a[aria-current] { color: var(--primary-deep); background: var(--papel); box-shadow: 0 1px 4px #153a2d18; }
-.selector a:hover, .monedas a:hover { color: var(--primary-deep); background: #ffffff88; }
+.diaria { margin-left: auto; color: var(--suave); font-size: 12px; font-weight: 650; }
+.monedas a { text-align: center; padding: 9px 17px; font-size: 13px; font-weight: 700; color: var(--ink-soft); border-radius: 9px; }
+.monedas a[aria-current] { color: var(--primary-deep); background: var(--papel); box-shadow: 0 1px 4px #153a2d18; }
+.monedas a:hover { color: var(--primary-deep); background: #ffffff88; }
 .resumen { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 14px; }
 .resumen > div {
   display: grid; align-content: start; gap: 8px; min-width: 0; padding: 20px 22px;
@@ -119,10 +119,8 @@
 .importeVuelo::after { content: ""; position: absolute; inset: 0; }
 .vuelos tbody tr { scroll-margin-top: 140px; }
 .vuelos tbody tr[aria-current] { background: #eff6ef; box-shadow: inset 3px 0 var(--primary); }
-.vuelos tr[data-inactivo] .ultimo, .vuelos tr[data-inactivo] .fechas { color: var(--suave); }
-.vuelos .fechas { font-size: 13px; white-space: normal; }
-.fechas summary { cursor: pointer; color: var(--primary); font-weight: 650; }
-.fechas details div { font-size: 12px; margin-top: 6px; }
+.vuelos tr[data-inactivo] .ultimo, .vuelos tr[data-inactivo] .cobrosVuelo { color: var(--suave); }
+.vuelos .cobrosVuelo { font-size: 13px; white-space: normal; }
 .vuelos .ultimo > .totalFila { padding-right: 0; }
 .vuelos thead th:last-child, .vuelos tr > .ultimo { padding-right: 22px; }
 @media (max-width: 760px) {
@@ -155,11 +153,7 @@
   .matriz tfoot td:not(.ultimo) { padding-left: 0; }
   .vuelos td:not(.ultimo) { padding-left: 0; }
   .vuelos tr > .ultimo { padding-right: 0; }
-  .vuelos .fechas { gap: 10px; align-items: baseline; }
-  .fechas small { display: inline; }
-  .fechas small::before { content: " · "; }
-  .fechas details + small { display: block; }
-  .fechas details + small::before { content: none; }
+  .vuelos .cobrosVuelo { gap: 10px; align-items: baseline; }
   .etiqueta { display: inline-flex; align-items: center; color: var(--ink-soft); font-weight: 500; }
   .lista tr { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
   .lista tr > th[scope=row] { grid-row: 1; grid-column: 1; }
@@ -170,7 +164,6 @@
 @container (max-width: 730px) {
   .barraFecha { gap: 8px; margin: 8px 0 13px; }
   .calendario [data-temporal-kind] button { font-size: 18px; gap: 5px; padding-inline: 5px; }
-  .selector a { padding: 8px 12px; }
   .resumen { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .resumen > div { padding: 13px; gap: 6px; border-radius: 14px; }
   .resumen .neto { grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: center; }
@@ -197,12 +190,10 @@
   .vistas { scroll-margin-top: 130px; }
 }
 @container (max-width: 520px) {
-  .selector { width: 100%; }
-  .selector a { flex: 1; }
   .calendario { gap: 0; }
   .calendario [data-temporal-kind] button { font-size: 17px; }
   .calendario a { width: 34px; height: 35px; }
-  .hoy { margin-left: auto; font-size: 12px; }
+  .hoy { font-size: 12px; }
   .vistas { justify-content: space-between; gap: 6px; }
   .vistas a { font-size: 13px; text-align: center; }
   .matriz tr, .lista tr { padding-inline: 14px; }
@@ -213,6 +204,7 @@
   .caja .panel .lista tr > th[scope=row] { max-width: 100%; }
 }
 @container (max-width: 350px) {
+  .calendario [data-temporal-kind] button { font-size: 15px; }
   .resumen > div { padding-inline: 10px; }
   .neto small { grid-column: 1 / -1; }
   .resumen div:not(.neto) strong { font-size: 15px; }

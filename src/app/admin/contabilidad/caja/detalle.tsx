@@ -99,7 +99,7 @@ export async function DetalleActividad({ grupo, periodo, datos, pagina, enlace, 
         <td data-label={recorridos ? "Turno" : "Estado"}>{f.estado}</td>
         {f.importe !== null && <td data-label="Importe de venta">{plata(f.importe)}</td>}
       </tr>)}</tbody>
-    </table> : <p className={s.vacio}>No hay {recorridos ? "servicios" : "ventas"} en este período.</p>}
+    </table> : <p className={s.vacio}>No hay {recorridos ? "servicios" : "ventas"} en este día.</p>}
     <Paginador {...rango} etiqueta={grupo} hrefPagina={pagina => enlace({ grupo, pagina })} />
   </>;
 }

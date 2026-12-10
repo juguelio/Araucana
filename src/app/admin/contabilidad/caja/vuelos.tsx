@@ -9,18 +9,6 @@ import { ListadoMovimientos } from "./detalle";
 import { cantidad, Icono, type Enlace, type Importe } from "./presentacion";
 import s from "./caja.module.css";
 
-function FechasCobro({ vuelo, plata }: { vuelo: FilaVuelo; plata: Importe }) {
-  const dias = [...vuelo.porDia];
-  if (!dias.length) return <span>Sin cobros</span>;
-  if (dias.length === 1) return <time dateTime={dias[0][0]}>{formatTravelDay(dias[0][0])}</time>;
-  return <details>
-    <summary>{cantidad(dias.length, "fecha")}</summary>
-    {dias.map(([dia, importe]) => <div key={dia}>
-      <time dateTime={dia}>{formatTravelDay(dia)}</time> · {plata(importe)}
-    </div>)}
-  </details>;
-}
-
 function datosVuelo(v: FilaVuelo) {
   return [v.dia && formatTravelDay(v.dia), v.hora, v.aeropuerto].filter(Boolean).join(" · ");
 }
@@ -84,7 +72,7 @@ export async function VuelosCaja({ resumen, periodo, medio, enlace, plata, vuelo
         <h2>Aeropuerto · Cobros por vuelo</h2>
         <span>{cantidad(cantidadVuelos, "vuelo")} · {cantidad(total.cantidad, "cobro")} · <strong>{plata(total.importe)}</strong></span>
       </div>
-      <p>Se suma lo cobrado en el período, aunque el vuelo sea de otra fecha. Tocá un importe subrayado para ver las reservas.</p>
+      <p>Cobros del día elegido, agrupados por vuelo. Tocá un importe subrayado para ver las reservas de ese vuelo y medio de pago.</p>
       {filtros.length > 0 && <nav className={s.filtros} aria-label="Filtrar vuelos por medio de pago">
         <Link href={enlace({ grupo })} aria-current={!medio ? "true" : undefined} prefetch={false}>Todos</Link>
         {filtros.map(m => <Link key={m} href={enlace({ grupo, medio: m })} prefetch={false} aria-current={medio === m ? "true" : undefined}>
@@ -94,7 +82,7 @@ export async function VuelosCaja({ resumen, periodo, medio, enlace, plata, vuelo
     </div>
     {filas.length ? <table className={s.matriz + " " + s.vuelos} aria-label="Cobros por vuelo y medio de pago">
       <thead><tr>
-        <th scope="col">Vuelo</th><th scope="col">Fecha de cobro</th>
+        <th scope="col">Vuelo</th><th scope="col">Cobros del día</th>
         {columnas.map(m => <th scope="col" key={m}><i data-medio={m} />{etiquetaMedio(m)}</th>)}
         <th scope="col">{medio ? etiquetaMedio(medio) : "Total cobrado"}</th>
       </tr></thead>
@@ -106,14 +94,14 @@ export async function VuelosCaja({ resumen, periodo, medio, enlace, plata, vuelo
           </span>
           {v.dia && <small>{datosVuelo(v)}</small>}
         </th>
-        <td className={s.fechas}>
-          <span className={s.etiqueta}>Fecha de cobro</span>
-          <div><FechasCobro vuelo={v} plata={plata} />{!!v.cantidad && <small>{cantidad(v.cantidad, "cobro")}</small>}</div>
+        <td className={s.cobrosVuelo}>
+          <span className={s.etiqueta}>Cobros del día</span>
+          {v.cantidad ? cantidad(v.cantidad, "cobro") : "Sin cobros"}
         </td>
         {importes(v)}
       </tr>)}</tbody>
       <tfoot><tr><th scope="row" colSpan={2}>Total Aeropuerto<small>{cantidad(total.cantidad, "cobro")}</small></th>
         {importes()}</tr></tfoot>
-    </table> : <p className={s.vacio}>{medio ? "No hay cobros con este medio en el período." : "No hay viajes ni cobros de Aeropuerto en este período."}</p>}
+    </table> : <p className={s.vacio}>{medio ? "No hay cobros con este medio en este día." : "No hay viajes ni cobros de Aeropuerto en este día."}</p>}
   </>;
 }

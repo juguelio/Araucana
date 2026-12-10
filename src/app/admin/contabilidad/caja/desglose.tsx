@@ -56,7 +56,7 @@ export function Matriz({ resumen, enlace, plata, choferes }: Props & { choferes:
     {choferes && (conductores.length ? <p className={s.nota}>
       <strong>{cantidad(conductores.length, "chofer", "choferes")}</strong> {conductores.length === 1 ? "registró" : "registraron"}{" "}
       <strong>{plata(conductores.reduce((suma, g) => suma + g.importe, 0))}</strong> en órdenes de servicio.
-    </p> : <p className={s.vacio}>No hay cobros registrados por choferes en este período.</p>)}
+    </p> : <p className={s.vacio}>No hay cobros registrados por choferes en este día.</p>)}
     <table className={s.matriz} aria-label={choferes ? "Cobros por chofer y medio de pago" : "Cobros por servicio y medio de pago"}>
       <thead><tr>
         <th scope="col">{choferes ? "Chofer o registro" : "Servicio"}</th>
@@ -70,7 +70,7 @@ export function Matriz({ resumen, enlace, plata, choferes }: Props & { choferes:
 }
 
 export function Arqueo({ resumen, enlace, plata }: Props) {
-  if (!resumen.filas.length) return <p className={s.vacio}>No hay movimientos para arquear en este período.</p>;
+  if (!resumen.filas.length) return <p className={s.vacio}>No hay movimientos para arquear en este día.</p>;
   return <table className={s.arqueo} aria-label="Arqueo por medio de pago">
     <thead><tr><th>Medio de pago</th><th>Movimientos</th><th>Cobros</th><th>Egresos</th><th>Saldo</th></tr></thead>
     <tbody>{resumen.filas.map(f => <tr key={f.medio}>

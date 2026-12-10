@@ -12,7 +12,7 @@ import { Detalle, DetalleActividad } from "./detalle";
 import { FechaCaja } from "./fecha-caja";
 import { VuelosCaja } from "./vuelos";
 import { cantidad, formatearImportes, Icono, type Enlace } from "./presentacion";
-import { enlaceCaja, periodoCaja, periodos, vistas, type PeriodoCaja, type VistaCaja } from "./periodo";
+import { enlaceCaja, periodoCaja, vistas, type VistaCaja } from "./periodo";
 import s from "./caja.module.css";
 
 export const metadata = { title: "Caja · Contabilidad" };
@@ -24,8 +24,8 @@ export default async function CajaPage({ searchParams }: {
   const query = await searchParams;
   const valor = (clave: string) => typeof query[clave] === "string" ? query[clave] : "";
   const hoy = argentinaDateKey();
-  const rango = periodoCaja({ periodo: valor("periodo"), fecha: valor("fecha"), month: valor("month") }, hoy);
-  const { tipo, fecha, periodo } = rango;
+  const rango = periodoCaja(valor("fecha"), hoy);
+  const { fecha, periodo } = rango;
   const vista: VistaCaja = query.vista === "choferes" || query.vista === "medios" ? query.vista : "servicios";
   const grupo = valor("grupo");
   const pagina = leerPagina(query.pagina);
@@ -41,7 +41,7 @@ export default async function CajaPage({ searchParams }: {
   const plata = formatearImportes(moneda);
   const seleccion = { vista, moneda, ...(vuelos && { grupo, medio }) };
   const enlace: Enlace = (cambios = {}, ancla = "desglose") =>
-    enlaceCaja(tipo, fecha, { vista, moneda, ...cambios }) + "#" + encodeURIComponent(ancla);
+    enlaceCaja(fecha, { vista, moneda, ...cambios }) + "#" + encodeURIComponent(ancla);
   const titulo = vista === "medios" ? "Arqueo por medio de pago" : vista === "choferes" ? "Cobros por chofer" : "Cobros por servicio";
   const sinDatos = !resumen.movimientos.length && !confirmadas.length;
   const props = { resumen, enlace, plata };
@@ -50,40 +50,35 @@ export default async function CajaPage({ searchParams }: {
     <Link className={s.retorno} href={`/admin/contabilidad?month=${rango.mes}`}><Icono nombre="volver" /> Volver a Contabilidad</Link>}>
     <div className={s.caja}>
       <div className={s.barraFecha}>
-        <nav className={s.calendario} aria-label="Navegación del período">
-          <Link href={enlaceCaja(tipo, rango.anterior, seleccion)} scroll={false} aria-label="Período anterior"><Icono nombre="anterior" /></Link>
-          <FechaCaja fecha={fecha} tipo={tipo} texto={rango.texto} seleccion={seleccion} />
-          <Link href={enlaceCaja(tipo, rango.siguiente, seleccion)} scroll={false} aria-label="Período siguiente"><Icono nombre="siguiente" /></Link>
+        <nav className={s.calendario} aria-label="Día de caja">
+          <Link href={enlaceCaja(rango.anterior, seleccion)} scroll={false} aria-label="Día anterior"><Icono nombre="anterior" /></Link>
+          <FechaCaja fecha={fecha} texto={rango.texto} seleccion={seleccion} />
+          <Link href={enlaceCaja(rango.siguiente, seleccion)} scroll={false} aria-label="Día siguiente"><Icono nombre="siguiente" /></Link>
         </nav>
-        {!rango.actual && <Link className={s.hoy} href={enlaceCaja(tipo, hoy, seleccion)} scroll={false}>
-          {tipo === "mes" ? "Este mes" : tipo === "semana" ? "Esta semana" : "Hoy"}
-        </Link>}
-        <nav className={s.selector} aria-label="Período de caja">
-          {(Object.keys(periodos) as PeriodoCaja[]).map(p => <Link key={p} href={enlaceCaja(p, fecha, seleccion)}
-            aria-current={p === tipo ? "page" : undefined} scroll={false} prefetch={false}>{periodos[p]}</Link>)}
-        </nav>
+        {!rango.actual && <Link className={s.hoy} href={enlaceCaja(hoy, seleccion)} scroll={false}>Hoy</Link>}
+        <span className={s.diaria}>Caja diaria</span>
       </div>
 
       <section className={s.resumen} aria-label={`Resumen de caja en ${moneda}`}>
         <div className={s.neto}>
-          <span><Icono nombre="caja" />Saldo de caja <b>{moneda}</b></span>
+          <span><Icono nombre="caja" />Saldo del día <b>{moneda}</b></span>
           <strong>{plata(saldo.saldoCents)}</strong>
           <small>{cantidad(resumen.movimientos.length, "movimiento")}</small>
         </div>
         <div className={s.entrada}>
-          <span><Icono nombre="entrada" />Cobrado</span>
+          <span><Icono nombre="entrada" />Cobrado en el día</span>
           <strong>{plata(saldo.ingresosCents)}</strong>
           <small>{cantidad(total.cantidad, "cobro")}</small>
         </div>
         <div className={s.salida}>
-          <span><Icono nombre="salida" />Egresos</span>
+          <span><Icono nombre="salida" />Egresos del día</span>
           <strong>{plata(saldo.egresosCents)}</strong>
           <small>{cantidad(cantidadEgresos, "egreso")}</small>
         </div>
       </section>
 
       {monedas.length > 1 && <nav className={s.monedas} aria-label="Moneda">
-        Ver en {monedas.map(m => <Link key={m} href={enlaceCaja(tipo, fecha, { ...seleccion, moneda: m })}
+        Ver en {monedas.map(m => <Link key={m} href={enlaceCaja(fecha, { ...seleccion, moneda: m })}
           aria-current={m === moneda ? "page" : undefined} prefetch={false} scroll={false}>{m}</Link>)}
       </nav>}
       <div className={s.avisos}>
@@ -96,7 +91,7 @@ export default async function CajaPage({ searchParams }: {
       </div>
       <nav id="desglose" className={s.vistas} aria-label="Desglose de caja">
         {(Object.keys(vistas) as VistaCaja[]).map(v => <Link key={v} aria-current={vista === v ? "page" : undefined}
-          href={enlaceCaja(tipo, fecha, { vista: v, moneda })} prefetch={false} scroll={false}>{vistas[v]}</Link>)}
+          href={enlaceCaja(fecha, { vista: v, moneda })} prefetch={false} scroll={false}>{vistas[v]}</Link>)}
       </nav>
       <section className={s.panel} aria-label={vuelos ? "Aeropuerto por vuelo" : titulo}>
         {vuelos ? <VuelosCaja {...props} periodo={periodo} medio={medio} vuelo={vuelo} pago={pago}
@@ -105,12 +100,12 @@ export default async function CajaPage({ searchParams }: {
           : grupo ? <Detalle {...props} vista={vista} grupo={grupo} medio={medio} pagina={pagina} abrirFichas={isAdminRole(actor.role)} />
           : <>
             <header className={s.cabecera}><h2>{titulo}</h2><span>Importes en {moneda}</span></header>
-            {sinDatos && vista === "servicios" && <p className={s.vacio}>Sin movimientos en este período.</p>}
+            {sinDatos && vista === "servicios" && <p className={s.vacio}>Sin movimientos en este día.</p>}
             {vista === "medios" ? <Arqueo {...props} /> : <Matriz {...props} choferes={vista === "choferes"} />}
           </>}
       </section>
       {vista === "servicios" && !grupo && <Actividad datos={datos} enlace={enlace} plata={plata} />}
-      <p className={s.criterio}>El saldo incluye pagos aprobados, señas y cobros de viajes especiales, menos los egresos vigentes.
+      <p className={s.criterio}>El saldo suma los cobros registrados en este día, menos los egresos vigentes.
         {!!confirmadas.length && <> El saldo contable con las reservas confirmadas sin pago es {plata(saldo.saldoCents + resumen.importeConfirmado)}.</>}
       </p>
     </div>
