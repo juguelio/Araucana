@@ -3,7 +3,7 @@
 import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
 import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
 import { TemporalField } from "@/components/temporal/temporal-field";
-import { startTransition, useActionState, useContext, useState } from "react";
+import { startTransition, useActionState, useContext, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   billingModes, emptyLeg, localInput, localDateTime, MAX_TRIP_PAYMENTS, parseMoney, pointsForLeg, paymentKinds, statuses,
@@ -18,6 +18,7 @@ import { cancelTrip, saveTrip, type TripFormResult } from "./actions";
 import { CancellationReasonField } from "./trip-cancellation";
 import { cantidadDias, navesQueNoCubren, ocupacionDelViaje } from "@/lib/special-trips/rango";
 import { horaDeMinutos } from "@/lib/special-trips/data";
+import { distanciaDelViaje, kilometros, type DistanciaLocal, type DistanciaViaje } from "@/lib/special-trips/distancia";
 
 type Option = { id: string; name: string; email?: string; internalNumber?: string | null; licensePlate?: string | null };
 type Draft = {
@@ -29,10 +30,44 @@ type Draft = {
   supplier?: string | null; invoice?: string | null; invoiceDate?: string; paymentStatus?: string | null;
 };
 
+function useDistancia(legs: Leg[]) {
+  const [local, setLocal] = useState<DistanciaLocal | null>();
+  const distancia = useMemo(() => distanciaDelViaje(legs, local), [legs, local]);
+  useEffect(() => {
+    if (distancia.tipo !== "calculando") return;
+    void import("@/lib/special-trips/distancia-local").then(
+      ({ distanciaLocal }) => setLocal(() => distanciaLocal),
+      () => setLocal(null)
+    );
+  }, [distancia.tipo]);
+  return distancia;
+}
+
+function Kilometraje({ distancia, recorridos }: { distancia: DistanciaViaje; recorridos: number }) {
+  return <div className={styles.distancia} role="status" aria-label="Kilometraje del viaje" data-tipo={distancia.tipo}>
+    {distancia.tipo === "pendiente" ? distancia.mensaje
+      : distancia.tipo === "calculando" ? "Calculando distancia por ruta…"
+      : distancia.tipo === "ruta" ? <>
+        <span>Distancia estimada por ruta</span>
+        <strong>{kilometros(distancia.metros)}</strong>
+        {recorridos > 1 && <span>en {recorridos} recorridos</span>}
+        <small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>
+          {" · "}<a href="https://project-osrm.org/" target="_blank" rel="noreferrer">OSRM</a>
+          {" · "}<a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Corregir el mapa</a></small>
+      </> : <>
+        <span>Distancia en línea recta</span>
+        <strong>{kilometros(distancia.metros)}</strong>
+        <span>Sin trazado vial completo. Verificá la ruta antes de cotizar.</span>
+        {distancia.mapa && <a href={distancia.mapa} target="_blank" rel="noreferrer">Ver en Google Maps</a>}
+      </>}
+  </div>;
+}
+
 export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }: { sugerencia?: Pick<AssignmentInput, "vehicleId" | "driverId">; draft: Draft; vehicles: Option[]; drivers: Option[]; clients?: ClientOption[] }) {
   const creator = useContext(BookingRouteFieldsContext);
   const [creationId] = useState(draft.creationId);
   const [legs, setLegs] = useState(draft.legs.length ? draft.legs : [emptyLeg]);
+  const distancia = useDistancia(legs);
   const [assignments, setAssignments] = useState(draft.assignments);
   const [savingAssignments, setSavingAssignments] = useState(false);
   const [version, setVersion] = useState(draft.version);
@@ -111,6 +146,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
       {creationId && <input type="hidden" name="creationId" value={creationId} />}
       <fieldset disabled={pending} className={styles.form}>
         <TripItinerary onConfirmRoute={confirmRoute} isNew={!draft.id} legs={legs} setLegs={setLegs} serviceDate={serviceDate} endDate={endDate}
+          kilometraje={<Kilometraje distancia={distancia} recorridos={legs.length} />}
           setServiceDate={setServiceDate} setEndDate={setEndDate} currency={currency} showDescriptions={showDescriptions} />
         <div className="checkout-layout">
           <div className="checkout-main">
@@ -203,6 +239,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
               <div><span>Inicio</span><strong>{origin || "Por definir"}</strong></div>
               <div><span>Fin</span><strong>{destination || "Por definir"}</strong></div>
               <div><span>Duración</span><strong>{dias} {dias === 1 ? "día" : "días"}</strong></div>
+              {distancia.tipo === "ruta" && <div><span>Distancia estimada por ruta</span><strong>{kilometros(distancia.metros)}</strong></div>}
               <div><span>Importe acordado</span><strong>{cents === null ? "Por confirmar" : money(cents)}</strong></div>
               <div><span>Cobrado</span><strong>{money(paid)}</strong></div>
               <div><span>{balance !== null && balance < 0 ? "Saldo a favor" : "Saldo pendiente"}</span><strong>{balance === null ? "Por determinar" : money(Math.abs(balance))}</strong></div>

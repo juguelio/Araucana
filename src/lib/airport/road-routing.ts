@@ -49,8 +49,8 @@ export function streetNetwork(points: number[][], segments: number[][]) {
     return { from, to, dx, dy, length, forward, both };
   });
 
-  function snap(pin: Pin): RoadStop | null {
-    let best = 75;
+  function snap(pin: Pin, maxDistance = 75): RoadStop | null {
+    let best = maxDistance;
     let stop: RoadStop | null = null;
     for (const { from, to, dx, dy, length, forward, both } of streets) {
       if (!length) continue;

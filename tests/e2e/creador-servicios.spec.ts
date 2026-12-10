@@ -162,6 +162,35 @@ test("elegir Neuquén desde San Martín abre y guarda el viaje especial con un s
   expect(trips[0].legs).toMatchObject([{ origin: sma.name, destination: "Neuquén" }]);
 });
 
+test("el kilometraje se actualiza antes de cotizar al agregar una parada y la vuelta", { tag: "@alta-especial" }, async ({ page }) => {
+  await page.route("**/api/v1/airport/address", route => route.fulfill({ json: { matches: [] } }));
+  await page.goto("/admin/reservas/nueva?" + new URLSearchParams({
+    servicio: "especial", origenLugar: sma.name, destinoLugar: "Neuquén", date
+  }));
+  const distancia = page.getByRole("status", { name: "Kilometraje del viaje" });
+  const km = distancia.locator("strong");
+  await expect(km).toHaveText(/^[\d,]+ km$/);
+  const ida = await km.innerText();
+  await expect(page.locator(".checkout-summary")).toContainText(ida);
+  await page.getByRole("button", { name: "Agregar punto intermedio" }).click();
+  await expect(km).toHaveCount(0);
+  await expect(distancia).toContainText("punto intermedio 1");
+  const punto = page.getByRole("group", { name: "Punto 1" }).getByRole("combobox", { name: "Lugar" });
+  await punto.fill("Villa Traful");
+  await expect(km).toHaveText(/^[\d,]+ km$/);
+  await expect(km).not.toHaveText(ida);
+  await punto.press("Escape");
+  await page.getByRole("button", { name: "Quitar punto 1" }).click();
+  await expect(km).toHaveText(ida);
+  await page.getByText("Recorridos, horarios y otras opciones", { exact: true }).click();
+  await page.getByRole("button", { name: "Agregar recorrido" }).click();
+  await expect(km).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Hacia", exact: true }).fill(sma.name);
+  await expect(distancia).toContainText("en 2 recorridos");
+  await expect(km).toHaveText(/^7\d\d(,\d)? km$/);
+  await expect(page.getByRole("textbox", { name: "Importe acordado" })).toHaveValue("");
+});
+
 test("el mapa busca el destino escrito, permite afinarlo y guarda el punto confirmado", { tag: "@alta-especial" }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const localidad = { label: "Moquehue, Villa Pehuenia, Neuquén", point: [-38.9428851, -71.3280847], approximate: true };
@@ -189,6 +218,7 @@ test("el mapa busca el destino escrito, permite afinarlo y guarda el punto confi
   await expect(panel.locator(".leaflet-marker-icon")).toHaveCount(0);
   await page.getByRole("option", { name: localidad.label }).click();
   await expect(destination).toHaveValue(localidad.label);
+  await expect(page.getByRole("status", { name: "Kilometraje del viaje" })).toContainText("Distancia en línea recta");
   await expect(panel.getByText(/Punto elegido/)).toContainText("-38.94289");
   await destination.fill("Muelle");
   await expect(panel.locator(".leaflet-marker-icon")).toHaveCount(0);
@@ -319,6 +349,7 @@ test("el viaje especial conserva el tramo base y permite elegir después el hote
   await page.getByRole("option", { name: new RegExp(hotel.name) }).click();
   const hotelLabel = await pickup.inputValue();
   await expect(form.getByRole("combobox", { name: "Hacia", exact: true })).toHaveValue(traful.name);
+  await expect(form.getByRole("status", { name: "Kilometraje del viaje" })).toContainText(/Distancia estimada por ruta\s*10\d(,\d)? km/);
   await form.getByRole("textbox", { name: "Salida", exact: true }).fill(date + "T10:15");
   await form.getByLabel(/Cliente o grupo/).fill(name);
   await form.getByRole("button", { name: "Guardar viaje" }).click();

@@ -1,6 +1,6 @@
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
-import { useContext, useState } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import { RouteSwapButton } from "@/components/route-swap-button";
 import { InlinePlacePicker } from "@/components/place-picker";
 import type { PlaceSearchOption } from "@/components/place-search-input";
@@ -19,6 +19,7 @@ type Props = {
   setServiceDate: (date: string) => void;
   setEndDate: (date: string) => void;
   currency: string;
+  kilometraje?: ReactNode;
   showDescriptions: boolean;
   /**
    * Pedido de viaje especial desde la web (`/reservar`): el mismo recuadro del panel, pero el buscador de
@@ -38,7 +39,7 @@ function referenciasLocales(term: string): PlaceSearchOption[] {
   ];
 }
 
-export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDate, endDate, setServiceDate, setEndDate, currency, showDescriptions, publico = false }: Props) {
+export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDate, endDate, setServiceDate, setEndDate, currency, kilometraje, showDescriptions, publico = false }: Props) {
   const creator = useContext(BookingRouteFieldsContext);
   const [activePlace, setActivePlace] = useState<string | null>(null);
 
@@ -105,6 +106,7 @@ export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDat
           label={endDate && <span className="trip-search-label">Fecha de fin</span>} aria-label="Fecha de fin"
           kind="date" name="endDate" min={serviceDate} initialDate={serviceDate} emptyAction="+ Agregar fecha de fin"
           value={endDate} onValueChange={setEndDate} />
+        {kilometraje}
       </div>
 
       {showDescriptions ? (

@@ -134,6 +134,45 @@
   box-shadow: 0 0 0 2px rgba(51, 89, 78, 0.22);
 }
 
+.distancia {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  background: var(--surface);
+}
+
+.distancia[data-tipo="ruta"] {
+  background: #eaf3ee;
+  color: var(--primary-deep);
+}
+
+.distancia[data-tipo="recta"] {
+  color: var(--accent-deep);
+}
+
+.distancia strong {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.distancia small {
+  margin-inline-start: auto;
+  font-size: 12px;
+}
+
+.distancia a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .pointGroup {
   display: grid;
   gap: 8px;
@@ -204,7 +243,9 @@
 }
 
 @container (max-width: 480px) {
-  .itineraryBar > :not([data-trip-place-control]):not(section) { order: 2; }
+  .itineraryBar > :not([data-trip-place-control]):not(section):not(.distancia) { order: 2; }
+
+  .distancia small { margin-inline-start: 0; }
 
   .itineraryBar > :global(.trip-search-swap) {
     grid-column: 1 / -1;
