@@ -6,7 +6,7 @@ import {
   DISENO_INICIAL, LIMITES_NOMBRES, hojasDelCartel, limitesDelEncabezado, nombresDelCartel,
   normalizarDiseno, papelDelCartel, type DisenoCartel, type Grupo
 } from "./cartel";
-import { SizeControl } from "./size-control";
+import { PrintSizeControl } from "@/components/print-size-control";
 import { asignarNombre } from "./distribucion";
 import { PageAssignments } from "./page-assignments";
 
@@ -98,14 +98,14 @@ export function CartelEditor({ flightId, number, backHref, grupos, pie, porReser
             </nav>
             <section className="cartel-ajustes-seccion" aria-label="Encabezado del cartel">
               <h3>Logo y bienvenida</h3>
-              <SizeControl label="Tamaño del logo" value={diseno.logoMm} min={12} max={limites.logoMaximo} unit="mm de alto"
+              <PrintSizeControl label="Tamaño del logo" value={diseno.logoMm} min={12} max={limites.logoMaximo} unit="mm de alto"
                 onChange={logoMm => cambiar({ logoMm })} />
-              <SizeControl label="Tamaño de Bienvenidos" value={diseno.bienvenidaPt} min={18} max={limites.bienvenidaMaxima} unit="pt"
+              <PrintSizeControl label="Tamaño de Bienvenidos" value={diseno.bienvenidaPt} min={18} max={limites.bienvenidaMaxima} unit="pt"
                 onChange={bienvenidaPt => cambiar({ bienvenidaPt })} />
             </section>
             <section className="cartel-ajustes-seccion" aria-label="Tamaño de los nombres">
               <h3>Nombres</h3>
-              <SizeControl label="Todos los nombres" value={diseno.nombresPt ?? puntosEditables(hojas[0]?.puntos ?? 60)}
+              <PrintSizeControl label="Todos los nombres" value={diseno.nombresPt ?? puntosEditables(hojas[0]?.puntos ?? 60)}
                 min={LIMITES_NOMBRES.min} max={LIMITES_NOMBRES.max} unit="pt"
                 onChange={nombresPt => cambiar({ nombresPt, individuales: {} })} />
               <button type="button" className="cartel-auto"
@@ -121,7 +121,7 @@ export function CartelEditor({ flightId, number, backHref, grupos, pie, porReser
                 <select id="cartel-nombre" value={nombreElegido?.id} onChange={event => setSeleccionado(event.target.value)}>
                   {nombres.map((nombre, i) => <option key={nombre.id} value={nombre.id}>{i + 1}. {nombre.texto}</option>)}
                 </select>
-                {nombreElegido && <SizeControl key={nombreElegido.id} label="Tamaño del nombre elegido"
+                {nombreElegido && <PrintSizeControl key={nombreElegido.id} label="Tamaño del nombre elegido"
                   value={diseno.individuales[nombreElegido.id] ?? diseno.nombresPt ?? puntosDeNombre(nombreElegido.id)}
                   min={LIMITES_NOMBRES.min} max={LIMITES_NOMBRES.max} unit="pt"
                   onChange={puntos => setDiseno(actual => ({

@@ -87,7 +87,6 @@ body:has(.cartel-aeropuerto) .site-header {
 }
 
 .cartel-orientacion legend,
-.cartel-tamano > label,
 .cartel-nombre-individual > label {
   margin-bottom: 9px;
   font-size: 13px;
@@ -152,57 +151,8 @@ body:has(.cartel-aeropuerto) .site-header {
   font-size: 15px;
 }
 
-.cartel-tamano {
+.cartel-ajustes .print-size-control {
   margin: 0 0 18px;
-}
-
-.cartel-tamano > label {
-  display: block;
-}
-
-.cartel-tamano-numero {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.cartel-tamano-numero button {
-  width: 34px;
-  height: 34px;
-  border: 1px solid var(--line-strong);
-  border-radius: 7px;
-  background: white;
-  color: var(--primary-deep);
-  font-size: 20px;
-}
-
-.cartel-tamano-numero button:disabled {
-  opacity: .4;
-  cursor: default;
-}
-
-.cartel-tamano-numero input {
-  width: 65px;
-  height: 36px;
-  border: 1px solid var(--line-strong);
-  border-radius: 7px;
-  background: white;
-  color: var(--ink);
-  font-size: 15px;
-  text-align: center;
-}
-
-.cartel-tamano-numero span {
-  flex: 1;
-  color: var(--ink-muted);
-  font-size: 12px;
-}
-
-.cartel-tamano input[type="range"] {
-  display: block;
-  width: 100%;
-  margin: 12px 0 0;
-  accent-color: var(--primary);
 }
 
 .cartel-auto {

@@ -196,9 +196,18 @@ test("«Hoja del chofer» permite editar las hojas en la vista previa antes de i
     ["Forma de pago", "12", ".orden-forma-pago", "16px"]
   ] as const;
   await letras.getByText("Encabezado", { exact: true }).click();
-  for (const [label, valor] of encabezado) await letras.getByLabel(label, { exact: true }).selectOption(valor);
+  const tituloSlider = letras.getByRole("slider", { name: "Título principal, deslizador", exact: true });
+  await expect(tituloSlider).toHaveValue("14");
+  await tituloSlider.press("ArrowRight");
+  await expect(tituloSlider).toHaveValue("15");
+  await expect(letras.getByRole("spinbutton", { name: "Título principal", exact: true })).toHaveValue("15");
+  await expect(papel.first().locator(".orden-bloque .orden-titulo")).toHaveCSS("font-size", "20px");
+  for (const [label, valor] of encabezado) await letras.getByRole("spinbutton", { name: label, exact: true }).fill(valor);
   await letras.getByText("Columnas", { exact: true }).click();
-  for (const [label, valor] of columnas) await letras.getByLabel(label, { exact: true }).selectOption(valor);
+  for (const [label, valor] of columnas) {
+    await letras.getByRole("spinbutton", { name: label, exact: true }).fill(valor);
+    await expect(letras.getByRole("slider", { name: `${label}, deslizador`, exact: true })).toHaveValue(valor);
+  }
   for (const [, , selector, tamaño] of [...encabezado, ...columnas]) {
     await expect(papel.first().locator(selector).first()).toHaveCSS("font-size", tamaño);
   }
@@ -222,6 +231,9 @@ test("«Hoja del chofer» permite editar las hojas en la vista previa antes de i
   await expect(papel).toContainText(vuelos[2].number);
   const pdfJuntas = await hoja.pdf({ preferCSSPageSize: true, printBackground: true, path: info.outputPath("ordenes-juntas.pdf") });
   expect((pdfJuntas.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(1);
+  await letras.getByRole("button", { name: "Restaurar tamaño de Teléfono", exact: true }).click();
+  await expect(papel.locator('td[data-columna="Contacto"]').first()).toHaveCSS("font-size", "9.5px");
+  await expect(papel.locator('td[data-columna="Pasajero"]').first()).toHaveCSS("font-size", "20px");
   await letras.getByRole("button", { name: "Restaurar tamaños" }).click();
   await expect(papel).toHaveCount(1);
   await expect(papel.locator('td[data-columna="Pasajero"]').first()).toHaveCSS("font-size", "13px");

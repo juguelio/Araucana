@@ -1,12 +1,19 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import "./print-size-control.css";
 
-export function SizeControl({ label, value, min, max, unit, onChange }: {
-  label: string; value: number; min: number; max: number; unit: string;
+export function PrintSizeControl({ label, value, min, max, unit, onChange, onReset }: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  unit: string;
   onChange: (value: number) => void;
+  onReset?: () => void;
 }) {
   const id = useId();
+  const slider = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(String(value));
   useEffect(() => setDraft(String(value)), [value]);
   const commit = () => {
@@ -16,9 +23,17 @@ export function SizeControl({ label, value, min, max, unit, onChange }: {
     if (valid !== value) onChange(valid);
   };
   return (
-    <div className="cartel-tamano">
-      <label htmlFor={id}>{label}</label>
-      <div className="cartel-tamano-numero">
+    <div className="print-size-control">
+      <div className="print-size-label">
+        <label htmlFor={id}>{label}</label>
+        {onReset && (
+          <button className="print-size-reset" type="button" aria-label={`Restaurar tamaño de ${label}`} onClick={() => {
+            onReset();
+            slider.current?.focus();
+          }}>Original</button>
+        )}
+      </div>
+      <div className="print-size-number">
         <button type="button" aria-label={`Reducir ${label}`} disabled={value <= min}
           onClick={() => onChange(Math.max(min, value - 2))}>−</button>
         <input id={id} type="number" min={min} max={max} step={1} value={draft}
@@ -37,8 +52,9 @@ export function SizeControl({ label, value, min, max, unit, onChange }: {
         <button type="button" aria-label={`Agrandar ${label}`} disabled={value >= max}
           onClick={() => onChange(Math.min(max, value + 2))}>+</button>
       </div>
-      <input type="range" min={min} max={max} step={1} value={value}
-        aria-label={`${label}, deslizador`} onChange={event => onChange(Number(event.target.value))} />
+      <input ref={slider} type="range" min={min} max={max} step={1} value={value}
+        aria-label={`${label}, deslizador`} aria-valuetext={`${value} ${unit}`}
+        onChange={event => onChange(Number(event.target.value))} />
     </div>
   );
 }

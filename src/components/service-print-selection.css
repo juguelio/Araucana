@@ -186,9 +186,7 @@
 .service-print-typography { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .service-print-typography details { border-bottom: 1px solid var(--line); }
 .service-print-typography summary { padding: 8px 0; font-weight: 700; cursor: pointer; }
-.service-print-font-controls { display: grid; gap: 8px; padding: 4px 0 12px; }
-.service-print-font-control { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.service-print-font-control select { flex: none; width: 88px; }
+.service-print-font-controls { display: grid; gap: 18px; padding: 4px 0 16px; }
 .service-print-typography > button { margin-top: 10px; min-height: 32px; padding: 5px 10px; font-size: 12px; }
 
 @media screen and (max-width: 760px) {

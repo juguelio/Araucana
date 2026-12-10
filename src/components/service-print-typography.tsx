@@ -1,21 +1,23 @@
 "use client";
 
-import { useId, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
+import { PrintSizeControl } from "./print-size-control";
 
+// Los valores iniciales ubican el deslizador. El papel conserva sus tamaños originales hasta que se cambia un valor.
 const headings = [
-  { key: "title", label: "Título principal", max: 36 },
-  { key: "service-title", label: "Título del servicio", max: 32 },
-  { key: "header-text", label: "Textos del encabezado y fecha", max: 26 }
+  { key: "title", label: "Título principal", initial: 14, max: 36 },
+  { key: "service-title", label: "Título del servicio", initial: 10, max: 32 },
+  { key: "header-text", label: "Textos del encabezado y fecha", initial: 8, max: 26 }
 ] as const;
 
 const columns = [
-  { key: "column-title", label: "Títulos de columnas", max: 24 },
-  { key: "passenger", label: "Nombre del pasajero", max: 28 },
-  { key: "quantity", label: "Cantidad", max: 24 },
-  { key: "location", label: "Alojamiento o parada", max: 28 },
-  { key: "payment", label: "Pago", max: 24 },
-  { key: "phone", label: "Teléfono", max: 28 },
-  { key: "payment-method", label: "Forma de pago", max: 24 }
+  { key: "column-title", label: "Títulos de columnas", initial: 7, max: 24 },
+  { key: "passenger", label: "Nombre del pasajero", initial: 10, max: 28 },
+  { key: "quantity", label: "Cantidad", initial: 7, max: 24 },
+  { key: "location", label: "Alojamiento o parada", initial: 10, max: 28 },
+  { key: "payment", label: "Pago", initial: 7, max: 24 },
+  { key: "phone", label: "Teléfono", initial: 7, max: 28 },
+  { key: "payment-method", label: "Forma de pago", initial: 6, max: 24 }
 ] as const;
 
 type FontField = (typeof headings | typeof columns)[number];
@@ -31,24 +33,16 @@ export function PrintTypography({ sizes, onChange, hasColumns, hasPaymentMethod 
   hasColumns: boolean;
   hasPaymentMethod: boolean;
 }) {
-  const id = useId();
-  function control({ key, label, max }: FontField) {
-    const fieldId = `${id}-${key}`;
+  function control({ key, label, initial, max }: FontField) {
+    const size = sizes[key];
     return (
-      <div className="service-print-font-control" key={key}>
-        <label htmlFor={fieldId}>{label}</label>
-        <select id={fieldId} value={sizes[key] ?? ""} onChange={(event) => {
+      <PrintSizeControl key={key} label={label} value={size ?? initial} min={6} max={max} unit="pt"
+        onChange={(value) => onChange({ ...sizes, [key]: value })}
+        onReset={size === undefined ? undefined : () => {
           const next = { ...sizes };
-          if (event.target.value) next[key] = Number(event.target.value);
-          else delete next[key];
+          delete next[key];
           onChange(next);
-        }}>
-          <option value="">Original</option>
-          {Array.from({ length: max - 5 }, (_, index) => index + 6).map((size) => (
-            <option key={size} value={size}>{size} pt</option>
-          ))}
-        </select>
-      </div>
+        }} />
     );
   }
 

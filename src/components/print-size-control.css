@@ -1,0 +1,66 @@
+.print-size-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.print-size-reset {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.print-size-number {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.print-size-number button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: white;
+  color: var(--primary-deep);
+  font-size: 20px;
+}
+
+.print-size-number button:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+.print-size-number input {
+  width: 65px;
+  height: 36px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: white;
+  color: var(--ink);
+  font-size: 15px;
+  text-align: center;
+}
+
+.print-size-number span {
+  flex: 1;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.print-size-control input[type="range"] {
+  display: block;
+  width: 100%;
+  margin: 12px 0 0;
+  accent-color: var(--primary);
+}
