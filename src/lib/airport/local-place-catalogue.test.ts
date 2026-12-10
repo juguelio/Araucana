@@ -70,6 +70,15 @@ it("distingue River Ranch de los dos establecimientos del Limay", async () => {
   expect(findMunicipalLodgings("River Ranch, Australia")).toEqual([]);
 });
 
+it.each(["Limay River Ranch", "Limay Ranch", "La Limay River Ranch"])("ubica %s en el marcador del establecimiento", async query => {
+  const provider = vi.fn().mockRejectedValue(new Error("offline"));
+  vi.stubGlobal("fetch", provider);
+  const matches = await suggestAirportPlaces(query, new AbortController().signal, "private");
+  expect(matches[0]).toMatchObject({ lodgingId: "local-limay-river-ranch", source: "establishment",
+    point: [-39.882065, -69.8114461], precision: "interpolated", coordinateSourceUrl: "https://maps.app.goo.gl/YjWG4E6uKSZtRE6N8" });
+  expect(provider).not.toHaveBeenCalled();
+});
+
 it("ofrece y resuelve todos los lodges verificados sin inventar una ubicación", async () => {
   const provider = vi.fn().mockRejectedValue(new Error("offline"));
   vi.stubGlobal("fetch", provider);

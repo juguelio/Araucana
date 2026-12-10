@@ -346,23 +346,27 @@ for (const service of ["privado", "especial"]) test(`el buscador ${service} comp
   }
 });
 
-for (const query of ["River Ranch", "PRG"]) test(`el buscador privado ubica ${query} en el marcador del lodge sin arrastrar el mapa`, async ({ page }) => {
+const riverRanch = { lodgingId: "local-patagonia-river-ranch", point: [-40.0917636, -70.9219849], label: /The River Ranch by PRG/, area: "Chimehuín" };
+for (const { query, lodgingId, point, label, area } of [
+  { query: "River Ranch", ...riverRanch },
+  { query: "PRG", ...riverRanch },
+  { query: "Limay River Ranch", lodgingId: "local-limay-river-ranch", point: [-39.882065, -69.8114461], label: /Limay River Ranch/, area: "Piedra del Águila" }
+]) test(`el buscador privado ubica ${query} en el marcador del lodge sin arrastrar el mapa`, async ({ page }) => {
   await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
   await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();
   const destino = page.getByRole("combobox", { name: "Destino 1" });
   const response = page.waitForResponse(r => r.url().endsWith("/api/v1/airport/address") && r.request().postDataJSON()?.address === query && r.request().postDataJSON()?.kind === "suggestions");
   await destino.fill(query);
   const data = await (await response).json();
-  expect(data.matches[0]).toMatchObject({ lodgingId: "local-patagonia-river-ranch", point: [-40.0917636, -70.9219849] });
-  const ranch = page.getByRole("option", { name: /The River Ranch by PRG/ });
+  expect(data.matches[0]).toMatchObject({ lodgingId, point });
+  const ranch = page.getByRole("option", { name: label });
   await expect(ranch).toHaveCount(1);
-  await expect(ranch).toContainText("Chimehuín");
+  await expect(ranch).toContainText(area);
   await expect(page.getByRole("listbox", { name: "Sugerencias de lugares" }).getByRole("option").filter({ hasText: /Australia|Nevada|Montana/ })).toHaveCount(0);
   await ranch.click();
-  await expect(destino).toHaveValue(/The River Ranch by PRG/);
+  await expect(destino).toHaveValue(label);
   await expect(page.getByText("No encontramos el punto exacto. Marcalo en el mapa o anotá la dirección.")).toHaveCount(0);
   await expect(page.locator('.leaflet-marker-icon')).toBeVisible();
-  await expect(destino).toHaveValue(/The River Ranch by PRG/);
 });
 
 for (const mode of ["privado", "compartido", "de ida y vuelta"]) test(`el mapa ${mode} es alto y permite acercar y alejar con la rueda`, async ({ page }) => {

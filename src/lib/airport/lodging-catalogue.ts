@@ -134,6 +134,7 @@ const indexed = catalogueLodgings.map((lodging) => ({
   address: normalizePlaceText(lodging.address),
   zone: normalizePlaceText(lodging.zone)
 }));
+const exactNameScore = 1000;
 
 export function findMunicipalLodgings(query: string, limit?: number) {
   if (query.trim().length < 3) return [];
@@ -157,7 +158,7 @@ export function findMunicipalLodgings(query: string, limit?: number) {
     // por el nombre de una hostería escrita «hotel …» la dejaría afuera.
     if (type && typeOnly && item.lodging.type !== type) return [];
     const nameScore = Math.max(...item.names.map((candidate) => {
-      if (candidate.name === normalizedName) return 1000;
+      if (candidate.name === normalizedName) return exactNameScore;
       if (candidate.name.startsWith(normalizedName)) return 900;
       if (words.length && words.every((word) => candidate.words.includes(word))) return 800;
       if (words.length && words.every((word) => candidate.words.some((part) =>
@@ -173,28 +174,40 @@ export function findMunicipalLodgings(query: string, limit?: number) {
     .slice(0, typeOnly || allLodgings ? Infinity : limit ?? 8);
 }
 
-export function suggestMunicipalLodgings(query: string): AirportPlaceSuggestion[] {
+function matchingMunicipalLodgings(query: string) {
   // «Perito Moreno y» pide las esquinas, no los alojamientos de esa calle.
   if (intersectionStreets(query)[1] === "") return [];
-  return findMunicipalLodgings(query).map(municipalLodgingSuggestion);
+  return findMunicipalLodgings(query);
+}
+
+export function suggestMunicipalLodgings(query: string): AirportPlaceSuggestion[] {
+  return matchingMunicipalLodgings(query).map(municipalLodgingSuggestion);
 }
 
 /** Conserva el catálogo incluso sin Google/Photon; no confunde un nombre con un pin verificado. */
 export function withMunicipalLodgings<T extends { label: string; source: string; point?: readonly number[] | null }>(query: string, external: T[]) {
-  const municipal = suggestMunicipalLodgings(query);
+  const ranked = matchingMunicipalLodgings(query).map(lodging => ({
+    place: municipalLodgingSuggestion(lodging), exactName: lodging.score >= exactNameScore
+  }));
+  const municipal = ranked.map(({ place }) => place);
+  // El nombre exacto manda sobre los pines de establecimientos parecidos.
+  const exact = ranked.filter(({ exactName }) => exactName).map(({ place }) => place);
+  const alternatives = ranked.filter(({ exactName }) => !exactName).map(({ place }) => place);
   const signature = (label: string) => lodgingNameWords(label.split(",")[0]).sort().join(" ");
   // La referencia revisada del catálogo tiene prioridad sobre coincidencias externas.
   // Conservamos otras direcciones para no confundir establecimientos homónimos.
   const matching = external.filter((place) => !("lodgingId" in place) && place.source !== "municipal" && place.source !== "georef"
     && (!("precision" in place) || place.precision === "exact")
     && municipal.some((local) => signature(local.label) === signature(place.label)));
+  const matchingExact = matching.filter(place => exact.some(local => signature(local.label) === signature(place.label)));
   // «Quela y Quiñe» es una esquina. El parecido con el camping «Quila Quina» no debe desplazarla.
   const corners = isIntersectionQuery(query) ? external.filter(place =>
     (place.source === "georef" || place.source === "osm") && !("lodgingId" in place)
     && "precision" in place && place.precision === "exact" && isIntersectionQuery(place.label)
   ) : [];
   const combined: (T | AirportPlaceSuggestion)[] = [
-    ...corners, ...municipal.filter(place => place.point), ...matching, ...municipal.filter(place => !place.point), ...external
+    ...corners, ...exact.filter(place => place.point), ...matchingExact, ...exact.filter(place => !place.point),
+    ...alternatives.filter(place => place.point), ...matching, ...alternatives.filter(place => !place.point), ...external
   ];
   return [...new Map(combined.map((place) => [
     "lodgingId" in place && place.lodgingId ? `lodging:${place.lodgingId}` : `${place.source}:${place.label}:${place.point?.join(",") ?? ""}`, place
