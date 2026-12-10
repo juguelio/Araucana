@@ -15,8 +15,10 @@ it("permite encontrar y elegir cada ficha adicional con la precisión de su fuen
     expect(findMunicipalLodgings(lodging.name).some(row => row.id === lodging.id), lodging.name).toBe(true);
     const entry = catalogueLodgings.find(row => row.id === lodging.id)!;
     const suggestion = municipalLodgingSuggestion(entry);
-    expect(suggestion).toMatchObject({ lodgingId: lodging.id, source: "directory", point: lodging.point,
-      approximate: true, precision: lodging.point ? "interpolated" : "none", coordinateSourceUrl: lodging.sourceUrl });
+    const reference = getVerifiedLodgingLocation(lodging);
+    expect(suggestion).toMatchObject({ lodgingId: lodging.id, source: "directory", point: reference?.point ?? lodging.point,
+      approximate: true, precision: reference?.precision ?? (lodging.point ? "interpolated" : "none"),
+      coordinateSourceUrl: reference?.sourceUrl ?? lodging.sourceUrl });
     if (suggestion?.point) {
       expect(await resolveMunicipalLodging(lodging.id, new AbortController().signal)).toEqual(suggestion);
       expect(suggestion.point[0]).toBeGreaterThan(-40.85);
@@ -26,6 +28,13 @@ it("permite encontrar y elegir cada ficha adicional con la precisión de su fuen
     }
   }
   expect(fetchProvider).not.toHaveBeenCalled();
+});
+
+it("muestra el marcador del hotel La Cheminée aunque la ficha de la guía no tenga coordenadas", async () => {
+  const matches = suggestMunicipalLodgings("Hotel & Spa La Cheminée");
+  const entry = matches.find(match => match.lodgingId === "local-wa-b6b0bf85b5c8");
+  expect(entry).toMatchObject({ point: [-40.1567806, -71.3542671], precision: "exact", source: "directory" });
+  expect(await resolveMunicipalLodging("local-wa-b6b0bf85b5c8", new AbortController().signal)).toEqual(entry);
 });
 
 it("conserva las referencias revisadas al buscar por el nombre comercial de la guía", () => {

@@ -4,6 +4,7 @@ import fishing from "./data/sma-fishing-lodgings.json";
 import { localStreetCount, localStreetOptions, suggestLocalPlaces } from "./local-place-catalogue";
 import { suggestAirportPlaces, suggestProviderAirportPlaces } from "./place-suggestions";
 import { findMunicipalLodgings } from "./lodging-catalogue";
+import { getVerifiedLodgingLocation } from "./lodging-locations";
 import { resolveMunicipalLodging } from "./lodging-address";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
@@ -86,11 +87,18 @@ it("ofrece y resuelve todos los lodges verificados sin inventar una ubicación",
   expect(listed.map(entry => entry.id).sort()).toEqual(fishing.lodgings.map(entry => entry.id).sort());
   for (const entry of fishing.lodgings) {
     const match = await resolveMunicipalLodging(entry.id, new AbortController().signal);
+    const reference = getVerifiedLodgingLocation(entry);
     expect(match?.lodgingId).toBe(entry.id);
-    expect(match?.point).toEqual("point" in entry ? entry.point : null);
-    expect(match?.precision).toBe("point" in entry ? "interpolated" : "none");
+    expect(match?.point).toEqual(reference?.point ?? ("point" in entry ? entry.point : null));
+    expect(match?.precision).toBe(reference?.precision ?? ("point" in entry ? "interpolated" : "none"));
   }
   expect(provider).not.toHaveBeenCalled();
+});
+
+it("encuentra River House y lo ubica en su propio punto del río Chimehuín", async () => {
+  const matches = await suggestAirportPlaces("River House Lodge", new AbortController().signal, "private");
+  expect(matches[0]).toMatchObject({ lodgingId: "local-river-house", point: [-40.102115, -70.929315],
+    precision: "exact", coordinateSourceUrl: "https://www.theriverhousegroup.com/river-house/" });
 });
 
 it("limita las búsquedas privadas a la región y descarta homónimos extranjeros del proveedor", async () => {

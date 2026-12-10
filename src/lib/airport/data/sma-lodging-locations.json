@@ -1625,14 +1625,14 @@
     "name": "Espejo Chico Norte.",
     "address": "A 85 kms del centro x RN 40 y desvío por ripio 2 kms.",
     "point": [
-      -40.5953198,
-      -71.7160246
+      -40.5944649,
+      -71.7163849
     ],
-    "precision": "street",
-    "locationMatch": "address",
-    "sourceUrl": "https://www.google.com/maps/place/Camping+Lago+Espejo+Chico/@-40.5953198,-71.7160246,1063m/data=!3m2!1e3!4b1!4m6!3m5!1s0x9610dad814c200ab:0xda29ef14e51f26ac!8m2!3d-40.5953198!4d-71.7160246!16s%2Fg%2F1hc87qkzb",
-    "checkedOn": "2026-11-20",
-    "evidence": "Camping Lago Espejo Chico. Referencia de zona/acceso; confirmar punto exacto."
+    "precision": "interpolated",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.openstreetmap.org/way/327672277",
+    "checkedOn": "2026-12-10",
+    "evidence": "Centro del polígono cartografiado del Camping Espejo Chico Zona Norte; el visor municipal originalmente apuntaba al camping en general."
   },
   "353": {
     "name": "La Tapera",
@@ -1976,14 +1976,14 @@
     "name": "Espejo Chico Sur.",
     "address": "A 85 kms del centro x RN 40 y desvío por ripio 2 kms.",
     "point": [
-      -40.5953198,
-      -71.7160246
+      -40.5956858,
+      -71.7165851
     ],
-    "precision": "street",
-    "locationMatch": "address",
-    "sourceUrl": "https://www.google.com/maps/place/Camping+Lago+Espejo+Chico/@-40.5953198,-71.7160246,1063m/data=!3m2!1e3!4b1!4m6!3m5!1s0x9610dad814c200ab:0xda29ef14e51f26ac!8m2!3d-40.5953198!4d-71.7160246!16s%2Fg%2F1hc87qkzb",
-    "checkedOn": "2026-11-20",
-    "evidence": "Camping Lago Espejo Chico. Referencia de zona/acceso; confirmar punto exacto."
+    "precision": "interpolated",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.openstreetmap.org/way/623413369",
+    "checkedOn": "2026-12-10",
+    "evidence": "Centro del polígono cartografiado del Camping Espejo Chico Zona Sur; el visor municipal originalmente apuntaba al camping en general."
   },
   "355": {
     "name": "Los Coihues- Lago Huechulafquen",
@@ -3773,11 +3773,11 @@
       -40.3151049,
       -71.3793383
     ],
-    "precision": "interpolated",
-    "locationMatch": "address",
+    "precision": "exact",
+    "locationMatch": "establishment",
     "sourceUrl": "https://www.google.com/maps/place/Caba%C3%B1as+R%C3%ADo+Hermoso/@-40.3151049,-71.3793383,1118m/data=!3m1!1e3!4m9!3m8!1s0x961103557f743939:0x4a2b938c188b6f7e!5m2!4m1!1i2!8m2!3d-40.3151049!4d-71.3793383!16s%2Fg%2F11c6cpyspm",
-    "checkedOn": "2026-11-20",
-    "evidence": "Marcador de «Cabañas Río Hermoso» en Paraje El Cruce Río Hermoso, RN 40 camino de los Siete Lagos; el registro provincial habilita «Río Hermoso» (viviendas amobladas) en RN 40 Nº 2188 y su enlace de mapa apunta a otro lugar. Confirmar que es el mismo alojamiento y la entrada."
+    "checkedOn": "2026-12-10",
+    "evidence": "Las fichas públicas de Cabañas Río Hermoso y Turismo de Neuquén coinciden en RN 40 km 2188, Villa Río Hermoso; corresponde al marcador Cabañas Río Hermoso en el paraje El Cruce."
   },
   "384": {
     "name": "Munay",
@@ -3791,5 +3791,395 @@
     "sourceUrl": "https://apis.datos.gob.ar/georef/api/v2.0/cuadras?localidad_censal=58056010&provincia=58&max=5000&formato=shp&campos=completo",
     "checkedOn": "2026-12-09",
     "evidence": "La ficha municipal 384 registra Los Tordos 310, barrio Comisión El Molino. GeoRef identifica el trazado de Los Tordos. Se conserva sólo como referencia de calle, sin puerta relevada, y se debe ajustar el marcador."
+  },
+  "local-tipiliuke": {
+    "name": "Tipiliuke Lodge",
+    "address": "Estancia Cerro de los Pinos, ríos Chimehuín y Quilquihue",
+    "point": [
+      -40.1023333,
+      -71.0209
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.tipiliuke.com/location",
+    "checkedOn": "2026-12-10",
+    "evidence": "GPS 40°06.140′ S, 71°01.254′ O publicado por el lodge junto con las instrucciones de acceso."
+  },
+  "local-spring-creek": {
+    "name": "Spring Creek Lodge",
+    "address": "Ruta Provincial 61 km 5",
+    "point": [
+      -39.9120895,
+      -71.1186232
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://junindelosandes.tur.ar/spring-creek-lodge/",
+    "checkedOn": "2026-12-10",
+    "evidence": "Turismo de Junín indica RP 61 km 5 y código 3VQJ+5H. Coincide con el marcador Spring Creek Lodge revisado en Google Maps."
+  },
+  "local-river-house": {
+    "name": "River House Lodge",
+    "address": "Río Chimehuín, zona rural",
+    "point": [
+      -40.102115,
+      -70.929315
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.theriverhousegroup.com/river-house/",
+    "checkedOn": "2026-12-10",
+    "evidence": "El sitio del lodge enlaza estas coordenadas en su sección de ubicación en el Río Chimehuín."
+  },
+  "local-chime-lodge": {
+    "name": "Chime Lodge",
+    "address": "Alto río Chimehuín",
+    "point": [
+      -39.8369865,
+      -71.1768341
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.nervouswaters.com/the-lodges/chime-lodge/",
+    "checkedOn": "2026-12-10",
+    "evidence": "El mapa del operador identifica Chime Lodge y coincide con el marcador del lodge en RP 61 km 16."
+  },
+  "local-san-huberto": {
+    "name": "San Huberto Lodge",
+    "address": "Estancia sobre el río Malleo",
+    "point": [
+      -39.7338782,
+      -71.1469272
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://olsenfamily.com.ar/es/san-huberto-lodge/",
+    "checkedOn": "2026-12-10",
+    "evidence": "El sitio de la familia Olsen enlaza el marcador San Huberto Lodge para la estancia sobre el Malleo."
+  },
+  "local-collon-cura-lodge": {
+    "name": "Collón Curá Lodge",
+    "address": "Estancia sobre el tramo inferior del río Collón Curá",
+    "point": [
+      -40.3120627,
+      -70.6515211
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.google.com/maps/place/Colluncura+Lodge/data=!4m6!3m5!1s0x961032592b6234f7:0x2128473fb54b3a4f!8m2!3d-40.3120627!4d-70.6515211!16s%2Fg%2F11hbv7zg8b",
+    "checkedOn": "2026-12-10",
+    "evidence": "Marcador Colluncura Lodge en Neuquén; coincide con la ubicación del lodge sobre el tramo inferior del Collón Curá."
+  },
+  "local-limay-river-lodge": {
+    "name": "Limay River Lodge",
+    "address": "Río Limay medio",
+    "point": [
+      -39.8346667,
+      -69.5944444
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://limaylodge.com/",
+    "checkedOn": "2026-12-10",
+    "evidence": "El mapa del lodge indica 39°50′04.8″ S, 69°35′40.0″ O en el Limay medio, aguas abajo de Pichi Picún Leufú."
+  },
+  "nqn-siete-flores-e6969d2cd643": {
+    "name": "Siete Flores",
+    "address": "Callejon de Gingins y Callejon de Bello 0",
+    "point": [
+      -40.1316414,
+      -71.3121719
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://sietefloreslodge.com.ar/ubicacion",
+    "checkedOn": "2026-12-10",
+    "evidence": "Marcador del mapa del alojamiento, cuya página de ubicación identifica el predio de Raitrai entre los callejones de Gin Gins y de Bello."
+  },
+  "local-wa-0a93113e54b8": {
+    "name": "Paraíso Casa de Montaña Hotel & Spa",
+    "address": "Calle Paraíso s/n   Barrio Paraje El Ensueño",
+    "point": [
+      -40.1509743,
+      -71.3353727
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.google.com/maps/place/Hotel+Para%C3%ADso+Casa+de+Monta%C3%B1a/@-40.1509743,-71.3353727,1070m/data=!3m2!1e3!4b1!4m9!3m8!1s0x96110e7fcbe3d19f:0x1df210fda1ffd69f!5m2!4m1!1i2!8m2!3d-40.1509743!4d-71.3353727!16s%2Fg%2F11cn8y2yyz",
+    "checkedOn": "2026-12-10",
+    "evidence": "El nombre comercial coincide con el hotel municipal 188, en el mismo pasaje Paraíso del barrio El Ensueño."
+  },
+  "local-wa-61208d179cbb": {
+    "name": "Loi Suites Chapelco Golf Resort & Spa",
+    "address": "Ruta Nacional 234 Km 57.5",
+    "point": [
+      -40.1156968,
+      -71.2060289
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.google.com/maps/place/Loi+Suites+Chapelco+Hotel/@-40.1156968,-71.2060289,1070m/data=!3m2!1e3!4b1!4m9!3m8!1s0x941c1e239e20f671:0xe3fd66a918e211fd!5m2!4m1!1i2!8m2!3d-40.1156968!4d-71.2060289!16s%2Fg%2F1v_0kyp5",
+    "checkedOn": "2026-12-10",
+    "evidence": "Es el mismo Loi Suites Chapelco del padrón municipal; ambos identifican el acceso al hotel del complejo de golf en el km 57,5 de la numeración histórica."
+  },
+  "local-wa-b6b0bf85b5c8": {
+    "name": "Hotel & Spa La Cheminée",
+    "address": "Mariano Moreno 667",
+    "point": [
+      -40.1567806,
+      -71.3542671
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.google.com/maps/place/Hotel+%26+Spa+La+Chemin%C3%A9e/@-40.1567806,-71.3542671,1070m/data=!3m2!1e3!4b1!4m9!3m8!1s0x96110f17b95549f3:0x27c9e855d286bb16!5m2!4m1!1i2!8m2!3d-40.1567806!4d-71.3542671!16s%2Fg%2F11v5smpwrl",
+    "checkedOn": "2026-12-10",
+    "evidence": "Coincide con Hotel & Spa La Cheminée, ficha 249. El hotel está en la esquina de Mariano Moreno y General Roca."
+  },
+  "local-wa-93ce38edb0b4": {
+    "name": "Cabaña los Guindos (antes La Colella)",
+    "address": "Villegas 537",
+    "point": [
+      -40.1591782,
+      -71.3537634
+    ],
+    "precision": "interpolated",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabana-los-guindos.html",
+    "checkedOn": "2026-12-10",
+    "evidence": "Nombre comercial y dirección Villegas 537 idénticos a la ficha de la guía con ubicación publicada; ambas mencionan el nombre anterior La Colella."
+  },
+  "local-wa-0eec9225d3d7": {
+    "name": "Vado de Pancho",
+    "address": "a 3,5 km de Villa Lago Meliquina",
+    "point": [
+      -40.3703163,
+      -71.300261
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.openstreetmap.org/node/9177318581",
+    "checkedOn": "2026-12-10",
+    "evidence": "Camping El Vado de Pancho identificado en OpenStreetMap y en el plano de la asociación de Villa Lago Meliquina."
+  },
+  "local-wa-299b1312ab9a": {
+    "name": "Huepull",
+    "address": "Calle 7 a 200 mts de la Ruta 63",
+    "point": [
+      -40.3816474,
+      -71.2539626
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.openstreetmap.org/node/6245190716",
+    "checkedOn": "2026-12-10",
+    "evidence": "Marcador de Cabañas Huepull en Villa Lago Meliquina, cerca de calle 7 y RP 63 como indica la guía."
+  },
+  "local-wa-77c2bba0ebe2": {
+    "name": "El Faldeo",
+    "address": "Ruta 63 y Calle 19, 100 mts",
+    "point": [
+      -40.3921444,
+      -71.2391965
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.openstreetmap.org/node/6245191090",
+    "checkedOn": "2026-12-10",
+    "evidence": "Marcador de Cabaña El Faldeo en Villa Lago Meliquina, junto a calle 19 y RP 63."
+  },
+  "local-wa-9b6dcc1d0754": {
+    "name": "Meliyal",
+    "address": "Lago Meliquina",
+    "point": [
+      -40.3857875,
+      -71.2449033
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.openstreetmap.org/node/6245190762",
+    "checkedOn": "2026-12-10",
+    "evidence": "Marcador de Cabañas Meliyal en Villa Lago Meliquina, localidad que indica la guía."
+  },
+  "local-wa-3391571d6d87": {
+    "name": "Casa Quillen 1",
+    "address": "Mariano Moreno 1059",
+    "point": [
+      -40.16036998,
+      -71.35206197
+    ],
+    "precision": "interpolated",
+    "locationMatch": "address",
+    "sourceUrl": "https://www.openstreetmap.org/way/451965796",
+    "checkedOn": "2026-12-10",
+    "evidence": "La altura 1059 de Mariano Moreno cae dentro del rango de numeración del tramo cartografiado."
+  },
+  "local-wa-4a9e98d7cebf": {
+    "name": "Monoambiente Malbec",
+    "address": "Villegas 1270",
+    "point": [
+      -40.15601977,
+      -71.34429224
+    ],
+    "precision": "interpolated",
+    "locationMatch": "address",
+    "sourceUrl": "https://www.openstreetmap.org/way/451935119",
+    "checkedOn": "2026-12-10",
+    "evidence": "La altura 1270 de Villegas cae dentro del rango de numeración del tramo cartografiado."
+  },
+  "local-nahuel-mapi": {
+    "name": "Nahuel Mapi Lodge",
+    "address": "Ruta Provincial 23, confluencia de los ríos Aluminé y Nahuel Mapi",
+    "point": [
+      -39.582223,
+      -70.959287
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://nahuelmapi.com.ar/",
+    "checkedOn": "2026-12-10",
+    "evidence": "La ficha del predio en RP 23 enlaza el destino Nahuel Mapi Lodge (Pilolil); su identificador coincide con el mapa del operador."
+  },
+  "local-tres-rios": {
+    "name": "Tres Ríos Lodge",
+    "address": "Confluencia de los ríos Chimehuín, Aluminé y Collón Curá",
+    "point": [
+      -40.0798623,
+      -70.8168321
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.google.com/maps/place/Tres+R%C3%ADos+Lodge/data=!4m7!3m6!1s0x9611b9b55ca47135:0xc4bd50561fd727c4!8m2!3d-40.0798623!4d-70.8168321!16s%2Fg%2F11qbr4knjh",
+    "checkedOn": "2026-12-10",
+    "evidence": "Marcador del lodge en La Rincónada (W5CM+37), en la confluencia que indica el operador de Tres Ríos Casa de Campo."
+  },
+  "nqn-rosas-blancas-015d4f6654ab": {
+    "name": "Rosas Blancas",
+    "address": "El Oasis 256",
+    "point": [
+      -40.1527901,
+      -71.326561
+    ],
+    "precision": "interpolated",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.google.com/maps/place/Rosas+Blancas+Apart+Hotel/data=!4m6!3m5!1s0x96110e847901e527:0xb8eb1fcf0ccd9c2a!8m2!3d-40.1527901!4d-71.326561!16s%2Fg%2F11nbmqg4_8",
+    "checkedOn": "2026-12-10",
+    "evidence": "Marcador del bungalow del Rosas Blancas Apart Hotel cerca de El Oasis 256, domicilio confirmado por Turismo provincial. Confirmar el acceso principal."
+  },
+  "nqn-del-chapelco-563c394b229c": {
+    "name": "Del Chapelco",
+    "address": "Alte. Brown Nº 297 y Juez del Valle 297",
+    "point": [
+      -40.1623626,
+      -71.3560517
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.google.com/maps/place/Caba%C3%B1as+Del+Chapelco/@-40.1623626,-71.3560517,1069m/data=!3m2!1e3!4b1!4m9!3m8!1s0x96110e743605d0c7:0xc4eff874c392c5ec!5m2!4m1!1i2!8m2!3d-40.1623626!4d-71.3560517!16s%2Fg%2F113h21pch",
+    "checkedOn": "2026-12-10",
+    "evidence": "Aparts del Chapelco figura públicamente en Almirante Brown 297. Coincide con el predio de Cabañas Del Chapelco al lado de Juez del Valle."
+  },
+  "nqn-kumelkan-1becb47d9245": {
+    "name": "Kumelkan",
+    "address": "Quillén ruta 234 0",
+    "point": [
+      -40.139229,
+      -71.293223
+    ],
+    "precision": "interpolated",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-kumelkan-complejo-turistico.html",
+    "checkedOn": "2026-12-10",
+    "evidence": "La guía y el registro provincial identifican el mismo complejo ubicado en Quillén y Guillermo Vieiro; las fichas de apart y cabañas comparten teléfono y predio."
+  },
+  "nqn-kumelkan-7f556ac37abe": {
+    "name": "Kumelkan",
+    "address": "Quillén ruta 234 0",
+    "point": [
+      -40.139229,
+      -71.293223
+    ],
+    "precision": "interpolated",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-kumelkan-complejo-turistico.html",
+    "checkedOn": "2026-12-10",
+    "evidence": "La guía y el registro provincial identifican el mismo complejo ubicado en Quillén y Guillermo Vieiro; las fichas de apart y cabañas comparten teléfono y predio."
+  },
+  "local-wa-3a29495dec7a": {
+    "name": "Casa de Piedra Cabañas & Spa",
+    "address": "La Pendientes UF 13",
+    "point": [
+      -40.190517,
+      -71.300829
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.google.com/maps/place/Casa+de+Piedra+casas+de+monta%C3%B1a/@-40.190517,-71.300829,1120m/data=!3m1!1e3!4m9!3m8!1s0x96110f250beac8c9:0x637587e6bfc00785!5m2!4m1!1i2!8m2!3d-40.190517!4d-71.300829!16s%2Fg%2F11bbrnvqb7",
+    "checkedOn": "2026-12-10",
+    "evidence": "Coinciden nombre, unidad funcional 13 y ubicación en Las Pendientes con la ficha Casa de Piedra del registro provincial."
+  },
+  "local-wa-0d331cdebdd3": {
+    "name": "Ruca",
+    "address": "Quela 447",
+    "point": [
+      -40.1173201,
+      -71.2418875
+    ],
+    "precision": "interpolated",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-ruca.html",
+    "checkedOn": "2026-12-10",
+    "evidence": "Marcador publicado en la ficha propia del alojamiento; coincide con el entorno de Quela 447, barrio Ruca Hue. Confirmar la entrada."
+  },
+  "local-wa-263e0ecaf541": {
+    "name": "Alma",
+    "address": "Las Pendientes 121",
+    "point": [
+      -40.1977686,
+      -71.2985396
+    ],
+    "precision": "interpolated",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/propiedades-alma.html",
+    "checkedOn": "2026-12-10",
+    "evidence": "Marcador publicado en la ficha propia del alojamiento; coincide con el entorno de lote 121 del complejo Las Pendientes. Confirmar la entrada."
+  },
+  "local-wa-9fbe3556dd4d": {
+    "name": "Andes Garden Studio",
+    "address": "Av Koessler 1861",
+    "point": [
+      -40.1536858094,
+      -71.3358084415
+    ],
+    "precision": "interpolated",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/andes-garden-studio.html",
+    "checkedOn": "2026-12-10",
+    "evidence": "Marcador publicado en la ficha propia del alojamiento; coincide con el entorno de Avenida Koessler 1861. Confirmar la entrada."
+  },
+  "local-estancia-pilolil": {
+    "name": "Estancia Pilolil Lodge",
+    "address": "Estancia sobre el río Aluminé",
+    "point": [
+      -39.644483,
+      -70.9463831
+    ],
+    "precision": "interpolated",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://estanciapilolil.com/es/location/",
+    "checkedOn": "2026-12-10",
+    "evidence": "Marcador Estancia Pilolil del mapa enlazado por el operador. Corresponde al plus code 9343+6C que muestra la ficha en Pilolil."
+  },
+  "local-alumine-river-lodge": {
+    "name": "Aluminé River Lodge",
+    "address": "Río Aluminé",
+    "point": [
+      -39.6630228,
+      -70.9305118
+    ],
+    "precision": "exact",
+    "locationMatch": "establishment",
+    "sourceUrl": "https://www.google.com/maps/place/Alumine+River+Lodge/data=!4m7!3m6!1s0x95bcd1b1e12448ef:0x6d682057219a753f!8m2!3d-39.6630228!4d-70.9305118!16s%2Fg%2F11lw37plfz",
+    "checkedOn": "2026-12-10",
+    "evidence": "Marcador junto al río al sur de Pilo Lil con enlace al sitio oficial alumineriverlodge.com; otra ficha homónima aparece en la ciudad de Aluminé."
   }
 }

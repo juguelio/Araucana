@@ -29,6 +29,17 @@ export type CatalogueLodging = { id: string; name: string; type: string; zone: s
 export function municipalLodgingSuggestion(lodging: CatalogueLodging): AirportPlaceSuggestion {
   const location = getVerifiedLodgingLocation(lodging);
   const label = `${lodgingDisplayName(lodging)}, ${[lodging.address, lodging.zone, lodging.type].filter(Boolean).join(" · ")}`;
+  if (location) {
+    const source = lodging.source ?? (lodging.id.startsWith("local-") ? "establishment" : "municipal");
+    const detail = source === "directory" || source === "establishment"
+      ? location.locationMatch === "address"
+        ? "Referencia del domicilio. Confirmá la entrada en el mapa."
+        : "Ubicación del alojamiento. Confirmá la entrada en el mapa."
+      : lodging.notice;
+    return { label, lodgingId: lodging.id, source, point: location.point, approximate: true,
+      precision: location.precision, locationMatch: location.locationMatch, coordinateSourceUrl: location.sourceUrl,
+      ...(detail ? { detail } : {}) };
+  }
   if (lodging.source === "directory") {
     return { label, lodgingId: lodging.id, source: "directory", point: lodging.point as [number, number] ?? null,
       approximate: true, precision: lodging.point ? "interpolated" : "none", locationMatch: "establishment",
@@ -48,10 +59,9 @@ export function municipalLodgingSuggestion(lodging: CatalogueLodging): AirportPl
   }
   return {
     label,
-    lodgingId: lodging.id, source: lodging.id.startsWith("local-") ? "establishment" : "municipal", point: location?.point ?? null, approximate: true,
+    lodgingId: lodging.id, source: lodging.id.startsWith("local-") ? "establishment" : "municipal", point: null, approximate: true,
     ...(lodging.notice ? { detail: lodging.notice } : {}),
-    precision: location?.precision ?? "none",
-    ...(location ? { locationMatch: location.locationMatch, coordinateSourceUrl: location.sourceUrl } : {})
+    precision: "none"
   };
 }
 

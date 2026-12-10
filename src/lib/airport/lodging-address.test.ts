@@ -4,6 +4,7 @@ import { suggestProviderAirportPlaces } from "./place-suggestions";
 import * as locations from "./lodging-locations";
 import { verifiedLodgingLocations } from "./lodging-locations";
 import { catalogueLodgings, municipalLodgings } from "./lodging-catalogue";
+import { regionalPlaceSearchBounds } from "./place-search-area";
 vi.mock("./place-suggestions", () => ({ suggestProviderAirportPlaces: vi.fn() }));
 beforeEach(() => { vi.spyOn(locations, "getVerifiedLodgingLocation").mockReturnValue(null); });
 afterEach(() => { vi.restoreAllMocks(); vi.resetAllMocks(); });
@@ -150,11 +151,15 @@ it("usa una referencia verificada aun cuando el proveedor no tenga el alojamient
 it("todas las referencias pertenecen a una ficha vigente y conservan su precisión", async () => {
   vi.mocked(locations.getVerifiedLodgingLocation).mockRestore();
   for (const [id, reference] of Object.entries(verifiedLodgingLocations)) {
-    expect(catalogueLodgings.find((place) => place.id === id)?.name).toBe(reference.name);
-    expect(reference.point[0]).toBeGreaterThan(-41);
-    expect(reference.point[0]).toBeLessThan(-39);
-    expect(reference.point[1]).toBeGreaterThan(-72);
-    expect(reference.point[1]).toBeLessThan(-70);
+    const lodging = catalogueLodgings.find((place) => place.id === id);
+    expect(lodging?.name).toBe(reference.name);
+    const bounds = lodging?.type === "Lodges de pesca"
+      ? regionalPlaceSearchBounds
+      : { south: -41, north: -39, west: -72, east: -70 };
+    expect(reference.point[0]).toBeGreaterThan(bounds.south);
+    expect(reference.point[0]).toBeLessThan(bounds.north);
+    expect(reference.point[1]).toBeGreaterThan(bounds.west);
+    expect(reference.point[1]).toBeLessThan(bounds.east);
     expect((await resolveMunicipalLodging(id, new AbortController().signal))?.point).toEqual(reference.point);
   }
 });
