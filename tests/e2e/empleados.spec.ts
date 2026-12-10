@@ -21,6 +21,7 @@ test("CRM conserva las jornadas al vincular una cuenta, cambiar su rol y reimpor
   const worker = await db.user.create({ data: { name, email: `taller-${token}@example.test`, role: "DRIVER" } });
   const date = new Date("2040-09-10");
   const secondDate = new Date("2040-09-11");
+  const workDate = new Date("2040-09-12");
   try {
     const login = await page.request.post("/api/v1/auth/login", { data: { email: admin.email, password: token } });
     expect(login.status()).toBe(200);
@@ -69,9 +70,13 @@ test("CRM conserva las jornadas al vincular una cuenta, cambiar su rol y reimpor
     await page.getByRole("button", { name: "Guardar jornada" }).click();
     await expect(page.getByText("No hay jornadas registradas para esta fecha.")).toBeVisible();
 
+    await db.employeeDay.create({ data: { employeeId: employee.id, date: workDate, status: "WORK", note: "Observación del CRM" } });
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet("Septiembre 2040");
-    sheet.addRows([[name + " Septiembre 2040"], ["Fecha", "Viaje"], [date, "Taller"], [secondDate, "Vacaciones"], [new Date("2040-09-12")]]);
+    sheet.addRows([
+      [name + " Septiembre 2040"], ["Fecha", "Viaje", null, "Vehículo"],
+      [date, "Taller", null, 17], [secondDate, "Vacaciones"], [workDate, "Traslado de personal", null, "14 y 153"]
+    ]);
     const file = { name: "jornadas.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from(await workbook.xlsx.writeBuffer()) };
 
     for (const expected of [1, 0]) {
@@ -85,12 +90,20 @@ test("CRM conserva las jornadas al vincular una cuenta, cambiar su rol y reimpor
       await expect(page.getByText(new RegExp(`Jornadas importadas: ${expected}\\.`))).toBeVisible();
     }
 
-    expect(await db.employeeDay.findMany({ where: { employeeId: employee.id }, orderBy: { date: "asc" }, select: { date: true, status: true } }))
-      .toEqual([{ date, status: "UNSET" }, { date: secondDate, status: "VACATION" }]);
+    expect(await db.employeeDay.findMany({
+      where: { employeeId: employee.id }, orderBy: { date: "asc" },
+      select: { date: true, status: true, note: true, sourceActivity: true, sourceVehicle: true }
+    })).toEqual([
+      { date, status: "UNSET", note: null, sourceActivity: null, sourceVehicle: null },
+      { date: secondDate, status: "VACATION", note: null, sourceActivity: null, sourceVehicle: null },
+      { date: workDate, status: "WORK", note: "Observación del CRM", sourceActivity: "Traslado de personal", sourceVehicle: "14 y 153" }
+    ]);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${calendar}?mes=2040-09&empleado=${employee.id}`);
     await page.getByRole("link", { name: /11 de septiembre de 2040, Vacaciones/ }).click();
     await expect(day.getByRole("listitem")).toContainText("Vacaciones");
+    await page.getByRole("link", { name: /12 de septiembre de 2040, Trabajo/ }).click();
+    await expect(day.getByRole("listitem")).toContainText("Nave del servicio según planilla · 14 y 153");
     expect(await page.locator(".employee-month").evaluate((calendar) => calendar.scrollWidth <= calendar.clientWidth)).toBe(true);
   } finally {
     await db.employee.deleteMany({ where: { name } });

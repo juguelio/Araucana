@@ -38,6 +38,7 @@ model User {
   driverProfile DriverProfile?
   driverAbsences DriverAbsence[]
   employee Employee?
+  overnightVehicle Vehicle? @relation("VehicleOvernightDriver")
 }
 
 model Employee {
@@ -65,6 +66,8 @@ model EmployeeDay {
   date       DateTime @db.Date
   status     EmployeeDayStatus
   note       String?
+  sourceActivity String?
+  sourceVehicle  String?
 
   @@id([employeeId, date])
   @@index([date])
@@ -241,6 +244,9 @@ model Vehicle {
   /** CAMIONETA · BUS · UTILITARIO (los utilitarios no se asignan a salidas). */
   kind         String     @default("CAMIONETA")
   notes        String?
+  /// Chofer a cargo de la nave fuera del horario de servicio.
+  overnightDriverId String? @unique
+  overnightDriver User? @relation("VehicleOvernightDriver", fields: [overnightDriverId], references: [id], onDelete: SetNull)
   seats        Seat[]
   schedules    Schedule[]
   scheduleUnits ScheduleUnit[]

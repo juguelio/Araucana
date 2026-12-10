@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { canDeleteManagedUser, canManageManagedUser, canSeeSalary, forcedManagedRole, managedUsersBasePath } from "@/lib/admin/driver-access";
 import { getCurrentAdminOrRedirect, getCurrentDriverManagerOrRedirect } from "@/lib/auth/admin";
-import { toPublicRole } from "@/lib/auth/roles";
+import { isAdminRole, toPublicRole } from "@/lib/auth/roles";
+import { tituloDeNave } from "@/lib/fleet/titulo-de-nave";
 import { isSuperAdmin } from "@/lib/auth/super-admin";
 import { prisma } from "@/lib/db/prisma";
 import { EXPIRY_LABELS, dayKey, expiryDaysLabel, expiryStatus, formatExpiryDay, todayInArgentina } from "@/lib/admin/driver-documents";
@@ -52,7 +53,8 @@ export async function EditManagedUserPage({ id, driversOnly = false, notice }: {
     where: { id },
     select: {
       id: true, email: true, name: true, role: true, isActive: true, monthlySalaryCents: true,
-      driverProfile: { select: { phone: true, documentNumber: true, cuil: true, licenseCategory: true, licenseScope: true, licenseExpiresAt: true, criminalRecordExpiresAt: true } }
+      driverProfile: { select: { phone: true, documentNumber: true, cuil: true, licenseCategory: true, licenseScope: true, licenseExpiresAt: true, criminalRecordExpiresAt: true } },
+      overnightVehicle: { select: { id: true, name: true, internalNumber: true } }
     }
   });
   if (!user || (driversOnly && user.role !== "DRIVER")) notFound();
@@ -93,6 +95,14 @@ export async function EditManagedUserPage({ id, driversOnly = false, notice }: {
           backHref={driversOnly ? "/admin/choferes" : managedUsersBasePath(actor.role)}
         />
       </section>
+      {user.role === "DRIVER" && <section className="plain-card admin-section" aria-labelledby="nave-guarda-nocturna">
+        <h2 id="nave-guarda-nocturna">Nave en guarda nocturna</h2>
+        {user.overnightVehicle
+          ? <p>{isAdminRole(actor.role)
+            ? <Link href={`/admin/naves/${user.overnightVehicle.id}#guarda-nocturna`}>{tituloDeNave(user.overnightVehicle)}</Link>
+            : tituloDeNave(user.overnightVehicle)}</p>
+          : <p className="muted">Sin nave asignada para la noche.</p>}
+      </section>}
       {user.role === "DRIVER" && (
         <section className="plain-card admin-section">
           <h2>Acceso a la cuenta</h2>

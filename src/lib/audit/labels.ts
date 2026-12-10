@@ -107,6 +107,7 @@ const fieldLabels: Record<string, string> = {
   category: "Categoría",
   occurredAt: "Fecha del movimiento",
   vehicleId: "Nave",
+  overnightDriver: "Chofer en guarda nocturna",
   userId: "Persona",
   salaryPeriod: "Período del sueldo",
   notes: "Notas",

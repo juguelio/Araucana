@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { EMPLOYEE_CALENDAR_PATH, EMPLOYEES_PATH, calendarHref } from "@/lib/admin/employee-calendar";
-import { employeeNameSignature, readEmployeeWorkbook } from "@/lib/admin/employee-workbook";
+import { employeeNameSignature, mergeWorkbookDay, readEmployeeWorkbook } from "@/lib/admin/employee-workbook";
 import { getManagedUserRoleName } from "@/lib/admin/users";
 import { recordAudit } from "@/lib/audit/record";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
@@ -71,7 +71,8 @@ export async function importEmployeeWorkbook(previous: EmployeeImportState, form
         return null;
       }
 
-      const rows = new Map<string, Prisma.EmployeeDayCreateManyInput | null>();
+      type ImportedDay = (typeof people)[number]["days"][number];
+      const rows = new Map<string, { employeeId: string; day: ImportedDay } | null>();
       let created = 0;
       for (const { key, name, days, choice } of selected) {
         const employeeId = choice === "new"
@@ -79,21 +80,39 @@ export async function importEmployeeWorkbook(previous: EmployeeImportState, form
           : choice;
         if (choice === "new") created++;
         if (!linkedNames.has(key)) await tx.employeeImportName.create({ data: { nameKey: key, employeeId } });
-        for (const { date, status } of days) {
-          const rowKey = `${employeeId}/${date}`;
+        for (const day of days) {
+          const rowKey = `${employeeId}/${day.date}`;
           const seen = rows.get(rowKey);
-          rows.set(rowKey, seen === undefined ? { employeeId, date: fechaUTC(date)!, status } : seen?.status === status ? seen : null);
+          const merged = mergeWorkbookDay(seen === null ? null : seen?.day, day);
+          rows.set(rowKey, merged ? { employeeId, day: merged } : null);
         }
       }
-      const valid = [...rows.values()].filter((row) => row !== null);
+      const valid = [...rows.values()].flatMap((row) => row ? [{ ...row.day, employeeId: row.employeeId, date: fechaUTC(row.day.date)! }] : []);
       const { count } = await tx.employeeDay.createMany({ data: valid, skipDuplicates: true });
+      const details = valid.filter((row) => row.sourceActivity || row.sourceVehicle);
+      let supplemented = 0;
+      for (let offset = 0; offset < details.length; offset += 1_000) {
+        const batch = details.slice(offset, offset + 1_000).map(({ employeeId, date, sourceActivity, sourceVehicle }) =>
+          Prisma.sql`(${employeeId}, ${date.toISOString().slice(0, 10)}::date, ${sourceActivity}::text, ${sourceVehicle}::text)`);
+        // Una reimportación puede completar datos del Excel en una jornada de trabajo existente.
+        // Las observaciones y los estados guardados en el CRM conservan su prioridad.
+        supplemented += await tx.$executeRaw`
+          UPDATE "EmployeeDay" AS jornada
+          SET "sourceActivity" = COALESCE(jornada."sourceActivity", planilla.actividad),
+              "sourceVehicle" = COALESCE(jornada."sourceVehicle", planilla.nave)
+          FROM (VALUES ${Prisma.join(batch)}) AS planilla(empleado, fecha, actividad, nave)
+          WHERE jornada."employeeId" = planilla.empleado AND jornada."date" = planilla.fecha AND jornada.status = 'WORK'
+          AND ((jornada."sourceActivity" IS NULL AND planilla.actividad IS NOT NULL)
+            OR (jornada."sourceVehicle" IS NULL AND planilla.nave IS NOT NULL))
+        `;
+      }
       const preserved = valid.length - count;
       const conflicts = rows.size - valid.length;
       await recordAudit(tx, {
         actor, action: "IMPORT", entity: "EMPLOYEE",
-        summary: `${count} jornadas importadas, ${created} fichas creadas, ${preserved} jornadas existentes conservadas`
+        summary: `${count} jornadas importadas, ${created} fichas creadas, ${preserved} jornadas existentes conservadas, ${supplemented} detalles completados`
       });
-      return { count, created, preserved, conflicts };
+      return { count, created, preserved, conflicts, supplemented };
     }, { timeout: 25_000 });
     if (!result) return { ...previous, message: "Las fichas vinculadas cambiaron. Revisá el archivo de nuevo." };
     revalidatePath(EMPLOYEE_CALENDAR_PATH);
@@ -101,6 +120,7 @@ export async function importEmployeeWorkbook(previous: EmployeeImportState, form
     const notice = [
       `Jornadas importadas: ${result.count}. Fichas nuevas: ${result.created}.`,
       result.preserved ? `Jornadas existentes conservadas: ${result.preserved}.` : "",
+      result.supplemented ? `Jornadas con actividad o nave completadas: ${result.supplemented}.` : "",
       result.conflicts ? `Días con estados contradictorios omitidos: ${result.conflicts}.` : "",
       choices.length > selected.length ? `Nombres omitidos: ${choices.length - selected.length}.` : ""
     ].filter(Boolean).join(" ");

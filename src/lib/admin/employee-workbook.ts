@@ -8,7 +8,12 @@ const months = [
   "agosto", "septiembre", "octubre", "noviembre", "diciembre"
 ];
 
-type WorkbookDay = { date: string; status: Exclude<EmployeeDayStatus, "UNSET"> };
+type WorkbookDay = {
+  date: string;
+  status: Exclude<EmployeeDayStatus, "UNSET">;
+  sourceActivity: string | null;
+  sourceVehicle: string | null;
+};
 type WorkbookEmployee = { key: string; name: string; days: WorkbookDay[] };
 
 function cellValue(value: ExcelJS.CellValue): unknown {
@@ -47,10 +52,22 @@ export function employeeNameSignature(name: string) {
   return (normalizarNombre(name).match(/[a-z\d]+/g) ?? []).sort().join(" ");
 }
 
+export function mergeWorkbookDay(existing: WorkbookDay | null | undefined, incoming: WorkbookDay): WorkbookDay | null {
+  if (existing === undefined) return incoming;
+  if (existing?.status !== incoming.status) return null;
+  const combine = (first: string | null, second: string | null, limit: number) =>
+    [...new Set([first, second].filter(Boolean))].join(" · ").slice(0, limit) || null;
+  return {
+    ...existing,
+    sourceActivity: combine(existing.sourceActivity, incoming.sourceActivity, 500),
+    sourceVehicle: combine(existing.sourceVehicle, incoming.sourceVehicle, 120)
+  };
+}
+
 export async function readEmployeeWorkbook(buffer: Buffer) {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer as unknown as Parameters<typeof workbook.xlsx.load>[0]);
-  const groups = new Map<string, { name: string; days: Map<string, WorkbookDay["status"] | null>; ambiguous: boolean }>();
+  const groups = new Map<string, { name: string; days: Map<string, WorkbookDay | null>; ambiguous: boolean }>();
   const skipped = { unnamed: 0, date: 0, activity: 0, conflicting: 0 };
   const ambiguousNames: string[] = [];
   const periods = new Set<string>();
@@ -61,7 +78,7 @@ export async function readEmployeeWorkbook(buffer: Buffer) {
     const monthIndex = tab ? months.indexOf(tab[1]) : -1;
     if (!tab || monthIndex < 0) continue;
     const period = `${tab[2]}-${String(monthIndex + 1).padStart(2, "0")}`;
-    const columns = new Map<number, { key: string; name: string; header: number }>();
+    const columns = new Map<number, { key: string; name: string; header: number; vehicleColumn?: number }>();
     const blocksByName = new Map<string, number>();
 
     sheet.eachRow((row, rowNumber) => {
@@ -70,7 +87,16 @@ export async function readEmployeeWorkbook(buffer: Buffer) {
             && /^(viajes?|trabajo|actividad)$/.test(normalizarNombre(cellValue(row.getCell(col + 1).value)))) {
           const heading = textValue(cellValue(sheet.getCell(rowNumber - 1, col).value));
           const name = heading.replace(/\s+\p{L}+\s+\d{4}\s*$/u, "").trim();
-          columns.set(col, { key: normalizarNombre(name), name, header: rowNumber });
+          let vehicleColumn: number | undefined;
+          for (let index = col + 2; index <= Math.min(row.cellCount, col + 6); index++) {
+            const header = normalizarNombre(cellValue(row.getCell(index).value));
+            if (header === "fecha") break;
+            if (/^(vehiculo|nave|unidad)$/.test(header)) {
+              vehicleColumn = index;
+              break;
+            }
+          }
+          columns.set(col, { key: normalizarNombre(name), name, header: rowNumber, vehicleColumn });
         }
       });
 
@@ -92,8 +118,14 @@ export async function readEmployeeWorkbook(buffer: Buffer) {
         const seenBlock = blocksByName.get(block.key);
         if (seenBlock !== undefined && seenBlock !== blockId) group.ambiguous = true;
         blocksByName.set(block.key, blockId);
-        const prior = group.days.get(date);
-        group.days.set(date, prior === undefined || prior === status ? status : null);
+        const vehicle = block.vehicleColumn ? cellValue(row.getCell(block.vehicleColumn).value) : null;
+        const label = typeof vehicle === "number" ? String(vehicle) : textValue(vehicle);
+        group.days.set(date, mergeWorkbookDay(group.days.get(date), {
+          date,
+          status,
+          sourceActivity: status === "WORK" ? activity.slice(0, 500) : null,
+          sourceVehicle: status === "WORK" ? label.slice(0, 120) || null : null
+        }));
       }
     });
   }
@@ -105,8 +137,8 @@ export async function readEmployeeWorkbook(buffer: Buffer) {
       continue;
     }
     const days: WorkbookDay[] = [];
-    for (const [date, status] of group.days) {
-      if (status) days.push({ date, status });
+    for (const day of group.days.values()) {
+      if (day) days.push(day);
       else skipped.conflicting++;
     }
     if (days.length) people.push({ key, name: group.name, days });

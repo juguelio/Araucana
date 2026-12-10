@@ -2,12 +2,14 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
+import { AdminSubmitButton } from "../../form-ui";
 import { formatCurrency } from "@/lib/admin/salary";
 import { complianceLabel, formatoFecha, vencimientosOrdenados } from "@/lib/vehicles/compliance";
 import { AREA_LABEL, GRAVEDAD_LABEL, contarPorArea, filtrarRecorridos, resumenDeDanios } from "@/lib/vehicles/ficha";
 import { checksGuardados, resumenDePlanilla } from "@/lib/vehicles/service-sheet";
 import { CabeceraDeNave, SinDatos, cargarNave, diaUtc, fechaDeRecorrido, hrefDeNave, nombreDeNave } from "./ficha-de-nave";
 import { cargarRecorridos } from "./datos";
+import { guardarGuardaNocturna } from "./guarda-nocturna";
 
 type FichaDeNaveProps = {
   params: Promise<{ id: string }>;
@@ -25,11 +27,16 @@ export default async function FichaDeNavePage({ params, searchParams }: FichaDeN
   const hoy = new Date();
   const nave = await cargarNave(id);
 
-  const [recorridos, danios, arreglos, planillas] = await Promise.all([
+  const [recorridos, danios, arreglos, planillas, choferes] = await Promise.all([
     cargarRecorridos(id),
     prisma.vehicleDamage.findMany({ where: { vehicleId: id }, orderBy: { occurredAt: "desc" } }),
     prisma.accountingEntry.findMany({ where: { vehicleId: id, category: "REPAIR" }, orderBy: { occurredAt: "desc" } }),
-    prisma.vehicleServiceSheet.findMany({ where: { vehicleId: id }, orderBy: { servicedAt: "desc" }, take: 2 })
+    prisma.vehicleServiceSheet.findMany({ where: { vehicleId: id }, orderBy: { servicedAt: "desc" }, take: 2 }),
+    prisma.user.findMany({
+      where: { OR: [{ role: "DRIVER", isActive: true }, ...(nave.overnightDriverId ? [{ id: nave.overnightDriverId }] : [])] },
+      select: { id: true, name: true, email: true, overnightVehicle: { select: { id: true, name: true, internalNumber: true } } },
+      orderBy: { name: "asc" }
+    })
   ]);
 
   const proximos = filtrarRecorridos(recorridos, "proximos", null, hoy);
@@ -48,6 +55,24 @@ export default async function FichaDeNavePage({ params, searchParams }: FichaDeN
   return (
     <AdminShell role={sessionUser.role} title={nombreDeNave(nave)} eyebrow="Naves" notice={notice}>
       <CabeceraDeNave nave={nave} seccion="resumen" hoy={hoy} />
+
+      <section id="guarda-nocturna" className="plain-card admin-section" aria-labelledby="titulo-guarda-nocturna">
+        <h2 id="titulo-guarda-nocturna">Guarda nocturna</h2>
+        <form className="admin-form-grid" action={guardarGuardaNocturna.bind(null, id, nave.overnightDriverId)}>
+          <label className="span-2">Chofer que se lleva la nave a la casa
+            <select key={nave.overnightDriverId ?? "libre"} name="overnightDriverId" defaultValue={nave.overnightDriverId ?? ""}>
+              <option value="">Sin chofer asignado</option>
+              {choferes.map((chofer) => {
+                const ocupada = chofer.overnightVehicle && chofer.overnightVehicle.id !== id ? chofer.overnightVehicle : null;
+                return <option key={chofer.id} value={chofer.id} disabled={Boolean(ocupada)}>
+                  {chofer.name || chofer.email}{ocupada ? ` · ${nombreDeNave(ocupada)}` : ""}
+                </option>;
+              })}
+            </select>
+          </label>
+          <div className="form-actions"><AdminSubmitButton>Guardar asignación</AdminSubmitButton></div>
+        </form>
+      </section>
 
       <section className="nave-panel" aria-label="Opciones de la nave">
         <Link className="admin-card nave-opcion" href={hrefDeNave(id, "recorridos")}>

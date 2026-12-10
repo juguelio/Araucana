@@ -37,7 +37,7 @@ export default async function EmployeeCalendarPage({
   const filters: Record<string, string> = employee ? { empleado: employee.id } : {};
   const records = await prisma.employeeDay.findMany({
     where: { date: month.range, status: { not: "UNSET" }, ...(employee ? { employeeId: employee.id } : {}) },
-    select: { date: true, status: true, note: true, employee: { select: { id: true, name: true } } },
+    select: { date: true, status: true, note: true, sourceActivity: true, sourceVehicle: true, employee: { select: { id: true, name: true } } },
     orderBy: { employee: { name: "asc" } }
   });
   const byDate = new Map<string, typeof records>();
@@ -101,9 +101,14 @@ export default async function EmployeeCalendarPage({
         <h2>{selectedDate}</h2>
         <div className="employee-day-layout">
           <div>
-            {selectedDays.length ? <ul className="employee-day-list">{selectedDays.map(({ employee: person, status, note }) =>
+            {selectedDays.length ? <ul className="employee-day-list">{selectedDays.map(({ employee: person, status, note, sourceActivity, sourceVehicle }) =>
               <li key={person.id}>
-                <div><strong>{person.name}</strong>{note && <small>{note}</small>}</div>
+                <div>
+                  <strong>{person.name}</strong>
+                  {status === "WORK" && sourceActivity && <small>{sourceActivity}</small>}
+                  {status === "WORK" && sourceVehicle && <small>Nave del servicio según planilla · {sourceVehicle}</small>}
+                  {note && <small>{note}</small>}
+                </div>
                 <span className="employee-state" data-state={status}>{employeeDayLabels[status]}</span>
                 <Link className="ghost-button" href={dayLink(month.selected, person.id)} aria-label={`Editar jornada de ${person.name}`}>Editar</Link>
               </li>)}</ul> : <p className="muted">No hay jornadas registradas para esta fecha.</p>}
