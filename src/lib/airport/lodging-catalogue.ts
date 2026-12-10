@@ -3,6 +3,7 @@ import catalogue from "./data/sma-lodgings.json";
 import complementary from "./data/sma-lodgings-complementary.json";
 import imported from "./data/sma-lodgings-imported.json";
 import fishing from "./data/sma-fishing-lodgings.json";
+import additional from "./data/sma-lodgings-additional.json";
 import { airportSearchLocality, intersectionStreets, isIntersectionQuery, normalizePlaceText, splitPlaceQuery } from "./place-search-area";
 import type { AirportPlaceSuggestion } from "./place-suggestions";
 
@@ -21,13 +22,19 @@ const municipalIds = new Set(municipalLodgings.map(({ id }) => id));
 export const complementaryLodgings = unlistedLodgings(complementary.lodgings, municipalIds);
 export const catalogueLodgings: CatalogueLodging[] = [
   ...municipalLodgings, ...complementaryLodgings, ...complementary.establishments,
-  ...complementary.previouslyListed.filter(({ id }) => !municipalIds.has(id)), ...imported.lodgings, ...fishing.lodgings
+  ...complementary.previouslyListed.filter(({ id }) => !municipalIds.has(id)), ...imported.lodgings, ...fishing.lodgings, ...additional.lodgings
 ];
-export type CatalogueLodging = { id: string; name: string; type: string; zone: string; address: string; sourceUrl: string; point?: number[]; coordinateSourceUrl?: string };
+export type CatalogueLodging = { id: string; name: string; type: string; zone: string; address: string; sourceUrl: string; point?: number[] | null; coordinateSourceUrl?: string; source?: "directory"; notice?: string };
 
 export function municipalLodgingSuggestion(lodging: CatalogueLodging): AirportPlaceSuggestion {
   const location = getVerifiedLodgingLocation(lodging);
   const label = `${lodgingDisplayName(lodging)}, ${[lodging.address, lodging.zone, lodging.type].filter(Boolean).join(" · ")}`;
+  if (lodging.source === "directory") {
+    return { label, lodgingId: lodging.id, source: "directory", point: lodging.point as [number, number] ?? null,
+      approximate: true, precision: lodging.point ? "interpolated" : "none", locationMatch: "establishment",
+      detail: lodging.notice ?? (lodging.point ? "Referencia de alojamiento. Confirmá la entrada en el mapa." : "Confirmá la entrada en el mapa."),
+      coordinateSourceUrl: lodging.sourceUrl };
+  }
   if (fishing.lodgings.some(entry => entry.id === lodging.id)) {
     return { label, lodgingId: lodging.id, source: "establishment", point: lodging.point as [number, number] ?? null,
       approximate: true, precision: lodging.point ? "interpolated" : "none", locationMatch: "establishment",
@@ -42,6 +49,7 @@ export function municipalLodgingSuggestion(lodging: CatalogueLodging): AirportPl
   return {
     label,
     lodgingId: lodging.id, source: lodging.id.startsWith("local-") ? "establishment" : "municipal", point: location?.point ?? null, approximate: true,
+    ...(lodging.notice ? { detail: lodging.notice } : {}),
     precision: location?.precision ?? "none",
     ...(location ? { locationMatch: location.locationMatch, coordinateSourceUrl: location.sourceUrl } : {})
   };
@@ -117,7 +125,8 @@ function commercialNameFor(lodging: CatalogueLodging) {
 export function lodgingDisplayName(lodging: CatalogueLodging) {
   return commercialNameFor(lodging)?.displayName ?? lodging.name;
 }
-const importedAliases: Record<string, string[]> = { ...imported.aliases, ...fishing.aliases };
+const importedAliases: Record<string, string[]> = Object.fromEntries([...new Set([...Object.keys(imported.aliases), ...Object.keys(fishing.aliases), ...Object.keys(additional.aliases)])]
+  .map(id => [id, [...((imported.aliases as Record<string, string[]>)[id] ?? []), ...((fishing.aliases as Record<string, string[]>)[id] ?? []), ...((additional.aliases as Record<string, string[]>)[id] ?? [])]]));
 const indexed = catalogueLodgings.map((lodging) => ({
   lodging,
   names: [...new Set([lodging.name, lodgingDisplayName(lodging), ...(importedAliases[lodging.id] ?? []),

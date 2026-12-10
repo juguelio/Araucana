@@ -1,0 +1,2994 @@
+{
+  "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamientos.html",
+  "checkedOn": "2026-12-09",
+  "listedCount": 341,
+  "reviewedCount": 341,
+  "matchedListings": 139,
+  "description": "Datos públicos de nombres y domicilios. Los puntos se conservan sólo cuando la ubicación de la ficha coincide con sus metadatos estructurados del mismo establecimiento y está dentro de la región. Son referencias aproximadas, requieren confirmar entrada. Los alias enlazados conservan el marcador revisado del catálogo original.",
+  "lodgings": [
+    {
+      "id": "local-wa-04bb4713c899",
+      "name": "Noscohue",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/meliquina/cabanas-noscohue.html",
+      "point": [
+        -40.3863048535,
+        -71.2402707338
+      ]
+    },
+    {
+      "id": "local-wa-069027894e70",
+      "name": "Korrontea",
+      "type": "Alquiler Turístico Temporario",
+      "address": "A metros del río y del lago",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamientos-korrontea.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-0a93113e54b8",
+      "name": "Paraíso Casa de Montaña Hotel & Spa",
+      "type": "Hotel",
+      "address": "Calle Paraíso s/n   Barrio Paraje El Ensueño",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/hotel-paraiso-casa-de-montana-spa.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-0d331cdebdd3",
+      "name": "Ruca",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Quela 447",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-ruca.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-0e9bb7f31300",
+      "name": "La Espejada",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Potrero Alto- Barrio Privado La Jauria Lote 9",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/propiedades-la-espejada.html",
+      "point": [
+        -40.133211,
+        -71.2637744
+      ]
+    },
+    {
+      "id": "local-wa-0eec9225d3d7",
+      "name": "Vado de Pancho",
+      "type": "Alquiler Turístico Temporario",
+      "address": "a 3,5 km de Villa Lago Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/camping-vado-de-pancho.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-1556157de320",
+      "name": "Albar",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Tte. Ramayón 845",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-albar.html",
+      "point": [
+        -40.1526196,
+        -71.3456583
+      ]
+    },
+    {
+      "id": "local-wa-177d3d074211",
+      "name": "Departamento Villegas",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Villegas 393",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/propiedades-departamento-villegas.html",
+      "point": [
+        -40.1597404,
+        -71.3558884
+      ]
+    },
+    {
+      "id": "local-wa-19c002a2799a",
+      "name": "Amancio Hotel y Cabañas",
+      "type": "Hotel",
+      "address": "Villa Lago Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/hotel-amancio-hotel-y-cabanas.html",
+      "point": [
+        -40.3793830172,
+        -71.2619318961
+      ]
+    },
+    {
+      "id": "local-wa-1aefe47a1c21",
+      "name": "Cabañas El Montañes",
+      "type": "Cabañas",
+      "address": "Villa Lago Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamiento-cabanas-el-montanes.html",
+      "point": [
+        -40.3826060679,
+        -71.2597403528
+      ]
+    },
+    {
+      "id": "local-wa-1b1851dece29",
+      "name": "Edificio Roca",
+      "type": "Alquiler Turístico Temporario",
+      "address": "General Roca 251 - Dto 207",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-edificio-roca.html",
+      "point": [
+        -40.1585412248,
+        -71.3587923534
+      ]
+    },
+    {
+      "id": "local-wa-1c53e93c9cea",
+      "name": "El Silencio",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Estancia Miralejos lote 31",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/propiedades-el-silencio.html",
+      "point": [
+        -40.1619218311,
+        -71.2840002961
+      ]
+    },
+    {
+      "id": "local-wa-21786829b119",
+      "name": "Cabaña Melihue",
+      "type": "Cabañas",
+      "address": "Lago Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/meliquina/cabanas-melihue.html",
+      "point": [
+        -40.373906665,
+        -71.2573885918
+      ]
+    },
+    {
+      "id": "local-wa-227c21eb9c00",
+      "name": "Alquileres Orly Departamentos",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Rioja 26 esq ruta 40 - Centro comercial de La Cascada",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquilertemporario-orly.html",
+      "point": [
+        -40.1374951,
+        -71.2901734
+      ]
+    },
+    {
+      "id": "local-wa-263e0ecaf541",
+      "name": "Alma",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Las Pendientes 121",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/propiedades-alma.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-26644f580897",
+      "name": "Mountain House S",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Villa Lago Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamiento-mountain-house-s.html",
+      "point": [
+        -40.3981043055,
+        -71.2430603988
+      ]
+    },
+    {
+      "id": "local-wa-28b5075fe839",
+      "name": "Las Mutisias Apartments",
+      "type": "Apart Hoteles",
+      "address": "General Villegas 1125",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamientos-las-mutisias-apartments.html",
+      "point": [
+        -40.1565466,
+        -71.3460017
+      ]
+    },
+    {
+      "id": "local-wa-299b1312ab9a",
+      "name": "Huepull",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Calle 7 a 200 mts de la Ruta 63",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamientos-huepull.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-2bb6cad74aed",
+      "name": "Cabañas Wirkaleufu",
+      "type": "Cabañas",
+      "address": "Villa Río Hermoso - Camino a 7 Lagos",
+      "zone": "Río Hermoso",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-wirkaleufu.html",
+      "point": [
+        -40.3087153405,
+        -71.381124258
+      ]
+    },
+    {
+      "id": "local-wa-2eacca798691",
+      "name": "Camino al Sur",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Mariano Moreno 859 Piso 2 Dpto. 24",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-camino-al-sur.html",
+      "point": [
+        -40.1584665,
+        -71.3533565
+      ]
+    },
+    {
+      "id": "local-wa-3206b6e81225",
+      "name": "Aliwen",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Calderon 925",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-aliwen.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-32999",
+      "name": "La Lomada",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Oasis 73",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-la-lomada.html",
+      "point": [
+        -40.153124,
+        -71.32861
+      ]
+    },
+    {
+      "id": "local-wa-33793",
+      "name": "Cabañas Quilquihue",
+      "type": "Cabañas",
+      "address": "Virgen de las Nieves 180",
+      "zone": "Lago Lolog y Villa Quilquihue",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-quilquihue.html",
+      "point": [
+        -40.154915,
+        -71.339652
+      ]
+    },
+    {
+      "id": "local-wa-3391571d6d87",
+      "name": "Casa Quillen 1",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Mariano Moreno 1059",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-casa-quillen-1.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-36592",
+      "name": "Cabaña Las Gaias",
+      "type": "Cabañas",
+      "address": "Las Pendientes",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-las-gaias.html",
+      "point": [
+        -40.194847767,
+        -71.30197227
+      ]
+    },
+    {
+      "id": "local-wa-36913",
+      "name": "Los Cerezos",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Av. Koessler 2050",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-los-cerezos.html",
+      "point": [
+        -40.153567,
+        -71.335584
+      ]
+    },
+    {
+      "id": "local-wa-379c13169b5c",
+      "name": "Cabañas Bosque Nevado",
+      "type": "Cabañas",
+      "address": "Las Pendientes Cerro Chapelco Lote 111",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamiento-bosque-nevado.html",
+      "point": [
+        -40.1957918,
+        -71.2982353
+      ]
+    },
+    {
+      "id": "local-wa-37dd818ae0f4",
+      "name": "Hotel de Montaña Encanto del Lolog",
+      "type": "Hotel",
+      "address": "Raulí 108",
+      "zone": "Lago Lolog y Villa Quilquihue",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/hosteria-encanto-del-lolog.html",
+      "point": [
+        -40.0607618,
+        -71.3107052
+      ]
+    },
+    {
+      "id": "local-wa-3846511762bf",
+      "name": "Río Hermoso Hotel de Montaña",
+      "type": "Hotel",
+      "address": "Ruta 63 Km. 67 - Paraje Río Hermoso",
+      "zone": "Río Hermoso",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/hotel-rio-hermoso-hotel-de-montana.html",
+      "point": [
+        -40.321275,
+        -71.369684
+      ]
+    },
+    {
+      "id": "local-wa-39ea3410b8d9",
+      "name": "Las Rucas",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Pasaje Ruca Ñire 97. B° Kumelkayen",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-las-rucas.html",
+      "point": [
+        -40.1496688,
+        -71.3272389
+      ]
+    },
+    {
+      "id": "local-wa-3a29495dec7a",
+      "name": "Casa de Piedra Cabañas & Spa",
+      "type": "Cabañas",
+      "address": "La Pendientes UF 13",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamiento-casa-de-piedra.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-3a5e5fda199d",
+      "name": "Hostería Meliquina",
+      "type": "Hosterias",
+      "address": "Villa Lago Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamientos-hosteria-meliquina.html",
+      "point": [
+        -40.3857099233,
+        -71.2463035582
+      ]
+    },
+    {
+      "id": "local-wa-3c4eeb548c8d",
+      "name": "Aroma de Hogar",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Callejón de GinGins 1376",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-aroma-hogar.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-41084",
+      "name": "Las Murras Cabañas",
+      "type": "Cabañas",
+      "address": "Las Pendientes",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-las-murras-ski.html",
+      "point": [
+        -40.1980192604,
+        -71.3190364838
+      ]
+    },
+    {
+      "id": "local-wa-41717",
+      "name": "Kumelkan Complejo Turístico",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Guillermo Vieiro Y Quillen 133",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-kumelkan-complejo-turistico.html",
+      "point": [
+        -40.139229,
+        -71.293223
+      ]
+    },
+    {
+      "id": "local-wa-42210",
+      "name": "Casas Estancia Miralejos",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Estancia Miralejos",
+      "zone": "Alrededores de San Martín de los Andes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/casas-estancia-miralejos.html",
+      "point": null,
+      "notice": "Ubicación pendiente de verificar. Marcá la entrada en el mapa."
+    },
+    {
+      "id": "local-wa-42533",
+      "name": "El Viejo Peral Departamentos",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Av. Koessler 1566",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-el-viejo-peral.html",
+      "point": [
+        -40.153971,
+        -71.340471
+      ]
+    },
+    {
+      "id": "local-wa-427",
+      "name": "A.C.A. Ctro Tur San Martín de los Andes",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Av. Koessler 2175",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-aca.html",
+      "point": [
+        -40.153543,
+        -71.333473
+      ]
+    },
+    {
+      "id": "local-wa-44bd2bef9109",
+      "name": "Tiny House By Calve con vista al Cerro",
+      "type": "Alquiler Turístico Temporario",
+      "address": "La reserva",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/propiedades-tiny-house-by-calve.html",
+      "point": [
+        -40.1197827186,
+        -71.3142299652
+      ]
+    },
+    {
+      "id": "local-wa-46649",
+      "name": "Cabañas Rancho Aparte",
+      "type": "Apart Hoteles",
+      "address": "Lago Lolog",
+      "zone": "Lago Lolog y Villa Quilquihue",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-rancho-aparte.html",
+      "point": [
+        -40.0695988403,
+        -71.3168799877
+      ]
+    },
+    {
+      "id": "local-wa-47276",
+      "name": "Cabañas Nepenpiren",
+      "type": "Cabañas",
+      "address": "Las Pendientes",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-nepenpiren.html",
+      "point": [
+        -40.195593532,
+        -71.3036727905
+      ]
+    },
+    {
+      "id": "local-wa-4728b09e6d06",
+      "name": "Rucachaw",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Peninsula Lago Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamientos-rucachaw.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-47366",
+      "name": "Cabañas Antu - Hue Sur",
+      "type": "Cabañas",
+      "address": "Rivadavia 1186",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-antu-hue-sur.html",
+      "point": [
+        -40.162512,
+        -71.352592
+      ]
+    },
+    {
+      "id": "local-wa-47478",
+      "name": "Abedul Apartamentos",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Villegas 453",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-abedul-patagonia.html",
+      "point": [
+        -40.159424,
+        -71.354853
+      ]
+    },
+    {
+      "id": "local-wa-4894a60593c5",
+      "name": "Cabañas Peumahue",
+      "type": "Cabañas",
+      "address": "calle 12 s/n Villa Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/villalagomeliquina/cabanas-peumahue.html",
+      "point": [
+        -40.3904327953,
+        -71.2487104964
+      ]
+    },
+    {
+      "id": "local-wa-4a9e98d7cebf",
+      "name": "Monoambiente Malbec",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Villegas 1270",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-edificio-malbec.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-4dbbd8f1f0e1",
+      "name": "Hostel Refugio de Montaña",
+      "type": "Albergues - Hostel",
+      "address": "Tte. Coronel Pérez 860",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/hostel-refugio-de-montana.html",
+      "point": [
+        -40.1579801,
+        -71.351974
+      ]
+    },
+    {
+      "id": "local-wa-4f1624181af9",
+      "name": "Domo El Cipresal",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Ruta 40 km 2206",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/propiedades-domo-fiofio.html",
+      "point": [
+        -40.1819977,
+        -71.3855258
+      ]
+    },
+    {
+      "id": "local-wa-51778",
+      "name": "Barrancas de Quilquihue",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Lago Lolog - Loteo Quilquihue",
+      "zone": "Lago Lolog y Villa Quilquihue",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-barrancas-de-quilquihue.html",
+      "point": [
+        -40.0680593763,
+        -71.307913363
+      ]
+    },
+    {
+      "id": "local-wa-5312cda3fc52",
+      "name": "Rincón del Arroyo",
+      "type": "Alquiler Turístico Temporario",
+      "address": "A orillas del arroyo",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-rincon-del-arroyo.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-538cc2de84e6",
+      "name": "Cabaña Costa del Arroyo",
+      "type": "Cabañas",
+      "address": "Los Tordos 430",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-costa-del-arroyo.html",
+      "point": [
+        -40.1311793349,
+        -71.2980347872
+      ]
+    },
+    {
+      "id": "local-wa-54008",
+      "name": "El Refugio de Montaña",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Las Pendientes",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-el-refugio-de-montana.html",
+      "point": [
+        -40.195747,
+        -71.298457
+      ]
+    },
+    {
+      "id": "local-wa-5408ada8fd66",
+      "name": "Dharma",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Villegas 725",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-dharma.html",
+      "point": [
+        -40.1583002,
+        -71.3514141
+      ]
+    },
+    {
+      "id": "local-wa-55136",
+      "name": "Ruta 63",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Ruta 63 y cruce Arroyo del Pino, Villa Lago Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-ruta-63.html",
+      "point": [
+        -40.384366,
+        -71.248474
+      ]
+    },
+    {
+      "id": "local-wa-55143",
+      "name": "Cabañas Santa Irene",
+      "type": "Cabañas",
+      "address": "Villa Lago Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-santa-irene.html",
+      "point": [
+        -40.3919076038,
+        -71.240431834
+      ]
+    },
+    {
+      "id": "local-wa-55fb83ea3215",
+      "name": "La Morada SMA",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Paseo del Pionero 182",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-la-morada-sma.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-5606b910d391",
+      "name": "Cinco Sentidos Hostería",
+      "type": "Hosterias",
+      "address": "Ruta Provincial 63 A 1200mts del lago",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamiento-cinco-sentidos-hosteria.html",
+      "point": [
+        -40.3861632,
+        -71.2481503
+      ]
+    },
+    {
+      "id": "local-wa-56687",
+      "name": "Cabaña Maitenes de Lolog",
+      "type": "Cabañas",
+      "address": "Lago Lolog",
+      "zone": "Lago Lolog y Villa Quilquihue",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-maitenes-de-lolog.html",
+      "point": [
+        -40.0604641779,
+        -71.3068136573
+      ]
+    },
+    {
+      "id": "local-wa-5714b9a5ce6e",
+      "name": "Casa Lago Meliquina",
+      "type": "Alquiler Turístico Temporario",
+      "address": "L. Meliquina a 33 Km. de S.M. Andes",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-casa-en-lago-meliquina.html",
+      "point": [
+        -40.3400349918,
+        -71.3410574198
+      ]
+    },
+    {
+      "id": "local-wa-59869",
+      "name": "Camino a la Patagonia",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Ramayón 855 Dto. 18",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-camino-a-la-patagonia.html",
+      "point": [
+        -40.1552622571,
+        -71.344449972
+      ]
+    },
+    {
+      "id": "local-wa-59892",
+      "name": "Antu Cuyen",
+      "type": "Alquiler Turístico Temporario",
+      "address": "General Roca 1343",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamento-antu-cuyen.html",
+      "point": [
+        -40.15364,
+        -71.34444
+      ]
+    },
+    {
+      "id": "local-wa-59896",
+      "name": "Departamentos Umain Plaza",
+      "type": "Alquiler Turístico Temporario",
+      "address": "General Villegas 1060",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-umain-plaza.html",
+      "point": [
+        -40.1567153,
+        -71.3471338
+      ]
+    },
+    {
+      "id": "local-wa-59902",
+      "name": "Karma",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Villegas 725",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-de-alquiler-temporario-karma.html",
+      "point": [
+        -40.1572103,
+        -71.3524436
+      ]
+    },
+    {
+      "id": "local-wa-59908",
+      "name": "Cabaña los Guindos (antes La Colella)",
+      "type": "Cabañas",
+      "address": "Villegas 537",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabana-los-guindos.html",
+      "point": [
+        -40.1591782,
+        -71.3537634
+      ]
+    },
+    {
+      "id": "local-wa-59909",
+      "name": "Cabañas Cuatro Estaciones",
+      "type": "Cabañas",
+      "address": "Coronel Diaz 950",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-cuatro-estaciones.html",
+      "point": [
+        -40.1602383,
+        -71.3566892
+      ]
+    },
+    {
+      "id": "local-wa-5c1b63e5bcbd",
+      "name": "Tu Cabaña",
+      "type": "Cabañas",
+      "address": "Teniente Coronel Perez 346",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/propiedades-tu-cabana.html",
+      "point": [
+        -40.1528422281,
+        -71.3545866497
+      ]
+    },
+    {
+      "id": "local-wa-5d837f38b720",
+      "name": "Departamentos Vistas Al Chapelco",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Ruta Prov. 48 y Perito Moreno",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-vistas-al-chapelco.html",
+      "point": [
+        -40.146774,
+        -71.332501
+      ]
+    },
+    {
+      "id": "local-wa-5f74a7c9853e",
+      "name": "Mi Refugio Casa Alquiler",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Lote 6 Manzana XXXIII Villa Rio Quilquihue",
+      "zone": "Lago Lolog y Villa Quilquihue",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/propiedades-mi-refugio.html",
+      "point": [
+        -40.0674723181,
+        -71.3143157959
+      ]
+    },
+    {
+      "id": "local-wa-60f6c2473608",
+      "name": "Cabañas Ganesh",
+      "type": "Cabañas",
+      "address": "Ruta 63 Km, 1500",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamiento-ganesh.html",
+      "point": [
+        -40.3924867,
+        -71.2410536
+      ]
+    },
+    {
+      "id": "local-wa-61097",
+      "name": "Dandelion",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Las Pendientes",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-dandelion.html",
+      "point": [
+        -40.1940902,
+        -71.299099
+      ]
+    },
+    {
+      "id": "local-wa-61208d179cbb",
+      "name": "Loi Suites Chapelco Golf Resort & Spa",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Ruta Nacional 234 Km 57.5",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/hotel-loi-suites-chapelco-golf-resort-spa.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-61317",
+      "name": "Ayres de los Andes",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Georg Miciu 67, Entre Lola Mora y Rp 40",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-alquiler-temporario-ayres-de-los-andes.html",
+      "point": [
+        -40.1369253,
+        -71.2920484
+      ]
+    },
+    {
+      "id": "local-wa-61324",
+      "name": "Del Encuentro",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Cap Drury 551",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-del-encuentro.html",
+      "point": [
+        -40.1549171,
+        -71.35164
+      ]
+    },
+    {
+      "id": "local-wa-61604",
+      "name": "Cabaña del Arbol",
+      "type": "Cabañas",
+      "address": "Callejon de Creide Lote 6 Manzana G",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-del-arbol.html",
+      "point": [
+        -40.1190593236,
+        -71.2450826168
+      ]
+    },
+    {
+      "id": "local-wa-61691",
+      "name": "Departamento Céntrico de 1 Dormitorio Adventure",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Perito Moreno 946",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-adventure.html",
+      "point": [
+        -40.1541263,
+        -71.3502653
+      ]
+    },
+    {
+      "id": "local-wa-61897",
+      "name": "Cabañas Rincón de la Vega",
+      "type": "Cabañas",
+      "address": "Lola Mora 455",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-rincon-de-la-vega.html",
+      "point": [
+        -40.1356603444,
+        -71.2915010937
+      ]
+    },
+    {
+      "id": "local-wa-61931",
+      "name": "Cabaña Pichi Ruka",
+      "type": "Cabañas",
+      "address": "Ruta 40 km 2206",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/propiedades-cabana-pichi-ruka.html",
+      "point": [
+        -40.1819977,
+        -71.3855258
+      ]
+    },
+    {
+      "id": "local-wa-62030",
+      "name": "Cabañas Espacio Bandurrias",
+      "type": "Cabañas",
+      "address": "Georg Miciu 535",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-espacio-bandurrias.html",
+      "point": [
+        -40.1320349,
+        -71.2983048
+      ]
+    },
+    {
+      "id": "local-wa-62177",
+      "name": "La Inesita",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Juez Del Valle 1074",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-la-inesita.html",
+      "point": [
+        -40.162117,
+        -71.3572364
+      ]
+    },
+    {
+      "id": "local-wa-621b32c3620b",
+      "name": "Casona en la Montaña",
+      "type": "Alquiler Turístico Temporario",
+      "address": "San Martín de los andes",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/propiedades-casona-en-la-montana.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-62360",
+      "name": "Cabañas Frontera de los Andes",
+      "type": "Cabañas",
+      "address": "Ruta 40 km 2189.- parcela 36",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/villalagomeliquina/cabanas-frontera-de-los-andes.html",
+      "point": [
+        -40.3106842,
+        -71.3798141
+      ]
+    },
+    {
+      "id": "local-wa-62398",
+      "name": "Cumelen",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Villa Lago Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-cumelen.html",
+      "point": [
+        -40.3870613,
+        -71.2542675
+      ]
+    },
+    {
+      "id": "local-wa-62463",
+      "name": "Departamento Lacar",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Belgrano 559",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-departamento-lacar.html",
+      "point": [
+        -40.154111998,
+        -71.3511851576
+      ]
+    },
+    {
+      "id": "local-wa-62775",
+      "name": "Cabaña Ruhe",
+      "type": "Cabañas",
+      "address": "Jose Hernandez 753, Bº Nahuilen",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabana-ruhe.html",
+      "point": [
+        -40.1284329,
+        -71.2425991
+      ]
+    },
+    {
+      "id": "local-wa-62848",
+      "name": "Departamentos en estancia Los Ñires",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Ñires, Club de Campo",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-en-estancia-los-nires-club-de-campo.html",
+      "point": [
+        -40.0968190255,
+        -71.3037378341
+      ]
+    },
+    {
+      "id": "local-wa-62849",
+      "name": "Casa Altos del Sol",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Alerces 234",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-casa-altos-del-sol.html",
+      "point": [
+        -40.1486523676,
+        -71.3420388771
+      ]
+    },
+    {
+      "id": "local-wa-62850",
+      "name": "Alamos de los Andes",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Belgrano 470",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-alamos-de-los-andes.html",
+      "point": [
+        -40.1529525988,
+        -71.3514896334
+      ]
+    },
+    {
+      "id": "local-wa-62855",
+      "name": "Cabaña Andina",
+      "type": "Cabañas",
+      "address": "Belgrano 427- Departamento 4",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabana-andina.html",
+      "point": [
+        -40.1529202356,
+        -71.3517761124
+      ]
+    },
+    {
+      "id": "local-wa-62857",
+      "name": "Cabañas La Maminaike",
+      "type": "Cabañas",
+      "address": "Las Pendientes",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-la-maminaike.html",
+      "point": [
+        -40.19611,
+        -71.2993581
+      ]
+    },
+    {
+      "id": "local-wa-62943",
+      "name": "Mis Vacaciones en el Sur",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Villegas 972 depto C ( entre Elordi y Belgrano )",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamento-mis-vacaciones-en-el-sur.html",
+      "point": [
+        -40.157183,
+        -71.3481042
+      ]
+    },
+    {
+      "id": "local-wa-63083",
+      "name": "El Monito",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Chimehuin 59",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-el-monito.html",
+      "point": [
+        -40.1377437256,
+        -71.2880958617
+      ]
+    },
+    {
+      "id": "local-wa-63144",
+      "name": "Drury",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Capitán Drury al 500",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-drury.html",
+      "point": [
+        -40.1545216367,
+        -71.3521864413
+      ]
+    },
+    {
+      "id": "local-wa-63422",
+      "name": "Las Golondrinas 2",
+      "type": "Alquiler Turístico Temporario",
+      "address": "M. Moreno 1176",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/aparthotel-las-golondrinas-2.html",
+      "point": [
+        -40.1622145691,
+        -71.3512229919
+      ]
+    },
+    {
+      "id": "local-wa-63788",
+      "name": "Departamento Luminoso PB",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Capitan Drury 546",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamento-luminoso-pb.html",
+      "point": [
+        -40.1544494756,
+        -71.3522263058
+      ]
+    },
+    {
+      "id": "local-wa-63789",
+      "name": "Departamento Cálido",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Teniente Coronel Perez 346",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamento-calido.html",
+      "point": [
+        -40.1528422281,
+        -71.3545866497
+      ]
+    },
+    {
+      "id": "local-wa-63800",
+      "name": "Los Huillines",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Coronel Diaz 1147 entre Brown y la montaña. Depto Interno",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/propiedades-los-huillines.html",
+      "point": [
+        -40.1626943086,
+        -71.3554816488
+      ]
+    },
+    {
+      "id": "local-wa-64136",
+      "name": "Administración Los Lagos",
+      "type": "Administración de alojamientos",
+      "address": "Coronel Perez 895",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-administracion-los-lagos.html",
+      "point": [
+        -40.1583908,
+        -71.3521238
+      ],
+      "notice": "Administración de alojamientos. Confirmá el domicilio del hospedaje."
+    },
+    {
+      "id": "local-wa-64140",
+      "name": "Departamentos Estancia Los Ñires",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Ruta Prov Nº62 Km.8",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-estancia-los-nires.html",
+      "point": [
+        -40.0991415951,
+        -71.3028788567
+      ]
+    },
+    {
+      "id": "local-wa-64147",
+      "name": "Cabaña 7 Lagos Unidad C",
+      "type": "Cabañas",
+      "address": "Coronel Pérez",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabana-7-lagos-unidad-c.html",
+      "point": [
+        -40.1599679491,
+        -71.3509173878
+      ]
+    },
+    {
+      "id": "local-wa-641d7cc534ba",
+      "name": "Pista Uno - 1600",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Las Pendientes",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-pista-uno-1600.html",
+      "point": [
+        -40.2009348684,
+        -71.3023055345
+      ]
+    },
+    {
+      "id": "local-wa-64212",
+      "name": "Tierra Huiliche",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Lago Lolog",
+      "zone": "Lago Lolog y Villa Quilquihue",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-tierra-huiliche.html",
+      "point": [
+        -40.068589,
+        -71.316014
+      ]
+    },
+    {
+      "id": "local-wa-64389",
+      "name": "Departamento del Arroyo",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Curruhinca 631  (Depto 04)",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-depto-del-arroyo.html",
+      "point": [
+        -40.152771199,
+        -71.3445045434
+      ]
+    },
+    {
+      "id": "local-wa-64507",
+      "name": "Departamentos Belgrano 810",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Belgrano 810",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-belgrano-810.html",
+      "point": [
+        -40.1566103,
+        -71.3494856
+      ]
+    },
+    {
+      "id": "local-wa-64642",
+      "name": "Cabañas Pehuen",
+      "type": "Cabañas",
+      "address": "Coronel Diaz 556",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-pehuen.html",
+      "point": [
+        -40.1572825667,
+        -71.358454898
+      ]
+    },
+    {
+      "id": "local-wa-64690",
+      "name": "Senderos del Bosque",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Los Helechos 122",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-senderos-del-bosque.html",
+      "point": [
+        -40.1489884718,
+        -71.3473874331
+      ]
+    },
+    {
+      "id": "local-wa-64755",
+      "name": "Edificio Umain",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Villegas 1060 dto 24",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-edificio-umain.html",
+      "point": [
+        -40.1567605103,
+        -71.3469600673
+      ]
+    },
+    {
+      "id": "local-wa-64850",
+      "name": "Departamento en el Centro",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Villegas y Rivadavia",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamento-en-el-centro.html",
+      "point": [
+        -40.1592524,
+        -71.3543497
+      ]
+    },
+    {
+      "id": "local-wa-64851",
+      "name": "Cabaña del Arroyo",
+      "type": "Cabañas",
+      "address": "Los Notros 200",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabana-del-arroyo.html",
+      "point": [
+        -40.1522426,
+        -71.3401774
+      ]
+    },
+    {
+      "id": "local-wa-64852",
+      "name": "Los Helechos",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Los Helechos 150",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-los-helechos.html",
+      "point": [
+        -40.1482299,
+        -71.3457241
+      ]
+    },
+    {
+      "id": "local-wa-64871",
+      "name": "Departamento Vivero",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Av San Martin y Sarmiento",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamento-vivero.html",
+      "point": [
+        -40.1556615,
+        -71.3470254
+      ]
+    },
+    {
+      "id": "local-wa-64910",
+      "name": "Calderón 1010",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Calderon 1010 Dto 12",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-calderon-1010.html",
+      "point": [
+        -40.1518469046,
+        -71.3502414711
+      ]
+    },
+    {
+      "id": "local-wa-64916",
+      "name": "Rincón del Sol",
+      "type": "Alquiler Turístico Temporario",
+      "address": "San Martin de los Andes",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-rincon-del-sol.html",
+      "point": [
+        -40.1360206,
+        -71.2843334
+      ]
+    },
+    {
+      "id": "local-wa-64923",
+      "name": "Cómodo Departamento Céntrico",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Villegas 1061 Piso 2 depto 4",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-cómodo-departamento-centrico.html",
+      "point": [
+        -40.1569641949,
+        -71.3469035705
+      ]
+    },
+    {
+      "id": "local-wa-64931",
+      "name": "Hogar de Montaña",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Callejón de Gin Gins 1546",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-hogar-de-montana.html",
+      "point": [
+        -40.1185495965,
+        -71.2734217646
+      ]
+    },
+    {
+      "id": "local-wa-64d628e4ba25",
+      "name": "Hostería Hua Hum",
+      "type": "Hosterias",
+      "address": "Ruta Int. Nº48 Km 42",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandesa/alojamiento-hosteria-hua-hum.html",
+      "point": [
+        -40.1210933476,
+        -71.6533670426
+      ]
+    },
+    {
+      "id": "local-wa-65045",
+      "name": "Cabaña Rucalaufquen Boutique",
+      "type": "Cabañas",
+      "address": "Juez del Valle",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabana-rucalaufquen-boutique.html",
+      "point": [
+        -40.156879,
+        -71.35256
+      ]
+    },
+    {
+      "id": "local-wa-65048",
+      "name": "Samay Huasi",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Capitán Drury 1063",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-samay-huasi.html",
+      "point": [
+        -40.1595735,
+        -71.3497975
+      ]
+    },
+    {
+      "id": "local-wa-65050",
+      "name": "Cabañas Matilde",
+      "type": "Cabañas",
+      "address": "Rivadavia 1065",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-matilde.html",
+      "point": [
+        -40.160947,
+        -71.353494
+      ]
+    },
+    {
+      "id": "local-wa-65173",
+      "name": "Alojamiento Bandurrias",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Pasaje Bandurrias 40",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-alojamiento-bandurrias.html",
+      "point": [
+        -40.1582696623,
+        -71.360775139
+      ]
+    },
+    {
+      "id": "local-wa-65195",
+      "name": "Depto Edificio Kimey",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Villegas 523",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamento-edificio-kimey.html",
+      "point": [
+        -40.1594182034,
+        -71.353798931
+      ]
+    },
+    {
+      "id": "local-wa-65307",
+      "name": "Mono ambiente Av. Koessler",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Av. Koessler 1861",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-mono-ambiente-av-koessler.html",
+      "point": [
+        -40.1536838,
+        -71.3380857
+      ]
+    },
+    {
+      "id": "local-wa-65308",
+      "name": "Departamento 1 habitación Roca 579",
+      "type": "Alquiler Turístico Temporario",
+      "address": "R. Roca 579",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamento-1-habitacion.html",
+      "point": [
+        -40.1551434093,
+        -71.3555629738
+      ]
+    },
+    {
+      "id": "local-wa-65333",
+      "name": "Departamento con jardín",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Ruta 62 Villa Lago Lolog",
+      "zone": "Lago Lolog y Villa Quilquihue",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquiler-departamento-con-jardin.html",
+      "point": [
+        -40.0703090346,
+        -71.3145525008
+      ]
+    },
+    {
+      "id": "local-wa-65414",
+      "name": "Casa Tiny Lolog",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Ruta 62 y Rio Quilquihue, Barrio Lolog Chico",
+      "zone": "Lago Lolog y Villa Quilquihue",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-tiny-lolog.html",
+      "point": [
+        -40.0707616257,
+        -71.3163705356
+      ]
+    },
+    {
+      "id": "local-wa-65451",
+      "name": "Dolomites",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Avenida San Martín 820",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-dolomites.html",
+      "point": [
+        -40.1566563463,
+        -71.3502713107
+      ]
+    },
+    {
+      "id": "local-wa-65520",
+      "name": "Cabañas Santa Elena",
+      "type": "Cabañas",
+      "address": "R62 camino a Lolog - Rincón Radales",
+      "zone": "Lago Lolog y Villa Quilquihue",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-santa-elena.html",
+      "point": [
+        -40.1162972092,
+        -71.3072676261
+      ]
+    },
+    {
+      "id": "local-wa-65761",
+      "name": "Monoambiente moderno y acogedor en zona céntrica",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Belgrano 241 dpto. 12",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamento-monoambiente-moderno-y-acogedor-en-zona-centrica.html",
+      "point": [
+        -40.1510186532,
+        -71.3526713848
+      ]
+    },
+    {
+      "id": "local-wa-65885",
+      "name": "La Cabaña de Gustavo",
+      "type": "Cabañas",
+      "address": "Antonio Berni 273, Villa Vega San Martin",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-la-cabana-de-gustavo.html",
+      "point": [
+        -40.1330201,
+        -71.2916725
+      ]
+    },
+    {
+      "id": "local-wa-65968",
+      "name": "Descanso en el Bosque",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Los Robles 276",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-descanso-en-el-bosque.html",
+      "point": [
+        -40.1507699,
+        -71.3439639
+      ]
+    },
+    {
+      "id": "local-wa-65980",
+      "name": "Roca I",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Roca 279 Departamento 1",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamento-roca-i.html",
+      "point": [
+        -40.1584315543,
+        -71.3585078716
+      ]
+    },
+    {
+      "id": "local-wa-66025",
+      "name": "Departamento Pocahullo 5",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Los Notros 115",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamento-pocahullo-5.html",
+      "point": [
+        -40.1527735502,
+        -71.3385255821
+      ]
+    },
+    {
+      "id": "local-wa-66197",
+      "name": "Departamento Raíz Sureña",
+      "type": "Alquiler Turístico Temporario",
+      "address": "3 de Caballería 448 - Departamento 11",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamento-raiz-surena.html",
+      "point": [
+        -40.1523225296,
+        -71.3588245399
+      ]
+    },
+    {
+      "id": "local-wa-66288",
+      "name": "Umain",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Villegas 1060 Depto N° 25",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-umain.html",
+      "point": [
+        -40.1566973032,
+        -71.3470387459
+      ]
+    },
+    {
+      "id": "local-wa-66410",
+      "name": "Sur Andino",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Perito moreno 1035 departamento 13",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-sur-andino.html",
+      "point": [
+        -40.1540745431,
+        -71.3485079489
+      ]
+    },
+    {
+      "id": "local-wa-66427",
+      "name": "Casas Altas",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Ramayon 503",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-casas-altas.html",
+      "point": [
+        -40.1519805,
+        -71.3462401
+      ]
+    },
+    {
+      "id": "local-wa-66430",
+      "name": "NJC Departamentos Boutique",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Mariano Moreno 1076 entre Brown y Obeid",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamentos-njc-departamentos-boutique.html",
+      "point": [
+        -40.1603978,
+        -71.3519481
+      ]
+    },
+    {
+      "id": "local-wa-66513",
+      "name": "Mystic Nature Cabaña de Montaña",
+      "type": "Cabañas",
+      "address": "Ruta provincial 62 km 6, Barrio La Paz",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-mystic-nature.html",
+      "point": [
+        -40.1163624526,
+        -71.3119876385
+      ]
+    },
+    {
+      "id": "local-wa-66584",
+      "name": "Depto. Villegas 1125",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Villegas 1125",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamento-villegas-1125.html",
+      "point": [
+        -40.1562469928,
+        -71.3446809007
+      ]
+    },
+    {
+      "id": "local-wa-66699",
+      "name": "Los Cipreses",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Los Cipreses 1840",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-los-cipreses.html",
+      "point": [
+        -40.1531753661,
+        -71.3424897194
+      ]
+    },
+    {
+      "id": "local-wa-66776",
+      "name": "Cabaña Le Benicie",
+      "type": "Cabañas",
+      "address": "Rudecindo Roca 1265",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/le-benicie-cabana.html",
+      "point": [
+        -40.1520027132,
+        -71.3467869535
+      ]
+    },
+    {
+      "id": "local-wa-66825",
+      "name": "Departamentos Pradera",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Virgen de las Nieves 1600",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquiler-departamentos-pradera.html",
+      "point": [
+        -40.154887362,
+        -71.3396015166
+      ]
+    },
+    {
+      "id": "local-wa-66915",
+      "name": "Departamentos De la Cascada",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Liuquén 99",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquiler-departamentos-de-la-cascada.html",
+      "point": [
+        -40.138697861,
+        -71.2911039591
+      ]
+    },
+    {
+      "id": "local-wa-66927",
+      "name": "Cabaña Victoria",
+      "type": "Cabañas",
+      "address": "Calle Los Raulies 45",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabana-victoria.html",
+      "point": [
+        -40.1234937465,
+        -71.3171260804
+      ]
+    },
+    {
+      "id": "local-wa-67028",
+      "name": "Cabaña Quimey Hue",
+      "type": "Cabañas",
+      "address": "Villa Meliquina, Calle 18",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/quimey-hue.html",
+      "point": [
+        -40.3930399464,
+        -71.2461318968
+      ]
+    },
+    {
+      "id": "local-wa-67047",
+      "name": "Cabaña Las Mutisias",
+      "type": "Cabañas",
+      "address": "Las Mutisias 70",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabana-las-mutisias.html",
+      "point": [
+        -40.1492175814,
+        -71.3484013081
+      ]
+    },
+    {
+      "id": "local-wa-67194",
+      "name": "Cabaña El Abrigo Lolog",
+      "type": "Cabañas",
+      "address": "El Boquete 64",
+      "zone": "Lago Lolog y Villa Quilquihue",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabana-el-abrigo-lolog.html",
+      "point": [
+        -40.074378917,
+        -71.32055955
+      ]
+    },
+    {
+      "id": "local-wa-67403",
+      "name": "Cabaña El Cuchitril",
+      "type": "Cabañas",
+      "address": "Arco Iris 319, Lago Lolog",
+      "zone": "Lago Lolog y Villa Quilquihue",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabana-el-cuchitril-lolog.html",
+      "point": [
+        -40.075706888,
+        -71.3004531
+      ]
+    },
+    {
+      "id": "local-wa-67404",
+      "name": "Cabaña Club de Campo Los Ñires",
+      "type": "Cabañas",
+      "address": "Ruta Provincial 62 KM 7, camino a Lago Lolog",
+      "zone": "Lago Lolog y Villa Quilquihue",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabana-club-de-campo-los-nires.html",
+      "point": [
+        -40.0991968,
+        -71.3028573
+      ]
+    },
+    {
+      "id": "local-wa-680d11eb34ca",
+      "name": "Roca Urbano",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Tte. Gral Roca 1323",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-roca-urbano.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-6adcaaeda2f2",
+      "name": "Complejo Cipres",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Coronel Diaz 1066",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/propiedades-complejo-cipres.html",
+      "point": [
+        -40.1616561,
+        -71.3557464
+      ]
+    },
+    {
+      "id": "local-wa-7238e4b20f9d",
+      "name": "La Cascada Duplex",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Miciu 62- La Cascada",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-la-cascada.html",
+      "point": [
+        -40.1372269874,
+        -71.2917745113
+      ]
+    },
+    {
+      "id": "local-wa-75d0bdb37677",
+      "name": "Lo de Jorge - Casa de Familia",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Gral Villegas 345",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-lo-de-jorge.html",
+      "point": [
+        -40.159915,
+        -71.356331
+      ]
+    },
+    {
+      "id": "local-wa-75f7d9ddb98a",
+      "name": "Cabaña Los Robles 167",
+      "type": "Cabañas",
+      "address": "Los Robles 167",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabana-los-robles-167.html",
+      "point": [
+        -40.1513215,
+        -71.3438521
+      ]
+    },
+    {
+      "id": "local-wa-77c2bba0ebe2",
+      "name": "El Faldeo",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Ruta 63 y Calle 19, 100 mts",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamientoenmeliquina-el-faldeo.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-77f3c7d4b20d",
+      "name": "Rent a House Smandes",
+      "type": "Administración de alojamientos",
+      "address": "Los cipreses y los Notros",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquiler-rent-a-house-smandes.html",
+      "point": [
+        -40.1531261643,
+        -71.3389547355
+      ],
+      "notice": "Administración de alojamientos. Confirmá el domicilio del hospedaje."
+    },
+    {
+      "id": "local-wa-7ac4f582c218",
+      "name": "Miradores del Lanín",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Las Pendientes",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-miradores-del-lanin.html",
+      "point": [
+        -40.1988059645,
+        -71.3191652298
+      ]
+    },
+    {
+      "id": "local-wa-7ec2e816f9b8",
+      "name": "Casita de la Montaña",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Paseo del Pionero 390, Alihuen Alto",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquiler-casita-de-la-montana.html",
+      "point": [
+        -40.1285006443,
+        -71.3156463859
+      ]
+    },
+    {
+      "id": "local-wa-7f7af0e47f4c",
+      "name": "Las Moras",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Perito Moreno 2000",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquiler-las-moras.html",
+      "point": [
+        -40.1475151,
+        -71.3332225
+      ]
+    },
+    {
+      "id": "local-wa-8130922270e9",
+      "name": "La Colorada",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Las Pendientes",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamientoenelcerrochapelco-la-colorada.html",
+      "point": [
+        -40.1906209273,
+        -71.3007330894
+      ]
+    },
+    {
+      "id": "local-wa-8308e1326413",
+      "name": "Cabañas Las Cuatro Lunas",
+      "type": "Cabañas",
+      "address": "Lago Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamiento-las-cuatro-lunas.html",
+      "point": [
+        -40.0822744904,
+        -70.7272338867
+      ]
+    },
+    {
+      "id": "local-wa-8687e805d5a8",
+      "name": "El Vagon",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Callejón de Salazar 462",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/propiedades-el-vagon.html",
+      "point": [
+        -40.1244549238,
+        -71.2695772201
+      ]
+    },
+    {
+      "id": "local-wa-8bf229f9cee4",
+      "name": "La Posada Miralejos Hostería de Montaña",
+      "type": "Hosterias",
+      "address": "Cerro Chapelco",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/posada-miralejos.html",
+      "point": [
+        -40.1630141191,
+        -71.2836118983
+      ]
+    },
+    {
+      "id": "local-wa-8ec7c76b7c1a",
+      "name": "Villa Las Lengas",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Las Pendientes- Cerro Chapelco",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamiento-villa-las-lengas.html",
+      "point": [
+        -40.1997768,
+        -71.3194216
+      ]
+    },
+    {
+      "id": "local-wa-91832cb5e6a5",
+      "name": "Ecocubo",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Los Cipreses 1800",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-ecocubo.html",
+      "point": [
+        -40.1529633,
+        -71.338082
+      ]
+    },
+    {
+      "id": "local-wa-93ce38edb0b4",
+      "name": "Cabaña los Guindos (antes La Colella)",
+      "type": "Cabañas",
+      "address": "Villegas 537",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-la-colella.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-97824b81a342",
+      "name": "Alma Andina Casa de Montaña",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Ruta 62 y Puente Quilquihue",
+      "zone": "Lago Lolog y Villa Quilquihue",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/propiedades-alma-andina.html",
+      "point": [
+        -40.0702761934,
+        -71.3169128448
+      ]
+    },
+    {
+      "id": "local-wa-99972fe97b28",
+      "name": "Edificio Curruhinca",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Curruhuinca 755",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/departamento-edificio-curruhinca.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-99c8a9ab1e6a",
+      "name": "Cabañas Las Elcira",
+      "type": "Cabañas",
+      "address": "Las Pendientes",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-las-elcira.html",
+      "point": [
+        -40.1977570237,
+        -71.3197660446
+      ]
+    },
+    {
+      "id": "local-wa-9b6dcc1d0754",
+      "name": "Meliyal",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Lago Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamientos-meliyal.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-9d07d6e0d13a",
+      "name": "Domos Meliquina",
+      "type": "Alquiler Turístico Temporario",
+      "address": "C 2- Villa Lago Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamiento-domos-meliquina.html",
+      "point": [
+        -40.3792243602,
+        -71.258799773
+      ]
+    },
+    {
+      "id": "local-wa-9fbe3556dd4d",
+      "name": "Andes Garden Studio",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Av Koessler 1861",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/andes-garden-studio.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-a0da56ec63a3",
+      "name": "Terrazas de Meliquina Eco Glamping",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/meliquina/alojamientos-terrazas-de-meliquina-eco-glamping.html",
+      "point": [
+        -40.3917047483,
+        -71.2512452605
+      ]
+    },
+    {
+      "id": "local-wa-a78bf5789e20",
+      "name": "Departamento Abuela Ina",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Calle Miciu",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquiler-abuela-ina.html",
+      "point": [
+        -40.1372976995,
+        -71.2917284528
+      ]
+    },
+    {
+      "id": "local-wa-ac028a96792d",
+      "name": "Cabañas Eruizos",
+      "type": "Cabañas",
+      "address": "Tte. Coronel Pérez 428",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquilertemporario-eruizos.html",
+      "point": [
+        -40.153667,
+        -71.354339
+      ]
+    },
+    {
+      "id": "local-wa-aefa9aead652",
+      "name": "Cabaña Maitén ll",
+      "type": "Cabañas",
+      "address": "Tte. Ramayón 503",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquiler-cabana-maiten-ii.html",
+      "point": [
+        -40.1521675506,
+        -71.345650447
+      ]
+    },
+    {
+      "id": "local-wa-afb4dd5e8659",
+      "name": "La Casa de las Margaritas",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Nuñez 568",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-la-casa-de-las-margaritas.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-b53fa8b53b05",
+      "name": "Antu Ti Lafken",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Camino a Cerro Pastoso, Quila Quina",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/camping-antu-ti-lafken.html",
+      "point": [
+        -40.1732047,
+        -71.4568049
+      ]
+    },
+    {
+      "id": "local-wa-b6b0bf85b5c8",
+      "name": "Hotel & Spa La Cheminée",
+      "type": "Hotel",
+      "address": "Mariano Moreno 667",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/hotel-and-spa-la-cheminee.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-b8bd4f12f95b",
+      "name": "La Escondida Cabañas",
+      "type": "Cabañas",
+      "address": "Lago Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-la-escondida.html",
+      "point": [
+        -40.38037,
+        -71.248053
+      ]
+    },
+    {
+      "id": "local-wa-ba99e3126f10",
+      "name": "Los Teros 2",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Luis Goñi 200",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/propiedades-los-teros-2.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-bb67d2d064bc",
+      "name": "Curef",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Ruta 40, camino a 7 Lagos",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamiento-curef.html",
+      "point": [
+        -40.307447198,
+        -71.382958889
+      ]
+    },
+    {
+      "id": "local-wa-c25a5809fa0e",
+      "name": "La Merced Patagonia Lodge",
+      "type": "Alquiler Turístico Temporario",
+      "address": "RN40 2232",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-la-mercerd-patagonia-lodge.html",
+      "point": [
+        -40.0764686,
+        -71.1504181
+      ]
+    },
+    {
+      "id": "local-wa-c4d0bd836aa0",
+      "name": "Casa Kumel",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Av. Mirador 105 Barrio Kumelkayen",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-casa-kumel.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-c6069fa0bdd8",
+      "name": "Am Wald Tu hogar en San Martin de los Andes",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Ruta Nacional 40 Km 2220",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-am-wald-casa-de-montana.html",
+      "point": [
+        -40.131733,
+        -71.2689332
+      ]
+    },
+    {
+      "id": "local-wa-c8286b268f52",
+      "name": "Las Moras",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Las Pendientes",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-casa-las-moras.html",
+      "point": [
+        -40.1475191,
+        -71.3321443
+      ]
+    },
+    {
+      "id": "local-wa-c8ecfac8c2c3",
+      "name": "Elilu",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Altos de Chapelco",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-elilu.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-ca38376bce36",
+      "name": "Duplex Centro SMAndes",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Villegas 555",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-duplex-centro-smandes.html",
+      "point": [
+        -40.1592566406,
+        -71.353465654
+      ]
+    },
+    {
+      "id": "local-wa-d26991582a42",
+      "name": "El Refugio Ski y Summer Lodge",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Las Pendientes Ski Village- Cerro Chapelco",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamiento-el-refugio-ski-y-summer-lodge.html",
+      "point": [
+        -40.1952795,
+        -71.3016747
+      ]
+    },
+    {
+      "id": "local-wa-d3f94f097d88",
+      "name": "Arrayán",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Circuito Arrayán - Km 4",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/hosteria-arrayan.html",
+      "point": [
+        -40.1757910989,
+        -71.3564157486
+      ]
+    },
+    {
+      "id": "local-wa-d4fec01d4c23",
+      "name": "Robles de San Martin",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Los Robles 29",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquileres-robles-de-san-martin.html",
+      "point": [
+        -40.1516910957,
+        -71.3436001539
+      ]
+    },
+    {
+      "id": "local-wa-d9c320b312c2",
+      "name": "Refugio del Lobo",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Club de campo el pegual, Cjón. de Creide",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/hosterias-refugio-del-lobo.html",
+      "point": [
+        -40.1115477,
+        -71.2398573
+      ]
+    },
+    {
+      "id": "local-wa-daf909898f48",
+      "name": "Nomade de Montaña",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Las Pendientes",
+      "zone": "Cerro Chapelco y Las Pendientes",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/nomade-de-montana.html",
+      "point": [
+        -40.1964079226,
+        -71.2934011287
+      ]
+    },
+    {
+      "id": "local-wa-dc216ed4f686",
+      "name": "Cabaña Sol del Lolog",
+      "type": "Cabañas",
+      "address": "Golondrinas esquina Roble, Villa Quilquihue",
+      "zone": "Lago Lolog y Villa Quilquihue",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamientos-sol-del-lolog.html",
+      "point": [
+        -40.0630572,
+        -71.3158638
+      ]
+    },
+    {
+      "id": "local-wa-de544788864b",
+      "name": "La Oxidadita",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Lago Lolog- Loteo Rio Quilquihue",
+      "zone": "Lago Lolog y Villa Quilquihue",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/propiedades-la-oxidadita.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-ea03ef5b260c",
+      "name": "Cabañas Awen Meliquina",
+      "type": "Cabañas",
+      "address": "Ruta 63 a 200 metros del lago",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alojamientos-awen.html",
+      "point": [
+        -40.3829678374,
+        -71.2601387497
+      ]
+    },
+    {
+      "id": "local-wa-ea1706e219ea",
+      "name": "Lo de Tere alquiler de casa y departamento",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Villegas 313",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-lo-de-tere.html",
+      "point": [
+        -40.160068,
+        -71.356793
+      ]
+    },
+    {
+      "id": "local-wa-eb5a059d596d",
+      "name": "Ayelen",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Circuito Mirador Arayán Km. 4,5 -San Martin de los Andes",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/hotel-ayelen.html",
+      "point": [
+        -40.1693598,
+        -71.352269
+      ]
+    },
+    {
+      "id": "local-wa-ebec6809bb52",
+      "name": "Casa Los Faldeos",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Calle lorenzani 11",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/alquilertemporario-casa-los-faldeos.html",
+      "point": [
+        -40.1372856,
+        -71.2736657
+      ]
+    },
+    {
+      "id": "local-wa-f2363d69f2f2",
+      "name": "Casa de Campo Meliquina",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Calle 18 a 200 mts. de la ruta",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-casa-de-campo-meliquina.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-f4af7216f897",
+      "name": "La Casita del Lago Rio",
+      "type": "Alquiler Turístico Temporario",
+      "address": "calle 5 y el rio Meliquina",
+      "zone": "Villa Lago Meliquina",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-la-casita-del-lago-rio.html",
+      "point": null
+    },
+    {
+      "id": "local-wa-f74cba77ee82",
+      "name": "Ruca Topago",
+      "type": "Alquiler Turístico Temporario",
+      "address": "Lago Hermoso a 33 km. de S.M. Andes",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/cabanas-ruca-topago.html",
+      "point": [
+        -40.3669628464,
+        -71.4753650129
+      ]
+    },
+    {
+      "id": "local-wa-faffe757cd82",
+      "name": "Hostería Villarino",
+      "type": "Hosterias",
+      "address": "Ruta 40 Km 2291",
+      "zone": "San Martín de los Andes y alrededores",
+      "source": "directory",
+      "sourceUrl": "https://www.welcomeargentina.com/sanmartindelosandes/hosteria-villarino.html",
+      "point": [
+        -40.4462907214,
+        -71.5426844358
+      ]
+    }
+  ],
+  "aliases": {
+    "1": [
+      "Patagonia Plaza Hotel"
+    ],
+    "2": [
+      "Apart Refugio del Arroyo"
+    ],
+    "3": [
+      "Le Chatelet Hotel & Spa"
+    ],
+    "5": [
+      "Cabañas Aitué"
+    ],
+    "6": [
+      "Apart Le Temps des Cerises"
+    ],
+    "8": [
+      "Sherpa"
+    ],
+    "10": [
+      "Alcedro Apart Hotel"
+    ],
+    "11": [
+      "Amonite Apart y Spa"
+    ],
+    "12": [
+      "Cabañas Antilhue"
+    ],
+    "13": [
+      "Hotel Antiguos"
+    ],
+    "14": [
+      "Cabañas Arique"
+    ],
+    "16": [
+      "Cabañas De La Cordillera"
+    ],
+    "17": [
+      "Cabañas Catalanas"
+    ],
+    "18": [
+      "Cabañas Woodland"
+    ],
+    "20": [
+      "Apart Hotel Del Pellín"
+    ],
+    "21": [
+      "El Recodo Cabañas"
+    ],
+    "22": [
+      "Apart Hotel El Viejo Nogal"
+    ],
+    "23": [
+      "Intermonti"
+    ],
+    "24": [
+      "Hotel Le Village"
+    ],
+    "25": [
+      "Hostería Marina Sun"
+    ],
+    "26": [
+      "Cabañas Nuestro Lugar"
+    ],
+    "27": [
+      "Alojamiento Pucará"
+    ],
+    "28": [
+      "Alojamiento Pucará"
+    ],
+    "30": [
+      "Temporada"
+    ],
+    "31": [
+      "Las Terrazas"
+    ],
+    "32": [
+      "Valldemossa Apart"
+    ],
+    "34": [
+      "Cabañas Antuken"
+    ],
+    "35": [
+      "Cabañas Nonthue by Visionnaire"
+    ],
+    "36": [
+      "Cabañas Cuncumen"
+    ],
+    "37": [
+      "El Oasis Apart Hotel"
+    ],
+    "38": [
+      "Hueney Ruca Hostería"
+    ],
+    "39": [
+      "Apart Hotel Kalasur"
+    ],
+    "41": [
+      "Cabañas Las Rosas"
+    ],
+    "42": [
+      "Rotui Apart Hotel"
+    ],
+    "43": [
+      "Luna Azul"
+    ],
+    "45": [
+      "Cabaña Grande para Grupos Adventure"
+    ],
+    "46": [
+      "Alhue Patagonia"
+    ],
+    "48": [
+      "Hostel El Oso Andaluz"
+    ],
+    "49": [
+      "Gleb"
+    ],
+    "50": [
+      "Puma Youth Hostel"
+    ],
+    "53": [
+      "Apart Hotel Ensueño"
+    ],
+    "54": [
+      "Complejo Cabañas Las Catalinas"
+    ],
+    "57": [
+      "Agua Escondida"
+    ],
+    "58": [
+      "Antuen Cabañas y Apart"
+    ],
+    "59": [
+      "Apart Cascadas"
+    ],
+    "60": [
+      "De Sol a Sol Apart Hotel"
+    ],
+    "62": [
+      "Apart Naum Boutique & Spa"
+    ],
+    "63": [
+      "Apart del Faldeo"
+    ],
+    "64": [
+      "Cabañas del Lacar"
+    ],
+    "65": [
+      "Apart del Maitén"
+    ],
+    "66": [
+      "Del Sauco Apart & Spa"
+    ],
+    "69": [
+      "Cabañas Asgard"
+    ],
+    "86": [
+      "Cabañas Humo Azul"
+    ],
+    "87": [
+      "Apart & Hotel La Fontaine"
+    ],
+    "89": [
+      "Manantial del Valle"
+    ],
+    "92": [
+      "Rucaleufú Apart Hotel"
+    ],
+    "93": [
+      "Taiquen Apart Hotel"
+    ],
+    "94": [
+      "Valle Hermoso Apart Hotel"
+    ],
+    "95": [
+      "Apart Rose Garden"
+    ],
+    "96": [
+      "Villa Pirén"
+    ],
+    "97": [
+      "Apart Hotel La Bora"
+    ],
+    "98": [
+      "Las Cumbres Apart & Suites"
+    ],
+    "101": [
+      "Manke Apart & Suites"
+    ],
+    "102": [
+      "Melewe Apart Hotel"
+    ],
+    "103": [
+      "My Friends Apart Hotel"
+    ],
+    "104": [
+      "Niwen Apart Hotel"
+    ],
+    "105": [
+      "Apart Orilla Mansa by Visionnaire"
+    ],
+    "107": [
+      "Posada Quinén Hostería y Cabañas"
+    ],
+    "108": [
+      "Rincón de los Andes Mountain Resort"
+    ],
+    "109": [
+      "Apart Hotel Robles del Sur"
+    ],
+    "110": [
+      "Serena Casas de Montaña"
+    ],
+    "111": [
+      "Terragonia Apart Hotel"
+    ],
+    "112": [
+      "Apart Hotel Tierra Nativa"
+    ],
+    "113": [
+      "Torres del Sur Apart Hotel"
+    ],
+    "115": [
+      "Vientos Patagonicos Cabañas y Aparts"
+    ],
+    "116": [
+      "Las Vertientes Lodge"
+    ],
+    "118": [
+      "Complejo Cabañas Las Catalinas"
+    ],
+    "121": [
+      "Altos del Alma"
+    ],
+    "122": [
+      "Cabañas Cuyen"
+    ],
+    "123": [
+      "Cabañas De La Patagonia"
+    ],
+    "126": [
+      "Cabañas Del Mallín"
+    ],
+    "128": [
+      "Cabañas Humo Azul"
+    ],
+    "129": [
+      "Cabañas Atelier Lago Lolog",
+      "Lago Lolog"
+    ],
+    "130": [
+      "Cabaña Kaleuche"
+    ],
+    "131": [
+      "Cabañas Las Marías by Visionnaire"
+    ],
+    "132": [
+      "Las Mutisias"
+    ],
+    "133": [
+      "Cabañas Los Alamos"
+    ],
+    "135": [
+      "Lugar Soñado Cabañas"
+    ],
+    "138": [
+      "Antuen Cabañas y Apart"
+    ],
+    "139": [
+      "Cabañas Arco Iris"
+    ],
+    "140": [
+      "Cabañas Hueney Ruca"
+    ],
+    "142": [
+      "Cabañas La Encantada"
+    ],
+    "144": [
+      "Cabañas Las Pampas by Visionnaire"
+    ],
+    "145": [
+      "Le Village Cabañas"
+    ],
+    "146": [
+      "Cabañas Lelen"
+    ],
+    "147": [
+      "Paihuen"
+    ],
+    "148": [
+      "Cabañas Sol y Nieve"
+    ],
+    "149": [
+      "Posada Quinén Hostería y Cabañas"
+    ],
+    "151": [
+      "Cabañas Cumen Vochai",
+      "Cabañas Villa Cumen"
+    ],
+    "152": [
+      "Hostería Cumelén"
+    ],
+    "154": [
+      "Hotel y hostería Aspen Club"
+    ],
+    "155": [
+      "Hostería Bärenhaus"
+    ],
+    "156": [
+      "Hostería Cerro Nevado by Visionnaire"
+    ],
+    "158": [
+      "Las Lucarnas"
+    ],
+    "159": [
+      "Latitud Cuarenta Suites"
+    ],
+    "162": [
+      "Hostería Ayres del Filo by Visionnaire"
+    ],
+    "164": [
+      "El Arbol Duende"
+    ],
+    "165": [
+      "Hostal del Esquiador"
+    ],
+    "167": [
+      "Apart & Hotel La Fontaine"
+    ],
+    "168": [
+      "Hostería La Posta del Cazador"
+    ],
+    "171": [
+      "Hostería Las Walkirias"
+    ],
+    "172": [
+      "Hostería Monteverde by Visionnaire"
+    ],
+    "173": [
+      "Hostería Plaza Mayor"
+    ],
+    "174": [
+      "Posada Quinén Hostería y Cabañas"
+    ],
+    "175": [
+      "Wesley Hosteria"
+    ],
+    "176": [
+      "Hostería Antares Patagonia by Visionnaire"
+    ],
+    "178": [
+      "Hotel y hostería Aspen Club"
+    ],
+    "180": [
+      "Crismalu Hotel con Encanto"
+    ],
+    "181": [
+      "Hotel Rosa de los Viajes"
+    ],
+    "182": [
+      "Hotel Tunqueley"
+    ],
+    "183": [
+      "Turismo"
+    ],
+    "184": [
+      "Hotel Caupolican by Visionnaire"
+    ],
+    "185": [
+      "Hotel del Viejo Esquiador"
+    ],
+    "188": [
+      "Paraíso Casa de Montaña Aparts"
+    ],
+    "238": [
+      "Las Retamas Cabañas"
+    ],
+    "241": [
+      "Las Retamas Cabañas"
+    ],
+    "242": [
+      "Las Retamas Cabañas"
+    ],
+    "243": [
+      "Las Retamas Cabañas"
+    ],
+    "247": [
+      "Departamentos La Balconada"
+    ],
+    "252": [
+      "Cabañas Costa Soñada"
+    ],
+    "local-lugar-del-sol": [
+      "Cabañas Lugar del Sol"
+    ],
+    "local-rio-mel": [
+      "Río Mel Lodge"
+    ],
+    "nqn-hostal-del-lago": [
+      "Hostal del Lago"
+    ],
+    "nqn-huella-blanca": [
+      "Cabañas Huella Blanca"
+    ],
+    "nqn-la-madriguera": [
+      "La Madriguera"
+    ],
+    "nqn-ladera-sur": [
+      "Ladera Sur Casas en Chapelco"
+    ],
+    "nqn-rosas-blancas-015d4f6654ab": [
+      "Rosas Blancas Apart Hotel"
+    ],
+    "nqn-terra-alta": [
+      "Terra Alta Apart Hotel"
+    ],
+    "osm-node-12621649500": [
+      "La Casa de Ale"
+    ],
+    "osm-node-6404151185": [
+      "Ruka 3"
+    ],
+    "osm-node-6502859171": [
+      "Colibrí House"
+    ],
+    "osm-node-6502859587": [
+      "Casas Costa Lolog Huelcan"
+    ],
+    "sma-125": [
+      "Del Chacay"
+    ],
+    "sma-134": [
+      "Los Retoños"
+    ],
+    "sma-143": [
+      "Cabañas Las Aljabas"
+    ],
+    "sma-170": [
+      "Hostería Las Lengas"
+    ],
+    "sma-44": [
+      "Cabañas Huilko"
+    ],
+    "sma-90": [
+      "Matices de Otoño Apart Hotel"
+    ]
+  }
+}

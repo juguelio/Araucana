@@ -1,6 +1,6 @@
 {
   "description": "Alojamientos verificados fuera del listado público municipal. Los ids «sma-N» son fichas municipales existentes (ver-alojamiento/?id=N) que el listado no muestra; los «nqn-…» sólo figuran en el registro provincial. Si el padrón municipal vuelve a listar una ficha, manda el padrón.",
-  "checkedOn": "2026-11-20",
+  "checkedOn": "2026-12-09",
   "previouslyListed": [
     {
       "id": "39",
@@ -9,6 +9,23 @@
       "zone": "Centro",
       "address": "Los Pañiles 55",
       "sourceUrl": "https://sanmartindelosandes.gob.ar/ver-alojamiento/?id=39"
+    },
+    {
+      "id": "127",
+      "name": "El Montañes",
+      "type": "Cabañas",
+      "zone": "Centro",
+      "address": "Av. Koessler 1522",
+      "sourceUrl": "https://sanmartindelosandes.gob.ar/ver-alojamiento/?id=127"
+    },
+    {
+      "id": "231",
+      "name": "Nova Omega",
+      "type": "Alquiler Turístico Temporario",
+      "zone": "Centro",
+      "address": "3 de caballería 1013",
+      "sourceUrl": "https://sanmartindelosandes.gob.ar/ver-alojamiento/?id=231",
+      "notice": "Ficha municipal no disponible. Confirmá el alojamiento antes de reservar."
     }
   ],
   "establishments": [

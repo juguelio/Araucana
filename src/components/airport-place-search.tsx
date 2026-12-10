@@ -58,6 +58,7 @@ function SearchAttribution({ sources }: { sources: AttributionSource[] }) {
     <p className="muted">
       {sources.includes("google") ? <span translate="no">Google Maps </span> : null}
       {sources.includes("establishment") ? <>Sitio del alojamiento · </> : null}
+      {sources.includes("directory") ? <><a href="https://www.welcomeargentina.com/sanmartindelosandes/alojamientos.html" target="_blank" rel="noreferrer">Welcome Argentina</a>{" · "}</> : null}
       {sources.includes("municipal") ? <><a href={municipalLodgingsSource} target="_blank" rel="noreferrer">Turismo San Martín de los Andes</a>{" · "}</> : null}
       {sources.includes("provincial") ? <a href="https://turismo.neuquen.gob.ar/alojamientos/" target="_blank" rel="noreferrer">Turismo Neuquén</a> : null}
       {sources.includes("georef") ? <a href="https://www.argentina.gob.ar/georef" target="_blank" rel="noreferrer">GeoRef Argentina</a> : null}

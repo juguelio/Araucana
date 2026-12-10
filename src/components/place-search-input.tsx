@@ -169,6 +169,7 @@ export function PlaceSearchInput({ label, value, hasPoint, inline = false, requi
         {options.some(o => o.source === "municipal" && !o.lodgingId?.startsWith("nqn-")) && <a href="https://sanmartindelosandes.gob.ar/alojamientos/" target="_blank" rel="noreferrer">Turismo San Martín de los Andes</a>}
         {options.some(o => o.lodgingId?.startsWith("nqn-")) && <a href="https://turismo.neuquen.gob.ar/alojamientos/" target="_blank" rel="noreferrer">Turismo Neuquén</a>}
         {options.some(o => o.source === "georef") && <a href="https://www.argentina.gob.ar/georef" target="_blank" rel="noreferrer">GeoRef Argentina</a>}
+        {options.some(o => o.source === "directory") && <a href="https://www.welcomeargentina.com/sanmartindelosandes/alojamientos.html" target="_blank" rel="noreferrer">Welcome Argentina</a>}
         {options.some(o => o.source === "locationiq" || o.source === "photon" || o.source === "osm") && <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>}
       </p>}
     </div>

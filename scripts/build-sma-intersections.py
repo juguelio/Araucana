@@ -38,6 +38,7 @@ latitudes, longitudes = zip(*boundary)
 south, north = min(latitudes), max(latitudes)
 west, east = min(longitudes), max(longitudes)
 names = defaultdict(set)
+restricted = defaultdict(set)
 points = {}
 ways = osmium.FileProcessor(source).with_locations().with_filter(osmium.filter.EntityFilter(osmium.osm.WAY))
 for way in ways.with_filter(osmium.filter.KeyFilter("highway")):
@@ -49,18 +50,21 @@ for way in ways.with_filter(osmium.filter.KeyFilter("highway")):
     if highway not in roads and highway not in ("pedestrian", "footway", "steps"):
         continue
     access = next((tags[k] for k in ("motor_vehicle", "vehicle", "access") if k in tags), "yes")
-    if access in ("private", "no") or tags.get("service") in ("driveway", "parking_aisle", "emergency_access"):
+    if access == "no" or tags.get("service") in ("parking_aisle", "emergency_access"):
         continue
     # Un nodo común también detecta una calle que desemboca a mitad de otra.
     # Un puente sin conexión con la calle de abajo no comparte ese nodo.
     for node in way.nodes:
         if node.location.valid() and south <= node.lat <= north and west <= node.lon <= east:
             names[node.ref].add(name)
-            if highway in roads:
+            if access == "private" or tags.get("service") == "driveway":
+                restricted[node.ref].add(name)
+            if highway in roads and access != "private" and tags.get("service") != "driveway":
                 points[node.ref] = (node.lat, node.lon)
 
 # Un paso peatonal o escalera con nombre sólo sirve si también llega una calle vehicular.
-nodes = [dict(id=ref, point=point, streets=sorted(names[ref])) for ref, point in sorted(points.items())
+nodes = [dict(id=ref, point=point, streets=sorted(names[ref]),
+              **(dict(restrictedStreets=sorted(restricted[ref])) if restricted[ref] else {})) for ref, point in sorted(points.items())
          if len(names[ref]) >= 2 and inside(*point)]
 with osmium.io.Reader(source) as reader:
     updated = reader.header().get("osmosis_replication_timestamp")

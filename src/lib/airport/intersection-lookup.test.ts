@@ -6,6 +6,28 @@ import { distanciaMetros } from "./paihuen";
 
 afterEach(() => vi.unstubAllGlobals());
 
+it.each(["Alte. Brown y Cnel. Díaz", "Almte Brown y Cnel Diaz", "Cnel. Díaz y Alte. Brown"])("reconoce abreviaturas de la esquina %s sin red", async query => {
+  const fetchProvider = vi.fn();
+  vi.stubGlobal("fetch", fetchProvider);
+  expect(await lookupAirportIntersection(query)).toContainEqual(expect.objectContaining({ point: [-40.162102, -71.355841] }));
+  expect(fetchProvider).not.toHaveBeenCalled();
+});
+
+it("identifica el acceso privado a la Trampa de Peces desde la vía pública en ambos sentidos", async () => {
+  const fetchProvider = vi.fn();
+  vi.stubGlobal("fetch", fetchProvider);
+  for (const street of ["Federico Graeff", "Teniente General Roca"]) {
+    for (const query of [`Acceso Trampa de Peces y ${street}`, `${street} y Acceso Trampa de Peces`]) {
+      expect(await lookupAirportIntersection(query)).toContainEqual(expect.objectContaining({
+        point: [-40.1590616, -71.3606203], detail: "Acceso privado. Confirmá el ingreso."
+      }));
+    }
+  }
+  const publicCrossing = await lookupAirportIntersection("Federico Graeff y Teniente General Roca");
+  expect(publicCrossing.every(place => !place.detail?.includes("privado"))).toBe(true);
+  expect(fetchProvider).not.toHaveBeenCalled();
+});
+
 it("permite recorrer en ambos sentidos todas las esquinas del casco urbano de GeoRef y OSM", async () => {
   const fetchProvider = vi.fn();
   vi.stubGlobal("fetch", fetchProvider);

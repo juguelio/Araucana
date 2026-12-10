@@ -426,7 +426,7 @@
     "evidence": "Hueney Ruca. Establecimiento identificado; confirmar entrada."
   },
   "141": {
-    "name": "Catalinas Cabañas 3",
+    "name": "Las Catalinas Cabañas 3",
     "address": "Guillermo Vieiro 149",
     "point": [
       -40.1390686,
@@ -435,8 +435,8 @@
     "precision": "exact",
     "locationMatch": "establishment",
     "sourceUrl": "https://www.google.com/maps/place/LAS+CATALINAS+,+Complejo+de+Caba%C3%B1as+y+Apart+Hotel/@-40.1390686,-71.2927218,1070m/data=!3m2!1e3!4b1!4m9!3m8!1s0x96110d00222735e7:0xa4f2a9c53cdf2329!5m2!4m1!1i2!8m2!3d-40.1390686!4d-71.2927218!16s%2Fg%2F11wqbgw326",
-    "checkedOn": "2026-11-20",
-    "evidence": "LAS CATALINAS , Complejo de Cabañas y Apart Hotel. Establecimiento identificado; confirmar entrada."
+    "checkedOn": "2026-12-09",
+    "evidence": "LAS CATALINAS , Complejo de Cabañas y Apart Hotel. Establecimiento identificado; confirmar entrada. Nombre actualizado en el listado municipal del 09/12/2026, con el mismo domicilio."
   },
   "142": {
     "name": "La Encantada Cabaña",
@@ -3778,5 +3778,18 @@
     "sourceUrl": "https://www.google.com/maps/place/Caba%C3%B1as+R%C3%ADo+Hermoso/@-40.3151049,-71.3793383,1118m/data=!3m1!1e3!4m9!3m8!1s0x961103557f743939:0x4a2b938c188b6f7e!5m2!4m1!1i2!8m2!3d-40.3151049!4d-71.3793383!16s%2Fg%2F11c6cpyspm",
     "checkedOn": "2026-11-20",
     "evidence": "Marcador de «Cabañas Río Hermoso» en Paraje El Cruce Río Hermoso, RN 40 camino de los Siete Lagos; el registro provincial habilita «Río Hermoso» (viviendas amobladas) en RN 40 Nº 2188 y su enlace de mapa apunta a otro lugar. Confirmar que es el mismo alojamiento y la entrada."
+  },
+  "384": {
+    "name": "Munay",
+    "address": "Los Tordos Nº 310 (Bº COMISION EL MOLINO)",
+    "point": [
+      -40.131119,
+      -71.297748
+    ],
+    "precision": "street",
+    "locationMatch": "address",
+    "sourceUrl": "https://apis.datos.gob.ar/georef/api/v2.0/cuadras?localidad_censal=58056010&provincia=58&max=5000&formato=shp&campos=completo",
+    "checkedOn": "2026-12-09",
+    "evidence": "La ficha municipal 384 registra Los Tordos 310, barrio Comisión El Molino. GeoRef identifica el trazado de Los Tordos. Se conserva sólo como referencia de calle, sin puerta relevada, y se debe ajustar el marcador."
   }
 }

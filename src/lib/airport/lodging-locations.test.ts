@@ -7,6 +7,15 @@ it.each(catalogueLodgings)("selecciona $name ($id) con su referencia y precisió
   const location = getVerifiedLodgingLocation(lodging);
   expect(suggestion.lodgingId).toBe(lodging.id);
   expect(suggestion.approximate).toBe(true);
+  if (lodging.source === "directory") {
+    expect(suggestion).toMatchObject({ source: "directory", point: lodging.point ?? null,
+      precision: lodging.point ? "interpolated" : "none", coordinateSourceUrl: lodging.sourceUrl });
+    if (lodging.point) {
+      expect(lodging.point).toHaveLength(2);
+      expect(lodging.point.every(Number.isFinite)).toBe(true);
+    }
+    return;
+  }
   if (lodging.id.startsWith("osm-")) {
     expect(suggestion).toMatchObject({ source: "osm", point: lodging.point, precision: "interpolated",
       locationMatch: "establishment", coordinateSourceUrl: lodging.sourceUrl });

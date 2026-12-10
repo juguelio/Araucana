@@ -303,6 +303,22 @@ test("cargar un vuelo en el modal conserva la elección al cancelar y actualiza 
   expect(saved.airportDetails?.flight?.pickupStartOverrideAt).toEqual(new Date(day + "T12:17:00-03:00"));
 });
 
+test("el buscador privado encuentra un departamento del relevamiento y un nombre comercial sin cambiar su ubicación", async ({ page }) => {
+  await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
+  await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();
+  const destino = page.getByRole("combobox", { name: "Destino 1" });
+  await destino.fill("Raíz Sureña");
+  await page.getByRole("option", { name: /Departamento Raíz Sureña.*3 de Caballería 448/ }).click();
+  await expect(destino).toHaveValue(/Departamento Raíz Sureña/);
+  await expect(page.locator(".leaflet-marker-icon")).toBeVisible();
+  await destino.fill("Amonite Apart y Spa");
+  const options = page.getByRole("listbox", { name: "Sugerencias de lugares" }).getByRole("option");
+  await expect(options.filter({ hasText: /Amonite/ })).toHaveCount(1);
+  await options.filter({ hasText: /Amonite/ }).click();
+  await expect(destino).toHaveValue(/Amonite Apart 3/);
+  await expect(page.locator(".leaflet-marker-icon")).toBeVisible();
+});
+
 test("el buscador privado encuentra River Ranch local y permite marcar su entrada", async ({ page }) => {
   await page.goto(`/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=${day}`);
   await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();

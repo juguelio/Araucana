@@ -1,7 +1,7 @@
 {
   "sourceUrl": "https://sanmartindelosandes.gob.ar/alojamientos/",
-  "retrievedOn": "2026-12-02",
-  "reportedCount": 268,
+  "retrievedOn": "2026-12-09",
+  "reportedCount": 267,
   "pageCount": 27,
   "lodgings": [
     {
@@ -323,14 +323,6 @@
       "zone": "Centro",
       "address": "Alte. Brown 351",
       "sourceUrl": "https://sanmartindelosandes.gob.ar/ver-alojamiento/?id=17"
-    },
-    {
-      "id": "141",
-      "name": "Catalinas Cabañas 3",
-      "type": "Cabañas",
-      "zone": "Alrededores",
-      "address": "Guillermo Vieiro 149",
-      "sourceUrl": "https://sanmartindelosandes.gob.ar/ver-alojamiento/?id=141"
     },
     {
       "id": "261",
@@ -659,14 +651,6 @@
       "zone": "Alrededores",
       "address": "George Miciu Nº 397",
       "sourceUrl": "https://sanmartindelosandes.gob.ar/ver-alojamiento/?id=382"
-    },
-    {
-      "id": "127",
-      "name": "El Montañes",
-      "type": "Cabañas",
-      "zone": "Centro",
-      "address": "Av. Koessler 1522",
-      "sourceUrl": "https://sanmartindelosandes.gob.ar/ver-alojamiento/?id=127"
     },
     {
       "id": "37",
@@ -1125,6 +1109,14 @@
       "sourceUrl": "https://sanmartindelosandes.gob.ar/ver-alojamiento/?id=118"
     },
     {
+      "id": "141",
+      "name": "Las Catalinas Cabañas 3",
+      "type": "Cabañas",
+      "zone": "Alrededores",
+      "address": "Guillermo Vieiro 149",
+      "sourceUrl": "https://sanmartindelosandes.gob.ar/ver-alojamiento/?id=141"
+    },
+    {
       "id": "98",
       "name": "Las Cumbres",
       "type": "Apart Hoteles",
@@ -1533,6 +1525,14 @@
       "sourceUrl": "https://sanmartindelosandes.gob.ar/ver-alojamiento/?id=172"
     },
     {
+      "id": "384",
+      "name": "Munay",
+      "type": "Alquiler Turístico Temporario",
+      "zone": "Alrededores",
+      "address": "Los Tordos Nº 310 (Bº COMISION EL MOLINO)",
+      "sourceUrl": "https://sanmartindelosandes.gob.ar/ver-alojamiento/?id=384"
+    },
+    {
       "id": "103",
       "name": "My Friends",
       "type": "Apart Hoteles",
@@ -1571,14 +1571,6 @@
       "zone": "Lago Lácar",
       "address": "A 37 kms del centro Por RP 48 Parque Nacional Lanín.",
       "sourceUrl": "https://sanmartindelosandes.gob.ar/ver-alojamiento/?id=328"
-    },
-    {
-      "id": "231",
-      "name": "Nova Omega",
-      "type": "Alquiler Turístico Temporario",
-      "zone": "Centro",
-      "address": "3 de caballería 1013",
-      "sourceUrl": "https://sanmartindelosandes.gob.ar/ver-alojamiento/?id=231"
     },
     {
       "id": "26",

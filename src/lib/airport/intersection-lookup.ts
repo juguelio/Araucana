@@ -7,7 +7,7 @@ import type { PickupPoint } from "./pickup-zone";
 import { airportSearchLocality, intersectionStreets, normalizePlaceText } from "./place-search-area";
 import { streetKey } from "./street-reference";
 
-type Junction = { point: PickupPoint; source: "georef" | "osm"; coordinateSourceUrl?: string };
+type Junction = { point: PickupPoint; source: "georef" | "osm"; coordinateSourceUrl?: string; detail?: string };
 export type AirportIntersection = Junction & { label: string; detail?: string };
 
 const street = z.string().trim().regex(/[\p{L}\p{N}]/u);
@@ -37,6 +37,9 @@ const variants = new Map([
 
 function intersectionKey(name: string) {
   return streetKey(name).replace(/^calle (?=[a-z])/, "")
+    .replace(/^avda /, "av ")
+    .replace(/^(?:alte|almte) /, "almirante ")
+    .replace(/\bcurruhinca\b/, "curruhuinca")
     .replace(/^(?:pto|perito(?: f(?:rancisco)?(?: p(?:ascasio)?)?)?|p) moreno$/, "perito moreno")
     .replace(/^(?:rn|r n|ruta nac) *(\d+)$/, "ruta nacional $1")
     .replace(/^(?:rp|r p|ruta pcial) *(\d+)$/, "ruta provincial $1")
@@ -63,11 +66,12 @@ function indexLocalStreets() {
       }
     }
   }
-  for (const { id, point: [lat, lng], streets: names } of osm.nodes) {
+  for (const { id, point: [lat, lng], streets: names, restrictedStreets } of osm.nodes) {
     const junction: Junction = {
       point: [lat, lng], source: "osm", coordinateSourceUrl: `https://www.openstreetmap.org/node/${id}`
     };
-    for (const name of names) add(name, `osm:${id}`, junction);
+    for (const name of names) add(name, `osm:${id}`, { ...junction,
+      ...(restrictedStreets?.includes(name) ? { detail: "Acceso privado. Confirmá el ingreso." } : {}) });
   }
   return Array.from(streets, ([name, nodes]) => {
     const key = intersectionKey(name);
@@ -109,7 +113,8 @@ function localIntersections(first: string, second: string, downtown: boolean, pa
         // En una bocacalle de tres calles hay dos opciones distintas para la primera.
         const pair = `${firstStreet.group}|${secondStreet.group}`;
         const matches = pairs.get(pair) ?? [];
-        matches.push({ ...junction, label: `${firstStreet.name} y ${secondStreet.name}, ${airportSearchLocality}` });
+        const detail = junction.detail ?? secondStreet.nodes.get(key)?.detail;
+        matches.push({ ...junction, ...(detail ? { detail } : {}), label: `${firstStreet.name} y ${secondStreet.name}, ${airportSearchLocality}` });
         pairs.set(pair, matches);
       }
     }

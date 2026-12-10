@@ -166,7 +166,8 @@ it("buscar por tipo con nombre exige el nombre y no filtra por la categoría equ
   // municipal exacta va primero.
   expect(findMunicipalLodgings("cabañas elvira").map((place) => place.id)).toContain("374");
   expect(findMunicipalLodgings("cabañas elvira")[0].id).toBe("374");
-  expect(findMunicipalLodgings("cabañas ñire")).toEqual([]);
+  expect(findMunicipalLodgings("cabañas ñire").map(place => place.name)).toContain("Cabaña Club de Campo Los Ñires");
+  expect(findMunicipalLodgings("cabañas nombre inexistente zzzz")).toEqual([]);
 });
 
 describe("catálogo complementario", () => {
