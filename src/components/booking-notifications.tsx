@@ -1,0 +1,232 @@
+"use client";
+
+import Link from "next/link";
+import { Icono } from "@/app/admin/contabilidad/caja/presentacion";
+import { createPortal } from "react-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { BookingNotice, BookingNoticeFeed } from "@/lib/booking/notices";
+import { useBookingChime } from "./use-booking-chime";
+import styles from "./booking-notifications.module.css";
+
+const endpoint = "/api/admin/booking-notices";
+const dateFormat = new Intl.DateTimeFormat("es-AR", {
+  timeZone: "America/Argentina/Salta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"
+});
+
+// Los pictogramas de servicio y sus proporciones son los de Caja.
+const symbols = {
+  airport: { title: "Reserva de aeropuerto", icon: "aeropuerto" },
+  bus: { title: "Reserva de transporte público", icon: "publico" },
+  chapelco: { title: "Reserva de Chapelco", icon: "excursiones" },
+  inquiry: { title: "Consulta web", icon: "consulta" },
+  reservation: { title: "Nueva reserva", icon: "reserva" }
+};
+
+function symbolFor(notice: BookingNotice) {
+  if (notice.kind === "inquiry") return symbols.inquiry;
+  switch (notice.bookingMode) {
+    case "AIRPORT": return symbols.airport;
+    case "SEATED": return symbols.bus;
+    case "CHAPELCO": return symbols.chapelco;
+    default: return symbols.reservation;
+  }
+}
+
+function detailHref(notice: BookingNotice) {
+  return notice.kind === "reservation"
+    ? `/admin/reservas/${encodeURIComponent(notice.code)}`
+    : `/admin/consultas/${encodeURIComponent(notice.id)}`;
+}
+
+function ServiceIcon({ notice }: { notice: BookingNotice }) {
+  return (
+    <span className={styles.appIcon}>
+      <Icono nombre={symbolFor(notice).icon} />
+    </span>
+  );
+}
+
+function BellIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 20a2.3 2.3 0 0 0 4 0" />
+    </svg>
+  );
+}
+
+export function BookingNotifications() {
+  const { enabled, unavailable, toggle, ring } = useBookingChime();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const activeRequest = useRef<AbortController | null>(null);
+  const announced = useRef("");
+  const [feed, setFeed] = useState<BookingNoticeFeed | null>(null);
+  const [view, setView] = useState<"pending" | "recent">("pending");
+  const [banner, setBanner] = useState<BookingNotice | null>(null);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (document.hidden) return;
+    activeRequest.current?.abort();
+    const request = new AbortController();
+    activeRequest.current = request;
+    try {
+      const response = await fetch(endpoint, { cache: "no-store", signal: request.signal });
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          setFeed(null);
+          setBanner(null);
+        }
+        throw new Error();
+      }
+      const data: BookingNoticeFeed = await response.json();
+      if (request.signal.aborted) return;
+      setFeed(data);
+      setError("");
+      const newest = data.pending[0];
+      if (!newest) return;
+      const key = "araucana:avisos:" + data.userId;
+      const stamp = newest.createdAt + "/" + newest.id;
+      let previous = announced.current;
+      try { previous = sessionStorage.getItem(key) ?? previous; } catch { /* Almacenamiento opcional. */ }
+      if (stamp <= previous) return;
+      announced.current = stamp;
+      try { sessionStorage.setItem(key, stamp); } catch { /* Se conserva en memoria. */ }
+      if (!dialog.current?.open) setBanner(newest);
+      ring();
+    } catch {
+      if (!request.signal.aborted) setError("No pudimos actualizar los avisos.");
+    }
+  }, [ring]);
+
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(refresh, 15000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      activeRequest.current?.abort();
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!banner) {
+      setHovered(false);
+      setFocused(false);
+      return;
+    }
+    if (hovered || focused) return;
+    const timer = window.setTimeout(() => setBanner(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [banner, hovered, focused]);
+
+  function openInbox() {
+    setBanner(null);
+    dialog.current?.showModal();
+    void refresh();
+  }
+
+  async function markRead(noticeId: string) {
+    setSaving(noticeId);
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ noticeId })
+      });
+      if (!response.ok) throw new Error();
+      await refresh();
+    } catch {
+      setError("No pudimos marcar el aviso como visto. Volvé a intentarlo.");
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  const items = feed?.[view] ?? [];
+  return (
+    <>
+      <button type="button" className={styles.trigger} aria-haspopup="dialog" onClick={openInbox}>
+        <BellIcon /> Notificaciones
+        {feed && feed.pendingCount > 0 && <span className={styles.count}>{feed.pendingCount}</span>}
+      </button>
+      <span role="status" className={styles.srOnly}>
+        {banner && `${symbolFor(banner).title} de ${banner.name}`}
+      </span>
+      {banner && createPortal(
+        <aside className={styles.banner} aria-label="Aviso de reservas"
+          onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+          onFocus={() => setFocused(true)} onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+          }}>
+          <Link className={styles.preview} href={detailHref(banner)} prefetch={false}
+            aria-label={`${banner.kind === "reservation" ? "Ver reserva" : "Ver consulta"} de ${banner.name}`}
+            onClick={() => setBanner(null)}>
+            <ServiceIcon notice={banner} />
+            <span className={styles.summary}>
+              <strong>{symbolFor(banner).title}</strong>
+              <span>{banner.name}</span>
+              <small>{banner.kind === "reservation" ? banner.route || banner.shortCode : banner.message}</small>
+            </span>
+          </Link>
+          <button type="button" className={styles.dismiss} aria-label="Descartar aviso" onClick={() => setBanner(null)}>×</button>
+        </aside>, document.body
+      )}
+      <dialog ref={dialog} className={styles.dialog} aria-labelledby="booking-notice-title" onClick={event => {
+        if (event.target === dialog.current) {
+          const bounds = dialog.current.getBoundingClientRect();
+          if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.current.close();
+        }
+      }}>
+        <header className={styles.header}>
+          <div>
+            <span className={styles.eyebrow}>Reservas y consultas</span>
+            <h2 id="booking-notice-title">Notificaciones</h2>
+          </div>
+          <button type="button" className={styles.close} onClick={() => dialog.current?.close()} aria-label="Cerrar notificaciones">×</button>
+        </header>
+        <div className={styles.switcher} role="group" aria-label="Mostrar avisos">
+          <button type="button" aria-pressed={view === "pending"} onClick={() => setView("pending")}>Pendientes {feed && <b>{feed.pendingCount}</b>}</button>
+          <button type="button" aria-pressed={view === "recent"} onClick={() => setView("recent")}>Vistos recientemente</button>
+        </div>
+        <div className={styles.body}>
+          {error && <p role="alert">{error} <button type="button" className={styles.textButton} onClick={refresh}>Reintentar</button></p>}
+          {!feed && !error && <p role="status">Cargando avisos…</p>}
+          {feed && items.length === 0 && <div className={styles.empty}><BellIcon /><p>{view === "pending" ? "Estás al día" : "Todavía no hay avisos vistos"}</p>{view === "pending" && <small>Las nuevas reservas y consultas van a aparecer acá.</small>}</div>}
+          {items.map(item => (
+            <article key={item.id} className={styles.item}>
+              <div className={styles.itemHead}>
+                <span className={styles.kind}><ServiceIcon notice={item} />{symbolFor(item).title}</span>
+                <time dateTime={item.createdAt}>{dateFormat.format(new Date(item.createdAt))}</time>
+              </div>
+              <h3>{item.name}</h3>
+              {item.kind === "reservation" ? (
+                <p>{item.route && <>{item.route}<br /></>}{item.passengers} {item.passengers === 1 ? "pasajero" : "pasajeros"} · {item.shortCode}</p>
+              ) : (
+                <><p className={styles.message}>{item.message}</p><small>{item.email}</small></>
+              )}
+              <div className={styles.actions}>
+                {item.kind === "reservation"
+                  ? <Link className={styles.action} href={detailHref(item)} onClick={() => dialog.current?.close()}>Ver reserva <span aria-hidden="true">→</span></Link>
+                  : <a className={styles.action} href={`mailto:${encodeURIComponent(item.email)}`}>Responder por email <span aria-hidden="true">↗</span></a>}
+                {view === "pending" && <button className={styles.textButton} type="button" disabled={saving !== null} onClick={() => markRead(item.id)}>{saving === item.id ? "Guardando…" : "Marcar como visto"}</button>}
+              </div>
+            </article>
+          ))}
+          {feed && view === "pending" && items.length < feed.pendingCount && <small>Se muestran los {items.length} pendientes más recientes.</small>}
+        </div>
+        <footer className={styles.sound}>
+          <button type="button" className={styles.soundButton} aria-label="Sonido de avisos" aria-pressed={enabled} onClick={toggle}>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 9h4l5-4v14l-5-4H3z" />
+              {enabled ? <path d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" /> : <path d="m17 10 4 4m0-4-4 4" />}
+            </svg>
+            {enabled ? "Silenciar avisos" : "Activar sonido"}
+          </button>
+          {unavailable && <small role="status">El navegador no pudo activar el audio.</small>}
+        </footer>
+      </dialog>
+    </>
+  );
+}

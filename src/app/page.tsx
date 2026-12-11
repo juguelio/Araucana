@@ -1,3 +1,4 @@
+import { BookingInquiry } from "@/components/booking-inquiry";
 import { publicBookingEnabled } from "@/lib/booking/public-booking";
 import Link from "next/link";
 import type { CSSProperties } from "react";
@@ -154,6 +155,7 @@ export default async function HomePage() {
             <h2 className="section-title">{dict.contact.titleA}<br /><span>{dict.contact.titleB}</span></h2>
             <p className="lead">{dict.contact.lead}</p>
             <p className="address">{dict.contact.addressA}<br />{dict.contact.addressB}<br />{dict.contact.addressC}</p>
+            <BookingInquiry locale={locale} />
           </div>
           <div className="contact-card">
             <div>

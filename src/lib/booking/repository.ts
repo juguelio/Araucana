@@ -946,6 +946,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
         code,
         shortCode: createShortCode(),
         ...(tramo.adminSubmissionKey && { idempotencyKey: tramo.adminSubmissionKey }),
+        bookingNotice: { create: {} },
         ...reservationCreatorData(tramo.creator),
         scheduleId: schedule.id,
         routeId: schedule.routeId,

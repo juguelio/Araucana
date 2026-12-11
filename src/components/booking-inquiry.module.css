@@ -1,0 +1,8 @@
+.inquiry { margin-top: 16px; }
+.inquiry summary { cursor: pointer; font-weight: 700; color: var(--primary); padding-block: 8px; }
+.inquiry form { display: grid; gap: 6px; margin-top: 8px; }
+.inquiry label { font-weight: 700; color: var(--ink-soft); font-size: 13px; }
+.inquiry input, .inquiry textarea { width: 100%; padding: 10px; margin-bottom: 6px; color: var(--ink); background: white; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit; }
+.inquiry textarea { resize: vertical; }
+.inquiry button { justify-self: start; }
+.inquiry p { margin: 6px 0; font-size: 14px; }

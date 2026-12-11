@@ -1,3 +1,4 @@
+import { BookingInquiry } from "@/components/booking-inquiry";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteFooter } from "@/components/site-footer";
@@ -87,6 +88,7 @@ export default async function ExcursionDetailPage({ params }: { params: Promise<
             </dl>
             <a className={`button ${styles.contact}`} href={inquiryHref} target="_blank" rel="noopener noreferrer">{t.contact} <span aria-hidden="true">↗</span></a>
             <p className={styles.note}>{t.inquiryNote}</p>
+            <BookingInquiry locale={locale} initialMessage={t.message(excursion.name)} />
           </aside>
         </div>
 

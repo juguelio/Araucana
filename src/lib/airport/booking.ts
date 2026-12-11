@@ -499,6 +499,7 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
       shortCode: createReservationShortCode(),
       roundTripId: params.roundTripId ?? null,
       idempotencyKey: params.idempotencyKey ?? null,
+      bookingNotice: { create: {} },
       ...reservationCreatorData(params.creator),
       routeId: rutaDelSentido.id,
       passengerId,

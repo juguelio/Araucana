@@ -24,6 +24,7 @@ model User {
   salaryCurrency String @default("ARS")
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+  bookingNoticeReads BookingNoticeRead[]
   sessions     Session[]
   driverLocation DriverVehicleLocation?
   driverLocationSamples DriverLocationSample[]
@@ -955,6 +956,7 @@ model Reservation {
   referralAgency ReferralAgency? @relation(fields: [referredBy], references: [name], onDelete: Restrict, onUpdate: Cascade)
   payment     Payment?
   ticket      Ticket?
+  bookingNotice BookingNotice?
   serviceTickets ServiceTicket[]
   chapelcoDetails ChapelcoReservationDetails?
   privateAirportVehicles AirportVehicleAssignment[]
@@ -1562,4 +1564,28 @@ model AdminOfflineOperation {
   fingerprint String
   result      Json
   createdAt   DateTime @default(now())
+}
+
+// Una reserva enlaza su ficha; una consulta conserva los datos que envió el pasajero.
+model BookingNotice {
+  id            String       @id @default(cuid())
+  reservationId String?      @unique
+  reservation   Reservation? @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  name          String?
+  email         String?
+  message       String?
+  createdAt     DateTime     @default(now())
+  reads         BookingNoticeRead[]
+
+  @@index([createdAt, id])
+}
+
+model BookingNoticeRead {
+  noticeId String
+  userId   String
+  notice   BookingNotice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, noticeId])
+  @@index([noticeId])
 }

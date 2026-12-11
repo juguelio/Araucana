@@ -1,6 +1,7 @@
 import { AdminToast } from "@/app/admin/form-ui";
 import { isOfficeRole, roleCanAccess, type AppRole } from "@/lib/auth/roles";
 import { AdminNav } from "./admin-nav";
+import { BookingNotifications } from "./booking-notifications";
 import { BrandMark } from "./brand-mark";
 
 type AdminShellProps = {
@@ -105,6 +106,7 @@ export function AdminShell({ children, title, eyebrow = "Operacion", action, not
             <span className="brand-kicker">PANEL</span>
           </div>
         </div>
+        {isOfficeRole(role) && <BookingNotifications />}
         <AdminNav grupos={visibles} offlineEnabled={isOfficeRole(role)} />
       </aside>
       <section className="admin-main">

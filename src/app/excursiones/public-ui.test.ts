@@ -150,7 +150,8 @@ describe("detalle público de excursión", () => {
     expect(html).toContain('src="/excursiones/fotos/photo-1"');
     expect(html).not.toContain("private/path.webp");
     expect(html).not.toContain("/reservar/");
-    expect(html).not.toContain("<form");
+    expect(html).toContain('name="message"');
+    expect(html).toContain('type="email"');
 
     const whatsappLinks = [...html.matchAll(/href="(https:\/\/wa\.me\/[^\"]+)"/g)].map((match) => new URL(match[1].replaceAll("&amp;", "&")));
     expect(whatsappLinks.length).toBeGreaterThan(0);

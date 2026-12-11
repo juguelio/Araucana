@@ -33,6 +33,8 @@ const trazos = {
   oficina: "M3 21h18M5 21V3h10v18m0-12h4v12M8 7h1m2 0h1m-4 4h1m2 0h1M9 21v-5h2v5",
   persona: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 1 1 16 0",
   aviso: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v6m0 3v.1",
+  consulta: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM9.5 9a2.5 2.5 0 0 1 5 .25c0 1.8-2.5 2-2.5 4.25m0 3v.1",
+  reserva: "M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4V6Zm12 1v2m0 2v2m0 2v2",
   detalle: "M5 6h14M5 12h14M5 18h9"
 };
 

@@ -248,6 +248,7 @@ export async function createChapelcoReservation(input: ChapelcoReservationInput,
       data: {
         code,
         shortCode: createReservationShortCode(),
+        bookingNotice: { create: {} },
         ...reservationCreatorData(creator),
         routeId: route.id,
         passengerId: passenger.id,
