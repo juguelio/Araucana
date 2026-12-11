@@ -4,8 +4,9 @@ import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { candidatosDeCobro } from "@/lib/bank/conciliar";
 import { sugerirCobro, type CandidatoDeCobro } from "@/lib/bank/reconcile";
 import { prisma } from "@/lib/db/prisma";
-import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_CATEGORIES } from "@/lib/accounting/types";
-import { conciliarCobroAction, conciliarEgresoAction, ignorarAction, importarExtractoAction, reabrirAction } from "./actions";
+import { EGRESO_VINCULADO, egresosDeLaBandeja } from "@/lib/bank/egresos-existentes";
+import { EgresoDelDebito, etiquetaEgreso } from "./egreso-del-debito";
+import { conciliarCobroAction, ignorarAction, importarExtractoAction, reabrirAction } from "./actions";
 import { FormularioDeExtracto } from "./formulario-extracto";
 import "./banco.css";
 
@@ -60,6 +61,7 @@ export default async function BancoPage({ searchParams }: Props) {
     _count: { _all: true },
     _sum: { amountCents: true }
   });
+  const egresos = await egresosDeLaBandeja(movimientos);
   const ultimaImportacion = await prisma.bankStatementImport.findFirst({ orderBy: { importedAt: "desc" } });
 
   return (
@@ -118,6 +120,8 @@ export default async function BancoPage({ searchParams }: Props) {
             </thead>
             <tbody>
               {movimientos.map((movimiento) => {
+                const vinculado = movimiento.matchedKind === EGRESO_VINCULADO;
+                const egreso = vinculado && movimiento.matchedId ? egresos.vinculados.get(movimiento.matchedId) : undefined;
                 const ingreso = movimiento.amountCents > 0;
                 const compatibles = (candidatos.get(movimiento.currency) ?? []).filter(c => c.kind === "SPECIAL_TRIP"
                   ? c.saldoCents === null || c.saldoCents >= movimiento.amountCents
@@ -204,19 +208,7 @@ export default async function BancoPage({ searchParams }: Props) {
                       ) : null}
 
                       {movimiento.status === "NEW" && !ingreso ? (
-                        <form action={conciliarEgresoAction} className="banco-form">
-                          <input type="hidden" name="transactionId" value={movimiento.id} />
-                          <select name="category" defaultValue="OTHER" required>
-                            {EXPENSE_CATEGORIES.map((categoria) => (
-                              <option key={categoria} value={categoria}>
-                                {ACCOUNTING_CATEGORY_LABELS[categoria]}
-                              </option>
-                            ))}
-                          </select>
-                          <button className="button" type="submit">
-                            Cargar egreso
-                          </button>
-                        </form>
+                        <EgresoDelDebito id={movimiento.id} opciones={egresos.opciones.get(movimiento.id) ?? []} />
                       ) : null}
 
                       {movimiento.status === "MATCHED" ? (
@@ -229,10 +221,13 @@ export default async function BancoPage({ searchParams }: Props) {
                               ? "cobro de reserva"
                               : movimiento.matchedKind === "SPECIAL_TRIP"
                                 ? "cobro de viaje especial"
-                                : "egreso"}
+                                : vinculado ? "egreso vinculado" : "egreso"}
                           </p>
+                          {egreso && <p>{etiquetaEgreso(egreso)}</p>}
+                          {vinculado && (!egreso || egreso.voidedAt || egreso.amountCents !== -movimiento.amountCents || egreso.currency !== movimiento.currency) &&
+                            <p>El egreso cambió desde la conciliación. Revisá el vínculo.</p>}
                           <button className="ghost-button" type="submit">
-                            Reabrir
+                            {vinculado ? "Desvincular egreso" : "Reabrir"}
                           </button>
                         </form>
                       ) : null}

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createAccountingEntry, parseAccountingEntryInput } from "@/lib/accounting/service";
+import { diffRecords } from "@/lib/audit/diff";
 import { recordAudit, type AuditActor } from "@/lib/audit/record";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { pagosDelViaje } from "@/lib/clients/clientes-corporativos";
@@ -336,7 +337,8 @@ export async function reabrirMovimiento(input: { transactionId: string; actor: A
       entity: "BANK_TRANSACTION",
       entityId: movimiento.id,
       entityLabel: movimiento.description.slice(0, 80),
-      summary: "Movimiento reabierto: vuelve a la bandeja de conciliación."
+      summary: "Movimiento reabierto: vuelve a la bandeja de conciliación.",
+      changes: diffRecords({ matchedKind: movimiento.matchedKind, matchedId: movimiento.matchedId }, { matchedKind: null, matchedId: null })
     });
   });
 }

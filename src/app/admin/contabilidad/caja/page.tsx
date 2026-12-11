@@ -65,7 +65,7 @@ export default async function CajaPage({ searchParams }: {
           <Link href={enlaceCaja(rango.siguiente, seleccion)} scroll={false} aria-label="Día siguiente"><Icono nombre="siguiente" /></Link>
         </nav>
         {!rango.actual && <Link className={s.hoy} href={enlaceCaja(hoy, seleccion)} scroll={false}>Hoy</Link>}
-        <span className={s.diaria}>Caja diaria</span>
+        <a className={s.diaria} href={`/admin/reportes/export?from=${fecha}&to=${fecha}`} download>Descargar Excel del día</a>
       </div>
 
       <section className={s.resumen} aria-label={`Resumen de caja en ${moneda}`}>

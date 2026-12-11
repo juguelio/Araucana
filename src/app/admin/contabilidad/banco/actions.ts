@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { conciliarCobro, conciliarEgreso, ignorarMovimiento, importarExtracto, reabrirMovimiento } from "@/lib/bank/conciliar";
+import { vincularEgreso } from "@/lib/bank/egresos-existentes";
 import { errorState, type AdminFormState } from "../../form-state";
 
 const BASE = "/admin/contabilidad/banco";
@@ -97,6 +98,19 @@ export async function conciliarEgresoAction(formData: FormData) {
   volver(mensaje);
 }
 
+export async function vincularEgresoAction(formData: FormData) {
+  const actor = await getCurrentAdminOrRedirect();
+  let mensaje: string;
+  try {
+    await vincularEgreso({ transactionId: texto(formData, "transactionId"), entryId: texto(formData, "entryId"), actor });
+    mensaje = "Débito vinculado al egreso existente.";
+  } catch (error) {
+    mensaje = error instanceof Error ? error.message : "No pudimos vincular el egreso.";
+  }
+  revalidar();
+  volver(mensaje, "NEW");
+}
+
 export async function ignorarAction(formData: FormData) {
   const actor = await getCurrentAdminOrRedirect();
   let mensaje: string;
@@ -115,7 +129,7 @@ export async function reabrirAction(formData: FormData) {
   let mensaje: string;
   try {
     await reabrirMovimiento({ transactionId: texto(formData, "transactionId"), actor });
-    mensaje = "Movimiento reabierto. El pago o egreso que había generado sigue existiendo.";
+    mensaje = "Movimiento devuelto a pendientes.";
   } catch (error) {
     mensaje = error instanceof Error ? error.message : "No pudimos reabrir el movimiento.";
   }
