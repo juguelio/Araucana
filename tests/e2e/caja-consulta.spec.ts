@@ -1,6 +1,7 @@
+import { unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type BrowserContext } from "@playwright/test";
 import bcrypt from "bcryptjs";
 
 const url = process.env.E2E_DATABASE_URL;
@@ -88,6 +89,10 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   const where = { id: { startsWith: id } };
+  const archivos = await db.accountingAttachment.findMany({ where: { targetId: { startsWith: id } } });
+  for (const a of archivos) if (a.storageKey.startsWith(".local-receipts/")) await unlink(a.storageKey).catch(() => {});
+  await db.accountingAttachment.deleteMany({ where: { targetId: { startsWith: id } } });
+  await db.cashHandover.deleteMany({ where: { senderId: { startsWith: id } } });
   await db.auditLog.deleteMany({ where: { OR: [{ entityId: { startsWith: id } }, { actorId: { startsWith: id } }] } });
   await db.accountingEntry.deleteMany({ where });
   await db.schoolRun.deleteMany({ where });
@@ -103,8 +108,15 @@ test.afterAll(async () => {
   await db.$disconnect();
 });
 
+const sesiones = new Map<number, Awaited<ReturnType<BrowserContext["cookies"]>>>();
 async function entrar(page: Page, usuario = 0) {
-  expect((await page.request.post("/api/v1/auth/login", { data: { email: email(String(usuario)), password: id } })).status()).toBe(200);
+  const sesion = sesiones.get(usuario);
+  if (sesion) {
+    await page.context().addCookies(sesion);
+  } else {
+    expect((await page.request.post("/api/v1/auth/login", { data: { email: email(String(usuario)), password: id } })).status()).toBe(200);
+    sesiones.set(usuario, await page.context().cookies());
+  }
   await page.goto(ruta);
 }
 
@@ -257,7 +269,7 @@ test("el desglose por chofer separa los cobros de la oficina y los que no se pue
   await expect(page.getByRole("table")).not.toContainText("45.000,00");
 });
 
-test("el contador consulta desde el celular sin enlaces de gestión y secretaría no entra", async ({ page }) => {
+test("el contador consulta desde el celular sin enlaces de gestión y secretaría accede a su caja operativa", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await entrar(page, 1);
   await expect(page.getByRole("heading", { name: "Cobros por servicio" })).toBeVisible();
@@ -269,7 +281,11 @@ test("el contador consulta desde el celular sin enlaces de gestión y secretarí
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.context().clearCookies();
   await entrar(page, 2);
-  await expect(page).not.toHaveURL(/contabilidad\/caja/);
+  await expect(page.getByRole("heading", { name: "Cobros registrados" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Resumen de caja" })).toContainText("624.500,00");
+  await expect(page.getByRole("link", { name: /Descargar Excel/ })).toHaveCount(0);
+  await page.goto("/admin/contabilidad");
+  await expect(page).not.toHaveURL(/admin\/contabilidad/);
 });
 
 test("la fecha y las flechas consultan un día argentino y los enlaces viejos tampoco amplían el período", async ({ page }) => {
@@ -295,4 +311,75 @@ test("la fecha y las flechas consultan un día argentino y los enlaces viejos ta
   await expect(page.getByRole("navigation", { name: "Día de caja" }).getByRole("link", { name: "Día siguiente" }))
     .toHaveAttribute("href", "/admin/contabilidad/caja?fecha=" + new Date(new Date(hoy + "T12:00:00Z").getTime() + 86400000).toISOString().slice(0, 10) + "&moneda=ARS");
   await expect(page.getByRole("link", { name: "Mes", exact: true })).toHaveCount(0);
+});
+
+test("el efectivo pasa de un usuario a otro con recuento y constancia de la diferencia", async ({ page }) => {
+  await entrar(page, 2);
+  await page.goto("/admin/contabilidad/caja");
+  const turno = page.getByRole("region", { name: "Cambio de turno" });
+  await turno.getByText("Entregar turno", { exact: true }).click();
+  await turno.getByLabel("Recibe el turno").selectOption(id + "0");
+  await turno.getByLabel("Efectivo contado").fill("12.500");
+  await turno.getByRole("button", { name: "Entregar caja" }).click();
+  await expect(turno.getByText(/Pendiente de recepción/)).toBeVisible();
+  await expect(turno.getByRole("button", { name: "Confirmar recepción" })).toHaveCount(0);
+
+  await page.context().clearCookies();
+  await entrar(page);
+  await page.goto("/admin/contabilidad/caja");
+  const resumen = page.getByRole("region", { name: "Resumen de caja en ARS" });
+  const antes = await resumen.innerText();
+  const entrega = turno.locator("article").filter({ hasText: "SECRETARY" });
+  await entrega.getByLabel("Efectivo contado").fill("12.400");
+  await entrega.getByRole("button", { name: "Confirmar recepción" }).click();
+  await expect(entrega.getByRole("alert")).toContainText("Explicá la diferencia");
+  await entrega.getByLabel("Observación").fill("Faltan cien pesos en el recuento.");
+  await entrega.getByRole("button", { name: "Confirmar recepción" }).click();
+  await expect(entrega.getByText(/Diferencia/)).toContainText("100,00");
+  await expect(entrega.getByRole("button")).toHaveCount(0);
+  expect(await resumen.innerText()).toBe(antes);
+  const fila = await db.cashHandover.findFirstOrThrow({ where: { senderId: id + "2" } });
+  expect(fila).toMatchObject({ recipientId: id + "0", sentCents: 1250000, receivedCents: 1240000 });
+});
+
+test("secretaría adjunta el PDF al registrar una transferencia y puede sumar otro al mismo cobro", async ({ page }) => {
+  const viaje = id + "-comprobante";
+  await db.specialTrip.create({ data: { id: viaje, client: "Prueba oficina", destinationSearch: "Neuquén", currency: "ARS", serviceDate: fecha(4),
+    billingMode: "FIXED", totalCents: 500000, legs: [], payments: [], status: "CONFIRMED" } });
+  await entrar(page, 2);
+  await page.goto("/admin/viajes-especiales/" + viaje);
+  await page.getByText("Registrar seña o pago", { exact: true }).click();
+  const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Registrar cobro" }) });
+  await form.getByLabel("Forma de pago").selectOption("Transferencia");
+  const pdf = { name: "transferencia.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF") };
+  await form.locator('input[type="file"]').setInputFiles(pdf);
+  await form.getByLabel(/Importe recibido/).fill("6.000");
+  await form.getByRole("button", { name: "Registrar cobro" }).click();
+  await expect(form.getByRole("alert")).toContainText("supera el saldo");
+  expect(await db.accountingAttachment.count({ where: { targetId: { startsWith: viaje + ":" } } })).toBe(0);
+  await form.getByLabel(/Importe recibido/).fill("1.200");
+  await form.getByRole("button", { name: "Registrar cobro" }).click();
+  const link = page.getByRole("link", { name: /transferencia.pdf/ });
+  await expect(link).toBeVisible();
+  const response = await page.request.get((await link.getAttribute("href"))!);
+  expect(response.status()).toBe(200);
+  expect(await response.body()).toEqual(pdf.buffer);
+  const pago = await db.specialTrip.findUniqueOrThrow({ where: { id: viaje } });
+  expect(pago.payments).toEqual([expect.objectContaining({ amount: "1200.00", method: "Transferencia" })]);
+  const adjuntos = page.locator(".cont-comprobante-subir").first();
+  await adjuntos.locator("summary").click();
+  await adjuntos.locator('input[type="file"]').setInputFiles({ ...pdf, name: "segunda-hoja.pdf" });
+  await adjuntos.getByRole("button", { name: "Subir" }).click();
+  await expect(page.getByRole("link", { name: /segunda-hoja.pdf/ })).toBeVisible();
+  const archivos = await db.accountingAttachment.findMany({ where: { targetId: { startsWith: viaje + ":" } } });
+  expect(archivos).toHaveLength(2);
+  expect(new Set(archivos.map(a => a.targetId)).size).toBe(1);
+  // Aun con el identificador, una cuenta de oficina no puede abrir un egreso contable.
+  const egreso = await db.accountingAttachment.create({ data: {
+    target: "ENTRY", targetId: id, storageKey: archivos[0].storageKey, fileName: "egreso.pdf",
+    contentType: pdf.mimeType, size: pdf.buffer.length
+  } });
+  expect((await page.request.get("/admin/contabilidad/comprobante/" + egreso.id)).status()).toBe(404);
+  await page.goto("/admin/contabilidad/caja");
+  await expect(page.getByRole("region", { name: "Cobros registrados" })).toContainText(/1.200,00/);
 });

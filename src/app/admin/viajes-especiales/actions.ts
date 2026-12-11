@@ -1,5 +1,6 @@
 "use server";
 
+import { borrarArchivo, claveDeCobro, prepararComprobante, registrarComprobante } from "@/lib/accounting/attachments";
 import { collectionCurrency } from "@/lib/payments/currency";
 import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
 import { revalidatePath } from "next/cache";
@@ -350,15 +351,23 @@ async function guardarCobro(id: string, operationId: string, form: FormData, use
   const amountCents = parsed.success ? parseMoney(parsed.data.amount) : null;
   if (!parsed.success || !amountCents || !dateOnly(parsed.data.date)) return { error: "Ingresá una fecha y un importe de cobro válidos." };
 
-
+  const file = form.get("receipt");
+  let archivo: Awaited<ReturnType<typeof prepararComprobante>> | undefined;
+  if (file instanceof File && (file.size || file.name)) {
+    try {
+      archivo = await prepararComprobante("TRIP_PAYMENT", claveDeCobro(id, operationId), file);
+    } catch {
+      return { error: "No pudimos guardar el comprobante. Revisá el archivo y volvé a registrar el cobro." };
+    }
+  }
   try {
-    await prisma.$transaction(async (tx) => {
+    const nuevo = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "SpecialTrip" WHERE id = ${id} FOR UPDATE`;
       const trip = await tx.specialTrip.findUnique({ where: { id } });
       if (!trip) throw new TripError("El viaje ya no existe.");
       const originales = trip.payments;
       if (!Array.isArray(originales)) throw new TripError("Revisá los pagos anteriores de este viaje antes de registrar otro.");
-      if (originales.some((item) => item && typeof item === "object" && !Array.isArray(item) && item.id === operationId)) return;
+      if (originales.some((item) => item && typeof item === "object" && !Array.isArray(item) && item.id === operationId)) return false;
       const payments = pagosDelViaje(originales);
       if (payments.length !== originales.length || payments.some((p) => parseMoney(p.amount) == null)) {
         throw new TripError("Hay un cobro anterior con importe inválido. Revisá el viaje antes de continuar.");
@@ -374,13 +383,17 @@ async function guardarCobro(id: string, operationId: string, form: FormData, use
       if (tope !== null && (tripPaymentAppliedCents(payment) ?? 0) > tope) throw new TripError("El cobro supera el saldo pendiente.");
       if (payments.length >= MAX_TRIP_PAYMENTS) throw new TripError("El viaje alcanzó el límite de cobros registrados.");
       const updated = await tx.specialTrip.update({ where: { id }, data: { payments: [...originales, payment] } });
+      if (archivo) await registrarComprobante(tx, archivo, user);
       await recordEntityAudit(tx, {
         actor: user, entity: "SPECIAL_TRIP", entityId: id, entityLabel: trip.client.slice(0, 120),
         summary: payment.kind === "DEPOSIT" ? "Seña del viaje especial registrada." : "Pago del viaje especial registrado.",
         before: trip, after: updated, json: ["payments"]
       });
+      return true;
     });
+    if (!nuevo && archivo) await borrarArchivo(archivo.storageKey);
   } catch (error) {
+    if (archivo) await borrarArchivo(archivo.storageKey);
     return { error: error instanceof TripError ? error.message : "No pudimos registrar el cobro. Intentá nuevamente." };
   }
 
@@ -389,6 +402,7 @@ async function guardarCobro(id: string, operationId: string, form: FormData, use
   revalidatePath(`${path}/editar`);
   revalidatePath("/admin/contabilidad");
   revalidatePath("/admin/reportes");
+  revalidatePath("/admin/contabilidad/caja");
   return {};
 }
 
@@ -432,6 +446,8 @@ export async function marcarViajePagadoAction(form: FormData): Promise<void> {
   datos.set("amount", distinta ? String(form.get("paymentAmount") ?? "") : (balance / 100).toFixed(2));
   datos.set("method", String(form.get("method") ?? "").trim());
   datos.set("note", "Saldo completo");
+  const receipt = form.get("receipt");
+  if (receipt instanceof File) datos.set("receipt", receipt);
 
   const result = await guardarCobro(id, operationId, datos, user);
   if (result.error) redirect(volver(result.error));

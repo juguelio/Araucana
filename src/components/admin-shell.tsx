@@ -28,7 +28,7 @@ type EnlaceDelPanel = { href: string; label: string; roles: AppRole[]; activeFor
  * - Servicios: cada servicio que vende la empresa, con su tablero.
  * - Ventas: reservas y clientes.
  * - Administración: plata, números y auditoría.
- * Un grupo sin enlaces para el rol (la secretaría no ve Administración) no se muestra.
+ * Sólo se muestran los grupos con enlaces para el rol.
  */
 const grupos: Array<{ titulo: string | null; enlaces: EnlaceDelPanel[]; pie?: boolean }> = [
   {
@@ -72,7 +72,7 @@ const grupos: Array<{ titulo: string | null; enlaces: EnlaceDelPanel[]; pie?: bo
     titulo: "Administración",
     enlaces: [
       { href: "/admin/contabilidad", label: "Contabilidad", roles: ["ADMIN", "ACCOUNTANT"] },
-      { href: "/admin/contabilidad/caja", label: "Caja", roles: ["ADMIN", "ACCOUNTANT"], activeFor: ["/admin/contabilidad/caja"] },
+      { href: "/admin/contabilidad/caja", label: "Caja", roles: ["ADMIN", "ACCOUNTANT", "SECRETARY"], activeFor: ["/admin/contabilidad/caja"] },
       { href: "/admin/reportes", label: "Reportes", roles: ["ADMIN", "ACCOUNTANT"] },
       { href: "/admin/auditoria", label: "Auditoría", roles: ["SUPERADMIN"] }
     ]

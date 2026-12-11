@@ -93,12 +93,12 @@ export function useReceiptFile(disabilityDocument = false) {
   return { inputProps, name: selection.name, feedback, clear };
 }
 
-export function ReceiptFile({ label, name, disabilityDocument }: {
-  label: string; name: "file" | "receipt"; disabilityDocument?: boolean;
+export function ReceiptFile({ label, name, disabilityDocument, required = true }: {
+  label: string; name: "file" | "receipt"; disabilityDocument?: boolean; required?: boolean;
 }) {
   const { inputProps, feedback } = useReceiptFile(disabilityDocument);
   return <>
-    <label>{label}<input {...inputProps} name={name} required /></label>
+    <label>{label}<input {...inputProps} name={name} required={required} /></label>
     {feedback}
   </>;
 }

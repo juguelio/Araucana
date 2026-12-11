@@ -335,7 +335,7 @@ model AccountingAttachment {
   target         String
   /// Id del egreso, o `<tripId>:<paymentId>` cuando es un cobro de viaje especial.
   targetId       String
-  /// Dónde está el archivo: pathname del blob privado, o `local/...` cuando no hay Blob configurado.
+  /// Ruta del blob privado o del archivo de desarrollo.
   storageKey     String
   fileName       String
   contentType    String
@@ -1609,4 +1609,23 @@ model ConcessionAgreement {
   revision    Int    @default(1)
 
   @@id([period, routeKey])
+}
+
+/// Recuento físico entre dos personas de la oficina. La entrega no genera un movimiento contable.
+model CashHandover {
+  id            String    @id
+  currency      String
+  senderId      String
+  senderName    String
+  recipientId   String
+  recipientName String
+  sentCents     Int
+  receivedCents Int?
+  createdAt     DateTime  @default(now())
+  receivedAt    DateTime?
+  cancelledAt   DateTime?
+  note          String    @default("")
+  receivingNote String    @default("")
+
+  @@index([createdAt])
 }

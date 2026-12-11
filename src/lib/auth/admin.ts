@@ -24,6 +24,10 @@ export async function getCurrentAdminOrRedirect() {
   return getCurrentEmployeeOrRedirect(["ADMIN"]);
 }
 
+export async function getCurrentCashReaderOrRedirect() {
+  return getCurrentEmployeeOrRedirect(["ADMIN", "SECRETARY", "ACCOUNTANT"]);
+}
+
 /**
  * Lectura de contabilidad y reportes: administración (que además edita) y el contador, que sólo mira
  * y descarga. Toda acción que cambia plata sigue pidiendo `getCurrentAdminOrRedirect`.

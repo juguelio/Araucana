@@ -12,7 +12,7 @@ import { mesDelReporteYpf } from "@/lib/accounting/fuel";
 import { setIvaInformativo } from "@/lib/accounting/iva";
 import { setConfigHorasExtras } from "@/lib/accounting/horas-extras-config";
 import { adjuntarComprobante, borrarComprobante, type AttachmentTarget } from "@/lib/accounting/attachments";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentAdminOrRedirect, getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { claveDeConcesion } from "@/lib/accounting/concesiones";
 import { recordAudit } from "@/lib/audit/record";
@@ -391,7 +391,7 @@ function volverCon(aviso: string, volver: string): never {
   } catch {
     url = new URL("/admin/contabilidad", "http://araucana.local");
   }
-  url.searchParams.set("notice", aviso);
+  url.searchParams.set(url.pathname.startsWith("/admin/viajes-especiales/") ? "aviso" : "notice", aviso);
   url.searchParams.set("n", Date.now().toString(36));
   redirect(`${url.pathname}?${url.searchParams.toString()}`);
 }
@@ -401,9 +401,9 @@ function volverCon(aviso: string, volver: string): never {
  * mes esté cerrado: adjuntar evidencia no cambia ningún número (borrarla sí está bloqueado).
  */
 export async function attachReceiptAction(formData: FormData): Promise<void> {
-  const actor = await getCurrentAdminOrRedirect();
   const volver = value(formData, "volver") || "/admin/contabilidad";
   const target = value(formData, "target") as AttachmentTarget;
+  const actor = target === "TRIP_PAYMENT" ? await getCurrentReservationsUserOrRedirect() : await getCurrentAdminOrRedirect();
 
   try {
     const archivo = formData.get("file");

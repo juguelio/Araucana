@@ -1,5 +1,6 @@
 "use client";
 
+import { ReceiptFile } from "@/components/receipt-file";
 import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { startTransition, useActionState } from "react";
@@ -29,6 +30,7 @@ export function TripPaymentForm({ tripId, operationId, currency, today, cuenta }
           <TemporalField label="Fecha" kind="date" name="date" required defaultValue={today} />
           <ImporteDelCobro currency={currency} />
           <FormaDePagoCampo />
+          <ReceiptFile name="receipt" label="Comprobante del pago (opcional)" required={false} />
           <label>Referencia<input name="note" maxLength={500} /></label>
           {state.error && <p className="form-alert error span-2" role="alert">{state.error}</p>}
           <button className="button span-2" type="submit">{pending ? "Registrando…" : "Registrar cobro"}</button>

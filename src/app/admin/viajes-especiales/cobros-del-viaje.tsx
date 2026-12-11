@@ -19,7 +19,7 @@ import { claveDeCobro, type ComprobanteGuardado } from "@/lib/accounting/attachm
 const formatear = (cents: number, currency: string) =>
   new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 2 }).format(cents / 100);
 
-export function CobrosDelViaje({ viaje, cuenta, hoy, compacto, hrefIngresos, soloLectura = false, comprobantes, volver }: {
+export function CobrosDelViaje({ viaje, cuenta, hoy, compacto, hrefIngresos, soloLectura = false, permiteBorrarComprobante = true, comprobantes, volver }: {
   viaje: {
     id: string;
     currency: string;
@@ -36,6 +36,7 @@ export function CobrosDelViaje({ viaje, cuenta, hoy, compacto, hrefIngresos, sol
   hrefIngresos?: (cobro: { date: string }) => string;
   /** El contador mira y el mes cerrado no se toca: sin alta, sin corregir y sin borrar. */
   soloLectura?: boolean;
+  permiteBorrarComprobante?: boolean;
   /** Comprobantes de cada cobro, por `claveDeCobro(tripId, paymentId)`. */
   comprobantes?: Record<string, ComprobanteGuardado[]>;
   /** A dónde volver después de subir o borrar un comprobante. Sin esto, no se muestra la carga. */
@@ -101,7 +102,7 @@ export function CobrosDelViaje({ viaje, cuenta, hoy, compacto, hrefIngresos, sol
             {cobro.id && volver ? (
               <ComprobantesDeMovimiento target="TRIP_PAYMENT" targetId={claveDeCobro(viaje.id, cobro.id)}
                 comprobantes={comprobantes?.[claveDeCobro(viaje.id, cobro.id)] ?? []}
-                volver={volver} soloLectura={soloLectura} />
+                volver={volver} soloLectura={soloLectura} permiteBorrar={permiteBorrarComprobante} />
             ) : null}
           </li>
         ))}

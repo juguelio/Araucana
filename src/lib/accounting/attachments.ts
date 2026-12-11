@@ -8,11 +8,12 @@
  *   cambia ningún número; lo que no se puede es borrarla de un mes cerrado. Si el contador ya firmó,
  *   la foto sigue ahí.
  * - Se guarda en el blob privado de Vercel (nunca público: son facturas con datos del cliente). Sin
- *   token —desarrollo y seeds— cae a `public/local/…`, igual que los comprobantes de reservas.
+ *   token, el desarrollo guarda los archivos fuera de la carpeta pública.
  * - El archivo se sirve por una ruta con control de acceso (`/admin/contabilidad/comprobante/<id>`),
  *   no por la URL del blob.
  */
 
+import type { Prisma } from "@prisma/client";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -42,8 +43,8 @@ export function claveDeCobro(tripId: string, paymentId: string) {
 }
 
 export function parseClaveDeCobro(clave: string) {
-  const [tripId, paymentId] = clave.split(":");
-  if (!tripId || !paymentId) return null;
+  const [tripId, paymentId, extra] = clave.split(":");
+  if (!tripId || !paymentId || extra !== undefined) return null;
   return { tripId, paymentId };
 }
 
@@ -81,79 +82,58 @@ export async function guardarArchivoDeContabilidad(key: string, file: File, retr
     return key;
   }
 
-  // Sin Blob (desarrollo): mismo convenio que los comprobantes de reservas — `public/local/…`.
-  const keyLocal = `local/${key}`;
-  const destino = join(process.cwd(), "public", keyLocal);
+  if (process.env.VERCEL) throw new Error("Falta configurar el almacenamiento privado de comprobantes.");
+  const keyLocal = `.local-receipts/${key}`;
+  const destino = join(process.cwd(), keyLocal);
   await mkdir(dirname(destino), { recursive: true });
   await writeFile(destino, new Uint8Array(await file.arrayBuffer()));
   return keyLocal;
 }
 
-/**
- * Adjunta un comprobante a un egreso o a un cobro de viaje. Devuelve el registro creado.
- *
- * No valida el mes: adjuntar evidencia es siempre seguro. Lo que se valida es que el egreso exista y
- * que no haya ya demasiados archivos.
- */
-export async function adjuntarComprobante(input: {
-  target: AttachmentTarget;
-  targetId: string;
-  file: File;
-  actor?: AuditActor | null;
-}): Promise<ComprobanteGuardado> {
-  if (input.target === "ENTRY") {
-    const egreso = await prisma.accountingEntry.findUnique({ where: { id: input.targetId }, select: { id: true } });
-    if (!egreso) throw new Error("Ese egreso ya no existe.");
+export async function prepararComprobante(target: AttachmentTarget, targetId: string, archivo: File) {
+  const file = await normalizeReceipt(archivo);
+  if (!esTipoPermitido(file.type)) throw new Error("Elegí un PDF o una imagen válida.");
+  const storageKey = await guardarArchivoDeContabilidad(storageKeyDeComprobante(target, targetId, file.name, file.type), file);
+  const fileName = file.name.replace(/[\r\n"\\]/g, "_").slice(0, 120) || "comprobante";
+  return { target, targetId, storageKey, fileName, contentType: file.type, size: file.size };
+}
+
+export async function registrarComprobante(tx: Prisma.TransactionClient, archivo: Awaited<ReturnType<typeof prepararComprobante>>, actor?: AuditActor | null) {
+  const { target, targetId } = archivo;
+  if (target === "TRIP_PAYMENT") {
+    const clave = parseClaveDeCobro(targetId);
+    if (!clave) throw new Error("Elegí un cobro del viaje.");
+    await tx.$queryRaw`SELECT id FROM "SpecialTrip" WHERE id = ${clave.tripId} FOR UPDATE`;
+    const trip = await tx.specialTrip.findUnique({where: {id: clave.tripId}, select: {payments: true}});
+    if (!Array.isArray(trip?.payments) || !trip.payments.some(p => p && typeof p === "object" && !Array.isArray(p) && p.id === clave.paymentId)) {
+      throw new Error("Ese cobro ya no existe.");
+    }
+  } else {
+    const filas = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "AccountingEntry" WHERE id = ${targetId} FOR UPDATE`;
+    if (!filas.length) throw new Error("Ese egreso ya no existe.");
   }
-
-  const yaHay = await prisma.accountingAttachment.count({ where: { target: input.target, targetId: input.targetId } });
-  if (yaHay >= MAX_ATTACHMENTS_PER_TARGET) {
-    throw new Error(`Ese movimiento ya tiene ${MAX_ATTACHMENTS_PER_TARGET} comprobantes: borrá uno para subir otro.`);
-  }
-
-  const file = await normalizeReceipt(input.file);
-  if (!esTipoPermitido(file.type)) {
-    throw new Error("Ese formato no se puede adjuntar. Mandá el comprobante como PDF, JPG o PNG.");
-  }
-  const key = await guardarArchivoDeContabilidad(storageKeyDeComprobante(input.target, input.targetId, file.name, file.type), file);
-
-  const nombre = file.name.replace(/[\r\n"\\]/g, "_").slice(0, 120) || `comprobante.${EXTENSION_POR_TIPO[file.type]}`;
-
-  const fila = await prisma.$transaction(async (tx) => {
-    const creada = await tx.accountingAttachment.create({
-      data: {
-        target: input.target,
-        targetId: input.targetId,
-        storageKey: key,
-        fileName: nombre,
-        contentType: file.type,
-        size: file.size,
-        uploadedById: input.actor?.id ?? null,
-        uploadedByName: input.actor?.name ?? input.actor?.email ?? null
-      }
-    });
-
-    await recordAudit(tx, {
-      actor: input.actor,
-      action: "CREATE",
-      entity: "ACCOUNTING_ENTRY",
-      entityId: input.targetId,
-      entityLabel: "Comprobante",
-      summary: `Comprobante adjuntado: ${nombre}.`,
-      changes: null
-    });
-
-    return creada;
+  const cantidad = await tx.accountingAttachment.count({ where: { target, targetId } });
+  if (cantidad >= MAX_ATTACHMENTS_PER_TARGET) throw new Error(`Este movimiento ya tiene ${MAX_ATTACHMENTS_PER_TARGET} comprobantes.`);
+  const fila = await tx.accountingAttachment.create({
+    data: { ...archivo, uploadedById: actor?.id ?? null, uploadedByName: actor?.name ?? actor?.email ?? null }
   });
+  await recordAudit(tx, {
+    actor, action: "CREATE", entity: "ACCOUNTING_ENTRY", entityId: targetId, entityLabel: "Comprobante",
+    summary: `Comprobante adjuntado: ${fila.fileName}.`, changes: null
+  });
+  return fila;
+}
 
-  return {
-    id: fila.id,
-    fileName: fila.fileName,
-    contentType: fila.contentType,
-    size: fila.size,
-    uploadedAt: fila.uploadedAt,
-    uploadedByName: fila.uploadedByName
-  };
+export async function adjuntarComprobante(input: {
+  target: AttachmentTarget; targetId: string; file: File; actor?: AuditActor | null;
+}): Promise<ComprobanteGuardado> {
+  const archivo = await prepararComprobante(input.target, input.targetId, input.file);
+  try {
+    return await prisma.$transaction(tx => registrarComprobante(tx, archivo, input.actor));
+  } catch (error) {
+    await borrarArchivo(archivo.storageKey);
+    throw error;
+  }
 }
 
 /**
@@ -190,9 +170,14 @@ export async function borrarComprobante(id: string, actor?: AuditActor | null) {
   await borrarArchivo(fila.storageKey);
 }
 
-async function borrarArchivo(key: string) {
-  if (key.startsWith("local/")) {
-    await unlink(join(process.cwd(), "public", key)).catch(() => {});
+function rutaLocal(key: string) {
+  if (key.startsWith(".local-receipts/")) return join(process.cwd(), key);
+  if (key.startsWith("local/")) return join(process.cwd(), "public", key);
+}
+export async function borrarArchivo(key: string) {
+  const ruta = rutaLocal(key);
+  if (ruta) {
+    await unlink(ruta).catch(() => {});
     return;
   }
   const { del } = await import("@vercel/blob");
@@ -228,12 +213,13 @@ export async function comprobantesDe(target: AttachmentTarget, targetIds: string
 export type ArchivoDeComprobante = { bytes: ArrayBuffer; fileName: string; contentType: string };
 
 /** Para la ruta que sirve el archivo. Devuelve `null` si el comprobante no existe. */
-export async function leerComprobante(id: string): Promise<ArchivoDeComprobante | null> {
-  const fila = await prisma.accountingAttachment.findUnique({ where: { id } });
+export async function leerComprobante(id: string, target?: AttachmentTarget): Promise<ArchivoDeComprobante | null> {
+  const fila = await prisma.accountingAttachment.findFirst({ where: { id, target } });
   if (!fila) return null;
 
-  if (fila.storageKey.startsWith("local/")) {
-    const buf = await readFile(join(process.cwd(), "public", fila.storageKey));
+  const ruta = rutaLocal(fila.storageKey);
+  if (ruta) {
+    const buf = await readFile(ruta);
     const bytes = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
     return { bytes, fileName: fila.fileName, contentType: fila.contentType };
   }

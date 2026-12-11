@@ -1,3 +1,4 @@
+import { ReceiptFile } from "@/components/receipt-file";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
@@ -266,6 +267,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                   totalCents: trip.totalCents, payments: trip.payments
                 }}
                 hoy={hoy.toISOString().slice(0, 10)}
+                permiteBorrarComprobante={isAdminRole(user.role)}
                 comprobantes={comprobantes}
                 volver={`/admin/viajes-especiales/${trip.id}`}
             />
@@ -284,6 +286,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                     <option>Otro</option>
                   </select>
                 </label>
+                <ReceiptFile name="receipt" label="Comprobante del saldo (opcional)" required={false} />
                 <button className="button" type="submit">Marcar todo el saldo como pagado · {money.format(balance / 100)}</button>
               </form>
             ) : null}

@@ -1,6 +1,8 @@
+import { TurnosCaja } from "./turnos";
+import { CajaOficina } from "./oficina";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
-import { getCurrentAccountingReaderOrRedirect } from "@/lib/auth/admin";
+import { getCurrentCashReaderOrRedirect } from "@/lib/auth/admin";
 import { isAdminRole } from "@/lib/auth/roles";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { SIN_MEDIO } from "@/lib/accounting/caja";
@@ -21,12 +23,13 @@ export const metadata = { title: "Caja · Contabilidad" };
 export default async function CajaPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const actor = await getCurrentAccountingReaderOrRedirect();
+  const actor = await getCurrentCashReaderOrRedirect();
   const query = await searchParams;
   const valor = (clave: string) => typeof query[clave] === "string" ? query[clave] : "";
   const hoy = argentinaDateKey();
   const rango = periodoCaja(valor("fecha"), hoy);
   const { fecha, periodo } = rango;
+  if (actor.role === "SECRETARY") return <CajaOficina user={actor} rango={rango} hoy={hoy} moneda={valor("moneda")} pagina={leerPagina(query.pagina)} />;
   const vista: VistaCaja = query.vista === "choferes" || query.vista === "medios" ? query.vista : "servicios";
   const grupo = valor("grupo");
   const pagina = leerPagina(query.pagina);
@@ -90,6 +93,7 @@ export default async function CajaPage({ searchParams }: {
         Ver en {monedas.map(m => <Link key={m} href={enlaceCaja(fecha, { ...seleccion, moneda: m })}
           aria-current={m === moneda ? "page" : undefined} prefetch={false} scroll={false}>{m}</Link>)}
       </nav>}
+      <TurnosCaja user={actor} fecha={fecha} hoy={hoy} />
       <div className={s.avisos}>
         {saldo.movimientosSinMedio > 0 && <Link href={enlace({ vista: "medios", grupo: SIN_MEDIO })} prefetch={false}>
           <Icono nombre="aviso" />{cantidad(saldo.movimientosSinMedio, "movimiento")} sin medio registrado<Icono nombre="siguiente" />

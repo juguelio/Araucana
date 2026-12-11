@@ -12,13 +12,14 @@ import { attachReceiptAction, deleteReceiptAction } from "./actions";
  * Sin archivo, se ve «Adjuntar»; con archivos, cada uno es un enlace que abre el comprobante por la
  * ruta con control de acceso. El contador (sólo lectura) los ve y no los puede tocar.
  */
-export function ComprobantesDeMovimiento({ target, targetId, comprobantes, volver, soloLectura = false }: {
+export function ComprobantesDeMovimiento({ target, targetId, comprobantes, volver, soloLectura = false, permiteBorrar = true }: {
   target: "ENTRY" | "TRIP_PAYMENT";
   targetId: string;
   comprobantes: ComprobanteGuardado[];
   /** A dónde volver después de subir o borrar (con su `?month=…` ya armado). */
   volver: string;
   soloLectura?: boolean;
+  permiteBorrar?: boolean;
 }) {
   const hay = comprobantes.length > 0;
 
@@ -44,7 +45,7 @@ export function ComprobantesDeMovimiento({ target, targetId, comprobantes, volve
             <small className="muted">{receiptImageHelp}</small>
             <button className="ghost-button" type="submit">Subir</button>
           </form>
-          {hay ? (
+          {hay && permiteBorrar ? (
             <div className="cont-comprobante-borrar">
               {comprobantes.map((comprobante) => (
                 <form key={comprobante.id} action={deleteReceiptAction}>
