@@ -1,0 +1,43 @@
+/* Header del sitio público: la barra de vidrio claro que estrenó la home (11-dic) en todas las páginas,
+   así /reservar, /excursiones y el resto no cambian de marca al navegar. En la home flota sobre la foto
+   (posición en home.css); en las demás queda sticky arriba, con el mismo margen. El panel la oculta. */
+body:not(:has(.admin-layout)) .site-header { position: sticky; top: 10px; z-index: 30; margin: 10px clamp(16px, 4vw, 56px) 0; border: 1px solid rgba(29, 60, 52, 0.12); border-radius: 999px; background: rgba(255, 253, 248, 0.86); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); color: #1d3c34; box-shadow: 0 10px 30px rgba(24, 53, 45, 0.12); }
+body:not(:has(.admin-layout)) .site-nav { width: auto; min-height: 64px; padding: 0 10px 0 26px; gap: 16px; }
+body:not(:has(.admin-layout)) .brand-link { display: flex; flex: none; align-items: center; }
+/* El logo del header es blanco (logo.webp); sobre el vidrio claro se tiñe al verde de la marca. */
+body:not(:has(.admin-layout)) .site-nav .brand-logo { width: 132px; height: 40px; filter: brightness(0) invert(19%) sepia(20%) saturate(1100%) hue-rotate(115deg) brightness(92%); }
+body:not(:has(.admin-layout)) .brand-link .brand-kicker { display: none; }
+body:not(:has(.admin-layout)) .nav-links { gap: 2px; color: #1d3c34; }
+body:not(:has(.admin-layout)) .nav-links a { padding: 9px 12px; white-space: nowrap; border-radius: 999px; color: #1d3c34; font-size: 14px; font-weight: 600; transition: background-color 0.15s ease, color 0.15s ease; }
+body:not(:has(.admin-layout)) .nav-links a:hover { background: rgba(29, 60, 52, 0.09); color: #0f2620; }
+body:not(:has(.admin-layout)) .nav-actions { gap: 8px; }
+body:not(:has(.admin-layout)) .nav-account { padding: 9px 12px; border-radius: 999px; color: #1d3c34; font-weight: 700; transition: background-color 0.15s ease; }
+body:not(:has(.admin-layout)) .nav-account:hover { background: rgba(29, 60, 52, 0.09); text-decoration: none; }
+body:not(:has(.admin-layout)) .languages { color: #1d3c34; }
+body:not(:has(.admin-layout)) .site-nav > .nav-actions > .language-switcher { margin: 0; padding: 3px; border: 1px solid rgba(29, 60, 52, 0.18); border-radius: 999px; background: rgba(255, 255, 255, 0.5); }
+body:not(:has(.admin-layout)) .site-nav > .nav-actions > .language-switcher a { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 26px; padding: 0 7px; line-height: 1; border: 0; border-radius: 999px; color: #1d3c34; font-size: 11px; }
+body:not(:has(.admin-layout)) .site-nav > .nav-actions > .language-switcher a:hover { background: rgba(29, 60, 52, 0.1); }
+body:not(:has(.admin-layout)) .site-nav > .nav-actions > .language-switcher a[aria-current="true"] { background: #1d3c34; color: #fff; }
+body:not(:has(.admin-layout)) .nav-reservar { min-height: 44px; padding: 0 22px; font-size: 15px; }
+body:not(:has(.admin-layout)) .mobile-menu-button { border-color: rgba(29, 60, 52, 0.3); border-radius: 999px; }
+body:not(:has(.admin-layout)) .mobile-menu-button span { background: #1d3c34; }
+body:not(:has(.admin-layout)) .mobile-navigation { top: 72px; left: 0; right: 0; border-radius: 18px; }
+body:not(:has(.admin-layout)) .site-header .weather-chip { border-color: rgba(29, 60, 52, 0.18); color: #1d3c34; }
+body:not(:has(.admin-layout)) .site-header .weather-chip-icon { color: #a3261d; }
+body:not(:has(.admin-layout)) .site-header .weather-chip-text { color: #4b5d57; }
+@media (max-width: 760px) {
+  body:not(:has(.admin-layout)) .site-header { top: 8px; margin-top: 8px; }
+  body:not(:has(.admin-layout)) .site-nav { padding-left: 18px; }
+  /* En el celular el clima le sacaba el ancho al logo (quedaba en 5 px): el pronóstico ya está en la portada. */
+  body:not(:has(.admin-layout)) .site-header .weather-chip { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body:not(:has(.admin-layout)) .site-header * { transition: none !important; }
+}
+/* En el celular no entran logo, «Acceder», «Reservar» y el menú: la cuenta pasa al menú (layout.tsx la agrega
+   al final de la lista) y en la barra quedan la marca y el botón de vender. */
+@media (max-width: 480px) {
+  body:not(:has(.admin-layout)) .site-nav .nav-account { display: none; }
+  body:not(:has(.admin-layout)) .site-nav { gap: 10px; padding-right: 8px; }
+  body:not(:has(.admin-layout)) .site-nav .brand-logo { width: 116px; height: 36px; }
+}

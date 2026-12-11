@@ -864,14 +864,17 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
         <div className="summary-list">
           <span>Sentido: <strong>{sentidoTexto(sentidoDelVuelo)}</strong></span>
           <span>Día: <strong>{fechaCorta(date)}</strong></span>
-          <span>{sentidoDelVuelo === "ARRIVAL" ? "Origen" : "Destino"}: <strong>{esPrivado ? privadoOrigen.trim() || "—" : selected ? aeropuertoLabel(selected.origin) ?? "—" : "—"}</strong></span>
-          <span>Vuelo: <strong>{esPrivado ? privadoNumero.trim().toUpperCase() || "—" : selected ? selected.number : "—"}</strong></span>
-          <span>{!esPrivado && selected?.estimatedAt ? "Horario estimado del vuelo" : "Horario del vuelo"}: <strong>{esPrivado ? privadoHora || "—" : selected ? horarioVisibleDelVuelo(selected) : "—"}</strong></span>
+          {/* Sin vuelo elegido, una sola línea «a elegir» en vez de cuatro renglones con «—» (11-dic). */}
+          {esPrivado || selected ? <>
+            <span>{sentidoDelVuelo === "ARRIVAL" ? "Origen" : "Destino"}: <strong>{esPrivado ? privadoOrigen.trim() || "—" : selected ? aeropuertoLabel(selected.origin) ?? "—" : "—"}</strong></span>
+            <span>Vuelo: <strong>{esPrivado ? privadoNumero.trim().toUpperCase() || "—" : selected ? selected.number : "—"}</strong></span>
+            <span>{!esPrivado && selected?.estimatedAt ? "Horario estimado del vuelo" : "Horario del vuelo"}: <strong>{esPrivado ? privadoHora || "—" : selected ? horarioVisibleDelVuelo(selected) : "—"}</strong></span>
+          </> : <span>Vuelo: <strong>a elegir</strong></span>}
           {mostrarRecorrida && <>
             <span aria-live="polite"><strong>{horaDeRecorrida ? pickupStartLabel : "Inicio de recorrida"}: {horaDeRecorrida ?? "A confirmar"}</strong></span>
             {datosAbiertos && horaDeRecorrida && !esPaihuen && <p className="muted">{AIRPORT_PICKUP_COPY}</p>}
           </>}
-          <span>Estado: <strong>{esPrivado ? "Privado" : selected ? estadoDe(selected) : "—"}</strong></span>
+          {esPrivado || selected ? <span>Estado: <strong>{esPrivado ? "Privado" : selected ? estadoDe(selected) : "—"}</strong></span> : null}
           <span>Lugares: <strong>{passengerCount}</strong></span>
           {halfFareCount > 0 ? <span>Menores con media tarifa: <strong>{halfFareCount}{overrideTotalCents == null ? ` · ${formatPrice(halfFareCents(precioPorPersona), moneda)} cada uno` : ""}</strong></span> : null}
           {freeFareCount > 0 ? <span>Menores de 4 sin cargo: <strong>{freeFareCount}</strong></span> : null}

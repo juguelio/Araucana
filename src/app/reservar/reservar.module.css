@@ -26,3 +26,7 @@
 .datos { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
 .datos :global(.span-2) { grid-column: 1 / -1; }
 @media (max-width: 620px) { .datos { grid-template-columns: minmax(0, 1fr); } }
+
+/* El título con la misma voz que los de la portada (11-dic): sin mayúsculas forzadas, narrow en negrita.
+   La clase va doble para ganarle a las reglas globales de `.section-title`, que cargan en otro chunk. */
+.titulo.titulo { font-weight: 900; font-size: clamp(32px, 4vw, 52px); line-height: 1; letter-spacing: -0.01em; text-transform: none; }
