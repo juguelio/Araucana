@@ -359,7 +359,7 @@ export function CheckoutForm({ route, selectedSchedule, vuelta, boardingStop = "
         ) : null}
         {confirmable ? (
           <button
-            className="button checkout-submit"
+            className="button checkout-submit cta-reserva"
             type="submit"
             disabled={isSubmitting || personas > lugaresLibres}
           >

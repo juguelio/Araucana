@@ -378,7 +378,7 @@ export function ChapelcoCheckoutForm({ route, initialAvailability }: ChapelcoChe
             {error}
           </p>
         ) : null}
-        <button className="button checkout-submit" type="submit" disabled={isSubmitting || !hasCapacity}>
+        <button className="button checkout-submit cta-reserva" type="submit" disabled={isSubmitting || !hasCapacity}>
           {isSubmitting ? "Confirmando..." : "Confirmar reserva"}
         </button>
       </aside>

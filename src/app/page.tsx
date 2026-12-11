@@ -15,6 +15,7 @@ import { ReservaWebProvider } from "@/components/reserva-web";
 import { ReservaHome, type PestanaReserva } from "@/components/home/reserva-home";
 import { PedidoEspecialForm } from "@/app/reservar/pedido-especial";
 import { serviciosWeb } from "@/app/reservar/servicio";
+import { ordenarRutasPorCorredor } from "@/lib/booking/orden-rutas";
 import { pedidosEspecialesHabilitados } from "@/lib/special-trips/pedido-web";
 import "./home.css";
 
@@ -51,9 +52,10 @@ export default async function HomePage() {
   const aeropuertos = [fares.DEPARTURE, fares.ARRIVAL].filter((tarifa) => tarifa !== null);
   const airportRoute = fares.DEPARTURE ?? fares.ARRIVAL;
   // El catálogo trae salidas futuras con cupo, ordenadas por hora de partida.
-  const serviciosConSalida = catalog.services.flatMap(({ route, departures: [proxima] }) =>
+  // En la grilla van por tramo, ida y vuelta juntas (SMA⇄Traful, Traful⇄VLA), no mezcladas por hora (11-dic).
+  const serviciosConSalida = ordenarRutasPorCorredor(catalog.services.flatMap(({ route, departures: [proxima] }) =>
     proxima ? [{ ruta: route, proxima }] : []
-  );
+  ), (servicio) => servicio.ruta);
   const rutas = serviciosConSalida.map(servicio => servicio.ruta);
   const horarioLocal = new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
     timeZone: ZONA_OPERATIVA, dateStyle: "medium", timeStyle: "short", hourCycle: "h23"
@@ -103,7 +105,7 @@ export default async function HomePage() {
       clave: ruta.slug, etiqueta: t.trips.routeTag, foto: fotosRuta[indice % fotosRuta.length], alt: "",
       tiempo: t.trips.duration.replace("{tiempo}", duracion(ruta.durationMin)), desde: ruta.from, hacia: ruta.to,
       salida: proxima.departureAt, precio: precio(ruta.priceCents, ruta.currency, locale),
-      href: home(`/reservar?${new URLSearchParams({ servicio: "transporte", from: ruta.from, to: ruta.to, scheduleId: proxima.id })}#buscador`), boton: t.trips.seeDepartures
+      href: home(`/reservar?${new URLSearchParams({ servicio: "transporte", from: ruta.from, to: ruta.to, scheduleId: proxima.id })}#buscador`), boton: t.trips.book
     }))
   ];
   const fotosEspeciales = [foto("flota-ruta"), foto("flota-camioneta"), foto("flota-nieve")];
@@ -155,7 +157,7 @@ export default async function HomePage() {
                     )}
                     <div className="home-viaje-pie">
                       <p><strong>{viaje.precio}</strong>{t.trips.perPerson}</p>
-                      <Link className="home-boton home-boton-borde" href={viaje.href} prefetch={true}>{viaje.boton}</Link>
+                      <Link className="home-boton home-boton-rojo" href={viaje.href} prefetch={true}>{viaje.boton}</Link>
                     </div>
                   </div>
                 </article>
@@ -191,10 +193,10 @@ export default async function HomePage() {
             </div>
             <div className="home-grilla home-grilla-3">
               {t.special.items.map((item, indice) => (
-                <article className="home-especial" key={item.title}>
+                <Link className="home-especial" key={item.title} href={home("/reservar?servicio=especial")} prefetch={true}>
                   <img src={fotosEspeciales[indice]} alt={item.alt} loading="lazy" decoding="async" />
-                  <div><h3>{item.title}</h3><p>{item.text}</p></div>
-                </article>
+                  <div><h3>{item.title}</h3><p>{item.text}</p><span className="home-especial-link">{t.special.cta} →</span></div>
+                </Link>
               ))}
             </div>
           </div>

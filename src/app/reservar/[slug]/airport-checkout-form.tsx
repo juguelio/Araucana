@@ -881,11 +881,11 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
         </div>
         <strong className="price">{formatPrice(total, moneda)}</strong>
         {!lugarListo ? (
-          <button className="button checkout-submit" type="button" onClick={avanzar}>
+          <button className="button checkout-submit cta-reserva" type="button" onClick={avanzar}>
             {puedeSeguir ? "Falta elegir el lugar" : "Elegí tu vuelo"}
           </button>
         ) : confirmable ? (
-          <button className="button checkout-submit" type="submit" disabled={isSubmitting || !puedeSeguir || outsideCoverage}>
+          <button className="button checkout-submit cta-reserva" type="submit" disabled={isSubmitting || !puedeSeguir || outsideCoverage}>
             {isSubmitting ? "Reservando…" : "Reservar"}
           </button>
         ) : <AvisoReservaEnPrueba />}

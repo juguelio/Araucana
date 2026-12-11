@@ -5,22 +5,31 @@
 .home-shell { width: min(1328px, calc(100% - 2 * var(--home-gutter))); margin: 0 auto; }
 .home-vidrio { background: rgba(255, 253, 248, 0.74); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.5); }
 
-/* Header del sitio, sólo en esta home: tarjeta de vidrio claro flotando sobre la foto, debajo del clima. */
-body:has(.home-nueva) .site-header { position: absolute; top: 52px; left: clamp(16px, 4vw, 56px); right: clamp(16px, 4vw, 56px); z-index: 30; border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 18px; background: rgba(255, 253, 248, 0.74); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: #1d3c34; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14); }
-body:has(.home-nueva) .site-nav { width: auto; min-height: 70px; padding: 0 20px; }
+/* Header del sitio, sólo en esta home: barra de vidrio claro flotando sobre la foto, debajo del clima.
+   Rediseño 11-dic: una sola línea de 64px — logo, menú con hover en píldora, idioma compacto,
+   «Acceder» discreto y el botón rojo «Reservar» a la derecha. */
+body:has(.home-nueva) .site-header { position: absolute; top: 52px; left: clamp(16px, 4vw, 56px); right: clamp(16px, 4vw, 56px); z-index: 30; border: 1px solid rgba(255, 255, 255, 0.55); border-radius: 999px; background: rgba(255, 253, 248, 0.8); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); color: #1d3c34; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.16); }
+body:has(.home-nueva) .site-nav { width: auto; min-height: 64px; padding: 0 10px 0 26px; gap: 16px; }
+body:has(.home-nueva) .brand-link { display: flex; align-items: center; }
 /* El logo del header es blanco (logo.webp); sobre el vidrio claro se tiñe al verde de la marca. */
-body:has(.home-nueva) .site-nav .brand-logo { filter: brightness(0) invert(19%) sepia(20%) saturate(1100%) hue-rotate(115deg) brightness(92%); }
-body:has(.home-nueva) .brand-link .brand-kicker,
-body:has(.home-nueva) .nav-links,
-body:has(.home-nueva) .nav-links a,
-body:has(.home-nueva) .nav-account,
+body:has(.home-nueva) .site-nav .brand-logo { width: 132px; height: 40px; filter: brightness(0) invert(19%) sepia(20%) saturate(1100%) hue-rotate(115deg) brightness(92%); }
+body:has(.home-nueva) .brand-link .brand-kicker { display: none; }
+body:has(.home-nueva) .nav-links { gap: 2px; color: #1d3c34; }
+body:has(.home-nueva) .nav-links a { padding: 9px 12px; white-space: nowrap; border-radius: 999px; color: #1d3c34; font-size: 14px; font-weight: 600; transition: background-color 0.15s ease, color 0.15s ease; }
+body:has(.home-nueva) .nav-links a:hover { background: rgba(29, 60, 52, 0.09); color: #0f2620; }
+body:has(.home-nueva) .nav-actions { gap: 8px; }
+body:has(.home-nueva) .nav-account { padding: 9px 12px; border-radius: 999px; color: #1d3c34; font-weight: 700; transition: background-color 0.15s ease; }
+body:has(.home-nueva) .nav-account:hover { background: rgba(29, 60, 52, 0.09); text-decoration: none; }
 body:has(.home-nueva) .languages { color: #1d3c34; }
 body:has(.home-nueva) .site-header .weather-chip { display: none; }
-body:has(.home-nueva) .site-nav > .nav-actions > .language-switcher a { color: #1d3c34; }
+body:has(.home-nueva) .site-nav > .nav-actions > .language-switcher { margin: 0; padding: 3px; border: 1px solid rgba(29, 60, 52, 0.18); border-radius: 999px; background: rgba(255, 255, 255, 0.5); }
+body:has(.home-nueva) .site-nav > .nav-actions > .language-switcher a { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 26px; padding: 0 7px; line-height: 1; border: 0; border-radius: 999px; color: #1d3c34; font-size: 11px; }
+body:has(.home-nueva) .site-nav > .nav-actions > .language-switcher a:hover { background: rgba(29, 60, 52, 0.1); }
 body:has(.home-nueva) .site-nav > .nav-actions > .language-switcher a[aria-current="true"] { background: #1d3c34; color: #fff; }
-body:has(.home-nueva) .mobile-menu-button { border-color: rgba(29, 60, 52, 0.3); }
+body:has(.home-nueva) .nav-reservar { min-height: 44px; padding: 0 22px; font-size: 15px; }
+body:has(.home-nueva) .mobile-menu-button { border-color: rgba(29, 60, 52, 0.3); border-radius: 999px; }
 body:has(.home-nueva) .mobile-menu-button span { background: #1d3c34; }
-body:has(.home-nueva) .mobile-navigation { top: 74px; left: 0; right: 0; border-radius: 0 0 16px 16px; }
+body:has(.home-nueva) .mobile-navigation { top: 72px; left: 0; right: 0; border-radius: 18px; }
 
 .home-portada { position: relative; min-height: min(700px, 80svh); display: flex; align-items: flex-end; padding: 150px var(--home-gutter) 120px; overflow: hidden; color: #fff; }
 .home-portada picture { position: absolute; inset: 0; }
@@ -45,6 +54,14 @@ body:has(.home-nueva) .mobile-navigation { top: 74px; left: 0; right: 0; border-
 .home-boton-verde { background: var(--home-tinta); color: #fff; }
 .home-boton-crema { background: var(--home-crema); color: var(--home-tinta); }
 .home-boton-borde { border: 2px solid var(--home-tinta); color: var(--home-tinta); min-height: 42px; padding: 0 16px; }
+.home-boton-rojo { background: var(--home-rojo); color: #fff; min-height: 42px; padding: 0 20px; box-shadow: 0 8px 18px rgba(163, 38, 29, 0.26); }
+/* Hover (11-dic): todo lo que es link reacciona al pasar el mouse. */
+.home-boton { transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease; }
+.home-boton:hover { transform: translateY(-1px); }
+.home-boton-verde:hover { background: #12291f; box-shadow: 0 10px 22px rgba(12, 30, 26, 0.28); }
+.home-boton-crema:hover { background: #fff; box-shadow: 0 10px 22px rgba(0, 0, 0, 0.2); }
+.home-boton-borde:hover { background: var(--home-tinta); color: #fff; }
+.home-boton-rojo:hover { background: #7d1d14; box-shadow: 0 12px 24px rgba(163, 38, 29, 0.34); }
 .home-chip { align-self: flex-start; padding: 6px 10px; border-radius: 999px; background: #f2c9a8; color: var(--home-tinta); font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .home-chip-claro { position: absolute; top: 14px; left: 14px; background: #fffdf8; }
 
@@ -57,7 +74,8 @@ body:has(.home-nueva) .mobile-navigation { top: 74px; left: 0; right: 0; border-
 .home-reserva-pestanas button[aria-selected="true"] { background: #2f5249; color: #fff; }
 .home-reserva-ayuda { flex: 1 1 260px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; padding: 0 8px; font-size: 15px; font-weight: 600; }
 .home-reserva-etiqueta { padding: 5px 10px; border-radius: 999px; background: rgba(163, 38, 29, 0.1); color: var(--home-rojo); font-size: 13px; font-weight: 700; }
-.home-reserva-boton { min-height: 48px; padding: 0 28px; border: 0; border-radius: 12px; background: var(--home-rojo); color: #fff; font: 800 16px var(--body); cursor: pointer; }
+.home-reserva-boton { min-height: 48px; padding: 0 28px; border: 0; border-radius: 12px; background: var(--home-rojo); color: #fff; font: 800 16px var(--body); cursor: pointer; box-shadow: 0 8px 20px rgba(163, 38, 29, 0.3); transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease; }
+.home-reserva-boton:hover { background: #7d1d14; transform: translateY(-1px); box-shadow: 0 12px 26px rgba(163, 38, 29, 0.36); }
 .home-reserva button:focus-visible { outline: 3px solid var(--home-tinta); outline-offset: 2px; }
 .home-reserva-panel { min-width: 0; }
 
@@ -67,7 +85,11 @@ body:has(.home-nueva) .mobile-navigation { top: 74px; left: 0; right: 0; border-
 .home-excursion h3 { margin: 0; font-family: var(--display); font-size: 26px; }
 .home-excursion p { margin: 0; font-size: 15px; line-height: 1.5; color: #e6ddd0; }
 
-.home-viaje { display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; background: #fffdf8; box-shadow: 0 1px 0 #e4dccf; }
+.home-viaje { display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; background: #fffdf8; box-shadow: 0 1px 0 #e4dccf; transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.home-viaje:hover, .home-viaje:focus-within { transform: translateY(-4px); box-shadow: 0 18px 36px rgba(29, 60, 52, 0.16); }
+.home-viaje-foto { overflow: hidden; }
+.home-viaje-foto img { transition: transform 0.4s ease; }
+.home-viaje:hover .home-viaje-foto img { transform: scale(1.05); }
 .home-viaje-foto { position: relative; }
 .home-viaje-foto img { display: block; width: 100%; height: 210px; object-fit: cover; }
 .home-viaje-cuerpo { display: flex; flex: 1; flex-direction: column; gap: 10px; padding: 18px 20px 20px; }
@@ -81,7 +103,12 @@ body:has(.home-nueva) .mobile-navigation { top: 74px; left: 0; right: 0; border-
 .home-viaje-pie strong { display: block; font-family: var(--display); font-size: 26px; color: var(--home-tinta); }
 
 .home-especiales { margin-top: 80px; padding-bottom: 80px; background: var(--home-tinta); color: #fff; }
-.home-especial { display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; background: #24483f; }
+.home-especial { display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; background: #24483f; color: #fff; text-decoration: none; transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease; }
+.home-especial:hover, .home-especial:focus-visible { transform: translateY(-4px); background: #2b5449; box-shadow: 0 18px 36px rgba(0, 0, 0, 0.28); }
+.home-especial img { transition: transform 0.4s ease; }
+.home-especial:hover img { transform: scale(1.05); }
+.home-especial-link { margin-top: 4px; font-weight: 800; font-size: 15px; color: #f3b9a8; }
+.home-especial:hover .home-especial-link { text-decoration: underline; }
 .home-especial img { display: block; width: 100%; height: 220px; object-fit: cover; }
 .home-especial > div { display: grid; gap: 10px; padding: 20px; }
 .home-especial h3 { margin: 0; font-family: var(--display); font-size: 22px; }
@@ -97,7 +124,8 @@ body:has(.home-nueva) .mobile-navigation { top: 74px; left: 0; right: 0; border-
 .home-datos strong { font-family: var(--display); font-size: 26px; line-height: 1.1; }
 .home-datos span { font-size: 14px; color: var(--home-gris); }
 
-.home-tarjeta-foto { min-height: 360px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 32px; border-radius: 22px; color: #fff; text-decoration: none; }
+.home-tarjeta-foto { min-height: 360px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 32px; border-radius: 22px; color: #fff; text-decoration: none; transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease; }
+.home-tarjeta-foto:hover, .home-tarjeta-foto:focus-visible { transform: translateY(-4px); box-shadow: 0 20px 40px rgba(0, 0, 0, 0.22); filter: brightness(1.06); }
 .home-tarjeta-foto h2 { margin: 0; font-family: var(--display); font-size: 34px; }
 .home-tarjeta-foto p { max-width: 440px; margin: 0; font-size: 17px; line-height: 1.5; }
 .home-tarjeta-foto .home-boton { align-self: flex-start; margin-top: 8px; }
@@ -147,4 +175,9 @@ body:has(.home-nueva) .mobile-navigation { top: 74px; left: 0; right: 0; border-
   .home-portada-lead { font-size: 16px; }
   .home-reserva-pestanas { gap: 4px; }
   .home-reserva-pestanas button { padding-inline: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-nueva *, body:has(.home-nueva) .site-header * { transition: none !important; }
+  .home-viaje:hover, .home-especial:hover, .home-tarjeta-foto:hover, .home-boton:hover, .home-reserva-boton:hover { transform: none; }
+  .home-viaje:hover .home-viaje-foto img, .home-especial:hover img { transform: none; }
 }

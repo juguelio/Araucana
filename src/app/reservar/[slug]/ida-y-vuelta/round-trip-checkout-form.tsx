@@ -1008,11 +1008,11 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
         ))}
         <strong className="price">{totalTexto}</strong>
         {!lugaresListos ? (
-          <button className="button checkout-submit" type="button" onClick={avanzar}>
+          <button className="button checkout-submit cta-reserva" type="button" onClick={avanzar}>
             {vuelosListos ? "Falta elegir los lugares" : "Elegí los dos vuelos"}
           </button>
         ) : confirmable ? (
-          <button className="button checkout-submit" type="submit" disabled={isSubmitting || fueraDeZona}>
+          <button className="button checkout-submit cta-reserva" type="submit" disabled={isSubmitting || fueraDeZona}>
             {isSubmitting ? "Reservando…" : "Reservar ida y vuelta"}
           </button>
         ) : <AvisoReservaEnPrueba />}

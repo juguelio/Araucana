@@ -82,6 +82,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               ) : (
                 <a className="nav-account" href="/login">{nav.login}</a>
               )}
+              {/* El llamado a vender va siempre a la vista, en todas las páginas (11-dic). */}
+              <Link className="nav-reservar" href={localizePath("/reservar", locale)} prefetch={true}>{dict.services.book}</Link>
               <MobileNav items={links.map((link) => ({ label: link.label, href: localizePath(link.href, locale) }))} labels={{ open: nav.menuOpen, close: nav.menuClose, menu: nav.menuLabel, whatsapp: "WhatsApp", language: dict.lang.label, switchTo: dict.lang.switchTo }} />
             </div>
           </nav>
