@@ -3,7 +3,7 @@
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { EMPLOYEE_CALENDAR_PATH, EMPLOYEE_REPORT_PATH, EMPLOYEES_PATH, calendarHref, employeeDayLabels, employeeDayRange, employeeDayStatuses } from "@/lib/admin/employee-calendar";
+import { EMPLOYEE_CALENDAR_PATH, EMPLOYEE_REPORT_PATH, EMPLOYEES_PATH, MAX_EMPLOYEE_DAY_RANGE, calendarHref, employeeDayLabels, employeeDayRange, employeeDayStatuses } from "@/lib/admin/employee-calendar";
 import { recordAudit } from "@/lib/audit/record";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -50,7 +50,9 @@ export async function saveEmployeeDays(context: { date: string; employee: string
   const note = String(form.get("note") ?? "").trim();
   const activity = String(form.get("activity") ?? "").trim();
   const vehicleId = status === "WORK" ? String(form.get("vehicleId") ?? "") || null : null;
-  const days = employeeDayRange(from, to);
+  const repeating = !context.editing && from !== to;
+  const weekdays = repeating ? new Set(form.getAll("weekday").map(String)) : undefined;
+  const days = employeeDayRange(from, to, weekdays);
   const done = (notice: string, date = context.date, returnToEditor = false) => {
     const selected = fechaUTC(date) ? date : "";
     const editor: Record<string, string> = context.editing ? { editar: context.editing } : { crear: "1" };
@@ -63,31 +65,36 @@ export async function saveEmployeeDays(context: { date: string; employee: string
   };
 
   if (!employeeId || !days || !status || note.length > 300 || activity.length > 500) {
-    return done("Revisá el empleado, el estado, el rango de hasta 366 días y la longitud de los campos.", context.date, true);
+    return done(`Revisá el empleado, el estado, el rango de hasta ${MAX_EMPLOYEE_DAY_RANGE} días y la longitud de los campos.`, context.date, true);
   }
+  if (!days.length) return done(weekdays?.size ? "Los días elegidos no coinciden con el rango de fechas." : "Elegí al menos un día de la semana.", context.date, true);
   const saved = await prisma.$transaction(async (tx) => {
     const employee = await tx.employee.findUnique({ where: { id: employeeId }, select: { name: true } });
     if (!employee) return "missing";
     if (vehicleId && !await tx.vehicle.findUnique({ where: { id: vehicleId }, select: { id: true } })) return "vehicle";
     // UNSET conserva la decisión de quitar la jornada frente a una nueva carga del empleado.
-    const storedNote = status === "UNSET" ? null : note || null;
-    const storedActivity = status === "WORK" ? activity || null : null;
-    const rows = days.map((date) =>
-      Prisma.sql`(${employeeId}, ${date.toISOString().slice(0, 10)}::date, ${status}::"EmployeeDayStatus", ${storedNote}, ${storedActivity}, ${vehicleId})`);
-    await tx.$executeRaw`
-      INSERT INTO "EmployeeDay" ("employeeId", "date", "status", "note", "sourceActivity", "vehicleId") VALUES ${Prisma.join(rows)}
+    const rows = days.map(date => ({ employeeId, date, status, vehicleId,
+      note: status === "UNSET" ? null : note || null, activity: status === "WORK" ? activity || null : null }));
+    const count = repeating ? (await tx.employeeDay.createMany({ data: rows, skipDuplicates: true })).count : await tx.$executeRaw`
+      INSERT INTO "EmployeeDay" ("employeeId", "date", "status", "note", "sourceActivity", "vehicleId") VALUES ${Prisma.join(rows.map(row =>
+        Prisma.sql`(${row.employeeId}, ${row.date.toISOString().slice(0, 10)}::date, ${row.status}::"EmployeeDayStatus", ${row.note}, ${row.activity}, ${row.vehicleId})`))}
       ON CONFLICT ("employeeId", "date") DO UPDATE SET "status" = EXCLUDED."status", "note" = EXCLUDED."note",
         "sourceActivity" = EXCLUDED."sourceActivity", "vehicleId" = EXCLUDED."vehicleId", "reportedByEmployee" = false
     `;
-    await recordAudit(tx, {
+    if (count > 0) await recordAudit(tx, {
       actor, action: "UPDATE", entity: "EMPLOYEE", entityId: employeeId, entityLabel: employee.name,
-      summary: `Calendario laboral · ${from}${from === to ? "" : ` al ${to}`} · ${employeeDayLabels[status]}`
+      summary: `Calendario laboral · ${from}${from === to ? "" : ` al ${to}`} · ${employeeDayLabels[status]}${repeating ? ` · ${count} jornadas agregadas` : ""}`
     });
-    return "saved";
+    return count;
   });
-  if (saved === "missing") return done("No se encontró el empleado.");
+  if (saved === "missing") return done("No se encontró el empleado.", context.date, true);
   if (saved === "vehicle") return done("La nave elegida ya no está disponible.", context.date, true);
   revalidatePath(EMPLOYEE_CALENDAR_PATH);
   revalidatePath(EMPLOYEE_REPORT_PATH);
-  return done(days.length === 1 ? "Jornada guardada." : `${days.length} jornadas guardadas.`, from);
+  const firstDate = days[0].toISOString().slice(0, 10);
+  if (!saved) return done("Se conservaron los registros existentes en las fechas seleccionadas.", firstDate);
+  const skipped = days.length - saved;
+  const notice = saved === 1 ? "Jornada guardada." : `${saved} jornadas guardadas.`;
+  const kept = skipped === 1 ? " Se conservó 1 registro existente." : skipped > 1 ? ` Se conservaron ${skipped} registros existentes.` : "";
+  return done(notice + kept, firstDate);
 }

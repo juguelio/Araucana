@@ -22,6 +22,7 @@
   align-items: center;
 }
 .toolbar { gap: 16px; margin: 18px 0 12px; }
+.toolbarActions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .navigation { gap: 6px; }
 .navigation a, .toggle {
   justify-content: center;
@@ -45,7 +46,7 @@
 .navigation [data-temporal-kind] svg { color: var(--ink-soft); }
 .current { color: var(--primary); font-weight: 700; font-size: 14px; }
 .current:hover, .empty a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.toggle { margin-left: auto; padding: 0 14px; gap: 8px; font: 700 14px var(--body); cursor: pointer; }
+.toggle { padding: 0 14px; gap: 8px; font: 700 14px var(--body); cursor: pointer; }
 .toggle strong { display: grid; place-items: center; min-width: 20px; height: 20px; border-radius: 20px; background: var(--primary); color: white; font-size: 12px; }
 .toggle:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 .toggle[aria-expanded=true], .toggle:hover, .navigation a:hover { background: var(--primary-soft); border-color: var(--primary); }

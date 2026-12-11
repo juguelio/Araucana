@@ -6,9 +6,9 @@ import { useId, useState, type ReactNode } from "react";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import styles from "./month.module.css";
 
-export function MonthToolbar({ path, month, label, previous, next, current, query, filterCount, showFilters, children }: {
+export function MonthToolbar({ path, month, label, previous, next, current, query, filterCount, showFilters, children, action }: {
   path: string; month: string; label: string; previous: string; next: string; current: string; query: string;
-  filterCount: number; showFilters: boolean; children: ReactNode;
+  filterCount: number; showFilters: boolean; children: ReactNode; action?: ReactNode;
 }) {
   const router = useRouter();
   const filterId = useId();
@@ -28,13 +28,16 @@ export function MonthToolbar({ path, month, label, previous, next, current, quer
         </Link>
       </nav>
       {current !== month && <Link href={href(current)} className={styles.current} scroll={false}>Este mes</Link>}
-      <button type="button" className={styles.toggle} aria-expanded={open} aria-controls={filterId} aria-label="Filtros"
-        onClick={() => setOpen(value => !value)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 7h4m4 0h10M3 17h10m4 0h4" /><circle cx="9" cy="7" r="2" /><circle cx="15" cy="17" r="2" />
-        </svg>
-        <span>Filtros</span>{filterCount > 0 && <strong>{filterCount}</strong>}
-      </button>
+      <div className={styles.toolbarActions}>
+        <button type="button" className={styles.toggle} aria-expanded={open} aria-controls={filterId} aria-label="Filtros"
+          onClick={() => setOpen(value => !value)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 7h4m4 0h10M3 17h10m4 0h4" /><circle cx="9" cy="7" r="2" /><circle cx="15" cy="17" r="2" />
+          </svg>
+          <span>Filtros</span>{filterCount > 0 && <strong>{filterCount}</strong>}
+        </button>
+        {action}
+      </div>
     </div>
     <div id={filterId} hidden={!open} className={styles.filters}>{children}</div>
   </>;

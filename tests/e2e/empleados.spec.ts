@@ -49,8 +49,10 @@ test("CRM conserva las jornadas y el empleado vinculado registra sus días desde
     const dateCell = month.locator('[data-date="2040-09-10"]');
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByLabel("Estado de la jornada")).toHaveCount(0);
-    await page.getByRole("link", { name: "Crear jornada", exact: true }).click();
-    const create = page.getByRole("dialog", { name: "Crear jornada", exact: true });
+    const addDay = page.getByRole("button", { name: "Agregar jornada", exact: true });
+    await expect(addDay).toHaveCount(1);
+    await addDay.click();
+    const create = page.getByRole("dialog", { name: "Agregar jornada", exact: true });
     await expect(create).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(create).toHaveCount(0);
@@ -59,7 +61,10 @@ test("CRM conserva las jornadas y el empleado vinculado registra sus días desde
     const day = page.getByRole("region", { name: "Jornadas del día" });
     await expect(day).toContainText("No hay jornadas registradas para esta fecha.");
     await expect(page.getByLabel("Estado de la jornada")).toHaveCount(0);
-    await page.getByRole("dialog").getByRole("link", { name: "Crear jornada" }).click();
+    await expect(page.getByRole("dialog").getByText("Agregar jornada", { exact: true })).toHaveCount(0);
+    await page.getByRole("link", { name: "Volver al calendario" }).click();
+    await addDay.click();
+    await create.getByLabel("Desde", { exact: true }).fill("10/09/2040");
     await expect(create.locator('input[name="from"]')).toHaveValue("2040-09-10");
     await create.locator('[data-temporal-kind="date"] button').first().click();
     await expect(page.getByRole("dialog", { name: "Desde", exact: true })).toBeVisible();
@@ -142,9 +147,58 @@ test("CRM conserva las jornadas y el empleado vinculado registra sus días desde
     await detail.getByRole("link", { name: "Editar jornada" }).click();
     const form = edit.locator("form");
     await expect(form).toBeVisible();
-    expect(await form.evaluate(form => form.querySelector('select[name="employeeId"]')!.clientWidth >= form.clientWidth - 2)).toBe(true);
+    expect(await form.evaluate(form => form.querySelector('input[role="combobox"]')!.clientWidth >= form.clientWidth - 2)).toBe(true);
   } finally {
     await db.employee.deleteMany({ where: { name } });
     await db.user.deleteMany({ where: { id: { in: [admin.id, worker.id] } } });
+  }
+});
+
+test("agrega jornadas solo en los días elegidos y conserva las que ya existen", async ({ page }) => {
+  const token = randomUUID();
+  const email = `jornadas-${token}@example.test`;
+  const name = `Lucía Taller ${token}`;
+  const admin = await db.user.create({
+    data: { email, passwordHash: await bcrypt.hash(token, 4), role: "ADMIN", isActive: true }
+  });
+  const employee = await db.employee.create({ data: { name } });
+  try {
+    await db.employeeDay.create({ data: {
+      employeeId: employee.id, date: new Date("2040-09-28"), status: "VACATION", note: "Vacaciones confirmadas"
+    } });
+    const login = await page.request.post("/api/v1/auth/login", { data: { email, password: token } });
+    expect(login.status()).toBe(200);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${calendar}?mes=2040-09`);
+    await page.getByRole("button", { name: "Agregar jornada", exact: true }).click();
+    const form = page.getByRole("dialog", { name: "Agregar jornada", exact: true });
+    const employeeSearch = form.getByRole("combobox", { name: "Empleado de la jornada" });
+    await employeeSearch.fill("taller lucia " + token);
+    await expect(form.getByRole("option", { name: new RegExp(name) })).toBeVisible();
+    await employeeSearch.press("ArrowDown");
+    await employeeSearch.press("Enter");
+    await expect(form.locator('input[name="employeeId"]')).toHaveValue(employee.id);
+    await form.getByLabel("Desde", { exact: true }).fill("28/09/2040");
+    await form.getByLabel("Hasta (opcional)", { exact: true }).fill("05/10/2040");
+    await form.getByRole("checkbox", { name: "Lunes" }).check();
+    await form.getByRole("checkbox", { name: "Viernes" }).check();
+    await expect(form.getByText("3 fechas coinciden con la selección.")).toBeVisible();
+    await form.getByRole("button", { name: "Guardar jornada" }).click();
+    await expect(page.getByText("2 jornadas guardadas. Se conservó 1 registro existente.")).toBeVisible();
+
+    const days = await db.employeeDay.findMany({
+      where: { employeeId: employee.id }, orderBy: { date: "asc" }, select: { date: true, status: true, note: true }
+    });
+    expect(days).toEqual([
+      { date: new Date("2040-09-28"), status: "VACATION", note: "Vacaciones confirmadas" },
+      { date: new Date("2040-10-01"), status: "WORK", note: null },
+      { date: new Date("2040-10-05"), status: "WORK", note: null }
+    ]);
+    await page.getByRole("link", { name: "Volver al calendario" }).click();
+    await page.getByRole("link", { name: "Mes siguiente" }).click();
+    await expect(page.getByRole("region", { name: "Agenda del mes" }).getByRole("link", { name: new RegExp(`${name} · Trabajo`) })).toHaveCount(2);
+  } finally {
+    await db.employee.delete({ where: { id: employee.id } });
+    await db.user.delete({ where: { id: admin.id } });
   }
 });

@@ -72,6 +72,39 @@
 .admin-form-grid.employee-modal-form .span-2 { grid-column: 1 / -1; }
 .admin-form-grid.employee-modal-form textarea { min-height: 72px; }
 .employee-modal-form .ghost-button { text-decoration: none; }
+.employee-search { display: grid; gap: 7px; min-width: 0; }
+.employee-options {
+  width: var(--trigger-width);
+  overflow: auto;
+  max-height: 230px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: 0 8px 20px #0c251f20;
+  color: var(--ink);
+}
+.employee-options [role="listbox"] { padding: 4px; }
+.employee-option { display: grid; gap: 2px; padding: 8px 12px; border-radius: 8px; cursor: pointer; }
+.employee-option[data-focused], .employee-option[data-hovered], .employee-option[data-selected] { background: var(--primary-soft); }
+.employee-option small, .employee-options-empty { color: var(--ink-soft); font-size: 13px; }
+.employee-options-empty { padding: 10px 12px; }
+.employee-weekdays { min-width: 0; margin: 0; padding: 0; border: 0; }
+.employee-weekdays legend { padding: 0; color: var(--ink-soft); font-size: 13px; font-weight: 700; }
+.employee-weekdays > div { display: flex; flex-wrap: wrap; gap: 6px; margin: 7px 0; }
+.employee-weekdays label { position: relative; cursor: pointer; }
+.admin-form-grid .employee-weekdays input { position: absolute; inset: 0; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.employee-weekdays label span {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.employee-weekdays input:checked + span { color: white; background: var(--primary); border-color: var(--primary); }
+.employee-weekdays input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
+.employee-weekdays p, .employee-repeat-hint { font-size: 13px; }
 
 .employee-table { max-width: 100%; overflow-x: auto; }
 
