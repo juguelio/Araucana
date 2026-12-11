@@ -60,7 +60,7 @@ export function Recurrentes({ recurrentes, meses, mesActual, rangoLabel, hrefExp
     <section className="cont-seccion rec-seccion">
       <div className="rec-cabecera">
         <div>
-          <h2 className="cont-titulo">Egresos recurrentes</h2>
+          <h2 className="cont-titulo">Por proveedor · últimos 12 meses</h2>
           <p className="muted rec-bajada">
             {rangoLabel} · {recurrentes.length} {recurrentes.length === 1 ? "proveedor" : "proveedores"} que
             aparecen en dos meses o más. El promedio se calcula sólo sobre los meses con gasto.
@@ -68,7 +68,7 @@ export function Recurrentes({ recurrentes, meses, mesActual, rangoLabel, hrefExp
         </div>
         {/* Ancla con download, no `next/link`: el prefetch de Link ejecuta la ruta del exportador al
             entrar en pantalla y deja un EXPORT en la auditoría que nadie pidió. */}
-        <a className="ghost-button" href={hrefExport} download>Excel de recurrentes</a>
+        <a className="ghost-button" href={hrefExport} download>Excel por proveedor</a>
       </div>
 
       {recurrentes.length === 0 ? (

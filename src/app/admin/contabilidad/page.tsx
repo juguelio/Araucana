@@ -296,7 +296,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   // Consulta acotada: el informe de doce meses armaría ingresos, sueldos y combustible para que la
   // vista tire todo menos los egresos. Acá alcanza con los campos que se agrupan.
   const recurrentes =
-    seccion === "recurrentes"
+    seccion === "egresos"
       ? egresosRecurrentes(
           await prisma.accountingEntry.findMany({
             where: {
@@ -311,6 +311,10 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       : [];
   // Un mes que todavía no empezó no tiene nada pendiente: se muestra lo que viene costando, sin reclamo.
   const mesFuturo = mes > argentinaDateKey(new Date()).slice(0, 7);
+  // Egresos «por proveedor» (11-dic): la vista que antes era la pestaña «Recurrentes». Un link viejo
+  // con ?seccion=recurrentes abre esto mismo.
+  const porProveedor = seccion === "egresos" && (texto(params.gasto) === "proveedores" || params.seccion === "recurrentes");
+  const faltanCargar = mesFuturo ? [] : recurrentes.filter((grupo) => !grupo.mesActualCargado && grupo.vendor);
   // Concesiones (9-dic): los servicios del mismo rango de doce meses, agrupados por recorrido y tipo.
   // Se consulta sólo al abrir la sección.
   const [serviciosDelRango, acuerdos] = seccion === "concesiones" ? await Promise.all([
@@ -1262,18 +1266,6 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       </section>
       ) : null}
 
-      {seccion === "recurrentes" ? (
-        <Recurrentes
-          recurrentes={recurrentes}
-          meses={mesesRecurrentes}
-          mesActual={mes}
-          rangoLabel={`${etiquetaDeMes(mesesRecurrentes[0] ?? mes)} – ${etiquetaDeMes(mes)}`}
-          hrefExport={`/admin/reportes/export?from=${fechaIso(desdeRecurrentes)}&to=${fechaIso(hastaRecurrentes)}`}
-          ivaActivo={ivaActivo}
-          mesFuturo={mesFuturo}
-        />
-      ) : null}
-
       {seccion === "concesiones" ? (
         <Concesiones
           mes={mes} mesLabel={mesLabel} bloqueado={bloqueado} acuerdos={acuerdos}
@@ -1319,14 +1311,41 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
           </div>
           <ChipsDeFiltro
             etiqueta="Tipo de egreso"
-            actual={soloCombustible ? "combustible" : soloAMano ? "a-mano" : "todos"}
+            actual={porProveedor ? "proveedores" : soloCombustible ? "combustible" : soloAMano ? "a-mano" : "todos"}
             filtros={[
               { id: "todos", etiqueta: "Todos", cuenta: report.expenses.length, href: hrefSeccion("egresos") },
               { id: "a-mano", etiqueta: "Cargados a mano", cuenta: aMano.length, href: `${hrefSeccion("egresos")}&gasto=a-mano` },
-              { id: "combustible", etiqueta: "Combustible", cuenta: cargas.length, href: `${hrefSeccion("egresos")}&gasto=combustible` }
+              { id: "combustible", etiqueta: "Combustible", cuenta: cargas.length, href: `${hrefSeccion("egresos")}&gasto=combustible` },
+              // Antes era la pestaña «Recurrentes»: no es otro tipo de gasto, son estos mismos agrupados
+              // por proveedor en doce meses (11-dic).
+              { id: "proveedores", etiqueta: "Por proveedor (12 meses)", cuenta: recurrentes.length, href: `${hrefSeccion("egresos")}&gasto=proveedores` }
             ]}
           />
         </header>
+        {porProveedor ? (
+          <Recurrentes
+            recurrentes={recurrentes}
+            meses={mesesRecurrentes}
+            mesActual={mes}
+            rangoLabel={`${etiquetaDeMes(mesesRecurrentes[0] ?? mes)} – ${etiquetaDeMes(mes)}`}
+            hrefExport={`/admin/reportes/export?from=${fechaIso(desdeRecurrentes)}&to=${fechaIso(hastaRecurrentes)}`}
+            ivaActivo={ivaActivo}
+            mesFuturo={mesFuturo}
+          />
+        ) : (<>
+        {/* Lo que se paga todos los meses y todavía no tiene carga en este (antes, pestaña «Recurrentes»). */}
+        {faltanCargar.length && !soloCombustible ? (
+          <div className="rec-alerta cont-faltan" role="status">
+            <strong>Falta cargar en {mesLabel}:</strong>{" "}
+            {faltanCargar.slice(0, 6).map((grupo, indice) => (
+              <span key={grupo.key}>
+                {indice ? ", " : ""}{grupo.vendor} ({formatCurrency(grupo.ultimoCents, grupo.currency)} la última vez)
+              </span>
+            ))}
+            {faltanCargar.length > 6 ? <span> y {faltanCargar.length - 6} más</span> : null}.{" "}
+            <Link href={`${hrefSeccion("egresos")}&gasto=proveedores`}>Ver por proveedor</Link>
+          </div>
+        ) : null}
         {soloCombustible ? (
           <div className="cont-combustible cont-combustible-barra">
             <div>
@@ -1440,6 +1459,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
             </ul>
           </details>
         ) : null}
+        </>)}
       </section>
       ) : null}
     </AdminShell>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codigoCorto, lugarCorto, rutaCorta, seccionDeContabilidad } from "./secciones";
+import { SECCIONES, codigoCorto, lugarCorto, rutaCorta, seccionDeContabilidad } from "./secciones";
 
 describe("seccionDeContabilidad", () => {
   it("por defecto, el resumen", () => {
@@ -35,5 +35,13 @@ describe("códigos y rutas cortas", () => {
     expect(lugarCorto("Junín de los Andes ")).toBe("Junín");
     expect(lugarCorto("Aeropuerto Chapelco")).toBe("Aerop. Chapelco");
     expect(rutaCorta("San Martín de los Andes", "Villa Traful")).toBe("San Martín → Villa Traful");
+  });
+});
+
+describe("recurrentes adentro de egresos (11-dic)", () => {
+  it("ya no es una pestaña y los links viejos abren Egresos", () => {
+    expect(SECCIONES as readonly string[]).not.toContain("recurrentes");
+    expect(seccionDeContabilidad({ seccion: "recurrentes" })).toBe("egresos");
+    expect(seccionDeContabilidad({ gasto: "proveedores" })).toBe("egresos");
   });
 });

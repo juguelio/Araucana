@@ -412,3 +412,7 @@
   .cont-contratos td:has(details) { grid-column: 1 / -1; }
   .cont-contratos td:has(details)::before { display: none; }
 }
+
+/* «Falta cargar» arriba de Egresos (11-dic): el aviso que antes vivía sólo en la pestaña Recurrentes. */
+.cont-faltan { margin: 0 0 16px; }
+.cont-faltan a { font-weight: 700; }
