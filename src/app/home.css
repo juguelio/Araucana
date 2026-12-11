@@ -5,31 +5,10 @@
 .home-shell { width: min(1328px, calc(100% - 2 * var(--home-gutter))); margin: 0 auto; }
 .home-vidrio { background: rgba(255, 253, 248, 0.74); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.5); }
 
-/* Header del sitio, sólo en esta home: barra de vidrio claro flotando sobre la foto, debajo del clima.
-   Rediseño 11-dic: una sola línea de 64px — logo, menú con hover en píldora, idioma compacto,
-   «Acceder» discreto y el botón rojo «Reservar» a la derecha. */
-body:has(.home-nueva) .site-header { position: absolute; top: 52px; left: clamp(16px, 4vw, 56px); right: clamp(16px, 4vw, 56px); z-index: 30; border: 1px solid rgba(255, 255, 255, 0.55); border-radius: 999px; background: rgba(255, 253, 248, 0.8); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); color: #1d3c34; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.16); }
-body:has(.home-nueva) .site-nav { width: auto; min-height: 64px; padding: 0 10px 0 26px; gap: 16px; }
-body:has(.home-nueva) .brand-link { display: flex; align-items: center; }
-/* El logo del header es blanco (logo.webp); sobre el vidrio claro se tiñe al verde de la marca. */
-body:has(.home-nueva) .site-nav .brand-logo { width: 132px; height: 40px; filter: brightness(0) invert(19%) sepia(20%) saturate(1100%) hue-rotate(115deg) brightness(92%); }
-body:has(.home-nueva) .brand-link .brand-kicker { display: none; }
-body:has(.home-nueva) .nav-links { gap: 2px; color: #1d3c34; }
-body:has(.home-nueva) .nav-links a { padding: 9px 12px; white-space: nowrap; border-radius: 999px; color: #1d3c34; font-size: 14px; font-weight: 600; transition: background-color 0.15s ease, color 0.15s ease; }
-body:has(.home-nueva) .nav-links a:hover { background: rgba(29, 60, 52, 0.09); color: #0f2620; }
-body:has(.home-nueva) .nav-actions { gap: 8px; }
-body:has(.home-nueva) .nav-account { padding: 9px 12px; border-radius: 999px; color: #1d3c34; font-weight: 700; transition: background-color 0.15s ease; }
-body:has(.home-nueva) .nav-account:hover { background: rgba(29, 60, 52, 0.09); text-decoration: none; }
-body:has(.home-nueva) .languages { color: #1d3c34; }
+/* Header del sitio: el estilo vive en site-header.css (todas las páginas públicas). Acá sólo cambia
+   dónde va: flotando sobre la foto, debajo del clima, que ya está en la portada. */
+body:has(.home-nueva) .site-header { position: absolute; top: 52px; left: clamp(16px, 4vw, 56px); right: clamp(16px, 4vw, 56px); margin: 0; border-color: rgba(255, 255, 255, 0.55); background: rgba(255, 253, 248, 0.8); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.16); }
 body:has(.home-nueva) .site-header .weather-chip { display: none; }
-body:has(.home-nueva) .site-nav > .nav-actions > .language-switcher { margin: 0; padding: 3px; border: 1px solid rgba(29, 60, 52, 0.18); border-radius: 999px; background: rgba(255, 255, 255, 0.5); }
-body:has(.home-nueva) .site-nav > .nav-actions > .language-switcher a { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 26px; padding: 0 7px; line-height: 1; border: 0; border-radius: 999px; color: #1d3c34; font-size: 11px; }
-body:has(.home-nueva) .site-nav > .nav-actions > .language-switcher a:hover { background: rgba(29, 60, 52, 0.1); }
-body:has(.home-nueva) .site-nav > .nav-actions > .language-switcher a[aria-current="true"] { background: #1d3c34; color: #fff; }
-body:has(.home-nueva) .nav-reservar { min-height: 44px; padding: 0 22px; font-size: 15px; }
-body:has(.home-nueva) .mobile-menu-button { border-color: rgba(29, 60, 52, 0.3); border-radius: 999px; }
-body:has(.home-nueva) .mobile-menu-button span { background: #1d3c34; }
-body:has(.home-nueva) .mobile-navigation { top: 72px; left: 0; right: 0; border-radius: 18px; }
 
 .home-portada { position: relative; min-height: min(700px, 80svh); display: flex; align-items: flex-end; padding: 150px var(--home-gutter) 120px; overflow: hidden; color: #fff; }
 .home-portada picture { position: absolute; inset: 0; }
@@ -79,9 +58,11 @@ body:has(.home-nueva) .mobile-navigation { top: 72px; left: 0; right: 0; border-
 .home-reserva button:focus-visible { outline: 3px solid var(--home-tinta); outline-offset: 2px; }
 .home-reserva-panel { min-width: 0; }
 
-.home-excursion { position: relative; min-height: 380px; border-radius: 22px; overflow: hidden; display: flex; align-items: flex-end; }
+.home-excursion { position: relative; min-height: 300px; border-radius: 22px; overflow: hidden; display: flex; align-items: flex-end; }
 .home-excursion img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .home-excursion > div { position: relative; display: grid; gap: 8px; width: 100%; padding: 24px; color: #fff; background: linear-gradient(0deg, rgba(12, 30, 26, 0.9) 25%, rgba(12, 30, 26, 0)); }
+/* El chip va del ancho de su texto: como hijo de grid se estiraba a toda la tarjeta. */
+.home-excursion .home-chip { justify-self: start; }
 .home-excursion h3 { margin: 0; font-family: var(--display); font-size: 26px; }
 .home-excursion p { margin: 0; font-size: 15px; line-height: 1.5; color: #e6ddd0; }
 
@@ -157,7 +138,7 @@ body:has(.home-nueva) .mobile-navigation { top: 72px; left: 0; right: 0; border-
   .home-contacto { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .home-contacto-datos { flex-direction: column; align-items: flex-start; }
   .home-contacto-datos a:last-child { margin-inline-start: 0; }
-  body:has(.home-nueva) .site-header { top: 48px; }
+  body:has(.home-nueva) .site-header { top: 48px; margin: 0; }
   .home-portada { padding: 145px var(--home-gutter) 78px; min-height: clamp(360px, 56svh, 510px); }
   .home-portada-texto { gap: 10px; }
   .home-portada-texto .home-eyebrow { margin-bottom: 0; }
@@ -170,6 +151,39 @@ body:has(.home-nueva) .mobile-navigation { top: 72px; left: 0; right: 0; border-
   .home-datos { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* Mobile compacto (11-dic): la home medía 9.600 px a 390 de ancho. Los traslados pasan a fila (foto
+   angosta a la izquierda, precio y «Reservar» a la derecha) y excursiones y viajes especiales se deslizan
+   de costado, con la tarjeta siguiente asomando para que se note que hay más. */
+@media (max-width: 760px) {
+  .home-seccion { padding-top: 56px; }
+  .home-cabecera { margin-bottom: 20px; }
+  .home-grilla-viajes { gap: 12px; }
+  .home-viaje { display: grid; grid-template-columns: 108px minmax(0, 1fr); border-radius: 16px; }
+  .home-viaje-foto img { height: 100%; min-height: 150px; }
+  .home-chip-claro { top: 8px; left: 8px; right: 8px; padding: 4px 7px; font-size: 9px; letter-spacing: 0.04em; line-height: 1.25; text-align: center; }
+  .home-viaje-cuerpo { gap: 6px; padding: 12px 14px 14px; }
+  .home-viaje-tiempo { font-size: 12px; }
+  .home-viaje h3 { font-size: 17px; }
+  .home-viaje-salida { font-size: 12px; }
+  .home-viaje-salida time { font-size: 14px; }
+  .home-viaje-pie { gap: 8px; padding-top: 10px; }
+  .home-viaje-pie p { font-size: 12px; }
+  .home-viaje-pie strong { font-size: 21px; }
+  .home-viaje-pie .home-boton-rojo { min-height: 40px; padding: 0 16px; font-size: 14px; }
+  .home-viaje:hover, .home-viaje:focus-within { transform: none; }
+
+  .home-carrusel { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 80%; gap: 12px; margin-inline: calc(-1 * var(--home-gutter)); padding: 0 var(--home-gutter) 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--home-gutter); scrollbar-width: none; }
+  .home-carrusel::-webkit-scrollbar { display: none; }
+  .home-carrusel > * { scroll-snap-align: start; }
+  .home-excursion { min-height: 280px; }
+  .home-especiales { margin-top: 56px; padding-bottom: 56px; }
+  .home-especial img { height: 160px; }
+  .home-especial:hover, .home-especial:focus-visible { transform: none; }
+  .home-tarjeta-foto { min-height: 280px; padding: 24px; }
+  .home-tarjeta-foto h2 { font-size: 28px; }
+  .home-porque { padding: 64px 0; }
+}
+
 @media (max-width: 360px) {
   .home-portada h1 { font-size: 34px; }
   .home-portada-lead { font-size: 16px; }
@@ -177,7 +191,7 @@ body:has(.home-nueva) .mobile-navigation { top: 72px; left: 0; right: 0; border-
   .home-reserva-pestanas button { padding-inline: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .home-nueva *, body:has(.home-nueva) .site-header * { transition: none !important; }
+  .home-nueva * { transition: none !important; }
   .home-viaje:hover, .home-especial:hover, .home-tarjeta-foto:hover, .home-boton:hover, .home-reserva-boton:hover { transform: none; }
   .home-viaje:hover .home-viaje-foto img, .home-especial:hover img { transform: none; }
 }

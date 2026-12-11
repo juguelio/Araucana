@@ -13,6 +13,7 @@ import { getAppUserFromToken } from "@/lib/auth/service";
 import { SearchableSelects } from "@/components/searchable-selects";
 import { OFFLINE_ADMIN_PATH } from "@/lib/admin-offline/session";
 import "./globals.css";
+import "./site-header.css";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -84,7 +85,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               )}
               {/* El llamado a vender va siempre a la vista, en todas las páginas (11-dic). */}
               <Link className="nav-reservar" href={localizePath("/reservar", locale)} prefetch={true}>{dict.services.book}</Link>
-              <MobileNav items={links.map((link) => ({ label: link.label, href: localizePath(link.href, locale) }))} labels={{ open: nav.menuOpen, close: nav.menuClose, menu: nav.menuLabel, whatsapp: "WhatsApp", language: dict.lang.label, switchTo: dict.lang.switchTo }} />
+              <MobileNav items={[...links.map((link) => ({ label: link.label, href: localizePath(link.href, locale) })), user ? { label: accountName ?? nav.profile, href: "/perfil" } : { label: nav.login, href: "/login" }]} labels={{ open: nav.menuOpen, close: nav.menuClose, menu: nav.menuLabel, whatsapp: "WhatsApp", language: dict.lang.label, switchTo: dict.lang.switchTo }} />
             </div>
           </nav>
         </header>

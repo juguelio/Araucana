@@ -68,7 +68,7 @@ export default async function ReservarPage({ searchParams }: RoutesPageProps) {
         <div className="section-head">
           <div>
             <p className="eyebrow">{t.title}</p>
-            <h1 className="section-title">{t.subtitle}</h1>
+            <h1 className={`section-title ${styles.titulo}`}>{t.subtitle}</h1>
           </div>
         </div>
         <ReservaWebProvider confirmable={publicBookingEnabled} locale={locale}>

@@ -171,7 +171,7 @@ export default async function HomePage() {
             <div><p className="home-eyebrow">{t.excursions.eyebrow}</p><h2>{t.excursions.title}</h2></div>
             <a className="home-boton home-boton-verde" href={conMensaje(t.excursions.ctaMessage)} target="_blank" rel="noreferrer">{t.excursions.cta}</a>
           </div>
-          <div className="home-grilla home-grilla-3">
+          <div className="home-grilla home-grilla-3 home-carrusel">
             {t.excursions.items.map((item, indice) => (
               <article className="home-excursion" key={item.title}>
                 <img src={fotosExcursiones[indice]} alt={item.alt} loading="lazy" decoding="async" />
@@ -191,7 +191,7 @@ export default async function HomePage() {
               <div><p className="home-eyebrow home-eyebrow-claro">{t.special.eyebrow}</p><h2>{t.special.title}</h2></div>
               <Link className="home-boton home-boton-crema" href={home("/reservar?servicio=especial")} prefetch={true}>{t.special.cta}</Link>
             </div>
-            <div className="home-grilla home-grilla-3">
+            <div className="home-grilla home-grilla-3 home-carrusel">
               {t.special.items.map((item, indice) => (
                 <Link className="home-especial" key={item.title} href={home("/reservar?servicio=especial")} prefetch={true}>
                   <img src={fotosEspeciales[indice]} alt={item.alt} loading="lazy" decoding="async" />
