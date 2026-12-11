@@ -45,14 +45,15 @@ export async function saveEmployeeDays(context: { date: string; employee: string
   const actor = await getCurrentAdminOrRedirect();
   const employeeId = String(form.get("employeeId") ?? "");
   const from = String(form.get("from") ?? "");
-  const to = String(form.get("to") || from);
+  const end = String(form.get("to") ?? "");
+  const to = end || from;
   const status = employeeDayStatuses.find((value) => value === form.get("status"));
   const note = String(form.get("note") ?? "").trim();
   const activity = String(form.get("activity") ?? "").trim();
   const vehicleId = status === "WORK" ? String(form.get("vehicleId") ?? "") || null : null;
-  const repeating = !context.editing && from !== to;
-  const weekdays = repeating ? new Set(form.getAll("weekday").map(String)) : undefined;
-  const days = employeeDayRange(from, to, weekdays);
+  const selection = new Set(form.getAll("weekday").map(String));
+  const repeating = !context.editing && (from !== to || selection.size > 0);
+  const days = employeeDayRange(from, to, repeating ? selection : undefined);
   const done = (notice: string, date = context.date, returnToEditor = false) => {
     const selected = fechaUTC(date) ? date : "";
     const editor: Record<string, string> = context.editing ? { editar: context.editing } : { crear: "1" };
@@ -64,10 +65,11 @@ export async function saveEmployeeDays(context: { date: string; employee: string
     }));
   };
 
+  if (repeating && !end) return done("Elegí hasta qué fecha se repite el horario.", context.date, true);
   if (!employeeId || !days || !status || note.length > 300 || activity.length > 500) {
     return done(`Revisá el empleado, el estado, el rango de hasta ${MAX_EMPLOYEE_DAY_RANGE} días y la longitud de los campos.`, context.date, true);
   }
-  if (!days.length) return done(weekdays?.size ? "Los días elegidos no coinciden con el rango de fechas." : "Elegí al menos un día de la semana.", context.date, true);
+  if (!days.length) return done(selection.size ? "Los días elegidos no coinciden con el rango de fechas." : "Elegí al menos un día de la semana.", context.date, true);
   const saved = await prisma.$transaction(async (tx) => {
     const employee = await tx.employee.findUnique({ where: { id: employeeId }, select: { name: true } });
     if (!employee) return "missing";

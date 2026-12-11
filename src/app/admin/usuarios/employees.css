@@ -89,22 +89,55 @@
 .employee-option small, .employee-options-empty { color: var(--ink-soft); font-size: 13px; }
 .employee-options-empty { padding: 10px 12px; }
 .employee-weekdays { min-width: 0; margin: 0; padding: 0; border: 0; }
-.employee-weekdays legend { padding: 0; color: var(--ink-soft); font-size: 13px; font-weight: 700; }
-.employee-weekdays > div { display: flex; flex-wrap: wrap; gap: 6px; margin: 7px 0; }
-.employee-weekdays label { position: relative; cursor: pointer; }
-.admin-form-grid .employee-weekdays input { position: absolute; inset: 0; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
-.employee-weekdays label span {
+.employee-weekdays legend { padding: 0; color: var(--primary-deep); font-size: 15px; font-weight: 750; }
+.employee-weekdays > div {
   display: grid;
-  place-items: center;
-  min-width: 40px;
-  min-height: 40px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  margin-top: 8px;
+  overflow: hidden;
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  background: var(--surface);
+  border-radius: 12px;
+  background: var(--line-strong);
 }
-.employee-weekdays input:checked + span { color: white; background: var(--primary); border-color: var(--primary); }
-.employee-weekdays input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
+.employee-weekdays label {
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  justify-items: center;
+  gap: 0;
+  min-width: 0;
+  min-height: 64px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.employee-weekday-name {
+  width: 100%;
+  padding: 6px 0;
+  background: var(--primary-soft);
+  text-align: center;
+  font-size: 12px;
+}
+.employee-weekday-name abbr { display: none; text-decoration: none; }
+.admin-form-grid .employee-weekdays input { width: 17px; height: 17px; min-height: 0; margin: 0; padding: 0; accent-color: var(--primary); cursor: pointer; }
+.employee-weekdays label:has(:checked) { background: var(--primary-soft); }
+.employee-weekdays label:has(:checked) .employee-weekday-name { color: white; background: var(--primary); }
+.employee-weekdays label:has(:focus-visible) { outline: 2px solid var(--primary-deep); outline-offset: -2px; }
 .employee-weekdays p, .employee-repeat-hint { font-size: 13px; }
+.employee-repeat-hint:empty { display: none; }
+.employee-modal-form .employee-schedule-preview { padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 12px; }
+.employee-modal-form .employee-schedule-preview summary { cursor: pointer; color: var(--primary-deep); font-weight: 700; }
+.employee-schedule-months { display: grid; gap: 14px; margin-top: 10px; max-height: 270px; overflow: auto; }
+.employee-schedule-months table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; font-size: 12px; }
+.employee-schedule-months caption { margin-bottom: 4px; text-align: left; font-weight: 750; }
+.employee-schedule-months th { padding: 3px 0; background: var(--primary-soft); }
+.employee-schedule-months td { height: 30px; border: 1px solid var(--line); }
+.employee-schedule-months td[data-scheduled] { font-weight: 750; color: var(--primary-deep); background: var(--primary-soft); }
+.employee-schedule-months td[data-scheduled] time { display: inline-grid; place-items: center; min-width: 22px; min-height: 22px; border-radius: 50%; color: white; background: var(--primary); }
+
+@media (max-width: 640px) {
+  .employee-weekday-name span { display: none; }
+  .employee-weekday-name abbr { display: inline; }
+}
 
 .employee-table { max-width: 100%; overflow-x: auto; }
 

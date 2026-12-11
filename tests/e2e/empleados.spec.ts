@@ -178,11 +178,18 @@ test("agrega jornadas solo en los días elegidos y conserva las que ya existen",
     await employeeSearch.press("ArrowDown");
     await employeeSearch.press("Enter");
     await expect(form.locator('input[name="employeeId"]')).toHaveValue(employee.id);
+    const week = form.getByRole("group", { name: "Calendario semanal" });
+    await expect(week.getByRole("checkbox")).toHaveCount(7);
+    await week.getByRole("checkbox", { name: "Lunes" }).check();
+    await week.getByRole("checkbox", { name: "Viernes" }).check();
+    const until = form.getByLabel("Hasta", { exact: true });
+    await expect(until).toHaveAttribute("required", "");
     await form.getByLabel("Desde", { exact: true }).fill("28/09/2040");
-    await form.getByLabel("Hasta (opcional)", { exact: true }).fill("05/10/2040");
-    await form.getByRole("checkbox", { name: "Lunes" }).check();
-    await form.getByRole("checkbox", { name: "Viernes" }).check();
-    await expect(form.getByText("3 fechas coinciden con la selección.")).toBeVisible();
+    await until.fill("05/10/2040");
+    await form.getByText("Ver 3 fechas previstas", { exact: true }).click();
+    const preview = form.getByRole("region", { name: "Fechas previstas por mes" });
+    await expect(preview.getByRole("table")).toHaveCount(2);
+    await expect(preview.locator("[data-scheduled] time")).toHaveText(["28", "1", "5"]);
     await form.getByRole("button", { name: "Guardar jornada" }).click();
     await expect(page.getByText("2 jornadas guardadas. Se conservó 1 registro existente.")).toBeVisible();
 
