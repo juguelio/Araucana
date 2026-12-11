@@ -25,9 +25,11 @@ describe("high intent route prefetching", () => {
     const source = readAppFile("page.tsx");
 
     expect(source).toContain('const home = (path: string) => localizePath(path, locale)');
-    expect(source).toContain('href={home("/reservar")} prefetch={true}');
-    expect(source).toContain('className="chapelco-section page-shell"');
-    expect(source).toContain("prefetch={true}");
+    // Home nueva (10-dic): las tarjetas de viaje conservan el recorrido elegido y «Pedir cotización» al viaje especial.
+    expect(source).toContain('href={viaje.href} prefetch={true}');
+    expect(source).toContain('href={home("/reservar?servicio=especial")} prefetch={true}');
+    expect(source).toContain('servicio: "transporte", from: ruta.from, to: ruta.to');
+    expect(source).toContain("href: aeropuertoHref(sentido)");
   });
 
   it("prefetches dynamic route cards and reservation CTAs", () => {

@@ -1,0 +1,150 @@
+/* Home nueva (10-dic): portada con foto, barra de reserva que abre el buscador de /reservar, y
+   secciones con tarjetas de foto + precio (ideas de tiendaleon.com, fotos de @viajesaraucana).
+   El header del sitio sigue siendo el de layout.tsx: acá sólo cambia cómo se ve sobre la portada. */
+.home-nueva { --home-gutter: clamp(16px, 4vw, 56px); --home-tinta: #1d3c34; --home-rojo: #a3261d; --home-crema: #f4efe7; --home-gris: #4b5d57; background: var(--home-crema); color: var(--home-tinta); font-family: var(--body); }
+.home-shell { width: min(1328px, calc(100% - 2 * var(--home-gutter))); margin: 0 auto; }
+.home-vidrio { background: rgba(255, 253, 248, 0.74); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.5); }
+
+/* Header del sitio, sólo en esta home: tarjeta de vidrio claro flotando sobre la foto, debajo del clima. */
+body:has(.home-nueva) .site-header { position: absolute; top: 52px; left: clamp(16px, 4vw, 56px); right: clamp(16px, 4vw, 56px); z-index: 30; border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 18px; background: rgba(255, 253, 248, 0.74); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: #1d3c34; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14); }
+body:has(.home-nueva) .site-nav { width: auto; min-height: 70px; padding: 0 20px; }
+/* El logo del header es blanco (logo.webp); sobre el vidrio claro se tiñe al verde de la marca. */
+body:has(.home-nueva) .site-nav .brand-logo { filter: brightness(0) invert(19%) sepia(20%) saturate(1100%) hue-rotate(115deg) brightness(92%); }
+body:has(.home-nueva) .brand-link .brand-kicker,
+body:has(.home-nueva) .nav-links,
+body:has(.home-nueva) .nav-links a,
+body:has(.home-nueva) .nav-account,
+body:has(.home-nueva) .languages { color: #1d3c34; }
+body:has(.home-nueva) .site-header .weather-chip { display: none; }
+body:has(.home-nueva) .site-nav > .nav-actions > .language-switcher a { color: #1d3c34; }
+body:has(.home-nueva) .site-nav > .nav-actions > .language-switcher a[aria-current="true"] { background: #1d3c34; color: #fff; }
+body:has(.home-nueva) .mobile-menu-button { border-color: rgba(29, 60, 52, 0.3); }
+body:has(.home-nueva) .mobile-menu-button span { background: #1d3c34; }
+body:has(.home-nueva) .mobile-navigation { top: 74px; left: 0; right: 0; border-radius: 0 0 16px 16px; }
+
+.home-portada { position: relative; min-height: min(700px, 80svh); display: flex; align-items: flex-end; padding: 150px var(--home-gutter) 120px; overflow: hidden; color: #fff; }
+.home-portada picture { position: absolute; inset: 0; }
+.home-portada-foto { width: 100%; height: 100%; object-fit: cover; object-position: center 60%; }
+.home-portada::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(12, 30, 26, 0.82), rgba(12, 30, 26, 0.5) 45%, rgba(12, 30, 26, 0.05) 78%); pointer-events: none; }
+.home-clima { position: absolute; top: 10px; left: var(--home-gutter); right: var(--home-gutter); z-index: 2; }
+.home-portada-texto { position: relative; z-index: 1; max-width: 640px; display: grid; gap: 18px; }
+.home-portada h1 { margin: 0; font-family: var(--display); font-weight: 900; font-size: clamp(40px, 5.4vw, 72px); line-height: 0.98; letter-spacing: -0.02em; }
+.home-portada-lead { margin: 0; font-size: 19px; line-height: 1.5; color: var(--home-crema); }
+
+.home-eyebrow { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--home-rojo); }
+.home-eyebrow-claro { color: #f2c9a8; }
+.home-seccion { padding: 80px 0 8px; }
+.home-cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 28px; }
+.home-cabecera h2, .home-porque h2 { margin: 0; font-family: var(--display); font-weight: 900; font-size: clamp(30px, 3.6vw, 48px); line-height: 1; }
+.home-intro { max-width: 420px; margin: 0; font-size: 16px; line-height: 1.5; color: var(--home-gris); }
+.home-grilla { display: grid; gap: 22px; }
+.home-grilla-3 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.home-grilla-2 { grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+.home-grilla-viajes { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.home-boton { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px; border-radius: 999px; font-weight: 800; font-size: 15px; text-decoration: none; white-space: nowrap; }
+.home-boton-verde { background: var(--home-tinta); color: #fff; }
+.home-boton-crema { background: var(--home-crema); color: var(--home-tinta); }
+.home-boton-borde { border: 2px solid var(--home-tinta); color: var(--home-tinta); min-height: 42px; padding: 0 16px; }
+.home-chip { align-self: flex-start; padding: 6px 10px; border-radius: 999px; background: #f2c9a8; color: var(--home-tinta); font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.home-chip-claro { position: absolute; top: 14px; left: 14px; background: #fffdf8; }
+
+/* Barra de reserva: montada sobre el borde de abajo de la foto. Al abrirla, el mismo buscador de /reservar. */
+.home-reserva-zona { position: relative; z-index: 3; margin-top: -56px; }
+.home-reserva { display: grid; gap: 14px; }
+.home-reserva-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-radius: 16px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18); }
+.home-reserva-pestanas { display: flex; flex-wrap: wrap; gap: 8px; }
+.home-reserva-pestanas button { min-height: 46px; padding: 0 18px; border: 2px solid #2f5249; border-radius: 12px; background: rgba(255, 253, 248, 0.35); color: var(--home-tinta); font: 700 15px var(--body); cursor: pointer; }
+.home-reserva-pestanas button[aria-selected="true"] { background: #2f5249; color: #fff; }
+.home-reserva-ayuda { flex: 1 1 260px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; padding: 0 8px; font-size: 15px; font-weight: 600; }
+.home-reserva-etiqueta { padding: 5px 10px; border-radius: 999px; background: rgba(163, 38, 29, 0.1); color: var(--home-rojo); font-size: 13px; font-weight: 700; }
+.home-reserva-boton { min-height: 48px; padding: 0 28px; border: 0; border-radius: 12px; background: var(--home-rojo); color: #fff; font: 800 16px var(--body); cursor: pointer; }
+.home-reserva button:focus-visible { outline: 3px solid var(--home-tinta); outline-offset: 2px; }
+.home-reserva-panel { min-width: 0; }
+
+.home-excursion { position: relative; min-height: 380px; border-radius: 22px; overflow: hidden; display: flex; align-items: flex-end; }
+.home-excursion img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.home-excursion > div { position: relative; display: grid; gap: 8px; width: 100%; padding: 24px; color: #fff; background: linear-gradient(0deg, rgba(12, 30, 26, 0.9) 25%, rgba(12, 30, 26, 0)); }
+.home-excursion h3 { margin: 0; font-family: var(--display); font-size: 26px; }
+.home-excursion p { margin: 0; font-size: 15px; line-height: 1.5; color: #e6ddd0; }
+
+.home-viaje { display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; background: #fffdf8; box-shadow: 0 1px 0 #e4dccf; }
+.home-viaje-foto { position: relative; }
+.home-viaje-foto img { display: block; width: 100%; height: 210px; object-fit: cover; }
+.home-viaje-cuerpo { display: flex; flex: 1; flex-direction: column; gap: 10px; padding: 18px 20px 20px; }
+.home-viaje-tiempo { margin: 0; font-size: 13px; color: #5b6b66; }
+.home-viaje h3 { margin: 0; font-family: var(--display); font-size: 21px; line-height: 1.2; }
+.home-viaje h3 span { color: var(--home-rojo); }
+.home-viaje-salida { display: grid; gap: 3px; margin: 0; font-size: 13px; color: var(--home-gris); }
+.home-viaje-salida time { font-size: 16px; font-weight: 700; color: var(--home-tinta); }
+.home-viaje-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 14px; border-top: 1px solid #ece4d7; }
+.home-viaje-pie p { margin: 0; font-size: 13px; color: #5b6b66; }
+.home-viaje-pie strong { display: block; font-family: var(--display); font-size: 26px; color: var(--home-tinta); }
+
+.home-especiales { margin-top: 80px; padding-bottom: 80px; background: var(--home-tinta); color: #fff; }
+.home-especial { display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; background: #24483f; }
+.home-especial img { display: block; width: 100%; height: 220px; object-fit: cover; }
+.home-especial > div { display: grid; gap: 10px; padding: 20px; }
+.home-especial h3 { margin: 0; font-family: var(--display); font-size: 22px; }
+.home-especial p { margin: 0; font-size: 15px; line-height: 1.5; color: #b9cbc4; }
+
+.home-porque { padding: 88px 0; color: #fff; background: linear-gradient(0deg, rgba(12, 30, 26, 0.86), rgba(12, 30, 26, 0.4)), url("/home/destino-lanin.webp") center 30% / cover; }
+.home-porque-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 40px; align-items: end; }
+.home-porque ul { display: grid; gap: 12px; margin: 18px 0 0; padding: 0; list-style: none; font-size: 17px; }
+.home-porque li { position: relative; padding-left: 30px; }
+.home-porque li::before { content: ""; position: absolute; left: 4px; top: 5px; width: 12px; height: 7px; border-left: 2.5px solid #f2c9a8; border-bottom: 2.5px solid #f2c9a8; transform: rotate(-45deg); }
+.home-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.home-datos div { display: grid; gap: 4px; padding: 20px; border-radius: 18px; background: rgba(255, 253, 248, 0.92); color: var(--home-tinta); }
+.home-datos strong { font-family: var(--display); font-size: 26px; line-height: 1.1; }
+.home-datos span { font-size: 14px; color: var(--home-gris); }
+
+.home-tarjeta-foto { min-height: 360px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 32px; border-radius: 22px; color: #fff; text-decoration: none; }
+.home-tarjeta-foto h2 { margin: 0; font-family: var(--display); font-size: 34px; }
+.home-tarjeta-foto p { max-width: 440px; margin: 0; font-size: 17px; line-height: 1.5; }
+.home-tarjeta-foto .home-boton { align-self: flex-start; margin-top: 8px; }
+.home-tarjeta-grupos { background: linear-gradient(0deg, rgba(12, 30, 26, 0.85) 10%, rgba(12, 30, 26, 0.1) 70%), url("/home/flota-ruta.webp") center / cover; }
+.home-tarjeta-chile { background: linear-gradient(0deg, rgba(12, 30, 26, 0.85) 10%, rgba(12, 30, 26, 0.1) 70%), url("/home/destino-salto.webp") center / cover; }
+
+.home-contacto {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 28px clamp(32px, 6vw, 96px);
+  margin-block: clamp(48px, 6vw, 88px);
+  padding-block: clamp(24px, 3vw, 44px) 0;
+  border-top: 1px solid #cfc7bb;
+}
+.home-contacto h2 { margin: 0 0 20px; font: 900 clamp(36px, 4vw, 56px)/1 var(--display); }
+.home-contacto-principal .home-boton { gap: 12px; }
+.home-contacto-numero { display: block; margin-top: 8px; font-size: 14px; color: var(--home-gris); }
+.home-contacto-oficina { align-self: center; }
+.home-contacto-oficina h3 { margin: 0 0 8px; font: 800 22px/1.2 var(--display); }
+.home-contacto-oficina address { font-style: normal; line-height: 1.4; }
+.home-contacto-oficina p { margin: 6px 0; color: var(--home-gris); }
+.home-contacto-oficina a, .home-contacto-datos a { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--home-tinta); text-decoration: underline; text-underline-offset: 4px; }
+.home-contacto-oficina a { font-weight: 700; }
+.home-contacto-datos { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; margin: 0; padding-top: 8px; border-top: 1px solid #cfc7bb; }
+.home-contacto-datos a:last-child { margin-inline-start: auto; }
+.home-contacto a:focus-visible { outline: 2px solid var(--home-rojo); outline-offset: 3px; }
+
+@media (max-width: 760px) {
+  .home-contacto { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .home-contacto-datos { flex-direction: column; align-items: flex-start; }
+  .home-contacto-datos a:last-child { margin-inline-start: 0; }
+  body:has(.home-nueva) .site-header { top: 48px; }
+  .home-portada { padding: 145px var(--home-gutter) 78px; min-height: clamp(360px, 56svh, 510px); }
+  .home-portada-texto { gap: 10px; }
+  .home-portada-texto .home-eyebrow { margin-bottom: 0; }
+  .home-portada::after { background: linear-gradient(180deg, rgba(12, 30, 26, 0.35) 0%, rgba(12, 30, 26, 0.55) 35%, rgba(12, 30, 26, 0.88) 75%); }
+  .home-portada-foto { object-position: center 35%; }
+  .home-portada-lead { font-size: 17px; }
+  .home-reserva-pestanas { width: 100%; }
+  .home-reserva-pestanas button { flex: 1 1 0; padding: 0 10px; font-size: 14px; }
+  .home-reserva-boton { flex: 1 1 100%; }
+  .home-datos { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 360px) {
+  .home-portada h1 { font-size: 34px; }
+  .home-portada-lead { font-size: 16px; }
+  .home-reserva-pestanas { gap: 4px; }
+  .home-reserva-pestanas button { padding-inline: 4px; }
+}

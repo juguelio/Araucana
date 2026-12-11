@@ -29,15 +29,16 @@ describe("teléfonos de contacto", () => {
 });
 
 /**
- * `.contact-card > div:first-child { display:grid }` apila etiqueta y datos. Sin
- * ese primer `div` los textos quedan en línea y se leen pegados
- * ("WhatsApp…↗02972 420285info@…").
+ * Home nueva (10-dic): el contacto es un bloque propio (`home-contacto-datos`) con un renglón por dato,
+ * así no se leen pegados ("WhatsApp…↗02972 420285info@…").
  */
-describe("tarjeta de contacto del home", () => {
-  it("agrupa etiqueta y datos en un contenedor propio", () => {
+describe("contacto del home", () => {
+  it("cada dato va en su propio renglón y el Instagram es el de la agencia", () => {
     const page = source("page.tsx");
-    const bloque = page.slice(page.indexOf('className="contact-card"'), page.indexOf('className="socials"'));
-    expect(bloque).toContain("<div>");
-    expect(bloque.indexOf("<div>")).toBeLessThan(bloque.indexOf("cardTitle"));
+    const bloque = page.slice(page.indexOf('className="home-contacto-datos"'), page.indexOf("</p>", page.indexOf('className="home-contacto-datos"')));
+    expect(bloque).toContain('href="tel:+542972420285"');
+    expect(bloque).toContain("mailto:info@araucana.com.ar");
+    expect(page).toContain("https://www.instagram.com/viajesaraucana/");
+    expect(page).not.toContain('"https://www.instagram.com/"');
   });
 });

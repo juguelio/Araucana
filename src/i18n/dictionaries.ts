@@ -181,6 +181,129 @@ const es = {
     forecastMax: "máx",
     forecastMin: "mín"
   },
+  homeNueva: {
+    "hero": {
+      "eyebrow": "Traslados en la Patagonia desde 2009",
+      "title": "Reservá tu traslado en San Martín de los Andes.",
+      "lead": "Aeropuerto Chapelco puerta a puerta, salidas programadas y combis privadas para grupos.",
+      "photoAlt": "Combi de La Araucana en un mirador de la ruta, con la cordillera nevada atrás"
+    },
+    "booking": {
+      "label": "Reservar",
+      "flights": "Ver vuelos",
+      "close": "Cerrar",
+      "airport": "Te buscamos donde te alojás y llegás al aeropuerto a tiempo para tu vuelo.",
+      "transport": "Salidas con horario fijo entre {lugares}.",
+      "transportFallback": "Salidas con horario fijo por la región.",
+      "special": "Una combi sólo para tu grupo, al destino que elijas.",
+      "specialTag": "Te pasamos el precio",
+      "from": "Desde {precio} por persona"
+    },
+    "excursions": {
+      "eyebrow": "Excursiones · muy pronto",
+      "title": "Salí a conocer la Patagonia con nosotros.",
+      "cta": "Avisame cuando abran",
+      "ctaMessage": "Hola, quiero que me avisen cuando abran las excursiones.",
+      "soon": "Muy pronto",
+      "items": [
+        {
+          "title": "Ruta de los 7 Lagos",
+          "text": "De San Martín de los Andes a Villa La Angostura por lagos y miradores.",
+          "alt": "Mirador sobre un lago rodeado de montañas"
+        },
+        {
+          "title": "Volcán Lanín",
+          "text": "Traslado grupal a la base del volcán, ida y vuelta en el día.",
+          "alt": "Volcán nevado sobre un valle verde"
+        },
+        {
+          "title": "Cascadas y lagos",
+          "text": "Paseos de un día cerca de San Martín de los Andes.",
+          "alt": "Cascada sobre una laguna turquesa"
+        }
+      ]
+    },
+    "trips": {
+      "eyebrow": "Traslados con precio",
+      "title": "Elegí tu viaje y reservá.",
+      "intro": "Precios por persona. De 4 a 8 años pagan media tarifa; los menores de 4 no pagan.",
+      "airportTag": "Aeropuerto",
+      "routeTag": "Transporte público",
+      "airportTime": "Puerta a puerta, según tu vuelo",
+      "duration": "Tiempo de viaje: {tiempo}",
+      "perPerson": "por persona",
+      "book": "Reservar",
+      "nextDeparture": "Próxima salida con lugar",
+      "seeDepartures": "Ver salidas",
+      "empty": "Pronto vas a ver acá los traslados con precio. Mientras tanto, escribinos por WhatsApp."
+    },
+    "special": {
+      "eyebrow": "Viajes especiales",
+      "title": "Una combi para tu grupo, a donde quieras.",
+      "cta": "Pedir cotización",
+      "items": [
+        {
+          "title": "Grupos y contingentes",
+          "text": "Colegios, clubes, eventos y viajes largos, con butacas reclinables y aire acondicionado.",
+          "alt": "Combi de La Araucana en la ruta"
+        },
+        {
+          "title": "Familias y grupos chicos",
+          "text": "Aeropuerto, cerro o un paseo a medida, con tu propio horario.",
+          "alt": "Combi de La Araucana estacionada en un mirador"
+        },
+        {
+          "title": "Temporada de nieve",
+          "text": "Cerro Chapelco y Lago Hermoso Ski, con lugar para el equipo.",
+          "alt": "Combi de La Araucana en un camino nevado"
+        }
+      ]
+    },
+    "why": {
+      "eyebrow": "Por qué La Araucana",
+      "title": "Te llevamos tranquilo, de la puerta al destino.",
+      "reasons": [
+        "Te buscamos donde estés: hotel, cabaña o domicilio.",
+        "Seguimos el estado de tu vuelo y acomodamos la búsqueda.",
+        "Butacas reclinables, aire acondicionado y tu equipaje incluido.",
+        "Podés dejar las valijas en la oficina hasta la hora del vuelo.",
+        "Reservás por la web o por WhatsApp, y te confirmamos al toque.",
+        "Si suspendemos por clima o caminos, reprogramás sin costo."
+      ],
+      "facts": [
+        {
+          "value": "Desde 2009",
+          "text": "viajando en la Patagonia"
+        },
+        {
+          "value": "Todos los días",
+          "text": "de 8:30 a 21:00 en la oficina"
+        },
+        {
+          "value": "Puerta a puerta",
+          "text": "en San Martín de los Andes"
+        },
+        {
+          "value": "Leg. 14241",
+          "text": "Agencia de Turismo Estudiantil habilitada"
+        }
+      ]
+    },
+    "cards": {
+      "groupsTitle": "Grupos y empresas",
+      "groupsText": "Colegios, clubes, eventos y contingentes. Armamos el viaje y te pasamos el precio.",
+      "groupsCta": "Cotizar viaje grupal",
+      "groupsMessage": "Hola, quiero consultar por un traslado grupal.",
+      "chileTitle": "Viajes a Chile",
+      "chileText": "Cruzá la cordillera con nosotros. Te contamos qué documentos necesitás antes de viajar.",
+      "chileCta": "Ver viajes a Chile"
+    },
+    "contact": {
+      "eyebrow": "Contacto",
+      "title": "Hablemos.",
+      "office": "Oficina"
+    }
+  },
   lang: {
     label: "Idioma",
     switchTo: "Ver el sitio en"
@@ -366,6 +489,129 @@ const en: Dictionary = {
     forecastMax: "high",
     forecastMin: "low"
   },
+  homeNueva: {
+    "hero": {
+      "eyebrow": "Transfers in Patagonia since 2009",
+      "title": "Book your transfer in San Martín de los Andes.",
+      "lead": "Door-to-door Chapelco Airport transfers, scheduled departures and private vans for groups.",
+      "photoAlt": "La Araucana van at a roadside viewpoint, with the snowy Andes behind"
+    },
+    "booking": {
+      "label": "Book",
+      "flights": "View flights",
+      "close": "Close",
+      "airport": "We pick you up where you stay and get you to the airport on time for your flight.",
+      "transport": "Scheduled departures between {lugares}.",
+      "transportFallback": "Scheduled departures around the region.",
+      "special": "A van just for your group, wherever you want to go.",
+      "specialTag": "We send you a quote",
+      "from": "From {precio} per person"
+    },
+    "excursions": {
+      "eyebrow": "Excursions · coming soon",
+      "title": "Explore Patagonia with us.",
+      "cta": "Let me know when they open",
+      "ctaMessage": "Hi, please let me know when excursions open.",
+      "soon": "Coming soon",
+      "items": [
+        {
+          "title": "Seven Lakes Route",
+          "text": "From San Martín de los Andes to Villa La Angostura through lakes and viewpoints.",
+          "alt": "Viewpoint over a lake surrounded by mountains"
+        },
+        {
+          "title": "Lanín Volcano",
+          "text": "Group transfer to the base of the volcano, there and back in a day.",
+          "alt": "Snow-capped volcano over a green valley"
+        },
+        {
+          "title": "Waterfalls and lakes",
+          "text": "Day trips near San Martín de los Andes.",
+          "alt": "Waterfall over a turquoise lagoon"
+        }
+      ]
+    },
+    "trips": {
+      "eyebrow": "Transfers with prices",
+      "title": "Pick your trip and book.",
+      "intro": "Prices per person. Ages 4 to 8 pay half fare; under 4 ride free.",
+      "airportTag": "Airport",
+      "routeTag": "Public transport",
+      "airportTime": "Door to door, based on your flight",
+      "duration": "Travel time: {tiempo}",
+      "perPerson": "per person",
+      "book": "Book",
+      "nextDeparture": "Next available departure",
+      "seeDepartures": "See departures",
+      "empty": "Transfers with prices will show up here soon. In the meantime, message us on WhatsApp."
+    },
+    "special": {
+      "eyebrow": "Private trips",
+      "title": "A van for your group, wherever you want.",
+      "cta": "Ask for a quote",
+      "items": [
+        {
+          "title": "Groups",
+          "text": "Schools, clubs, events and long trips, with reclining seats and air conditioning.",
+          "alt": "La Araucana van on the road"
+        },
+        {
+          "title": "Families and small groups",
+          "text": "Airport, ski resort or a custom outing, on your own schedule.",
+          "alt": "La Araucana van parked at a viewpoint"
+        },
+        {
+          "title": "Ski season",
+          "text": "Cerro Chapelco and Lago Hermoso Ski, with room for your gear.",
+          "alt": "La Araucana van on a snowy road"
+        }
+      ]
+    },
+    "why": {
+      "eyebrow": "Why La Araucana",
+      "title": "A calm ride, from your door to your destination.",
+      "reasons": [
+        "We pick you up wherever you are: hotel, cabin or home.",
+        "We follow your flight status and adjust the pickup.",
+        "Reclining seats, air conditioning and luggage included.",
+        "You can leave your bags at our office until flight time.",
+        "Book online or on WhatsApp, and we confirm right away.",
+        "If we cancel due to weather or roads, you reschedule for free."
+      ],
+      "facts": [
+        {
+          "value": "Since 2009",
+          "text": "traveling across Patagonia"
+        },
+        {
+          "value": "Every day",
+          "text": "8:30 am to 9:00 pm at the office"
+        },
+        {
+          "value": "Door to door",
+          "text": "in San Martín de los Andes"
+        },
+        {
+          "value": "Reg. 14241",
+          "text": "Licensed student travel agency"
+        }
+      ]
+    },
+    "cards": {
+      "groupsTitle": "Groups and companies",
+      "groupsText": "Schools, clubs, events and tour groups. We plan the trip and send you a quote.",
+      "groupsCta": "Get a group quote",
+      "groupsMessage": "Hi, I'd like to ask about a group transfer.",
+      "chileTitle": "Trips to Chile",
+      "chileText": "Cross the Andes with us. We tell you which documents you need before you travel.",
+      "chileCta": "See trips to Chile"
+    },
+    "contact": {
+      "eyebrow": "Contact",
+      "title": "Let's talk.",
+      "office": "Office"
+    }
+  },
   lang: {
     label: "Language",
     switchTo: "View the site in"
@@ -548,6 +794,129 @@ const pt: Dictionary = {
     forecastToday: "Hoje",
     forecastMax: "máx",
     forecastMin: "mín"
+  },
+  homeNueva: {
+    "hero": {
+      "eyebrow": "Transfers na Patagônia desde 2009",
+      "title": "Reserve seu transfer em San Martín de los Andes.",
+      "lead": "Aeroporto Chapelco porta a porta, saídas programadas e vans privativas para grupos.",
+      "photoAlt": "Van da La Araucana em um mirante da estrada, com a cordilheira nevada ao fundo"
+    },
+    "booking": {
+      "label": "Reservar",
+      "flights": "Ver voos",
+      "close": "Fechar",
+      "airport": "Buscamos você onde está hospedado e você chega ao aeroporto a tempo para o seu voo.",
+      "transport": "Saídas com horário fixo entre {lugares}.",
+      "transportFallback": "Saídas com horário fixo pela região.",
+      "special": "Uma van só para o seu grupo, para o destino que você escolher.",
+      "specialTag": "Enviamos o orçamento",
+      "from": "A partir de {precio} por pessoa"
+    },
+    "excursions": {
+      "eyebrow": "Passeios · em breve",
+      "title": "Conheça a Patagônia com a gente.",
+      "cta": "Quero ser avisado",
+      "ctaMessage": "Olá, quero ser avisado quando os passeios abrirem.",
+      "soon": "Em breve",
+      "items": [
+        {
+          "title": "Rota dos 7 Lagos",
+          "text": "De San Martín de los Andes a Villa La Angostura por lagos e mirantes.",
+          "alt": "Mirante sobre um lago cercado de montanhas"
+        },
+        {
+          "title": "Vulcão Lanín",
+          "text": "Transfer em grupo até a base do vulcão, ida e volta no mesmo dia.",
+          "alt": "Vulcão nevado sobre um vale verde"
+        },
+        {
+          "title": "Cachoeiras e lagos",
+          "text": "Passeios de um dia perto de San Martín de los Andes.",
+          "alt": "Cachoeira sobre uma lagoa turquesa"
+        }
+      ]
+    },
+    "trips": {
+      "eyebrow": "Transfers com preço",
+      "title": "Escolha sua viagem e reserve.",
+      "intro": "Preços por pessoa. De 4 a 8 anos pagam meia tarifa; menores de 4 não pagam.",
+      "airportTag": "Aeroporto",
+      "routeTag": "Transporte público",
+      "airportTime": "Porta a porta, conforme o seu voo",
+      "duration": "Tempo de viagem: {tiempo}",
+      "perPerson": "por pessoa",
+      "book": "Reservar",
+      "nextDeparture": "Próxima saída com vagas",
+      "seeDepartures": "Ver saídas",
+      "empty": "Em breve você verá aqui os transfers com preço. Enquanto isso, fale com a gente pelo WhatsApp."
+    },
+    "special": {
+      "eyebrow": "Viagens especiais",
+      "title": "Uma van para o seu grupo, para onde quiser.",
+      "cta": "Pedir orçamento",
+      "items": [
+        {
+          "title": "Grupos",
+          "text": "Escolas, clubes, eventos e viagens longas, com poltronas reclináveis e ar-condicionado.",
+          "alt": "Van da La Araucana na estrada"
+        },
+        {
+          "title": "Famílias e grupos pequenos",
+          "text": "Aeroporto, estação de esqui ou um passeio sob medida, no seu horário.",
+          "alt": "Van da La Araucana estacionada em um mirante"
+        },
+        {
+          "title": "Temporada de neve",
+          "text": "Cerro Chapelco e Lago Hermoso Ski, com espaço para o equipamento.",
+          "alt": "Van da La Araucana em uma estrada com neve"
+        }
+      ]
+    },
+    "why": {
+      "eyebrow": "Por que La Araucana",
+      "title": "Levamos você com tranquilidade, da porta ao destino.",
+      "reasons": [
+        "Buscamos você onde estiver: hotel, cabana ou casa.",
+        "Acompanhamos o status do seu voo e ajustamos a busca.",
+        "Poltronas reclináveis, ar-condicionado e bagagem incluída.",
+        "Você pode deixar as malas no escritório até a hora do voo.",
+        "Reserve pelo site ou pelo WhatsApp e confirmamos na hora.",
+        "Se cancelarmos por clima ou estradas, você remarca sem custo."
+      ],
+      "facts": [
+        {
+          "value": "Desde 2009",
+          "text": "viajando pela Patagônia"
+        },
+        {
+          "value": "Todos os dias",
+          "text": "das 8:30 às 21:00 no escritório"
+        },
+        {
+          "value": "Porta a porta",
+          "text": "em San Martín de los Andes"
+        },
+        {
+          "value": "Leg. 14241",
+          "text": "Agência de turismo estudantil habilitada"
+        }
+      ]
+    },
+    "cards": {
+      "groupsTitle": "Grupos e empresas",
+      "groupsText": "Escolas, clubes, eventos e grupos. Montamos a viagem e enviamos o orçamento.",
+      "groupsCta": "Pedir orçamento para grupo",
+      "groupsMessage": "Olá, quero consultar sobre um transfer em grupo.",
+      "chileTitle": "Viagens ao Chile",
+      "chileText": "Atravesse a cordilheira com a gente. Contamos quais documentos você precisa antes de viajar.",
+      "chileCta": "Ver viagens ao Chile"
+    },
+    "contact": {
+      "eyebrow": "Contato",
+      "title": "Vamos conversar.",
+      "office": "Escritório"
+    }
   },
   lang: {
     label: "Idioma",

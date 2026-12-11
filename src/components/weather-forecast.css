@@ -129,3 +129,31 @@
     transition: background-color 160ms ease;
   }
 }
+
+/* Tira de un renglón arriba de la portada (home nueva): mismo dato, mucho más chica. */
+.weather-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 14px;
+  border: 1px solid rgba(251, 246, 235, 0.18);
+  border-radius: 12px;
+  background: rgba(9, 21, 19, 0.5);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(251, 246, 235, 0.9);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.weather-strip::-webkit-scrollbar { display: none; }
+.weather-strip-title { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.weather-strip-title svg, .weather-strip-days svg { width: 14px; height: 14px; flex: none; color: rgba(242, 200, 150, 0.95); }
+.weather-strip-days { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.weather-strip-days li { display: flex; align-items: center; gap: 4px; padding: 2px 6px; border: 1px solid transparent; border-radius: 6px; }
+.weather-strip-days li[data-hoy="true"] { border-color: rgba(242, 200, 150, 0.5); }
+.weather-strip-days b { color: #fff; font-size: 11px; letter-spacing: 0.04em; }
+.weather-strip-min { color: rgba(251, 246, 235, 0.6); }
+@media (max-width: 1080px) { .weather-strip-title span { display: none; } }
