@@ -121,7 +121,7 @@ export function Actividad({ datos, enlace, plata }: { datos: DatosCaja; enlace: 
     <div>
       <Link href={enlace({ grupo: "concesiones" })} prefetch={false}>
         <span className={s.simbolo}><Icono nombre="concesiones" /></span>
-        <span><strong>Concesiones</strong><small>{cantidad(datos.concesiones, "servicio")} · Sin importe registrado</small></span>
+        <span><strong>Concesiones</strong><small>{cantidad(datos.concesiones, "servicio")} · Sin cobro vinculado</small></span>
         <Icono nombre="siguiente" />
       </Link>
       <Link href={enlace({ grupo: "excursiones" })} prefetch={false}>

@@ -372,3 +372,43 @@
   font-size: 12.5px !important;
 }
 .cont-combustible-otro-mes a { color: inherit; font-weight: 600; }
+
+/* Tarjetas de importes con la jerarquía del saldo de Caja. */
+.cont-cifras .modulo-cifras > div {
+  align-content: start;
+  gap: 8px;
+  padding: clamp(12px, 2vw, 22px);
+  border-radius: 17px;
+  background: #fffefa;
+}
+.cont-cifras .modulo-cifras > div:first-child { background: #204e43; border-color: #204e43; }
+.cont-cifras .modulo-cifras > div:first-child :is(dt, dd) { color: #fff; }
+.cont-cifras .modulo-cifras > div:first-child .modulo-cifra-detalle { color: #d1e4dc; }
+.cont-cifras .modulo-cifras dd:not(.modulo-cifra-detalle) {
+  font-family: var(--body);
+  font-size: clamp(20px, 2.3vw, 32px);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+.cont-contratos td small { display: block; margin-top: 4px; color: var(--ink-muted); }
+.cont-historial > summary, .cont-contratos summary { cursor: pointer; font-weight: 650; }
+.cont-historial[open] > summary { margin-bottom: 16px; }
+.cont-contratos .cont-acuerdo { display: grid; gap: 8px; margin-top: 8px; max-width: 16rem; }
+.cont-acuerdo label { display: grid; gap: 4px; }
+.cont-acuerdo input { min-width: 0; }
+.cont-contratos td:has(details) { vertical-align: top; }
+
+@media (min-width: 701px) {
+  .data-table.cont-contratos :is(td, th):nth-child(2),
+  .data-table.cont-contratos :is(td, th):nth-child(3) { text-align: right; }
+  .data-table.cont-contratos :is(td, th):nth-child(4) { text-align: left; }
+}
+@media (max-width: 700px) {
+  .cont-cifras .modulo-cifras:has(> :nth-child(3):last-child) > :first-child { grid-column: 1 / -1; }
+  .cc-tabla.cont-contratos td:nth-child(n) { order: 0; }
+  .cont-contratos td:has(details) { grid-column: 1 / -1; }
+  .cont-contratos td:has(details)::before { display: none; }
+}

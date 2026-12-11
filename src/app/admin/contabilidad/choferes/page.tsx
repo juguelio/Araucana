@@ -1,6 +1,7 @@
 import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Cifras } from "@/components/modulo/modulo";
 import { AdminShell } from "@/components/admin-shell";
 import { saldoSalarial } from "@/lib/accounting/saldo-salarial";
 import { createMonthPeriod } from "@/lib/accounting/period";
@@ -70,13 +71,16 @@ export default async function ControlChoferes({ searchParams }: {
           </form>
           <section className="plain-card admin-section">
             <h2>Sueldo de {period.label.toLowerCase()}</h2>
-            <p>{ETIQUETA_ESTADO_SUELDO[estadoDeSueldo(salary, cubierto)]} · Pagado {money(paid, driver.salaryCurrency)} · Adelantos {money(adelantado, driver.salaryCurrency)}</p>
-            {salary !== null ? (
-              <p>
-                Sueldo vigente en ficha {money(salary, driver.salaryCurrency)} · {cubierto > salary ? "Excedente" : "Saldo pendiente"}{" "}
-                {money(Math.abs(salary - cubierto), driver.salaryCurrency)}
-              </p>
-            ) : <p className="muted">La ficha no tiene sueldo mensual cargado.</p>}
+            <div className="cont-cifras">
+              <Cifras etiqueta={`Liquidación de ${driver.name || driver.email}`} cifras={[
+                { rotulo: salary !== null && cubierto > salary ? "Excedente" : "Saldo pendiente",
+                  valor: salary === null ? "Por definir" : money(Math.abs(salary - cubierto), driver.salaryCurrency),
+                  detalle: ETIQUETA_ESTADO_SUELDO[estadoDeSueldo(salary, cubierto)] },
+                { rotulo: "Sueldo vigente en ficha", valor: salary === null ? "Sin cargar" : money(salary, driver.salaryCurrency) },
+                { rotulo: "Pagado", valor: money(paid, driver.salaryCurrency) },
+                { rotulo: "Adelantos", valor: money(adelantado, driver.salaryCurrency) }
+              ]} />
+            </div>
             {payments.length ? (
               <ul>
                 {payments.map((pago) => (

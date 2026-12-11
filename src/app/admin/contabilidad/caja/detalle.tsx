@@ -87,7 +87,7 @@ export async function DetalleActividad({ grupo, periodo, datos, pagina, enlace, 
         <h2>{recorridos ? "Concesiones" : "Excursiones"}</h2>
         <span>{cantidad(rango.total, recorridos ? "servicio" : "venta")}{!recorridos && <> · <strong>{plata(datos.excursiones.importe)} en ventas</strong></>}</span>
       </div>
-      <p>{recorridos ? "Los recorridos tienen fecha y turno, pero no registran importes ni medios de pago."
+      <p>{recorridos ? <>Servicios del día. <Link className={s.ficha} href={`/admin/contabilidad?month=${periodo.from.toISOString().slice(0, 7)}&seccion=concesiones`}>Ver importes pactados del mes</Link></>
         : "Ventas por fecha de salida. Sin un cobro vinculado, sus importes quedan fuera del saldo de caja."}</p>
     </div>
     {filas.length ? <table className={s.lista} aria-label={recorridos ? "Servicios de concesiones" : "Ventas de excursiones"}>

@@ -61,6 +61,7 @@ export async function ViajesEspecialesEnContabilidad({
   const comprobantes = Object.fromEntries((await comprobantesDe("TRIP_PAYMENT", clavesDeCobro)).entries()) as Record<string, ComprobanteGuardado[]>;
 
   const total = plataPorMoneda(abierto ? viajesDelAbierto : viajes);
+  if (!total.length) total.push({ moneda: "ARS", viajes: 0, facturado: 0, cobrado: 0, saldo: 0, porConfirmar: 0 });
   const mayor = Math.max(1, ...todos.map((c) => enPesos(c.plata)?.facturado ?? 0));
   const meses = plataPorMes(abierto ? viajesDelAbierto : viajes, anio, "ARS");
   const mayorMes = Math.max(1, ...meses.map((m) => Math.max(m.facturado, m.aplicado)));

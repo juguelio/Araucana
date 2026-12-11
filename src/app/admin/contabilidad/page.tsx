@@ -313,17 +313,17 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const mesFuturo = mes > argentinaDateKey(new Date()).slice(0, 7);
   // Concesiones (9-dic): los servicios del mismo rango de doce meses, agrupados por recorrido y tipo.
   // Se consulta sólo al abrir la sección.
-  const finDeLaVentana = new Date(Date.UTC(period.from.getUTCFullYear(), period.from.getUTCMonth() + 1, 1));
-  const concesionesDelRango = seccion === "concesiones"
-    ? concesiones(await prisma.schoolRun.findMany({
-        where: { serviceDate: { gte: desdeRecurrentes, lt: finDeLaVentana } },
-        orderBy: [{ serviceDate: "desc" }, { routeName: "asc" }],
-        select: {
-          id: true, serviceDate: true, kind: true, routeName: true, shift: true, driverId: true, vehicleId: true,
-          driver: { select: { name: true, email: true } }, vehicle: { select: { name: true } }
-        }
-      }))
-    : [];
+  const [serviciosDelRango, acuerdos] = seccion === "concesiones" ? await Promise.all([
+    prisma.schoolRun.findMany({
+      where: { serviceDate: { gte: desdeRecurrentes, lt: period.to } },
+      orderBy: [{ serviceDate: "desc" }, { routeName: "asc" }],
+      select: {
+        id: true, serviceDate: true, kind: true, routeName: true, shift: true, driverId: true, vehicleId: true,
+        driver: { select: { name: true, email: true } }, vehicle: { select: { name: true } }
+      }
+    }),
+    prisma.concessionAgreement.findMany({ where: { period: mes }, orderBy: { routeName: "asc" } })
+  ]) : [[], []];
   const cierre = await cierreDelMes(mes);
   const cerrado = estaCerrado(cierre);
   // Reabierto con vencimiento: la pantalla lo dice con hora, porque a esa hora vuelve a cerrarse solo.
@@ -603,6 +603,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   return (
     <AdminShell role={sessionUser.role} title="Contabilidad" eyebrow="Administración" notice={texto(params.notice)}
       action={<div className="inline-actions">
+        <Link className="ghost-button" href={`/admin/contabilidad/caja?fecha=${seccion === "dia" ? fechaDelDia : mes === mesDeHoy ? hoy : mesInicio}`}>Ver caja</Link>
         <Link className="ghost-button" href={`/admin/reportes?month=${mes}`}>Reporte y Excel</Link>
         <Link className="ghost-button" href="/admin/contabilidad/banco">Conciliar banco</Link>
         {/* IVA informativo: un interruptor, porque no entra en ningún total. Apagado, la pantalla es
@@ -1275,7 +1276,9 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
 
       {seccion === "concesiones" ? (
         <Concesiones
-          concesiones={concesionesDelRango}
+          mes={mes} mesLabel={mesLabel} bloqueado={bloqueado} acuerdos={acuerdos}
+          delMes={concesiones(serviciosDelRango.filter(s => s.serviceDate >= period.from))}
+          concesiones={concesiones(serviciosDelRango)}
           rangoLabel={`${etiquetaDeMes(mesesRecurrentes[0] ?? mes)} – ${etiquetaDeMes(mes)}`}
           hrefServicio={(concesion) =>
             `/admin/escolares?${new URLSearchParams({ fecha: concesion.ultimoServicio.toISOString().slice(0, 10), tipo: concesion.tipoCrudo })}`}

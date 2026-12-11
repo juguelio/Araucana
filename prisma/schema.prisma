@@ -1597,3 +1597,16 @@ model BookingNoticeRead {
   @@id([userId, noticeId])
   @@index([noticeId])
 }
+
+/// Importe pactado para un recorrido en un mes, independiente de los servicios y de los cobros.
+model ConcessionAgreement {
+  period      String
+  routeKey    String
+  routeName   String
+  kind        String
+  amountCents BigInt
+  currency    String
+  revision    Int    @default(1)
+
+  @@id([period, routeKey])
+}

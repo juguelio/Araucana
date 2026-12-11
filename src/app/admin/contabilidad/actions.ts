@@ -6,7 +6,7 @@ import { plata } from "../clientes/corporativos/formato";
 import { centavosDePago } from "@/lib/accounting/sueldos";
 import { saldoSalarial } from "@/lib/accounting/saldo-salarial";
 import { SECCIONES } from "@/lib/accounting/secciones";
-import { cerrarMes, fechaYHora, reabrirMes } from "@/lib/accounting/cierre";
+import { assertMesAbierto, cerrarMes, fechaYHora, reabrirMes } from "@/lib/accounting/cierre";
 import { createAccountingEntry, createDriverAdvance, parseAccountingEntryInput, registrarPagoDeSueldo, updateAccountingEntry, updateDriverAdvance, updateUserSalary, voidAccountingEntry, voidDriverAdvance } from "@/lib/accounting/service";
 import { mesDelReporteYpf } from "@/lib/accounting/fuel";
 import { setIvaInformativo } from "@/lib/accounting/iva";
@@ -14,6 +14,7 @@ import { setConfigHorasExtras } from "@/lib/accounting/horas-extras-config";
 import { adjuntarComprobante, borrarComprobante, type AttachmentTarget } from "@/lib/accounting/attachments";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
+import { claveDeConcesion } from "@/lib/accounting/concesiones";
 import { recordAudit } from "@/lib/audit/record";
 import { importarConsumos } from "@/lib/fleet/importar-consumos";
 import { ReporteInvalido, leerReporteYpf } from "@/lib/fleet/reporte-ypf";
@@ -574,4 +575,46 @@ export async function saveHorasExtrasAction(formData: FormData): Promise<void> {
   }
   revalidateAccountingPaths();
   volverCon("Horas extras guardadas.", volver);
+}
+
+export async function guardarAcuerdoConcesion(formData: FormData) {
+  const actor = await getCurrentAdminOrRedirect();
+  const mes = value(formData, "month");
+  const clave = value(formData, "clave");
+  const moneda = value(formData, "currency");
+  const monto = centavosDePago(value(formData, "amount"), 99_999_999_999_999);
+  const revision = Number(value(formData, "revision"));
+  let aviso = "Importe pactado guardado.";
+  try {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes) || !["ARS", "USD"].includes(moneda) || monto === null) {
+      throw new Error("Revisá el mes, la moneda y el importe. Usá coma para los centavos.");
+    }
+    await prisma.$transaction(async tx => {
+      await assertMesAbierto(new Date(mes + "-01T00:00:00Z"), tx);
+      const where = { period: mes, routeKey: clave };
+      const anterior = await tx.concessionAgreement.findUnique({ where: { period_routeKey: where } });
+      const conflicto = "El acuerdo cambió. Revisá el importe actual antes de volver a guardarlo.";
+      if ((anterior?.revision ?? 0) !== revision) throw new Error(conflicto);
+      const datos = { amountCents: BigInt(monto), currency: moneda };
+      let recorrido = anterior?.routeName;
+      if (anterior) {
+        const cambio = await tx.concessionAgreement.updateMany({ where: { ...where, revision }, data: { ...datos, revision: { increment: 1 } } });
+        if (!cambio.count) throw new Error(conflicto);
+      } else {
+        const servicio = await tx.schoolRun.findUnique({ where: { id: value(formData, "servicio") }, select: { serviceDate: true, kind: true, routeName: true } });
+        if (!servicio || servicio.serviceDate.toISOString().slice(0, 7) !== mes || claveDeConcesion(servicio) !== clave) {
+          throw new Error("El recorrido cambió. Volvé a abrir el mes.");
+        }
+        recorrido = servicio.routeName;
+        const alta = await tx.concessionAgreement.createMany({ data: [{ ...where, ...datos, routeName: recorrido, kind: servicio.kind }], skipDuplicates: true });
+        if (!alta.count) throw new Error(conflicto);
+      }
+      await recordAudit(tx, { actor, action: anterior ? "UPDATE" : "CREATE", entity: "ACCOUNTING_ENTRY",
+        entityId: mes + "|" + clave, entityLabel: recorrido, summary: `Importe pactado de ${mes}: ${anterior ? plata(Number(anterior.amountCents), anterior.currency) + " → " : ""}${plata(monto, moneda)}.` });
+    });
+  } catch (error) {
+    aviso = error instanceof Error && !("clientVersion" in error) ? error.message : "No pudimos guardar el acuerdo.";
+  }
+  revalidatePath("/admin/contabilidad");
+  noticeRedirect("/admin/contabilidad", aviso, mes, "concesiones");
 }

@@ -1,13 +1,3 @@
-/**
- * Concesiones en Contabilidad (9-dic): los recorridos que se repiten todos los días —escuelas, personal
- * del aeropuerto, otros recurrentes— agrupados por recorrido, con quién los cubre y cuántos quedaron sin
- * asignar. No responde «cuánta plata» sino **qué contrato tengo, quién lo hace y qué me falta resolver**.
- *
- * El «cliente» de una concesión es el nombre del recorrido (`routeName`), que es como la oficina lo
- * escribe en la planilla («Escuela 123 – mañana»). No hay tabla de clientes: se agrupa por recorrido y
- * tipo, que es lo que distingue una concesión de otra.
- */
-
 import { normalizarNombre } from "@/lib/school-runs/import-key";
 import { etiquetaDeConcesion, normalizarTipoDeConcesion } from "@/lib/school-runs/kinds";
 
@@ -30,6 +20,7 @@ export type Concesion = {
   /** «Escuela» · «Personal aeropuerto» · «Otro recurrente». */
   tipo: string;
   tipoCrudo: string;
+  servicioId: string;
   recorrido: string;
   /** Servicios en el rango (un día con dos turnos son dos). */
   servicios: number;
@@ -54,6 +45,10 @@ const veces = (valores: (string | null | undefined)[]) => {
   return [...cuenta.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "es"))[0]?.[0] ?? null;
 };
 
+export function claveDeConcesion(run: { kind: string; routeName: string }) {
+  return `${normalizarTipoDeConcesion(run.kind)}|${normalizarNombre(run.routeName)}`;
+}
+
 /**
  * Agrupa por tipo y recorrido. Orden: las que más servicios tienen primero, después por nombre.
  * No filtra por cantidad: una concesión de un solo servicio también es una concesión (a diferencia de
@@ -62,7 +57,7 @@ const veces = (valores: (string | null | undefined)[]) => {
 export function concesiones(runs: readonly ServicioDeConcesion[]): Concesion[] {
   const grupos = new Map<string, ServicioDeConcesion[]>();
   for (const run of runs) {
-    const clave = `${normalizarTipoDeConcesion(run.kind)}|${normalizarNombre(run.routeName)}`;
+    const clave = claveDeConcesion(run);
     const grupo = grupos.get(clave) ?? [];
     grupo.push(run);
     grupos.set(clave, grupo);
@@ -74,6 +69,7 @@ export function concesiones(runs: readonly ServicioDeConcesion[]): Concesion[] {
       const delPrimero = servicios[0]!;
       return {
         clave,
+        servicioId: delPrimero.id,
         tipo: etiquetaDeConcesion(delPrimero.kind),
         tipoCrudo: normalizarTipoDeConcesion(delPrimero.kind),
         recorrido: delPrimero.routeName.trim(),
