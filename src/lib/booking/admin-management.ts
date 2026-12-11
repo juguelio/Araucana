@@ -360,6 +360,9 @@ export async function manageReservation(code: string, command: ReservationOperat
           });
           break;
         case "undoPayment":
+          if (payment?.transferGroupId) {
+            throw new BookingError("PAYMENT_LOCKED", "El pago pertenece a una transferencia compartida.");
+          }
           if (!payment || !canCorrectManualPayment(status, payment) ||
               payment.updatedAt.toISOString() !== command.expectedPaymentUpdatedAt) {
             throw new BookingError("PAYMENT_LOCKED", "El cobro cambió o ya no está pagado. Revisá el estado actual de la reserva.");
@@ -393,6 +396,13 @@ export async function manageReservation(code: string, command: ReservationOperat
                 financial.expectedPaymentUpdatedAt !== payment?.updatedAt.toISOString()) {
               throw new BookingError("PAYMENT_LOCKED", "El cobro cambió. Volvé a abrir la reserva.");
             }
+            if (payment?.transferGroupId && (
+              (method !== undefined && method !== payment.method) ||
+              (reference !== undefined && (reference || null) !== payment.externalRef) ||
+              (paymentCurrency !== undefined && paymentCurrency !== payment.currency)
+            )) {
+              throw new BookingError("PAYMENT_LOCKED", "La forma de pago, la referencia y la moneda corresponden a una transferencia compartida.");
+            }
             const nuevoTotal = totalCents ?? reservation.totalCents;
             const received = paymentCurrency ? fullPaymentAmounts({ currency: reservation.currency, totalCents: nuevoTotal },
               { currency: paymentCurrency, amountCents: paymentAmountCents }) : null;
@@ -407,7 +417,7 @@ export async function manageReservation(code: string, command: ReservationOperat
               data: {
                 ...received,
                 ...(!received && totalCents !== undefined && payment?.currency === reservation.currency && { amountCents: totalCents }),
-                ...((method !== undefined || command.operation === "correctPayment") && { method: method || null }),
+                ...((method !== undefined || (command.operation === "correctPayment" && !payment?.transferGroupId)) && { method: method || null }),
                 ...(reference !== undefined && { externalRef: reference || null })
               }
             });

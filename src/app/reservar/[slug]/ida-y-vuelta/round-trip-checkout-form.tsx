@@ -714,8 +714,8 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
         <p className="eyebrow">Reserva recibida</p>
         <h2 className="route-title">Ida y vuelta reservada</h2>
         <p className="muted">
-          Te tomamos los dos tramos con los mismos datos. Cada tramo se paga por separado y tiene su
-          propio comprobante.
+          Cada tramo tiene su propio código. Si transferís por los dos, subí el comprobante en uno solo
+          e informale a Araucana ambos códigos para que confirme el pago de los dos tramos.
         </p>
         <div className="summary-list">
           {orderedRoundTrip(resultado.arrival, resultado.departure, orden).map(({ label: etiqueta, value: tramo }) => (
@@ -723,7 +723,7 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
               <span>{etiqueta} · {tramo.flightNumber ?? "vuelo"} · {tramo.serviceDate ? fechaCorta(String(tramo.serviceDate).slice(0, 10)) : ""}</span>
               <strong>{formatShortCode(tramo.shortCode)}</strong>
               <Link className="table-link" href={`/reservas/${tramo.code}`}>
-                Ver el comprobante y pagar
+                Ver reserva y pago
               </Link>
             </div>
           ))}

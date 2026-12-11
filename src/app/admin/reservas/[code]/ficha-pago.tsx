@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { formatShortCode } from "@/lib/booking/codes";
 import { MonedaDelCobro } from "@/components/moneda-del-cobro";
 import { formatPrice } from "@/app/reservas/[code]/presentation";
 import { canCorrectManualPayment, canEditReservationTotal, canRegisterManualPayment } from "@/lib/booking/admin-price";
@@ -31,7 +33,7 @@ export function pagoDeFicha(reserva: ReservationDetailDto, esAdmin: boolean) {
   return { documentacion, visible, archivo, pagada, revision, politica, registrar, corregir, precioEditable, metodo, etiqueta };
 }
 
-type PagoProps = { reserva: ReservationDetailDto; estado: ReturnType<typeof pagoDeFicha> };
+type PagoProps = { reserva: ReservationDetailDto & { sharedTransfer?: boolean; paidTogether?: { code: string; shortCode: string; hasReceipt: boolean }[] }; estado: ReturnType<typeof pagoDeFicha> };
 
 export function ResumenDePago({ reserva, estado, editar }: PagoProps & { editar: boolean }) {
   const camposEditables = editar && (estado.precioEditable || estado.corregir);
@@ -50,6 +52,9 @@ export function ResumenDePago({ reserva, estado, editar }: PagoProps & { editar:
 
 export function OperacionesDePago({ reserva, estado, cobros, editar }: PagoProps & { cobros?: string; editar: boolean }) {
   const { code, payment } = reserva;
+  const others = reserva.paidTogether ?? [];
+  const sharedReceipt = others.find((member) => member.hasReceipt);
+  const contexto = cobros ? `?${new URLSearchParams({ cobros })}` : "";
   const total = formatPrice(reserva.totalCents, reserva.currency);
   const ocultos = <><input type="hidden" name="code" value={code} />
     {cobros && <input type="hidden" name="cobros" value={cobros} />}</>;
@@ -57,6 +62,14 @@ export function OperacionesDePago({ reserva, estado, cobros, editar }: PagoProps
     fileName={payment?.receiptFileName} subido={fechaDeSubida(payment?.receiptUploadedAt)} /> : null;
   return <div className="ficha-operaciones" id={estado.revision ? "revisar-pago" : undefined}>
     {visor && (estado.revision ? visor : <details className="ficha-desplegable"><summary>{estado.documentacion ? "Ver documentación" : "Ver comprobante"}</summary>{visor}</details>)}
+    {others.length > 0 && <p className="muted">Transferencia compartida con{" "}
+      {others.map((member, index) => <span key={member.code}>{index > 0 && " · "}<Link className="table-link"
+        href={`/admin/reservas/${member.code}${contexto}`}>{formatShortCode(member.shortCode)}</Link></span>)}
+      {sharedReceipt && !estado.archivo && <> · <a className="table-link" href={`/admin/reservas/${sharedReceipt.code}/comprobante`}
+        target="_blank" rel="noreferrer">Ver comprobante compartido</a></>}
+    </p>}
+    {reserva.bookingMode === "AIRPORT" && (estado.registrar || (estado.revision && !estado.documentacion)) &&
+      <Link className="ghost-button" href={`/admin/reservas/${code}/pago${contexto}`}>Agrupar en una transferencia</Link>}
     {estado.revision && <form className="ficha-botones" action={estado.documentacion ? approveDisabilityDocumentAction : approveManualPaymentAction}>
       {ocultos}
       {estado.documentacion ? <input type="hidden" name="receiptVersion" value={payment!.receiptUploadedAt!.toISOString()} />
@@ -70,7 +83,7 @@ export function OperacionesDePago({ reserva, estado, cobros, editar }: PagoProps
       <h3>Registrar pago</h3>
       <RegistrarPagoForm code={code} totalCents={reserva.totalCents} currency={reserva.currency} cobros={cobros} tarjetas={editar}
         mostrarArchivo={!estado.archivo || estado.politica === "reemplazar"} soloArchivo={estado.politica === "subir" || estado.politica === "reemplazar"} />
-    </div> : estado.politica !== "bloqueado" ? <details className="ficha-desplegable" id="adjuntar-comprobante">
+    </div> : estado.politica !== "bloqueado" && !sharedReceipt ? <details className="ficha-desplegable" id="adjuntar-comprobante">
       <summary>{estado.documentacion ? "Adjuntar documentación" : estado.politica === "reemplazar" ? "Reemplazar comprobante" : "Adjuntar comprobante"}</summary>
       <ReceiptUploadForm code={code} replace={estado.politica === "reemplazar"} documentacion={estado.documentacion} />
     </details> : null}
@@ -78,6 +91,6 @@ export function OperacionesDePago({ reserva, estado, cobros, editar }: PagoProps
       {ocultos}<input type="hidden" name="operation" value="confirm" />
       <button className="ghost-button" type="submit" disabled={!estado.pagada && reserva.totalCents > 0}>Confirmar reserva</button>
     </form>}
-    {estado.corregir && <QuitarPago reservation={reserva} total={total} cobros={cobros} />}
+    {estado.corregir && !reserva.sharedTransfer && <QuitarPago reservation={reserva} total={total} cobros={cobros} />}
   </div>;
 }

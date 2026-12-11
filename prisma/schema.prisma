@@ -953,7 +953,7 @@ model Reservation {
   totalCents  Int
   currency    String     @default("ARS")
   // Ida y vuelta del aeropuerto (#36): las dos reservas del viaje comparten este id. Cada tramo
-  // se paga y se cancela por separado —el id sólo las enlaza y las muestra juntas en el panel—,
+  // tiene su importe y se puede cancelar por separado. El id las enlaza en el panel,
   // así que no hay FK: es una agrupación, no una dependencia.
   roundTripId String?
   // Derivación de otra agencia (#109): quién vendió la reserva. Texto libre y opcional porque las
@@ -997,6 +997,7 @@ model Payment {
   appliedCents        Int?
   method              String?
   externalRef         String?
+  transferGroupId     String?
   receiptBlobUrl      String?
   receiptBlobPathname String?
   receiptFileName     String?
@@ -1008,6 +1009,7 @@ model Payment {
   updatedAt           DateTime    @updatedAt
 
   @@index([approvedAt])
+  @@index([transferGroupId])
 }
 
 model Ticket {

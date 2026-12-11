@@ -280,6 +280,7 @@ export type AdminReservationRowDto = {
   paymentProvider?: string | null;
   paymentMethod: string | null;
   paymentReference: string | null;
+  sharedTransfer?: boolean;
   paymentUpdatedAt: Date | null;
   canEditTotal: boolean;
   /** Total de la reserva, para registrar el pago desde el modal del listado. */

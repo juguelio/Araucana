@@ -248,8 +248,8 @@ function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: Adm
     status: reservation.paymentStatus ?? "",
     hasReceipt: reservation.hasReceipt
   };
-  const puedeQuitarPago = canCorrectManualPayment(reservation.status, pago);
-  const puedeAdjuntar = politicaDeComprobante(reservation.status, pago) === "adjuntar";
+  const puedeQuitarPago = !reservation.sharedTransfer && canCorrectManualPayment(reservation.status, pago);
+  const puedeAdjuntar = !reservation.sharedTransfer && politicaDeComprobante(reservation.status, pago) === "adjuntar";
   const tieneComprobanteAprobado = muestraPagoAprobado && reservation.hasReceipt;
   const registraPago = estado.puedeRegistrarPago && !estado.validaPagoManual;
   const tieneArchivo = reservation.hasReceipt && estado.canViewReceipt && !estado.cancelada;
@@ -283,7 +283,10 @@ function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: Adm
           {!esperaPago && confirmar}
           {puedeAdjuntar ? (
             <ReceiptUploadForm code={reservation.code} replace={false} />
-          ) : muestraPagoAprobado && !tieneComprobanteAprobado ? <p className="muted">Este pago no tiene un comprobante adjunto.</p> : null}
+          ) : muestraPagoAprobado && !tieneComprobanteAprobado && !reservation.sharedTransfer ? <p className="muted">Este pago no tiene un comprobante adjunto.</p> : null}
+          {reservation.sharedTransfer && <Link className="table-link" href={detailPath}>Ver transferencia compartida</Link>}
+          {reservation.bookingMode === "AIRPORT" && (estado.validaPagoManual || registraPago) &&
+            <Link className="button" href={`${detailPath}/pago`}>Agrupar en una transferencia</Link>}
           {estado.validaPagoManual && <ValidarPagoForm code={reservation.code} listQuery={listQuery} currency={reservation.currency} />}
           {estado.revisaDocumentacion && <RevisarDocumentacionForm reservation={reservation} listQuery={listQuery} />}
           {registraPago && <RegistrarPagoForm reservation={reservation} listQuery={listQuery} />}
@@ -388,7 +391,9 @@ function FilaDeReserva({
         ) : !estado.disabilityFare && <span className="reservas-fila-total">{formatTotal(reservation)}</span>}
       </div>
       <div className="reservas-fila-accion">
-        {estado.accion === "validar-pago" ? (
+        {reservation.bookingMode === "AIRPORT" && (estado.accion === "validar-pago" || estado.accion === "registrar-pago") ? (
+          <Link className="button table-action" href={`${detailPath}/pago`}>{estado.accion === "validar-pago" ? "Revisar pago" : "Registrar pago"}</Link>
+        ) : estado.accion === "validar-pago" ? (
           <RowModal triggerLabel="Validar pago" triggerClassName="button table-action" trigger={accion} eyebrow="Comprobante de pago" title={formatTotal(reservation)} subtitle={subtitulo} modalClassName="reservas-modal-estado reservas-modal-con-archivo">
             <ArchivoDeReserva reservation={reservation} />
             <ValidarPagoForm code={reservation.code} listQuery={listQuery} currency={reservation.currency} />

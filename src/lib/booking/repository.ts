@@ -109,6 +109,7 @@ type PaymentRecord = {
   appliedCents?: number | null;
   method?: string | null;
   externalRef?: string | null;
+  transferGroupId?: string | null;
   receiptBlobUrl?: string | null;
   receiptBlobPathname?: string | null;
   receiptFileName?: string | null;
@@ -638,7 +639,7 @@ function adminReservationListInclude() {
     schedule: { select: { departureAt: true, route: { select: { from: true, to: true } } } },
     route: { select: { from: true, to: true } },
     passenger: { select: { firstName: true, lastName: true, phone: true, documentId: true } },
-    payment: { select: { provider: true, status: true, method: true, externalRef: true, updatedAt: true, receiptBlobPathname: true, receiptFileName: true, receiptUploadedAt: true } },
+    payment: { select: { provider: true, status: true, method: true, externalRef: true, transferGroupId: true, updatedAt: true, receiptBlobPathname: true, receiptFileName: true, receiptUploadedAt: true } },
     chapelcoDetails: { select: { serviceDate: true, pickupName: true, ascentSlot: true } },
     airportDetails: { select: { serviceDate: true, flightId: true, flightNumber: true, direction: true, isPrivate: true, pickupName: true, pickupAddress: true, flight: { select: camposHorarioDeVuelo } } }
   };
@@ -1343,13 +1344,28 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
       const reservation = await findReservationByCode(client, code);
       if (!reservation) return null;
 
-      const detalle = { ...mapReservation(reservation), creatorLabel: reservationCreatorLabel(reservation) };
-      if (!reservation.roundTripId) return { ...detalle, roundTripPartner: null };
-
-      // Ida y vuelta (#36): el panel muestra el otro tramo del viaje para saltar de uno al otro.
+      const transferGroupId = reservation.payment?.transferGroupId;
+      const [roundTripPartner, companions] = await Promise.all([
+        reservation.roundTripId ? tramoCompanero(client, reservation.roundTripId, reservation.id) : null,
+        transferGroupId ? client.reservation.findMany({
+          where: { id: { not: reservation.id }, payment: { is: { transferGroupId } } },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          select: {
+            code: true, shortCode: true, status: true, totalCents: true,
+            passenger: { select: { firstName: true, lastName: true } },
+            airportDetails: { select: { flightNumber: true } },
+            payment: { select: { receiptBlobPathname: true } }
+          }
+        }) : []
+      ]);
       return {
-        ...detalle,
-        roundTripPartner: await tramoCompanero(client, reservation.roundTripId, reservation.id)
+        ...mapReservation(reservation), creatorLabel: reservationCreatorLabel(reservation), roundTripPartner,
+        sharedTransfer: Boolean(transferGroupId),
+        paidTogether: companions.map((item) => ({
+          code: item.code, shortCode: item.shortCode, status: item.status, totalCents: item.totalCents,
+          passenger: item.passenger, airportDetails: item.airportDetails,
+          hasReceipt: Boolean(item.payment?.receiptBlobPathname)
+        }))
       };
     },
 
@@ -1437,6 +1453,13 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
             }, Boolean(reservation.offlineConfirmedAt));
             if (politica === "bloqueado") {
               throw new BookingError("PAYMENT_LOCKED", "El pago ya no admite comprobantes.");
+            }
+            const transferGroupId = reservation.payment.transferGroupId;
+            if (transferGroupId && await tx.reservation.findFirst({
+              where: { payment: { is: { transferGroupId, receiptBlobPathname: { not: null } } } },
+              select: { id: true }
+            })) {
+              throw new BookingError("PAYMENT_LOCKED", "Esta transferencia compartida ya tiene un comprobante.");
             }
             // Adjuntar el comprobante a un pago ya registrado no reabre la validación: el pago queda
             // aprobado y el archivo se suma como respaldo. Subir o reemplazar sí vuelve a «por validar».
@@ -1671,6 +1694,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
           paymentProvider: reservation.payment?.provider ?? null,
           paymentMethod: reservation.payment?.method ?? null,
           paymentReference: reservation.payment?.externalRef ?? null,
+          sharedTransfer: Boolean(reservation.payment?.transferGroupId),
           paymentUpdatedAt: reservation.payment?.updatedAt ?? null,
           canEditTotal: canEditReservationTotal(reservation.status, reservation.payment),
           totalCents: reservation.totalCents,
