@@ -1,10 +1,20 @@
-.profile-page {
+.profile-page,
+.profile-content {
   max-width: 920px;
 }
 
 .profile-forms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
+  gap: 16px;
   margin-top: 28px;
+}
+
+.profile-details {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
 }
 
 .profile-forms .form-panel {
@@ -15,6 +25,32 @@
 .profile-forms .form-panel h2,
 .profile-forms .form-panel p {
   margin: 0;
+}
+
+.profile-photo-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--primary-deep);
+  font-size: 24px;
+}
+
+.profile-photo-header h2 {
+  font-size: 1.25rem;
+}
+
+.profile-photo-header p {
+  font-size: 0.85rem;
+}
+
+.profile-photo-form input[type="file"] {
+  padding: 10px 12px;
+}
+
+.profile-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .profile-forms input[readonly] {
@@ -28,4 +64,10 @@
   align-items: center;
   gap: 12px;
   margin-top: 24px;
+}
+
+@media (max-width: 680px) {
+  .profile-forms {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

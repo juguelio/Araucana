@@ -26,6 +26,7 @@ model User {
   updatedAt    DateTime  @updatedAt
   bookingNoticeReads BookingNoticeRead[]
   sessions     Session[]
+  profilePhoto UserProfilePhoto?
   driverLocation DriverVehicleLocation?
   driverLocationSamples DriverLocationSample[]
   accountingEntries AccountingEntry[]
@@ -40,6 +41,13 @@ model User {
   driverAbsences DriverAbsence[]
   employee Employee?
   overnightVehicle Vehicle? @relation("VehicleOvernightDriver")
+}
+
+model UserProfilePhoto {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  image     Bytes
+  updatedAt DateTime @updatedAt
 }
 
 model Employee {

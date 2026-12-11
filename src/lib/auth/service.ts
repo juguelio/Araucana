@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { Strategy as LocalStrategy } from "passport-local";
 import passport from "passport";
 import jwt, { type JwtPayload } from "jsonwebtoken";
@@ -149,7 +150,7 @@ export function sessionExpiresAt(token: string | null) {
   return typeof expires === "number" ? new Date(expires * 1000) : null;
 }
 
-export async function getAppUserFromToken(token?: string | null): Promise<AppUser | null> {
+export const getAppUserFromToken = cache(async (token?: string | null): Promise<AppUser | null> => {
   let resolvedToken = token;
   if (resolvedToken === undefined) {
     resolvedToken = (await cookies()).get(SESSION_COOKIE_NAME)?.value ?? null;
@@ -173,7 +174,7 @@ export async function getAppUserFromToken(token?: string | null): Promise<AppUse
     return null;
   }
   return { ...toPublicUser(user), isActive: user.isActive };
-}
+});
 
 export async function deleteSessionByToken(token: string | null) {
   if (!token) return;

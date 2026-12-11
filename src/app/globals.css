@@ -1202,7 +1202,7 @@ svg {
 /* Dentro del sistema no va el menú de la web pública (Inicio, Traslados, clima, idioma): confundía
    a quien entraba por primera vez, que no sabía si estaba en la web o en el sistema (4-dic). Se oculta
    con CSS y no en el layout porque el layout raíz no se vuelve a dibujar al navegar entre la web y el
-   sistema. La cuenta y «Salir» quedan al pie del menú lateral. */
+   sistema. El acceso al perfil está en el encabezado del panel. */
 body:has(.admin-layout) > .site-header { display: none; }
 
 .admin-sidebar {
@@ -1243,6 +1243,60 @@ body:has(.admin-layout) > .site-header { display: none; }
 .admin-sidebar a[aria-current="page"] {
   background: var(--primary-soft);
   color: var(--primary-deep);
+}
+
+.admin-sidebar-top {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.admin-sidebar a.admin-profile-link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.admin-sidebar a.admin-profile-link:is(:hover, [aria-current="page"]) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.admin-profile-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.admin-profile-label {
+  display: grid;
+  gap: 3px;
+  line-height: 1.2;
+}
+
+.admin-profile-label strong {
+  overflow: hidden;
+  color: var(--primary-deep);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-profile-label > span {
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.admin-profile-arrow {
+  color: var(--primary);
+  font-size: 20px;
+  line-height: 1;
 }
 
 /* Menú en grupos (24-nov): Operación, Servicios, Ventas, Administración, y la web pública al pie.
@@ -2691,6 +2745,8 @@ dialog.manual-flight-dialog { position: fixed; inset: 0; width: min(460px, calc(
   .admin-layout { grid-template-columns: minmax(0, 1fr); }
   .admin-sidebar { position: sticky; top: 0; z-index: 20; display: grid; gap: 10px; padding: 12px 16px 0;
     background: rgba(251, 246, 235, 0.94); backdrop-filter: blur(8px); }
+  .admin-sidebar-top { grid-template-columns: auto minmax(0, 220px); justify-content: space-between; align-items: center; gap: 10px; }
+  .admin-sidebar a.admin-profile-link { padding: 5px 8px; font-size: 13px; }
   .admin-sidebar .brand-lockup { gap: 9px; }
   .admin-sidebar .brand-lockup svg { width: 26px; height: 26px; }
   .admin-sidebar .brand-name { font-size: 18px; }

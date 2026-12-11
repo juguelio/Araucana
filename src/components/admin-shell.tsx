@@ -1,5 +1,10 @@
+import Link from "next/link";
+import { Suspense } from "react";
 import { AdminToast } from "@/app/admin/form-ui";
+import { getProfilePhotoVersion } from "@/lib/auth/profile-photo";
 import { isOfficeRole, roleCanAccess, type AppRole } from "@/lib/auth/roles";
+import { getAppUserFromToken } from "@/lib/auth/service";
+import { AccountAvatar } from "./account-avatar";
 import { AdminNav } from "./admin-nav";
 import { BookingNotifications } from "./booking-notifications";
 import { BrandMark } from "./brand-mark";
@@ -11,6 +16,7 @@ type AdminShellProps = {
   action?: React.ReactNode;
   notice?: string;
   role?: AppRole;
+  profileActive?: boolean;
 };
 
 type EnlaceDelPanel = { href: string; label: string; roles: AppRole[]; activeFor?: string[]; externo?: boolean };
@@ -72,19 +78,33 @@ const grupos: Array<{ titulo: string | null; enlaces: EnlaceDelPanel[]; pie?: bo
     ]
   },
   {
-    // Al pie, lo que no es una sección del panel: la cuenta (con «Salir») y la web pública, que se abre
-    // en otra pestaña. «Mi cuenta» está acá porque el sistema ya no muestra el encabezado de la web
-    // (4-dic), que era por donde se llegaba al perfil y a salir.
     titulo: null,
     pie: true,
     enlaces: [
-      { href: "/perfil", label: "Mi cuenta · Salir", roles: ["ADMIN", "SECRETARY", "ACCOUNTANT"] },
       { href: "/", label: "Ver la web pública", roles: ["ADMIN", "SECRETARY"], externo: true }
     ]
   }
 ];
 
-export function AdminShell({ children, title, eyebrow = "Operacion", action, notice, role = "ADMIN" }: AdminShellProps) {
+async function AdminProfileLink({ active }: { active: boolean }) {
+  const user = await getAppUserFromToken();
+  if (!user) return null;
+
+  const name = user.name?.trim() || user.email;
+  const photoVersion = await getProfilePhotoVersion(user.id);
+  return (
+    <Link href="/perfil" className="admin-profile-link" aria-current={active ? "page" : undefined}>
+      <AccountAvatar name={name} photoVersion={photoVersion} />
+      <span className="admin-profile-label">
+        <strong title={name}>{name}</strong>
+        <span>Mi perfil</span>
+      </span>
+      <span className="admin-profile-arrow" aria-hidden="true">›</span>
+    </Link>
+  );
+}
+
+export function AdminShell({ children, title, eyebrow = "Operacion", action, notice, role = "ADMIN", profileActive = false }: AdminShellProps) {
   // `roleCanAccess` y no `includes`: el super administrador ve todo lo del administrador.
   const visibles = grupos
     .map((grupo) => ({
@@ -99,12 +119,17 @@ export function AdminShell({ children, title, eyebrow = "Operacion", action, not
   return (
     <main className="admin-layout">
       <aside className="admin-sidebar">
-        <div className="brand-lockup">
-          <BrandMark color="#1F5B4F" size={36} />
-          <div>
-            <span className="brand-name">Araucana</span>
-            <span className="brand-kicker">PANEL</span>
+        <div className="admin-sidebar-top">
+          <div className="brand-lockup">
+            <BrandMark color="#1F5B4F" size={36} />
+            <div>
+              <span className="brand-name">Araucana</span>
+              <span className="brand-kicker">PANEL</span>
+            </div>
           </div>
+          <Suspense fallback={null}>
+            <AdminProfileLink active={profileActive} />
+          </Suspense>
         </div>
         {isOfficeRole(role) && <BookingNotifications />}
         <AdminNav grupos={visibles} offlineEnabled={isOfficeRole(role)} />

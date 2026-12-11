@@ -33,6 +33,48 @@ export async function updateProfileAction(_state: ProfileFormState, form: FormDa
   return { message: "Nombre actualizado." };
 }
 
+export async function updateProfilePhotoAction(_state: ProfileFormState, form: FormData): Promise<ProfileFormState> {
+  const user = await getAppUserFromToken();
+  if (!user) redirect("/login");
+
+  const remove = form.get("intent") === "remove";
+  if (remove) {
+    await prisma.userProfilePhoto.deleteMany({ where: { userId: user.id } });
+  } else {
+    const file = form.get("photo");
+    if (!(file instanceof File) || !file.size || file.size > 4 * 1024 * 1024) {
+      return { error: "Elegí una foto de hasta 4 MB." };
+    }
+
+    let image: Uint8Array<ArrayBuffer>;
+    try {
+      const { default: sharp } = await import("sharp");
+      const source = sharp(await file.arrayBuffer(), { limitInputPixels: 25_000_000 });
+      const { format } = await source.metadata();
+      if (format !== "jpeg" && format !== "png" && format !== "webp") {
+        return { error: "Elegí una imagen JPG, PNG o WebP." };
+      }
+      const buffer = await source.autoOrient().resize(160, 160).webp({ quality: 82 }).toBuffer();
+      image = new Uint8Array(buffer);
+    } catch {
+      return { error: "No pudimos abrir la foto. Probá con otra imagen." };
+    }
+
+    await prisma.userProfilePhoto.upsert({
+      where: { userId: user.id },
+      update: { image },
+      create: { userId: user.id, image }
+    });
+  }
+
+  await recordAuditBestEffort(prisma, {
+    actor: user, action: "UPDATE", entity: "USER", entityId: user.id, entityLabel: user.name ?? user.email,
+    summary: remove ? "La cuenta quitó su foto de perfil." : "La cuenta actualizó su foto de perfil."
+  });
+  refresh();
+  return { message: remove ? "Foto eliminada." : "Foto actualizada." };
+}
+
 export async function changePasswordAction(_state: ProfileFormState, form: FormData): Promise<ProfileFormState> {
   const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
   const user = token ? await getAppUserFromToken(token) : null;
