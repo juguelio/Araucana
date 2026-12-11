@@ -8,11 +8,12 @@ import { airportServiceWindow } from "./service-window";
 
 type FlightRun = Pick<Flight, "id" | "pickupGroupId" | "scheduledAt" | "estimatedAt" | "pickupStartInitialAt" | "pickupStartOverrideAt" | "direction">;
 
-/** La nave lleva el regular al aeropuerto y allí toma a los pasajeros del privado. */
-function enlazaRegularConPrivado(regular: FlightRun, privado: FlightRun) {
-  const salida = airportPickupStart(regular);
-  return regular.direction === "DEPARTURE" && privado.direction === "ARRIVAL" &&
-    salida !== null && salida < horaEfectivaDelVuelo(privado);
+/** La nave puede dejar a los pasajeros de una partida y recoger a los del arribo. */
+function enlazaTraslados(vuelo: FlightRun, otroVuelo: FlightRun) {
+  const [partida, arribo] = vuelo.direction === "DEPARTURE" ? [vuelo, otroVuelo] : [otroVuelo, vuelo];
+  if (partida.direction !== "DEPARTURE" || arribo.direction !== "ARRIVAL") return false;
+  const inicio = airportPickupStart(partida);
+  return inicio !== null && inicio < horaEfectivaDelVuelo(arribo);
 }
 
 /** Se verifica bajo el bloqueo de la nave, antes de asignarla a otro traslado. */
@@ -25,10 +26,8 @@ export async function airportVehicleBusy(tx: Prisma.TransactionClient, vehicleId
     const busy = airportServiceWindow(flight);
     return flights.some(run => {
       if (run.id === flight.id || (run.pickupGroupId && run.pickupGroupId === flight.pickupGroupId)) return true;
-      if (privateBooking !== Boolean(privateReservationId)) {
-        const enlazados = privateBooking ? enlazaRegularConPrivado(flight, run) : enlazaRegularConPrivado(run, flight);
-        if (enlazados) return false;
-      }
+      // Entre un regular y un privado, los márgenes pueden solaparse si la misma nave enlaza ambos.
+      if (privateBooking !== Boolean(privateReservationId) && enlazaTraslados(run, flight)) return false;
       const window = airportServiceWindow(run);
       return busy.startsAt < window.endsAt && busy.endsAt > window.startsAt;
     });
