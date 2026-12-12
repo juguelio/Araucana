@@ -11,6 +11,7 @@ import { createMonthPeriod, createRangePeriod, enHoraArgentina, isWithinPeriod }
 import {
   ACCOUNTING_CATEGORIES,
   ACCOUNTING_CATEGORY_LABELS,
+  EXPENSE_CATEGORIES,
   EXPENSE_METHODS,
   type AccountingCategory,
   type AccountingEntryInput,
@@ -35,15 +36,49 @@ function isExpenseMethod(value: string): value is ExpenseMethod {
   return (EXPENSE_METHODS as readonly string[]).includes(value);
 }
 
+/** Techo de `amountCents`, que es INTEGER en Postgres: más que esto no entra en la columna. */
+const MAX_AMOUNT_CENTS = 2_147_483_647;
+
+/**
+ * Con qué separador escribió el monto quien lo cargó. En Argentina el punto es de miles y la coma,
+ * decimal, pero también se tipea «85000.50» con punto decimal: si el punto no cierra como grupo de
+ * miles (`1.500` sí, `85000.50` no), es decimal. Antes cualquier punto se borraba y «85000.50» se
+ * guardaba como $8.500.050.
+ */
+function separadorDecimal(texto: string): "," | "." | null {
+  const ultimaComa = texto.lastIndexOf(",");
+  const ultimoPunto = texto.lastIndexOf(".");
+  if (ultimaComa >= 0 && ultimoPunto >= 0) return ultimaComa > ultimoPunto ? "," : ".";
+  if (ultimaComa >= 0) return ",";
+  if (ultimoPunto >= 0) return /^\d{1,3}(\.\d{3})+$/.test(texto) ? null : ".";
+  return null;
+}
+
 function parseCurrencyToCents(value: string) {
-  const normalized = value.replace(/\./g, "").replace(",", ".").trim();
-  const amount = Number(normalized);
+  const limpio = value.replace(/[\s$]/g, "").trim();
+
+  if (!limpio) throw new Error("Ingresa un monto mayor a cero.");
+  if (!/^\d[\d.,]*$/.test(limpio)) throw new Error("Poné el monto sólo con números: 85000 o 85.000,50.");
+
+  const separador = separadorDecimal(limpio);
+  const normalizado = separador === ","
+    ? limpio.replace(/\./g, "").replace(",", ".")
+    : separador === "."
+      ? limpio.replace(/,/g, "")
+      : limpio.replace(/[.,]/g, "");
+  const amount = Number(normalizado);
 
   if (!Number.isFinite(amount) || amount <= 0) {
     throw new Error("Ingresa un monto mayor a cero.");
   }
 
-  return Math.round(amount * 100);
+  const cents = Math.round(amount * 100);
+
+  if (cents > MAX_AMOUNT_CENTS) {
+    throw new Error(`El importe máximo por movimiento es $21.474.836,47: revisá si es un error de tipeo.`);
+  }
+
+  return cents;
 }
 
 function parseDate(value: string) {
@@ -205,6 +240,20 @@ export function buildAccountingReport(input: {
   };
 }
 
+/**
+ * De dónde viene la carga, y por lo tanto qué categorías son válidas: un egreso suelto no puede
+ * crearse como sueldo ni como adelanto. Esas dos tienen su propio flujo —que registra el pago contra
+ * el saldo del mes o descuenta el adelanto— y antes la única barrera era el `<select>` de la pantalla:
+ * un POST armado a mano creaba un «adelanto» desde Egresos, sin chofer ni descuento.
+ */
+export type OrigenDeCarga = "egreso" | "adelanto" | "sueldo";
+
+function categoriaPermitida(category: string, origen: OrigenDeCarga) {
+  if (origen === "adelanto") return category === "DRIVER_ADVANCE";
+  if (origen === "sueldo") return SALARY_CATEGORIES.has(category as AccountingCategory);
+  return (EXPENSE_CATEGORIES as readonly string[]).includes(category);
+}
+
 export function parseAccountingEntryInput(input: {
   category?: string;
   amount?: string;
@@ -216,11 +265,18 @@ export function parseAccountingEntryInput(input: {
   method?: string;
   notes?: string;
   ivaRate?: string;
-}): AccountingEntryInput {
+}, origen: OrigenDeCarga = "egreso"): AccountingEntryInput {
   const category = input.category?.trim() ?? "";
 
   if (!isAccountingCategory(category)) {
     throw new Error("Elegí una categoria valida.");
+  }
+
+  if (!categoriaPermitida(category, origen)) {
+    if (origen === "egreso") {
+      throw new Error("Los sueldos y los adelantos se cargan desde Sueldos, no desde Egresos.");
+    }
+    throw new Error("Esa categoría no corresponde a este formulario.");
   }
 
   const metodo = input.method?.trim() ?? "";
@@ -329,6 +385,11 @@ export async function updateAccountingEntry(id: string, input: AccountingEntryIn
     const antes = await tx.accountingEntry.findUnique({ where: { id } });
     if (!antes) throw new Error("Ese egreso ya no existe.");
     if (antes.voidedAt) throw new Error("Ese egreso está anulado: no se puede editar.");
+    // Cambiarle la categoría a un sueldo lo convierte en un gasto: deja de descontar del saldo del mes
+    // y el sueldo vuelve a figurar como pendiente (#645). Se anula y se vuelve a cargar.
+    if (SALARY_CATEGORIES.has(antes.category as AccountingCategory) && input.category !== antes.category) {
+      throw new Error("Un pago de sueldo no se cambia de categoría: anulalo y volvé a cargarlo.");
+    }
     if (mesDeFecha(antes.occurredAt) !== mesDeFecha(input.occurredAt)) await assertMesAbierto(antes.occurredAt, tx);
     const entry = await tx.accountingEntry.update({ where: { id }, data: { ...input, currency: antes.currency } });
     await recordAudit(tx, {
@@ -543,6 +604,10 @@ export async function updateDriverAdvance(id: string, input: DriverAdvanceInput,
     if (antes.settledAt) {
       throw new Error(`Ese adelanto ya se descontó del sueldo de ${antes.settledPeriod ?? "ese mes"}: no se edita una liquidación cerrada.`);
     }
+    // Corregir el importe o la fecha mueve totales: el mes de destino y el de origen tienen que estar
+    // abiertos, igual que en cualquier egreso (#645).
+    await assertMesAbierto(input.occurredAt, tx);
+    if (mesDeFecha(antes.occurredAt) !== mesDeFecha(input.occurredAt)) await assertMesAbierto(antes.occurredAt, tx);
     const entry = await tx.accountingEntry.update({
       where: { id: antes.entryId },
       data: {
@@ -591,6 +656,8 @@ export async function voidDriverAdvance(id: string, razon: string, actor?: Audit
     if (antes.settledAt) {
       throw new Error(`Ese adelanto ya se descontó del sueldo de ${antes.settledPeriod ?? "ese mes"}: para corregirlo hay que tocar el pago del sueldo.`);
     }
+    // Anular mueve el total del mes en que se cargó (#645).
+    await assertMesAbierto(antes.occurredAt, tx);
     const ahora = new Date();
     const entry = await tx.accountingEntry.update({
       where: { id: antes.entryId },

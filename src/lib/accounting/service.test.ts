@@ -173,7 +173,7 @@ describe("accounting service", () => {
       occurredAt: "2026-05-10",
       userId: "user-1",
       salaryPeriod: "2026-05"
-    });
+    }, "sueldo");
 
     expect(parsed).toMatchObject({
       category: "DRIVER_SALARY",
@@ -222,13 +222,68 @@ describe("accounting service", () => {
       occurredAt: "",
       userId: "",
       salaryPeriod: ""
-    })).toThrow("Ingresa un monto mayor a cero.");
+    }, "sueldo")).toThrow("Ingresa un monto mayor a cero.");
 
     expect(() => parseAccountingEntryInput({
       category: "FUEL",
       amount: "10000",
       occurredAt: "not-a-date"
     })).toThrow("Ingresa una fecha valida.");
+  });
+});
+
+describe("importes tipeados a mano (#645)", () => {
+  const entrada = (amount: string) =>
+    parseAccountingEntryInput({ category: "REPAIR", amount, occurredAt: "2026-12-03" });
+
+  it("toma el punto con dos decimales como decimal, no como miles", () => {
+    // Antes se borraba el punto y «85000.50» se guardaba como $8.500.050.
+    expect(entrada("85000.50").amountCents).toBe(8_500_050);
+    expect(entrada("1.5").amountCents).toBe(150);
+  });
+
+  it("sigue tomando el punto de miles cuando cierra en grupos de tres", () => {
+    expect(entrada("85.000").amountCents).toBe(8_500_000);
+    expect(entrada("1.234.567").amountCents).toBe(123_456_700);
+  });
+
+  it("entiende coma decimal y punto de miles juntos, en cualquier orden", () => {
+    expect(entrada("85.000,50").amountCents).toBe(8_500_050);
+    expect(entrada("85,000.50").amountCents).toBe(8_500_050);
+  });
+
+  it("rechaza el techo de la columna con un mensaje legible", () => {
+    // amountCents es INTEGER: el máximo es $21.474.836,47.
+    expect(() => entrada("21474836,48")).toThrow("El importe máximo por movimiento es $21.474.836,47");
+    expect(entrada("21474836,47").amountCents).toBe(2_147_483_647);
+  });
+
+  it("no acepta letras ni montos vacíos", () => {
+    expect(() => entrada("85 mil")).toThrow("Poné el monto sólo con números");
+    expect(() => entrada("   ")).toThrow("Ingresa un monto mayor a cero.");
+  });
+});
+
+describe("qué se puede cargar desde cada formulario (#645)", () => {
+  const base = { amount: "10000", occurredAt: "2026-12-03" };
+
+  it("un egreso suelto no se crea como sueldo ni como adelanto", () => {
+    // La restricción vivía sólo en el `<select>`: un POST armado a mano creaba un adelanto sin chofer.
+    expect(() => parseAccountingEntryInput({ ...base, category: "DRIVER_ADVANCE" }))
+      .toThrow("Los sueldos y los adelantos se cargan desde Sueldos, no desde Egresos.");
+    expect(() => parseAccountingEntryInput({ ...base, category: "SECRETARY_SALARY" }))
+      .toThrow("Los sueldos y los adelantos se cargan desde Sueldos, no desde Egresos.");
+  });
+
+  it("el adelanto sólo acepta su categoría y el sueldo las dos de sueldo", () => {
+    expect(parseAccountingEntryInput({ ...base, category: "DRIVER_ADVANCE", userId: "u1" }, "adelanto").category)
+      .toBe("DRIVER_ADVANCE");
+    expect(() => parseAccountingEntryInput({ ...base, category: "REPAIR" }, "adelanto"))
+      .toThrow("Esa categoría no corresponde a este formulario.");
+    expect(parseAccountingEntryInput({ ...base, category: "SECRETARY_SALARY", userId: "u1", salaryPeriod: "2026-12" }, "sueldo").category)
+      .toBe("SECRETARY_SALARY");
+    expect(() => parseAccountingEntryInput({ ...base, category: "FUEL" }, "sueldo"))
+      .toThrow("Esa categoría no corresponde a este formulario.");
   });
 });
 

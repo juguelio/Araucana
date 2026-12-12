@@ -176,7 +176,7 @@ export async function createAdvanceAction(formData: FormData): Promise<void> {
       userId: driver.id,
       method: value(formData, "method"),
       notes: value(formData, "notes")
-    });
+    }, "adelanto");
 
     await createDriverAdvance(
       {
@@ -211,7 +211,7 @@ export async function updateAdvanceAction(formData: FormData): Promise<void> {
       occurredAt: value(formData, "occurredAt"),
       method: value(formData, "method"),
       notes: value(formData, "notes")
-    });
+    }, "adelanto");
 
     await updateDriverAdvance(
       value(formData, "id"),
@@ -302,7 +302,7 @@ export async function createSalaryPaymentAction(_state: AdminFormState, formData
       salaryPeriod: value(formData, "salaryPeriod"),
       method: value(formData, "method"),
       notes: value(formData, "notes")
-    });
+    }, "sueldo");
 
     // Pago y adelantos en una sola transacción (#607): si falla la aplicación, no queda el pago
     // registrado sin descontar —que es cómo se termina pagando dos veces.
@@ -507,7 +507,9 @@ export async function importarDatosFiscalesAction(formData: FormData): Promise<v
     actualizadas.push(nombre);
   }
 
-  if (actualizadas.length) {
+  // La auditoría también se escribe cuando sólo hubo fichas nuevas: antes dependía de
+  // `actualizadas` y crear agencias con CUIT desde la planilla no dejaba rastro (#645).
+  if (actualizadas.length || creadas.length) {
     await recordAudit(prisma, {
       actor: { id: actor.id, name: actor.name ?? actor.email ?? "Admin", role: actor.role },
       action: "UPDATE",
