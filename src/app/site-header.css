@@ -1,3 +1,4 @@
+
 /* Header del sitio público: la barra de vidrio claro que estrenó la home (11-dic) en todas las páginas,
    así /reservar, /excursiones y el resto no cambian de marca al navegar. En la home flota sobre la foto
    (posición en home.css); en las demás queda sticky arriba, con el mismo margen. El panel la oculta. */
@@ -40,4 +41,16 @@ body:not(:has(.admin-layout)) .site-header .weather-chip-text { color: #4b5d57; 
   body:not(:has(.admin-layout)) .site-nav .nav-account { display: none; }
   body:not(:has(.admin-layout)) .site-nav { gap: 10px; padding-right: 8px; }
   body:not(:has(.admin-layout)) .site-nav .brand-logo { width: 116px; height: 36px; }
+}
+
+/* Entre 1300 y 1600px la fila de links todavía entra, pero con el aire de escritorio se salía de la
+   barra y el «Reservar» quedaba cortado (review del 11-dic): se compacta un poco. Por encima de 1600
+   vuelve el tamaño normal y por debajo de 1300 los links pasan a hamburguesa (globals.css). */
+@media (min-width: 1300px) and (max-width: 1600px) {
+  body:not(:has(.admin-layout)) .site-nav { gap: 6px; padding: 0 6px 0 12px; }
+  body:not(:has(.admin-layout)) .nav-links { gap: 0; }
+  body:not(:has(.admin-layout)) .nav-links a { padding: 9px 8px; font-size: 13px; }
+  body:not(:has(.admin-layout)) .site-nav .brand-logo { width: 116px; }
+  body:not(:has(.admin-layout)) .nav-actions { gap: 6px; }
+  body:not(:has(.admin-layout)) .nav-reservar { padding: 9px 12px; }
 }
