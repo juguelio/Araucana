@@ -183,7 +183,7 @@ const es = {
   },
   homeNueva: {
     "hero": {
-      "eyebrow": "Traslados en la Patagonia desde 2009",
+      "eyebrow": "Viajamos por la Patagonia desde 2009",
       "title": "Reservá tu traslado en San Martín de los Andes.",
       "lead": "Aeropuerto Chapelco puerta a puerta, salidas programadas y combis privadas para grupos.",
       "photoAlt": "Combi de La Araucana en un mirador de la ruta, con la cordillera nevada atrás"
@@ -491,7 +491,7 @@ const en: Dictionary = {
   },
   homeNueva: {
     "hero": {
-      "eyebrow": "Transfers in Patagonia since 2009",
+      "eyebrow": "Travelling across Patagonia since 2009",
       "title": "Book your transfer in San Martín de los Andes.",
       "lead": "Door-to-door Chapelco Airport transfers, scheduled departures and private vans for groups.",
       "photoAlt": "La Araucana van at a roadside viewpoint, with the snowy Andes behind"
@@ -797,7 +797,7 @@ const pt: Dictionary = {
   },
   homeNueva: {
     "hero": {
-      "eyebrow": "Transfers na Patagônia desde 2009",
+      "eyebrow": "Viajando pela Patagônia desde 2009",
       "title": "Reserve seu transfer em San Martín de los Andes.",
       "lead": "Aeroporto Chapelco porta a porta, saídas programadas e vans privativas para grupos.",
       "photoAlt": "Van da La Araucana em um mirante da estrada, com a cordilheira nevada ao fundo"

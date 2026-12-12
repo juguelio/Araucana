@@ -34,4 +34,13 @@ describe("home nueva", () => {
       expect(JSON.stringify(getDictionary(locale).homeNueva)).not.toMatch(/\[[A-ZÁÉÍÓÚ ]+\]/);
     }
   });
+
+  it("la bajada de la portada no repite la palabra clave del título (pedido de Jugue, 11-dic)", () => {
+    for (const locale of ["es", "en", "pt"] as const) {
+      const { eyebrow, title } = getDictionary(locale).homeNueva.hero;
+      for (const palabra of ["traslado", "transfer", "reserv", "book"]) {
+        if (title.toLowerCase().includes(palabra)) expect(eyebrow.toLowerCase()).not.toContain(palabra);
+      }
+    }
+  });
 });
