@@ -9,8 +9,11 @@ import {
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
+  const acceso = new URL(request.url).searchParams.get("acceso");
+  const viajero = acceso === "pasajero";
   try {
-    const { state, nonce } = makeGoogleState();
+    const { state: randomState, nonce } = makeGoogleState();
+    const state = (acceso === "historial" ? "historial-" : viajero ? "viaje-" : acceso === "cuenta" ? "cuenta-" : "") + randomState;
     const result = await createGoogleAuthorizationRequest(request, state, nonce);
     if (!result.redirect) throw result.error ?? new Error("No se pudo abrir el acceso de Google.");
 
@@ -24,6 +27,7 @@ export async function GET(request: Request) {
     });
     return response;
   } catch {
-    return NextResponse.redirect(new URL("/login?error=google", googleRequestBaseUrl(request)), 302);
+    if (acceso === "historial") return NextResponse.redirect(new URL("/mis-viajes?vista=historial&error=google", googleRequestBaseUrl(request)), 302);
+    return NextResponse.redirect(new URL(viajero ? "/mis-viajes?error=google" : "/login?error=google", googleRequestBaseUrl(request)), 302);
   }
 }

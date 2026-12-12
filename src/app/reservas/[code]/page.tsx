@@ -101,6 +101,7 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
           <div className="ticket-code rp-code">
             <span>Código de reserva</span>
             <strong>{formatShortCode(reservation.shortCode)}</strong>
+            <Link href="/mis-viajes" className="table-link">Ver mis viajes</Link>
             <span className="ticket-code-note">Usalo si nos escribís por tu reserva.</span>
             <span className="ticket-code-note rp-link-code">Código del link privado: {reservation.code}</span>
           </div>

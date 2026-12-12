@@ -7,32 +7,19 @@ import { recordAuditBestEffort } from "@/lib/audit/record";
 const GOOGLE_STATE_COOKIE = "araucana_google_state";
 const GOOGLE_ISSUER = "https://accounts.google.com";
 
-type GoogleProfile = {
-  id?: string;
-  displayName?: string;
-  emails?: Array<{ value: string }>;
-  _json?: Record<string, unknown>;
-};
-
 type GoogleUserInfo = {
   sub?: string;
   email?: string;
+  hd?: string;
   email_verified?: boolean;
   name?: string;
 };
 
-type GoogleUser = {
-  id: string;
-  email: string;
-  name: string | null;
-  role: string;
-  isActive: boolean;
-  passwordHash: string | null;
-};
+export type GoogleIdentity = { sub: string; email: string; name: string | null; hostedEmail: boolean };
 
 type PassportResult = {
   redirect?: string;
-  user?: GoogleUser | false;
+  user?: GoogleIdentity | false;
   error?: Error;
   info?: unknown;
   status?: number;
@@ -97,13 +84,11 @@ function createGoogleStrategy(callbackURL: string, stateStore = createGoogleStat
         throw new Error("La identidad de Google no es válida.");
       }
 
-      return findOrCreateGoogleUser(issuer, {
-        ...profile,
-        id: userInfo.sub,
-        emails: userInfo.email ? [{ value: userInfo.email }] : profile.emails,
-        displayName: userInfo.name ?? profile.displayName,
-        _json: userInfo
-      });
+      if (issuer !== GOOGLE_ISSUER) throw new Error("La identidad de Google no es válida.");
+      const email = userInfo.email?.trim().toLowerCase();
+      if (!email || userInfo.email_verified !== true) throw new Error("Google no confirmó el email de esta cuenta.");
+      return { sub: userInfo.sub, email, name: userInfo.name ?? profile.displayName ?? null,
+        hostedEmail: email.endsWith("@gmail.com") || Boolean(userInfo.hd) };
     })().then((user) => done(null, user)).catch((error: unknown) => {
       done(error instanceof Error ? error : new Error("No se pudo validar la cuenta de Google."));
     });
@@ -142,26 +127,22 @@ function createGoogleStateStore() {
   };
 }
 
-async function findOrCreateGoogleUser(issuer: string, profile: GoogleProfile): Promise<GoogleUser> {
-  if (issuer !== GOOGLE_ISSUER || !profile.id) throw new Error("La identidad de Google no es válida.");
-
-  const email = profile.emails?.[0]?.value?.trim().toLowerCase();
-  const emailVerified = profile._json?.email_verified === true;
-  if (!email || !emailVerified) throw new Error("Google no confirmó el email de esta cuenta.");
-
-  const bySubject = await prisma.user.findUnique({ where: { googleSub: profile.id } });
+export async function findExistingGoogleUser({ sub, email, name, hostedEmail }: GoogleIdentity) {
+  const bySubject = await prisma.user.findUnique({ where: { googleSub: sub } });
   if (bySubject) return bySubject;
 
+  // Para vincular por primera vez una cuenta del personal, Google debe administrar el correo.
+  if (!hostedEmail) return null;
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
-    if (existing.googleSub && existing.googleSub !== profile.id) {
+    if (existing.googleSub && existing.googleSub !== sub) {
       throw new Error("Este email ya está vinculado a otra cuenta de Google.");
     }
     const linked = await prisma.user.update({
-      where: { id: existing.id },
+      where: { id: existing.id, AND: [{ googleSub: existing.googleSub }] },
       data: {
-        googleSub: profile.id,
-        name: existing.name ?? profile.displayName ?? null
+        googleSub: sub,
+        name: existing.name ?? name
       }
     });
     // Vincular Google a una cuenta que ya existía abre una puerta nueva de entrada: queda registrado.
@@ -174,11 +155,18 @@ async function findOrCreateGoogleUser(issuer: string, profile: GoogleProfile): P
     return linked;
   }
 
+  return null;
+}
+
+export async function findOrCreateGoogleUser(identity: GoogleIdentity) {
+  const linked = await findExistingGoogleUser(identity);
+  if (linked) return linked;
+  const { sub, email, name } = identity;
   const created = await prisma.user.create({
     data: {
       email,
-      googleSub: profile.id,
-      name: profile.displayName ?? null,
+      googleSub: sub,
+      name: name,
       role: "USER",
       isActive: false
     }
@@ -256,7 +244,7 @@ function runGooglePassport(request: Request, strategy: GoogleOidcStrategy, optio
 
     const callback = (error: Error | null, user?: unknown | false, info?: unknown, status?: number) => {
       if (error) finish({ error });
-      else finish({ user: user as GoogleUser | false | undefined, info, status });
+      else finish({ user: user as GoogleIdentity | false | undefined, info, status });
     };
     const next = (error?: Error) => {
       if (error) finish({ error });

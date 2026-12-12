@@ -75,11 +75,20 @@ export type NuevaVentaDeExcursion = {
   };
   code: string;
   shortCode: string;
+  surveyCoupon?: string;
 };
+
+export class InvalidSurveyCoupon extends Error {}
 
 /** Alta manual de una venta de excursión desde el panel (el cliente carga las derivaciones a mano). */
 export async function createExcursionBooking(input: NuevaVentaDeExcursion) {
   return prisma.$transaction(async (tx) => {
+    const offer = input.surveyCoupon ? await tx.surveyOffer.findUnique({ where: { coupon: input.surveyCoupon } }) : null;
+    const email = input.passenger.email?.trim().toLowerCase();
+    if (input.surveyCoupon && (!offer || offer.recipientEmail !== email || offer.redeemedBookingId || +offer.expiresAt <= Date.now()))
+      throw new InvalidSurveyCoupon("Revisá el cupón y el email del titular. El cupón debe estar vigente y disponible.");
+    const discount = offer ? Math.round(input.totalCents * offer.percent / 100) : 0;
+    if (offer && !discount) throw new InvalidSurveyCoupon("El importe debe permitir aplicar el descuento.");
     const passenger = await tx.passenger.create({
       data: {
         firstName: input.passenger.firstName.trim(),
@@ -93,7 +102,7 @@ export async function createExcursionBooking(input: NuevaVentaDeExcursion) {
     });
 
     const excursion = await tx.excursion.findUniqueOrThrow({ where: { id: input.excursionId }, select: { currency: true } });
-    return tx.excursionBooking.create({
+    const booking = await tx.excursionBooking.create({
       data: {
         code: input.code,
         shortCode: input.shortCode,
@@ -101,12 +110,18 @@ export async function createExcursionBooking(input: NuevaVentaDeExcursion) {
         departureAt: input.departureAt,
         passengerId: passenger.id,
         passengerCount: input.passengerCount,
-        totalCents: input.totalCents,
+        totalCents: input.totalCents - discount,
         currency: input.currency ?? excursion.currency,
         referredBy: input.referredBy?.trim() || null,
         ...(input.locations && Object.keys(input.locations).length > 0 && { locations: input.locations }),
         notes: input.notes?.trim() || null
       }
     });
+    if (offer) {
+      const used = await tx.surveyOffer.updateMany({ where: { id: offer.id, redeemedBookingId: null, expiresAt: { gt: new Date() } },
+        data: { redeemedBookingId: booking.id, discountCents: discount } });
+      if (!used.count) throw new InvalidSurveyCoupon("El cupón ya fue usado o venció.");
+    }
+    return booking;
   });
 }

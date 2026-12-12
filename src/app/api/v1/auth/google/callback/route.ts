@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
-import { setSessionCookie } from "@/lib/auth/cookie";
+import { startTravelerSession } from "@/lib/traveler/session";
+import { clearSessionCookie, setSessionCookie } from "@/lib/auth/cookie";
 import {
   exchangeGoogleIdentity,
+  findOrCreateGoogleUser,
+  findExistingGoogleUser,
   getGoogleStateCookieName,
   googleRequestBaseUrl,
   isGoogleLoginStateValid
 } from "@/lib/auth/google";
-import { createSessionForUser } from "@/lib/auth/service";
+import { createSessionForUser, deleteSessionByToken, getTokenFromRequest } from "@/lib/auth/service";
 import { getDefaultPathForRole, toPublicRole } from "@/lib/auth/roles";
 import { recordAuditBestEffort, requestOrigin } from "@/lib/audit/record";
 import { prisma } from "@/lib/db/prisma";
@@ -14,7 +17,9 @@ import { prisma } from "@/lib/db/prisma";
 export const runtime = "nodejs";
 
 function redirectToLogin(request: Request) {
-  return NextResponse.redirect(new URL("/login?error=google", googleRequestBaseUrl(request)), 302);
+  const state = new URL(request.url).searchParams.get("state") ?? "";
+  if (state.startsWith("historial-")) return NextResponse.redirect(new URL("/mis-viajes?vista=historial&error=google", googleRequestBaseUrl(request)), 302);
+  return NextResponse.redirect(new URL(state.startsWith("viaje-") ? "/mis-viajes?error=google" : "/login?error=google", googleRequestBaseUrl(request)), 302);
 }
 
 function getSafeErrorName(error: unknown) {
@@ -49,7 +54,22 @@ export async function GET(request: Request) {
     }
 
     stage = "identity_exchange";
-    const user = await exchangeGoogleIdentity(request);
+    const identity = await exchangeGoogleIdentity(request);
+    const state = new URL(request.url).searchParams.get("state") ?? "";
+    const history = state.startsWith("historial-");
+    const user = history || state.startsWith("viaje-") ? null : state.startsWith("cuenta-")
+      ? await findExistingGoogleUser(identity)
+      : await findOrCreateGoogleUser(identity);
+    if (!user) {
+      const response = NextResponse.redirect(new URL(history ? "/mis-viajes?vista=historial" : "/mis-viajes", googleRequestBaseUrl(request)), 302);
+      if (state.startsWith("cuenta-")) {
+        await deleteSessionByToken(getTokenFromRequest(request));
+        clearSessionCookie(response);
+      }
+      await startTravelerSession(identity, response);
+      response.cookies.delete(getGoogleStateCookieName());
+      return response;
+    }
 
     stage = "session_creation";
     const session = await createSessionForUser(user);
@@ -62,8 +82,10 @@ export async function GET(request: Request) {
       summary: user.isActive ? "Inicio de sesión con Google." : "Inicio de sesión con Google (cuenta pendiente de aprobación).",
       ...requestOrigin(request)
     });
-    const destination = user.isActive ? getDefaultPathForRole(toPublicRole(user.role)) : "/acceso-pendiente";
+    const destination = state.startsWith("cuenta-") && user.role === "USER" ? "/mis-viajes"
+      : user.isActive ? getDefaultPathForRole(toPublicRole(user.role)) : "/acceso-pendiente";
     const response = NextResponse.redirect(new URL(destination, googleRequestBaseUrl(request)), 302);
+    if (state.startsWith("cuenta-")) await startTravelerSession(identity, response);
     setSessionCookie(response, session);
     response.cookies.set(getGoogleStateCookieName(), "", {
       httpOnly: true,

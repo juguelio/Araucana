@@ -1,0 +1,383 @@
+import { createHash, randomUUID } from "node:crypto";
+import { createExcursionBooking, InvalidSurveyCoupon } from "../../src/lib/excursions/booking-repository";
+import bcrypt from "bcryptjs";
+import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
+
+const url = process.env.E2E_DATABASE_URL;
+if (
+  !url ||
+  process.env.E2E_ISOLATED_DATABASE !== "1" ||
+  !["localhost", "127.0.0.1"].includes(new URL(url).hostname)
+) {
+  throw new Error("Las pruebas de Mis viajes necesitan PostgreSQL local aislado.");
+}
+const db = new PrismaClient({ datasourceUrl: url });
+const key = randomUUID();
+const email = "viajes_" + key + "@example.test";
+const token = randomUUID();
+const code = "ARC-2612-" + key.replaceAll("-", "").toUpperCase();
+const base = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
+const route = "/mis-viajes";
+const tokenHash = createHash("sha256").update(token).digest("hex");
+
+test.beforeAll(async () => {
+  await db.travelerAccount.create({
+    data: {
+      googleSub: key,
+      name: "Ana",
+      email,
+      hostedEmail: true,
+      sessions: { create: { tokenHash, email, expiresAt: new Date(Date.now() + 3600000) } }
+    }
+  });
+  for (const [i, mail] of ["  " + email.toUpperCase() + " ", email.replace("_", "X")].entries()) {
+    await db.passenger.create({
+      data: {
+        id: key + i,
+        firstName: "Ana",
+        lastName: "Prueba",
+        email: mail,
+        phone: "123",
+        documentType: "DNI",
+        documentId: key + i
+      }
+    });
+  }
+  await db.travelRoute.create({
+    data: {
+      id: key,
+      slug: key,
+      from: "San Martín de los Andes",
+      to: "Villa Traful",
+      via: "Ruta 40",
+      durationMin: 90,
+      priceCents: 2000000,
+      category: "Regular",
+      description: "",
+      stops: []
+    }
+  });
+  await db.user.create({
+    data: { id: key, email: "chofer-" + key + "@example.test", role: "DRIVER", isActive: true }
+  });
+  await db.vehicle.create({ data: { id: key, name: "Combi de prueba" } });
+  await db.schedule.create({
+    data: {
+      id: key,
+      routeId: key,
+      driverId: key,
+      vehicleId: key,
+      departureAt: new Date(Date.now() - 60000),
+      arrivalAt: new Date(Date.now() + 3600000)
+    }
+  });
+  await db.driverVehicleLocation.create({
+    data: {
+      driverId: key,
+      vehicleId: key,
+      servicioId: "salida-" + key,
+      latitude: -40.15,
+      longitude: -71.35,
+      recordedAt: new Date()
+    }
+  });
+  for (const [i, c] of [code, "ARC-2612-" + randomUUID().replaceAll("-", "").toUpperCase()].entries()) {
+    await db.reservation.create({
+      data: {
+        id: key + i,
+        code: c,
+        shortCode: key.slice(0, 7).toUpperCase() + i,
+        routeId: key,
+        passengerId: key + i,
+        scheduleId: key,
+        status: "CONFIRMED",
+        totalCents: 2000000
+      }
+    });
+  }
+  await db.excursion.create({
+    data: { id: key, name: "Circuito de los lagos", duration: "1 día", description: "" }
+  });
+  await db.excursionBooking.create({
+    data: {
+      id: key,
+      excursionId: key,
+      passengerId: key + "0",
+      code: key,
+      shortCode: key.slice(-8).toUpperCase(),
+      serviceRating: 4,
+      status: "CONFIRMED",
+      departureAt: new Date(Date.now() - 4 * 86400000),
+      totalCents: 2500000
+    }
+  });
+});
+
+test.afterAll(async () => {
+  await db.travelerAccount.deleteMany({ where: { googleSub: key } });
+  await db.excursionBooking.deleteMany({ where: { id: key } });
+  await db.excursion.deleteMany({ where: { id: key } });
+  await db.reservation.deleteMany({ where: { routeId: key } });
+  await db.schedule.deleteMany({ where: { id: key } });
+  await db.travelRoute.deleteMany({ where: { id: key } });
+  await db.driverVehicleLocation.deleteMany({ where: { driverId: key } });
+  await db.vehicle.deleteMany({ where: { id: key } });
+  await db.user.deleteMany({ where: { id: key } });
+  await db.passenger.deleteMany({ where: { id: { in: [key + "0", key + "1"] } } });
+  await db.$disconnect();
+});
+
+test("acceso público, ayuda y retorno de OAuth sin sesión", async ({ page }) => {
+  await page.goto(route);
+  await expect(page.getByRole("heading", { name: "Mis viajes" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Contactar a la oficina" })).toHaveAttribute(
+    "href",
+    /^https:\/\/wa.me/
+  );
+  await expect(page.getByText(email, { exact: false })).toHaveCount(0);
+  const google = await page.request.get("/api/v1/auth/google?acceso=cuenta", { maxRedirects: 0 });
+  const consent = new URL(google.headers().location);
+  expect(consent.hostname).toBe("accounts.google.com");
+  expect(consent.searchParams.get("state")).toMatch(/^cuenta-/);
+  const callback = await page.request.get("/api/v1/auth/google/callback?state=viaje-invalido", {
+    maxRedirects: 0
+  });
+  expect(callback.headers().location).toContain("/mis-viajes?error=google");
+  expect((await page.request.get(route + "/ubicacion/" + key + "0")).status()).toBe(401);
+});
+
+test("el titular consulta sus viajes, ubicación, calificación y preferencias", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.context().addCookies([{ name: "araucana_viajero", value: token, url: base }]);
+  await page.goto(route);
+  await expect(page.getByRole("link", { name: "Próximos (1)" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ver reserva", exact: true })).toHaveAttribute(
+    "href",
+    "/reservas/" + code
+  );
+  await expect(page.getByRole("link", { name: "Consultar por WhatsApp" })).not.toHaveAttribute(
+    "href",
+    new RegExp(code)
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const gps = route + "/ubicacion/" + key;
+  await expect(page.getByText("Subís en Terminal de Ómnibus de San Martín de los Andes")).toBeVisible();
+  await expect(page.getByText("Ver dónde está mi combi")).toHaveCount(0);
+  expect(await (await page.request.get(gps + "0")).json()).toBeNull();
+  expect(await (await page.request.get(gps + "1")).json()).toBeNull();
+  await page.getByRole("button", { name: "Quiero recibir descuentos" }).click();
+  await expect(page.getByRole("button", { name: "Dejar de recibir novedades" })).toBeVisible();
+  await page.getByRole("button", { name: "Dejar de recibir novedades" }).click();
+  await expect(page.getByRole("button", { name: "Quiero recibir descuentos" })).toBeVisible();
+  await page.getByRole("link", { name: "Historial (1)" }).click();
+  await page.getByText("Calificar este viaje").click();
+  await expect(page.getByText("Tu calificación general anterior fue 4/5.")).toBeVisible();
+  await expect(page.getByRole("link", { name: /en Google/ })).toBeVisible();
+  for (const [field, score] of [["driver", 5], ["punctuality", 3], ["vehicle", 4], ["cleanliness", 2], ["valueForMoney", "na"]])
+    await page.locator(`label:has(input[name="${field}"][value="${score}"])`).click();
+  await page.getByLabel("Comentario (opcional)").fill("La unidad llegó tarde.");
+  await page.getByRole("button", { name: "Guardar calificación" }).click();
+  await expect(page.getByText("Calificación guardada · Ver o editar")).toBeVisible();
+  await page.reload();
+  await page.getByText("Calificación guardada · Ver o editar").click();
+  await expect(page.locator('input[name="punctuality"][value="3"]')).toBeChecked();
+  const stored = await db.excursionBooking.findUniqueOrThrow({ where: { id: key }, include: { review: true } });
+  expect(stored.serviceRating).toBe(4);
+  expect(stored.review).toMatchObject({ driver: 5, punctuality: 3, vehicle: 4, cleanliness: 2, valueForMoney: null, comment: "La unidad llegó tarde." });
+});
+
+test("Mis viajes abre los boletos emitidos por pasajero y respeta el titular de boletos anteriores", async ({ page }) => {
+  const reservationId = key + "0";
+  const legacy = "ARC-ANT-" + key.toUpperCase();
+  const series = await db.ticketSeries.create({ data: { series: key } });
+  try {
+    await page.context().addCookies([{ name: "araucana_viajero", value: token, url: base }]);
+    await page.goto(route);
+    await expect(page.getByText("Boleto pendiente de emisión")).toBeVisible();
+    for (const [i, status] of ["EMITIDO", "ANULADO"].entries()) {
+      await db.serviceTicket.create({ data: { series: key, seriesId: series.id, number: i + 1, displayNumber: key + i,
+        status, reservationId, passengerIndex: i, serviceDate: new Date(), origin: "San Martín de los Andes",
+        destination: "Villa Traful", fareCents: 2000000 } });
+    }
+    await page.reload();
+    await expect(page.locator(".site-header").getByRole("link", { name: "Mis viajes" })).toHaveAttribute("href", route);
+    await expect(page.getByText(key + "1 (anulado)", { exact: false })).toBeVisible();
+    await page.getByRole("link", { name: "Ver mis boletos" }).click();
+    await expect(page).toHaveURL(new RegExp(code + "/boleto$"));
+    await expect(page.locator("article.boleto")).toHaveCount(2);
+    await expect(page.getByRole("button", { name: "Imprimir o guardar en PDF" })).toBeVisible();
+    await db.reservation.update({ where: { id: reservationId }, data: { code: legacy } });
+    await page.goto(route);
+    await page.getByRole("link", { name: "Ver mis boletos" }).click();
+    await expect(page.locator("article.boleto")).toHaveCount(2);
+    await db.reservation.update({ where: { id: reservationId }, data: { passengerId: key + "1" } });
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Boleto privado" })).toBeVisible();
+    await page.context().clearCookies();
+    await page.goto("/reservas/" + legacy + "/boleto");
+    await expect(page.getByRole("heading", { name: "Boleto privado" })).toBeVisible();
+  } finally {
+    await db.reservation.update({ where: { id: reservationId }, data: { code, passengerId: key + "0" } });
+    await db.serviceTicket.deleteMany({ where: { seriesId: series.id } });
+    await db.ticketSeries.delete({ where: { id: series.id } });
+  }
+});
+
+test("Entrar da acceso al personal y a pasajeros en escritorio y celular", async ({ page }) => {
+  const admin = "admin-" + email;
+  const password = randomUUID();
+  await db.user.create({ data: { email: admin, role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(password, 4) } });
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    const header = page.locator(".site-header");
+    await expect(header.locator("a.nav-account")).toHaveCount(1);
+    await header.getByRole("link", { name: "Entrar" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator(".mobile-menu-button").click();
+    const menu = page.locator("#mobile-navigation");
+    await expect(menu.getByRole("link", { name: "Entrar" })).toHaveAttribute("href", "/login");
+    await menu.getByRole("link", { name: "Entrar" }).click();
+    await expect(page.getByRole("link", { name: "Continuar con Google" })).toHaveAttribute("href", "/api/v1/auth/google?acceso=cuenta");
+    await page.goto("/login");
+    await page.locator('input[name="email"]').fill(admin);
+    await page.locator('input[name="password"]').fill(password);
+    await page.locator("form button[type=submit], form button:not([type])").first().click();
+    await expect(page).toHaveURL(/\/admin(?:[?#]|$)/);
+    await page.goto("/");
+    await page.locator(".mobile-menu-button").click();
+    await expect(menu.getByRole("link", { name: "Mi cuenta" })).toHaveAttribute("href", "/admin");
+    const travelerToken = randomUUID();
+    const hash = createHash("sha256").update(travelerToken).digest("hex");
+    await db.travelerSession.create({ data: { googleSub: key, email, tokenHash: hash, expiresAt: new Date(Date.now() + 60000) } });
+    await page.context().addCookies([{ name: "araucana_viajero", value: travelerToken, url: base }]);
+    await page.goto("/mis-viajes");
+    await page.getByRole("button", { name: "Cerrar sesión" }).click();
+    await expect(page.getByRole("link", { name: "Contactar a la oficina" })).toBeVisible();
+    expect(await db.travelerSession.count({ where: { tokenHash: hash } })).toBe(0);
+    await page.goto("/admin");
+    await expect(page).toHaveURL(/\/login$/);
+  } finally {
+    await db.user.deleteMany({ where: { email: admin } });
+  }
+});
+
+test("el GPS sigue la orden de aeropuerto o la asignación del viaje especial del titular", async ({ page }) => {
+  await page.context().addCookies([{ name: "araucana_viajero", value: token, url: base }]);
+  const now = new Date();
+  const airport = key + "-airport";
+  const special = key + "-special";
+  const assignment = key + "-unit";
+  const position = async (id: string) => (await page.request.get(route + "/ubicacion/" + id)).json();
+  try {
+    await db.flight.create({ data: { id: airport, number: "AR1655", origin: "AEP", scheduledAt: now,
+      assignments: { create: { id: assignment, driverId: key, vehicleId: key } } } });
+    await db.reservation.create({ data: { id: airport, passengerId: key + "0", bookingMode: "AIRPORT",
+      code: randomUUID(), shortCode: key.slice(0, 7) + "A", status: "CONFIRMED", totalCents: 1200000,
+      airportDetails: { create: { flightId: airport, direction: "ARRIVAL", flightNumber: "AR1655", serviceDate: now, assignmentId: assignment } } } });
+    expect(await position(airport)).toBeNull();
+    await db.driverVehicleLocation.update({ where: { driverId: key },
+      data: { servicioId: "orden-" + airport + ":" + assignment, recordedAt: new Date() } });
+    expect(await position(airport)).toMatchObject({ lat: -40.15, lng: -71.35 });
+    await db.specialTrip.create({ data: { id: special, contact: email, serviceDate: now, client: "Prueba",
+      currency: "ARS", payments: [], billingMode: "MANUAL", status: "CONFIRMED", legs: [], destinationSearch: "Neuquén",
+      assignments: { create: { id: special, driverId: key, vehicleId: key, startsAt: now, endsAt: new Date(+now + 3600000) } } } });
+    const specialUrl = special + "?tipo=especial";
+    expect(await position(specialUrl)).toBeNull();
+    await db.driverVehicleLocation.update({ where: { driverId: key }, data: { servicioId: "especial-" + special } });
+    expect(await position(specialUrl)).toMatchObject({ lat: -40.15 });
+    expect(await position(airport)).toBeNull();
+    await page.goto(route);
+    await expect(page.getByText("Ver dónde está mi combi")).toHaveCount(2);
+    await db.driverVehicleLocation.update({ where: { driverId: key }, data: { recordedAt: new Date(+now - 100000) } });
+    expect(await position(specialUrl)).toBeNull();
+    await db.specialTrip.update({ where: { id: special }, data: { contact: email.replace("_", "X") } });
+    await db.driverVehicleLocation.update({ where: { driverId: key }, data: { recordedAt: new Date() } });
+    expect(await position(specialUrl)).toBeNull();
+  } finally {
+    await db.specialTrip.deleteMany({ where: { id: special } });
+    await db.reservation.deleteMany({ where: { id: airport } });
+    await db.flight.deleteMany({ where: { id: airport } });
+  }
+});
+
+test("una encuesta privada con puntaje bajo genera un único cupón canjeable por su titular", async ({ page, browser }) => {
+  const adminEmail = "promo-" + email;
+  const password = randomUUID();
+  const source = key + "0";
+  const oldSchedule = await db.schedule.findUniqueOrThrow({ where: { id: key } });
+  const staff = await browser.newContext({ baseURL: base });
+  try {
+    await db.schedule.update({ where: { id: key }, data: {
+      departureAt: new Date(Date.now() - 7200000), arrivalAt: new Date(Date.now() - 3600000) } });
+    await db.passenger.update({ where: { id: source }, data: { phone: "+5492944123456" } });
+    await db.user.create({ data: { email: adminEmail, role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(password, 4) } });
+    const login = await staff.request.post("/api/v1/auth/login", { data: { email: adminEmail, password } });
+    expect(login.ok()).toBe(true);
+    const office = await staff.newPage();
+    await office.goto("/admin/reservas/calificaciones");
+    await office.getByText("Invitar por WhatsApp con un descuento").click();
+    await office.getByLabel("Código corto de reserva").fill(key.slice(0, 7) + "0");
+    await office.getByLabel("Descuento en una excursión (%)").fill("15");
+    await office.getByLabel("Canje hasta", { exact: true }).fill(new Date(Date.now() + 8 * 86400000).toISOString().slice(0, 10).split("-").reverse().join("/"));
+    await office.getByLabel("Canje hasta", { exact: true }).press("Tab");
+    await office.getByRole("checkbox").check();
+    await office.getByRole("button", { name: "Preparar invitación" }).click();
+    const invite = office.getByRole("link", { name: "Abrir WhatsApp" });
+    await expect(invite).toHaveAttribute("href", /^https:\/\/wa.me\/5492944123456/);
+    expect(decodeURIComponent((await invite.getAttribute("href"))!)).not.toContain("Google");
+    await page.context().addCookies([{ name: "araucana_viajero", value: token, url: base }]);
+    await page.goto(route + "?vista=historial");
+    const card = page.locator("article").filter({ hasText: "Servicio público" });
+    await expect(card.getByText(/recibí 15%/)).toBeVisible();
+    await expect(card.getByRole("link", { name: /en Google/ })).toHaveCount(0);
+    await card.getByText("Calificar este viaje").click();
+    for (const field of ["driver", "punctuality", "vehicle", "cleanliness", "valueForMoney"])
+      await card.locator(`label:has(input[name="${field}"][value="1"])`).click();
+    await card.getByRole("button", { name: "Guardar calificación" }).click();
+    await expect(card.getByText(/Tu descuento del 15%/)).toBeVisible();
+    const offer = await db.surveyOffer.findUniqueOrThrow({ where: { reservationId: source } });
+    expect(offer.coupon).toMatch(/^EX-/);
+    const data = { excursionId: key, departureAt: new Date(), passengerCount: 1, totalCents: 400000,
+      code: randomUUID(), shortCode: randomUUID().slice(0, 8), surveyCoupon: offer.coupon!,
+      passenger: { firstName: "Prueba", lastName: "Cupón", documentType: "DNI", documentId: key + "-promo", phone: "123", email } };
+    await expect(createExcursionBooking({ ...data, passenger: { ...data.passenger, email: "otro@example.test" } })).rejects.toBeInstanceOf(InvalidSurveyCoupon);
+    const sales = await Promise.allSettled([createExcursionBooking(data),
+      createExcursionBooking({ ...data, code: randomUUID(), shortCode: randomUUID().slice(0, 8) })]);
+    const successes = sales.filter(result => result.status === "fulfilled");
+    expect(successes).toHaveLength(1);
+    expect(successes[0].value.totalCents).toBe(340000);
+    expect((await db.surveyOffer.findUniqueOrThrow({ where: { id: offer.id } })).discountCents).toBe(60000);
+    await page.reload();
+    await expect(card.getByText("Descuento de excursión utilizado.")).toBeVisible();
+    await office.goto("/admin/reservas/calificaciones");
+    const row = office.getByRole("row").filter({ hasText: "15% · Canjeado" }).filter({ has: office.locator('a[href="/admin/reservas/' + code + '"]') });
+    await expect(row).toHaveCount(1);
+  } finally {
+    await staff.close();
+    const offer = await db.surveyOffer.findUnique({ where: { reservationId: source } });
+    await db.surveyOffer.deleteMany({ where: { reservationId: source } });
+    if (offer?.redeemedBookingId) await db.excursionBooking.deleteMany({ where: { id: offer.redeemedBookingId } });
+    await db.passenger.deleteMany({ where: { documentId: key + "-promo" } });
+    await db.user.deleteMany({ where: { email: adminEmail } });
+    await db.schedule.update({ where: { id: key }, data: { departureAt: oldSchedule.departureAt, arrivalAt: oldSchedule.arrivalAt } });
+  }
+});
+
+test("un correo externo vincula sólo el traslado de su enlace privado y puede cerrar la sesión", async ({
+  page
+}) => {
+  await db.travelerAccount.update({ where: { googleSub: key }, data: { hostedEmail: false } });
+  await page.context().addCookies([{ name: "araucana_viajero", value: token, url: base }]);
+  await page.goto(route);
+  await expect(page.getByRole("link", { name: "Próximos (0)" })).toBeVisible();
+  await page.getByLabel("Enlace de tu reserva").fill("/reservas/" + code);
+  await page.getByRole("button", { name: "Vincular", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Próximos (1)" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Historial (0)" })).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page.getByRole("link", { name: "Contactar a la oficina" })).toBeVisible();
+  expect(await db.travelerSession.count({ where: { tokenHash } })).toBe(0);
+});

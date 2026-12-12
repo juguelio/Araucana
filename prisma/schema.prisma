@@ -903,6 +903,10 @@ model AgencyMovement {
 }
 
 model Reservation {
+  surveyOffer   SurveyOffer?
+  travelerClaims TravelerClaim[]
+  review        TripReview?
+  serviceRating Int?
   id          String     @id @default(cuid())
   code        String     @unique
   // Código corto para dictar, imprimir y buscar en el panel (issue #75). No es una capability:
@@ -1354,6 +1358,10 @@ model ExcursionDeparture {
 /// Venta de una excursión (issue #110). El cliente pidió que la planilla de la excursión tenga la
 /// misma forma que la orden de servicio del chofer, con la columna «Derivado por».
 model ExcursionBooking {
+  surveyOffer   SurveyOffer? @relation("SurveySource")
+  redeemedOffer SurveyOffer? @relation("SurveyRedemption")
+  review        TripReview?
+  serviceRating Int?
   id             String    @id @default(cuid())
   /// Mismo formato que las reservas de traslado (`ARC-2611-…`), para buscarla y dictarla.
   code           String    @unique
@@ -1630,4 +1638,70 @@ model CashHandover {
   receivingNote String    @default("")
 
   @@index([createdAt])
+}
+
+model TravelerAccount {
+  googleSub     String   @id
+  email         String
+  name          String?
+  offersEmail   String?
+  offersSince   DateTime?
+  createdAt     DateTime @default(now())
+  hostedEmail   Boolean
+  claims        TravelerClaim[]
+  sessions      TravelerSession[]
+}
+
+model TravelerSession {
+  tokenHash String @id
+  googleSub String
+  account   TravelerAccount @relation(fields: [googleSub], references: [googleSub], onDelete: Cascade)
+  email     String
+  expiresAt DateTime
+  @@index([googleSub])
+  @@index([expiresAt])
+}
+
+model TravelerClaim {
+  googleSub String
+  reservationId String
+  account TravelerAccount @relation(fields: [googleSub], references: [googleSub], onDelete: Cascade)
+  reservation Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  @@id([googleSub, reservationId])
+}
+
+model TripReview {
+  id                 String            @id @default(cuid())
+  reservationId      String?           @unique
+  reservation        Reservation?      @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  excursionBookingId String?           @unique
+  excursionBooking   ExcursionBooking? @relation(fields: [excursionBookingId], references: [id], onDelete: Cascade)
+  driver             Int               @db.SmallInt
+  punctuality        Int               @db.SmallInt
+  vehicle            Int               @db.SmallInt
+  cleanliness        Int               @db.SmallInt
+  valueForMoney      Int?              @db.SmallInt
+  comment            String?           @db.VarChar(500)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([updatedAt, id])
+}
+
+model SurveyOffer {
+  id                 String            @id @default(cuid())
+  reservationId      String?           @unique
+  reservation        Reservation?      @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  excursionBookingId String?           @unique
+  excursionBooking   ExcursionBooking? @relation("SurveySource", fields: [excursionBookingId], references: [id], onDelete: Restrict)
+  recipientEmail     String
+  authorizedPhone    String
+  createdById        String
+  createdAt          DateTime          @default(now())
+  percent            Int               @db.SmallInt
+  expiresAt          DateTime
+  coupon             String?           @unique
+  redeemedBookingId  String?           @unique
+  redeemedBooking    ExcursionBooking? @relation("SurveyRedemption", fields: [redeemedBookingId], references: [id], onDelete: Restrict)
+  discountCents      Int?
 }

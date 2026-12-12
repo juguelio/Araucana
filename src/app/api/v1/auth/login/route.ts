@@ -5,6 +5,7 @@ import { handleApiError, jsonError } from "@/lib/api/responses";
 import { AuthenticationError, createSessionForCredentials } from "@/lib/auth/service";
 import { recordAuditBestEffort, requestOrigin } from "@/lib/audit/record";
 import { prisma } from "@/lib/db/prisma";
+import { closeTravelerSession } from "@/lib/traveler/session";
 import { setSessionCookie } from "@/lib/auth/cookie";
 
 const loginSchema = z.object({
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
       ...requestOrigin(request)
     });
     const response = NextResponse.json({ token: session.token, expiresAt: session.expiresAt.toISOString(), user: session.user, isActive: session.isActive });
+    if (request.headers.has("cookie")) await closeTravelerSession();
     setSessionCookie(response, session);
     return response;
   } catch (error) {

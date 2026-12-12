@@ -13,14 +13,13 @@ export default async function LoginPage() {
     <main className="page-shell section">
       <div className="split">
         <div>
-          <p className="eyebrow">Administracion</p>
-          <h1 className="section-title">Entrar a la cabina Araucana.</h1>
-            <p className="lead">
-              Gestion de rutas, horarios, reservas y pasajeros para una empresa
-              de turismo y transporte. La web y las apps usan la misma API.
-            </p>
+          <h1 className="section-title">Entrar a La Araucana</h1>
+          <p className="lead">Consultá tus reservas y boletos con el correo que usaste al reservar. Si sos del equipo, ingresá con tu cuenta de trabajo para abrir tu panel.</p>
         </div>
+        <div>
           <LoginForm googleLoginEnabled={isGoogleLoginConfigured()} />
+          <p><a href="/mis-viajes">Ayuda para consultar mis viajes</a></p>
+        </div>
       </div>
     </main>
   );

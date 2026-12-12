@@ -105,9 +105,15 @@ export function VentaDeExcursionForm({ excursiones, bookingCode, porDefecto }: {
       <div className="admin-form-grid">
         <CurrencyField label="Moneda del precio" name="currency" key={excursionId} defaultValue={excursion?.currency} />
         <label>
-          Importe total
+          Importe total antes de descuentos
           <input name="total" inputMode="decimal" placeholder="0,00" required />
           <FieldError id="total-error" message={state.fieldErrors.total} />
+        </label>
+        <label>
+          Cupón de encuesta (opcional)
+          <input name="surveyCoupon" placeholder="EX-…" maxLength={19} />
+          <small>Aplicá el cupón al importe total usando el email del titular.</small>
+          <FieldError id="surveyCoupon-error" message={state.fieldErrors.surveyCoupon} />
         </label>
         <label>
           Derivado por (opcional)

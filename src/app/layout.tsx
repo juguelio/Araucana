@@ -10,6 +10,8 @@ import { WebVitals } from "@/components/web-vitals";
 import { currentPath, getI18n } from "@/i18n/server";
 import { LOCALE_TAGS, localizePath, type Locale } from "@/i18n/config";
 import { getAppUserFromToken } from "@/lib/auth/service";
+import { currentTraveler } from "@/lib/traveler/session";
+import { getDefaultPathForRole } from "@/lib/auth/roles";
 import { SearchableSelects } from "@/components/searchable-selects";
 import { OFFLINE_ADMIN_PATH } from "@/lib/admin-offline/session";
 import "./globals.css";
@@ -44,9 +46,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <TemporalLocaleProvider locale={locale}>{children}</TemporalLocaleProvider>
     </body></html>;
   }
-  const user = await getAppUserFromToken();
+  const [user, traveler] = await Promise.all([getAppUserFromToken(), currentTraveler()]);
   const nav = dict.nav;
-  const accountName = user?.name?.trim() || user?.email;
+  const account = user && !(traveler && user.role === "USER")
+    ? { label: { es: "Mi cuenta", en: "My account", pt: "Minha conta" }[locale],
+        href: !user.isActive ? "/acceso-pendiente" : user.role === "USER" ? "/perfil" : getDefaultPathForRole(user.role) }
+    : traveler
+      ? { label: { es: "Mis viajes", en: "My trips", pt: "Minhas viagens" }[locale], href: "/mis-viajes" }
+      : { label: { es: "Entrar", en: "Sign in", pt: "Entrar" }[locale], href: "/login" };
   const links = [
     { label: nav.home, href: "/" },
     { label: nav.transfers, href: "/reservar" },
@@ -76,16 +83,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             </div>
             <div className="nav-actions">
               <LanguageSwitcher label={dict.lang.label} switchTo={dict.lang.switchTo} />
-              {user ? (
-                <Link className="nav-account" href="/perfil" aria-label={`${nav.profile}: ${accountName}`}>
-                  {accountName}
-                </Link>
-              ) : (
-                <a className="nav-account" href="/login">{nav.login}</a>
-              )}
+              <Link className="nav-account" href={account.href}>{account.label}</Link>
               {/* El llamado a vender va siempre a la vista, en todas las páginas (11-dic). */}
               <Link className="nav-reservar" href={localizePath("/reservar", locale)} prefetch={true}>{dict.services.book}</Link>
-              <MobileNav items={[...links.map((link) => ({ label: link.label, href: localizePath(link.href, locale) })), user ? { label: accountName ?? nav.profile, href: "/perfil" } : { label: nav.login, href: "/login" }]} labels={{ open: nav.menuOpen, close: nav.menuClose, menu: nav.menuLabel, whatsapp: "WhatsApp", language: dict.lang.label, switchTo: dict.lang.switchTo }} />
+              <MobileNav items={[...links.map((link) => ({ label: link.label, href: localizePath(link.href, locale) })), account]} labels={{ open: nav.menuOpen, close: nav.menuClose, menu: nav.menuLabel, whatsapp: "WhatsApp", language: dict.lang.label, switchTo: dict.lang.switchTo }} />
             </div>
           </nav>
         </header>

@@ -55,6 +55,7 @@ export default async function ProfilePage() {
         )}
       </div>
       <div className="profile-actions">
+        <Link className="ghost-button" href="/mis-viajes">Mis viajes y boletos</Link>
         {user.isActive && account.employee && <Link className="ghost-button" href={EMPLOYEE_REPORT_PATH}>Mis jornadas</Link>}
         {panelPath !== "/" ? (
           <Link className="button" href={panelPath}>{user.isActive ? "Ir al panel" : "Ver estado de acceso"}</Link>

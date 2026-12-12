@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { closeTravelerSession } from "@/lib/traveler/session";
 import { handleApiError } from "@/lib/api/responses";
 import { clearSessionCookie } from "@/lib/auth/cookie";
 import { deleteSessionByToken, getAppUserFromToken, getTokenFromRequest } from "@/lib/auth/service";
@@ -10,7 +11,7 @@ export async function POST(request: Request) {
     const token = getTokenFromRequest(request);
     // Se lee antes de borrar la sesión: después ya no se sabe de quién era.
     const user = await getAppUserFromToken(token).catch(() => null);
-    await deleteSessionByToken(token);
+    await Promise.all([deleteSessionByToken(token), closeTravelerSession()]);
     if (user) {
       await recordAuditBestEffort(prisma, {
         actor: user,

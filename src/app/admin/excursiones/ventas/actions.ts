@@ -11,7 +11,7 @@ import { errorState, type AdminFormState } from "@/app/admin/form-state";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { isPrivateReservationCode, createReservationShortCode } from "@/lib/booking/codes";
 import { passengerDocumentError, normalizePassengerDocument, normalizePassengerPhone } from "@/lib/booking/passenger-contact";
-import { createExcursionBooking } from "@/lib/excursions/booking-repository";
+import { createExcursionBooking, InvalidSurveyCoupon } from "@/lib/excursions/booking-repository";
 import { readForAudit, recordEntityAuditAfterCommit } from "@/lib/audit/entity";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { prisma } from "@/lib/db/prisma";
@@ -99,6 +99,7 @@ export async function crearVentaDeExcursionAction(bookingCode: string, _state: A
     return errorState("Revisá los campos marcados.", { date: "La fecha y la hora de salida no son válidas." });
   }
 
+  const surveyCoupon = String(form.get("surveyCoupon") ?? "").trim().toUpperCase();
   let creada;
   try {
     creada = await createExcursionBooking({
@@ -106,6 +107,7 @@ export async function crearVentaDeExcursionAction(bookingCode: string, _state: A
       departureAt,
       passengerCount: data.passengerCount,
       totalCents: data.total,
+      surveyCoupon,
       currency: data.currency,
       referredBy: data.referredBy,
       notes: data.notes,
@@ -122,10 +124,11 @@ export async function crearVentaDeExcursionAction(bookingCode: string, _state: A
       }
     });
   } catch (error) {
-    if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
+    if (error instanceof InvalidSurveyCoupon || (error && typeof error === "object" && "code" in error && error.code === "P2002")) {
       const saved = await prisma.excursionBooking.findUnique({ where: { code: bookingCode }, select: { shortCode: true, departureAt: true } });
       if (saved) return abrirVentaGuardada(argentinaDateKey(saved.departureAt), saved.shortCode);
     }
+    if (error instanceof InvalidSurveyCoupon) return errorState(error.message, { surveyCoupon: error.message });
     return errorState("No pudimos guardar la venta. Intentá nuevamente.");
   }
   const excursion = await readForAudit(() => prisma.excursion.findUnique({ where: { id: data.excursionId }, select: { name: true } }));
@@ -133,7 +136,7 @@ export async function crearVentaDeExcursionAction(bookingCode: string, _state: A
     actor, entity: "EXCURSION", entityLabel: `${excursion?.name ?? "Excursión"} · venta ${creada.shortCode}`,
     summary: `Venta de excursión registrada para ${data.firstName} ${data.lastName}.`,
     after: {
-      departureAt, passengerCount: data.passengerCount, totalCents: data.total, currency: creada.currency,
+      departureAt, passengerCount: data.passengerCount, totalCents: creada.totalCents, ...(surveyCoupon && { descuentoCentavos: data.total - creada.totalCents }), currency: creada.currency,
       referredBy: data.referredBy || null, notes: data.notes || null
     }
   });

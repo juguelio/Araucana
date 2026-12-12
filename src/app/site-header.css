@@ -54,3 +54,5 @@ body:not(:has(.admin-layout)) .site-header .weather-chip-text { color: #4b5d57; 
   body:not(:has(.admin-layout)) .nav-actions { gap: 6px; }
   body:not(:has(.admin-layout)) .nav-reservar { padding: 9px 12px; }
 }
+
+body:not(:has(.admin-layout)) .mobile-navigation { max-height: calc(100dvh - 92px); overflow-y: auto; }
