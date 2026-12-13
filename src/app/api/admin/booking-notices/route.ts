@@ -1,10 +1,13 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { requireReservationsUser } from "@/lib/auth/service";
+import { isSuperAdminRole, type AppRole } from "@/lib/auth/roles";
 import { handleApiError, jsonError } from "@/lib/api/responses";
 import type { BookingNotice, BookingNoticeFeed } from "@/lib/booking/notices";
 
 const select = {
   id: true, createdAt: true, name: true, email: true, message: true,
+  feedbackTicket: { select: { id: true, authorName: true, title: true } },
   reservation: { select: {
     bookingMode: true, code: true, shortCode: true, passengerCount: true, dropoffStop: true,
     passenger: { select: { firstName: true, lastName: true } },
@@ -12,15 +15,23 @@ const select = {
   } }
 } as const;
 
-function list(userId: string, read: boolean) {
+function noticeAudience(role: AppRole) {
+  return isSuperAdminRole(role) ? {} : { feedbackTicketId: null };
+}
+
+function list(where: Prisma.BookingNoticeWhereInput) {
   return prisma.bookingNotice.findMany({
-    where: { reads: read ? { some: { userId } } : { none: { userId } } },
+    where,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 20, select
   });
 }
 
 function present(row: Awaited<ReturnType<typeof list>>[number]): BookingNotice {
   const base = { id: row.id, createdAt: row.createdAt.toISOString() };
+  if (row.feedbackTicket) {
+    const { id: ticketId, authorName: name, title } = row.feedbackTicket;
+    return { ...base, kind: "feedback", ticketId, name, title };
+  }
   const r = row.reservation;
   if (!r) return { ...base, kind: "inquiry", name: row.name!, email: row.email!, message: row.message! };
   return {
@@ -32,9 +43,11 @@ function present(row: Awaited<ReturnType<typeof list>>[number]): BookingNotice {
 
 export async function GET(request: Request) {
   try {
-    const { id } = await requireReservationsUser(request);
+    const { id, role } = await requireReservationsUser(request);
+    const audience = noticeAudience(role);
+    const unread = { ...audience, reads: { none: { userId: id } } };
     const [pending, recent, pendingCount] = await prisma.$transaction([
-      list(id, false), list(id, true), prisma.bookingNotice.count({ where: { reads: { none: { userId: id } } } })
+      list(unread), list({ ...audience, reads: { some: { userId: id } } }), prisma.bookingNotice.count({ where: unread })
     ], { isolationLevel: "RepeatableRead" });
     const feed: BookingNoticeFeed = { userId: id, pending: pending.map(present), recent: recent.map(present), pendingCount };
     return Response.json(feed, { headers: { "Cache-Control": "private, no-store" } });
@@ -45,14 +58,22 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const { id: userId } = await requireReservationsUser(request);
+    const { id: userId, role } = await requireReservationsUser(request);
     const payload = await request.json().catch(() => null);
-    if (typeof payload?.noticeId !== "string" || payload.noticeId.length > 100) {
+    const noticeId: unknown = payload?.noticeId;
+    if (typeof noticeId !== "string" || noticeId.length > 100) {
       return jsonError("INVALID_NOTICE", "Aviso inválido.", 422);
     }
-    await prisma.bookingNoticeRead.createMany({ data: [{ userId, noticeId: payload.noticeId }], skipDuplicates: true });
+    await prisma.bookingNotice.update({
+      where: { id: noticeId, AND: noticeAudience(role) },
+      data: { reads: { createMany: { data: [{ userId }], skipDuplicates: true } } },
+      select: { id: true }
+    });
     return new Response(null, { status: 204 });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      return jsonError("NOTICE_NOT_FOUND", "Aviso no encontrado.", 404);
+    }
     return handleApiError(error);
   }
 }

@@ -10,9 +10,11 @@ import { recordAudit } from "@/lib/audit/record";
 import { getCurrentAdminOrRedirect, getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import type { AppUser } from "@/lib/auth/service";
 import { prisma } from "@/lib/db/prisma";
+import { prepareFeedbackAttachments } from "@/lib/feedback/attachments";
+import { prepareFeedbackImages } from "@/lib/feedback/images";
 import {
-  FeedbackImageError, feedbackImageKey, prepareFeedbackImages, removeFeedbackImages, storeFeedbackImage
-} from "@/lib/feedback/images";
+  FeedbackFileError, removeFeedbackFiles, storeFeedbackFiles, type StoredFeedbackFile
+} from "@/lib/feedback/storage";
 import {
   feedbackAuthorName, feedbackLinksLimit, feedbackPath, feedbackScope, feedbackStatuses, feedbackTextLimit,
   feedbackTicketPath, feedbackTitleLimit, normalizeFeedbackSourcePath
@@ -35,6 +37,11 @@ function refreshTicket(id: string) {
   revalidatePath(feedbackTicketPath(id));
 }
 
+function selectedFiles(form: FormData, field: string) {
+  // El campo multipart vacío puede llegar como un File sin contenido.
+  return form.getAll(field).filter((value): value is File => value instanceof File && value.size > 0);
+}
+
 export async function createFeedbackTicket(_previous: AdminFormState, form: FormData) {
   const user = await getCurrentOfficeUserOrRedirect();
   const id = requestId.safeParse(form.get("requestId"));
@@ -45,21 +52,34 @@ export async function createFeedbackTicket(_previous: AdminFormState, form: Form
   const sourcePath = typeof rawSource === "string" ? normalizeFeedbackSourcePath(rawSource) : null;
   if (rawSource !== null && !sourcePath) return errorState("No pudimos reconocer la página de origen. Volvé a abrir el formulario.");
 
+  const findSavedTicket = () => prisma.feedbackTicket.findFirst({
+    where: { id: id.data, authorId: user.id }, select: { attachments: { select: { storageKey: true } } }
+  });
+  let attachments: StoredFeedbackFile[] = [];
+  let savingTicket = false;
   try {
-    await prisma.$transaction(async (tx) => {
-      const ticket = await tx.feedbackTicket.create({
-        data: { id: id.data, authorId: user.id, authorName: feedbackAuthorName(user), ...fields.data, sourcePath }
+    if (!(await findSavedTicket())) {
+      attachments = await storeFeedbackFiles(await prepareFeedbackAttachments(selectedFiles(form, "attachments")));
+      savingTicket = true;
+      await prisma.$transaction(async (tx) => {
+        const ticket = await tx.feedbackTicket.create({
+          data: {
+            id: id.data, authorId: user.id, authorName: feedbackAuthorName(user), ...fields.data, sourcePath,
+            attachments: { create: attachments }, notice: { create: {} }
+          }
+        });
+        await recordAudit(tx, {
+          actor: user, action: "CREATE", entity: "FEEDBACK_TICKET", entityId: ticket.id, entityLabel: ticket.title,
+          summary: "Creó el ticket.", changes: diffRecords(null, { ...fields.data, status: ticket.status })
+        });
       });
-      await recordAudit(tx, {
-        actor: user, action: "CREATE", entity: "FEEDBACK_TICKET", entityId: ticket.id, entityLabel: ticket.title,
-        summary: "Creó el ticket.", changes: diffRecords(null, { ...fields.data, status: ticket.status })
-      });
-    });
+    }
   } catch (error) {
-    const existing = await prisma.feedbackTicket.findFirst({
-      where: { id: id.data, authorId: user.id }, select: { id: true }
-    }).catch(() => null);
+    // Antes de limpiar una subida, verificá si el ticket se confirmó pese a un error de conexión.
+    const existing = savingTicket ? await findSavedTicket().catch(() => undefined) : null;
+    if (existing !== undefined) await removeFeedbackFiles(attachments, existing?.attachments);
     if (!existing) {
+      if (error instanceof FeedbackFileError) return errorState("Revisá los archivos adjuntos.", { attachments: error.message });
       console.error("No se pudo crear el ticket de mejora", error);
       return errorState("No pudimos crear el ticket. Volvé a intentar.");
     }
@@ -143,26 +163,18 @@ export async function addFeedbackComment(id: string, _previous: AdminFormState, 
   if (!body.success) return errorState("Revisá el comentario.", { body: "Escribí hasta 5.000 caracteres." });
   const links = parseLinks(form.get("links"));
   if (!links) return errorState("Revisá los enlaces.", { links: "Agregá hasta 5 enlaces completos (http:// o https://), uno por línea." });
-  // El campo multipart vacío puede llegar como un File sin contenido.
-  const files = form.getAll("images").filter((value): value is File => value instanceof File && value.size > 0);
+  const files = selectedFiles(form, "images");
   if (!body.data && !links.length && !files.length) return errorState("Escribí un comentario o agregá un enlace o una imagen.");
 
   const findSavedComment = () => prisma.feedbackComment.findFirst({
     where: { id: commentId.data, ticketId: id, authorId: user.id },
     select: { images: { select: { storageKey: true } } }
   });
-  const keys: string[] = [];
+  let storedImages: StoredFeedbackFile[] = [];
   let savingComment = false;
   try {
     if (!(await findSavedComment())) {
-      const prepared = await prepareFeedbackImages(files);
-      const images: { storageKey: string; fileName: string }[] = [];
-      for (const image of prepared) {
-        const storageKey = feedbackImageKey();
-        keys.push(storageKey);
-        await storeFeedbackImage(storageKey, image.bytes);
-        images.push({ storageKey, fileName: image.fileName });
-      }
+      storedImages = await storeFeedbackFiles(await prepareFeedbackImages(files));
       savingComment = true;
       const saved = await prisma.$transaction(async (tx) => {
         const updated = await tx.feedbackTicket.updateMany({ where, data: { updatedAt: new Date() } });
@@ -170,13 +182,14 @@ export async function addFeedbackComment(id: string, _previous: AdminFormState, 
         await tx.feedbackComment.create({
           data: {
             id: commentId.data, ticketId: id, authorId: user.id, authorName: feedbackAuthorName(user),
-            body: body.data, links, images: { create: images }
+            body: body.data, links,
+            images: { create: storedImages.map(({ storageKey, fileName }) => ({ storageKey, fileName })) }
           }
         });
         return true;
       });
       if (!saved) {
-        await removeFeedbackImages(keys);
+        await removeFeedbackFiles(storedImages);
         return errorState("El ticket ya no está disponible.");
       }
     }
@@ -184,12 +197,9 @@ export async function addFeedbackComment(id: string, _previous: AdminFormState, 
     // El intento puede haberse confirmado antes de perder la conexión. Conservá sus imágenes
     // hasta comprobar si quedaron referenciadas.
     const existing = savingComment ? await findSavedComment().catch(() => undefined) : null;
-    if (existing !== undefined) {
-      const savedKeys = new Set(existing?.images.map((image) => image.storageKey));
-      await removeFeedbackImages(keys.filter((key) => !savedKeys.has(key)));
-    }
+    if (existing !== undefined) await removeFeedbackFiles(storedImages, existing?.images);
     if (!existing) {
-      if (error instanceof FeedbackImageError) return errorState(error.message);
+      if (error instanceof FeedbackFileError) return errorState(error.message);
       console.error("No se pudo publicar el comentario del ticket de mejora", error);
       return errorState("No pudimos publicar el comentario. Volvé a intentar.");
     }

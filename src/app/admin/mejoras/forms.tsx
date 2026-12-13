@@ -1,15 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useEffect, useRef, type ChangeEvent } from "react";
 import type { FeedbackTicketStatus } from "@prisma/client";
 import { AdminFormAlert, FieldError } from "@/app/admin/form-ui";
 import { initialAdminFormState, type AdminFormState } from "@/app/admin/form-state";
 import { receiptAccept } from "@/lib/payments/receipt-validation";
 import {
-  feedbackImageSizeError, feedbackImagesLimit, feedbackImagesTotalMB, feedbackLinksLimit,
+  feedbackFileSizeError, feedbackFilesLimit, feedbackFilesTotalMB, feedbackLinksLimit,
   feedbackStatusLabels, feedbackStatuses, feedbackTextLimit, feedbackTitleLimit
 } from "@/lib/feedback/tickets";
+
+const imageAccept = receiptAccept.replace("application/pdf,", "");
+const attachmentAccept = `${receiptAccept},.pdf,.xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`;
+
+function validateFileSelection({ currentTarget }: ChangeEvent<HTMLInputElement>) {
+  currentTarget.setCustomValidity(feedbackFileSizeError(Array.from(currentTarget.files ?? [])) ?? "");
+  currentTarget.reportValidity();
+}
 
 type TicketAction = (state: AdminFormState, data: FormData) => Promise<AdminFormState>;
 type TicketFormProps = { action: TicketAction } & (
@@ -22,7 +30,7 @@ type TicketFormProps = { action: TicketAction } & (
 
 export function TicketForm({ action, cancelHref, onCancel, requestId, sourcePath, ticket }: TicketFormProps) {
   const [state, submit, pending] = useActionState(action, initialAdminFormState);
-  const { title, description } = state.fieldErrors;
+  const { title, description, attachments } = state.fieldErrors;
   return (
     <form className="admin-form-grid feedback-form" action={submit} onSubmit={(event) => {
       event.preventDefault();
@@ -44,6 +52,18 @@ export function TicketForm({ action, cancelHref, onCancel, requestId, sourcePath
           aria-invalid={Boolean(description)} aria-describedby={description ? "feedback-description-error" : undefined} />
         <FieldError id="feedback-description-error" message={description} />
       </label>
+      {requestId && (
+        <div className="feedback-field">
+          <label htmlFor="feedback-attachments-input">Archivos adjuntos</label>
+          <input id="feedback-attachments-input" type="file" name="attachments" accept={attachmentAccept} multiple
+            onChange={validateFileSelection} aria-invalid={Boolean(attachments)}
+            aria-describedby={attachments ? "feedback-attachments-help feedback-attachments-error" : "feedback-attachments-help"} />
+          <small id="feedback-attachments-help">
+            Imágenes, Excel (.xlsx o .xls) y PDF. Hasta {feedbackFilesLimit} archivos y {feedbackFilesTotalMB} MB en total.
+          </small>
+          <FieldError id="feedback-attachments-error" message={attachments} />
+        </div>
+      )}
       <div className="inline-actions">
         <button type="submit" className="button" disabled={pending}>
           {pending ? "Guardando…" : ticket ? "Guardar cambios" : "Crear ticket"}
@@ -74,8 +94,6 @@ export function FeedbackStatusForm({ action, status }: { action: TicketAction; s
     </form>
   );
 }
-
-const imageAccept = receiptAccept.replace("application/pdf,", "");
 
 export function FeedbackCommentForm({ action, requestId }: { action: TicketAction; requestId: string }) {
   const form = useRef<HTMLFormElement>(null);
@@ -114,12 +132,9 @@ export function FeedbackCommentForm({ action, requestId }: { action: TicketActio
       <div className="feedback-field">
         <label htmlFor="feedback-images-input">Imágenes</label>
         <input id="feedback-images-input" type="file" name="images" accept={imageAccept} multiple
-          aria-describedby="feedback-images-help" onChange={({ currentTarget }) => {
-            currentTarget.setCustomValidity(feedbackImageSizeError(Array.from(currentTarget.files ?? [])) ?? "");
-            currentTarget.reportValidity();
-          }} />
+          aria-describedby="feedback-images-help" onChange={validateFileSelection} />
         <small id="feedback-images-help">
-          Hasta {feedbackImagesLimit} imágenes y {feedbackImagesTotalMB} MB en total. JPG, PNG, WEBP o HEIC/HEIF.
+          Hasta {feedbackFilesLimit} imágenes y {feedbackFilesTotalMB} MB en total. JPG, PNG, WEBP o HEIC/HEIF.
         </small>
       </div>
       <div>

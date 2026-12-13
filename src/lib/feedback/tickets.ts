@@ -15,14 +15,14 @@ export const feedbackStatusLabels: Record<FeedbackTicketStatus, string> = {
 export const feedbackTitleLimit = 160;
 export const feedbackTextLimit = 5000;
 export const feedbackLinksLimit = 5;
-export const feedbackImagesLimit = 5;
-export const feedbackImagesTotalMB = 4;
+export const feedbackFilesLimit = 5;
+export const feedbackFilesTotalMB = 4;
 
-export function feedbackImageSizeError(files: readonly Pick<File, "size">[]) {
-  if (files.some((file) => file.size === 0)) return "Una de las imágenes está vacía. Volvé a elegirla.";
+export function feedbackFileSizeError(files: readonly Pick<File, "size">[]) {
+  if (files.some((file) => file.size === 0)) return "Uno de los archivos está vacío. Volvé a elegirlo.";
   const total = files.reduce((bytes, file) => bytes + file.size, 0);
-  if (files.length > feedbackImagesLimit || total > feedbackImagesTotalMB * 1024 * 1024) {
-    return `Elegí hasta ${feedbackImagesLimit} imágenes que pesen ${feedbackImagesTotalMB} MB en total como máximo.`;
+  if (files.length > feedbackFilesLimit || total > feedbackFilesTotalMB * 1024 * 1024) {
+    return `Elegí hasta ${feedbackFilesLimit} archivos que pesen ${feedbackFilesTotalMB} MB en total como máximo.`;
   }
   return null;
 }

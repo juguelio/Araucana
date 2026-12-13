@@ -7,7 +7,7 @@ export default async function ConsultaWeb({ params }: { params: Promise<{ id: st
   const user = await getCurrentReservationsUserOrRedirect();
   const { id } = await params;
   const inquiry = await prisma.bookingNotice.findFirst({
-    where: { id, reservationId: null },
+    where: { id, reservationId: null, feedbackTicketId: null },
     select: { name: true, email: true, message: true }
   });
   if (!inquiry?.email) notFound();

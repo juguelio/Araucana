@@ -1590,16 +1590,18 @@ model AdminOfflineOperation {
   createdAt   DateTime @default(now())
 }
 
-// Una reserva enlaza su ficha; una consulta conserva los datos que envió el pasajero.
+// Avisos del panel: una reserva o un ticket enlazan su ficha, y una consulta conserva su mensaje.
 model BookingNotice {
-  id            String       @id @default(cuid())
-  reservationId String?      @unique
-  reservation   Reservation? @relation(fields: [reservationId], references: [id], onDelete: Cascade)
-  name          String?
-  email         String?
-  message       String?
-  createdAt     DateTime     @default(now())
-  reads         BookingNoticeRead[]
+  id               String          @id @default(cuid())
+  reservationId    String?         @unique
+  reservation      Reservation?    @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  feedbackTicketId String?         @unique
+  feedbackTicket   FeedbackTicket? @relation(fields: [feedbackTicketId], references: [id], onDelete: Cascade)
+  name             String?
+  email            String?
+  message          String?
+  createdAt        DateTime        @default(now())
+  reads            BookingNoticeRead[]
 
   @@index([createdAt, id])
 }
@@ -1742,9 +1744,22 @@ model FeedbackTicket {
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt
   comments    FeedbackComment[]
+  notice      BookingNotice?
+  attachments FeedbackAttachment[]
 
   @@index([updatedAt, id])
   @@index([authorId, updatedAt, id])
+}
+
+model FeedbackAttachment {
+  id          String         @id @default(cuid())
+  ticketId    String
+  ticket      FeedbackTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  fileName    String
+  contentType String
+  storageKey  String         @unique
+
+  @@index([ticketId, id])
 }
 
 model FeedbackComment {

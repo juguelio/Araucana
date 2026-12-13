@@ -12,9 +12,8 @@
 .dialog[open] { display: flex; flex-direction: column; }
 .dialog::backdrop { background: rgb(13 38 34 / 58%); backdrop-filter: blur(3px); }
 .header { display: flex; align-items: center; justify-content: space-between; padding: 24px; color: white; background: var(--primary-deep); }
-.eyebrow, .kind { font-size: 11px; letter-spacing: .09em; font-weight: 700; text-transform: uppercase; }
-.eyebrow { color: #cfdfd7; }
-.header h2 { color: inherit; font: 500 34px/1.15 var(--display); margin: 4px 0 0; }
+.kind { font-size: 11px; letter-spacing: .09em; font-weight: 700; text-transform: uppercase; }
+.header h2 { color: inherit; font: 500 34px/1.15 var(--display); margin: 0; }
 .close { width: 42px; height: 42px; flex-shrink: 0; color: white; background: transparent; border: 1px solid #ffffff55; border-radius: 50%; font-size: 25px; }
 .switcher { display: flex; gap: 16px; padding: 0 22px; border-bottom: 1px solid var(--line); }
 .switcher button { padding: 15px 0 12px; background: transparent; border: 0; border-bottom: 3px solid transparent; color: var(--ink-soft); font-size: 13px; }

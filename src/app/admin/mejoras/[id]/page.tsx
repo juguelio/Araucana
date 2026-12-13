@@ -8,6 +8,7 @@ import { formatAuditDate } from "@/lib/audit/labels";
 import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { isAdminRole } from "@/lib/auth/roles";
 import { prisma } from "@/lib/db/prisma";
+import { feedbackContentTypes } from "@/lib/feedback/storage";
 import { feedbackPath, feedbackScope, feedbackStatusLabels, feedbackTicketPath } from "@/lib/feedback/tickets";
 import { addFeedbackComment, changeFeedbackStatus } from "../actions";
 import { FeedbackCommentForm, FeedbackStatusForm } from "../forms";
@@ -24,6 +25,25 @@ function TicketTime({ date }: { date: Date }) {
   return <time dateTime={date.toISOString()}>{formatAuditDate(date)}</time>;
 }
 
+function FeedbackImages({ images, baseHref }: { images: { id: string; fileName: string }[]; baseHref: string }) {
+  if (!images.length) return null;
+  return (
+    <ul className="feedback-images">
+      {images.map((image) => {
+        const imageHref = `${baseHref}/${image.id}`;
+        return (
+          <li key={image.id}>
+            <a href={imageHref} target="_blank" rel="noopener noreferrer">
+              <img src={imageHref} alt={image.fileName} loading="lazy" />
+              <span>{image.fileName}</span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export default async function FeedbackTicketPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentOfficeUserOrRedirect();
   const { id } = await params;
@@ -31,6 +51,7 @@ export default async function FeedbackTicketPage({ params }: { params: Promise<{
     where: { id, ...feedbackScope(user) },
     select: {
       title: true, description: true, sourcePath: true, status: true, version: true, authorName: true, createdAt: true,
+      attachments: { orderBy: { id: "asc" }, select: { id: true, fileName: true, contentType: true } },
       comments: {
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         select: {
@@ -48,6 +69,9 @@ export default async function FeedbackTicketPage({ params }: { params: Promise<{
     select: { id: true, createdAt: true, actorName: true, actorEmail: true, summary: true, changes: true }
   });
   const href = feedbackTicketPath(id);
+  const attachmentHref = `${href}/adjuntos`;
+  const attachedImages = ticket.attachments.filter((file) => file.contentType === feedbackContentTypes.webp);
+  const documents = ticket.attachments.filter((file) => file.contentType !== feedbackContentTypes.webp);
 
   return (
     <AdminShell role={user.role} title={ticket.title} eyebrow="Ticket de mejora" action={
@@ -67,6 +91,21 @@ export default async function FeedbackTicketPage({ params }: { params: Promise<{
             </dl>
           )}
           <p className="feedback-text">{ticket.description}</p>
+          {ticket.attachments.length > 0 && (
+            <div className="feedback-attachments">
+              <h3>Archivos adjuntos</h3>
+              <FeedbackImages images={attachedImages} baseHref={attachmentHref} />
+              {documents.length > 0 && (
+                <ul className="feedback-links">
+                  {documents.map((file) => (
+                    <li key={file.id}>
+                      <a href={`${attachmentHref}/${file.id}`} download={file.fileName}>{file.fileName}</a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </section>
 
         <section className="plain-card admin-section feedback-card feedback-review" aria-labelledby="feedback-review">
@@ -94,21 +133,7 @@ export default async function FeedbackTicketPage({ params }: { params: Promise<{
                       ))}
                     </ul>
                   )}
-                  {comment.images.length > 0 && (
-                    <ul className="feedback-images">
-                      {comment.images.map((image) => {
-                        const imageHref = `${href}/imagenes/${image.id}`;
-                        return (
-                          <li key={image.id}>
-                            <a href={imageHref} target="_blank" rel="noopener noreferrer">
-                              <img src={imageHref} alt={image.fileName} loading="lazy" />
-                              <span>{image.fileName}</span>
-                            </a>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
+                  <FeedbackImages images={comment.images} baseHref={`${href}/imagenes`} />
                 </li>
               ))}
             </ol>
