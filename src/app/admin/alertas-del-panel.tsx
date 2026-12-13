@@ -5,7 +5,7 @@ import { createContext, useContext, useState, useTransition, type ReactNode } fr
 import { absenceLabel } from "@/lib/driver/absences";
 import { buscarRecursos, type NaveBuscable, type Recursos } from "./panel-datos";
 import type { Ausencia } from "./panel-jornada";
-import { crearAlerta, resolverAlerta } from "./panel-alertas-actions";
+import { crearAlerta, resolverAlerta, resolverAlertas } from "./panel-alertas-actions";
 
 type Aviso = { id: string; tipo: Recursos; recurso: string; nombre: string; mensaje: string; fecha: string; automatico?: boolean;
   /** Para el color: papel vencido (rojo), por vencer (ámbar), ausencia (gris) o alerta cargada a mano (azul). */
@@ -54,6 +54,8 @@ export function AlertasDelPanel({ dia, desde, hasta, busqueda, alertas, papeles,
   }
   const filtrados = avisos.filter((a) => !busqueda || coincidencias[a.tipo].has(a.recurso));
   const filas = filtrados.filter((a) => a.tipo === tipo);
+  // Sólo las cargadas a mano se resuelven: papeles y ausencias se derivan del estado.
+  const manuales = filas.filter((a) => !a.automatico);
   const opciones = tipo === "naves" ? naves.map((n) => ({ id: n.id, label: n.name })) : choferes;
   const nombreRecurso = tipo === "naves" ? "Nave" : "Chofer";
   function elegir(t: Recursos) {
@@ -87,6 +89,18 @@ export function AlertasDelPanel({ dia, desde, hasta, busqueda, alertas, papeles,
       <button className="button" disabled={ocupado}>Guardar alerta</button>
     </form>}
     {mensaje && <p role="status">{mensaje}</p>}
+    {manuales.length > 1 && <button type="button" className="ghost-button" disabled={ocupado}
+      title="Resuelve de una vez las alertas cargadas a mano de este filtro. Los papeles vencidos y las ausencias se van solos cuando se regularizan."
+      onClick={() => {
+        const cuantas = `${manuales.length} ${manuales.length === 1 ? "alerta" : "alertas"} de ${tipo}`;
+        if (!window.confirm(`¿Resolver ${cuantas}?`)) return;
+        iniciar(async () => {
+          try {
+            const resueltas = await resolverAlertas(manuales.map((a) => a.id));
+            setMensaje(resueltas ? `${resueltas} ${resueltas === 1 ? "alerta resuelta" : "alertas resueltas"}.` : "No quedaba ninguna pendiente.");
+          } catch { setMensaje("No se pudieron resolver. Volvé a intentar."); }
+        });
+      }}>Resolver todas ({manuales.length})</button>}
     {!filas.length ? <p className="muted">Sin alertas de {tipo} {busqueda ? "para la búsqueda" : "en este período"}.</p> :
       <ul>{(verTodas ? filas : filas.slice(0, 4)).map((a) => <li key={a.id} data-nivel={a.nivel ?? "manual"}>
         <div><Link className="table-link" href={`/admin/${a.tipo}/${a.recurso}`}>{a.nombre}</Link>

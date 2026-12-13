@@ -31,3 +31,21 @@ export async function resolverAlerta(id: string) {
   await prisma.panelAlert.updateMany({ where: { id, resolvedAt: null }, data: { resolvedAt: new Date(), resolvedById: actor.id } });
   revalidatePath("/admin");
 }
+
+const lote = z.array(z.uuid()).min(1).max(200);
+
+/**
+ * Resuelve de una vez todas las alertas cargadas a mano que la oficina tiene a la vista. Los papeles
+ * vencidos y las ausencias no entran: no son filas, se derivan del estado de la nave o del chofer.
+ */
+export async function resolverAlertas(ids: string[]): Promise<number> {
+  const actor = await getCurrentAdminOrRedirect();
+  const datos = lote.safeParse(ids);
+  if (!datos.success) return 0;
+  const { count } = await prisma.panelAlert.updateMany({
+    where: { id: { in: datos.data }, resolvedAt: null },
+    data: { resolvedAt: new Date(), resolvedById: actor.id }
+  });
+  revalidatePath("/admin");
+  return count;
+}
