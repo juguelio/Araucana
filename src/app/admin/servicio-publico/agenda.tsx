@@ -88,7 +88,6 @@ function DepartureRow({ row, date, today, admin, inMonth }: {
         {admin && <Link className="menu-fila-item" href={record + "/editar"}>Editar salida</Link>}
         {canAssign && <ServiceCrewButton kind="RUTA" id={row.id} title={row.recorrido}
           trigger={textoDeAsignar(!missing)} className="menu-fila-item" />}
-        {sale && <Link className="menu-fila-item" href={sale}>Vender pasaje</Link>}
         <Link className="menu-fila-item" href={sheet}>Hoja del chofer</Link>
         {admin && <Link className="menu-fila-item" href={route}>Ver ruta</Link>}
       </MenuFila>
