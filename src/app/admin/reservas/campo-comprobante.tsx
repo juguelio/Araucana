@@ -6,14 +6,14 @@ import { receiptImageHelp } from "@/lib/payments/receipt-image";
 import { receiptFormatsHelp } from "@/lib/payments/receipt-validation";
 import styles from "./campo-comprobante.module.css";
 
-type Props = { label: string; required?: boolean; documentacion?: boolean };
+type Props = { label: string; required?: boolean; documentacion?: boolean; disabled?: boolean };
 
-export function CampoComprobante({ label, required = false, documentacion = false }: Props) {
+export function CampoComprobante({ label, required = false, documentacion = false, disabled = false }: Props) {
   const id = useId();
   const { inputProps, name: nombre, feedback, clear } = useReceiptFile(documentacion);
 
   return (
-    <div className={styles.campo}>
+    <div className={styles.campo} style={disabled ? { display: "none" } : undefined}>
       <label htmlFor={id}>{label}</label>
       <div className={styles.zona} data-elegido={nombre ? true : undefined}>
         <div className={styles.selector}>
@@ -29,7 +29,7 @@ export function CampoComprobante({ label, required = false, documentacion = fals
               {documentacion ? receiptFormatsHelp + " Hasta 4 MB." : receiptImageHelp}
             </small>
           </div>
-          <input {...inputProps} id={id} name="receipt" required={required}
+          <input {...inputProps} disabled={disabled} id={id} name="receipt" required={required}
             aria-describedby={`${id}-ayuda`} title={nombre || "Elegir comprobante"} />
         </div>
         {nombre && <button className={styles.quitar} type="button" onClick={clear} aria-label="Quitar archivo seleccionado" title="Quitar archivo seleccionado">×</button>}

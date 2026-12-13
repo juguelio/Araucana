@@ -6,7 +6,7 @@
 /* --- Búsqueda + «Reservar» --- */
 .reservas-cabecera { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
 .reservas-buscar { display: flex; flex: 1 1 auto; gap: 8px; min-width: 0; }
-.reservas-buscar input {
+.reservas-buscar input, .cobro-seleccion input {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 46px;
@@ -18,7 +18,7 @@
   font: inherit;
   font-size: 16px;
 }
-.reservas-buscar input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.reservas-buscar input:focus-visible, .cobro-seleccion input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .reservas-buscar .button, .reservas-nueva { flex: 0 0 auto; min-height: 46px; }
 
 /* --- Pestañas: colas de cobro y vistas por día, con su cantidad --- */
@@ -482,3 +482,14 @@
 .reservas-modal-ok { margin: 0; color: var(--primary); font-weight: 700; }
 .reservas-modal-body > .ghost-button { justify-self: start; }
 
+
+.cobro-seleccion { display: grid; gap: 6px; min-width: 0; }
+.cobro-seleccion label { font-weight: 700; }
+.cobro-seleccion input { width: 100%; min-width: 0; }
+.cobro-seleccion small { display: block; color: var(--ink-muted); }
+.cobro-seleccion ul { margin: 0; padding: 0; list-style: none; }
+.cobro-resultados { max-height: 12rem; overflow-y: auto; }
+.cobro-seleccion li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.cobro-seleccion li > span { min-width: 0; overflow-wrap: anywhere; }
+.cobro-seleccion li button { min-height: 36px; padding: 4px 12px; }
+.cobro-metodo { grid-column: 1 / -1; }

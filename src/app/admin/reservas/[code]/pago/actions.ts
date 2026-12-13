@@ -5,10 +5,10 @@ import { redirect } from "next/navigation";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { airportPaymentDetailsSchema, registerAirportPayment, type AirportPaymentQuote } from "@/lib/booking/airport-payment";
 import { BookingError } from "@/lib/booking/repository";
-import { volverACobros } from "../../notices";
+import { reservationNotice, volverACobros } from "../../notices";
 import { errorState, type AdminFormState } from "../../../form-state";
 
-export async function registerAirportPaymentAction(quote: AirportPaymentQuote[], cobros: string | undefined, _state: AdminFormState, form: FormData) {
+export async function registerAirportPaymentAction(quote: AirportPaymentQuote[], cobros: string | undefined, _state: AdminFormState, form: FormData, listQuery?: string) {
   const actor = await getCurrentReservationsUserOrRedirect();
   const details = airportPaymentDetailsSchema.safeParse({ reference: form.get("reference") });
   if (!details.success) return errorState("Revisá la referencia de la transferencia.");
@@ -32,6 +32,9 @@ export async function registerAirportPaymentAction(quote: AirportPaymentQuote[],
     revalidatePath(path);
   }
   revalidatePath("/orden/[token]", "page");
+  if (typeof listQuery === "string") {
+    redirect(reservationNotice("/admin/reservas", `Transferencia registrada para ${codes.length} reservas.`, listQuery.slice(0, 4096)));
+  }
   const query = new URLSearchParams({ registrado: "1" });
   if (cobros && volverACobros(cobros)) query.set("cobros", cobros);
   redirect(`/admin/reservas/${codes[0]}/pago?${query}`);

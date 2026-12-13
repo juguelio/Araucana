@@ -1,5 +1,5 @@
+import type { ReactNode } from "react";
 import { MonedaDelCobro } from "@/components/moneda-del-cobro";
-import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
@@ -27,14 +27,13 @@ import { PasajeroDeFila } from "./pasajero-de-fila";
 import { PrecioDeFila } from "./precio-de-fila";
 import { formatPrice } from "@/app/reservas/[code]/presentation";
 import { canCorrectManualPayment } from "@/lib/booking/admin-price";
-import { IncluirOtroTramo } from "./[code]/pago/incluir-otro-tramo";
+import { CobroEnModal } from "./cobro-en-modal";
 import { ConfirmarQuitarPago } from "./[code]/quitar-pago";
 import { CancelarForm } from "./cancelar-form";
 import { MenuFila } from "@/components/admin-list/menu-fila";
 import { estadoDeFila, etiquetaDeAccion, motivoDeCancelacion, type EstadoDeFila } from "./estado-fila";
 import { ComprobanteViewer, fechaDeSubida } from "./comprobante-viewer";
 import { ReceiptUploadForm } from "./receipt-upload-form";
-import { CampoComprobante } from "./campo-comprobante";
 import { politicaDeComprobante } from "@/lib/payments/receipt-policy";
 import "@/components/admin-list/pagination.css";
 import "./reservas.css";
@@ -165,25 +164,17 @@ function Ocultos({ code, listQuery }: { code: string; listQuery: string }) {
   );
 }
 
-/** Registrar un pago recibido (efectivo, transferencia…): el mismo formulario de `/pago`, en el modal. */
-function RegistrarPagoForm({ reservation, listQuery }: { reservation: AdminReservationRowDto; listQuery: string }) {
-  return (
-    <form className="reservas-modal-form reservas-registro-pago" action={manageReservationAction}>
-      <Ocultos code={reservation.code} listQuery={listQuery} />
-      <input type="hidden" name="operation" value="payment" />
-      <input type="hidden" name="expectedTotalCents" value={reservation.totalCents} />
-      <div className="reservas-registro-campos">
-        <MonedaDelCobro currency={reservation.currency} />
-        <FormaDePagoCampo tarjetas />
-        <label>Referencia (opcional)<input name="reference" maxLength={120} placeholder="Ej. número de operación" /></label>
-        <CampoComprobante label="Comprobante (opcional)" />
-      </div>
-      <div className="reservas-registro-enviar">
-        <small>Registrá el pago cuando hayas recibido el total.</small>
-        <button className="button" type="submit">Registrar pago</button>
-      </div>
-    </form>
-  );
+function RegistrarPagoForm({ reservation, listQuery, validar }: {
+  reservation: AdminReservationRowDto; listQuery: string; validar?: ReactNode;
+}) {
+  const partner = reservation.roundTripPartner;
+  return <CobroEnModal
+    base={{ code: reservation.code, shortCode: formatShortCode(reservation.shortCode),
+      passenger: reservation.passenger, currency: reservation.currency, totalCents: reservation.totalCents,
+      flightNumber: reservation.flightNumber, hasReceipt: reservation.hasReceipt }}
+    permiteAgrupar={reservation.bookingMode === "AIRPORT"} listQuery={listQuery} validar={validar}
+    otroTramo={partner?.canShareTransfer ? formatShortCode(partner.shortCode) : undefined}
+  />;
 }
 
 function ArchivoDeReserva({ reservation }: { reservation: AdminReservationRowDto }) {
@@ -253,8 +244,7 @@ function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: Adm
   const puedeAdjuntar = !reservation.sharedTransfer && politicaDeComprobante(reservation.status, pago) === "adjuntar";
   const tieneComprobanteAprobado = muestraPagoAprobado && reservation.hasReceipt;
   const registraPago = estado.puedeRegistrarPago && !estado.validaPagoManual;
-  const puedeAgrupar = reservation.bookingMode === "AIRPORT" && (estado.validaPagoManual || registraPago);
-  const otroTramo = reservation.roundTripPartner;
+  const puedeAgrupar = reservation.bookingMode === "AIRPORT" && estado.puedeRegistrarPago;
   const tieneArchivo = reservation.hasReceipt && estado.canViewReceipt && !estado.cancelada;
   const muestraArchivo = tieneArchivo && !registraPago;
   const esperaPago = !estado.pagada && reservation.totalCents > 0;
@@ -288,16 +278,11 @@ function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: Adm
             <ReceiptUploadForm code={reservation.code} replace={false} />
           ) : muestraPagoAprobado && !tieneComprobanteAprobado && !reservation.sharedTransfer ? <p className="muted">Este pago no tiene un comprobante adjunto.</p> : null}
           {reservation.sharedTransfer && <Link className="table-link" href={detailPath}>Ver transferencia compartida</Link>}
-          {puedeAgrupar && <>
-            {estado.puedeRegistrarPago && otroTramo?.canShareTransfer && (
-              <IncluirOtroTramo href={`${detailPath}/pago?${new URLSearchParams({ paso: "reservas", otra: otroTramo.shortCode })}`}
-                shortCode={otroTramo.shortCode} />
-            )}
-            <Link className="button" href={`${detailPath}/pago`}>Agrupar en una transferencia</Link>
-          </>}
-          {estado.validaPagoManual && <ValidarPagoForm code={reservation.code} listQuery={listQuery} currency={reservation.currency} />}
+          {(registraPago || puedeAgrupar) && <RegistrarPagoForm reservation={reservation} listQuery={listQuery}
+            validar={estado.validaPagoManual ? <ValidarPagoForm code={reservation.code} listQuery={listQuery} currency={reservation.currency} /> : undefined}
+          />}
+          {estado.validaPagoManual && !puedeAgrupar && <ValidarPagoForm code={reservation.code} listQuery={listQuery} currency={reservation.currency} />}
           {estado.revisaDocumentacion && <RevisarDocumentacionForm reservation={reservation} listQuery={listQuery} />}
-          {registraPago && <RegistrarPagoForm reservation={reservation} listQuery={listQuery} />}
         </div>
         <div className="reservas-acciones-reserva">
           {esperaPago && confirmar}
