@@ -247,12 +247,12 @@ test("cada orden tiene su «Vehículo y chofer», que abre el modal de la combi 
 
   await boton.click();
   const modal = page.getByRole("dialog", { name: /Combi del/ });
-  // El mismo modal que en Aeropuerto: las combis del vuelo y los dos buscadores, nave y chofer.
-  await expect(modal.getByRole("searchbox", { name: /Nave para/ })).toBeVisible();
-  await expect(modal.getByRole("searchbox", { name: /Chofer para/ })).toBeVisible();
-  await page.screenshot({ path: "/tmp/araucana-orden-modal.png" });
-  await modal.getByLabel(`Chofer de ${naves.b.name}`).selectOption({ label: chofer });
-  await modal.getByRole("button", { name: "Guardar chofer" }).nth(1).click();
+  const combi = modal.locator(".aero-combi-asignada").filter({ hasText: naves.b.name });
+  await combi.getByText("Cambiar chofer").click();
+  await expect(combi.getByRole("searchbox", { name: /Nave para/ })).toBeVisible();
+  await combi.getByRole("searchbox", { name: /Chofer para/ }).fill(chofer);
+  await combi.getByRole("radio", { name: new RegExp(chofer) }).check();
+  await combi.getByRole("button", { name: "Guardar chofer" }).click();
 
   await expect(page.getByText("Chofer asignado a la combi.")).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/aeropuerto\/orden-de-servicio\/ver\?date=2031-03-14&flight=/);
@@ -268,15 +268,19 @@ test("Imprimir de una orden deja sólo esa orden en el papel", async ({ page }) 
   await abrir(page);
   await expect(page.locator(".orden-cabecera:visible").getByRole("heading", { name: "Orden de servicio" })).toBeVisible();
   await orden(page, naves.b.name).getByRole("button", { name: "Imprimir" }).click();
+  await expect(page.getByRole("dialog", { name: "Vista previa de impresión" })).toBeVisible();
   await page.emulateMedia({ media: "print" });
-  await expect(orden(page, naves.b.name)).toBeVisible();
-  await expect(orden(page, naves.a.name)).toBeHidden();
-  const cabecera = page.locator(".orden-cabecera:visible");
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+  const papel = page.locator(".service-print-only section.orden-bloque");
+  await expect(papel).toHaveCount(1);
+  await expect(papel).toBeVisible();
+  await expect(papel).not.toContainText(naves.a.name);
+  const cabecera = papel.locator(".orden-cabecera:visible");
   const titulo = cabecera.getByRole("heading", { name: "Orden de servicio" });
   await expect(titulo).toBeVisible();
   const fontSize = (el: Element) => Number.parseFloat(getComputedStyle(el).fontSize);
   expect(await titulo.evaluate(fontSize)).toBeGreaterThan(await cabecera.getByText("Traslados Aeropuerto Chapelco").evaluate(fontSize));
-  await expect(orden(page, naves.b.name).locator(".orden-nave")).toContainText(`Vehículo/interno: ${naves.b.name}`);
+  await expect(papel.locator(".orden-nave")).toContainText(`Vehículo/interno: ${naves.b.name}`);
 });
 
 test("«Visualizar recorrido» muestra debajo de la orden el mapa con las paradas numeradas", async ({ page }) => {
@@ -386,6 +390,10 @@ test("desde el panel se registra un cobro con tarjeta y se marca su casillero al
     await chofer.goto(link);
     await expect(chofer.locator(".orden-forma-pago-casillero")).toHaveText(["", "", "✓"]);
     await expect(chofer.getByRole("combobox", { name: /Forma de pago/ })).toHaveCount(0);
+    await chofer.getByRole("button", { name: "Imprimir", exact: true }).click();
+    const papelChofer = chofer.getByRole("dialog", { name: "Vista previa de impresión" });
+    await expect(papelChofer.locator(".orden-forma-pago-casillero")).toHaveText(["", "", "✓"]);
+    await expect(papelChofer.locator(".orden-acciones")).toHaveCount(0);
   } finally {
     await anonimo.close();
   }
@@ -488,7 +496,7 @@ test("optimiza oficina → retiros → aeropuerto igual en panel, Excel y enlace
   await expect(page.locator(".recorrido-mapa-parada")).toHaveText(["1", "2", "3"]);
   await expect(page.locator(".recorrido-mapa-parada").first()).toHaveAttribute("title", /1\. Oficina/);
   await expect(page.locator(".recorrido-mapa-oficina")).toBeVisible();
-  await expect(page.getByText("Línea orientativa entre puntos", { exact: false })).toBeVisible();
+  await expect(page.getByText("Línea punteada orientativa entre los puntos", { exact: false })).toBeVisible();
   await expect(page.locator(".recorrido-mapa-sin-ubicar")).toContainText("Sin punto");
 
   const respuesta = await page.request.get((await page.getByRole("link", { name: "Descargar Excel" }).getAttribute("href"))!);

@@ -1,6 +1,7 @@
 import { CopiarDatoOrden } from "./copiar-dato-orden";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { whatsappLink } from "@/lib/airport/route-order";
+import { FormaDePagoEditable } from "./forma-de-pago-editable";
 import { FormaDePagoOrden } from "./forma-de-pago-orden";
 
 export function CeldaPieDeLaOrden({ colSpan, children }: { colSpan: number; children: ReactNode }) {
@@ -59,4 +60,35 @@ export function CeldaDeLaOrden({ celda, columna, copyName }: { celda: string; co
       </a>}
     </span>
   );
+}
+
+export type FilaDeLaOrden = {
+  code: string;
+  celdas: string[];
+  copyName?: string;
+  pago?: Omit<ComponentProps<typeof FormaDePagoEditable>, "nombre" | "metodo">;
+};
+
+export function CeldasDePasajero({ fila, columnas, parada, arrastrable }: {
+  fila: FilaDeLaOrden;
+  columnas: readonly string[];
+  parada: number;
+  arrastrable?: boolean;
+}) {
+  return columnas.map((columna, indice) => {
+    const celda = fila.celdas[indice];
+    let contenido = <CeldaDeLaOrden celda={celda} columna={columna} copyName={fila.copyName} />;
+    if (columna === "Pasajero") {
+      contenido = (
+        <span className="orden-parada">
+          {arrastrable && <span className="orden-arrastre no-print" aria-hidden="true">⠿</span>}
+          <span className="orden-parada-numero">{parada}.</span>{" "}
+          {contenido}
+        </span>
+      );
+    } else if (columna === "Forma de pago" && fila.pago) {
+      contenido = <FormaDePagoEditable {...fila.pago} nombre={fila.celdas[0]} metodo={celda} />;
+    }
+    return <td key={columna} data-columna={columna}>{contenido}</td>;
+  });
 }

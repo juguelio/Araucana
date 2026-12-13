@@ -5,11 +5,9 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
-import { groupAirportPair, ServiceOrderSheet } from "@/components/service-order-sheet";
+import { AirportServiceOrders } from "@/components/service-order-sheet";
 import { CompartirOrdenChofer } from "@/components/compartir-orden-chofer";
 import { OrdenAcciones } from "@/components/orden-acciones";
-import { RecorridoEditable } from "@/components/recorrido-editable";
-import { ServiceOrderMap } from "@/components/service-order-map";
 import { getAirportServiceOrder } from "@/lib/airport/service-order-data";
 import {
   bloqueSinNaveAsignada,
@@ -17,14 +15,10 @@ import {
   filtrarPorNave,
   ordenesDelVuelo,
   referenciaDeLaOrden,
-  SERVICE_ORDER_COLUMNS,
-  serviceOrderRow,
   type ServiceOrderBlock
 } from "@/lib/airport/service-order";
 import { linkDeLaOrden } from "@/lib/airport/service-order-link";
 import { claveDeOrden, ordenesDeLaHoja, vuelosDeLaHoja } from "@/lib/airport/flight-selection";
-import { airportPrintDocuments } from "@/components/service-print-documents";
-import { ServicePrintSelection } from "@/components/service-print-selection";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { CombiDelVueloModal, INCLUDE_COMBIS_DEL_VUELO, nombreDeChofer, opcionesDeCombi, vueloDeLaRecorrida } from "../../combi-modal";
@@ -176,29 +170,6 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
     );
   }
 
-  // «Visualizar recorrido»: el mapa de las paradas de la orden, en el orden de la hoja.
-  function mapa(block: ServiceOrderBlock) {
-    return <><ServiceOrderMap block={block} oficina={oficina} />
-      <MarcasDelServicio filas={pasajerosDeOrden(block).filas} marcas={marcas.filter(m => m.servicioId === "orden-" + block.key)} /></>;
-  }
-
-  function filas(block: ServiceOrderBlock) {
-    if (!block.flightId || block.privateOrderId) return undefined;
-    return (
-      <RecorridoEditable
-        key={block.key}
-        date={date}
-        flightId={block.flightId}
-        assignmentId={block.vehicle?.assignmentId ?? null}
-        editable={!bloqueSinNaveAsignada(block)}
-        naves={navesPorVuelo.get(block.flightId) ?? []}
-        columnas={SERVICE_ORDER_COLUMNS}
-        filas={block.passengers.map((pasajero) => ({ code: pasajero.code, copyName: pasajero.copyName,
-          operation: pasajero.amountCents > 0 ? pasajero.paymentOperation : undefined, amountCents: pasajero.amountCents, currency: pasajero.currency, celdas: serviceOrderRow(pasajero) }))}
-      />
-    );
-  }
-
   return (
     <AdminShell
       title="Orden de servicio"
@@ -216,17 +187,16 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
         para ordenar la recorrida. Si el vuelo usa varios vehículos, podés pasar un pasajero a otro vehículo
         arrastrando su fila o eligiendo el vehículo en la columna «Acción». Los cambios se guardan solos.
       </p>
-      <ServicePrintSelection key={JSON.stringify([date, blocks.map(({ key }) => key)])}
-        documents={airportPrintDocuments(date, blocks)} defaultGrouped={groupAirportPair(blocks)} preview>
-        <ServiceOrderSheet
-          date={date}
-          blocks={blocks}
-          variante="panel"
-          accionesDeOrden={acciones}
-          filasDeOrden={filas}
-          pieDeOrden={mapa}
-        />
-      </ServicePrintSelection>
+      <AirportServiceOrders
+        date={date}
+        blocks={blocks}
+        variante="panel"
+        accionesDeOrden={acciones}
+        navesPorVuelo={navesPorVuelo}
+        oficina={oficina}
+        pieDeOrden={block => <MarcasDelServicio filas={pasajerosDeOrden(block).filas}
+          marcas={marcas.filter(m => m.servicioId === "orden-" + block.key)} />}
+      />
     </AdminShell>
   );
 }

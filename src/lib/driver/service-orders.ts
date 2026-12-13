@@ -7,7 +7,7 @@ import { getRouteSheetInput } from "./route-sheet-repository";
 async function assignedServices(driverIds: string[], date: string) {
   const { from, to } = dayRange(date);
   const driverId = { in: driverIds };
-  const [{ blocks }, special, schedules] = await Promise.all([
+  const [{ blocks, oficina }, special, schedules] = await Promise.all([
     getAirportServiceOrder(date, null, { soloVuelosOperativos: true, incluirVacias: true }),
     prisma.specialTripAssignment.findMany({
       where: {
@@ -40,7 +40,7 @@ async function assignedServices(driverIds: string[], date: string) {
 
   // Se mantiene el reparto de pasajeros entre todas las naves antes de seleccionar los choferes.
   const airport = blocks.filter((block) => block.vehicle?.driverId && driverIds.includes(block.vehicle.driverId));
-  return { airport, special, schedules };
+  return { airport, oficina, special, schedules };
 }
 
 export async function driversWithServiceOrders(driverIds: string[], date: string) {
@@ -63,7 +63,7 @@ export async function driversWithServiceOrders(driverIds: string[], date: string
 }
 
 export async function listDriverServiceOrders(driverId: string, date: string) {
-  const { airport, special, schedules } = await assignedServices([driverId], date);
+  const { airport, oficina, special, schedules } = await assignedServices([driverId], date);
   const routes = await Promise.all(schedules.map(async (schedule) => {
     const vehicles = [schedule, ...schedule.extraUnits]
       .flatMap((unit) => unit.driverId === driverId && unit.vehicle ? [unit.vehicle.name] : []);
@@ -77,8 +77,9 @@ export async function listDriverServiceOrders(driverId: string, date: string) {
   }));
 
   return [
-    ...airport.map((block) => ({ type: "airport" as const, id: block.key, at: block.operationAt, block })),
+    ...airport.map((block) => ({ type: "airport" as const, id: block.key, at: block.operationAt, block, oficina })),
     ...special.map((assignment) => ({ type: "special" as const, id: assignment.id, at: assignment.startsAt, assignment })),
     ...routes.filter((route) => route !== null)
-  ].sort((a, b) => +a.at - +b.at || a.id.localeCompare(b.id));
+  // Ante horarios iguales, conservar el orden de las naves de la hoja de Aeropuerto.
+  ].sort((a, b) => +a.at - +b.at);
 }

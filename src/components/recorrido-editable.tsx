@@ -3,10 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition, type DragEvent } from "react";
 import { guardarRecorridoAction, moverANaveAction } from "@/app/admin/aeropuerto/orden-de-servicio/ver/actions";
-import { CeldaDeLaOrden } from "./service-order-cells";
-import { FormaDePagoEditable } from "./forma-de-pago-editable";
-
-export type FilaDeLaOrden = { code: string; celdas: string[]; copyName?: string; operation?: "register" | "edit"; amountCents: number; currency: string };
+import { CeldasDePasajero, type FilaDeLaOrden } from "./service-order-cells";
 
 type RecorridoEditableProps = {
   date: string;
@@ -159,21 +156,7 @@ export function RecorridoEditable({ date, flightId, assignmentId, editable, nave
               alSoltar(evento, abajo && indice === visibles.length - 1 ? visibles.length : indice);
             }}
           >
-            {fila.celdas.map((celda, columna) => (
-              <td key={`${code}-${columna}`} data-columna={columnas[columna]}>
-                {columnas[columna] === "Forma de pago" && fila.operation ? (
-                  <FormaDePagoEditable destino={{ date, code }} operation={fila.operation} amountCents={fila.amountCents} currency={fila.currency} nombre={fila.celdas[0]} metodo={celda} />
-                ) : columna === 0 ? (
-                  <span className="orden-parada">
-                    <span className="orden-arrastre no-print" aria-hidden="true">⠿</span>
-                    <span className="orden-parada-numero">{indice + 1}.</span>{" "}
-                    <CeldaDeLaOrden celda={celda} columna={columnas[columna]} copyName={fila.copyName} />
-                  </span>
-                ) : (
-                  <CeldaDeLaOrden celda={celda} columna={columnas[columna]} copyName={fila.copyName} />
-                )}
-              </td>
-            ))}
+            <CeldasDePasajero fila={fila} columnas={columnas} parada={indice + 1} arrastrable />
             <td className="orden-acciones no-print" data-columna="Acción">
               <span className="orden-recorrida-controles">
                 {editable ? (

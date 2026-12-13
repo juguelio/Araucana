@@ -1,12 +1,8 @@
 import { notFound } from "next/navigation";
-import { airportPrintDocuments } from "@/components/service-print-documents";
-import { ServicePrintSelection } from "@/components/service-print-selection";
-import { groupAirportPair, ServiceOrderSheet } from "@/components/service-order-sheet";
-import { ServiceOrderMap } from "@/components/service-order-map";
+import { AirportServiceOrders } from "@/components/service-order-sheet";
 import { getAirportServiceOrder } from "@/lib/airport/service-order-data";
 import { filtrarPorNave, ordenesDelVuelo } from "@/lib/airport/service-order";
 import { leerTokenDeOrden } from "@/lib/airport/service-order-link";
-import "@/components/service-order-sheet.css";
 
 export const dynamic = "force-dynamic";
 
@@ -43,11 +39,9 @@ export default async function OrdenPublicaPage({ params }: PageProps) {
 
   return (
     <main className="page-shell section orden-publica">
-      <ServicePrintSelection documents={airportPrintDocuments(payload.date, blocks)} defaultGrouped={groupAirportPair(blocks)}>
-        <ServiceOrderSheet date={payload.date} blocks={blocks} variante="chofer"
-          enlaceDeCobro={payload.collectionDriver && payload.vehicle ? { token, assignmentId: payload.vehicle, driverId: payload.collectionDriver } : undefined}
-          pieDeOrden={(block) => <ServiceOrderMap block={block} oficina={oficina} />} />
-      </ServicePrintSelection>
+      <AirportServiceOrders date={payload.date} blocks={blocks} variante="chofer"
+        enlaceDeCobro={payload.collectionDriver && payload.vehicle ? { token, assignmentId: payload.vehicle, driverId: payload.collectionDriver } : undefined}
+        oficina={oficina} />
       <p className="orden-pie orden-publica-pie no-print">La Araucana Viajes S.R.L. · San Martín de los Andes</p>
     </main>
   );

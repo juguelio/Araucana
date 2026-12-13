@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import {
+  bloqueSinNaveAsignada,
   blockTimeLabel,
   fechaDeLaOrden,
   FILAS_PARA_VENTA_MANUAL,
+  horaEnSalta,
   inicioDeRecorrida,
   lugaresDeLaOrden,
   orderTotals,
@@ -12,28 +14,43 @@ import {
   tituloDelTotal,
   asignacionDeLaOrden,
   totalesPorSentido,
+  type ServiceOrderPassenger,
   type ServiceOrderBlock
 } from "@/lib/airport/service-order";
-import { CeldaDeLaOrden, CeldaPieDeLaOrden } from "./service-order-cells";
-import { FormaDePagoEditable } from "./forma-de-pago-editable";
+import { CeldasDePasajero, CeldaPieDeLaOrden, type FilaDeLaOrden } from "./service-order-cells";
+import type { AirportOfficePickup } from "@/lib/airport/office-pickup";
+import { ServiceOrderMap } from "./service-order-map";
+import { RecorridoEditable } from "./recorrido-editable";
+import { ServicePrintSelection, type ServicePrintDocument } from "./service-print-selection";
 import { CabeceraOrden } from "./service-order-header";
 import "./service-order-sheet.css";
 
 export { CabeceraOrden };
 
+function filaDePasajero(p: ServiceOrderPassenger, date: string, panel: boolean, token: string | null): FilaDeLaOrden {
+  const fila: FilaDeLaOrden = { code: p.code, copyName: p.copyName, celdas: serviceOrderRow(p) };
+  if (p.amountCents <= 0 || !p.paymentOperation) return fila;
+
+  const destino = panel ? { date, code: p.code }
+    : token && p.reservationId && p.paymentOperation === "register" ? { token, reservationId: p.reservationId } : null;
+  if (destino) {
+    fila.pago = { destino, operation: p.paymentOperation, amountCents: p.amountCents, currency: p.currency };
+  }
+  return fila;
+}
+
 type ServiceOrderSheetProps = {
   date: string;
   blocks: ServiceOrderBlock[];
   /** `panel` agrega la columna «Acción» con el link a la ficha; un enlace con chofer asignado también permite registrar cobros. */
-  variante?: "panel" | "chofer";
-  mostrarResumen?: boolean;
-  incluirIds?: boolean;
+  variante: "panel" | "chofer";
+  oficina?: Pick<AirportOfficePickup, "address" | "point">;
+  documentoSuelto?: boolean;
   enlaceDeCobro?: { token: string; assignmentId: string; driverId: string };
   /** Botones de cada orden (imprimir, Excel, link): sólo el panel. */
   accionesDeOrden?: (block: ServiceOrderBlock) => ReactNode;
-  /** Reemplaza las filas de una orden, para la recorrida editable del panel. Devuelve un `<tbody>`, o nada para usar las filas de sólo lectura. */
-  filasDeOrden?: (block: ServiceOrderBlock) => ReactNode;
-  /** Lo que va debajo de cada orden (el mapa del recorrido del panel y del enlace del chofer). */
+  navesPorVuelo?: Map<string, Array<{ assignmentId: string; name: string }>>;
+  /** Registro del servicio en el panel. */
   pieDeOrden?: (block: ServiceOrderBlock) => ReactNode;
 };
 
@@ -48,7 +65,7 @@ export function groupAirportPair(blocks: readonly ServiceOrderBlock[]) {
  * (issue #118). Sale de los mismos `blocks` que arma el .xlsx: una sola fuente para pantalla, papel y
  * Excel. Cada bloque es una orden: un vuelo, o una nave del vuelo cuando sale con más de una.
  */
-export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarResumen = true, incluirIds = true, enlaceDeCobro, accionesDeOrden, filasDeOrden, pieDeOrden }: ServiceOrderSheetProps) {
+function ServiceOrderSheet({ date, blocks, variante, oficina, documentoSuelto, enlaceDeCobro, accionesDeOrden, navesPorVuelo, pieDeOrden }: ServiceOrderSheetProps) {
   const conAcciones = variante === "panel";
   const fecha = fechaDeLaOrden(date);
   const mismaHoja = groupAirportPair(blocks);
@@ -64,12 +81,12 @@ export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarRes
         blocks.map((block) => {
           const token = enlaceDeCobro && block.vehicle?.assignmentId === enlaceDeCobro.assignmentId &&
             block.vehicle?.driverId === enlaceDeCobro.driverId ? enlaceDeCobro.token : null;
-          const filasPropias = filasDeOrden?.(block);
+          const filas = block.passengers.map(p => filaDePasajero(p, date, conAcciones, token));
           const inicio = inicioDeRecorrida(block);
           const pasajeros = lugaresDeLaOrden(block);
           return (
           <section className="orden-bloque" key={block.key}
-            id={incluirIds ? `orden-${block.key.replace(/[^a-zA-Z0-9_-]+/g, "-")}` : undefined}
+            id={!documentoSuelto ? `orden-${block.key.replace(/[^a-zA-Z0-9_-]+/g, "-")}` : undefined}
             data-impresion-compacta={block.passengers.length >= 20 ? true : undefined}>
             <CabeceraOrden fecha={fecha} />
             <div className="orden-bloque-cabeza">
@@ -93,25 +110,24 @@ export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarRes
                   {conAcciones ? <th className="orden-acciones no-print">Acción</th> : null}
                 </tr>
               </thead>
-              {filasPropias ?? (
+              {conAcciones && block.flightId && !block.privateOrderId ? (
+                <RecorridoEditable
+                  date={date}
+                  flightId={block.flightId}
+                  assignmentId={block.vehicle?.assignmentId ?? null}
+                  editable={!bloqueSinNaveAsignada(block)}
+                  naves={navesPorVuelo?.get(block.flightId) ?? []}
+                  columnas={SERVICE_ORDER_COLUMNS}
+                  filas={filas}
+                />
+              ) : (
                 <tbody>
-                  {block.passengers.map((pasajero, parada) => (
-                    <tr key={`${pasajero.code}-${parada}`}>
-                      {serviceOrderRow(pasajero).map((celda, indice) => (
-                        <td key={`${pasajero.code}-${indice}`} data-columna={SERVICE_ORDER_COLUMNS[indice]}>
-                          {indice === 0 ? <span className="orden-parada-numero">{parada + 1}.</span> : null}
-                          {indice === 0 ? " " : null}
-                          {SERVICE_ORDER_COLUMNS[indice] === "Forma de pago" && pasajero.amountCents > 0 && pasajero.paymentOperation &&
-                            (conAcciones || (token && pasajero.reservationId && pasajero.paymentOperation === "register")) ? (
-                            <FormaDePagoEditable destino={conAcciones ? { date, code: pasajero.code } : { token: token!, reservationId: pasajero.reservationId! }}
-                              operation={pasajero.paymentOperation} nombre={pasajero.name} metodo={celda}
-                              amountCents={pasajero.amountCents} currency={pasajero.currency} />
-                          ) : <CeldaDeLaOrden celda={celda} columna={SERVICE_ORDER_COLUMNS[indice]} copyName={pasajero.copyName} />}
-                        </td>
-                      ))}
+                  {filas.map((fila, parada) => (
+                    <tr key={`${fila.code}-${parada}`}>
+                      <CeldasDePasajero fila={fila} columnas={SERVICE_ORDER_COLUMNS} parada={parada + 1} />
                       {conAcciones ? (
                         <td className="orden-acciones no-print">
-                          <Link href={`/admin/reservas/${pasajero.code}/editar`}>Editar</Link>
+                          <Link href={`/admin/reservas/${fila.code}/editar`}>Editar</Link>
                         </td>
                       ) : null}
                     </tr>
@@ -141,13 +157,14 @@ export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarRes
               </tfoot>
             </table>
             {block.roadNote ? <p className="muted">{block.roadNote}</p> : null}
-            {pieDeOrden ? pieDeOrden(block) : null}
+            {oficina && <ServiceOrderMap block={block} oficina={oficina} />}
+            {pieDeOrden?.(block)}
           </section>
           );
         })
       )}
 
-      {mostrarResumen && blocks.length > 0 ? (
+      {!documentoSuelto && blocks.length > 0 ? (
         <footer className="orden-total no-print">
           {totalesPorSentido(blocks).map(total => (
             <strong key={total.sentido}>Total {total.sentido} · {total.pasajeros} pasajeros · {total.importe}</strong>
@@ -155,12 +172,32 @@ export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarRes
         </footer>
       ) : null}
 
-      {mostrarResumen ? <p className="orden-pie no-print">
+      {!documentoSuelto ? <p className="orden-pie no-print">
         «Derivado por» es el origen que se cargó en la reserva (agencia o voucher); si la venta fue directa, va vacío.
-        Para guardar un pago en el sistema, elegí la forma de pago y pulsá «Registrar cobro».
+        {(conAcciones || enlaceDeCobro) && " Para guardar un pago en el sistema, elegí la forma de pago y pulsá «Registrar cobro»."}
         En la hoja impresa podés marcar el método a mano. Las filas siguen el orden de la recorrida. En «Visualizar recorrido» se indica si se pudo calcular el camino por calles. Si el vuelo usa varios vehículos, hay una orden por vehículo. El
         botón verde «W» al lado del contacto abre el WhatsApp.
       </p> : null}
     </article>
+  );
+}
+
+export function airportPrintDocument(date: string, block: ServiceOrderBlock, oficina?: ServiceOrderSheetProps["oficina"]): ServicePrintDocument {
+  return {
+    id: block.key,
+    table: "airport",
+    title: `${block.direction === "ARRIVAL" ? "IN" : "OUT"} · ${block.flightNumber}`,
+    detail: [horaEnSalta(block.operationAt), block.vehicle?.name].filter(Boolean).join(" · "),
+    content: <ServiceOrderSheet date={date} blocks={[block]} variante="chofer" documentoSuelto oficina={oficina} />
+  };
+}
+
+export function AirportServiceOrders(props: Omit<ServiceOrderSheetProps, "documentoSuelto">) {
+  const { date, blocks } = props;
+  return (
+    <ServicePrintSelection key={JSON.stringify([date, blocks.map(block => block.key)])}
+      documents={blocks.map(block => airportPrintDocument(date, block))} defaultGrouped={groupAirportPair(blocks)} preview>
+      <ServiceOrderSheet {...props} />
+    </ServicePrintSelection>
   );
 }

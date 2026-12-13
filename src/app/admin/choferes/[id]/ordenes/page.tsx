@@ -6,7 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { RouteSheetDocument } from "@/components/route-sheet";
-import { CabeceraOrden, ServiceOrderSheet } from "@/components/service-order-sheet";
+import { AirportServiceOrders, airportPrintDocument, CabeceraOrden } from "@/components/service-order-sheet";
 import { fechaDeLaOrden, horaEnSalta } from "@/lib/airport/service-order";
 import { getCurrentDriverManagerOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -99,17 +99,13 @@ export default async function DriverOrdersPage({ params, searchParams }: {
   const asignadas = new Set(jornada.servicios.map(s => s.id));
   const anteriores = [...new Set(marcas.filter(m => !asignadas.has(m.servicioId)).map(m => m.servicioId))];
 
+  const airportOrders = orders.filter(order => order.type === "airport");
   const documents = orders.map<ServicePrintDocument>((order) => {
     const id = `${order.type}-${order.id}`;
     const time = horaEnSalta(order.at);
     switch (order.type) {
       case "airport":
-        return {
-          id, title: `${order.block.direction === "ARRIVAL" ? "IN" : "OUT"} · ${order.block.flightNumber}`,
-          table: "airport",
-          detail: `${time} · ${order.block.vehicle?.name ?? "Aeropuerto"}`,
-          content: <ServiceOrderSheet date={date} blocks={[order.block]} variante="chofer" mostrarResumen={false} incluirIds={false} />
-        };
+        return { ...airportPrintDocument(date, order.block, order.oficina), id };
       case "special":
         return {
           id, title: order.assignment.trip.client,
@@ -152,7 +148,9 @@ export default async function DriverOrdersPage({ params, searchParams }: {
             <button className="ghost-button" type="submit">Ver órdenes</button>
           </form>
         </div>
-        {documents.length ? (
+        {airportOrders.length > 0 && airportOrders.length === documents.length ? (
+          <AirportServiceOrders date={date} blocks={airportOrders.map(order => order.block)} oficina={airportOrders[0].oficina} variante="chofer" />
+        ) : documents.length ? (
           <ServicePrintSelection key={JSON.stringify([driver.id, date, documents.map(({ id }) => id)])} documents={documents} preview />
         ) : <p className="plain-card admin-section">No hay servicios asignados a este chofer en la fecha elegida.</p>}
         <div className="no-print">{[...asignadas, ...anteriores].map(id => {

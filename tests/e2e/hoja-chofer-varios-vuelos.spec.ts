@@ -129,11 +129,19 @@ test("incluye los cuatro vuelos asignados aunque un OUT y un IN estén vacíos",
   expect((pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(4);
 
   await page.emulateMedia({ media: "screen" });
+  const imprimir = page.getByRole("button", { name: "Imprimir las 4 órdenes" });
+  const hojas = page.getByRole("dialog", { name: "Vista previa de impresión" }).locator(".orden-bloque");
+  await imprimir.click();
+  await expect(hojas).toHaveCount(4);
+  const desdeAeropuerto = await hojas.allTextContents();
+
   await page.goto(`/admin/choferes/${driverId}/ordenes?fecha=${day}`);
+  await expect(page.getByRole("button", { name: "Visualizar recorrido" })).toHaveCount(2);
   await expect(page.getByRole("group", { name: "Qué órdenes imprimir" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Imprimir las 4 órdenes" }).click();
+  await imprimir.click();
   const preview = page.getByRole("dialog", { name: "Vista previa de impresión" });
   await expect(preview.locator(".driver-print-sheet")).toHaveCount(4);
+  await expect(hojas).toHaveText(desdeAeropuerto);
 });
 
 test("«Hoja del chofer» permite editar las hojas en la vista previa antes de imprimir", async ({ page, context }, info) => {
@@ -331,6 +339,11 @@ test("«Por chofer» muestra el día de cada trafic, le suma el IN y abre su hoj
 });
 
 test("con las dos órdenes de la recorrida abiertas, arrastrar un pasajero de una a otra lo cambia de trafic", async ({ page }) => {
+  // Las dos trafics están llenas. Reservamos dos lugares adicionales para el traslado de esta reserva.
+  const destino = await db.airportVehicleAssignment.findFirstOrThrow({ where: { flightId: recorrida[1].id } });
+  await db.vehicle.update({ where: { id: destino.vehicleId }, data: {
+    seats: { create: [13, 14].map(row => ({ number: String(row), row, column: 1 })) }
+  } });
   await page.setViewportSize({ width: 1280, height: 2000 });
   await page.goto(`/admin/aeropuerto?date=${day}`);
   await page.locator(`#vuelo-${recorrida[1].id}`).getByRole("button", { name: `Hoja del chofer del ${recorrida[1].number}` }).click();
