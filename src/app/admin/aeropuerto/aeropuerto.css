@@ -140,20 +140,6 @@
 .aero-combi-boton:hover { border-color: var(--primary); color: var(--primary); }
 .aero-combi-boton.aero-combi-ok { color: var(--moss); border-color: var(--moss); }
 .aero-combi-boton.aero-combi-vacia { color: var(--ink-muted); border-style: dashed; }
-/* Día anterior / siguiente a los costados del selector de fecha. */
-.aero-flights-toolbar { container-type: inline-size; }
-.aero-flights-toolbar .flights-date { max-width: 100%; }
-.aero-flights-toolbar .flights-day-field { width: 10rem; }
-.aero-flights-toolbar .flights-dia-paso { white-space: nowrap; }
-
-@container (max-width: 30rem) {
-  .aero-flights-toolbar .flights-date { gap: 4px; }
-  .aero-flights-toolbar .flights-dia-paso,
-  .aero-flights-toolbar .flights-date > button { min-width: 44px; padding-inline: 0; }
-  .aero-flights-toolbar .flights-dia-texto { display: none; }
-  .aero-flights-toolbar .flights-dia-flecha { font-size: 1.4rem; line-height: 1; }
-}
-
 /* Casilla para juntar varias hojas del chofer en una sola impresión. */
 
 /* Vuelos que hace la misma camioneta en la misma vuelta: la hoja del chofer los une en una orden. */

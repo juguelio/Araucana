@@ -22,7 +22,9 @@ import { asegurarVuelosRealesDelDia } from "@/lib/airport/freshness";
 import { assignVehicleAction, createFlightAction, saveArrivalGroupAction, savePickupStartAction } from "./actions";
 import { ReservarVuelo } from "./reservar-vuelo";
 import { FlightForm } from "./flight-form";
-import { shiftDateKey } from "@/lib/operations/day-board";
+import { SelectorDeVista } from "@/components/modulo/modulo";
+import { DayToolbar } from "@/components/service-agenda/day-toolbar";
+import agenda from "@/components/service-agenda/agenda.module.css";
 import { fechaDeLaOrden } from "@/lib/airport/service-order";
 import { HojaDelChoferModal, type OrdenParaLaHoja } from "./hoja-del-chofer-modal";
 import { getAirportServiceOrder } from "@/lib/airport/service-order-data";
@@ -205,8 +207,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
     detalleFantasma.map((r) => ({ id: r.id, code: r.code, shortCode: r.shortCode, status: r.status,
       passengerCount: r.passengerCount, pasajero: `${r.passenger.firstName} ${r.passenger.lastName}`.trim() }))
   ));
-  const link = (extra: string, dia: string = fecha) =>
-    `/admin/aeropuerto?date=${dia}${extra || (dia !== fecha && soloAlerta ? "&solo=alerta" : "")}`;
+  const dayPath = `/admin/aeropuerto?date=${fecha}`;
 
   // La tarjeta se usa dos veces: arriba lo que sigue en juego y abajo, plegado y en gris, lo que
   // ya pasó. Es la misma tarjeta —con pasajeros, combi y hoja del chofer— porque el operador
@@ -289,7 +290,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
             un renglón de datos (combi, recorrida, origen) y uno de acciones del mismo tamaño. */}
         <div className="flight-foot">
           <div className="flight-info">
-          <ReservarVuelo flight={v} compact />
+          <ReservarVuelo flight={v} />
           {faltanCombis ? <span className="pill pill-alerta pill-combi">falta combi</span> : null}
           {cupo.compartida && <span className={cupo.faltan ? "pill pill-alerta" : "muted"}>
             Recorrida · {cupo.ocupados} pax · {cupo.lugaresAsignados} lugares asignados
@@ -412,7 +413,6 @@ export default async function AirportPage({ searchParams }: PageProps) {
       notice={params?.notice}
       action={
         <div className="form-actions flights-header-actions">
-          {isAdminRole(usuario.role) ? <Link className="ghost-button" href="/admin/aeropuerto/rutas">Mes</Link> : null}
           {isAdminRole(usuario.role) ? <Link className="ghost-button" href="/admin/aeropuerto/cobertura">Mapa de cobertura</Link> : null}
           <Link
             className="ghost-button"
@@ -443,30 +443,22 @@ export default async function AirportPage({ searchParams }: PageProps) {
         </div>
       }
     >
-      <section className="flights-toolbar aero-flights-toolbar">
-        {/* Siempre las dos flechas, para ir de un día al otro sin volver a «hoy». */}
-        <form className="flights-date" method="get">
-          <Link className="ghost-button flights-dia-paso" href={link("", shiftDateKey(fecha, -1))} aria-label="Día anterior">
-            <span className="flights-dia-flecha" aria-hidden="true">‹</span>
-            <span className="flights-dia-texto">Anterior</span>
-          </Link>
-          <TemporalField key={fecha} className="flights-day-field" label="Día" kind="date" name="date" defaultValue={fecha} />
-          {soloAlerta ? <input type="hidden" name="solo" value="alerta" /> : null}
-          <button className="button" type="submit">Ver</button>
-          <Link className="ghost-button flights-dia-paso" href={link("", shiftDateKey(fecha, 1))} aria-label="Día siguiente">
-            <span className="flights-dia-texto">Siguiente</span>
-            <span className="flights-dia-flecha" aria-hidden="true">›</span>
-          </Link>
-        </form>
+      {isAdminRole(usuario.role) && <div className={agenda.views}>
+        <SelectorDeVista actual="dia" opciones={[
+          { id: "dia", etiqueta: "Día", href: dayPath + (soloAlerta ? "&solo=alerta" : "") },
+          { id: "mes", etiqueta: "Mes", href: `/admin/aeropuerto/rutas?mes=${fecha.slice(0, 7)}&date=${fecha}` }
+        ]} />
+      </div>}
+      <DayToolbar path="/admin/aeropuerto" date={fecha} today={hoy} filters={soloAlerta ? { solo: "alerta" } : undefined}>
         <div className="flights-filters">
-          <a href={link("")} data-active={!soloAlerta}>
+          <a href={dayPath} data-active={!soloAlerta}>
             Todos <span>{vuelosDelTablero.length}</span>
           </a>
-          <a href={link("&solo=alerta")} data-active={soloAlerta}>
+          <a href={dayPath + "&solo=alerta"} data-active={soloAlerta}>
             Con imprevisto <span>{imprevistos.length}</span>
           </a>
         </div>
-      </section>
+      </DayToolbar>
 
       {vuelosDelTablero.length > 0 ? (
         <dl className="flights-summary" aria-label="Resumen del día">

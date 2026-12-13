@@ -22,7 +22,7 @@ export function GET(request: Request) {
       passengers: row.passengers, recordLabel: route && !admin ? "Hoja del chofer" : "Gestionar servicio",
       editLabel: route && admin ? "Editar salida" : undefined,
       actions: [
-        { label: "Ver en el listado", href: "/admin/salidas-del-dia?date=" + date + "#" + encodeURIComponent(row.key) },
+        { label: "Ver en Día", href: "/admin/salidas-del-dia?date=" + date + "#" + encodeURIComponent(row.key) },
         ...(row.area === "AEROPUERTO" ? [{ label: "Editar vuelo", href: row.editHref }] : [])
       ],
       alerts: row.status && status !== row.status ? [{ label: "Estado", text: row.status }] : [],

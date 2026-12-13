@@ -50,7 +50,7 @@ test("distingue las llegadas y salidas del mes argentino y vuelve a la fecha edi
   await page.goto(base + "?mes=2032-01");
   const views = page.getByRole("navigation", { name: "Vista", exact: true });
   await expect(views.getByRole("link", { name: "Mes" })).toHaveAttribute("aria-current", "page");
-  await expect(views.getByRole("link", { name: "Día" })).toHaveAttribute("href", "/admin/aeropuerto");
+  await expect(views.getByRole("link", { name: "Día" })).toHaveAttribute("href", "/admin/aeropuerto?date=2032-01-01");
   const day = page.getByRole("region", { name: "2032-01-31", exact: true });
   await expect(day.getByRole("link", { name: "Ver día 2032-01-31" })).toHaveAttribute("href", "/admin/aeropuerto?date=2032-01-31");
   const flights = day.getByRole("link", { name: /^Ver vuelo / });
@@ -165,4 +165,37 @@ test("distingue las llegadas y salidas del mes argentino y vuelve a la fecha edi
   await modal.getByRole("button", { name: "Cerrar", exact: true }).click();
   await expect(modal).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("Día muestra la fecha completa en Salidas y Aeropuerto y conserva los filtros", async ({ page }) => {
+  const login = "dia-" + email;
+  await db.user.create({ data: { email: login, role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(prefix, 4) } });
+  try {
+    expect((await page.request.post("/api/v1/auth/login", { data: { email: login, password: prefix } })).status()).toBe(200);
+    for (const [path, filter] of [["salidas-del-dia", "falta=nave"], ["aeropuerto", "solo=alerta"]]) {
+      await page.goto(`/admin/${path}?date=2032-04-23&${filter}`);
+      const views = page.getByRole("navigation", { name: "Vista", exact: true });
+      await expect(views.getByRole("link")).toHaveText(["Día", "Mes"]);
+      const shortcuts = page.getByRole("navigation", { name: "Elegir el día" });
+      const form = page.getByRole("form", { name: "Ir a una fecha" });
+      const date = form.getByRole("textbox", { name: "Fecha" });
+      await expect(date).toHaveValue("23/04/2032");
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        expect(await date.evaluate(el => el.clientWidth > 100 && el.scrollWidth <= el.clientWidth
+          && el.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
+      }
+      await shortcuts.getByRole("link", { name: "Día siguiente" }).click();
+      await expect(date).toHaveValue("24/04/2032");
+      await date.fill("26/04/2032");
+      await form.getByRole("button", { name: "Ver" }).click();
+      await expect(page).toHaveURL(new RegExp("date=2032-04-26&" + filter));
+      await views.getByRole("link", { name: "Mes" }).click();
+      await expect(views.getByRole("link", { name: "Mes" })).toHaveAttribute("aria-current", "page");
+      await views.getByRole("link", { name: "Día", exact: true }).click();
+      await expect(date).toHaveValue("26/04/2032");
+    }
+  } finally {
+    await db.user.delete({ where: { email: login } });
+  }
 });

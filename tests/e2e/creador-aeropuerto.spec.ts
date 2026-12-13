@@ -59,7 +59,7 @@ for (const direction of directions) {
       }
       const container = monthly ? page.getByRole("dialog") : page.locator(`#vuelo-${flight.id}`);
       const plus = container.getByRole("link", { name: "Nueva reserva para " + flight.number });
-      await expect(plus).toContainText("+");
+      await expect(plus).toHaveText("+");
       await plus.click();
       await expect(page).toHaveURL(/admin\/reservas\/nueva/);
       const params = new URL(page.url()).searchParams;

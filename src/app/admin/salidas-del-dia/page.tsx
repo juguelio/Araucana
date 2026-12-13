@@ -1,4 +1,4 @@
-import agenda from "@/components/service-agenda/agenda.module.css";
+import { DayToolbar } from "@/components/service-agenda/day-toolbar";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
 import { ServiceCrewModal } from "@/components/asignar-flota/service-crew-modal";
@@ -182,19 +182,7 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
       notice={params?.notice}
     >
       <BoardViews dateKey={dateKey} active="listado" />
-      <div className="sd-days">
-        <nav className={agenda.periods} aria-label="Elegir el día">
-          <Link href={dayHref(shiftDateKey(dateKey, -1))} aria-label="Día anterior">‹</Link>
-          <Link href={dayHref(today)} aria-current={dateKey === today ? "date" : undefined}>Hoy</Link>
-          <Link href={dayHref(shiftDateKey(today, 1))} aria-current={dateKey === shiftDateKey(today, 1) ? "date" : undefined}>Mañana</Link>
-          <Link href={dayHref(shiftDateKey(dateKey, 1))} aria-label="Día siguiente">›</Link>
-        </nav>
-        <form className="sd-date" action="/admin/salidas-del-dia">
-          <TemporalField kind="date" name="date" defaultValue={dateKey} aria-label="Fecha" />
-          {falta ? <input type="hidden" name="falta" value={falta} /> : null}
-          <button className="ghost-button" type="submit">Ver</button>
-        </form>
-      </div>
+      <DayToolbar path="/admin/salidas-del-dia" date={dateKey} today={today} filters={falta ? { falta } : undefined} />
 
       <section className="sd-head">
         <div>

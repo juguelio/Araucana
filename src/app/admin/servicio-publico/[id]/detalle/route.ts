@@ -49,7 +49,7 @@ async function departureEvent(id: string, role: AppRole): Promise<CalendarEvent 
     passengers: row.ocupados, alerts: [],
     editLabel: admin ? "Editar salida" : undefined, recordLabel: admin ? "Ver ficha completa" : "Hoja del chofer",
     actions: [
-      ...(sale ? [{ label: "Vender pasaje", href: sale }] : []),
+      ...(sale ? [{ kind: "reservation" as const, label: "Vender pasaje", href: sale }] : []),
       ...(admin ? [{ label: "Hoja del chofer", href: sheet }, { label: "Ver ruta", href: route }] : [])
     ],
     itinerary: [{

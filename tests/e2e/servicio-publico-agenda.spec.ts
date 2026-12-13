@@ -171,10 +171,13 @@ test("el celular abre la salida del chofer con toda la flota y vende el horario 
   const dialog = page.getByRole("dialog", { name: route });
   await expect(dialog).toContainText(driver(1));
   await expect(dialog).toContainText(driver(2));
+  await expect(dialog.getByRole("link", { name: "Vender pasaje" })).toHaveText("+");
   await dialog.getByRole("button", { name: "Cerrar" }).click();
   await page.getByRole("navigation", { name: "Agrupar" }).getByText("Por día").click();
   await page.getByRole("region", { name: "Agenda del mes" }).getByRole("link", { name: /16:20/ }).click();
-  await dialog.getByRole("link", { name: "Vender pasaje" }).click();
+  const plus = dialog.getByRole("link", { name: "Vender pasaje" });
+  await expect(plus).toHaveText("+");
+  await plus.click();
   await expect(page).toHaveURL(/reservas\/nueva\?servicio=regular/);
   await expect(page.locator('input[name="scheduleId"]')).toHaveValue(sid("segunda"));
   await page.goBack();
@@ -187,6 +190,7 @@ test("al asignar la nave se vuelve al mismo mes y se respeta la terminal", async
   await page.goto(base + "/mes?mes=2040-09&terminal=sma");
   await page.locator(".monthly-calendar").getByRole("link", { name: /08:10/ }).click();
   const dialog = page.getByRole("dialog", { name: route });
+  await expect(dialog.getByRole("link", { name: "Vender pasaje" })).toHaveCount(0);
   await dialog.getByRole("button", { name: /Sin nave asignada/ }).click();
   await dialog.getByRole("radio", { name: new RegExp(vehicle(1)) }).check();
   await dialog.getByRole("radio", { name: new RegExp(driver(1)) }).check();

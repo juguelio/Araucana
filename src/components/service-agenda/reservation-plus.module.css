@@ -1,6 +1,8 @@
 .plus {
   display: inline-grid;
   place-items: center;
+  align-self: center;
+  flex: none;
   width: 34px;
   height: 34px;
   padding: 0;
@@ -10,10 +12,10 @@
   color: white;
   text-decoration: none;
 }
-.plus span, .action span { font: 600 23px/1 var(--body); }
+.plus span { font: 600 23px/1 var(--body); }
 .plus:hover { background: var(--primary-deep); }
 .plus:focus-visible { outline: 2px solid white; outline-offset: -4px; }
-.plus:disabled, .action:disabled { opacity: .5; cursor: not-allowed; }
+.plus:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 760px) {
   .plus { width: 40px; height: 40px; }
 }

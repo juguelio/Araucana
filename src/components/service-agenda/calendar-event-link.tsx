@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { CalendarEvent, EventFact } from "@/lib/admin/calendar-event";
+import { ReservationPlus } from "./reservation-plus";
 import { CalendarDialog, CalendarDialogIcon as Icon } from "./calendar-dialog";
 import { placeName, PlanIcon } from "./plan-summary";
 import agenda from "./agenda.module.css";
@@ -70,7 +71,9 @@ function EventDetails({ data, onCrewChange, close }: {
       </span>}
     </div>
     {data.actions?.length ? <div className={styles.actions}>
-      {data.actions.map(action => <Link key={action.href} href={action.href} prefetch={false} onNavigate={close}>{action.label}</Link>)}
+      {data.actions.map(action => action.kind === "reservation"
+        ? <ReservationPlus key={action.href} href={action.href} label={action.label} onNavigate={close} />
+        : <Link key={action.href} href={action.href} prefetch={false} onNavigate={close}>{action.label}</Link>)}
     </div> : null}
     {data.alerts.map(({ label, text }, i) => <div key={i} className={styles.alert}><strong>{label}</strong><p>{text}</p></div>)}
     {(data.contact || data.phone) && <div className={styles.contact}>

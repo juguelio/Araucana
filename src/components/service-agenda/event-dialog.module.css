@@ -76,10 +76,10 @@ html:has(.dialog[open]) { overflow: hidden; }
 .summary svg { color: var(--primary); }
 .summary time::first-letter { text-transform: uppercase; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 14px 0 0; }
-.content .actions a { padding-block: 7px; }
+.content .actions a:where(:not([data-reservation-plus])) { padding-block: 7px; }
 .contact { gap: 4px 14px; padding: 14px 0; }
 .contact span, .content dt, .content small { color: var(--ink-soft); font-size: 13px; }
-.content a, .error button { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+.content a:where(:not([data-reservation-plus])), .error button { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
 .content p { white-space: pre-line; margin: 0; color: var(--ink-soft); }
 .alert { border-radius: 10px; background: #fff0d9; color: #74480d; padding: 10px 14px; margin: 14px 0; }
 .alert p { color: inherit; margin-top: 3px; }

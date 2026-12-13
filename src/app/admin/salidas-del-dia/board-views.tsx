@@ -24,7 +24,7 @@ export function BoardViews({ dateKey, active }: { dateKey: string; active: Board
 
   return <div className={`sd-views ${agenda.views}`}>
     <SelectorDeVista actual={active} opciones={[
-      { id: "listado", etiqueta: "Listado", href: href("listado") },
+      { id: "listado", etiqueta: "Día", href: href("listado") },
       { id: "mes", etiqueta: "Mes", href: href("mes") }
     ]} />
     <ChipsDeFiltro etiqueta="Recorridos" actual={active} filtros={[

@@ -30,9 +30,9 @@ function FlightDirectionBadge({ direction, compact = false }: { direction: strin
   return <span className="airport-direction-badge" data-direction={direction}>{compact ? (direction === "ARRIVAL" ? "IN" : "OUT") : directionLabel(direction)}</span>;
 }
 
-export async function CalendarioPartidas({ mes, editar, notice, panel }: { mes?: string; editar?: string; notice?: string; panel?: string }) {
+export async function CalendarioPartidas({ date: focus, mes, editar, notice, panel }: { date?: string; mes?: string; editar?: string; notice?: string; panel?: string }) {
   const today = airportLocalDay(new Date());
-  const month = calendarMonth(mes, today);
+  const month = calendarMonth(mes, today, focus);
   // Las reservas y el tablero identifican cada vuelo por su día programado en Argentina.
   const flights = await prisma.flight.findMany({
     where: {
@@ -72,7 +72,7 @@ export async function CalendarioPartidas({ mes, editar, notice, panel }: { mes?:
   return <section className={`airport-month ${agenda.week} ${styles.month}`} aria-label="Vuelos de Chapelco">
     <div className={agenda.views}>
       <SelectorDeVista actual="mes" opciones={[
-        { id: "dia", etiqueta: "Día", href: "/admin/aeropuerto" },
+        { id: "dia", etiqueta: "Día", href: "/admin/aeropuerto?date=" + month.selected },
         { id: "mes", etiqueta: "Mes", href: path + "?mes=" + month.key }
       ]} />
       <a className={styles.current} href="#tarifas">Rutas y tarifas ↓</a>

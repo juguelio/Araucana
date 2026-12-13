@@ -8,7 +8,7 @@ export type CalendarEvent = {
   category: string;
   editLabel?: "Editar viaje" | "Editar servicio" | "Editar salida";
   recordLabel?: string;
-  actions?: { label: string; href: string }[];
+  actions?: { label: string; href: string; kind?: "reservation" }[];
   status: string;
   statusKey: string;
   date: string;

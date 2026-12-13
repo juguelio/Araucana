@@ -84,7 +84,7 @@ test("Secretaría sigue una llegada nocturna, consulta el hueco en Neuquén y vu
   await page.getByRole("button", { name: "Evento anterior" }).click();
   await expect(timeline).toHaveAttribute("aria-valuetext", /22:00/);
   await page.getByRole("button", { name: "Evento siguiente" }).click();
-  await page.getByRole("link", { name: "Listado", exact: true }).click();
+  await page.getByRole("link", { name: "Día", exact: true }).click();
   await expect(page).toHaveURL(/date=2032-04-24/);
   await page.getByRole("link", { name: "Mapa de recorridos" }).click();
   // El cierre del día sigue ofreciendo la salida de las 16:00.
@@ -237,7 +237,7 @@ test("Secretaría ve todas las salidas juntas y el mapa enlaza a la salida elegi
   await expect(page.locator(".pagination")).toHaveCount(0);
   await page.goto(`/admin/salidas-del-dia?date=${serviceDate}&ppage=2&programadas=1`);
   await page.getByRole("link", { name: "Mapa de recorridos" }).click();
-  await page.getByRole("link", { name: "Listado", exact: true }).click();
+  await page.getByRole("link", { name: "Día", exact: true }).click();
   await expect(page.locator(".sd-list .sd-row")).toHaveCount(7);
   await expect(page.locator(".pagination")).toHaveCount(0);
 });
@@ -446,15 +446,15 @@ test("la rueda lateral recorre horas y carga más días con sus salidas", async 
   await expect(slider).toHaveAttribute("aria-valuetext", /11:27/);
 });
 
-test("Salidas del día abre en Listado y permite recorrer el mes", async ({ page }) => {
+test("Salidas del día abre en Día y permite recorrer el mes", async ({ page }) => {
   const path = "/admin/salidas-del-dia";
   const dataPath = path + "/detalle?date=2032-04-19&key=vuelo-1";
   expect((await page.request.get(dataPath, { maxRedirects: 0 })).ok()).toBe(false);
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
   await page.goto(path + "?date=2032-04-24");
   const tabs = page.getByRole("navigation", { name: "Vista", exact: true });
-  await expect(tabs.getByRole("link", { name: "Listado" })).toHaveAttribute("aria-current", "page");
-  await expect(tabs.getByRole("link")).toHaveText(["Listado", "Mes"]);
+  await expect(tabs.getByRole("link", { name: "Día" })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("link")).toHaveText(["Día", "Mes"]);
   await tabs.getByRole("link", { name: "Mes", exact: true }).click();
   await expect(tabs.getByRole("link", { name: "Mes", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".monthly-calendar [data-date]")).toHaveCount(30);
@@ -469,7 +469,7 @@ test("Salidas del día abre en Listado y permite recorrer el mes", async ({ page
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
   await departureDay.getByRole("link", { name: /Ver el día completo/ }).click();
-  await expect(tabs.getByRole("link", { name: "Listado" })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("link", { name: "Día" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("#salidas")).toContainText("Neuquén");
   await expect(page.getByRole("link", { name: "Mapa de recorridos" })).toHaveAttribute("href", /date=2032-05-04/);
 });
