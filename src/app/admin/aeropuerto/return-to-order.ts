@@ -17,6 +17,11 @@ export function orderReturnHref(formData: FormData, notice: string): string | nu
   const date = params.get("date") ?? "";
   if (!DATE.test(date)) return null;
   const query = new URLSearchParams({ date });
+  const chofer = params.get("chofer");
+  if (chofer !== null) {
+    if (!ID.test(chofer)) return null;
+    query.set("chofer", chofer);
+  }
   const flight = params.get("flight");
   if (flight && ID.test(flight)) {
     query.set("flight", flight);

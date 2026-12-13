@@ -37,14 +37,15 @@ function printSheets(documents: ServicePrintDocument[], choices: Record<string, 
   return [...groups.entries()].sort(([left], [right]) => left - right);
 }
 
-export function ServicePrintSelection({ documents, children, defaultGrouped = false, preview = false }: {
+export function ServicePrintSelection({ documents, children, defaultGrouped = false, preview = false, openPreview = false }: {
   documents: ServicePrintDocument[];
   children?: ReactNode;
   defaultGrouped?: boolean;
   preview?: boolean;
+  openPreview?: boolean;
 }) {
   const hasOriginal = children != null;
-  const [scope, setScope] = useState<Scope | null>(null);
+  const [scope, setScope] = useState<Scope | null>(preview && openPreview ? {} : null);
   const [printConfigured, setPrintConfigured] = useState(false);
   const printRoot = useRef<HTMLDivElement>(null);
   const [fitSingles, setFitSingles] = useState(preview);

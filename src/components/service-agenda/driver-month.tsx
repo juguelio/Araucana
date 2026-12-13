@@ -6,7 +6,7 @@ import styles from "./month.module.css";
 const monthName = new Intl.DateTimeFormat("es-AR", { month: "short", timeZone: "UTC" });
 const nombreFecha = new Intl.DateTimeFormat("es-AR", { dateStyle: "full", timeZone: "UTC" });
 
-export function DriverMonth<T>({ dates, today, drivers, monthLabel, href, singular, plural, alwaysShow, renderService }: {
+export function DriverMonth<T>({ dates, today, drivers, monthLabel, href, singular, plural, alwaysShow, renderService, renderDayAction }: {
   dates: string[];
   today: string;
   drivers: { clave: string; nombre: string; total: number; dias: Map<string, T[]> }[];
@@ -16,6 +16,7 @@ export function DriverMonth<T>({ dates, today, drivers, monthLabel, href, singul
   plural: string;
   alwaysShow?: (item: T) => boolean;
   renderService: (item: T, date: string) => ReactNode;
+  renderDayAction?: (driver: { clave: string; nombre: string }, date: string, trips: T[]) => ReactNode;
 }) {
   return <section className={styles.drivers} aria-label={monthLabel}>
     {semanasMes(dates).map(week => {
@@ -56,6 +57,7 @@ export function DriverMonth<T>({ dates, today, drivers, monthLabel, href, singul
                   <div>
                     {preview.map(trip => renderService(trip, date))}
                     {remaining > 0 && <Link href={href(date)} className={styles.more} prefetch={false}>+{remaining} más</Link>}
+                    {renderDayAction?.(driver, date, trips)}
                   </div>
                 </td>;
               })}

@@ -12,7 +12,7 @@ import { cargarMiembrosDeRecorridas, cupoDeRecorrida } from "@/lib/airport/recor
 import { separarVuelosDelTablero, vuelosParaElTablero } from "@/lib/airport/flight-board";
 import { reservasFantasmaDelDia, reservasFantasmaPorVuelo } from "@/lib/airport/fantasma";
 import { changeKindLabel, needsAttention, statusDetail } from "@/lib/airport/flights";
-import { corrioElHorario, horarioVisibleDelVuelo } from "@/lib/airport/effective-time";
+import { corrioElHorario, horaEfectivaDelVuelo, horarioVisibleDelVuelo } from "@/lib/airport/effective-time";
 import { airportPickupDateTime, airportPickupStart, automaticDeparturePickup } from "@/lib/airport/pickup-start";
 import { localInput } from "@/lib/special-trips/data";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
@@ -21,9 +21,10 @@ import type { Prisma } from "@prisma/client";
 import { asegurarVuelosRealesDelDia } from "@/lib/airport/freshness";
 import { assignVehicleAction, saveArrivalGroupAction, savePickupStartAction } from "./actions";
 import { ReservarVuelo } from "./reservar-vuelo";
-import { SelectorDeVista } from "@/components/modulo/modulo";
+import { ImprimirInOut, VistasAeropuerto } from "./vistas";
+import { DriverGroup } from "@/components/service-agenda/driver-group";
+import { vuelosPorChofer } from "@/lib/airport/driver-agenda";
 import { DayToolbar } from "@/components/service-agenda/day-toolbar";
-import agenda from "@/components/service-agenda/agenda.module.css";
 import { fechaDeLaOrden } from "@/lib/airport/service-order";
 import { HojaDelChoferModal, type OrdenParaLaHoja } from "./hoja-del-chofer-modal";
 import { getAirportServiceOrder } from "@/lib/airport/service-order-data";
@@ -38,7 +39,7 @@ import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
 import "./aeropuerto.css";
 import { isAdminRole } from "@/lib/auth/roles";
 
-type PageProps = { searchParams?: Promise<{ notice?: string; date?: string; solo?: string; naves?: string }> };
+type PageProps = { searchParams?: Promise<{ notice?: string; date?: string; solo?: string; agrupar?: string; naves?: string }> };
 
 /** Lo que necesita la tarjeta del vuelo: eventos, pasajeros y combis asignadas. */
 const INCLUDE_VUELO = {
@@ -92,6 +93,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const hoy = diaLocal(new Date());
   const fecha = params?.date ?? hoy;
+  const porChofer = params?.agrupar === "chofer";
   const soloAlerta = params?.solo === "alerta";
   const { desde, hasta } = rangoDelDia(fecha);
   const ahora = new Date();
@@ -206,12 +208,19 @@ export default async function AirportPage({ searchParams }: PageProps) {
     detalleFantasma.map((r) => ({ id: r.id, code: r.code, shortCode: r.shortCode, status: r.status,
       passengerCount: r.passengerCount, pasajero: `${r.passenger.firstName} ${r.passenger.lastName}`.trim() }))
   ));
-  const dayPath = `/admin/aeropuerto?date=${fecha}`;
+  const dayPath = `/admin/aeropuerto?date=${fecha}${porChofer ? "&agrupar=chofer" : ""}`;
+  const filteredPath = dayPath + (soloAlerta ? "&solo=alerta" : "");
+  const choferesDelDia = porChofer ? vuelosPorChofer(
+    new Map([[fecha, [...vuelosDelTablero].sort((a, b) => +horaEfectivaDelVuelo(a) - +horaEfectivaDelVuelo(b))]]),
+    vuelo => visibles.includes(vuelo)
+  ) : [];
+  const pasados = new Set(porChofer ? separarVuelosDelTablero(visibles, ahora).terminados : []);
+  const grupo = porChofer && <input type="hidden" name="agrupar" value="chofer" />;
 
   // La tarjeta se usa dos veces: arriba lo que sigue en juego y abajo, plegado y en gris, lo que
   // ya pasó. Es la misma tarjeta —con pasajeros, combi y hoja del chofer— porque el operador
   // todavía tiene que poder abrirla.
-  const tarjeta = (v: VueloDelDia, pasado = false) => {
+  const tarjeta = (v: VueloDelDia, pasado = false, primera = true, navesDelChofer?: string) => {
     const snapshot = { status: v.status, scheduledAt: v.scheduledAt, estimatedAt: reliableEstimate(v) };
     const evidenceWarning = flightEvidenceWarning(v, ahora);
     const alerta = requiereRefuerzo(v.id) || Boolean(evidenceWarning) || needsAttention(snapshot);
@@ -239,10 +248,10 @@ export default async function AirportPage({ searchParams }: PageProps) {
       ? `Cambiar combi del ${v.number}: ${combisDelVuelo(recorridaDelVuelo)}` : `Asignar combi al ${v.number}`;
 
     return (
-      <article id={`vuelo-${v.id}`} className="flight-card" data-alerta={alerta} data-pasado={pasado ? "true" : undefined} key={v.id}>
+      <article id={primera ? `vuelo-${v.id}` : undefined} className="flight-card" data-alerta={alerta} data-pasado={pasado ? "true" : undefined} key={v.id}>
         <div className="flight-main">
           <div className="flight-time">
-            {v.direction === "DEPARTURE" && <small className="muted">Partida</small>}
+            {(porChofer || v.direction === "DEPARTURE") && <small className="muted">{v.direction === "DEPARTURE" ? "Partida" : "Arribo"}</small>}
             <strong>{horarioVisibleDelVuelo(v)}</strong>
             {corrioElHorario(v) ? <span className="flight-estima">Est. · programado {hhmm(v.scheduledAt)}</span> : null}
           </div>
@@ -305,8 +314,9 @@ export default async function AirportPage({ searchParams }: PageProps) {
             ocupacion={ocupacion}
             recorrida={otrosVuelos.map((otro) => otro.number)}
             cupo={cupo}
-            paso={!pasado && params?.naves === v.id ? { listoHref: `/admin/aeropuerto?date=${fecha}` } : undefined}
-            trigger={pedidoRefuerzo ? "Asignar refuerzo" : textoCombi}
+            paso={primera && !pasado && params?.naves === v.id ? { listoHref: filteredPath } : undefined}
+            fleetReturn={porChofer ? filteredPath + (primera && params?.naves === v.id ? "&naves=" + v.id : "") : undefined}
+            trigger={pedidoRefuerzo ? "Asignar refuerzo" : navesDelChofer ?? textoCombi}
             triggerLabel={pedidoRefuerzo ? `Asignar refuerzo a la recorrida del ${v.number}` : accionCombi}
             triggerClassName={`pill pill-combi aero-combi-boton${pedidoRefuerzo ? " pill-alerta" : recorridaDelVuelo.assignments.length ? " aero-combi-ok" : ocupados > 0 ? " pill-alerta" : " aero-combi-vacia"}`}
           />
@@ -337,6 +347,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
               subtitle="Marcá las partidas que comparten la recorrida y elegí la hora de inicio. La hora que fijes tiene prioridad sobre la estimada. Si restaurás el horario inicial, cada partida vuelve a su propia recorrida."
             >
               <form action={savePickupStartAction} className="reservas-modal-form aero-coordinar-form">
+                {grupo}
                 <input type="hidden" name="date" value={fecha} />
                 <input type="hidden" name="origen" value={v.id} />
                 <fieldset>
@@ -376,6 +387,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
               subtitle="Marcá los arribos que se reparten en la misma recorrida. Después elegís las naves y los choferes: si sale con más de una, la hoja del chofer reparte a los pasajeros por zona."
             >
               <form action={saveArrivalGroupAction} className="reservas-modal-form aero-coordinar-form">
+                {grupo}
                 <input type="hidden" name="date" value={fecha} />
                 <input type="hidden" name="origen" value={v.id} />
                 <fieldset>
@@ -419,13 +431,9 @@ export default async function AirportPage({ searchParams }: PageProps) {
         </Link>
       ) : null}
     >
-      {isAdminRole(usuario.role) && <div className={agenda.views}>
-        <SelectorDeVista actual="dia" opciones={[
-          { id: "dia", etiqueta: "Día", href: dayPath + (soloAlerta ? "&solo=alerta" : "") },
-          { id: "mes", etiqueta: "Mes", href: `/admin/aeropuerto/rutas?mes=${fecha.slice(0, 7)}&date=${fecha}` }
-        ]} />
-      </div>}
-      <DayToolbar path="/admin/aeropuerto" date={fecha} today={hoy} filters={soloAlerta ? { solo: "alerta" } : undefined}>
+      <VistasAeropuerto vista="dia" fecha={fecha} porChofer={porChofer} soloAlerta={soloAlerta} mostrarMes={isAdminRole(usuario.role)} />
+      <DayToolbar path="/admin/aeropuerto" date={fecha} today={hoy}
+        filters={{ ...(soloAlerta && { solo: "alerta" }), ...(porChofer && { agrupar: "chofer" }) }}>
         <div className="flights-filters">
           <a href={dayPath} data-active={!soloAlerta}>
             Todos <span>{vuelosDelTablero.length}</span>
@@ -460,8 +468,19 @@ export default async function AirportPage({ searchParams }: PageProps) {
             {soloAlerta ? "Ningún vuelo con imprevisto ese día." : `No hay vuelos cargados para ${fecha}.`}
           </p>
         </section>
+      ) : porChofer ? (
+        <div className="aero-tablero">
+          {choferesDelDia.map(({ clave, nombre, total, dias }) => (
+            <DriverGroup key={clave} name={nombre} unassigned={clave === "sin-chofer"} count={`${total} ${total === 1 ? "vuelo" : "vuelos"}`}
+              action={bloquesDelDia.some(b => b.vehicle?.driverId === clave) && <ImprimirInOut chofer={{ clave, nombre }} fecha={fecha} />}>
+              <div className="flights-list aero-vuelos-chofer">
+                {dias.get(fecha)?.map(({ flight, units, first }) =>
+                  tarjeta(flight, pasados.has(flight), first, units.map(u => u.vehicle).join(" + ")))}
+              </div>
+            </DriverGroup>
+          ))}
+        </div>
       ) : (
-        <>
         <div className="flights-board aero-tablero">
         {(["ARRIVAL", "DEPARTURE"] as const).map((dir) => {
           const lista = visibles.filter((v) => v.direction === dir);
@@ -509,14 +528,13 @@ export default async function AirportPage({ searchParams }: PageProps) {
           );
         })}
         </div>
-        </>
       )}
 
       {jornadas.length ? (
         // El día de cada combi: sus OUT (recorridas de partidas) y sus IN (arribos), en orden. El IN se
         // empareja asignándole la misma combi al arribo; la hoja IN/OUT imprime las órdenes juntas.
         <section className="plain-card admin-section aero-por-chofer" id="por-chofer">
-          <h2>Por chofer</h2>
+          <h2>Recorridas por combi</h2>
           <p className="muted">
             Cada combi con lo que hace en el día: sus OUT (partidas) y sus IN (arribos). Para sumarle el IN que hace
             después de dejar a la gente en el aeropuerto, elegí el arribo: se le asigna la misma combi con el mismo chofer.
@@ -548,6 +566,10 @@ export default async function AirportPage({ searchParams }: PageProps) {
                       <RowModal trigger="Asignar IN" triggerLabel={`Asignar IN a ${jornada.nave}`} triggerClassName="ghost-button"
                         modalClassName="asignar-flota-modal" title={jornada.nave} eyebrow="Asignar nave y chofer" closeKey={params?.notice}>
                       <FleetAssignmentForm action={assignVehicleAction}>
+                        {porChofer && <>
+                          <input type="hidden" name="volver" value="tablero" />
+                          <input type="hidden" name="fleetReturn" value={filteredPath} />
+                        </>}
                         <select name="flightId" aria-label={`IN para ${jornada.nave}`} defaultValue="">
                           <option value="" disabled>Sumar IN…</option>
                           {arribos.map((vuelo) => (

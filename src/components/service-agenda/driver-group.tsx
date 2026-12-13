@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import styles from "./agenda.module.css";
 
-export function DriverGroup({ name, count, unassigned, children }: {
-  name: string; count: string; unassigned: boolean; children: ReactNode;
+export function DriverGroup({ name, count, unassigned, action, children }: {
+  name: string; count: string; unassigned: boolean; action?: ReactNode; children: ReactNode;
 }) {
   return <details className={styles.driver} open aria-label={name} data-unassigned={unassigned || undefined}>
     <summary>
@@ -11,6 +11,7 @@ export function DriverGroup({ name, count, unassigned, children }: {
       </svg>
       <strong>{name}</strong>
       <span>{count}</span>
+      {action}
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" /></svg>
     </summary>
     {children}

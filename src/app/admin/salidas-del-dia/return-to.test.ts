@@ -25,6 +25,13 @@ describe("boardHref", () => {
       .toBe("/admin/salidas-del-dia?date=2026-12-09&notice=Listo.");
   });
 
+  it("vuelve a Aeropuerto por chofer al guardar una nave en Día o Mes", () => {
+    for (const path of ["/admin/aeropuerto?date=2031-04-09", "/admin/aeropuerto/rutas?mes=2031-04"]) {
+      const target = path + "&agrupar=chofer";
+      expect(boardHref("2031-04-09", "Listo.", con(target))).toBe(target + "&notice=Listo.");
+    }
+  });
+
   it("no acepta otra pantalla parecida ni una dirección de afuera", () => {
     expect(boardHref("2026-12-01", "Listo.", con("/adminx"))).toBe("/admin/salidas-del-dia?date=2026-12-01&notice=Listo.");
     expect(boardHref("2026-12-01", "Listo.", con("//evil.example/admin"))).toBe("/admin/salidas-del-dia?date=2026-12-01&notice=Listo.");

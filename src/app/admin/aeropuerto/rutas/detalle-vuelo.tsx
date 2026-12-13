@@ -23,7 +23,7 @@ import { ReservarVuelo } from "../reservar-vuelo";
 import { FlightEditFields } from "../flight-edit-fields";
 import { EditarPartidaModal } from "./editar-partida-modal";
 
-async function Coordinacion({ flight, date }: { flight: Flight; date: string }) {
+async function Coordinacion({ flight, date, porChofer }: { flight: Flight; date: string; porChofer: boolean }) {
   const { from, to } = dayRange(date);
   const departure = flight.direction === "DEPARTURE";
   const start = airportPickupStart(flight);
@@ -37,6 +37,7 @@ async function Coordinacion({ flight, date }: { flight: Flight; date: string }) 
   return <form id="coordinar-recorrida" className="airport-coordinate" action={departure ? savePickupStartAction : saveArrivalGroupAction}>
     <input type="hidden" name="date" value={date} />
     <input type="hidden" name="origen" value={flight.id} />
+    {porChofer && <input type="hidden" name="agrupar" value="chofer" />}
     <input type="hidden" name="volver" value="mes-aeropuerto" />
     <fieldset>
       <legend>{departure ? "Partidas de la misma recorrida" : "Juntar arribos en una recorrida"}</legend>
@@ -72,8 +73,8 @@ const states: Record<string, string> = {
   CONFIRMED: "Confirmada", CANCELLED: "Cancelada", PENDING_PAYMENT: "Pago pendiente", DOCUMENTATION_PENDING: "Documentación pendiente"
 };
 
-export async function DetalleVuelo({ id, mes, panel, notice, connection }: {
-  id: string; mes: string; panel?: string; notice?: string; connection?: string;
+export async function DetalleVuelo({ id, mes, panel, notice, connection, porChofer = false }: {
+  id: string; mes: string; panel?: string; notice?: string; connection?: string; porChofer?: boolean;
 }) {
   const flight = await prisma.flight.findUnique({
     where: { id },
@@ -109,8 +110,9 @@ export async function DetalleVuelo({ id, mes, panel, notice, connection }: {
     ["editar", "Editar vuelo"]
   ];
   const current = tabs.find(([key]) => key === panel)?.[0] ?? "reservas";
-  const href = (panel: string) => "/admin/aeropuerto/rutas?" + new URLSearchParams({ mes, editar: id, panel });
-  return <EditarPartidaModal flightId={id} mes={mes} number={flight.number}>
+  const grupo = porChofer ? "&agrupar=chofer" : "";
+  const href = (panel: string) => "/admin/aeropuerto/rutas?" + new URLSearchParams({ mes, editar: id, panel }) + grupo;
+  return <EditarPartidaModal flightId={id} closeHref={`/admin/aeropuerto/rutas?mes=${mes}${porChofer ? "&date=" + date + grupo : ""}`} number={flight.number}>
     <div className="airport-month-flight-heading">
       <AirlineBadge code={airline} /><strong>{airlineName(airline) ?? "Aerolínea sin identificar"}</strong>
       <span className="airport-direction-badge" data-direction={flight.direction}>{departure ? "OUT · Salida" : "IN · Llegada"}</span>
@@ -141,7 +143,7 @@ export async function DetalleVuelo({ id, mes, panel, notice, connection }: {
     </div>
     <div className="form-actions">
       <a className="button" href={hojaDelChoferHref(date, [id])} target="_blank" rel="noreferrer">Hoja del chofer ↗</a>
-      <Link className="ghost-button" prefetch={false} href={`/admin/aeropuerto?date=${date}#vuelo-${id}`}>Ver en Día</Link>
+      <Link className="ghost-button" prefetch={false} href={`/admin/aeropuerto?date=${date}${grupo}#vuelo-${id}`}>Ver en Día</Link>
     </div>
     <nav className="flights-filters airport-flight-tabs" aria-label="Administrar vuelo">
       {tabs.map(([key, name]) => <Link key={key} href={href(key)} replace scroll={false} prefetch={false}
@@ -172,11 +174,12 @@ export async function DetalleVuelo({ id, mes, panel, notice, connection }: {
         </article>;
       })}
     </div>}
-    {current === "coordinar" && <Coordinacion flight={flight} date={date} />}
+    {current === "coordinar" && <Coordinacion porChofer={porChofer} flight={flight} date={date} />}
     {current === "naves" && <Naves id={id} returnTo={href("naves")} />}
     {current === "editar" && <>
       <form id="airport-edit-form" action={updateFlightAction} key={flight.updatedAt.toISOString()} className="admin-form-grid">
         <input type="hidden" name="origen" value="modal-calendario" />
+        {porChofer && <input type="hidden" name="agrupar" value="chofer" />}
         <input type="hidden" name="mes" value={mes} />
         <FlightEditFields flight={flight} />
         <div className="form-actions">

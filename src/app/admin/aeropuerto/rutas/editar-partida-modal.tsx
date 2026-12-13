@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 
-export function EditarPartidaModal({ flightId, mes, number, children }: {
-  flightId: string; mes: string; number: string; children: ReactNode;
+export function EditarPartidaModal({ flightId, closeHref, number, children }: {
+  flightId: string; closeHref: string; number: string; children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const router = useRouter();
@@ -22,7 +22,7 @@ export function EditarPartidaModal({ flightId, mes, number, children }: {
   }, [flightId]);
 
   function close() {
-    router.replace(`/admin/aeropuerto/rutas?mes=${mes}`, { scroll: false });
+    router.replace(closeHref, { scroll: false });
   }
 
   return <dialog ref={dialog} className="airport-edit-dialog" aria-labelledby="airport-edit-title"

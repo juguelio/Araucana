@@ -8,6 +8,11 @@ const form = (value: string) => {
 };
 
 describe("volver a la orden de servicio después de asignar desde su modal", () => {
+  it("mantiene el chofer sin reabrir la impresión después de guardar", () => {
+    expect(orderReturnHref(form("date=2027-02-03&chofer=c-1&imprimir=1"), "Listo."))
+      .toBe("/admin/aeropuerto/orden-de-servicio/ver?date=2027-02-03&chofer=c-1&notice=Listo.");
+    expect(orderReturnHref(form("date=2027-02-03&chofer=//otro"), "Listo.")).toBeNull();
+  });
   it("vuelve a la misma orden (un vuelo, una nave o varios vuelos) con el aviso", () => {
     expect(orderReturnHref(form("date=2026-11-18&flight=f1&vehicle=a1"), "Listo."))
       .toBe("/admin/aeropuerto/orden-de-servicio/ver?date=2026-11-18&flight=f1&vehicle=a1&notice=Listo.");

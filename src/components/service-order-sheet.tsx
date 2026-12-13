@@ -192,11 +192,11 @@ export function airportPrintDocument(date: string, block: ServiceOrderBlock, ofi
   };
 }
 
-export function AirportServiceOrders(props: Omit<ServiceOrderSheetProps, "documentoSuelto">) {
+export function AirportServiceOrders({ openPreview, ...props }: Omit<ServiceOrderSheetProps, "documentoSuelto"> & { openPreview?: boolean }) {
   const { date, blocks } = props;
   return (
     <ServicePrintSelection key={JSON.stringify([date, blocks.map(block => block.key)])}
-      documents={blocks.map(block => airportPrintDocument(date, block))} defaultGrouped={groupAirportPair(blocks)} preview>
+      documents={blocks.map(block => airportPrintDocument(date, block))} defaultGrouped={groupAirportPair(blocks)} preview openPreview={openPreview}>
       <ServiceOrderSheet {...props} />
     </ServicePrintSelection>
   );

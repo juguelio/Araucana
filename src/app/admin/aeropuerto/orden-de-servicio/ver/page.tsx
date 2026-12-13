@@ -33,7 +33,7 @@ export const metadata = {
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 type VerOrdenPageProps = {
-  searchParams?: Promise<{ date?: string; flight?: string; flights?: string; ordenes?: string; vehicle?: string; notice?: string }>;
+  searchParams?: Promise<{ date?: string; flight?: string; flights?: string; ordenes?: string; vehicle?: string; notice?: string; chofer?: string; imprimir?: string }>;
 };
 
 /** Hoy en San Martín de los Andes, como `YYYY-MM-DD` (mismo criterio que la descarga del .xlsx). */
@@ -54,8 +54,9 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
   const date = params?.date ?? diaDeHoy();
   const flightId = params?.flight || null;
   const vehicle = (flightId && params?.vehicle) || null;
+  const chofer = params?.chofer;
 
-  if (!DATE_PATTERN.test(date)) {
+  if (!DATE_PATTERN.test(date) || (chofer !== undefined && !/^[\w-]{1,64}$/.test(chofer))) {
     notFound();
   }
 
@@ -63,9 +64,13 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
   const flightIdsPedidos = flightId ? [] : vuelosDeLaHoja(params?.flights);
   // Órdenes puntuales elegidas en «Hoja del chofer»: en una recorrida con varias combis, la de cada combi.
   const ordenesPedidas = flightId ? [] : ordenesDeLaHoja(params?.ordenes);
-  const { blocks: ordenesDelDia, oficina } = await getAirportServiceOrder(date, flightId, { incluirVacias: true });
+  const { blocks: ordenesDelDia, oficina } = await getAirportServiceOrder(date, flightId, {
+    incluirVacias: true, soloVuelosOperativos: Boolean(chofer)
+  });
+  // Una nave puede cambiar de chofer durante el día, y una recorrida puede salir con varias naves.
+  const asignadas = chofer ? ordenesDelDia.filter(block => block.vehicle?.driverId === chofer) : ordenesDelDia;
   const todas = filtrarPorNave(
-    ordenesDelVuelo(ordenesDelDia, flightId),
+    ordenesDelVuelo(asignadas, flightId),
     vehicle
   );
   const blocks = ordenesPedidas.length
@@ -95,6 +100,7 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
   const vueloPorId = new Map(vuelos.map((vuelo) => [vuelo.id, vuelo]));
   const volverAOrden = new URLSearchParams({
     date,
+    ...(chofer ? { chofer } : {}),
     ...(flightId ? { flight: flightId } : {}),
     ...(vehicle ? { vehicle } : {}),
     ...(flightIdsPedidos.length ? { flights: flightIdsPedidos.join(",") } : {}),
@@ -178,25 +184,30 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
       notice={params?.notice}
       action={
         <div className="form-actions no-print">
-          <Link className="ghost-button" href={`/admin/aeropuerto?date=${encodeURIComponent(date)}`}>Volver a aeropuerto</Link>
+          <Link className="ghost-button" href={`/admin/aeropuerto?date=${date}${chofer ? "&agrupar=chofer" : ""}`}>Volver a aeropuerto</Link>
         </div>
       }
     >
-      <p className="orden-ayuda no-print">
-        Arrastrá las filas (o usá las flechas)
-        para ordenar la recorrida. Si el vuelo usa varios vehículos, podés pasar un pasajero a otro vehículo
-        arrastrando su fila o eligiendo el vehículo en la columna «Acción». Los cambios se guardan solos.
-      </p>
-      <AirportServiceOrders
-        date={date}
-        blocks={blocks}
-        variante="panel"
-        accionesDeOrden={acciones}
-        navesPorVuelo={navesPorVuelo}
-        oficina={oficina}
-        pieDeOrden={block => <MarcasDelServicio filas={pasajerosDeOrden(block).filas}
-          marcas={marcas.filter(m => m.servicioId === "orden-" + block.key)} />}
-      />
+      {chofer && !blocks.length ? <p className="plain-card admin-section" role="status">
+        Este chofer no tiene órdenes de aeropuerto asignadas para el día seleccionado.
+      </p> : <>
+        <p className="orden-ayuda no-print">
+          Arrastrá las filas (o usá las flechas)
+          para ordenar la recorrida. Si el vuelo usa varios vehículos, podés pasar un pasajero a otro vehículo
+          arrastrando su fila o eligiendo el vehículo en la columna «Acción». Los cambios se guardan solos.
+        </p>
+        <AirportServiceOrders
+          openPreview={Boolean(chofer) && params?.imprimir === "1"}
+          date={date}
+          blocks={blocks}
+          variante="panel"
+          accionesDeOrden={acciones}
+          navesPorVuelo={navesPorVuelo}
+          oficina={oficina}
+          pieDeOrden={block => <MarcasDelServicio filas={pasajerosDeOrden(block).filas}
+            marcas={marcas.filter(m => m.servicioId === "orden-" + block.key)} />}
+        />
+      </>}
     </AdminShell>
   );
 }

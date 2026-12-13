@@ -1,9 +1,12 @@
 import Link from "next/link";
+import type { Prisma } from "@prisma/client";
 import type { CSSProperties } from "react";
 import { calendarConnections } from "@/lib/airport/calendar-connections";
 import { AirlineBadge } from "@/components/airline-badge";
 import { airlineName, flightAirlineCode } from "@/lib/airport/airlines";
-import { SelectorDeVista } from "@/components/modulo/modulo";
+import { ImprimirInOut, VistasAeropuerto } from "../vistas";
+import { DriverMonth } from "@/components/service-agenda/driver-month";
+import { vuelosPorChofer } from "@/lib/airport/driver-agenda";
 import { MonthToolbar } from "@/components/service-agenda/month-toolbar";
 import { bordesMes, tituloMes, weekdays } from "@/components/service-agenda/calendar";
 import agenda from "@/components/service-agenda/agenda.module.css";
@@ -30,18 +33,36 @@ function FlightDirectionBadge({ direction, compact = false }: { direction: strin
   return <span className="airport-direction-badge" data-direction={direction}>{compact ? (direction === "ARRIVAL" ? "IN" : "OUT") : directionLabel(direction)}</span>;
 }
 
-export async function CalendarioPartidas({ date: focus, mes, editar, notice, panel }: { date?: string; mes?: string; editar?: string; notice?: string; panel?: string }) {
+export async function CalendarioPartidas({ date: focus, mes, editar, notice, panel, porChofer = false }: { porChofer?: boolean; date?: string; mes?: string; editar?: string; notice?: string; panel?: string }) {
   const today = airportLocalDay(new Date());
   const month = calendarMonth(mes, today, focus);
   // Las reservas y el tablero identifican cada vuelo por su día programado en Argentina.
-  const flights = await prisma.flight.findMany({
+  const query = {
     where: {
       direction: { in: ["ARRIVAL", "DEPARTURE"] }, source: { notIn: ["RETIRADO", "ESTIMADO"] }, number: { notIn: [...VUELOS_QUE_NO_SE_OFRECEN] },
       scheduledAt: { gte: new Date(`${month.key}-01T00:00:00-03:00`), lt: new Date(`${month.next}-01T00:00:00-03:00`) }
     },
-    select: { id: true, number: true, airline: true, direction: true, origin: true, destination: true, scheduledAt: true, estimatedAt: true, source: true, status: true, updatedAt: true },
+    select: {
+      pickupGroupId: true,
+      id: true, number: true, airline: true, direction: true, origin: true, destination: true, scheduledAt: true, estimatedAt: true, source: true, status: true, updatedAt: true
+    },
     orderBy: [{ scheduledAt: "asc" }, { number: "asc" }]
-  });
+  } satisfies Prisma.FlightFindManyArgs;
+  const flights = porChofer
+    ? await prisma.flight.findMany({
+      ...query,
+      select: {
+        ...query.select,
+        assignments: { select: {
+          driverId: true, vehicleId: true, privateReservationId: true,
+          vehicle: { select: { name: true } }, driver: { select: { name: true, email: true } }
+        } },
+        reservations: { select: {
+          isPrivate: true, reservationId: true, reservation: { select: { status: true } }
+        } }
+      }
+    })
+    : (await prisma.flight.findMany(query)).map(flight => ({ ...flight, assignments: [], reservations: [] }));
   const selected = flights.find(flight => flight.id === editar);
   const byDay = new Map<string, typeof flights>();
   for (const flight of flights) {
@@ -70,15 +91,10 @@ export async function CalendarioPartidas({ date: focus, mes, editar, notice, pan
   const outside = (date: string) => <span aria-hidden="true" key={date} className={styles.outside}>{Number(date.slice(-2))}</span>;
 
   return <section className={`airport-month ${agenda.week} ${styles.month}`} aria-label="Vuelos de Chapelco">
-    <div className={agenda.views}>
-      <SelectorDeVista actual="mes" opciones={[
-        { id: "dia", etiqueta: "Día", href: "/admin/aeropuerto?date=" + month.selected },
-        { id: "mes", etiqueta: "Mes", href: path + "?mes=" + month.key }
-      ]} />
-      <a className={styles.current} href="#tarifas">Rutas y tarifas ↓</a>
-    </div>
+    <VistasAeropuerto vista="mes" fecha={month.selected} porChofer={porChofer} />
     <MonthToolbar path={path} month={month.key} previous={month.previous} next={month.next}
-      label={tituloMes(month.range.gte)} current={today.slice(0, 7)} query="" filterCount={0} showFilters={false} />
+      label={tituloMes(month.range.gte)} current={today.slice(0, 7)} query={porChofer ? "agrupar=chofer" : ""} filterCount={0} showFilters={false}
+      action={<a className={styles.current} href="#tarifas">Rutas y tarifas ↓</a>} />
     <div className={styles.overview}>
       <div className={styles.totals} aria-live="polite">
         <strong>{flights.length} {flights.length === 1 ? "vuelo" : "vuelos"}</strong>
@@ -87,10 +103,24 @@ export async function CalendarioPartidas({ date: focus, mes, editar, notice, pan
       <div className={styles.legend}>
         <span className="airport-direction-badge" data-direction="ARRIVAL">IN · Llegadas {arrivals}</span>
         <span className="airport-direction-badge" data-direction="DEPARTURE">OUT · Salidas {flights.length - arrivals}</span>
-        {partner.size > 0 && <small className="airport-connection-key">↳ Conexión sugerida IN → OUT</small>}
+        {!porChofer && partner.size > 0 && <small className="airport-connection-key">↳ Conexión sugerida IN → OUT</small>}
       </div>
     </div>
-    <div className="airport-month-scroll">
+    {porChofer ? <DriverMonth dates={month.days} today={today} drivers={vuelosPorChofer(byDay)}
+      monthLabel={`Mes por chofer · ${tituloMes(month.range.gte)}`} singular="vuelo" plural="vuelos"
+      href={date => `/admin/aeropuerto?date=${date}&agrupar=chofer`}
+      alwaysShow={({ flight }) => flight.id === editar}
+      renderDayAction={(chofer, date, trips) => trips.some(({ flight }) => !["CANCELLED", "DIVERTED"].includes(flight.status)) &&
+        <ImprimirInOut chofer={chofer} fecha={date} compacta />}
+      renderService={({ flight, units, first }) => (
+        <div key={flight.id} className={styles.service} data-status={flight.status === "CANCELLED" ? "CANCELLED" : units[0].driverId ? "AEROPUERTO" : "PENDING"}>
+          <Link id={first ? `partida-${flight.id}` : undefined} prefetch={false} replace scroll={false} aria-haspopup="dialog"
+            href={`${path}?mes=${month.key}&agrupar=chofer&editar=${encodeURIComponent(flight.id)}`}>
+            <strong>{horarioVisibleDelVuelo(flight)} · {flight.direction === "ARRIVAL" ? "IN" : "OUT"} · {flight.number}</strong>
+            <span>{units.map(u => u.vehicle).join(" + ")}</span>
+          </Link>
+        </div>
+      )} /> : <div className="airport-month-scroll">
       <div className={`${styles.grid} airport-month-grid`} style={{ "--month-lanes": maxLanes } as CSSProperties}>
         {weekdays.map(label => <strong className={styles.weekday} key={label}>{label}</strong>)}
         {borders.antes.map(outside)}
@@ -143,9 +173,9 @@ export async function CalendarioPartidas({ date: focus, mes, editar, notice, pan
         })}
         {borders.despues.map(outside)}
       </div>
-    </div>
+    </div>}
     {editar && !selected && <p role="status">El vuelo ya no figura en este mes.</p>}
-    {selected && <DetalleVuelo id={selected.id} mes={month.key} panel={panel} notice={notice}
+    {selected && <DetalleVuelo porChofer={porChofer} id={selected.id} mes={month.key} panel={panel} notice={notice}
       connection={selectedPartner && `${selectedPartner.number} · ${directionLabel(selectedPartner.direction)} · ${horarioVisibleDelVuelo(selectedPartner)}`} />}
   </section>;
 }

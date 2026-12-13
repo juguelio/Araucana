@@ -386,3 +386,50 @@ test("con las dos órdenes de la recorrida abiertas, arrastrar un pasajero de un
   await expect(lago.locator(`tr[data-codigo="${codigo}"]`)).toHaveCount(1);
   await expect(centro.locator(`tr[data-codigo="${codigo}"]`)).toHaveCount(0);
 });
+
+test("agrupa los vuelos por chofer en Día y Mes y mantiene la vista al cerrar el detalle", async ({ page }) => {
+  await page.goto(`/admin/aeropuerto?date=${day}`);
+  await page.getByRole("link", { name: "Por chofer", exact: true }).click();
+  const chofer = page.locator(`details[aria-label="Chofer ${suffix}"]`);
+  await expect(chofer.locator(".flight-card")).toHaveCount(4);
+  await expect(page.locator('details[aria-label="Sin chofer"]')).toContainText(recorrida[0].number);
+  await expect(page.getByRole("link", { name: "Día siguiente" })).toHaveAttribute("href", /agrupar=chofer/);
+  await page.getByRole("link", { name: "Mes", exact: true }).click();
+  const fila = page.getByRole("row").filter({ hasText: `Chofer ${suffix}` });
+  await expect(fila).toContainText("4 vuelos en el mes");
+  await fila.getByRole("link", { name: new RegExp(vuelos[0].number) }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(vuelos[0].number);
+  await dialog.getByRole("link", { name: "Editar vuelo" }).click();
+  await expect(dialog.getByRole("button", { name: "Guardar cambios" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(fila).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("link", { name: "Mes siguiente" })).toHaveAttribute("href", /agrupar=chofer/);
+  await fila.getByRole("link", { name: "+1 más" }).click();
+  await expect(chofer.locator(".flight-card")).toHaveCount(4);
+  await expect(page.getByRole("link", { name: "Por chofer", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "Mes", exact: true }).click();
+  await page.locator(".airport-month").getByRole("link", { name: "Por día", exact: true }).click();
+  await expect(page.locator(`#partida-${vuelos[0].id}`)).toBeVisible();
+  await expect(fila).toHaveCount(0);
+});
+
+test("Imprimir IN/OUT del chofer incluye sólo sus órdenes de aeropuerto en Día y Mes", async ({ page }) => {
+  await page.goto(`/admin/aeropuerto?date=${day}&agrupar=chofer`);
+  const print = page.getByRole("link", { name: `Imprimir IN/OUT de Chofer ${suffix} · 09/04/2031` });
+  const href = await print.getAttribute("href");
+  await expect(page.locator('details[aria-label="Sin chofer"] summary a')).toHaveCount(0);
+  const [hoja] = await Promise.all([page.waitForEvent("popup"), print.click()]);
+  const preview = hoja.getByRole("dialog", { name: "Vista previa de impresión" });
+  await expect(preview).toBeVisible();
+  const ordenes = preview.locator(".orden-bloque");
+  await expect(ordenes).toHaveCount(4);
+  for (const vuelo of vuelos) await expect(ordenes.filter({ hasText: vuelo.number })).toHaveCount(1);
+  await expect(preview).not.toContainText(recorrida[0].number);
+  await expect(preview.getByRole("button", { name: "Imprimir ahora" })).toBeEnabled();
+  await hoja.close();
+  await page.getByRole("link", { name: "Mes", exact: true }).click();
+  await expect(page.locator(".airport-month").getByRole("link", { name: `Imprimir IN/OUT de Chofer ${suffix} · 09/04/2031` })).toHaveAttribute("href", href!);
+});

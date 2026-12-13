@@ -144,8 +144,7 @@
   .flights-summary { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .flights-summary > div { grid-column: span 2; }
   .flights-summary > div:nth-child(n+4) { grid-column: span 3; }
-  .aero-tablero .flight-card-actions { justify-content: stretch; }
-  .aero-tablero .flight-card-actions > * { flex: 1 1 0; }
+  .aero-tablero .flight-card-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr)); }
   .aero-tablero .flight-card-actions .ghost-button,
   .aero-tablero .flight-card-actions .flight-actions > summary { justify-content: center; width: 100%; min-height: 36px; padding: 0 8px; }
   .aero-tablero .flight-actions-body { width: min(280px, calc(100vw - 48px)); }
@@ -211,3 +210,5 @@
 @media (max-width: 380px) {
   .admin-top:has(> .aero-mapa) .section-title { font-size: 8vw; }
 }
+
+.aero-vuelos-chofer { grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); align-items: start; }

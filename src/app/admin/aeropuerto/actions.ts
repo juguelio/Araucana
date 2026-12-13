@@ -33,16 +33,20 @@ function auditAirport(entry: Omit<EntityAudit, "entity">) {
   return recordEntityAuditAfterCommit(prisma, { entity: "AIRPORT", ...entry });
 }
 
+function agrupacion(form: FormData): Record<string, string> {
+  return value(form, "agrupar") === "chofer" ? { agrupar: "chofer" } : {};
+}
+
 /** Después de armar la recorrida, el tablero abre las combis del vuelo de origen (o del primero) para el paso 2. */
 function irAlPasoDeNaves(date: string, ids: string[], form: FormData, message: string): never {
   const origen = value(form, "origen");
   const vuelo = ids.includes(origen) ? origen : ids[0];
-  if (value(form, "volver") === "mes-aeropuerto") volverAlMes(date, vuelo, "naves", message);
-  redirect(`/admin/aeropuerto?${new URLSearchParams({ date, notice: message, naves: vuelo })}`);
+  if (value(form, "volver") === "mes-aeropuerto") volverAlMes(form, date, vuelo, "naves", message);
+  redirect(`/admin/aeropuerto?${new URLSearchParams({ date, notice: message, naves: vuelo, ...agrupacion(form) })}`);
 }
 
-function volverAlMes(date: string, editar: string, panel: string, notice: string): never {
-  redirect(`/admin/aeropuerto/rutas?${new URLSearchParams({ mes: date.slice(0, 7), editar, panel, notice })}`);
+function volverAlMes(form: FormData, date: string, editar: string, panel: string, notice: string): never {
+  redirect(`/admin/aeropuerto/rutas?${new URLSearchParams({ mes: date.slice(0, 7), editar, panel, notice, ...agrupacion(form) })}`);
 }
 
 export async function savePickupStartAction(formData: FormData) {
@@ -51,8 +55,8 @@ export async function savePickupStartAction(formData: FormData) {
   if (!z.iso.date().safeParse(date).success) notice("Revisá la fecha de la recorrida.");
 
   function finish(message: string): never {
-    if (value(formData, "volver") === "mes-aeropuerto") volverAlMes(date, value(formData, "origen"), "coordinar", message);
-    redirect(`/admin/aeropuerto?${new URLSearchParams({ date, notice: message })}`);
+    if (value(formData, "volver") === "mes-aeropuerto") volverAlMes(formData, date, value(formData, "origen"), "coordinar", message);
+    redirect(`/admin/aeropuerto?${new URLSearchParams({ date, notice: message, ...agrupacion(formData) })}`);
   }
 
   const ids = [...new Set(formData.getAll("flightId").filter((id): id is string => typeof id === "string" && Boolean(id)))];
@@ -118,8 +122,8 @@ export async function saveArrivalGroupAction(formData: FormData) {
   if (!z.iso.date().safeParse(date).success) notice("Revisá la fecha de los arribos.");
 
   function finish(message: string): never {
-    if (value(formData, "volver") === "mes-aeropuerto") volverAlMes(date, value(formData, "origen"), "coordinar", message);
-    redirect(`/admin/aeropuerto?${new URLSearchParams({ date, notice: message })}`);
+    if (value(formData, "volver") === "mes-aeropuerto") volverAlMes(formData, date, value(formData, "origen"), "coordinar", message);
+    redirect(`/admin/aeropuerto?${new URLSearchParams({ date, notice: message, ...agrupacion(formData) })}`);
   }
 
   const ids = [...new Set(formData.getAll("flightId").filter((id): id is string => typeof id === "string" && Boolean(id)))];
@@ -220,7 +224,7 @@ export async function updateFlightAction(formData: FormData) {
   const modal = value(formData, "origen") === "modal-calendario";
   const calendar = modal || value(formData, "origen") === "calendario";
   if (!prev) {
-    if (modal) redirect(`/admin/aeropuerto/rutas?${new URLSearchParams({ mes: value(formData, "mes"), notice: "El vuelo ya no existe." })}`);
+    if (modal) redirect(`/admin/aeropuerto/rutas?${new URLSearchParams({ mes: value(formData, "mes"), ...agrupacion(formData), notice: "El vuelo ya no existe." })}`);
     notice("El vuelo ya no existe.");
   }
   const mes = fechaLocal(prev.scheduledAt).slice(0, 7);
@@ -228,7 +232,7 @@ export async function updateFlightAction(formData: FormData) {
   const version = value(formData, "version");
   function feedback(message: string): never {
     const query = new URLSearchParams({ notice: message });
-    if (modal) volverAlMes(mes, id, "editar", message);
+    if (modal) volverAlMes(formData, mes, id, "editar", message);
     if (calendar) query.set("origen", "calendario");
     redirect(`/admin/aeropuerto/${id}/editar?${query}`);
   }
@@ -284,7 +288,7 @@ export async function updateFlightAction(formData: FormData) {
   const message = cambio ? `Cambio registrado: ${cambio.kind} (${next.status}).` : "Vuelo actualizado.";
   revalidatePath("/admin/aeropuerto/rutas");
   if (calendar) {
-    const query = new URLSearchParams({ mes, notice: "Vuelo actualizado." });
+    const query = new URLSearchParams({ mes, notice: "Vuelo actualizado.", ...agrupacion(formData) });
     redirect(`/admin/aeropuerto/rutas?${query}#partida-${id}`);
   }
   redirect(`/admin/aeropuerto?${new URLSearchParams({ date: fechaLocal(prev.scheduledAt), notice: message })}#vuelo-${id}`);
