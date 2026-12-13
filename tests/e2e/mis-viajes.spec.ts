@@ -368,6 +368,25 @@ test("una encuesta privada con puntaje bajo genera un único cupón canjeable po
     await expect(card.getByText(/Tu descuento del 15%/)).toBeVisible();
     const offer = await db.surveyOffer.findUniqueOrThrow({ where: { reservationId: source } });
     expect(offer.coupon).toMatch(/^EX-/);
+    await expect(card.getByRole("button", { name: "Copiar cupón" })).toBeVisible();
+    await office.goto("/admin/reservas/nueva?servicio=excursion");
+    const sale = office.locator("form").filter({ has: office.getByLabel("Código de descuento") });
+    await sale.locator('input[name="email"]').fill("otra-persona@example.test");
+    await sale.getByLabel("Importe total antes de descuentos").fill("4000");
+    await sale.getByLabel("Código de descuento").fill(offer.coupon!.toLowerCase());
+    await sale.getByRole("button", { name: "Aplicar cupón" }).click();
+    await expect(sale.getByText(/Revisá el cupón y el email/)).toBeVisible();
+    await sale.locator('input[name="email"]').fill(email);
+    await sale.getByRole("button", { name: "Aplicar cupón" }).click();
+    const summary = sale.locator("dl").filter({ hasText: "Total a cobrar" });
+    await expect(summary).toContainText("Descuento (15%)");
+    await expect(summary.locator("dd").last()).toContainText(/3[.]?400/);
+    await sale.getByLabel("Importe total antes de descuentos").fill("5000");
+    await expect(summary).toHaveCount(0);
+    await expect(sale.getByRole("button", { name: "Registrar venta" })).toBeDisabled();
+    await sale.getByRole("button", { name: "Quitar cupón" }).click();
+    await expect(sale.getByRole("button", { name: "Registrar venta" })).toBeEnabled();
+    expect((await db.surveyOffer.findUniqueOrThrow({ where: { id: offer.id } })).redeemedBookingId).toBeNull();
     const data = { excursionId: key, departureAt: new Date(), passengerCount: 1, totalCents: 400000,
       code: randomUUID(), shortCode: randomUUID().slice(0, 8), surveyCoupon: offer.coupon!,
       passenger: { firstName: "Prueba", lastName: "Cupón", documentType: "DNI", documentId: key + "-promo", phone: "123", email } };

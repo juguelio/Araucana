@@ -1,3 +1,4 @@
+import { CopiarLink } from "@/components/copiar-link";
 import Link from "next/link";
 import { currentTraveler } from "@/lib/traveler/session";
 import { validInvitation } from "@/lib/traveler/survey-link";
@@ -70,10 +71,10 @@ function Reserva({ trip, today, featured, invited }: { trip: CustomerTrip; today
         </a>
       </div>
       {trip.locationWindow && <Ubicacion id={trip.id} />}
-      {trip.offer && <p>{trip.offer.redeemedBookingId ? "Descuento de excursión utilizado."
+      {trip.offer && <div>{trip.offer.redeemedBookingId ? "Descuento de excursión utilizado."
         : +trip.offer.expiresAt <= Date.now() ? "La promoción de excursiones venció."
-        : trip.offer.coupon ? <>Tu descuento del {trip.offer.percent}% en una excursión · <strong>{trip.offer.coupon}</strong>. Presentalo en la oficina hasta el {formatTravelDay(argentinaDateKey(trip.offer.expiresAt))}.</>
-        : <>Completá la encuesta privada y recibí {trip.offer.percent}% para una excursión. Canje en oficina hasta el {formatTravelDay(argentinaDateKey(trip.offer.expiresAt))}, con cualquier puntaje.</>}</p>}
+        : trip.offer.coupon ? <>Tu descuento del {trip.offer.percent}% en una excursión. <CopiarLink url={trip.offer.coupon} rotulo="Código de descuento" etiquetaBoton="Copiar cupón" ayuda={"Presentalo con el email de tu reserva en la oficina hasta el " + formatTravelDay(argentinaDateKey(trip.offer.expiresAt)) + "."} /><Link href="/excursiones">Ver excursiones</Link></>
+        : <>Completá la encuesta privada y recibí {trip.offer.percent}% para una excursión. Canje en oficina hasta el {formatTravelDay(argentinaDateKey(trip.offer.expiresAt))}, con cualquier puntaje.</>}</div>}
       {canRate(trip, today) && !trip.offer && <p>
         <a href={reviewLink || googleProfile} target="_blank" rel="noreferrer">{reviewLink ? "Escribir una reseña pública en Google" : "Ver La Araucana en Google y dejar una reseña"}</a>
       </p>}

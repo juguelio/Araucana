@@ -1,0 +1,7 @@
+.resumen { width: min(100%, 28rem); margin: 1rem 0 0; }
+.resumen div { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 0; }
+.resumen dd { margin: 0; font-variant-numeric: tabular-nums; }
+.resumen div:last-child { margin-top: .35rem; border-top: 1px solid var(--line-strong); color: var(--primary-deep); font-weight: 700; }
+.controles { display: flex; align-items: end; flex-wrap: wrap; gap: .6rem; }
+.controles label { display: grid; gap: .35rem; font-weight: 600; }
+.controles input { max-width: 100%; width: 23ch; padding: .65rem .8rem; border: 1px solid var(--line-strong); border-radius: .65rem; font: inherit; font-weight: 400; color: var(--ink); background: var(--surface); text-transform: uppercase; }

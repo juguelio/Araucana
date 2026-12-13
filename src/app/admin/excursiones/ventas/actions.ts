@@ -5,13 +5,13 @@ import { parseReservationPrice, reservationPriceCents, reservationPriceError } f
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { bookingLocationsSchema } from "@/lib/booking/map-locations";
-import { optionalPassengerEmailSchema } from "@/lib/booking/passenger-email";
+import { optionalPassengerEmailSchema, passengerEmailSchema } from "@/lib/booking/passenger-email";
 import { z } from "zod";
 import { errorState, type AdminFormState } from "@/app/admin/form-state";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { isPrivateReservationCode, createReservationShortCode } from "@/lib/booking/codes";
 import { passengerDocumentError, normalizePassengerDocument, normalizePassengerPhone } from "@/lib/booking/passenger-contact";
-import { createExcursionBooking, InvalidSurveyCoupon } from "@/lib/excursions/booking-repository";
+import { createExcursionBooking, InvalidSurveyCoupon, quoteExcursionCoupon } from "@/lib/excursions/booking-repository";
 import { readForAudit, recordEntityAuditAfterCommit } from "@/lib/audit/entity";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { prisma } from "@/lib/db/prisma";
@@ -38,6 +38,23 @@ const ventaSchema = z.object({
   referredBy: z.string().trim().max(120, "El origen puede tener hasta 120 caracteres.").optional().default(""),
   notes: z.string().trim().max(400, "La nota puede tener hasta 400 caracteres.").optional().default("")
 });
+
+export async function consultarCuponExcursion(code: string, email: string, amount: string) {
+  await getCurrentReservationsUserOrRedirect();
+  if (typeof code !== "string" || !/^EX-[0-9A-F]{16}$/i.test(code.trim()))
+    return { ok: false, message: "Ingresá el código completo que figura en Mis viajes." } as const;
+  if (!passengerEmailSchema.safeParse(email).success)
+    return { ok: false, message: "Ingresá el email del titular del cupón en los datos del pasajero." } as const;
+  const subtotal = typeof amount === "string" ? parseReservationPrice(amount) : null;
+  if (!subtotal) return { ok: false, message: "Ingresá el importe de la excursión antes del descuento." } as const;
+  try {
+    const { percent, subtotalCents, discountCents, totalCents } = await quoteExcursionCoupon(code, email, subtotal);
+    return { ok: true, percent, subtotalCents, discountCents, totalCents } as const;
+  } catch (error) {
+    if (error instanceof InvalidSurveyCoupon) return { ok: false, message: error.message } as const;
+    throw error;
+  }
+}
 
 function abrirVentaGuardada(date: string, shortCode: string): never {
   revalidatePath("/admin/reservas/nueva");
