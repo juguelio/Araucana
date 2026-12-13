@@ -3,7 +3,11 @@ import type { CSSProperties } from "react";
 import { calendarConnections } from "@/lib/airport/calendar-connections";
 import { AirlineBadge } from "@/components/airline-badge";
 import { airlineName, flightAirlineCode } from "@/lib/airport/airlines";
-import { MonthCalendarFrame } from "@/components/monthly-calendar/monthly-calendar";
+import { SelectorDeVista } from "@/components/modulo/modulo";
+import { MonthToolbar } from "@/components/service-agenda/month-toolbar";
+import { bordesMes, tituloMes, weekdays } from "@/components/service-agenda/calendar";
+import agenda from "@/components/service-agenda/agenda.module.css";
+import styles from "@/components/service-agenda/month.module.css";
 import { calendarMonth } from "@/lib/admin/monthly-calendar";
 import { aeropuertoLabel, extremoDelVuelo } from "@/lib/airport/airports";
 import { corrioElHorario, horaEfectivaDelVuelo, horarioVisibleDelVuelo } from "@/lib/airport/effective-time";
@@ -19,7 +23,6 @@ import "./calendario-partidas.css";
 
 const path = "/admin/aeropuerto/rutas";
 const connectionColors = ["var(--primary)", "#805293", "#845218", "#265e92"];
-const weekdays = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const hour = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Salta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 function directionLabel(direction: string) {
@@ -66,23 +69,47 @@ export async function CalendarioPartidas({ mes, editar, notice }: { mes?: string
   }
   const selectedPartner = selected && partner.get(selected.id);
 
-  return <section className="airport-month" aria-label="Vuelos de Chapelco">
-    <header className="airport-month-heading"><h2>Vuelos de Chapelco</h2>
-      {partner.size > 0 && <small className="airport-connection-key">↳ Conexión sugerida IN → OUT</small>}
-      <span>{flights.length} {flights.length === 1 ? "vuelo" : "vuelos"} en el mes</span>
-    </header>
-    <MonthCalendarFrame month={month} today={today} path={path} filters={{}}>
-      <div className="monthly-grid airport-month-grid" style={{ "--month-lanes": maxLanes } as CSSProperties}>
-        {weekdays.map(label => <strong className="monthly-weekday" key={label}>{label}</strong>)}
+  const arrivals = flights.filter(flight => flight.direction === "ARRIVAL").length;
+  const borders = bordesMes(month.range.gte, month.days);
+  const outside = (date: string) => <span aria-hidden="true" key={date} className={styles.outside}>{Number(date.slice(-2))}</span>;
+
+  return <section className={`airport-month ${agenda.week} ${styles.month}`} aria-label="Vuelos de Chapelco">
+    <div className={agenda.views}>
+      <SelectorDeVista actual="mes" opciones={[
+        { id: "dia", etiqueta: "Día", href: "/admin/aeropuerto" },
+        { id: "mes", etiqueta: "Mes", href: path + "?mes=" + month.key }
+      ]} />
+      <a className={styles.current} href="#tarifas">Rutas y tarifas ↓</a>
+    </div>
+    <MonthToolbar path={path} month={month.key} previous={month.previous} next={month.next}
+      label={tituloMes(month.range.gte)} current={today.slice(0, 7)} query="" filterCount={0} showFilters={false} />
+    <div className={styles.overview}>
+      <div className={styles.totals} aria-live="polite">
+        <strong>{flights.length} {flights.length === 1 ? "vuelo" : "vuelos"}</strong>
+        {byDay.size > 0 && <span>en {byDay.size} {byDay.size === 1 ? "día" : "días"}</span>}
+      </div>
+      <div className={styles.legend}>
+        <span className="airport-direction-badge" data-direction="ARRIVAL">IN · Llegadas {arrivals}</span>
+        <span className="airport-direction-badge" data-direction="DEPARTURE">OUT · Salidas {flights.length - arrivals}</span>
+        {partner.size > 0 && <small className="airport-connection-key">↳ Conexión sugerida IN → OUT</small>}
+      </div>
+    </div>
+    <div className="airport-month-scroll">
+      <div className={`${styles.grid} airport-month-grid`} style={{ "--month-lanes": maxLanes } as CSSProperties}>
+        {weekdays.map(label => <strong className={styles.weekday} key={label}>{label}</strong>)}
+        {borders.antes.map(outside)}
         {month.days.map((date, index) => {
           const weekday = (month.range.gte.getUTCDay() + 6 + index) % 7;
           const rows = byDay.get(date) ?? [];
           const pairs = pairsByDay.get(date) ?? [];
           const lanes = pairs.reduce((count, pair) => Math.max(count, pair.lane + 1), 0);
-          return <section key={date} className="monthly-day airport-month-day" aria-label={date}
-            aria-current={today === date ? "date" : undefined} style={index === 0 ? { gridColumnStart: weekday + 1 } : undefined}>
-            <h3><span>{weekdays[weekday]} </span>{Number(date.slice(-2))}</h3>
-            {rows.length === 0 && <small>Sin vuelos</small>}
+          return <section key={date} className={`${styles.day} airport-month-day`} aria-label={date}
+            data-busy={rows.length > 0 || undefined} aria-current={today === date ? "date" : undefined}>
+            <Link className={styles.date} prefetch={false} href={`/admin/aeropuerto?date=${date}`} aria-label={`Ver día ${date}`}>
+              <time dateTime={date}>{Number(date.slice(-2))}</time>
+              <strong className="airport-day-name">{weekdays[weekday]}</strong>
+              {today === date && <span>Hoy</span>}
+            </Link>
             <div className="airport-day-flights" style={{ "--lanes": lanes } as CSSProperties}>
               {pairs.map(({ incoming, outgoing, lane }) =>
                 <span aria-hidden="true" key={incoming} className="airport-connection"
@@ -105,7 +132,7 @@ export async function CalendarioPartidas({ mes, editar, notice }: { mes?: string
                 ].filter(Boolean).join(" · ");
                 return <Link key={flight.id} id={`partida-${flight.id}`} prefetch={false}
                   href={`${path}?mes=${month.key}&editar=${encodeURIComponent(flight.id)}`} replace scroll={false} aria-haspopup="dialog"
-                  className="airport-month-flight" style={{ gridRow: row + 1 }} title={details} aria-label={`Editar ${flight.number}, ${vigente}, ${details}`}>
+                  className={`${styles.event} airport-month-flight`} data-direction={flight.direction} style={{ gridRow: row + 1 }} title={details} aria-label={`Editar ${flight.number}, ${vigente}, ${details}`}>
                   <AirlineBadge code={airline} size={17} />
                   <b>{vigente}</b>
                   <span className="airport-month-number">{flight.number}</span>
@@ -118,8 +145,9 @@ export async function CalendarioPartidas({ mes, editar, notice }: { mes?: string
             </div>
           </section>;
         })}
+        {borders.despues.map(outside)}
       </div>
-    </MonthCalendarFrame>
+    </div>
     {editar && !selected && <p role="status">El vuelo ya no figura en este mes.</p>}
     {selected && <EditarPartidaModal flightId={selected.id} mes={month.key} number={selected.number}>
       <div className="airport-month-flight-heading">

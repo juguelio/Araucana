@@ -1,10 +1,11 @@
-import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { updateAirportRouteAction } from "../../rutas/actions";
 import { RouteForm } from "../../rutas/route-form";
 import { CalendarioPartidas } from "./calendario-partidas";
+
+export const metadata = { title: "Aeropuerto · Mes · La Araucana" };
 
 export default async function AirportRoutesPage({ searchParams }: { searchParams: Promise<{ notice?: string; mes?: string; editar?: string }> }) {
   const user = await getCurrentAdminOrRedirect();
@@ -14,9 +15,9 @@ export default async function AirportRoutesPage({ searchParams }: { searchParams
   ]);
 
   return (
-    <AdminShell role={user.role} eyebrow="Aeropuerto" title="Rutas de aeropuerto" notice={params.editar ? undefined : params.notice}
-      action={<Link className="ghost-button" href="/admin/aeropuerto">Volver a aeropuerto</Link>}>
+    <AdminShell role={user.role} eyebrow="Operación" title="Aeropuerto" notice={params.editar ? undefined : params.notice}>
       <CalendarioPartidas mes={params.mes} editar={params.editar} notice={params.notice} />
+      <h2 id="tarifas" className="admin-section">Rutas y tarifas</h2>
       {routes.map((route) => (
         <details key={route.id} className="plain-card admin-section">
           <summary>{route.from} → {route.to} · {route.isActive ? "Activa" : "Inactiva"}</summary>
