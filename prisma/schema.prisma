@@ -1721,3 +1721,52 @@ model SurveyCampaign {
   validDays Int      @db.SmallInt
   updatedAt DateTime @updatedAt
 }
+
+enum FeedbackTicketStatus {
+  NEW
+  IN_REVIEW
+  APPROVED
+  DISMISSED
+}
+
+model FeedbackTicket {
+  id          String               @id
+  // La autoría queda guardada aunque se elimine la cuenta.
+  authorId    String
+  authorName  String
+  title       String
+  description String
+  sourcePath  String?
+  status      FeedbackTicketStatus @default(NEW)
+  version     Int                  @default(0)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  comments    FeedbackComment[]
+
+  @@index([updatedAt, id])
+  @@index([authorId, updatedAt, id])
+}
+
+model FeedbackComment {
+  id         String           @id
+  ticketId   String
+  ticket     FeedbackTicket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId   String
+  authorName String
+  body       String
+  links      String[]         @default([])
+  createdAt  DateTime         @default(now())
+  images     FeedbackImage[]
+
+  @@index([ticketId, createdAt, id])
+}
+
+model FeedbackImage {
+  id         String          @id @default(cuid())
+  commentId  String
+  comment    FeedbackComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  fileName   String
+  storageKey String          @unique
+
+  @@index([commentId, id])
+}

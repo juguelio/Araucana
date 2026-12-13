@@ -4,6 +4,7 @@ import { AdminToast } from "@/app/admin/form-ui";
 import { getProfilePhotoVersion } from "@/lib/auth/profile-photo";
 import { isOfficeRole, roleCanAccess, type AppRole } from "@/lib/auth/roles";
 import { getAppUserFromToken } from "@/lib/auth/service";
+import { feedbackPath } from "@/lib/feedback/tickets";
 import { AccountAvatar } from "./account-avatar";
 import { AdminNav } from "./admin-nav";
 import { BookingNotifications } from "./booking-notifications";
@@ -81,7 +82,8 @@ const grupos: Array<{ titulo: string | null; enlaces: EnlaceDelPanel[]; pie?: bo
     titulo: null,
     pie: true,
     enlaces: [
-      { href: "/", label: "Ver la web pública", roles: ["ADMIN", "SECRETARY"], externo: true }
+      { href: "/", label: "Ver la web pública", roles: ["ADMIN", "SECRETARY"], externo: true },
+      { href: feedbackPath, label: "Ayudanos a mejorar!", roles: ["ADMIN", "SECRETARY"] }
     ]
   }
 ];

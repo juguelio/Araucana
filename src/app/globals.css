@@ -1317,6 +1317,18 @@ body:has(.admin-layout) > .site-header { display: none; }
    sin esto, se ubicaba respecto de la tira del celular y la ensanchaba (la página se iba a 1628 px). */
 .admin-sidebar a.admin-nav-externo { position: relative; color: var(--ink-muted); font-size: 14px; }
 .admin-sidebar a.admin-nav-externo:hover { color: var(--primary-deep); }
+.admin-nav-feedback {
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  padding: 8px 14px;
+  text-align: left;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.admin-nav-feedback:hover, .admin-nav-feedback[data-active] { background: var(--primary-deep); color: white; }
 
 .admin-main {
   padding: 32px;
@@ -2756,6 +2768,7 @@ dialog.manual-flight-dialog { position: fixed; inset: 0; width: min(460px, calc(
   .admin-nav-scroller::-webkit-scrollbar { display: none; }
   .admin-sidebar nav { display: flex; gap: 6px; padding: 0 16px 10px; }
   .admin-sidebar a { flex: 0 0 auto; padding: 8px 13px; border-radius: 999px; border: 1px solid var(--line); font-size: 13px; white-space: nowrap; }
+  .admin-nav-feedback { flex: 0 0 auto; padding: 8px 13px; border-radius: 999px; font-size: 13px; white-space: nowrap; }
   /* Pista de que la tira sigue: el borde se desvanece cuando hay más secciones de ese lado. */
   .admin-nav-row::before,
   .admin-nav-row::after { content: ""; position: absolute; top: 0; bottom: 10px; width: 46px; opacity: 0;

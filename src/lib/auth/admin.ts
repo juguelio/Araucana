@@ -42,6 +42,10 @@ export async function getCurrentSuperAdminOrRedirect() {
 }
 
 export async function getCurrentReservationsUserOrRedirect() {
+  return getCurrentOfficeUserOrRedirect();
+}
+
+export async function getCurrentOfficeUserOrRedirect() {
   return getCurrentEmployeeOrRedirect(["ADMIN", "SECRETARY"]);
 }
 

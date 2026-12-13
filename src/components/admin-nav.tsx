@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import { FeedbackEntry } from "@/app/admin/mejoras/feedback-entry";
 import offlineRoutes from "../../public/admin-offline-routes.json";
 import { OFFLINE_ADMIN_PATH } from "@/lib/admin-offline/session";
+import { feedbackPath } from "@/lib/feedback/tickets";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -92,7 +94,9 @@ export function AdminNav({ grupos, offlineEnabled = false }: { grupos: AdminNavG
                 <span className="admin-nav-titulo" id={`admin-nav-${indice}`}>{grupo.titulo}</span>
               ) : null}
               {grupo.enlaces.map((link) =>
-                link.externo ? (
+                link.href === feedbackPath ? (
+                  <FeedbackEntry key={`${link.href}:${pathname}`} label={link.label} active={actual(link)} />
+                ) : link.externo ? (
                   <a href={link.href} key={link.href} target="_blank" rel="noopener" className="admin-nav-externo">
                     {link.label} <span aria-hidden="true">↗</span>
                     <span className="sr-only"> (se abre en otra pestaña)</span>
