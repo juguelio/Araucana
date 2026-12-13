@@ -1643,6 +1643,7 @@ model ConcessionAgreement {
 
 /// Recuento físico entre dos personas de la oficina. La entrega no genera un movimiento contable.
 model CashHandover {
+  closingId     String?
   id            String    @id
   currency      String
   senderId      String
@@ -1657,6 +1658,7 @@ model CashHandover {
   note          String    @default("")
   receivingNote String    @default("")
 
+  @@unique([closingId, currency])
   @@index([createdAt])
 }
 

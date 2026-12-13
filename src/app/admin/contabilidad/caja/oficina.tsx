@@ -14,7 +14,7 @@ import s from "./caja.module.css";
 export async function CajaOficina({ user, rango, hoy, moneda, pagina }: {
   user: { id: string; role: AppRole }; rango: ReturnType<typeof periodoCaja>; hoy: string; moneda: string; pagina: number;
 }) {
-  const { resumen, monedas } = await datosCaja(rango.periodo, moneda, { detalle: true, conCobradores: false });
+  const { resumen, monedas, efectivo } = await datosCaja(rango.periodo, moneda, { detalle: true, conCobradores: false });
   const seleccion: Seleccion = { vista: "servicios", moneda: resumen.moneda };
   const plata = formatearImportes(resumen.moneda);
   const cobros = paginar(resumen.movimientos.filter(m => m.tipo === "cobro"), pagina, 20);
@@ -34,6 +34,7 @@ export async function CajaOficina({ user, rango, hoy, moneda, pagina }: {
           <Link key={m} aria-current={m === resumen.moneda ? "page" : undefined} href={enlaceCaja(rango.fecha, { ...seleccion, moneda: m })}>{m}</Link>
         )}</nav>}
       </div>
+      <TurnosCaja user={user} fecha={rango.fecha} hoy={hoy} efectivo={efectivo} />
       <section className={s.panel} aria-label="Resumen de caja">
         <header className={s.cabecera}><h2>Movimientos del día</h2><span>{resumen.moneda}</span></header>
         <table className={s.arqueo}><thead><tr><th scope="col">Medio</th><th scope="col">Cobrado</th><th scope="col">Egresos</th><th scope="col">Neto</th></tr></thead>
@@ -41,7 +42,6 @@ export async function CajaOficina({ user, rango, hoy, moneda, pagina }: {
           <tfoot><tr><th scope="row">Total</th><td data-label="Cobrado">{plata(resumen.saldo.ingresosCents)}</td><td data-label="Egresos">{plata(resumen.saldo.egresosCents)}</td><td data-label="Neto">{plata(resumen.saldo.saldoCents)}</td></tr></tfoot>
         </table>
       </section>
-      <TurnosCaja user={user} fecha={rango.fecha} hoy={hoy} />
       <section className={s.panel} aria-label="Cobros registrados">
         <header className={s.cabecera}><h2>Cobros registrados</h2><span>{resumen.moneda}</span></header>
         {cobros.total ? <table className={s.lista}><thead><tr><th>Hora</th><th>Operación</th><th>Medio</th><th>Importe</th></tr></thead>

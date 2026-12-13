@@ -1,0 +1,63 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const db = vi.hoisted(() => ({ cashHandover: { findMany: vi.fn() } }));
+vi.mock("@/lib/db/prisma", () => ({ prisma: db }));
+vi.mock("./cobradores", () => ({ leerCobradores: vi.fn(async () => new Map()) }));
+vi.mock("@/lib/accounting/service", () => ({ getAccountingReport: vi.fn() }));
+import { getAccountingReport } from "@/lib/accounting/service";
+import { createDayPeriod } from "@/lib/accounting/period";
+import { efectivoEnCaja } from "./efectivo";
+
+const ingreso = (id: string, amountCents: number, occurredAt: string, currency = "ARS") =>
+  ({ id, source: "special-trip", occurredAt: new Date(occurredAt), amountCents, currency, method: "CASH", paymentStatus: "APPROVED" });
+
+const cierre = (over: Record<string, unknown>) => ({
+  id: "h1", closingId: "c1", currency: "ARS", senderId: "u1", senderName: "Valen", recipientId: "u2", recipientName: "Iván",
+  sentCents: 0, receivedCents: null, receivedAt: null, cancelledAt: null, createdAt: new Date("2026-12-14T01:20:00Z"), note: "", receivingNote: "", ...over
+});
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  (getAccountingReport as any).mockResolvedValue({ incomes: [], expenses: [] });
+});
+
+describe("efectivoEnCaja", () => {
+  it("sin cierres muestra el neto del día", async () => {
+    db.cashHandover.findMany.mockResolvedValue([]);
+    await expect(efectivoEnCaja(createDayPeriod("2026-12-13"), { ARS: 80000, USD: 0 }))
+      .resolves.toEqual({ estimado: { ARS: 80000, USD: 0 }, desde: null });
+    expect(getAccountingReport).not.toHaveBeenCalled();
+  });
+
+  it("un cierre a las 22:20 no cuenta dos veces lo cobrado antes del recuento", async () => {
+    // Cierre 01:20Z del 14 = 22:20 del 13: contado 105.000, que ya incluye lo cobrado a las 22:00.
+    db.cashHandover.findMany.mockResolvedValue([cierre({ sentCents: 10500000, receivedCents: 10500000, receivedAt: new Date("2026-12-14T01:30:00Z") })]);
+    (getAccountingReport as any).mockResolvedValue({ incomes: [
+      ingreso("a", 8000000, "2026-12-13T15:00:00Z"),
+      ingreso("b", 2500000, "2026-12-14T01:00:00Z"),
+      ingreso("c", 3000000, "2026-12-14T02:00:00Z")
+    ], expenses: [] });
+    const { estimado } = await efectivoEnCaja(createDayPeriod("2026-12-14"), { ARS: 0, USD: 0 });
+    expect(estimado.ARS).toBe(13500000);
+  });
+
+  it("una entrega que nadie recibió cuenta por lo declarado", async () => {
+    db.cashHandover.findMany.mockResolvedValue([cierre({ sentCents: 5000000 })]);
+    const { estimado } = await efectivoEnCaja(createDayPeriod("2026-12-14"), { ARS: 0, USD: 0 });
+    expect(estimado.ARS).toBe(5000000);
+  });
+
+  it("separa pesos de dólares y descuenta los egresos posteriores", async () => {
+    db.cashHandover.findMany.mockResolvedValue([
+      cierre({ id: "h-usd", currency: "USD", sentCents: 5000, receivedCents: 4500, receivedAt: new Date("2026-12-14T01:30:00Z") }),
+      cierre({ id: "h-ars", sentCents: 10000000, receivedCents: 10000000, receivedAt: new Date("2026-12-14T01:30:00Z") })
+    ]);
+    (getAccountingReport as any).mockResolvedValue({
+      incomes: [ingreso("a", 2000000, "2026-12-14T02:00:00Z"), ingreso("b", 1000, "2026-12-14T03:00:00Z", "USD")],
+      expenses: [{ id: "x", occurredAt: new Date("2026-12-14T04:00:00Z"), amountCents: 500000, currency: "ARS", method: "CASH", category: "OTHER" }]
+    });
+    const { estimado, desde } = await efectivoEnCaja(createDayPeriod("2026-12-14"), { ARS: 0, USD: 0 });
+    expect(estimado).toEqual({ ARS: 11500000, USD: 5500 });
+    expect(desde).toBe("2026-12-13");
+  });
+});

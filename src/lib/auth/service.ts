@@ -176,9 +176,9 @@ export const getAppUserFromToken = cache(async (token?: string | null): Promise<
   return { ...toPublicUser(user), isActive: user.isActive };
 });
 
-export async function deleteSessionByToken(token: string | null) {
+export async function deleteSessionByToken(token: string | null, db: Pick<typeof prisma, "session"> = prisma) {
   if (!token) return;
-  await prisma.session.deleteMany({ where: { tokenHash: hashToken(token) } });
+  await db.session.deleteMany({ where: { tokenHash: hashToken(token) } });
 }
 
 export async function changeAccountPassword(userId: string, token: string, currentPassword: string, newPassword: string) {

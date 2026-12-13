@@ -228,3 +228,18 @@
   .matriz .ultimo { font-size: 13px; }
   .ultimo > .totalFila { padding-right: 0; }
 }
+
+.turno { clear: both; margin: 0 0 16px; border: 1px solid var(--borde); border-radius: 17px; background: var(--papel); }
+.billetes { display: flex; flex-wrap: wrap; gap: 14px 42px; padding: 0 22px 18px; }
+.billetes div { display: grid; gap: 4px; }
+.billetes span { color: var(--suave); font-size: .9rem; }
+.billetes strong { color: var(--primary-deep); font-size: clamp(1.4rem, 2.6cqw, 2rem); }
+.turno .nota { margin-top: 0; }
+.entrega { border-top: 1px solid var(--borde); padding: 16px 22px; }
+.entrega p { margin: 6px 0; }
+.dialogo { width: min(30rem, calc(100% - 2rem)); max-height: 85dvh; padding: 1.5rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.dialogo::backdrop { background: #18372e88; }
+.dialogo h2 { margin: 0; }
+.recuento, .acciones { display: flex; flex-wrap: wrap; gap: .75rem; grid-column: 1 / -1; }
+.recuento > label { flex: 1 1 8rem; min-width: 0; }
+.recuento input { width: 100%; }

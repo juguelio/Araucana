@@ -20,9 +20,13 @@ export function setSessionCookie(response: NextResponse, session: { token: strin
 }
 
 export function clearSessionCookie(response: NextResponse) {
-  response.cookies.set(OFFLINE_ADMIN_COOKIE, "", { ...offlineAdminCookieOptions(), maxAge: 0 });
-  response.cookies.set("chofer_offline", "", { path: "/chofer", maxAge: 0 });
-  response.cookies.set(SESSION_COOKIE_NAME, "", {
+  clearSessionCookies(response.cookies);
+}
+
+export function clearSessionCookies(jar: Pick<NextResponse["cookies"], "set">) {
+  jar.set(OFFLINE_ADMIN_COOKIE, "", { ...offlineAdminCookieOptions(), maxAge: 0 });
+  jar.set("chofer_offline", "", { path: "/chofer", maxAge: 0 });
+  jar.set(SESSION_COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

@@ -125,6 +125,8 @@ test("Caja separa lo cobrado de las confirmaciones, las ventas y los recorridos"
   await entrar(page);
   await expect(page.locator('.admin-sidebar a[aria-current="page"]')).toHaveText(["Caja"]);
   const resumen = page.getByRole("region", { name: "Resumen de caja en ARS" });
+  const efectivo = page.getByRole("region", { name: "Cambio de turno" });
+  await expect(efectivo).toContainText(/Pesos · ARS.*80\.500,00.*Dólares · USD.*0,00/);
   await expect(resumen).toContainText(/585\.000,00.*624\.500,00.*39\.500,00/);
   await expect(page.getByRole("link", { name: "Semana", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Mes", exact: true })).toHaveCount(0);
@@ -317,12 +319,18 @@ test("el efectivo pasa de un usuario a otro con recuento y constancia de la dife
   await entrar(page, 2);
   await page.goto("/admin/contabilidad/caja");
   const turno = page.getByRole("region", { name: "Cambio de turno" });
-  await turno.getByText("Entregar turno", { exact: true }).click();
-  await turno.getByLabel("Recibe el turno").selectOption(id + "0");
-  await turno.getByLabel("Efectivo contado").fill("12.500");
-  await turno.getByRole("button", { name: "Entregar caja" }).click();
-  await expect(turno.getByText(/Pendiente de recepción/)).toBeVisible();
-  await expect(turno.getByRole("button", { name: "Confirmar recepción" })).toHaveCount(0);
+  await turno.getByRole("button", { name: "Cerrar caja" }).click();
+  const dialog = page.getByRole("dialog", { name: "Cerrar caja" });
+  await dialog.getByLabel("Quién recibe la caja").selectOption(id + "0");
+  await dialog.getByLabel("Pesos contados (ARS)").fill("12.500");
+  await dialog.getByLabel("Dólares contados (USD)").fill("50");
+  await dialog.getByRole("button", { name: "Confirmar cierre y salir" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  // Restaurar la cookie anterior tampoco debe reabrir la sesión saliente.
+  await page.context().addCookies(sesiones.get(2)!);
+  await page.goto("/admin/contabilidad/caja");
+  await expect(page).toHaveURL(/\/login$/);
+  sesiones.delete(2);
 
   await page.context().clearCookies();
   await entrar(page);
@@ -330,7 +338,10 @@ test("el efectivo pasa de un usuario a otro con recuento y constancia de la dife
   const resumen = page.getByRole("region", { name: "Resumen de caja en ARS" });
   const antes = await resumen.innerText();
   const entrega = turno.locator("article").filter({ hasText: "SECRETARY" });
-  await entrega.getByLabel("Efectivo contado").fill("12.400");
+  await expect(turno.getByRole("heading", { name: "Efectivo estimado en caja" })).toBeVisible();
+  await expect(entrega.getByText(/Pendiente de recepción/)).toBeVisible();
+  await entrega.getByLabel("Pesos contados (ARS)").fill("12.400");
+  await entrega.getByLabel("Dólares contados (USD)").fill("50");
   await entrega.getByRole("button", { name: "Confirmar recepción" }).click();
   await expect(entrega.getByRole("alert")).toContainText("Explicá la diferencia");
   await entrega.getByLabel("Observación").fill("Faltan cien pesos en el recuento.");
@@ -338,8 +349,37 @@ test("el efectivo pasa de un usuario a otro con recuento y constancia de la dife
   await expect(entrega.getByText(/Diferencia/)).toContainText("100,00");
   await expect(entrega.getByRole("button")).toHaveCount(0);
   expect(await resumen.innerText()).toBe(antes);
-  const fila = await db.cashHandover.findFirstOrThrow({ where: { senderId: id + "2" } });
+  const fila = await db.cashHandover.findFirstOrThrow({ where: { senderId: id + "2", currency: "ARS" } });
+  await expect(turno.locator("strong").first()).toContainText("12.400,00");
+  expect(await db.cashHandover.findUniqueOrThrow({ where: { closingId_currency: { closingId: fila.closingId!, currency: "USD" } } }))
+    .toMatchObject({ recipientId: id + "0", sentCents: 5000, receivedCents: 5000 });
   expect(fila).toMatchObject({ recipientId: id + "0", sentCents: 1250000, receivedCents: 1240000 });
+  const manana = new Date();
+  manana.setUTCDate(manana.getUTCDate() + 1);
+  const fechaSiguiente = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Salta" }).format(manana);
+  await db.accountingEntry.createMany({ data: [
+    { id: id + "-efectivo", amountCents: 20000, currency: "ARS", category: "OTHER", method: "CASH", occurredAt: new Date(fechaSiguiente) },
+    { id: id + "-banco", amountCents: 50000, currency: "USD", category: "OTHER", method: "TRANSFER", occurredAt: new Date(fechaSiguiente) }
+  ] });
+  await page.goto("/admin/contabilidad/caja?fecha=" + fechaSiguiente);
+  await expect(turno).toContainText(/Pesos · ARS.*12\.200,00.*Dólares · USD.*50,00/);
+});
+
+test("una entrega anterior en una sola moneda se puede recibir antes del próximo cierre", async ({ page }) => {
+  const anterior = await db.cashHandover.create({ data: {
+    id: randomUUID(), senderId: id + "2", senderName: "Turno anterior", recipientId: id + "0", recipientName: "ADMIN",
+    currency: "USD", sentCents: 0
+  } });
+  await entrar(page);
+  await page.goto("/admin/contabilidad/caja");
+  const caja = page.getByRole("region", { name: "Cambio de turno" });
+  const entrega = caja.locator("article").filter({ hasText: "Turno anterior" });
+  await expect(caja.getByRole("button", { name: "Cerrar caja" })).toHaveCount(0);
+  await expect(entrega.getByLabel("Pesos contados (ARS)")).toHaveCount(0);
+  await entrega.getByLabel("Dólares contados (USD)").fill("0");
+  await entrega.getByRole("button", { name: "Confirmar recepción" }).click();
+  await expect(caja.getByRole("button", { name: "Cerrar caja" })).toBeVisible();
+  expect((await db.cashHandover.findUniqueOrThrow({ where: { id: anterior.id } })).receivedCents).toBe(0);
 });
 
 test("secretaría adjunta el PDF al registrar una transferencia y puede sumar otro al mismo cobro", async ({ page }) => {

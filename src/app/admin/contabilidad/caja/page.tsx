@@ -71,9 +71,10 @@ export default async function CajaPage({ searchParams }: {
         <a className={s.diaria} href={`/admin/reportes/export?from=${fecha}&to=${fecha}`} download>Descargar Excel del día</a>
       </div>
 
+      <TurnosCaja user={actor} fecha={fecha} hoy={hoy} efectivo={datos.efectivo} />
       <section className={s.resumen} aria-label={`Resumen de caja en ${moneda}`}>
         <div className={s.neto}>
-          <span><Icono nombre="caja" />Saldo del día <b>{moneda}</b></span>
+          <span><Icono nombre="caja" />Neto de todos los medios <b>{moneda}</b></span>
           <strong>{plata(saldo.saldoCents)}</strong>
           <small>{cantidad(resumen.movimientos.length, "movimiento")}</small>
         </div>
@@ -93,7 +94,6 @@ export default async function CajaPage({ searchParams }: {
         Ver en {monedas.map(m => <Link key={m} href={enlaceCaja(fecha, { ...seleccion, moneda: m })}
           aria-current={m === moneda ? "page" : undefined} prefetch={false} scroll={false}>{m}</Link>)}
       </nav>}
-      <TurnosCaja user={actor} fecha={fecha} hoy={hoy} />
       <div className={s.avisos}>
         {saldo.movimientosSinMedio > 0 && <Link href={enlace({ vista: "medios", grupo: SIN_MEDIO })} prefetch={false}>
           <Icono nombre="aviso" />{cantidad(saldo.movimientosSinMedio, "movimiento")} sin medio registrado<Icono nombre="siguiente" />
