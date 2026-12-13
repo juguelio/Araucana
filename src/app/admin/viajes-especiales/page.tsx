@@ -202,8 +202,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
     return days;
   }
 
-  return <AdminShell title="Viajes especiales" eyebrow={ROTULO_DE_SERVICIOS} role={user.role} notice={value("notice")}
-    action={<Link href={`${base}/nuevo`} className="button">Nuevo viaje</Link>}>
+  return <AdminShell reservationContext={{ service: "especial" }} title="Viajes especiales" eyebrow={ROTULO_DE_SERVICIOS} role={user.role} notice={value("notice")}>
     <section className={styles.week} aria-label="Listado de viajes especiales">
       <SpecialTripsViewTabs active="listado" fecha={mes ? `${mes}-01` : weekKey(0)} params={params} />
       <div className="vesp-herramientas">

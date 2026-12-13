@@ -191,3 +191,15 @@
 /* Viaje especial de varios días que sigue afuera: arriba, con «Día 3 / de 5» en lugar de la hora. */
 .sd-row[data-sigue] { background: color-mix(in srgb, var(--accent) 4%, transparent); }
 .sd-row[data-sigue] .sd-time strong { font-size: 15px; }
+
+/* Cargar vuelo a mano: título del tamaño del resto y el botón del alto de los campos. */
+.aero-carga-modal { width: min(720px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; }
+.aero-carga .admin-form-grid { align-items: end; }
+.aero-carga .admin-form-grid > button { align-self: end; min-height: 46px; height: 46px; }
+.aero-carga-modal .reservas-modal-body { margin-top: 16px; }
+.aero-carga-modal .admin-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.aero-carga-modal .admin-form-grid > :first-child:not(label),
+.aero-carga-modal .admin-form-grid > button { grid-column: 1 / -1; }
+@media (max-width: 560px) {
+  .aero-carga-modal .admin-form-grid { grid-template-columns: minmax(0, 1fr); }
+}

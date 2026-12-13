@@ -1,3 +1,4 @@
+import { NewReservation, type ReservationContext } from "./service-agenda/new-reservation";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AdminToast } from "@/app/admin/form-ui";
@@ -18,6 +19,7 @@ type AdminShellProps = {
   notice?: string;
   role?: AppRole;
   profileActive?: boolean;
+  reservationContext?: ReservationContext;
 };
 
 type EnlaceDelPanel = { href: string; label: string; roles: AppRole[]; activeFor?: string[]; externo?: boolean };
@@ -107,7 +109,7 @@ async function AdminProfileLink({ active }: { active: boolean }) {
   );
 }
 
-export function AdminShell({ children, title, eyebrow = "Operacion", action, notice, role = "ADMIN", profileActive = false }: AdminShellProps) {
+export function AdminShell({ reservationContext, children, title, eyebrow = "Operacion", action, notice, role = "ADMIN", profileActive = false }: AdminShellProps) {
   // `roleCanAccess` y no `includes`: el super administrador ve todo lo del administrador.
   const visibles = grupos
     .map((grupo) => ({
@@ -146,6 +148,7 @@ export function AdminShell({ children, title, eyebrow = "Operacion", action, not
           {action}
         </div>
         <AdminToast message={notice} />
+        {isOfficeRole(role) && <NewReservation {...reservationContext} />}
         {children}
       </section>
     </main>

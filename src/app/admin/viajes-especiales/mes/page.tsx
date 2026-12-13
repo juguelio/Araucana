@@ -41,9 +41,8 @@ export default async function SpecialTripsMonthPage({ searchParams }: { searchPa
     ? drivers.flatMap(driver => [...driver.dias])
     : (calendar?.days ?? []).map(day => [day.date, day.cards.map(trip => ({ id: trip.id, status: trip.statusKey }))] as const));
 
-  return <AdminShell title="Viajes especiales" eyebrow={ROTULO_DE_SERVICIOS} role={user.role}
-    notice={typeof params.notice === "string" ? params.notice : undefined}
-    action={<Link className="button" href={`${base}/nuevo?fecha=${month.selected}`}>Nuevo viaje</Link>}>
+  return <AdminShell reservationContext={{ service: "especial", date: month.selected }} title="Viajes especiales" eyebrow={ROTULO_DE_SERVICIOS} role={user.role}
+    notice={typeof params.notice === "string" ? params.notice : undefined}>
     <div className={`${agenda.week} ${styles.month}`}>
       <SpecialTripsViewTabs active="mes" fecha={month.selected} params={params} />
       <MonthToolbar path={path} key={query.toString()} month={month.key} previous={month.previous} next={month.next}

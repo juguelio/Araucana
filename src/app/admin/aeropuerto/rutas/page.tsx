@@ -15,7 +15,7 @@ export default async function AirportRoutesPage({ searchParams }: { searchParams
   ]);
 
   return (
-    <AdminShell role={user.role} eyebrow="Operación" title="Aeropuerto" notice={params.editar ? undefined : params.notice}>
+    <AdminShell reservationContext={{ service: "aeropuerto" }} role={user.role} eyebrow="Operación" title="Aeropuerto" notice={params.editar ? undefined : params.notice}>
       <CalendarioPartidas date={params.date} mes={params.mes} editar={params.editar} panel={params.panel} notice={params.notice} />
       <h2 id="tarifas" className="admin-section">Rutas y tarifas</h2>
       {routes.map((route) => (

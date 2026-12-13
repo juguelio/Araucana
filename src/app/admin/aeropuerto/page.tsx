@@ -11,7 +11,7 @@ import { combisSugeridas, pasajerosOcupados } from "@/lib/airport/booking";
 import { cargarMiembrosDeRecorridas, cupoDeRecorrida } from "@/lib/airport/recorrida-capacity";
 import { separarVuelosDelTablero, vuelosParaElTablero } from "@/lib/airport/flight-board";
 import { reservasFantasmaDelDia, reservasFantasmaPorVuelo } from "@/lib/airport/fantasma";
-import { changeKindLabel, FLIGHT_STATUSES, needsAttention, statusDetail } from "@/lib/airport/flights";
+import { changeKindLabel, needsAttention, statusDetail } from "@/lib/airport/flights";
 import { corrioElHorario, horarioVisibleDelVuelo } from "@/lib/airport/effective-time";
 import { airportPickupDateTime, airportPickupStart, automaticDeparturePickup } from "@/lib/airport/pickup-start";
 import { localInput } from "@/lib/special-trips/data";
@@ -19,9 +19,8 @@ import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import type { Prisma } from "@prisma/client";
 import { asegurarVuelosRealesDelDia } from "@/lib/airport/freshness";
-import { assignVehicleAction, createFlightAction, saveArrivalGroupAction, savePickupStartAction } from "./actions";
+import { assignVehicleAction, saveArrivalGroupAction, savePickupStartAction } from "./actions";
 import { ReservarVuelo } from "./reservar-vuelo";
-import { FlightForm } from "./flight-form";
 import { SelectorDeVista } from "@/components/modulo/modulo";
 import { DayToolbar } from "@/components/service-agenda/day-toolbar";
 import agenda from "@/components/service-agenda/agenda.module.css";
@@ -406,42 +405,19 @@ export default async function AirportPage({ searchParams }: PageProps) {
   };
 
   return (
-    <AdminShell
+    <AdminShell reservationContext={{ service: "aeropuerto", date: fecha }}
       title="Aeropuerto"
       eyebrow="Operación"
       role={usuario.role}
       notice={params?.notice}
-      action={
-        <div className="form-actions flights-header-actions">
-          {isAdminRole(usuario.role) ? <Link className="ghost-button" href="/admin/aeropuerto/cobertura">Mapa de cobertura</Link> : null}
-          <Link
-            className="ghost-button"
-            href={`/admin/aeropuerto/orden-de-servicio/ver?date=${encodeURIComponent(fecha)}`}
-            target="_blank"
-            rel="noreferrer"
-            title="Hoja del día: un bloque por vuelo, con pasajeros, contacto y pago. Se imprime o se descarga en Excel desde ahí"
-          >
-            Hoja del día
-          </Link>
-          <Link className="button" href={`/admin/reservas/nueva?servicio=aeropuerto&date=${encodeURIComponent(fecha)}`}>Nueva reserva</Link>
-          {/* El formulario de carga manual vive en un modal: se usa poco y ocupaba media pantalla. La `key`
-              con el aviso lo cierra solo cuando el vuelo se cargó (la acción redirige con `notice`). */}
-          <RowModal
-            key={params?.notice ?? "sin-aviso"}
-            trigger="Cargar vuelo a mano"
-            triggerLabel="Cargar vuelo a mano"
-            triggerClassName="ghost-button"
-            modalClassName="aero-carga-modal"
-            eyebrow="Aeropuerto"
-            title="Cargar vuelo a mano"
-            subtitle={`Para un vuelo que no trae AirLabs ni el tablero. Estados posibles: ${FLIGHT_STATUSES.map((s) => s.label).join(" · ")}.`}
-          >
-            <div className="aero-carga">
-              <FlightForm action={createFlightAction} />
-            </div>
-          </RowModal>
-        </div>
-      }
+      action={isAdminRole(usuario.role) ? (
+        <Link className="aero-mapa" href="/admin/aeropuerto/cobertura" aria-label="Mapa de cobertura" title="Mapa de cobertura">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16" />
+          </svg>
+        </Link>
+      ) : null}
     >
       {isAdminRole(usuario.role) && <div className={agenda.views}>
         <SelectorDeVista actual="dia" opciones={[

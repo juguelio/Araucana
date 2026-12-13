@@ -1,0 +1,18 @@
+.add {
+  position: fixed;
+  z-index: 20;
+  right: calc(clamp(16px, 2vw, 30px) + env(safe-area-inset-right));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: white;
+  box-shadow: 0 4px 14px #18352d40, 0 0 0 2px #fff;
+}
+.add:hover { background: var(--primary-deep); color: white; }
+.add:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+:global(.admin-main):has(> .add) { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+@media print { .add { display: none; } }

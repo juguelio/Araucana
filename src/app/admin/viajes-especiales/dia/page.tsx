@@ -51,8 +51,7 @@ export default async function SpecialTripDayPage({ searchParams }: {
   const sinChoferDia = activos.filter((trip) => trip.assignments.some(({ driverId }) => !driverId)).length;
 
   return (
-    <AdminShell title="Viajes especiales" eyebrow={ROTULO_DE_SERVICIOS} role={user.role}
-      action={<Link className="button" href={`${base}/nuevo?fecha=${clave}`}>Nuevo viaje</Link>}>
+    <AdminShell reservationContext={{ service: "especial", date: clave }} title="Viajes especiales" eyebrow={ROTULO_DE_SERVICIOS} role={user.role}>
       <SpecialTripsViewTabs active="dia" fecha={clave} params={params} />
       <BarraDelDia
         accion={`${base}/dia`}

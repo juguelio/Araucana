@@ -43,7 +43,7 @@ test.beforeAll(async () => {
       pickupName: "Hotel Ana", pickupLatitude: -40.15, pickupLongitude: -71.35
     } }
   } });
-  // Una reserva de ruta con pago manual pendiente: estado, «Registrar pago», comprobante y cancelar.
+  // Una reserva de ruta con pago manual pendiente: estado y pago, comprobante y cancelar.
   const route = await db.travelRoute.create({ data: { slug: `modales-ven-${suffix}`, from: "Origen", to: "Destino", via: "Directo", durationMin: 60, priceCents: 1500000, category: "Argentina", description: "Prueba aislada", stops: [] } });
   const vehicle = await db.vehicle.create({ data: { name: `Modales ven ${suffix}`, seats: { create: Array.from({ length: 8 }, (_, i) => ({ number: String(i + 1), row: i + 1, column: 1 })) } } });
   const day = new Date(Date.now() + 86400000 * 12).toISOString().slice(0, 10);
@@ -81,9 +81,11 @@ async function abreYSeVe(page: Page, trigger: Locator, nombre: string) {
 }
 
 test("los modales de Aeropuerto flotan, entran en la ventana y se cierran", async ({ page }) => {
+  await page.goto(`/admin/salidas-del-dia?date=${date}`);
+  await page.getByText("Agregar al día", { exact: true }).click();
+  await abreYSeVe(page, page.getByRole("button", { name: "Cargar vuelo a mano" }), "cargar-vuelo");
   await page.goto(`/admin/aeropuerto?date=${date}`);
   const tarjeta = (id: string) => page.locator(`#vuelo-${id}`);
-  await abreYSeVe(page, page.getByRole("button", { name: "Cargar vuelo a mano" }), "cargar-vuelo");
   await abreYSeVe(page, tarjeta(vuelos.partidaA.id).getByRole("button", { name: `Coordinar recorrida del ${vuelos.partidaA.number}` }), "coordinar-recorrida");
   await abreYSeVe(page, tarjeta(vuelos.arriboA.id).getByRole("button", { name: `Juntar arribos con el ${vuelos.arriboA.number}` }), "juntar-arribos");
   await abreYSeVe(page, tarjeta(vuelos.partidaA.id).getByRole("button", { name: `Asignar combi al ${vuelos.partidaA.number}` }), "combi");
@@ -95,7 +97,6 @@ test("los modales de Reservas flotan, entran en la ventana y se cierran", async 
   const fila = page.locator("li.reservas-fila").filter({ hasText: suffix });
   await expect(fila).toHaveCount(1);
   await abreYSeVe(page, fila.getByRole("button", { name: /Ver estado y pago/ }), "estado-y-pago");
-  await abreYSeVe(page, fila.getByRole("button", { name: "Registrar pago" }), "registrar-pago");
   await fila.locator("summary.menu-fila-boton").click();
   await abreYSeVe(page, fila.getByRole("button", { name: "Cancelar reserva" }), "cancelar");
 });

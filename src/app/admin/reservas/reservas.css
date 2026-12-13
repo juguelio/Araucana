@@ -16,7 +16,7 @@
   font-size: 16px;
 }
 .reservas-buscar input:focus-visible, .cobro-seleccion input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.reservas-buscar .button, .reservas-nueva { flex: 0 0 auto; min-height: 46px; }
+.reservas-buscar .button { flex: 0 0 auto; min-height: 46px; }
 
 /* --- Pestañas: colas de cobro y vistas por día, con su cantidad --- */
 .reservas-pestanas {
@@ -217,7 +217,6 @@
 @media (max-width: 760px) {
   .reservas-cabecera { flex-wrap: wrap; }
   .reservas-buscar { flex-basis: 100%; order: 2; }
-  .reservas-nueva { margin-left: auto; }
   .reservas-buscar .button { padding: 0 14px; }
 }
 

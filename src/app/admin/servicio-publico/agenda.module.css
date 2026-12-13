@@ -1,10 +1,8 @@
-.actions, .terminals, .options, .status, .seats { display: flex; align-items: center; gap: 8px; }
-.actions, .actions a { flex: none; }
-.actions svg, .filters svg, .status svg {
+.terminals, .options, .status, .seats { display: flex; align-items: center; gap: 8px; }
+.filters svg, .status svg {
   width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8;
   stroke-linecap: round; stroke-linejoin: round;
 }
-.actions svg { display: none; }
 .shortcuts { position: relative; margin: 15px 0; }
 .terminals { gap: 4px; min-height: 40px; }
 .terminals a { color: var(--ink-soft); font-weight: 650; font-size: 13px; border-radius: 9px; padding: 9px 14px; }
@@ -42,13 +40,9 @@
 .status svg { width: 12px; height: 12px; }
 .sale { color: var(--ink-soft); font-size: 12px; text-align: right; }
 @media (max-width: 970px) {
-  .actions :global(.ghost-button) { width: 38px; padding: 0; min-height: 40px; border: 0; background: none; }
-  .actions svg { display: block; }
-  .actions span { display: none; }
 }
 @media (max-width: 450px) {
   :global(.admin-main):has(> .screen) :global(.admin-top .button) { min-height: 38px; font-size: 12px; padding-inline: 10px; }
-  .actions { gap: 2px; }
 }
 @container (min-width: 881px) and (max-width: 1030px) {
   .screen > div article, .screen details > div article { grid-template-columns: 150px minmax(0, 1fr); }

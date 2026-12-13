@@ -12,16 +12,6 @@ import agenda from "@/components/service-agenda/agenda.module.css";
 import calendar from "@/components/service-agenda/month.module.css";
 import styles from "./agenda.module.css";
 
-export function PublicActions() {
-  return <div className={styles.actions}>
-    <Link className="ghost-button" href="/admin/salidas-del-dia" aria-label="Salidas del día" title="Salidas del día">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4M17 3v4M3 10h18M8 15h8" /></svg>
-      <span>Salidas del día</span>
-    </Link>
-    <Link className="button" href="/admin/reservas/nueva?servicio=regular">Vender pasaje</Link>
-  </div>;
-}
-
 function FilterForm({ filters, month }: { filters: PublicFilters; month?: string }) {
   const { terminal, agrupar, estado, q, fecha, referencia, vista } = filters;
   const clear = publicHref(filters, { fecha: null, q: "", estado: "", pagina: 1 }, month);

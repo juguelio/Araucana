@@ -43,7 +43,8 @@ test("registra una transferencia para dos vuelos y muestra el único comprobante
   const modal = page.getByRole("dialog");
   await expect(modal.getByRole("searchbox", { name: "Agregar reservas a este pago" })).toHaveValue("");
   await modal.getByRole("button", { name: "Cerrar" }).click();
-  await page.getByRole("link", { name: "Registrar pago", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Registrar pago", exact: true })).toHaveCount(0);
+  await page.goto(`/admin/reservas/${first.code}/pago`);
   await expect(page.locator('[aria-current="step"]')).toHaveText(/Reservas/);
   await page.getByLabel("Código de la otra reserva").fill(formatShortCode(second.shortCode));
   await page.getByRole("button", { name: "Agregar reserva" }).click();

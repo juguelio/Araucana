@@ -1,3 +1,7 @@
+import { FlightForm } from "../aeropuerto/flight-form";
+import { createFlightAction } from "../aeropuerto/actions";
+import { FLIGHT_STATUSES } from "@/lib/airport/flights";
+import { RowModal } from "../reservas/row-modal";
 import { ReservarVuelo } from "../aeropuerto/reservar-vuelo";
 import { scheduleSaleHref } from "../servicio-publico/view";
 import { ReservationPlus } from "@/components/service-agenda/reservation-plus";
@@ -266,7 +270,19 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
           ) : null}
           <div className="sd-add-links">
             <h3>Otros</h3>
-            <Link className="ghost-button" href={`/admin/aeropuerto?date=${dateKey}`}>Cargar vuelo a mano</Link>
+            <RowModal
+              trigger="Cargar vuelo a mano"
+              triggerLabel="Cargar vuelo a mano"
+              triggerClassName="ghost-button"
+              modalClassName="aero-carga-modal"
+              eyebrow="Aeropuerto"
+              title="Cargar vuelo a mano"
+              subtitle={`Para un vuelo que no trae AirLabs ni el tablero. Estados posibles: ${FLIGHT_STATUSES.map((s) => s.label).join(" · ")}.`}
+            >
+              <div className="aero-carga">
+                <FlightForm action={createFlightAction} />
+              </div>
+            </RowModal>
             <Link className="ghost-button" href={`/admin/reservas/nueva?servicio=aeropuerto&date=${dateKey}`}>Reserva de aeropuerto</Link>
             <Link className="ghost-button" href={`/admin/viajes-especiales/nuevo?fecha=${dateKey}`}>Viaje especial</Link>
             {canEditRoutes ? <Link className="ghost-button" href="/admin/naves/nueva">Nave nueva</Link> : null}

@@ -412,8 +412,8 @@ function FilaDeReserva({
         ) : !estado.disabilityFare && <span className="reservas-fila-total">{formatTotal(reservation)}</span>}
       </div>
       <div className="reservas-fila-accion">
-        {reservation.bookingMode === "AIRPORT" && (estado.accion === "validar-pago" || estado.accion === "registrar-pago") ? (
-          <Link className="button table-action" href={`${detailPath}/pago`}>{estado.accion === "validar-pago" ? "Revisar pago" : "Registrar pago"}</Link>
+        {reservation.bookingMode === "AIRPORT" && estado.accion === "validar-pago" ? (
+          <Link className="button table-action" href={`${detailPath}/pago`}>Revisar pago</Link>
         ) : estado.accion === "validar-pago" ? (
           <RowModal triggerLabel="Validar pago" triggerClassName="button table-action" trigger={accion} eyebrow="Comprobante de pago" title={formatTotal(reservation)} subtitle={subtitulo} modalClassName="reservas-modal-estado reservas-modal-con-archivo">
             <ArchivoDeReserva reservation={reservation} />
@@ -423,10 +423,6 @@ function FilaDeReserva({
           <RowModal triggerLabel="Revisar documentación" triggerClassName="button table-action" trigger={accion} eyebrow="Documentación" title="Tarifa sin cargo" subtitle={subtitulo} modalClassName="reservas-modal-estado reservas-modal-con-archivo">
             <ArchivoDeReserva reservation={reservation} />
             <RevisarDocumentacionForm reservation={reservation} listQuery={listQuery} />
-          </RowModal>
-        ) : estado.accion === "registrar-pago" ? (
-          <RowModal triggerLabel="Registrar pago" triggerClassName="button table-action" trigger={accion} eyebrow="Registrar pago" title={formatTotal(reservation)} subtitle={subtitulo} modalClassName="reservas-modal-estado">
-            <RegistrarPagoForm reservation={reservation} listQuery={listQuery} />
           </RowModal>
         ) : estado.accion === "confirmar" ? (
           <form action={manageReservationAction}>
@@ -545,7 +541,6 @@ export default async function AdminReservationsPage({ searchParams }: AdminReser
           <input id="reservas-q" name="q" type="search" defaultValue={params?.q} maxLength={100} placeholder="Buscar: apellido, DNI, teléfono o código" />
           <button className="button" type="submit">Buscar</button>
         </form>
-        <Link className="button reservas-nueva" href="/admin/reservas/nueva">Reservar</Link>
       </div>
 
       <nav className="reservas-pestanas" aria-label="Vistas de reservas">

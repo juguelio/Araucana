@@ -497,10 +497,11 @@ test("imputa una seña en dólares al saldo en pesos de un viaje especial", asyn
   await expect(page.locator('table[aria-label^="Viajes de"]').getByText(/^US\$\s*10 · 1 registro$/)).toBeVisible();
 });
 
-test("«Registrar pago» abre el modal y registra el pago", async ({ page }) => {
+test("«Por cobrar» registra el pago sin un botón duplicado en la fila", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const row = await fila(page, codes.pago);
-  await row.getByRole("button", { name: "Registrar pago" }).click();
+  await expect(row.getByRole("button", { name: "Registrar pago" })).toHaveCount(0);
+  await row.getByRole("button", { name: "Por cobrar. Ver estado y pago" }).click();
   const modal = page.getByRole("dialog");
   await expect(modal).toContainText("$ 15.000");
   const monedas = modal.getByRole("radiogroup", { name: "Moneda recibida" });
