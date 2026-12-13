@@ -1,11 +1,11 @@
-import { MEDIOS_DE_PAGO, esCobroEnOrden, normalizarMedioDePago } from "@/lib/booking/payment-methods";
+import { MEDIOS_DE_PAGO, normalizarMedioDePago } from "@/lib/booking/payment-methods";
 
 /** Casilleros que se pueden completar a mano en la orden impresa. */
 export function FormaDePagoOrden({ metodo }: { metodo: string }) {
   const seleccionada = normalizarMedioDePago(metodo);
   return (
     <span className="orden-forma-pago">
-      {MEDIOS_DE_PAGO.filter(({ nombre }) => esCobroEnOrden(nombre) || nombre === seleccionada).map(({ nombre, abreviatura }) => {
+      {MEDIOS_DE_PAGO.map(({ nombre, abreviatura }) => {
         const marcada = seleccionada === nombre;
         return (
           <span className="orden-forma-pago-opcion" key={abreviatura}>

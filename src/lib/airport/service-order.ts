@@ -1,4 +1,5 @@
 import { COMPANY_CUIT_LABEL } from "../company";
+import { MEDIOS_DE_PAGO, normalizarMedioDePago } from "../booking/payment-methods";
 import { isPaihuen, paihuenPickupTime, PAIHUEN_POINT } from "./paihuen";
 /**
  * Orden de servicio del aeropuerto: la hoja que se le entrega al chofer.
@@ -1133,11 +1134,12 @@ export async function buildServiceOrderWorkbook(
       };
       celdaPago.alignment = { horizontal: "right" };
 
-      const metodo = pasajero.paymentMethod?.trim().toLowerCase() ?? "";
-      const casilleros = `${metodo === "efectivo" ? "[x]" : "[ ]"} Efectivo\n${metodo === "transferencia" ? "[x]" : "[ ]"} Transferencia`;
-      const otroMetodo = metodo && metodo !== "efectivo" && metodo !== "transferencia";
+      const metodo = pasajero.paymentMethod?.trim() ?? "";
+      const seleccionado = normalizarMedioDePago(metodo);
+      const casilleros = MEDIOS_DE_PAGO.map(({ nombre }) => `${nombre === seleccionado ? "[x]" : "[ ]"} ${nombre}`);
+      if (metodo && !seleccionado) casilleros.push(`Otro: ${metodo}`);
       const celdaMetodo = renglon.getCell(8);
-      celdaMetodo.value = otroMetodo ? `${casilleros}\nOtro: ${pasajero.paymentMethod}` : casilleros;
+      celdaMetodo.value = casilleros.join("\n");
       celdaMetodo.font = { size: 9.5, color: { argb: TINTA } };
 
       const celdaContacto = renglon.getCell(7);

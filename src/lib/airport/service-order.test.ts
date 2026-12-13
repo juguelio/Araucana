@@ -405,10 +405,12 @@ describe("orden de servicio del aeropuerto", () => {
   });
 
   it.each([
-    [null, "[ ] Efectivo\n[ ] Transferencia"],
-    ["Efectivo", "[x] Efectivo\n[ ] Transferencia"],
-    ["transferencia", "[ ] Efectivo\n[x] Transferencia"],
-    ["Tarjeta", "[ ] Efectivo\n[ ] Transferencia\nOtro: Tarjeta"]
+    [null, "[ ] Efectivo\n[ ] Transferencia\n[ ] Tarjeta"],
+    ["Efectivo", "[x] Efectivo\n[ ] Transferencia\n[ ] Tarjeta"],
+    ["transferencia", "[ ] Efectivo\n[x] Transferencia\n[ ] Tarjeta"],
+    ["Tarjeta", "[ ] Efectivo\n[ ] Transferencia\n[x] Tarjeta"],
+    ["TJ", "[ ] Efectivo\n[ ] Transferencia\n[x] Tarjeta"],
+    ["Cheque", "[ ] Efectivo\n[ ] Transferencia\n[ ] Tarjeta\nOtro: Cheque"]
   ])("la forma de pago %s queda en la orden y en los casilleros del Excel", async (paymentMethod, esperado) => {
     const ExcelJS = (await import("exceljs")).default;
     const blocks = buildServiceOrderBlocks([reserva({ paymentMethod })]);
@@ -425,7 +427,7 @@ describe("orden de servicio del aeropuerto", () => {
       if (String(renglon.getCell(1).value ?? "").includes("Faur")) {
         encontrado = true;
         expect(renglon.getCell(8).value).toBe(esperado);
-        expect(renglon.height).toBeGreaterThanOrEqual(paymentMethod === "Tarjeta" ? 42 : 30);
+        expect(renglon.height).toBeGreaterThanOrEqual(esperado.split("\n").length * 12 + 6);
       }
     });
     expect(encontrado).toBe(true);

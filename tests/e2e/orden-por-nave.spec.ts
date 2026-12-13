@@ -337,10 +337,15 @@ test("la forma de pago se guarda desde la orden y se imprime en los casilleros",
   const selector = a.getByRole("combobox", { name: `Forma de pago de Ana ${suffix}` });
   await expect(selector).toHaveValue("");
   const casilleros = a.locator(".orden-forma-pago-casillero");
+  await a.getByRole("button", { name: "Imprimir", exact: true }).click();
+  const vistaPrevia = page.getByRole("dialog", { name: "Vista previa de impresión" });
+  await expect(vistaPrevia.locator('abbr[title="Tarjeta"]')).toHaveText("TJ");
+  await expect(vistaPrevia.locator('abbr[title="Tarjeta"]')).toBeVisible();
+  await vistaPrevia.press("Escape");
   await page.emulateMedia({ media: "print" });
   await expect(selector).toBeHidden();
   await expect(casilleros.first()).toBeVisible();
-  await expect(casilleros).toHaveText(["", ""]);
+  await expect(casilleros).toHaveText(["", "", ""]);
   await page.emulateMedia({ media: "screen" });
 
   await selector.selectOption("Efectivo");
@@ -354,7 +359,7 @@ test("la forma de pago se guarda desde la orden y se imprime en los casilleros",
   await page.reload();
   await expect(selector).toHaveValue("Efectivo");
   await page.emulateMedia({ media: "print" });
-  await expect(casilleros).toHaveText(["✓", ""]);
+  await expect(casilleros).toHaveText(["✓", "", ""]);
   await expect(casilleros.first()).toBeVisible();
   await page.screenshot({ path: "/tmp/araucana-orden-forma-pago-impresa.png", fullPage: true });
   await page.emulateMedia({ media: "screen" });
@@ -369,7 +374,7 @@ test("la forma de pago se guarda desde la orden y se imprime en los casilleros",
   libro.getWorksheet("Orden de servicio")!.eachRow((fila) => {
     if (String(fila.getCell(1).value).includes(`Ana ${suffix}`)) metodoExcel = String(fila.getCell(8).value);
   });
-  expect(metodoExcel).toBe("[x] Efectivo\n[ ] Transferencia");
+  expect(metodoExcel).toBe("[x] Efectivo\n[ ] Transferencia\n[ ] Tarjeta");
 
   await a.getByRole("button", { name: "Copiar link" }).click();
   await expect(a.getByRole("button", { name: "Link copiado" })).toBeVisible();
@@ -378,7 +383,7 @@ test("la forma de pago se guarda desde la orden y se imprime en los casilleros",
   try {
     const chofer = await anonimo.newPage();
     await chofer.goto(link);
-    await expect(chofer.locator(".orden-forma-pago-casillero")).toHaveText(["✓", ""]);
+    await expect(chofer.locator(".orden-forma-pago-casillero")).toHaveText(["✓", "", ""]);
     await expect(chofer.getByRole("combobox", { name: /Forma de pago/ })).toHaveCount(0);
   } finally {
     await anonimo.close();
@@ -388,7 +393,7 @@ test("la forma de pago se guarda desde la orden y se imprime en los casilleros",
   await a.getByRole("button", { name: "Guardar método" }).click();
   await expect(selector).toHaveValue("");
   await expect.poll(async () => (await db.payment.findUnique({ where: { reservationId: reserva.id } }))?.method).toBeNull();
-  await expect(casilleros).toHaveText(["", ""]);
+  await expect(casilleros).toHaveText(["", "", ""]);
 });
 
 test("el chofer registra la transferencia en dólares y administración copia los datos del pasajero", async ({ page, context, browser }) => {
@@ -446,7 +451,7 @@ test("cargar transferencia conserva el pago aprobado y sus datos", async ({ page
     method: "Transferencia", status: "APPROVED", amountCents: reserva.totalCents,
     provider: "MANUAL", currency: "ARS", externalRef: "Referencia previa"
   });
-  await expect(orden(page, naves.a.name).locator(".orden-forma-pago-casillero")).toHaveText(["", "✓"]);
+  await expect(orden(page, naves.a.name).locator(".orden-forma-pago-casillero")).toHaveText(["", "✓", ""]);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(selector).toBeVisible();
   await orden(page, naves.a.name).screenshot({ path: "/tmp/araucana-orden-forma-pago-celular.png" });
