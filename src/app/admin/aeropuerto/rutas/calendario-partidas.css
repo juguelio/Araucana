@@ -24,7 +24,7 @@
 .airport-month-number, .airport-month-code { overflow: hidden; text-overflow: ellipsis; }
 .airport-month-flight .airport-direction-badge { flex: none; margin: 0; padding: 0; font-size: .65rem; background: none; }
 .airport-month-flight .airline-badge { border-radius: 4px; font-size: 8px; }
-.airport-month-flight-heading { display: flex; align-items: center; gap: 6px; }
+.airport-month-flight-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .airport-direction-badge { justify-self: start; margin-block: 2px; padding: 2px 6px; border-radius: 4px; font-size: .75rem; font-weight: 700; line-height: 1.25; }
 .airport-direction-badge[data-direction="ARRIVAL"] { color: #16553d; background: #dff4e9; }
 .airport-direction-badge[data-direction="DEPARTURE"] { color: #184d7a; background: #e1effb; }
@@ -39,11 +39,33 @@
   .airport-day-flights { --flight-height: 40px; }
   .airport-day-flights .airport-month-flight { gap: 6px; font-size: .82rem; padding-inline: 8px; }
 }
-.airport-edit-dialog { margin: auto; padding: 0; width: min(460px, calc(100% - 28px)); max-height: 90dvh; overflow: auto; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.airport-edit-dialog { margin: auto; padding: 0; width: min(820px, calc(100% - 28px)); max-height: 90dvh; overflow: auto; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 .airport-edit-dialog::backdrop { background: rgb(15 40 34 / 62%); }
-.airport-edit-content { display: grid; gap: 16px; padding: clamp(16px, 4vw, 26px); }
-.airport-edit-content header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.airport-edit-content { display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; gap: 16px; padding: clamp(16px, 4vw, 26px); }
+.airport-edit-content > header { position: sticky; top: 0; background: var(--surface); z-index: 3; padding-block: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .airport-edit-content h2, .airport-edit-content p { margin: 0; }
-.airport-edit-content header button { font-size: 1.35rem; }
-.airport-edit-content .admin-form-grid { grid-template-columns: 1fr; }
-.airport-edit-content footer { display: flex; flex-wrap: wrap; gap: 8px; }
+.airport-edit-content > header button { font-size: 1.35rem; }
+.airport-edit-content #airport-edit-form { margin: 0; }
+.airport-edit-content .form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; grid-column: 1 / -1; }
+.airport-flight-tabs { flex-wrap: wrap; padding-block: 12px; border-block: 1px solid var(--line); }
+.airport-flight-tabs a[aria-current] { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
+.airport-flight-summary, .airport-bookings article {
+  display: grid; gap: 6px; padding: 14px; border-radius: 12px; font-size: 14px; line-height: 1.4;
+}
+.airport-flight-summary { background: var(--primary-soft); }
+.airport-flight-summary p, .airport-bookings p { color: var(--ink-soft); }
+.airport-bookings, .airport-coordinate { display: grid; gap: 12px; }
+.airport-bookings article { border: 1px solid var(--line); }
+.airport-bookings article > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.airport-bookings a { color: var(--primary); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.airport-coordinate fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 12px; }
+.airport-coordinate legend { font-weight: 700; }
+.airport-coordinate fieldset label { display: flex; gap: 10px; align-items: center; padding: 9px 0; cursor: pointer; }
+.airport-coordinate fieldset label + label { border-top: 1px solid var(--line); }
+.airport-coordinate input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--primary); }
+.airport-coordinate small { display: block; color: var(--ink-soft); }
+.airport-edit-content .aero-combi-modal { max-height: none; overflow: visible; }
+@media (max-width: 600px) {
+  .airport-edit-content #airport-edit-form { grid-template-columns: minmax(0, 1fr); }
+  .airport-flight-tabs a { padding: 8px 10px; font-size: 12px; }
+}

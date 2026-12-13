@@ -30,14 +30,10 @@ export function EditarPartidaModal({ flightId, mes, number, children }: {
     onClick={event => { if (event.target === event.currentTarget) close(); }}>
     <div className="airport-edit-content">
       <header>
-        <h2 id="airport-edit-title">Editar vuelo {number}</h2>
+        <h2 id="airport-edit-title">Vuelo {number}</h2>
         <button type="button" onClick={close} className="ghost-button" aria-label="Cerrar">×</button>
       </header>
       {children}
-      <footer className="form-actions">
-        <button type="submit" form="airport-edit-form" className="button">Guardar cambios</button>
-        <button className="ghost-button" type="button" onClick={close}>Cancelar</button>
-      </footer>
     </div>
   </dialog>;
 }

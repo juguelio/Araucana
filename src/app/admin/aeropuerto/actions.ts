@@ -34,9 +34,15 @@ function auditAirport(entry: Omit<EntityAudit, "entity">) {
 }
 
 /** Después de armar la recorrida, el tablero abre las combis del vuelo de origen (o del primero) para el paso 2. */
-function irAlPasoDeNaves(date: string, ids: string[], origen: string, message: string): never {
+function irAlPasoDeNaves(date: string, ids: string[], form: FormData, message: string): never {
+  const origen = value(form, "origen");
   const vuelo = ids.includes(origen) ? origen : ids[0];
+  if (value(form, "volver") === "mes-aeropuerto") volverAlMes(date, vuelo, "naves", message);
   redirect(`/admin/aeropuerto?${new URLSearchParams({ date, notice: message, naves: vuelo })}`);
+}
+
+function volverAlMes(date: string, editar: string, panel: string, notice: string): never {
+  redirect(`/admin/aeropuerto/rutas?${new URLSearchParams({ mes: date.slice(0, 7), editar, panel, notice })}`);
 }
 
 export async function savePickupStartAction(formData: FormData) {
@@ -45,6 +51,7 @@ export async function savePickupStartAction(formData: FormData) {
   if (!z.iso.date().safeParse(date).success) notice("Revisá la fecha de la recorrida.");
 
   function finish(message: string): never {
+    if (value(formData, "volver") === "mes-aeropuerto") volverAlMes(date, value(formData, "origen"), "coordinar", message);
     redirect(`/admin/aeropuerto?${new URLSearchParams({ date, notice: message })}`);
   }
 
@@ -97,7 +104,7 @@ export async function savePickupStartAction(formData: FormData) {
   revalidatePath("/reservar/[slug]", "page");
   if (reset) finish("Se restauró el horario inicial de las partidas seleccionadas.");
   // Paso 2: naves y choferes de la recorrida, en el modal de combis del vuelo desde donde se coordinó.
-  irAlPasoDeNaves(date, ids, value(formData, "origen"), "Recorrida coordinada. Ahora elegí las naves y los choferes.");
+  irAlPasoDeNaves(date, ids, formData, "Recorrida coordinada. Ahora elegí las naves y los choferes.");
 }
 
 /**
@@ -111,6 +118,7 @@ export async function saveArrivalGroupAction(formData: FormData) {
   if (!z.iso.date().safeParse(date).success) notice("Revisá la fecha de los arribos.");
 
   function finish(message: string): never {
+    if (value(formData, "volver") === "mes-aeropuerto") volverAlMes(date, value(formData, "origen"), "coordinar", message);
     redirect(`/admin/aeropuerto?${new URLSearchParams({ date, notice: message })}`);
   }
 
@@ -140,7 +148,7 @@ export async function saveArrivalGroupAction(formData: FormData) {
   revalidatePath("/admin/aeropuerto");
   revalidatePath("/admin/aeropuerto/orden-de-servicio/ver");
   if (split) finish("Los arribos quedaron separados: cada uno con su orden.");
-  irAlPasoDeNaves(date, ids, value(formData, "origen"), "Arribos juntados en una recorrida. Ahora elegí las naves y los choferes.");
+  irAlPasoDeNaves(date, ids, formData, "Arribos juntados en una recorrida. Ahora elegí las naves y los choferes.");
 }
 
 export async function createFlightAction(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
@@ -220,7 +228,7 @@ export async function updateFlightAction(formData: FormData) {
   const version = value(formData, "version");
   function feedback(message: string): never {
     const query = new URLSearchParams({ notice: message });
-    if (modal) redirect(`/admin/aeropuerto/rutas?${new URLSearchParams({ mes, editar: id, notice: message })}`);
+    if (modal) volverAlMes(mes, id, "editar", message);
     if (calendar) query.set("origen", "calendario");
     redirect(`/admin/aeropuerto/${id}/editar?${query}`);
   }

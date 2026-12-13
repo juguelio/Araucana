@@ -15,10 +15,7 @@ import { airportLocalDay } from "@/lib/airport/data-quality";
 import { statusLabel } from "@/lib/airport/flights";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
 import { prisma } from "@/lib/db/prisma";
-import { localInput } from "@/lib/special-trips/data";
-import { FlightEditFields } from "../flight-edit-fields";
-import { updateFlightAction } from "../actions";
-import { EditarPartidaModal } from "./editar-partida-modal";
+import { DetalleVuelo } from "./detalle-vuelo";
 import "./calendario-partidas.css";
 
 const path = "/admin/aeropuerto/rutas";
@@ -33,7 +30,7 @@ function FlightDirectionBadge({ direction, compact = false }: { direction: strin
   return <span className="airport-direction-badge" data-direction={direction}>{compact ? (direction === "ARRIVAL" ? "IN" : "OUT") : directionLabel(direction)}</span>;
 }
 
-export async function CalendarioPartidas({ mes, editar, notice }: { mes?: string; editar?: string; notice?: string }) {
+export async function CalendarioPartidas({ mes, editar, notice, panel }: { mes?: string; editar?: string; notice?: string; panel?: string }) {
   const today = airportLocalDay(new Date());
   const month = calendarMonth(mes, today);
   // Las reservas y el tablero identifican cada vuelo por su día programado en Argentina.
@@ -46,7 +43,6 @@ export async function CalendarioPartidas({ mes, editar, notice }: { mes?: string
     orderBy: [{ scheduledAt: "asc" }, { number: "asc" }]
   });
   const selected = flights.find(flight => flight.id === editar);
-  const selectedAirline = selected && flightAirlineCode(selected);
   const byDay = new Map<string, typeof flights>();
   for (const flight of flights) {
     const date = airportLocalDay(flight.scheduledAt);
@@ -132,7 +128,7 @@ export async function CalendarioPartidas({ mes, editar, notice }: { mes?: string
                 ].filter(Boolean).join(" · ");
                 return <Link key={flight.id} id={`partida-${flight.id}`} prefetch={false}
                   href={`${path}?mes=${month.key}&editar=${encodeURIComponent(flight.id)}`} replace scroll={false} aria-haspopup="dialog"
-                  className={`${styles.event} airport-month-flight`} data-direction={flight.direction} style={{ gridRow: row + 1 }} title={details} aria-label={`Editar ${flight.number}, ${vigente}, ${details}`}>
+                  className={`${styles.event} airport-month-flight`} data-direction={flight.direction} style={{ gridRow: row + 1 }} title={details} aria-label={`Ver vuelo ${flight.number}, ${vigente}, ${details}`}>
                   <AirlineBadge code={airline} size={17} />
                   <b>{vigente}</b>
                   <span className="airport-month-number">{flight.number}</span>
@@ -149,24 +145,7 @@ export async function CalendarioPartidas({ mes, editar, notice }: { mes?: string
       </div>
     </div>
     {editar && !selected && <p role="status">El vuelo ya no figura en este mes.</p>}
-    {selected && <EditarPartidaModal flightId={selected.id} mes={month.key} number={selected.number}>
-      <div className="airport-month-flight-heading">
-        <AirlineBadge code={selectedAirline} />
-        <strong>{airlineName(selectedAirline) ?? "Aerolínea sin identificar"}</strong>
-      </div>
-      <FlightDirectionBadge direction={selected.direction} />
-      {selectedPartner && <p>Conexión sugerida con <strong>{selectedPartner.number}</strong> · {directionLabel(selectedPartner.direction)} · {horarioVisibleDelVuelo(selectedPartner)}</p>}
-      {corrioElHorario(selected) && <p>Horario estimado {localInput(horaEfectivaDelVuelo(selected)).replace("T", " ")}</p>}
-      <p>Programado para {localInput(selected.scheduledAt).replace("T", " ")} · {aeropuertoLabel(extremoDelVuelo(selected))}</p>
-      {selected.source === "ITINERARIO" && <p>Itinerario</p>}
-      {selected.source === "REVISAR" && <p className="airport-month-alert">Por verificar</p>}
-      {notice && <p role="alert">{notice}</p>}
-      <form id="airport-edit-form" action={updateFlightAction} key={selected.updatedAt.toISOString()} className="admin-form-grid">
-        <input type="hidden" name="origen" value="modal-calendario" />
-        <input type="hidden" name="mes" value={month.key} />
-        <FlightEditFields flight={selected} />
-      </form>
-      <Link href={`/admin/aeropuerto/${selected.id}/editar?origen=calendario`}>Ver ficha completa</Link>
-    </EditarPartidaModal>}
+    {selected && <DetalleVuelo id={selected.id} mes={month.key} panel={panel} notice={notice}
+      connection={selectedPartner && `${selectedPartner.number} · ${directionLabel(selectedPartner.direction)} · ${horarioVisibleDelVuelo(selectedPartner)}`} />}
   </section>;
 }
