@@ -156,6 +156,9 @@ test("cada asignación del mapa llega al servicio elegido", async ({ page }) => 
     const calendarDay = page.locator(`.monthly-calendar [data-date="${day}"]`);
     await calendarDay.getByRole("link", { name: /Aeropuerto.*PM/ }).click();
     await expect(page.getByRole("dialog")).toContainText("Editar vuelo");
+    const monthSale = page.getByRole("dialog").getByRole("link", { name: /Nueva reserva para/ });
+    await expect(monthSale).toBeVisible();
+    const monthHref = await monthSale.getAttribute("href");
     await page.keyboard.press("Escape");
     await page.getByRole("navigation", { name: "Filtrar por servicio" }).getByRole("link", { name: /Chapelco/ }).click();
     await expect(calendarDay.getByRole("link", { name: /Aeropuerto.*PM/ })).toHaveCount(0);
@@ -208,6 +211,8 @@ test("cada asignación del mapa llega al servicio elegido", async ({ page }) => 
     const flightRow = page.locator(`#vuelo-${flight.id}`);
     const plus = flightRow.getByRole("link", { name: /Nueva reserva para/ });
     await expect(plus).toHaveCount(1);
+    await expect(plus).toBeVisible();
+    expect(await plus.getAttribute("href")).toBe(monthHref);
     const query = new URL(await plus.getAttribute("href") as string, page.url()).searchParams;
     expect(Object.fromEntries(query)).toMatchObject({ servicio: "aeropuerto", date: day, vuelo: flight.id, sentido: flight.direction });
     const removeBox = await flightRow.getByRole("button", { name: /Quitar/ }).last().boundingBox();
@@ -484,4 +489,31 @@ test("Salidas del día abre en Día y permite recorrer el mes", async ({ page })
   await expect(tabs.getByRole("link", { name: "Día" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("#salidas")).toContainText("Neuquén");
   await expect(page.getByRole("link", { name: "Mapa de recorridos" })).toHaveAttribute("href", /date=2032-05-04/);
+});
+
+test("agenda de ruta conserva la salida entre listado y mes", async ({ page }) => {
+  const admin = `agenda-${email}`;
+  await db.user.create({ data: { email: admin, role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(password, 4) } });
+  try {
+    expect((await page.request.post("/api/v1/auth/login", { data: { email: admin, password } })).status()).toBe(200);
+    const base = `/admin/rutas/${routeId}/salidas`;
+    await page.goto(`${base}?vista=lista&month=2032-05`);
+    const row = page.locator('article[data-date="2032-05-04"]');
+    await expect(row.getByRole("link", { name: /Ver salida/ })).toHaveAttribute("href", `${base}/${scheduleId}`);
+    await page.getByRole("navigation", { name: "Vista", exact: true }).getByText("Mes").click();
+    await page.locator('.monthly-calendar [data-date="2032-05-04"]').getByRole("link", { name: /10:00/ }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Reservas y naves")).toHaveAttribute("href", `${base}/${scheduleId}`);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('.monthly-calendar [data-date="2032-05-05"] a').first().click();
+    await expect(dialog.getByText("Agregar salida")).toHaveAttribute("href", `${base}/nueva?date=2032-05-05`);
+    await page.keyboard.press("Escape");
+    await page.getByRole("navigation", { name: "Vista", exact: true }).getByText("Listado").click();
+    await expect(row).toBeVisible();
+    expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  } finally {
+    await db.user.deleteMany({ where: { email: admin } });
+  }
 });

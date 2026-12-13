@@ -1,3 +1,4 @@
+import { reservaDeVuelo } from "../../aeropuerto/reservar-vuelo";
 import { calendarEventResponse, fullDate } from "@/lib/admin/calendar-event";
 import { isAdminRole, isOfficeRole } from "@/lib/auth/roles";
 import { leerSemana } from "@/lib/school-runs/week";
@@ -12,6 +13,8 @@ export function GET(request: Request) {
     const data = await loadBoardRange(date, date);
     const row = boardForDate(data, date).rows.find(r => r.key === params.get("key"));
     if (!row || row.area === "ESPECIAL") return null;
+    const flight = row.area === "AEROPUERTO" ? data.flights.find(f => f.id === row.serviceId) : undefined;
+    const sale = flight && await reservaDeVuelo(flight);
     const route = row.area === "RUTA";
     const admin = isAdminRole(role);
     const status = boardStatus(row);
@@ -22,6 +25,7 @@ export function GET(request: Request) {
       passengers: row.passengers, recordLabel: route && !admin ? "Hoja del chofer" : "Gestionar servicio",
       editLabel: route && admin ? "Editar salida" : undefined,
       actions: [
+        ...(sale ? [{ kind: "reservation" as const, ...sale }] : []),
         { label: "Ver en Día", href: "/admin/salidas-del-dia?date=" + date + "#" + encodeURIComponent(row.key) },
         ...(row.area === "AEROPUERTO" ? [{ label: "Editar vuelo", href: row.editHref }] : [])
       ],

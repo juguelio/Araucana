@@ -8,7 +8,7 @@ import { ReservationPlus } from "@/components/service-agenda/reservation-plus";
 
 const cortesDelDia = cache(() => getAirportExtras());
 
-export async function ReservarVuelo({ flight }: { flight: Flight }) {
+export async function reservaDeVuelo(flight: Flight) {
   const date = airportLocalDay(flight.scheduledAt);
   const now = new Date();
   const { arrivalCutoffMinutes, departureCutoffMinutes } = await cortesDelDia();
@@ -17,5 +17,9 @@ export async function ReservarVuelo({ flight }: { flight: Flight }) {
     ?? (date < airportLocalDay(now) ? "La fecha del vuelo ya pasó." : null);
   const query = new URLSearchParams({ servicio: "aeropuerto", date, sentido: flight.direction, vuelo: flight.id });
   const label = `Nueva reserva para ${flight.number} · ${date.split("-").reverse().join("/")} · ${horarioVisibleDelVuelo(flight)}`;
-  return <ReservationPlus href={`/admin/reservas/nueva?${query}`} label={label} disabledReason={reason} />;
+  return { href: `/admin/reservas/nueva?${query}`, label, disabledReason: reason };
+}
+
+export async function ReservarVuelo({ flight }: { flight: Flight }) {
+  return <ReservationPlus {...await reservaDeVuelo(flight)} />;
 }

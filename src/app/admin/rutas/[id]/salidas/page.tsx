@@ -2,15 +2,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { ServicePublicNav } from "@/components/service-public-nav";
-import { EncabezadoOrdenable } from "@/components/admin-list/encabezado-ordenable";
+import { SelectorDeVista } from "@/components/modulo/modulo";
+import { AgendaDate } from "@/components/service-agenda/agenda-date";
+import { MonthGrid } from "@/components/service-agenda/month-grid";
+import { MonthToolbar } from "@/components/service-agenda/month-toolbar";
+import agenda from "@/components/service-agenda/agenda.module.css";
+import calendar from "@/components/service-agenda/month.module.css";
+import { ScheduleDialog } from "./schedule-dialog";
 import { Paginador } from "@/components/admin-list/paginador";
-import { hrefDePagina, leerOrden, leerPagina, paginar } from "@/lib/admin/list-order";
+import { alternarOrden, flechaDeOrden, hrefConOrden, hrefDePagina, leerOrden, leerPagina, paginar } from "@/lib/admin/list-order";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { listAdminSchedules } from "@/lib/booking/repository";
 import { vehicleLabel } from "@/lib/booking/schedule-vehicle";
 import { publicServiceRouteWhere } from "@/lib/booking/admin-filters";
 import { prisma } from "@/lib/db/prisma";
-import { deleteScheduleAction, setScheduleStatusAction } from "../../../salidas/actions";
 import { ScheduleCard, statusLabel } from "./schedule-card";
 import {
   COLUMNAS_SALIDAS,
@@ -23,7 +28,6 @@ import {
 } from "./lista";
 import "./salidas.css";
 
-const weekdayShort = new Intl.DateTimeFormat("es-AR", { weekday: "short", timeZone: "UTC" });
 
 /** Salidas por página de la lista (issue #192): la ruta más cargada tiene 124 en un mes. */
 const POR_PAGINA = 50;
@@ -38,7 +42,7 @@ const etiquetasDeOrden: Record<ColumnaSalida, string> = {
 
 type RouteSchedulesPageProps = {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ month?: string; notice?: string; vista?: string; orden?: string; dir?: string; page?: string }>;
+  searchParams?: Promise<{ month?: string; mes?: string; dia?: string; salida?: string; notice?: string; vista?: string; orden?: string; dir?: string; page?: string }>;
 };
 
 const shortDateFormatter = new Intl.DateTimeFormat("es-AR", {
@@ -74,7 +78,7 @@ function dateKey(value: Date) {
 }
 
 function validMonth(value?: string) {
-  return value && /^\d{4}-\d{2}$/.test(value) ? value : todayKey().slice(0, 7);
+  return value && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : todayKey().slice(0, 7);
 }
 
 function monthTitle(month: string) {
@@ -84,19 +88,8 @@ function monthTitle(month: string) {
 
 function calendarDays(month: string) {
   const [year, monthNumber] = month.split("-").map(Number);
-  const firstDay = new Date(Date.UTC(year, monthNumber - 1, 1, 12));
-  const daysInMonth = new Date(Date.UTC(year, monthNumber, 0, 12)).getUTCDate();
-  const leadingDays = (firstDay.getUTCDay() + 6) % 7;
-  const totalCells = Math.ceil((leadingDays + daysInMonth) / 7) * 7;
-
-  return Array.from({ length: totalCells }, (_, index) => {
-    const dayNumber = index - leadingDays + 1;
-    if (dayNumber < 1 || dayNumber > daysInMonth) {
-      return null;
-    }
-
-    return `${month}-${String(dayNumber).padStart(2, "0")}`;
-  });
+  const count = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  return Array.from({ length: count }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
 }
 
 function monthOffset(month: string, offset: number) {
@@ -126,7 +119,7 @@ export default async function RouteSchedulesPage({ params, searchParams }: Route
   const openSchedules = routeSchedules.filter((schedule) => schedule.status === "OPEN" || schedule.status === "DOCUMENTATION").length;
   const availableSeats = routeSchedules.reduce((total, schedule) => total + schedule.availableSeats, 0);
   const totalSeats = routeSchedules.reduce((total, schedule) => total + schedule.totalSeats, 0);
-  const month = validMonth(query?.month);
+  const month = validMonth(query?.mes ?? query?.month);
   const days = calendarDays(month);
   const schedulesByDay = new Map<string, typeof routeSchedules>();
 
@@ -138,15 +131,39 @@ export default async function RouteSchedulesPage({ params, searchParams }: Route
   }
 
   // Issue #192: la misma lista de salidas, en calendario (programar) o en lista paginada (encontrar).
-  const urlParams = query ?? {};
+  const urlParams = { vista: query?.vista, orden: query?.orden, dir: query?.dir, mes: month };
   const texto = (valor: string | undefined) => (typeof valor === "string" ? valor : undefined);
   const base = `/admin/rutas/${route.id}/salidas`;
   const vista = vistaDeSalidas(texto(urlParams.vista));
   const orden = leerOrden(COLUMNAS_SALIDAS, ORDEN_INICIAL_SALIDAS, { orden: texto(urlParams.orden), dir: texto(urlParams.dir) });
-  const rango = paginar(ordenarSalidas(routeSchedules, orden), leerPagina(urlParams.page), POR_PAGINA);
+  const rango = paginar(ordenarSalidas(routeSchedules, orden), leerPagina(query?.page), POR_PAGINA);
   const hrefVista = (destino: VistaSalidas) =>
     hrefDePagina(base, { ...urlParams, vista: destino === "calendario" ? "" : destino }, 1);
 
+  const groups: { date: string; items: typeof routeSchedules }[] = [];
+  // Agrupar sólo fechas contiguas para respetar también el orden por nave, estado o cupo.
+  for (const item of rango.items) {
+    const date = dateKey(item.departureAt);
+    const last = groups.at(-1);
+    if (last?.date === date) last.items.push(item);
+    else groups.push({ date, items: [item] });
+  }
+  const monthHref = `${base}?mes=${month}`;
+  const dayHref = (date: string) => `${monthHref}&dia=${date}`;
+  const selected = days.find(date => date === query?.dia);
+  const selectedItems = selected ? schedulesByDay.get(selected) ?? [] : [];
+  const focused = selectedItems.find(item => item.id === query?.salida);
+  const monthDays = days.map(date => ({
+    date, href: dayHref(date),
+    cards: (schedulesByDay.get(date) ?? []).map(item => {
+      const hour = timeFormatter.format(item.departureAt);
+      const title = `${item.availableSeats}/${item.totalSeats} libres · ${item.vehicleName}`;
+      return { id: item.id, hour, title, statusKey: item.status,
+        detail: `${hour} · ${title} · ${statusLabel(item.status)}`, href: `${dayHref(date)}&salida=${item.id}` };
+    })
+  }));
+  const busyDays = monthDays.filter(day => day.cards.length).length;
+  const monthCount = monthDays.reduce((sum, day) => sum + day.cards.length, 0);
   return (
     <AdminShell role={sessionUser.role}
       title={`${route.from} → ${route.to}`}
@@ -160,136 +177,72 @@ export default async function RouteSchedulesPage({ params, searchParams }: Route
       }
     >
       <ServicePublicNav actual="rutas" />
-      {/* Antes: un bloque grande con un eslogan. La próxima salida pasa a ser la primera cifra. */}
-      <p className="salidas-ruta-meta">{route.category} · {route.via}</p>
-
-      <section className="route-schedule-stats salidas-stats" aria-label="Resumen de salidas">
-        <div className="salidas-proxima">
-          <span>Próxima salida</span>
-          {nextSchedule ? (
-            <>
-              <strong>{shortDateFormatter.format(nextSchedule.departureAt)} · {timeFormatter.format(nextSchedule.departureAt)}</strong>
-              <small>{vehicleLabel({ name: nextSchedule.vehicleName, licensePlate: nextSchedule.vehiclePlate, internalNumber: nextSchedule.vehicleInternalNumber })} · {nextSchedule.availableSeats} de {nextSchedule.totalSeats} asientos libres</small>
-            </>
-          ) : <strong>No hay salidas futuras</strong>}
+      <section className={`${agenda.week} ${calendar.month}`} aria-label="Salidas de la ruta">
+        <div className={agenda.views}>
+          <SelectorDeVista actual={vista} opciones={(Object.keys(vistasDeSalidas) as VistaSalidas[]).map(id =>
+            ({ id, etiqueta: vistasDeSalidas[id], href: hrefVista(id) }))} />
+          <span className="salidas-ruta-meta">{[route.category, route.via].filter(Boolean).join(" · ")}</span>
         </div>
-        <div><span>Total programadas</span><strong>{routeSchedules.length}</strong><small>Histórico completo</small></div>
-        <div><span>Desde hoy</span><strong>{upcomingSchedules.length}</strong><small>Incluye las de hoy</small></div>
-        <div><span>Disponibles</span><strong>{openSchedules}</strong><small>Abiertas o en documentación</small></div>
-        <div><span>Cupos libres</span><strong>{availableSeats}/{totalSeats}</strong><small>Sumatoria de la ruta</small></div>
-      </section>
-
-      <ul className="salidas-vistas" aria-label="Cómo ver las salidas">
-        {(Object.keys(vistasDeSalidas) as VistaSalidas[]).map((opcion) => (
-          <li key={opcion}>
-            <Link
-              className={`dia-chip${opcion === vista ? " activo" : ""}`}
-              href={hrefVista(opcion)}
-              aria-current={opcion === vista ? "page" : undefined}
-            >
-              {vistasDeSalidas[opcion]}
-            </Link>
-          </li>
-        ))}
-      </ul>
-
-      {vista === "lista" ? (
-        <section className="plain-card admin-section route-schedule-list">
-          <div className="admin-edit-head">
-            <div>
-              <p className="eyebrow">Historial completo</p>
-              <h2>Lista de salidas</h2>
-            </div>
-            <p className="salidas-lista-resumen">
-              {rango.total === 1 ? "1 salida" : `${rango.total} salidas`} · ordenada por{" "}
-              {etiquetasDeOrden[orden.columna]}, {orden.direccion === "asc" ? "de menor a mayor" : "de mayor a menor"}
-            </p>
+        {vista === "lista" ? <>
+          <nav className="salidas-orden" aria-label="Ordenar salidas">
+            Ordenar por
+            {COLUMNAS_SALIDAS.map(col => <Link key={col} className={`dia-chip${orden.columna === col ? " activo" : ""}`}
+              aria-current={orden.columna === col || undefined} href={hrefConOrden(base, urlParams, alternarOrden(orden, col))}>
+              {etiquetasDeOrden[col]} {flechaDeOrden(orden, col) ?? "↕"}
+            </Link>)}
+          </nav>
+          <div className="salidas-resumen">
+            <strong>{routeSchedules.length} salidas</strong>
+            <span>{upcomingSchedules.length} desde hoy</span>
+            <span>{openSchedules} disponibles</span>
+            <span>{availableSeats}/{totalSeats} lugares libres</span>
+            {nextSchedule && <Link href={`${base}/${nextSchedule.id}`}>Próxima salida · {shortDateFormatter.format(nextSchedule.departureAt)} · {timeFormatter.format(nextSchedule.departureAt)}</Link>}
           </div>
-          <div className="table-scroll">
-            <table className="data-table salidas-lista" aria-label={`Salidas de ${route.from} a ${route.to}`}>
-              <thead><tr>
-                <EncabezadoOrdenable etiqueta="Fecha y hora" columna="fecha" orden={orden} base={base} params={urlParams} />
-                <EncabezadoOrdenable etiqueta="Nave" columna="nave" orden={orden} base={base} params={urlParams} />
-                <EncabezadoOrdenable etiqueta="Estado" columna="estado" orden={orden} base={base} params={urlParams} />
-                <EncabezadoOrdenable etiqueta="Lugares libres" columna="cupo" orden={orden} base={base} params={urlParams} />
-                <th>Acciones</th>
-              </tr></thead>
-              <tbody>
-                {rango.items.map((schedule) => (
-                  <tr key={schedule.id}>
-                    <th scope="row" data-hoy={dateKey(schedule.departureAt) === today || undefined}>
-                      {shortDateFormatter.format(schedule.departureAt)} · {timeFormatter.format(schedule.departureAt)}
-                    </th>
-                    <td>
-                      {vehicleLabel({ name: schedule.vehicleName, licensePlate: schedule.vehiclePlate, internalNumber: schedule.vehicleInternalNumber })}
-                      {schedule.extraVehicleNames?.length ? <small>+ {schedule.extraVehicleNames.join(" + ")}</small> : null}
-                    </td>
-                    <td>{statusLabel(schedule.status)}</td>
-                    <td>{schedule.availableSeats}/{schedule.totalSeats}</td>
-                    <td><Link className="table-link" href={`${base}/${schedule.id}`}>Ver salida</Link></td>
-                  </tr>
-                ))}
-                {rango.items.length === 0 && (
-                  <tr><td colSpan={5}>Todavía no hay salidas cargadas para esta ruta.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-          <Paginador {...rango} hrefPagina={(numero) => hrefDePagina(base, urlParams, numero)} etiqueta="salidas de la ruta" />
-        </section>
-      ) : (
-      <section className="plain-card admin-section route-schedule-list">
-        <div className="admin-edit-head">
-          <div>
-            <p className="eyebrow">Calendario operativo</p>
-            <h2>{monthTitle(month)}</h2>
-          </div>
-          <div className="calendar-month-actions">
-            <Link className="ghost-button" href={`?month=${monthOffset(month, -1)}`} aria-label="Mes anterior">←</Link>
-            <Link className="ghost-button" href={`?month=${todayKey().slice(0, 7)}`}>Hoy</Link>
-            <Link className="ghost-button" href={`?month=${monthOffset(month, 1)}`} aria-label="Mes siguiente">→</Link>
-          </div>
-        </div>
-        <div className="calendar-weekdays" aria-hidden="true">
-          {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((day) => <span key={day}>{day}</span>)}
-        </div>
-        <div className="route-calendar">
-          {days.map((day, index) => {
-            const daySchedules = day ? schedulesByDay.get(day) ?? [] : [];
-            return (
-              <div
-                className={`calendar-day ${day ? "" : "is-empty"}`}
-                key={day ?? `empty-${index}`}
-                data-hoy={day === today || undefined}
-                data-pasado={(day !== null && day < today) || undefined}
-                data-sin-salidas={(day !== null && daySchedules.length === 0) || undefined}
-              >
-                {day ? <>
-                  <div className="calendar-day-head">
-                    <strong>
-                      {/* El día de la semana sólo se ve en el celular, donde el calendario pasa a lista. */}
-                      <span className="calendar-day-weekday">{weekdayShort.format(new Date(`${day}T12:00:00Z`))}</span>
-                      {Number(day.slice(-2))}
-                    </strong>
-                    <Link href={`/admin/rutas/${route.id}/salidas/nueva?date=${day}`} aria-label={`Agregar salida el ${day}`}>+</Link>
-                  </div>
-                  <div className="calendar-day-schedules">
-                    {daySchedules.map((schedule) => (
-                      <ScheduleCard
-                        key={schedule.id}
-                        schedule={schedule}
-                        routeId={route.id}
-                        timeLabel={timeFormatter.format(schedule.departureAt)}
-                      />
-                    ))}
-                  </div>
-                </> : null}
+          {!groups.length && <div className={agenda.empty}>Todavía no hay salidas cargadas para esta ruta.</div>}
+          <div className={agenda.agenda}>
+            {groups.map(({ date, items }) => <article key={items[0].id} className={agenda.day} data-date={date}>
+              <AgendaDate date={date} today={today} count={`${items.length} ${items.length === 1 ? "salida" : "salidas"}`} />
+              <div className={agenda.trips}>
+                {items.map(item => <div key={item.id} className={agenda.trip}>
+                  <Link className={agenda.tripLink} href={`${base}/${item.id}`} prefetch={false}>
+                    <span className={agenda.time}><time dateTime={item.departureAt.toISOString()}>{timeFormatter.format(item.departureAt)}</time></span>
+                    <span className={agenda.route}>
+                      <strong>{vehicleLabel({ name: item.vehicleName, licensePlate: item.vehiclePlate, internalNumber: item.vehicleInternalNumber })}</strong>
+                      <span className={agenda.description}>{!!item.extraVehicleNames?.length && <small>+ {item.extraVehicleNames.join(" + ")}</small>}
+                      <small>Ver salida →</small></span>
+                    </span>
+                  </Link>
+                  <span className={agenda.fleet}>{item.availableSeats}/{item.totalSeats} lugares libres</span>
+                  <span className="salidas-estado" data-status={item.status}><i className={calendar.dot} />{statusLabel(item.status)}</span>
+                </div>)}
               </div>
-            );
-          })}
-        </div>
+            </article>)}
+          </div>
+          <Paginador {...rango} hrefPagina={numero => hrefDePagina(base, urlParams, numero)} etiqueta="salidas de la ruta" />
+        </> : <>
+          <MonthToolbar path={base} month={month} previous={monthOffset(month, -1)} next={monthOffset(month, 1)}
+            label={monthTitle(month)} current={today.slice(0, 7)} query="" filterCount={0} showFilters={false} />
+          <div className={calendar.overview}>
+            <div className={calendar.totals}><strong>{monthCount} {monthCount === 1 ? "salida" : "salidas"}</strong>
+              <span>{busyDays === 1 ? "en 1 día" : `en ${busyDays} días`}</span>
+            </div>
+            <div className="salidas-leyenda">{["OPEN", "DOCUMENTATION", "CLOSED"].map(status =>
+              <span key={status} data-status={status}><i className={calendar.dot} />{statusLabel(status)}</span>)}</div>
+          </div>
+          <MonthGrid days={monthDays} start={new Date(`${month}-01T12:00:00Z`)} today={today}
+            label={monthTitle(month)} singular="salida" plural="salidas" pageDialogs />
+          {selected && <ScheduleDialog title={new Date(`${selected}T12:00:00Z`).toLocaleDateString("es-AR", { dateStyle: "full" })}
+            route={`${route.from} → ${route.to}`} closeHref={monthHref}>
+            {(focused ? [focused] : selectedItems).map(item => <ScheduleCard key={item.id} schedule={item}
+              routeId={route.id} timeLabel={timeFormatter.format(item.departureAt)} />)}
+            {!selectedItems.length && <p>No hay salidas programadas para este día.</p>}
+            <div className="inline-actions">
+              <Link className="button" href={`${base}/nueva?date=${selected}`}>Agregar salida</Link>
+              {focused && selectedItems.length > 1 && <Link href={dayHref(selected)} scroll={false}>Ver todas las salidas del día</Link>}
+            </div>
+          </ScheduleDialog>}
+        </>}
       </section>
-      )}
     </AdminShell>
   );
 }

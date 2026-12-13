@@ -72,7 +72,7 @@ function EventDetails({ data, onCrewChange, close }: {
         {data.passengers !== undefined && <span><Icon name="people" />
           {data.passengers === null ? "Pasajeros sin informar" : data.passengers + (data.passengers === 1 ? " pasajero" : " pasajeros")}
         </span>}
-        {sale && <ReservationPlus href={sale.href} label={sale.label} onNavigate={close} />}
+        {sale && <ReservationPlus href={sale.href} label={sale.label} disabledReason={sale.disabledReason} onNavigate={close} />}
       </span>}
     </div>
     {actions?.length ? <div className={styles.actions}>

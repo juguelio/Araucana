@@ -9,8 +9,8 @@
 import { ordenarEnMemoria, type OrdenDeListado } from "@/lib/admin/list-order";
 
 export const vistasDeSalidas = {
-  calendario: "Calendario",
-  lista: "Lista"
+  lista: "Listado",
+  calendario: "Mes"
 } as const;
 export type VistaSalidas = keyof typeof vistasDeSalidas;
 
