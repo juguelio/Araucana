@@ -1,3 +1,4 @@
+import agenda from "@/components/service-agenda/agenda.module.css";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
 import { ServiceCrewModal } from "@/components/asignar-flota/service-crew-modal";
@@ -178,22 +179,22 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
       title="Salidas del día"
       eyebrow="Operación"
       role={user.role}
-      action={
-        <nav className="sd-days" aria-label="Elegir el día">
-          <Link className="ghost-button" href={dayHref(shiftDateKey(dateKey, -1))} aria-label="Día anterior">‹</Link>
-          <Link className={`ghost-button${dateKey === today ? " is-active" : ""}`} href={dayHref(today)}>Hoy</Link>
-          <Link className={`ghost-button${dateKey === shiftDateKey(today, 1) ? " is-active" : ""}`} href={dayHref(shiftDateKey(today, 1))}>Mañana</Link>
-          <Link className="ghost-button" href={dayHref(shiftDateKey(dateKey, 1))} aria-label="Día siguiente">›</Link>
-          <form className="sd-date" action="/admin/salidas-del-dia">
-            <TemporalField kind="date" name="date" defaultValue={dateKey} aria-label="Fecha" />
-            {falta ? <input type="hidden" name="falta" value={falta} /> : null}
-            <button className="ghost-button" type="submit">Ver</button>
-          </form>
-        </nav>
-      }
+      notice={params?.notice}
     >
       <BoardViews dateKey={dateKey} active="listado" />
-      {params?.notice ? <p className="admin-notice" role="status">{params.notice}</p> : null}
+      <div className="sd-days">
+        <nav className={agenda.periods} aria-label="Elegir el día">
+          <Link href={dayHref(shiftDateKey(dateKey, -1))} aria-label="Día anterior">‹</Link>
+          <Link href={dayHref(today)} aria-current={dateKey === today ? "date" : undefined}>Hoy</Link>
+          <Link href={dayHref(shiftDateKey(today, 1))} aria-current={dateKey === shiftDateKey(today, 1) ? "date" : undefined}>Mañana</Link>
+          <Link href={dayHref(shiftDateKey(dateKey, 1))} aria-label="Día siguiente">›</Link>
+        </nav>
+        <form className="sd-date" action="/admin/salidas-del-dia">
+          <TemporalField kind="date" name="date" defaultValue={dateKey} aria-label="Fecha" />
+          {falta ? <input type="hidden" name="falta" value={falta} /> : null}
+          <button className="ghost-button" type="submit">Ver</button>
+        </form>
+      </div>
 
       <section className="sd-head">
         <div>

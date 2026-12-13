@@ -452,10 +452,11 @@ test("Salidas del día abre en Listado y permite recorrer el mes", async ({ page
   expect((await page.request.get(dataPath, { maxRedirects: 0 })).ok()).toBe(false);
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
   await page.goto(path + "?date=2032-04-24");
-  const tabs = page.getByRole("navigation", { name: "Vistas de Salidas del día" });
+  const tabs = page.getByRole("navigation", { name: "Vista", exact: true });
   await expect(tabs.getByRole("link", { name: "Listado" })).toHaveAttribute("aria-current", "page");
-  await expect(tabs.getByRole("link", { name: "Semana" })).toHaveCount(0);
+  await expect(tabs.getByRole("link")).toHaveText(["Listado", "Mes"]);
   await tabs.getByRole("link", { name: "Mes", exact: true }).click();
+  await expect(tabs.getByRole("link", { name: "Mes", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".monthly-calendar [data-date]")).toHaveCount(30);
   const saturday = page.locator('.monthly-calendar [data-date="2032-04-24"]');
   await saturday.getByRole("link", { name: /Viaje especial.*Especial nocturno/ }).click();
@@ -470,5 +471,5 @@ test("Salidas del día abre en Listado y permite recorrer el mes", async ({ page
   await departureDay.getByRole("link", { name: /Ver el día completo/ }).click();
   await expect(tabs.getByRole("link", { name: "Listado" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("#salidas")).toContainText("Neuquén");
-  await expect(tabs.getByRole("link", { name: "Mapa de recorridos" })).toHaveAttribute("href", /date=2032-05-04/);
+  await expect(page.getByRole("link", { name: "Mapa de recorridos" })).toHaveAttribute("href", /date=2032-05-04/);
 });
