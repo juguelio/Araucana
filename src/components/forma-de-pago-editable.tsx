@@ -5,7 +5,7 @@ import { guardarFormaDePagoAction } from "@/app/admin/aeropuerto/orden-de-servic
 import { CurrencyField } from "./currency-field";
 import { parseReservationPrice } from "@/lib/booking/admin-price";
 import { FormaDePagoOrden } from "./forma-de-pago-orden";
-import { MEDIOS_DE_COBRO_EN_ORDEN, MEDIOS_DE_PAGO_NOMBRES, esCobroEnOrden, esMedioDePago, normalizarMedioDePago } from "@/lib/booking/payment-methods";
+import { MEDIOS_DE_COBRO_DEL_CHOFER, MEDIOS_DE_PAGO_NOMBRES, esMedioDePago, normalizarMedioDePago } from "@/lib/booking/payment-methods";
 
 type Pago = Parameters<typeof guardarFormaDePagoAction>[0];
 type Props = Omit<Pago, "method"> & { nombre: string; metodo: string };
@@ -19,16 +19,16 @@ export function FormaDePagoEditable({ destino, operation, nombre, metodo, amount
   const valor = normalizarMedioDePago(metodo) ?? metodo;
   const elegido = draft ?? valor;
   const registrar = operation === "register";
-  const metodoValido = esMedioDePago(elegido);
-  const medios = registrar ? MEDIOS_DE_COBRO_EN_ORDEN : MEDIOS_DE_PAGO_NOMBRES;
+  const medios = "token" in destino ? MEDIOS_DE_COBRO_DEL_CHOFER : MEDIOS_DE_PAGO_NOMBRES;
+  const metodoValido = medios.some(nombre => nombre === elegido);
   const moneda = paymentCurrency ?? currency;
   const distinta = moneda !== currency;
   const recibido = distinta ? parseReservationPrice(paymentAmount) : null;
-  const puedeGuardar = registrar ? esCobroEnOrden(elegido) && (!distinta || Boolean(recibido)) : elegido !== valor && (metodoValido || elegido === "");
+  const puedeGuardar = registrar ? metodoValido && (!distinta || Boolean(recibido)) : elegido !== valor && (metodoValido || elegido === "");
   return (
     <>
       <span className="orden-forma-pago-editor no-print">
-        <select aria-label={`Forma de pago de ${nombre}`} value={registrar && !esCobroEnOrden(elegido) ? "" : elegido} disabled={pendiente}
+        <select aria-label={`Forma de pago de ${nombre}`} value={registrar && !metodoValido ? "" : elegido} disabled={pendiente}
           onChange={(evento) => { setDraft(evento.target.value as Pago["method"]); setEstado(null); }}>
           <option value="">Sin indicar</option>
           {medios.map((nombre) => <option key={nombre} value={nombre}>{nombre}</option>)}

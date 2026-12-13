@@ -157,7 +157,7 @@ export function ServiceOrderSheet({ date, blocks, variante = "panel", mostrarRes
 
       {mostrarResumen ? <p className="orden-pie no-print">
         «Derivado por» es el origen que se cargó en la reserva (agencia o voucher); si la venta fue directa, va vacío.
-        Para guardar un pago en el sistema, elegí efectivo o transferencia y pulsá «Registrar cobro».
+        Para guardar un pago en el sistema, elegí la forma de pago y pulsá «Registrar cobro».
         En la hoja impresa podés marcar el método a mano. Las filas siguen el orden de la recorrida. En «Visualizar recorrido» se indica si se pudo calcular el camino por calles. Si el vuelo usa varios vehículos, hay una orden por vehículo. El
         botón verde «W» al lado del contacto abre el WhatsApp.
       </p> : null}

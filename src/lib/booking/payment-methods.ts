@@ -18,8 +18,8 @@ export const MEDIOS_DE_PAGO_NOMBRES = MEDIOS_DE_PAGO.map(({ nombre }) => nombre)
   ...MedioDePago[]
 ];
 
-/** Medios que se pueden registrar al cobrar a bordo. */
-export const MEDIOS_DE_COBRO_EN_ORDEN = ["Efectivo", "Transferencia"] as const;
+/** Medios que el chofer puede registrar desde su enlace de cobro. */
+export const MEDIOS_DE_COBRO_DEL_CHOFER = ["Efectivo", "Transferencia"] as const;
 
 /** El nombre canónico del medio, o `null` si no se reconoce. */
 export function normalizarMedioDePago(metodo: string): MedioDePago | null {
@@ -28,8 +28,8 @@ export function normalizarMedioDePago(metodo: string): MedioDePago | null {
   return MEDIOS_DE_PAGO.find(({ valores }) => (valores as readonly string[]).includes(buscado))?.nombre ?? null;
 }
 
-export function esCobroEnOrden(valor: string) {
-  return MEDIOS_DE_COBRO_EN_ORDEN.some(nombre => nombre === valor);
+export function esMedioDeCobroDelChofer(valor: string) {
+  return MEDIOS_DE_COBRO_DEL_CHOFER.some(nombre => nombre === valor);
 }
 
 export function esMedioDePago(valor: string): valor is MedioDePago {

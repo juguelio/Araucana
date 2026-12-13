@@ -10,7 +10,7 @@ import { rangoDelDia } from "@/lib/airport/booking";
 import { getAirportServiceOrderBlocks } from "@/lib/airport/service-order-data";
 import { leerTokenDeOrden } from "@/lib/airport/service-order-link";
 import { canCorrectManualPayment, canRegisterManualPayment } from "@/lib/booking/admin-price";
-import { esCobroEnOrden, MEDIOS_DE_PAGO_NOMBRES } from "@/lib/booking/payment-methods";
+import { esMedioDeCobroDelChofer, MEDIOS_DE_PAGO_NOMBRES } from "@/lib/booking/payment-methods";
 
 const destino = z.union([
   z.object({ token: z.string().min(1).max(2048), reservationId: z.string().min(1).max(128) }),
@@ -30,7 +30,9 @@ export async function guardarFormaDePagoAction(input: z.input<typeof schema>): P
   const noAutorizado = { error: "Esta orden ya no permite registrar el cobro de ese pasajero." };
   if ("token" in destino && (!link?.collectionDriver || !link.flight || !link.vehicle || operation !== "register")) return noAutorizado;
   const actor = "code" in destino ? await getCurrentReservationsUserOrRedirect() : { id: link!.collectionDriver, role: "DRIVER" };
-  if (operation === "register" && !esCobroEnOrden(method)) return { error: "Elegí efectivo o transferencia para registrar el cobro en la orden." };
+  if (operation === "register" && (!method || ("token" in destino && !esMedioDeCobroDelChofer(method)))) {
+    return { error: "Elegí una forma de pago disponible para registrar el cobro." };
+  }
   const date = "date" in destino ? destino.date : link!.date;
   const { desde, hasta } = rangoDelDia(date);
   try {

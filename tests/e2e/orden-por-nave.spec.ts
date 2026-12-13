@@ -330,12 +330,13 @@ test("los arribos siguen saliendo del aeropuerto", async ({ page }) => {
   }
 });
 
-test("la forma de pago se guarda desde la orden y se imprime en los casilleros", async ({ page, context, browser }) => {
+test("desde el panel se registra un cobro con tarjeta y se marca su casillero al imprimir", async ({ page, context, browser }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await abrir(page);
   const a = orden(page, naves.a.name);
   const selector = a.getByRole("combobox", { name: `Forma de pago de Ana ${suffix}` });
   await expect(selector).toHaveValue("");
+  await expect(selector.locator("option")).toHaveText(["Sin indicar", "Efectivo", "Transferencia", "Tarjeta"]);
   const casilleros = a.locator(".orden-forma-pago-casillero");
   await a.getByRole("button", { name: "Imprimir", exact: true }).click();
   const vistaPrevia = page.getByRole("dialog", { name: "Vista previa de impresión" });
@@ -348,18 +349,18 @@ test("la forma de pago se guarda desde la orden y se imprime en los casilleros",
   await expect(casilleros).toHaveText(["", "", ""]);
   await page.emulateMedia({ media: "screen" });
 
-  await selector.selectOption("Efectivo");
+  await selector.selectOption("Tarjeta");
   await a.getByRole("button", { name: "Registrar cobro" }).click();
   await expect(a.getByRole("status")).toHaveText("Cobro registrado.");
-  await expect(selector).toHaveValue("Efectivo");
+  await expect(selector).toHaveValue("Tarjeta");
   const reserva = await db.reservation.findUniqueOrThrow({ where: { code: pasajeros.ana.code }, include: { payment: true } });
   expect(reserva.status).toBe("CONFIRMED");
-  expect(reserva.payment).toMatchObject({ method: "Efectivo", status: "APPROVED", amountCents: reserva.totalCents });
+  expect(reserva.payment).toMatchObject({ method: "Tarjeta", status: "APPROVED", amountCents: reserva.totalCents });
 
   await page.reload();
-  await expect(selector).toHaveValue("Efectivo");
+  await expect(selector).toHaveValue("Tarjeta");
   await page.emulateMedia({ media: "print" });
-  await expect(casilleros).toHaveText(["✓", "", ""]);
+  await expect(casilleros).toHaveText(["", "", "✓"]);
   await expect(casilleros.first()).toBeVisible();
   await page.screenshot({ path: "/tmp/araucana-orden-forma-pago-impresa.png", fullPage: true });
   await page.emulateMedia({ media: "screen" });
@@ -374,7 +375,7 @@ test("la forma de pago se guarda desde la orden y se imprime en los casilleros",
   libro.getWorksheet("Orden de servicio")!.eachRow((fila) => {
     if (String(fila.getCell(1).value).includes(`Ana ${suffix}`)) metodoExcel = String(fila.getCell(8).value);
   });
-  expect(metodoExcel).toBe("[x] Efectivo\n[ ] Transferencia\n[ ] Tarjeta");
+  expect(metodoExcel).toBe("[ ] Efectivo\n[ ] Transferencia\n[x] Tarjeta");
 
   await a.getByRole("button", { name: "Copiar link" }).click();
   await expect(a.getByRole("button", { name: "Link copiado" })).toBeVisible();
@@ -383,7 +384,7 @@ test("la forma de pago se guarda desde la orden y se imprime en los casilleros",
   try {
     const chofer = await anonimo.newPage();
     await chofer.goto(link);
-    await expect(chofer.locator(".orden-forma-pago-casillero")).toHaveText(["✓", "", ""]);
+    await expect(chofer.locator(".orden-forma-pago-casillero")).toHaveText(["", "", "✓"]);
     await expect(chofer.getByRole("combobox", { name: /Forma de pago/ })).toHaveCount(0);
   } finally {
     await anonimo.close();
