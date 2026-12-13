@@ -34,7 +34,7 @@ async function Coordinacion({ flight, date }: { flight: Flight; date: string }) 
     orderBy: { scheduledAt: "asc" }
   });
   if (!departure && options.length < 2 && !flight.pickupGroupId) return <p>No hay otros arribos activos para juntar ese día.</p>;
-  return <form className="airport-coordinate" action={departure ? savePickupStartAction : saveArrivalGroupAction}>
+  return <form id="coordinar-recorrida" className="airport-coordinate" action={departure ? savePickupStartAction : saveArrivalGroupAction}>
     <input type="hidden" name="date" value={date} />
     <input type="hidden" name="origen" value={flight.id} />
     <input type="hidden" name="volver" value="mes-aeropuerto" />
@@ -100,6 +100,7 @@ export async function DetalleVuelo({ id, mes, panel, notice, connection }: {
   const departure = flight.direction === "DEPARTURE";
   const warning = flightEvidenceWarning(flight, new Date());
   const start = warning && !flight.pickupStartOverrideAt ? null : airportPickupStart(flight);
+  const pickupLabel = start && `Inicio de recorrida ${airportPickupDateTime.format(start)} · ${flight.pickupStartOverrideAt ? "manual" : "estimado"}`;
   const operational = !["CANCELLED", "DIVERTED"].includes(flight.status);
   const tabs = [
     ["reservas", `Reservas (${active.length})`],
@@ -126,7 +127,12 @@ export async function DetalleVuelo({ id, mes, panel, notice, connection }: {
       <p>{flightSourceLabel(flight.source)}{flight.lastCheckedAt && " · Última consulta " + localInput(flight.lastCheckedAt).replace("T", " ")}</p>
       {warning && <p role="alert">{warning}</p>}
       {connection && <p>Conexión sugerida con {connection}</p>}
-      {start && <p>Inicio de recorrida {airportPickupDateTime.format(start)} · {flight.pickupStartOverrideAt ? "manual" : "estimado"}</p>}
+      {pickupLabel && (operational ? (
+        <Link className="airport-pickup-start" href={href("coordinar") + "#coordinar-recorrida"} replace prefetch={false}
+          title="Coordinar recorrida con otro vuelo o cambiar el horario">
+          {pickupLabel}
+        </Link>
+      ) : <strong className="airport-pickup-start">{pickupLabel}</strong>)}
       {peers.length > 0 && <p>Recorrida compartida con {peers.map(p => p.number).join(", ")}</p>}
       <strong>{pax} {pax === 1 ? "pasajero" : "pasajeros"} en este vuelo · {privateCount} {privateCount === 1 ? "reserva privada" : "reservas privadas"}</strong>
       <p>{combisDelVuelo(crew) || "Sin nave asignada"}</p>

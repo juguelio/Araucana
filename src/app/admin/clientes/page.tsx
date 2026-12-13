@@ -1,3 +1,4 @@
+import "@/components/admin-list/listado.css";
 import { ResenasDeFicha } from "@/app/admin/reservas/calificaciones/resenas-de-ficha";
 import Link from "next/link";
 import { EncabezadoOrdenable, OrdenOculto } from "@/components/admin-list/encabezado-ordenable";
@@ -136,7 +137,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
       <p role="status">
         {clients.length} {clients.length === 1 ? "agencia" : "agencias"}
       </p>
-      <div className="table-scroll">
+      <div className="table-scroll listado-panel">
         <table className="data-table" aria-label="Directorio de agencias">
           <thead>
             <tr>
@@ -152,15 +153,15 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
           <tbody>
             {filas.map((client) => (
               <tr key={client.name}>
-                <th scope="row">
+                <th scope="row" data-label="Nombre">
                   <Link className="table-link" href={`/admin/clientes?cliente=${encodeURIComponent(client.name)}&anio=${anio}`} prefetch={false}>
                     {client.name}
                   </Link>
                   {client.legalName ? <small className="muted">{client.legalName}</small> : null}
                 </th>
-                <td>{client.cuit || "—"}</td>
-                <td>{client.taxCondition || "—"}</td>
-                <td>
+                <td data-label="CUIT">{client.cuit || "—"}</td>
+                <td data-label="Condición fiscal">{client.taxCondition || "—"}</td>
+                <td data-label="Contacto">
                   {client.contactName || client.email || client.phone ? (
                     <>
                       {client.contactName ? <strong>{client.contactName}</strong> : null}
@@ -169,10 +170,10 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
                     </>
                   ) : "—"}
                 </td>
-                <td><Link className="table-link" href={hrefReservasAgencia(client.name)}
+                <td data-label="Reservas"><Link className="table-link" href={hrefReservasAgencia(client.name)}
                   aria-label={`Ver reservas derivadas de ${client.name}`} prefetch={false}>{client.reservations}</Link></td>
-                {verPlata && <td><BalanceSummary account={balances?.get(client.name)} currency="ARS" /></td>}
-                {conDolares && <td><BalanceSummary account={balances?.get(client.name)} currency="USD" /></td>}
+                {verPlata && <td data-label={conDolares ? "Cuenta corriente (ARS)" : "Cuenta corriente"}><BalanceSummary account={balances?.get(client.name)} currency="ARS" /></td>}
+                {conDolares && <td data-label="Cuenta corriente (USD)"><BalanceSummary account={balances?.get(client.name)} currency="USD" /></td>}
               </tr>
             ))}
             {clients.length === 0 ? (

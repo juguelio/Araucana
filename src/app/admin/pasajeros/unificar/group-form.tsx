@@ -24,19 +24,19 @@ export function GroupForm({ group }: { group: MatchGroup }) {
       <form action={unificarPasajeros}>
         <fieldset>
           <legend>{review ? "Elegí la ficha principal que se mostrará en el CRM" : "Marcá las fichas que pertenecen a la misma persona"}</legend>
-          <div className="table-scroll"><table className="data-table">
+          <div className="table-scroll listado-panel"><table className="data-table">
             <thead><tr><th>{review ? "Principal" : "Unir"}</th><th>Pasajero</th><th>Documento</th><th>Teléfono</th><th>Email</th></tr></thead>
             <tbody>{visible.map(c => (
               <tr key={c.id}>
-                <td>{review ? (
+                <td data-label={review ? "Principal" : "Unir"}>{review ? (
                   <label><input key="principal" type="radio" name="primary" required value={c.id} aria-label={`Usar ficha ${c.number} como principal`} /> {c.number}</label>
                 ) : (
                   <label><input key="seleccion" type="checkbox" checked={selected.includes(c.id)} aria-label={`Seleccionar ficha ${c.number} de ${c.firstName} ${c.lastName}`}
                     onChange={e => setSelected(e.target.checked ? [...selected, c.id] : selected.filter(id => id !== c.id))} /> {c.number}</label>
                 )}</td>
-                <th scope="row">{c.firstName} {c.lastName}{c.records > 1 && <small>Incluye {c.records} fichas originales</small>}</th>
-                <td>{c.documentId ? `${c.documentType} ${c.documentId}` : "—"}</td>
-                <td>{c.phone || "—"}</td><td>{c.email || "—"}</td>
+                <th scope="row" data-label="Pasajero">{c.firstName} {c.lastName}{c.records > 1 && <small>Incluye {c.records} fichas originales</small>}</th>
+                <td data-label="Documento">{c.documentId ? `${c.documentType} ${c.documentId}` : "—"}</td>
+                <td data-label="Teléfono">{c.phone || "—"}</td><td data-label="Email">{c.email || "—"}</td>
               </tr>
             ))}</tbody>
           </table></div>

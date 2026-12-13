@@ -1,3 +1,4 @@
+import "@/components/admin-list/listado.css";
 import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";

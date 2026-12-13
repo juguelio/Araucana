@@ -1,3 +1,4 @@
+import "@/components/admin-list/listado.css";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
@@ -100,15 +101,15 @@ export default async function RouteSchedulePage({ params, searchParams }: RouteS
       <section className="plain-card admin-section">
         <h2>Naves de la salida</h2>
         <p className="muted">El cupo de la salida es la suma de los asientos de todas sus naves. La primera es la principal; si se quita, la siguiente toma su lugar.</p>
-        <div className="table-scroll">
+        <div className="table-scroll listado-panel">
           <table className="data-table">
             <thead><tr><th>Nave</th><th>Asientos</th><th>Chofer</th><th></th></tr></thead>
             <tbody>
               {units.map((unit, index) => (
                 <tr key={unit.key}>
-                  <td><strong>{unit.vehicle.name}</strong>{index === 0 ? <span className="muted"> · principal</span> : null}</td>
-                  <td>{unit.seats}</td>
-                  <td>{unit.driver ? unit.driver.name ?? unit.driver.email : <span className="muted">Sin chofer</span>}</td>
+                  <td data-label="Nave"><strong>{unit.vehicle.name}</strong>{index === 0 ? <span className="muted"> · principal</span> : null}</td>
+                  <td data-label="Asientos">{unit.seats}</td>
+                  <td data-label="Chofer">{unit.driver ? unit.driver.name ?? unit.driver.email : <span className="muted">Sin chofer</span>}</td>
                   <td>
                     {unit.remove ? (
                       <form action={removeScheduleUnitAction}>
@@ -135,7 +136,7 @@ export default async function RouteSchedulePage({ params, searchParams }: RouteS
           <span className="status-pill active">{reservations.length} {reservations.length === 1 ? "reserva" : "reservas"}</span>
         </div>
         {reservations.length ? (
-          <div className="table-scroll">
+          <div className="table-scroll listado-panel">
             <table className="data-table">
               <thead><tr><th>Reserva</th><th>Pasajero</th><th>Contacto</th><th>Asiento</th><th>Estado</th><th>Pago</th></tr></thead>
               <tbody>
@@ -143,14 +144,14 @@ export default async function RouteSchedulePage({ params, searchParams }: RouteS
                   const whatsappUrl = whatsappHref(reservation.passenger.phone);
                   return (
                     <tr key={reservation.id}>
-                      <td><Link className="table-link" href={`/admin/reservas/${reservation.code}`}>{reservation.code}</Link></td>
-                      <td>{reservation.passenger.firstName} {reservation.passenger.lastName}</td>
-                      <td>
+                      <td data-label="Reserva"><Link className="table-link" href={`/admin/reservas/${reservation.code}`}>{reservation.code}</Link></td>
+                      <td data-label="Pasajero">{reservation.passenger.firstName} {reservation.passenger.lastName}</td>
+                      <td data-label="Contacto">
                         <div className="reservation-contact"><span>{reservation.passenger.email}</span>{whatsappUrl ? <a href={whatsappUrl} target="_blank" rel="noreferrer">WhatsApp</a> : null}</div>
                       </td>
-                      <td><strong>{reservation.passengerCount} {reservation.passengerCount === 1 ? "lugar" : "lugares"}</strong></td>
-                      <td><span className={`status-pill ${reservation.status === "CANCELLED" ? "inactive" : "active"}`}>{reservationStatus(reservation.status)}</span></td>
-                      <td>{reservation.payment?.status ?? "Pendiente"}</td>
+                      <td data-label="Asiento"><strong>{reservation.passengerCount} {reservation.passengerCount === 1 ? "lugar" : "lugares"}</strong></td>
+                      <td data-label="Estado"><span className={`status-pill ${reservation.status === "CANCELLED" ? "inactive" : "active"}`}>{reservationStatus(reservation.status)}</span></td>
+                      <td data-label="Pago">{reservation.payment?.status ?? "Pendiente"}</td>
                     </tr>
                   );
                 })}

@@ -5,26 +5,41 @@
   margin-bottom: 1.5rem;
 }
 
-.crm-search {
-  margin: 1.5rem 0;
+.admin-form-grid.crm-search {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+  margin: 14px 0;
+}
+.crm-search input[type="search"] {
+  min-width: 0;
+  min-height: 46px;
+  background: #fffaf1;
+  font-size: 16px;
+}
+.crm-search .form-actions { margin: 0; }
+.crm-search .button { min-height: 46px; }
+@media (max-width: 760px) {
+  .admin-form-grid.crm-search { grid-template-columns: minmax(0, 1fr); }
+  .crm-search .form-actions > * { flex: 1 1 auto; }
+
 }
 
-.crm-search .form-actions {
-  align-items: end;
-}
 
 .crm-match {
   margin-block: 1rem;
   padding: clamp(1rem, 3vw, 1.6rem);
-  border: 1px solid #ccd8d4;
+  border: 1px solid var(--line);
   border-radius: 1rem;
-  background: white;
+  background: var(--surface);
 }
 .crm-match h2 { margin: .25rem 0 1rem; overflow-wrap: anywhere; }
 .crm-match fieldset { min-width: 0; padding: 0; border: 0; margin: 0 0 1rem; }
 .crm-match legend { margin-bottom: .75rem; }
 .crm-match th small { display: block; font-weight: normal; }
-.crm-match input { accent-color: #1f5b4f; }
+.crm-match input { accent-color: var(--primary); width: 20px; height: 20px; }
+.crm-match td label { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; cursor: pointer; }
+.crm-match tr:has(input:checked) { background: var(--primary-soft); }
 .crm-match button:disabled { opacity: .55; cursor: default; }
 
 /* Ficha de un corporativo: con un cliente abierto no se muestra la lista, así que el encabezado tiene

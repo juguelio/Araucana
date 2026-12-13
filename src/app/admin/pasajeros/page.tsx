@@ -1,3 +1,4 @@
+import "@/components/admin-list/listado.css";
 import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import Link from "next/link";
 import { listCrmPassengers, passengerColumns, type PassengerColumn } from "@/lib/crm/list-passengers";
@@ -47,7 +48,7 @@ export default async function AdminPassengersPage({
         </div>
       </form>
       <p role="status">{total === 1 ? "1 contacto" : `${total} contactos`}</p>
-      <div className="table-scroll">
+      <div className="table-scroll listado-panel">
         <table className="data-table" aria-label="Pasajeros del CRM">
           <thead><tr>
             <EncabezadoOrdenable etiqueta="Pasajero" columna="pasajero" orden={orden} base={BASE} params={params} />
@@ -61,13 +62,13 @@ export default async function AdminPassengersPage({
           <tbody><FilasContinuas pagina={rango.page}>
             {passengers.map((passenger) => (
               <tr key={passenger.id}>
-                <th scope="row"><Link className="table-link" href={`/admin/pasajeros/${passenger.id}`} prefetch={false}>{passenger.firstName} {passenger.lastName}</Link></th>
-                <td>{passenger.documentId ? `${passenger.documentType} ${passenger.documentId}` : "—"}</td>
-                <td>{passenger.email || "—"}</td>
-                <td>{passenger.phone}</td>
-                <td>{passenger.reservations}</td>
-                <td>{passenger.excursions}</td>
-                <td>{passenger.latestCode ? (
+                <th scope="row" data-label="Pasajero"><Link className="table-link" href={`/admin/pasajeros/${passenger.id}`} prefetch={false}>{passenger.firstName} {passenger.lastName}</Link></th>
+                <td data-label="Documento">{passenger.documentId ? `${passenger.documentType} ${passenger.documentId}` : "—"}</td>
+                <td data-label="Email">{passenger.email || "—"}</td>
+                <td data-label="Teléfono">{passenger.phone}</td>
+                <td data-label="Reservas">{passenger.reservations}</td>
+                <td data-label="Excursiones">{passenger.excursions}</td>
+                <td data-label="Última reserva de traslado">{passenger.latestCode ? (
                   <Link className="table-link" href={`/admin/reservas/${passenger.latestCode}`} prefetch={false}>Ver reserva {passenger.latestCode}</Link>
                 ) : "—"}</td>
               </tr>

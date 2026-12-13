@@ -1,3 +1,4 @@
+import "@/components/admin-list/listado.css";
 import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
@@ -45,7 +46,7 @@ export default async function AuditPage({ searchParams }: AuditPageProps) {
 
   return (
     <AdminShell role={sessionUser.role} title="Auditoría" eyebrow="Quién hizo qué">
-      <form className="filter-bar" action="/admin/auditoria">
+      <form className="filter-bar listado-filtros" action="/admin/auditoria">
         <OrdenOculto orden={filters.orden} />
         <label>
           Buscar
@@ -67,7 +68,7 @@ export default async function AuditPage({ searchParams }: AuditPageProps) {
         </label>
         <TemporalField label="Desde" name="from" kind="date" defaultValue={filters.from} />
         <TemporalField label="Hasta" name="to" kind="date" defaultValue={filters.to} />
-        <button className="ghost-button" type="submit">Filtrar</button>
+        <button className="button" type="submit">Filtrar</button>
         {filtered ? <Link className="ghost-button" href="/admin/auditoria">Limpiar</Link> : null}
       </form>
 
@@ -76,7 +77,7 @@ export default async function AuditPage({ searchParams }: AuditPageProps) {
         {pages > 1 ? ` · página ${rango.page} de ${pages}` : ""}
       </p>
 
-      <div className="audit-scroll">
+      <div className="listado-panel">
         <table className="data-table audit-table">
           <thead>
             <tr>
@@ -94,18 +95,18 @@ export default async function AuditPage({ searchParams }: AuditPageProps) {
               const who = row.actorName || row.actorEmail;
               return (
                 <tr key={row.id} data-alerta={row.action === "LOGIN_FAILED" || row.action === "DELETE" || undefined}>
-                  <td className="audit-when">{formatAuditDate(row.createdAt)}</td>
-                  <td>
+                  <td data-label="Fecha" className="audit-when">{formatAuditDate(row.createdAt)}</td>
+                  <td data-label="Quién">
                     <strong>{who ?? auditRoleLabel(row.actorRole)}</strong>
                     {who ? <span className="audit-sub">{auditRoleLabel(row.actorRole)}</span> : null}
                     {row.actorName && row.actorEmail ? <span className="audit-sub">{row.actorEmail}</span> : null}
                   </td>
-                  <td>
+                  <td data-label="Acción">
                     <span className="audit-action">{auditActionLabels[row.action as AuditAction] ?? row.action}</span>
                     <span className="audit-sub">{auditEntityLabels[row.entity as AuditEntity] ?? row.entity}</span>
                   </td>
-                  <td>{href && row.entityLabel ? <Link href={href}>{row.entityLabel}</Link> : row.entityLabel ?? "—"}</td>
-                  <td>
+                  <td data-label="Sobre">{href && row.entityLabel ? <Link href={href}>{row.entityLabel}</Link> : row.entityLabel ?? "—"}</td>
+                  <td data-label="Detalle">
                     {row.summary}
                     {lines.length > 0 ? (
                       <ul className="audit-changes">

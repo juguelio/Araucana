@@ -54,6 +54,20 @@
   display: grid; gap: 6px; padding: 14px; border-radius: 12px; font-size: 14px; line-height: 1.4;
 }
 .airport-flight-summary { background: var(--primary-soft); }
+.airport-flight-summary .airport-pickup-start {
+  justify-self: start;
+  padding-block: 8px;
+  color: var(--primary-deep);
+  font-size: clamp(17px, 2vw, 20px);
+  font-weight: 800;
+  line-height: 1.35;
+}
+.airport-flight-summary a.airport-pickup-start {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.airport-flight-summary a.airport-pickup-start:is(:hover, :focus-visible) { color: var(--accent); }
+#coordinar-recorrida { scroll-margin-top: 16px; }
 .airport-flight-summary p, .airport-bookings p { color: var(--ink-soft); }
 .airport-bookings, .airport-coordinate { display: grid; gap: 12px; }
 .airport-bookings article { border: 1px solid var(--line); }

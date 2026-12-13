@@ -125,7 +125,7 @@ export async function AgencyAccount({ agency, bps }: { agency: string; bps: numb
       </header>
       {bookings.length > 0 && <p className="muted">{bookings.length === 1 ? "Hay una reserva derivada sin vincular." : `Hay ${bookings.length} reservas derivadas sin vincular.`} Elegí la reserva al registrar el servicio.{history.length > 0 && " Consultá el historial para evitar cargarla dos veces."}</p>}
       {!movements.length && <p className="muted">Todavía no hay movimientos nuevos en esta cuenta.</p>}
-      {movements.length > 0 && <div className="table-scroll"><table className="data-table agencia-movimientos" aria-label="Servicios, cobros y pagos entre agencias">
+      {movements.length > 0 && <div className="table-scroll listado-panel"><table className="data-table agencia-movimientos" aria-label="Servicios, cobros y pagos entre agencias">
         <thead><tr><th>Fecha y concepto</th><th>Importe</th><th>Comisión o neto</th><th>Cobros al pasajero</th><th>Efecto en la cuenta</th></tr></thead>
         <tbody>{movements.map(m => {
           const { balance, pending, commission } = movementAmounts(m);
@@ -136,14 +136,14 @@ export async function AgencyAccount({ agency, bps }: { agency: string; bps: numb
           const money = (c: number) => plata(c, m.currency);
           const paidByAgency = m.kind === "RECEIVED_FROM_AGENCY";
           return <tr key={m.id}>
-            <td><small>{FECHA.format(m.date)}</small><strong>{m.description}</strong>
+            <td data-label="Fecha y concepto"><small>{FECHA.format(m.date)}</small><strong>{m.description}</strong>
               <small>{service ? `Presta ${ours ? "Araucana" : agency}` : paidByAgency ? "La agencia nos pagó" : "Le pagamos a la agencia"}</small>
               {m.reference && <small>{m.reference}</small>}</td>
-            <td>{money(m.totalCents)} <small>{m.currency}</small></td>
-            <td>{transfer ? <>Neto Araucana · {money(net)}
+            <td data-label="Importe">{money(m.totalCents)} <small>{m.currency}</small></td>
+            <td data-label="Comisión o neto">{transfer ? <>Neto Araucana · {money(net)}
               <small>{m.passengerCount} × {money(m.netUnitCents ?? 0)}</small><small>Adicional de la agencia · {money(m.totalCents - net)}</small>
             </> : service ? <>{money(commission)}<small>{m.commissionBps / 100} % para {ours ? agency : "Araucana"}</small></> : "—"}</td>
-            <td>{service ? <>
+            <td data-label="Cobros al pasajero">{service ? <>
               <small>Araucana · {money(m.collectedHereCents)}</small><small>{agency} · {money(m.collectedThereCents)}</small>
               {pending > 0 && <small>Pendiente · {money(pending)} a cobrar por {m.pendingWithAgency ? agency : "Araucana"}</small>}
               <AgencyModal label="Actualizar cobros" agency={agency}>
@@ -152,7 +152,7 @@ export async function AgencyAccount({ agency, bps }: { agency: string; bps: numb
                 </AccountForm>
               </AgencyModal>
             </> : "—"}</td>
-            <td>{balance === 0 ? "Sin diferencia" : `${balance > 0 ? "+" : "−"}${money(Math.abs(balance))}`}</td>
+            <td data-label="Efecto en la cuenta">{balance === 0 ? "Sin diferencia" : `${balance > 0 ? "+" : "−"}${money(Math.abs(balance))}`}</td>
           </tr>;
         })}</tbody>
       </table></div>}
