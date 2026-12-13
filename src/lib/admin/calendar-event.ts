@@ -21,7 +21,7 @@ export type CalendarEvent = {
   itinerary?: { title: string; schedule: string; stops: string[]; description: string }[];
   dailyPlan?: { selected: string; days: (DayPlan & { date: string })[]; assignTripId?: string };
   crew: { vehicle: string; driver: string; coDriver?: string; window?: string }[];
-  assignment?: { kind: "ESPECIAL" | "CONCESION" | "RUTA"; id: string; trigger: string };
+  assignment?: { kind: "ESPECIAL" | "CONCESION" | "RUTA" | "CHAPELCO" | "AEROPUERTO"; day?: string; id: string; trigger: string };
   companion?: string | null;
   sections: { title: string; rows: EventFact[]; collapsible?: boolean }[];
 };

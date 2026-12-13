@@ -6,16 +6,16 @@
   --mark: var(--primary);
   --letter: var(--ink);
 }
-.month [data-status="listo"], .month [data-status="CONFIRMED"], .month [data-status="OPEN"] { --badge: #e1f1e7; --mark: #35815c; --letter: #205538; }
-.month [data-status="falta"], .month [data-status="PENDING"], .month [data-status="DOCUMENTATION"] { --badge: #fff0ce; --mark: #cf881f; --letter: #74480d; }
+.month [data-status="RUTA"], .month [data-status="listo"], .month [data-status="CONFIRMED"], .month [data-status="OPEN"] { --badge: #e1f1e7; --mark: #35815c; --letter: #205538; }
+.month [data-status="ESPECIAL"], .month [data-status="falta"], .month [data-status="PENDING"], .month [data-status="DOCUMENTATION"] { --badge: #fff0ce; --mark: #cf881f; --letter: #74480d; }
 .month [data-status="revisar"], .month [data-status="COMPLETED"], .month [data-status="DEPARTED"] { --badge: #e7edf2; --mark: #6b839a; --letter: #3b5367; }
 .month [data-status="CLOSED"] { --badge: #ecece7; --mark: #86877f; --letter: #51534e; }
 .month [data-status="choque"], .month [data-status="CANCELLED"] { --badge: #fbe6e2; --mark: #ba5548; --letter: #8f342a; }
 .month [data-status="WORK"] { --badge: #e0f1e8; --mark: #35815c; --letter: #195542; }
 .month [data-status="OFF"] { --badge: #edf0ee; --mark: #73837c; --letter: #45534e; }
 .month [data-status="HOLIDAY"] { --badge: #f5ead9; --mark: #b47a25; --letter: #70460c; }
-.month [data-status="VACATION"] { --badge: #e7edfb; --mark: #537eb2; --letter: #254a7d; }
-.month [data-status="LEAVE"] { --badge: #f1eaf6; --mark: #8d66a1; --letter: #634176; }
+.month [data-status="AEROPUERTO"], .month [data-status="VACATION"] { --badge: #e7edfb; --mark: #537eb2; --letter: #254a7d; }
+.month [data-status="CHAPELCO"], .month [data-status="LEAVE"] { --badge: #f1eaf6; --mark: #8d66a1; --letter: #634176; }
 .month [data-status="ABSENT"] { --badge: #f3e5e8; --mark: #ad6375; --letter: #78424f; }
 .toolbar, .navigation, .navigation a, .toggle, .overview, .totals, .legend, .legend a, .date, .event, .markers {
   display: flex;

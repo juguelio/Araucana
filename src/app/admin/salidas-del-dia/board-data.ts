@@ -21,7 +21,7 @@ export async function loadBoardRange(first: string, last: string) {
       where: { departureAt: { gte: from, lt: to } },
       orderBy: { departureAt: "asc" },
       include: {
-        route: { select: { from: true, to: true } },
+        route: { select: { from: true, to: true, bookingMode: true, isActive: true } },
         vehicle: { select: VEHICLE_SELECT },
         driver: { select: DRIVER_SELECT },
         extraUnits: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], include: { vehicle: { select: VEHICLE_SELECT }, driver: { select: DRIVER_SELECT } } },

@@ -1,5 +1,6 @@
 "use server";
 
+import { CHAPELCO_BOOKING_MODE, chapelcoActiveReservationStatuses } from "@/lib/chapelco/constants";
 import { disponibilidadServicio } from "@/lib/school-runs/ocupacion";
 import { prisma } from "@/lib/db/prisma";
 import { getCurrentReservationsUserOrRedirect, getCurrentAdminOrRedirect } from "@/lib/auth/admin";
@@ -40,19 +41,27 @@ export async function loadServiceCrew(kind: FleetKind, id: string, returnTo: str
     await getCurrentReservationsUserOrRedirect();
     const trip = kind === "ESPECIAL" ? await prisma.specialTrip.findUnique({ where: { id }, include: { assignments: { include, orderBy: { startsAt: "asc" } } } }) : null;
     const serviceDate = day && dateOnly(day);
-    const operation = kind === "CHAPELCO" && serviceDate ? await prisma.chapelcoOperationDay.findUnique({
-      where: { routeId_serviceDate: { routeId: id, serviceDate } }, include: { vehicleDuties: { where: { status: "ACTIVE" }, include } }
+    // La primera asignación puede crear la jornada si ya hay reservas para esa fecha.
+    const chapelco = kind === "CHAPELCO" && serviceDate ? await prisma.travelRoute.findFirst({
+      where: { id, bookingMode: CHAPELCO_BOOKING_MODE, specialType: "CHAPELCO" },
+      select: {
+        chapelcoOperationDays: { where: { serviceDate }, include: { vehicleDuties: { where: { status: "ACTIVE" }, include } } },
+        directReservations: { where: { bookingMode: CHAPELCO_BOOKING_MODE, status: { in: [...chapelcoActiveReservationStatuses] },
+          chapelcoDetails: { serviceDate } }, take: 1, select: { id: true } }
+      }
     }) : null;
-    if (!trip && !operation) return { type: "error", message: "El servicio ya no está disponible." } as const;
+    const operation = chapelco?.chapelcoOperationDays[0];
+    const startDate = trip?.serviceDate ?? operation?.serviceDate ?? (chapelco?.directReservations.length ? serviceDate : null);
+    if (!startDate) return { type: "error", message: "El servicio ya no está disponible." } as const;
     // Si otras jornadas ya tienen nave, «Sin nave asignada» abre el alta para la fecha que falta.
     // Para un viaje todavía sin asignaciones se propone todo el recorrido.
     const uncoveredDay = trip && day && serviceDate && vigenteEn(trip, serviceDate)
       && trip.assignments.length && !asignacionesDelDia(trip.assignments, day).length ? day : undefined;
-    const departureDay = claveDe(trip?.serviceDate ?? operation!.serviceDate);
+    const departureDay = claveDe(startDate);
     const firstDay = uncoveredDay ?? departureDay;
     const lastDay = uncoveredDay ?? (trip?.endDate ? claveDe(trip.endDate) : firstDay);
     const [options, occupations] = await Promise.all([opcionesParaAsignar(), cargarOcupacionDelDia(firstDay, lastDay)]);
-    const units = uncoveredDay ? [] : (trip?.assignments ?? operation!.vehicleDuties).map(u => ({ id: u.id, vehicle: { id: u.vehicle.id, label: u.vehicle.name },
+    const units = uncoveredDay ? [] : (trip?.assignments ?? operation?.vehicleDuties ?? []).map(u => ({ id: u.id, vehicle: { id: u.vehicle.id, label: u.vehicle.name },
       driver: u.driver && { id: u.driver.id, label: u.driver.name || u.driver.email } }));
     // La disponibilidad usa los horarios del recorrido. Si solo se cargó la hora de salida,
     // se propone en el día de partida y se deja la vuelta para que la complete el operador.

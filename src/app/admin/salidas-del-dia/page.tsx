@@ -10,7 +10,7 @@ import { isAdminRole } from "@/lib/auth/roles";
 import { prisma } from "@/lib/db/prisma";
 import { CHAPELCO_BOOKING_MODE } from "@/lib/chapelco/constants";
 import { leerSemana } from "@/lib/school-runs/week";
-import { localDateKey, shiftDateKey, type BoardArea, type BoardRow } from "@/lib/operations/day-board";
+import { localDateKey, shiftDateKey, type BoardRow } from "@/lib/operations/day-board";
 import { cargarOcupacionDelDia } from "@/lib/fleet/cargar-ocupacion";
 import { readMapWindow } from "./map-window";
 import { FleetAssignmentForm } from "../fleet-assignment-form";
@@ -20,6 +20,7 @@ import { createBoardScheduleAction, removeBoardScheduleAction, removeSpecialVehi
 
 import { BOARD_RETURN_FIELD, BOARD_RETURN_VALUE } from "./return-to";
 import { boardForDate, loadBoardRange, VEHICLE_SELECT, DRIVER_SELECT } from "./board-data";
+import { AREA_LABEL } from "./board-calendar-data";
 import { BoardCalendar } from "./board-calendar";
 import { boardFilter, matchesBoardFilter } from "./board-filter";
 import { BoardViews } from "./board-views";
@@ -27,10 +28,8 @@ import { RouteMapView } from "./route-map-view";
 import "./salidas-del-dia.css";
 
 type PageProps = {
-  searchParams?: Promise<{ date?: string; falta?: string; notice?: string; vista?: string; semana?: string; mes?: string; hora?: string; salida?: string }>;
+  searchParams?: Promise<{ date?: string; falta?: string; notice?: string; vista?: string; area?: string; q?: string; nave?: string; mes?: string; hora?: string; salida?: string }>;
 };
-
-const AREA_LABEL: Record<BoardArea, string> = { RUTA: "Ruta", AEROPUERTO: "Aeropuerto", CHAPELCO: "Chapelco", ESPECIAL: "Viaje especial" };
 
 const hourFormat = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Argentina/Salta" });
 const dayFormat = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -48,9 +47,9 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
   const now = new Date();
   const today = localDateKey(now);
   const dateKey = leerSemana(params?.date) ?? today;
-  if (params?.vista === "semana" || params?.vista === "mes") {
-    return <AdminShell title="Salidas del día" eyebrow="Operación" role={user.role}>
-      <BoardCalendar view={params.vista} date={dateKey} today={today} week={params.semana} month={params.mes} filter={boardFilter(params.falta)} />
+  if (params?.vista === "mes") {
+    return <AdminShell title="Salidas del día" eyebrow="Operación" role={user.role} notice={params.notice}>
+      <BoardCalendar admin={canEditRoutes} params={params} date={dateKey} today={today} month={params.mes} filter={boardFilter(params.falta)} />
     </AdminShell>;
   }
   if (params?.vista === "mapa") {
