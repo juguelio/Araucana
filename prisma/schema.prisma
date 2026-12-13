@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  operatedExcursionBookings ExcursionBooking[]
   panelAlerts PanelAlert[]
   schoolRunUnits SchoolRunUnit[]
   schoolRuns SchoolRun[]
@@ -224,6 +225,7 @@ model FuelLoad {
 }
 
 model Vehicle {
+  operatedExcursionBookings ExcursionBooking[]
   panelAlerts PanelAlert[]
   fuelLoads   FuelLoad[]
   schoolRunUnits SchoolRunUnit[]
@@ -1358,6 +1360,10 @@ model ExcursionDeparture {
 /// Venta de una excursión (issue #110). El cliente pidió que la planilla de la excursión tenga la
 /// misma forma que la orden de servicio del chofer, con la columna «Derivado por».
 model ExcursionBooking {
+  operatingDriverId  String?
+  operatingDriver    User?     @relation(fields: [operatingDriverId], references: [id], onDelete: SetNull)
+  operatingVehicleId String?
+  operatingVehicle   Vehicle?  @relation(fields: [operatingVehicleId], references: [id], onDelete: SetNull)
   surveyOffer   SurveyOffer? @relation("SurveySource")
   redeemedOffer SurveyOffer? @relation("SurveyRedemption")
   review        TripReview?
@@ -1682,6 +1688,8 @@ model TripReview {
   cleanliness        Int               @db.SmallInt
   valueForMoney      Int?              @db.SmallInt
   comment            String?           @db.VarChar(500)
+  handledAt          DateTime?
+  handledBy          String?
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
 
@@ -1704,4 +1712,12 @@ model SurveyOffer {
   redeemedBookingId  String?           @unique
   redeemedBooking    ExcursionBooking? @relation("SurveyRedemption", fields: [redeemedBookingId], references: [id], onDelete: Restrict)
   discountCents      Int?
+}
+
+model SurveyCampaign {
+  id        String   @id
+  enabled   Boolean  @default(false)
+  percent   Int      @db.SmallInt
+  validDays Int      @db.SmallInt
+  updatedAt DateTime @updatedAt
 }

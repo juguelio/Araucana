@@ -1,3 +1,4 @@
+import { surveyHistoryPath } from "@/lib/traveler/survey-link";
 import { NextResponse } from "next/server";
 import { startTravelerSession } from "@/lib/traveler/session";
 import { clearSessionCookie, setSessionCookie } from "@/lib/auth/cookie";
@@ -18,7 +19,7 @@ export const runtime = "nodejs";
 
 function redirectToLogin(request: Request) {
   const state = new URL(request.url).searchParams.get("state") ?? "";
-  if (state.startsWith("historial-")) return NextResponse.redirect(new URL("/mis-viajes?vista=historial&error=google", googleRequestBaseUrl(request)), 302);
+  if (state.startsWith("historial-")) return NextResponse.redirect(new URL(surveyHistoryPath(state.split("~")[1]) + "&error=google", googleRequestBaseUrl(request)), 302);
   return NextResponse.redirect(new URL(state.startsWith("viaje-") ? "/mis-viajes?error=google" : "/login?error=google", googleRequestBaseUrl(request)), 302);
 }
 
@@ -61,7 +62,7 @@ export async function GET(request: Request) {
       ? await findExistingGoogleUser(identity)
       : await findOrCreateGoogleUser(identity);
     if (!user) {
-      const response = NextResponse.redirect(new URL(history ? "/mis-viajes?vista=historial" : "/mis-viajes", googleRequestBaseUrl(request)), 302);
+      const response = NextResponse.redirect(new URL(history ? surveyHistoryPath(state.split("~")[1]) : "/mis-viajes", googleRequestBaseUrl(request)), 302);
       if (state.startsWith("cuenta-")) {
         await deleteSessionByToken(getTokenFromRequest(request));
         clearSessionCookie(response);

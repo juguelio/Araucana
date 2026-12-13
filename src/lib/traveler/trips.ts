@@ -30,7 +30,7 @@ export type CustomerTrip = {
   currency: string;
   rating: number | null;
   review: ReviewDetails | null;
-  offer: { percent: number; expiresAt: Date; coupon: string | null; redeemedBookingId: string | null } | null;
+  offer: { id: string; percent: number; expiresAt: Date; coupon: string | null; redeemedBookingId: string | null } | null;
   href?: string;
   tickets?: { displayNumber: string; status: string }[];
   ticketHref?: string;
@@ -38,7 +38,7 @@ export type CustomerTrip = {
   arrival?: string;
   locationWindow: boolean;
 };
-const offerFields = { recipientEmail: true, percent: true, expiresAt: true, coupon: true, redeemedBookingId: true } as const;
+const offerFields = { id: true, recipientEmail: true, percent: true, expiresAt: true, coupon: true, redeemedBookingId: true } as const;
 const hour = new Intl.DateTimeFormat("es-AR", {
   timeZone: "America/Argentina/Salta",
   hour: "2-digit",

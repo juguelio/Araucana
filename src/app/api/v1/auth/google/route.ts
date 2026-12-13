@@ -1,3 +1,4 @@
+import { surveyHistoryPath, validInvitation } from "@/lib/traveler/survey-link";
 import { NextResponse } from "next/server";
 import {
   createGoogleAuthorizationRequest,
@@ -10,10 +11,11 @@ export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   const acceso = new URL(request.url).searchParams.get("acceso");
+  const invite = acceso === "historial" ? validInvitation(new URL(request.url).searchParams.get("invitacion")) : null;
   const viajero = acceso === "pasajero";
   try {
     const { state: randomState, nonce } = makeGoogleState();
-    const state = (acceso === "historial" ? "historial-" : viajero ? "viaje-" : acceso === "cuenta" ? "cuenta-" : "") + randomState;
+    const state = (acceso === "historial" ? "historial-" : viajero ? "viaje-" : acceso === "cuenta" ? "cuenta-" : "") + randomState + (invite ? "~" + invite : "");
     const result = await createGoogleAuthorizationRequest(request, state, nonce);
     if (!result.redirect) throw result.error ?? new Error("No se pudo abrir el acceso de Google.");
 
@@ -27,7 +29,7 @@ export async function GET(request: Request) {
     });
     return response;
   } catch {
-    if (acceso === "historial") return NextResponse.redirect(new URL("/mis-viajes?vista=historial&error=google", googleRequestBaseUrl(request)), 302);
+    if (acceso === "historial") return NextResponse.redirect(new URL(surveyHistoryPath(invite) + "&error=google", googleRequestBaseUrl(request)), 302);
     return NextResponse.redirect(new URL(viajero ? "/mis-viajes?error=google" : "/login?error=google", googleRequestBaseUrl(request)), 302);
   }
 }

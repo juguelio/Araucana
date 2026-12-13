@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { currentTraveler } from "@/lib/traveler/session";
+import { validInvitation } from "@/lib/traveler/survey-link";
 import { reviewFields } from "@/lib/traveler/reviews";
 import { specialTripsForTracking } from "@/lib/traveler/tracking";
 import { canRate, customerTrips, isPast, support, type CustomerTrip } from "@/lib/traveler/trips";
@@ -17,7 +18,7 @@ export const metadata = {
   referrer: "no-referrer" as const
 };
 
-function Reserva({ trip, today, featured }: { trip: CustomerTrip; today: string; featured?: boolean }) {
+function Reserva({ trip, today, featured, invited }: { trip: CustomerTrip; today: string; featured?: boolean; invited?: boolean }) {
   const reviewLink = process.env.GOOGLE_BUSINESS_REVIEW_URL?.trim();
   const googleProfile = "https://share.google/J1B95w6w5ZGdsQpnn";
   const consulta =
@@ -77,7 +78,7 @@ function Reserva({ trip, today, featured }: { trip: CustomerTrip; today: string;
         <a href={reviewLink || googleProfile} target="_blank" rel="noreferrer">{reviewLink ? "Escribir una reseña pública en Google" : "Ver La Araucana en Google y dejar una reseña"}</a>
       </p>}
       {canRate(trip, today) && (
-        <details>
+        <details open={invited || undefined}>
           <summary>{trip.review ? "Calificación guardada · Ver o editar" : "Calificar este viaje"}</summary>
           {trip.rating !== null && <p>Tu calificación general anterior fue {trip.rating}/5.</p>}
           <form action={calificar} className={s.encuesta}>
@@ -115,9 +116,10 @@ function Reserva({ trip, today, featured }: { trip: CustomerTrip; today: string;
 export default async function MisViajes({
   searchParams
 }: {
-  searchParams: Promise<{ vista?: string; error?: string }>;
+  searchParams: Promise<{ vista?: string; error?: string; invitacion?: string }>;
 }) {
   const [user, params] = await Promise.all([currentTraveler(), searchParams]);
+  const invitation = validInvitation(params.invitacion);
   if (!user)
     return (
       <main className={s.portada}>
@@ -131,7 +133,7 @@ export default async function MisViajes({
             </p>
             {params.error && <p role="alert">No pudimos completar el ingreso. Volvé a intentarlo.</p>}
             {isGoogleLoginConfigured() ? (
-              <a className="button" href={params.vista === "historial" ? "/api/v1/auth/google?acceso=historial" : "/api/v1/auth/google?acceso=cuenta"}>
+              <a className="button" href={params.vista === "historial" ? "/api/v1/auth/google?acceso=historial" + (invitation ? "&invitacion=" + invitation : "") : "/api/v1/auth/google?acceso=cuenta"}>
                 Continuar con Google
               </a>
             ) : (
@@ -152,7 +154,8 @@ export default async function MisViajes({
   const future = trips.filter((t) => t.status !== "CANCELLED" && !isPast(t, today));
   const history = trips.filter((t) => t.status === "CANCELLED" || isPast(t, today)).reverse();
   const past = params.vista === "historial";
-  const list = past ? history : future;
+  const focused = past && invitation;
+  const list = focused ? history.filter(trip => trip.offer?.id === invitation) : past ? history : future;
   const subscribed = user.offersEmail === user.email;
   return (
     <main className={s.panel}>
@@ -173,6 +176,7 @@ export default async function MisViajes({
               <h2>Vincular un traslado</h2>
               <p>Con este correo, abrí el mensaje de confirmación y copiá el enlace privado de tu reserva.</p>
               <form className={s.opinion} action={vincular}>
+                {focused && <input type="hidden" name="invitacion" value={focused} />}
                 <label>
                   Enlace de tu reserva <input name="reserva" required maxLength={500} />
                 </label>
@@ -192,7 +196,7 @@ export default async function MisViajes({
             </Link>
           </nav>
           {params.error === "calificacion" && <p role="alert">Revisá los cinco puntajes y que el comentario tenga hasta 500 caracteres.</p>}
-          <h2>{past ? "Viajes anteriores y cancelados" : "Tu próximo viaje"}</h2>
+          <h2>{focused ? "Tu encuesta posviaje" : past ? "Viajes anteriores y cancelados" : "Tu próximo viaje"}</h2>
           {!past && specials.map(trip => (
             <article key={trip.id} className={s.tarjeta}>
               <span className={s.tipo}>Viaje especial</span>
@@ -202,11 +206,11 @@ export default async function MisViajes({
           ))}
           {list.length ? (
             list.map((trip, i) => (
-              <Reserva key={trip.kind + trip.id} trip={trip} today={today} featured={!past && !i} />
+              <Reserva key={trip.kind + trip.id} trip={trip} today={today} featured={!past && !i} invited={!!focused} />
             ))
           ) : !past && specials.length ? null : (
             <div className={s.tarjeta}>
-              <h3>{past ? "Todavía no hay viajes en tu historial" : "Todavía no tenés viajes próximos"}</h3>
+              <h3>{focused ? "La invitación no está disponible para esta cuenta" : past ? "Todavía no hay viajes en tu historial" : "Todavía no tenés viajes próximos"}</h3>
               <p>
                 Las reservas aparecen con el correo del titular. Si te falta alguna, escribinos con tu código.
               </p>

@@ -32,6 +32,13 @@ it("un acceso de pasajero vuelve a Mis viajes y nunca abre una sesión del perso
   expect(createSessionForUser).not.toHaveBeenCalled();
 });
 
+it("conserva el destino de la encuesta al volver de Google", async () => {
+  const id = "c" + "a".repeat(24);
+  const result = await GET(callback("historial-abc~" + id));
+  expect(result.headers.get("location")).toBe("https://araucana.com.ar/mis-viajes?vista=historial&invitacion=" + id);
+  expect(startTravelerSession).toHaveBeenCalledWith(identity, result);
+});
+
 it("la entrada común envía al pasajero a sus viajes sin crear un usuario interno", async () => {
   vi.mocked(findExistingGoogleUser).mockResolvedValue(null);
   const result = await GET(callback("cuenta-abc"));
