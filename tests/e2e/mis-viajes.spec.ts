@@ -1,3 +1,5 @@
+import { bookOnlineExcursion } from "../../src/lib/excursions/online";
+import { createReservationCode } from "../../src/lib/booking/codes";
 import { prepareApprovedArrivals } from "../../src/lib/traveler/arrival-batch";
 import { argentinaDateKey } from "../../src/lib/booking/admin-filters";
 import type { ServicioApp } from "../../src/lib/driver/jornada-app-types";
@@ -23,6 +25,14 @@ const code = "ARC-2612-" + key.replaceAll("-", "").toUpperCase();
 const base = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
 const route = "/mis-viajes";
 const tokenHash = createHash("sha256").update(token).digest("hex");
+
+test.beforeEach(async () => {
+  // Los casos comparten la misma IP en la base local aislada.
+  await db.rateLimitHit.deleteMany({ where: { key: { in: [
+    "acceso-corta:127.0.0.1", "acceso-hora:127.0.0.1", "acceso-corta:::1", "acceso-hora:::1",
+    "acceso-corta:::ffff:127.0.0.1", "acceso-hora:::ffff:127.0.0.1"
+  ] } } });
+});
 
 test.beforeAll(async () => {
   await db.travelerAccount.create({
@@ -573,6 +583,84 @@ test("la llegada a San Martín habilita la encuesta de hoy y una sola promoción
     await db.user.deleteMany({ where: { email: adminEmail } });
     if (oldCampaign) await db.surveyCampaign.update({ where: { id: oldCampaign.id }, data: oldCampaign });
     else await db.surveyCampaign.deleteMany({ where: { id: "post-trip" } });
+  }
+});
+
+test("el pasajero reserva desde su cupón y oficina comparte el cupo", async ({ page, browser }) => {
+  const staff = await browser.newContext({ baseURL: base });
+  const excursionId = randomUUID();
+  const officeEmail = "excursiones-" + email;
+  const password = randomUUID();
+  const departureAt = new Date(Date.now() + 2 * 86400000);
+  const { departures: [departure] } = await db.excursion.create({
+    data: { id: excursionId, name: "Lagos online de prueba", description: "Excursión con guía", duration: "4 horas",
+      isPublished: true, priceCents: 4500000, currency: "ARS", onlineCapacity: 2,
+      photos: { create: { blobPathname: "excursion-photos/mock/prueba.jpg", contentType: "image/jpeg" } },
+      departures: { create: { departureAt } } },
+    include: { departures: true }
+  });
+  const offer = await db.surveyOffer.create({ data: {
+    excursionBookingId: key, recipientEmail: email, authorizedPhone: "+5492944112233",
+    percent: 15, expiresAt: new Date(Date.now() + 7 * 86400000), coupon: "EX-" + key.replaceAll("-", "").slice(0, 16).toUpperCase(),
+    createdById: key
+  } });
+  const otherId = randomUUID();
+  const other = await db.travelerAccount.create({ data: { googleSub: otherId, hostedEmail: false, email: "otro-" + email } });
+  const request = { code: createReservationCode(), excursionId, departureId: departure.id, count: 1,
+    expectedUnitCents: 4500000, expectedCurrency: "ARS", expectedPercent: 15, offerId: offer.id,
+    firstName: "Ana", lastName: "Prueba", documentType: "DNI", documentId: "12345678", phone: "+5492944112233" };
+  try {
+    await expect(bookOnlineExcursion(other, request)).rejects.toThrow("El cupón venció o ya fue utilizado");
+    await page.context().addCookies([{ name: "araucana_viajero", value: token, url: base }]);
+    await page.goto("/mis-viajes?vista=historial&invitacion=" + offer.id);
+    await page.getByRole("link", { name: "Reservar excursión con descuento" }).click();
+    await page.getByRole("listitem").filter({ hasText: "Lagos online de prueba" }).getByRole("link", { name: "Elegir salida" }).click();
+    await expect(page.getByRole("button", { name: "Quitar un pasajero" })).toBeDisabled();
+    await page.getByRole("button", { name: "Sumar un pasajero" }).click();
+    await expect(page.getByLabel("Pasajeros", { exact: true })).toHaveValue("2");
+    await expect(page.getByRole("button", { name: "Sumar un pasajero" })).toBeDisabled();
+    await page.getByLabel("Apellido").fill("Prueba");
+    await page.getByLabel("Número de documento").fill("12345678");
+    await page.getByLabel("Teléfono").fill("+5492944112233");
+    await expect(page.getByText("Descuento del 15%")).toBeVisible();
+    await expect(page.getByText(/76[.]500/)).toBeVisible();
+    await page.getByRole("button", { name: "Reservar excursión", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: /Reserva.*guardada/ })).toContainText("76.500");
+    const saved = await db.excursionBooking.findFirstOrThrow({ where: { excursionId, status: "PENDING_PAYMENT" } });
+    expect(saved).toMatchObject({ onlineTravelerId: key, passengerCount: 2, totalCents: 7650000, paidAt: null });
+    expect((await db.surveyOffer.findUniqueOrThrow({ where: { id: offer.id } })).redeemedBookingId).toBe(saved.id);
+    await expect(bookOnlineExcursion(other, { ...request, offerId: "", expectedPercent: 0 })).rejects.toThrow(/no quedan/i);
+    await expect(createExcursionBooking({ ...request, shortCode: "TEST5555", departureAt, passengerCount: 1,
+      totalCents: 4500000, passenger: { ...request, email: other.email } })).rejects.toThrow(/no quedan/i);
+    await db.user.create({ data: { email: officeEmail, passwordHash: await bcrypt.hash(password, 4), isActive: true, role: "ADMIN" } });
+    expect((await staff.request.post("/api/v1/auth/login", { data: { email: officeEmail, password } })).ok()).toBe(true);
+    const planilla = await staff.newPage();
+    await planilla.goto("/admin/excursiones/planilla?date=" + argentinaDateKey(departureAt));
+    await expect(planilla.getByText("Lagos online de prueba", { exact: false }).first()).toBeVisible();
+    await expect(planilla.getByText("Cancelar reserva web", { exact: true })).toBeVisible();
+    await page.goto("/mis-viajes");
+    const card = page.locator("article").filter({ hasText: "Lagos online de prueba" });
+    await card.getByText("Cancelar reserva", { exact: true }).click();
+    await card.getByRole("button", { name: "Confirmar cancelación" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Reserva cancelada" })).toBeVisible();
+    expect((await db.surveyOffer.findUniqueOrThrow({ where: { id: offer.id } })).redeemedBookingId).toBeNull();
+    const noCoupon = { ...request, offerId: "", expectedPercent: 0, count: 2 };
+    const owner = await db.travelerAccount.findUniqueOrThrow({ where: { googleSub: key } });
+    const race = await Promise.allSettled([
+      bookOnlineExcursion(other, { ...noCoupon, code: createReservationCode() }),
+      bookOnlineExcursion(owner, { ...noCoupon, code: createReservationCode() })
+    ]);
+    expect(race.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect(await db.excursionBooking.count({ where: { excursionId, status: "PENDING_PAYMENT" } })).toBe(1);
+  } finally {
+    await db.surveyOffer.delete({ where: { id: offer.id } });
+    const passengers = await db.excursionBooking.findMany({ where: { excursionId }, select: { passengerId: true } });
+    await db.excursionBooking.deleteMany({ where: { excursionId } });
+    await db.passenger.deleteMany({ where: { id: { in: passengers.map(p => p.passengerId) } } });
+    await db.excursion.delete({ where: { id: excursionId } });
+    await db.travelerAccount.deleteMany({ where: { googleSub: otherId } });
+    await db.user.deleteMany({ where: { email: officeEmail } });
+    await staff.close();
   }
 });
 

@@ -13,6 +13,7 @@ type ExcursionFormData = {
   description: string;
   duration: string;
   priceCents: number | null;
+  onlineCapacity?: number | null;
   currency: string;
   isPublished: boolean;
   departures: string[];
@@ -31,6 +32,7 @@ export function ExcursionForm({ action, excursion, photoCount = 0 }: ExcursionFo
   const [description, setDescription] = useState(excursion?.description ?? "");
   const [duration, setDuration] = useState(excursion?.duration ?? "");
   const [price, setPrice] = useState(excursion?.priceCents == null ? "" : (excursion.priceCents / 100).toFixed(2));
+  const [capacity, setCapacity] = useState(excursion?.onlineCapacity?.toString() ?? "");
   const [currency, setCurrency] = useState(excursion?.currency ?? "ARS");
   const [isPublished, setIsPublished] = useState(excursion?.isPublished ?? false);
   const [departures, setDepartures] = useState<string[]>(excursion?.departures ?? []);
@@ -71,6 +73,12 @@ export function ExcursionForm({ action, excursion, photoCount = 0 }: ExcursionFo
           errorId={errors.currency ? "excursion-currency-error" : undefined} />
         <FieldError id="excursion-currency-error" message={errors.currency} />
       </div>
+
+      <label className="span-2">
+        Cupo por salida para habilitar la reserva online
+        <input name="onlineCapacity" type="number" min="1" max="200" value={capacity} onChange={(event) => setCapacity(event.target.value)} />
+        <small className={styles.help}>Cuenta las ventas de oficina y web. El precio publicado pasa a ser por persona. Dejalo vacío para recibir consultas sin tomar reservas online.</small>
+      </label>
 
       <fieldset className={`span-2 ${styles.departures}`} aria-describedby="excursion-departures-help excursion-departures-error">
         <legend>Fechas de salida</legend>

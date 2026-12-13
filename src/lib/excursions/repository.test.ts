@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ excursion: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() }, excursionPhoto: { create: vi.fn(), update: vi.fn(), delete: vi.fn() }, $queryRaw: vi.fn(), $transaction: vi.fn() }));
+const db = vi.hoisted(() => ({ excursion: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() }, excursionBooking: { findFirst: vi.fn() }, excursionPhoto: { create: vi.fn(), update: vi.fn(), delete: vi.fn() }, $queryRaw: vi.fn(), $transaction: vi.fn() }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: db }));
 import { addExcursionPhoto, deleteExcursionRecord, getPublicExcursion, listPublicExcursions, makeExcursionCoverRecord, removeExcursionPhotoRecord, saveExcursionRecord } from "./repository";
 const version = "2026-11-12T10:00:00.000Z";
@@ -30,7 +30,7 @@ describe("excursiones: repositorio", () => {
     expect(db.excursion.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ isPublished: false, departures: { create: [] } }) }));
     await saveExcursionRecord("e1", version, form(true));
     expect(db.$queryRaw).toHaveBeenCalled();
-    expect(db.excursion.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ departures: { deleteMany: {}, create: [] } }) }));
+    expect(db.excursion.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ departures: { deleteMany: { departureAt: { notIn: [] } } } }) }));
   });
   it("rechaza publicar sin foto y evita pisar una edición concurrente", async () => {
     await expect(saveExcursionRecord(null, null, form(true))).rejects.toThrow("foto");

@@ -38,13 +38,19 @@ export function parseExcursionForm(form: FormData) {
     priceCents = Math.round(Number(input.price.replace(",", ".")) * 100);
     if (!Number.isSafeInteger(priceCents) || priceCents <= 0 || priceCents > 2147483647) throw new ExcursionError("El precio debe ser mayor a cero y estar dentro del rango permitido.");
   }
+  const capacity = value("onlineCapacity");
+  const onlineCapacity = capacity ? Number(capacity) : null;
+  if (onlineCapacity !== null && (!/^\d+$/.test(capacity) || onlineCapacity < 1 || onlineCapacity > 200))
+    throw new ExcursionError("Ingresá un cupo entero entre 1 y 200 plazas por salida.");
+  if (onlineCapacity !== null && !priceCents)
+    throw new ExcursionError("Cargá el precio por persona para habilitar la reserva online.");
   const departures = input.departures.map((value) => {
     const date = departureDate(value);
     if (!date) throw new ExcursionError("Revisá las fechas y horas de salida (hora argentina).");
     return date;
   });
   if (new Set(input.departures).size !== departures.length) throw new ExcursionError("Hay fechas de salida repetidas.");
-  return { name: input.name, description: input.description, duration: input.duration, priceCents, currency: input.currency, isPublished: input.isPublished, departures };
+  return { name: input.name, description: input.description, duration: input.duration, priceCents, onlineCapacity, currency: input.currency, isPublished: input.isPublished, departures };
 }
 
 export function excursionLocalDateTime(date: Date) {

@@ -11,6 +11,7 @@ import { errorState, type AdminFormState } from "@/app/admin/form-state";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { isPrivateReservationCode, createReservationShortCode } from "@/lib/booking/codes";
 import { passengerDocumentError, normalizePassengerDocument, normalizePassengerPhone } from "@/lib/booking/passenger-contact";
+import { ExcursionError } from "@/lib/excursions/validation";
 import { createExcursionBooking, InvalidSurveyCoupon, quoteExcursionCoupon } from "@/lib/excursions/booking-repository";
 import { readForAudit, recordEntityAuditAfterCommit } from "@/lib/audit/entity";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
@@ -146,6 +147,7 @@ export async function crearVentaDeExcursionAction(bookingCode: string, _state: A
       if (saved) return abrirVentaGuardada(argentinaDateKey(saved.departureAt), saved.shortCode);
     }
     if (error instanceof InvalidSurveyCoupon) return errorState(error.message, { surveyCoupon: error.message });
+    if (error instanceof ExcursionError) return errorState(error.message);
     return errorState("No pudimos guardar la venta. Intentá nuevamente.");
   }
   const excursion = await readForAudit(() => prisma.excursion.findUnique({ where: { id: data.excursionId }, select: { name: true } }));

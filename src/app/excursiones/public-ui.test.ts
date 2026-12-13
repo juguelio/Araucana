@@ -35,7 +35,7 @@ function excursion() {
     name: "Senderos & lagos",
     description: "Descripción original del cliente.\nPunto de encuentro a confirmar.",
     duration: "Medio día",
-    priceCents: 123456,
+    onlineCapacity: null, priceCents: 123456,
     currency: "ARS",
     isPublished: true,
     createdAt: now,

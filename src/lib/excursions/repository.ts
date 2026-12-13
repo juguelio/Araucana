@@ -21,8 +21,12 @@ export function getPublicExcursion(id: string, now = new Date()) {
   return prisma.excursion.findFirst({ where: { id, ...publicWhere }, include: publicDetails(now) });
 }
 
-async function lockExcursion(tx: Prisma.TransactionClient, id: string) {
+export async function lockExcursionInventory(tx: Prisma.TransactionClient, id: string) {
   await tx.$queryRaw`SELECT id FROM "Excursion" WHERE id = ${id} FOR UPDATE`;
+}
+
+async function lockExcursion(tx: Prisma.TransactionClient, id: string) {
+  await lockExcursionInventory(tx, id);
   const current = await tx.excursion.findUnique({ where: { id }, include: { photos: true } });
   if (!current) throw new ExcursionError("La excursión ya no existe.");
   return current;
@@ -34,9 +38,17 @@ export async function saveExcursionRecord(id: string | null, version: string | n
     const current = id ? await lockExcursion(tx, id) : null;
     if (current && current.updatedAt.toISOString() !== version) throw new ExcursionError("La excursión cambió. Volvé a abrirla antes de guardar.");
     if (data.isPublished && !current?.photos.length) throw new ExcursionError("Guardá como borrador y subí al menos una foto antes de publicar.");
+    if (current && await tx.excursionBooking.findFirst({
+      where: { excursionId: current.id, onlineTravelerId: { not: null }, status: { not: "CANCELLED" },
+        departureAt: { gt: new Date(), notIn: departures } },
+      select: { id: true }
+    })) throw new ExcursionError("Hay reservas online en una fecha que estás quitando. Revisá la planilla antes de cambiarla.");
     const create = departures.map((departureAt) => ({ departureAt }));
     return id
-      ? tx.excursion.update({ where: { id }, data: { ...data, departures: { deleteMany: {}, create } } })
+      ? tx.excursion.update({ where: { id }, data: { ...data, departures: {
+          deleteMany: { departureAt: { notIn: departures } },
+          ...(create.length > 0 && { createMany: { data: create, skipDuplicates: true } })
+        } } })
       : tx.excursion.create({ data: { ...data, departures: { create } } });
   });
 }

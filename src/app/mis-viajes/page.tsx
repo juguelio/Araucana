@@ -10,6 +10,7 @@ import { isGoogleLoginConfigured } from "@/lib/auth/google";
 import { formatPrice, statusBadge } from "../reservas/[code]/presentation";
 import { LogoutButton } from "@/app/admin/logout-button";
 import { calificar, ofertas, vincular } from "./actions";
+import { cancelarMiExcursion } from "./excursiones/actions";
 import { Ubicacion } from "./ubicacion";
 import s from "./viajes.module.css";
 
@@ -71,10 +72,22 @@ function Reserva({ trip, today, featured, invited }: { trip: CustomerTrip; today
         </a>
       </div>
       {trip.locationWindow && <Ubicacion id={trip.id} />}
+      {trip.canCancelOnline && <p>Los lugares están reservados. Pagá en la oficina antes de la salida.</p>}
+      {trip.canCancelOnline && <details>
+        <summary>Cancelar reserva</summary>
+        <p>Al cancelar se liberan los lugares y, si usaste un cupón vigente, vuelve a estar disponible.</p>
+        <form action={cancelarMiExcursion.bind(null, trip.id)}><button className="ghost-button">Confirmar cancelación</button></form>
+      </details>}
       {trip.offer && <div>{trip.offer.redeemedBookingId ? "Descuento de excursión utilizado."
         : +trip.offer.expiresAt <= Date.now() ? "La promoción de excursiones venció."
-        : trip.offer.coupon ? <>Tu descuento del {trip.offer.percent}% en una excursión. <CopiarLink url={trip.offer.coupon} rotulo="Código de descuento" etiquetaBoton="Copiar cupón" ayuda={"Presentalo con el email de tu reserva en la oficina hasta el " + formatTravelDay(argentinaDateKey(trip.offer.expiresAt)) + "."} /><Link href="/excursiones">Ver excursiones</Link></>
-        : <>Completá la encuesta privada y recibí {trip.offer.percent}% para una excursión. Canje en oficina hasta el {formatTravelDay(argentinaDateKey(trip.offer.expiresAt))}, con cualquier puntaje.</>}</div>}
+        : trip.offer.coupon ? <>
+          <p>Tu descuento del {trip.offer.percent}% en una excursión. Válido hasta el {formatTravelDay(argentinaDateKey(trip.offer.expiresAt))}.</p>
+          <div className={s.acciones}>
+            <Link className="button" href={"/mis-viajes/excursiones?beneficio=" + trip.offer.id} prefetch={false}>Reservar excursión con descuento</Link>
+          </div>
+          <CopiarLink url={trip.offer.coupon} rotulo="Código de descuento" etiquetaBoton="Copiar cupón" ayuda="Para usarlo en la oficina, presentalo con el correo de tu reserva." />
+        </>
+        : <>Completá la encuesta privada y recibí {trip.offer.percent}% para una excursión, con cualquier puntaje. Válido hasta el {formatTravelDay(argentinaDateKey(trip.offer.expiresAt))}.</>}</div>}
       {canRate(trip, today) && !trip.offer && <p>
         <a href={reviewLink || googleProfile} target="_blank" rel="noreferrer">{reviewLink ? "Escribir una reseña pública en Google" : "Ver La Araucana en Google y dejar una reseña"}</a>
       </p>}
@@ -117,7 +130,7 @@ function Reserva({ trip, today, featured, invited }: { trip: CustomerTrip; today
 export default async function MisViajes({
   searchParams
 }: {
-  searchParams: Promise<{ vista?: string; error?: string; invitacion?: string }>;
+  searchParams: Promise<{ vista?: string; error?: string; invitacion?: string; reservaExcursion?: string; estadoExcursion?: string }>;
 }) {
   const [user, params] = await Promise.all([currentTraveler(), searchParams]);
   const invitation = validInvitation(params.invitacion);
@@ -158,6 +171,7 @@ export default async function MisViajes({
   const focused = past && invitation;
   const list = focused ? history.filter(trip => trip.offer?.id === invitation) : past ? history : future;
   const subscribed = user.offersEmail === user.email;
+  const saved = trips.find(trip => trip.id === params.reservaExcursion && trip.kind === "excursion" && trip.canCancelOnline);
   return (
     <main className={s.panel}>
       <header className={s.cabecera}>
@@ -188,6 +202,10 @@ export default async function MisViajes({
               )}
             </section>
           )}
+          <div className={s.acciones}><Link className="button" href="/mis-viajes/excursiones">Reservar excursión</Link></div>
+          {saved && <p role="status">Reserva {saved.reference} guardada. Total a pagar en oficina {formatPrice(saved.total, saved.currency)}.</p>}
+          {params.estadoExcursion === "cancelada" && <p role="status">Reserva cancelada. Si el cupón sigue vigente, podés volver a usarlo.</p>}
+          {params.estadoExcursion === "cambio" && <p role="alert">La reserva cambió o la salida ya comenzó. Revisá su estado.</p>}
           <nav className={s.tabs} aria-label="Ver reservas">
             <Link href="/mis-viajes" aria-current={!past ? "page" : undefined}>
               Próximos ({future.length + specials.length})

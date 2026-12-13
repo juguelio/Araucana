@@ -37,6 +37,7 @@ export type CustomerTrip = {
   boarding?: string;
   arrival?: string;
   locationWindow: boolean;
+  canCancelOnline?: boolean;
 };
 const offerFields = { id: true, recipientEmail: true, percent: true, expiresAt: true, coupon: true, redeemedBookingId: true } as const;
 const hour = new Intl.DateTimeFormat("es-AR", {
@@ -60,7 +61,6 @@ export async function customerTrips(
   db: Prisma.TransactionClient = prisma
 ) {
   const ids = await passengerIds(account.email, db);
-  if (!ids.length) return [];
   const where = { passengerId: { in: ids }, id: filter?.id };
   const [rides, outings] = await Promise.all([
     filter?.kind === "excursion"
@@ -105,12 +105,16 @@ export async function customerTrips(
             chapelcoDetails: { select: { serviceDate: true, ascentSlot: true } }
           }
         }),
-    !account.hostedEmail || filter?.kind === "traslado"
+    filter?.kind === "traslado"
       ? []
       : db.excursionBooking.findMany({
-          where,
+          where: { id: filter?.id, OR: [
+            { onlineTravelerId: account.googleSub },
+            ...(account.hostedEmail ? [{ onlineTravelerId: null, passengerId: { in: ids } }] : [])
+          ] },
           select: {
             id: true,
+            onlineTravelerId: true,
             shortCode: true,
             status: true,
             serviceRating: true,
@@ -190,7 +194,8 @@ export async function customerTrips(
       rating: e.serviceRating,
       review: e.review,
       offer: e.surveyOffer?.recipientEmail === account.email ? e.surveyOffer : null,
-      locationWindow: false
+      locationWindow: false,
+      canCancelOnline: e.onlineTravelerId === account.googleSub && e.status === "PENDING_PAYMENT" && e.departureAt > now
     });
   return trips.sort(
     (a, b) =>

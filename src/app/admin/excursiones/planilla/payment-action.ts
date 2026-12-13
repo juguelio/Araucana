@@ -5,9 +5,10 @@ import { redirect } from "next/navigation";
 import { assertMesAbierto, mesDeFecha, nombreDelMes } from "@/lib/accounting/cierre";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
-import { recordAudit } from "@/lib/audit/record";
+import { recordAudit, recordAuditBestEffort } from "@/lib/audit/record";
 import { parseReservationPrice } from "@/lib/booking/admin-price";
 import { normalizarMedioDePago } from "@/lib/booking/payment-methods";
+import { cancelPendingOnlineExcursion } from "@/lib/excursions/online";
 import { prisma } from "@/lib/db/prisma";
 import { collectionCurrency, fullPaymentAmounts } from "@/lib/payments/currency";
 
@@ -53,4 +54,20 @@ export async function cobrarExcursionAction(code: string, totalCents: number, qu
     for (const path of ["/admin/excursiones/planilla", "/admin/contabilidad", "/admin/contabilidad/caja", "/admin/reportes"]) revalidatePath(path);
   }
   regreso(registered ? "Cobro registrado." : "La venta cambió. Revisá el precio y el estado del pago.");
+}
+
+export async function cancelarReservaWebExcursion(id: string, query: string, _form: FormData) {
+  const actor = await getCurrentReservationsUserOrRedirect();
+  const cancelled = await cancelPendingOnlineExcursion(id);
+  if (cancelled) {
+    const booking = await prisma.excursionBooking.findUnique({ where: { id }, select: { shortCode: true, code: true } });
+    await recordAuditBestEffort(prisma, {
+      actor, action: "CANCEL", entity: "EXCURSION", entityId: id, entityLabel: booking?.shortCode ?? null,
+      summary: "Oficina canceló una reserva web sin pagar: se liberaron los lugares y el cupón."
+    });
+  }
+  for (const path of ["/admin/excursiones/planilla", "/mis-viajes", "/mis-viajes/excursiones", "/admin/reservas/calificaciones"]) revalidatePath(path);
+  const params = new URLSearchParams(query);
+  params.set("notice", cancelled ? "Reserva web cancelada. Se liberaron los lugares y el cupón si lo tenía." : "La reserva cambió o la salida ya comenzó.");
+  redirect(`/admin/excursiones/planilla?${params}`);
 }

@@ -28,6 +28,7 @@ export type ExcursionSheetPassenger = {
   payment: string;
   amountCents: number;
   canCollect?: boolean;
+  onlineId?: string;
   currency: string;
   contact: string;
 };
@@ -55,6 +56,7 @@ export type ExcursionSheetBookingInput = {
   totalCents: number;
   currency: string;
   status: string;
+  onlineId?: string;
   paidAmountCents?: number | null;
   paidCurrency?: string | null;
   referredBy: string | null;
@@ -116,6 +118,7 @@ export function buildExcursionSheetBlocks(bookings: ExcursionSheetBookingInput[]
       payment: booking.status === "CONFIRMED"
         ? paymentLabel("APPROVED", booking.paidAmountCents ?? booking.totalCents, booking.paidCurrency ?? booking.currency)
         : paymentLabel(booking.status, booking.totalCents, booking.currency),
+      onlineId: booking.onlineId,
       canCollect: booking.status === "PENDING_PAYMENT" && booking.totalCents > 0,
       amountCents: booking.totalCents,
       currency: booking.currency,

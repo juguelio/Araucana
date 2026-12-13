@@ -147,5 +147,5 @@ export async function authorizedArrivals(now: Date, version: Date, waitMinutes: 
   return withoutInvitedPartner(rides.map(candidate).filter(row => !flightWithdrawn(row) && approvalCurrent(row, version) && inviteAfter(row, waitMinutes) <= +now), db);
 }
 export function invitationMessage(offer: SurveyOffer, origin: string, shortCode: string) {
-  return whatsappShareUrl(offer.authorizedPhone, `Hola, somos La Araucana. ¿Cómo fue el viaje de tu reserva ${formatShortCode(shortCode)}? Si completás nuestra encuesta privada, recibís un ${offer.percent}% de descuento en una excursión, cualquiera sea tu opinión. Podés canjearlo en la oficina hasta el ${formatTravelDay(argentinaDateKey(offer.expiresAt))}. Entrá con el correo de tu reserva: ${origin}${surveyHistoryPath(offer.id)}`);
+  return whatsappShareUrl(offer.authorizedPhone, `Hola, somos La Araucana. ¿Cómo fue el viaje de tu reserva ${formatShortCode(shortCode)}? Si completás nuestra encuesta privada, recibís un ${offer.percent}% de descuento en una excursión, cualquiera sea tu opinión. Podés usarlo desde Mis viajes en las salidas habilitadas o en la oficina hasta el ${formatTravelDay(argentinaDateKey(offer.expiresAt))}. Entrá con el correo de tu reserva: ${origin}${surveyHistoryPath(offer.id)}`);
 }

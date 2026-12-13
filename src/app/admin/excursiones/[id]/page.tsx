@@ -45,6 +45,7 @@ export default async function EditExcursionPage({ params, searchParams }: {
               description: excursion.description,
               duration: excursion.duration,
               priceCents: excursion.priceCents,
+              onlineCapacity: excursion.onlineCapacity,
               currency: excursion.currency,
               isPublished: excursion.isPublished,
               departures: excursion.departures.map((departure) => excursionLocalDateTime(departure.departureAt))

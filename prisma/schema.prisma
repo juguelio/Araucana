@@ -1324,13 +1324,15 @@ model DepartureSheetPassenger {
   @@index([sheetId, position])
 }
 
-// Catálogo editorial: no crea reservas ni ocupa naves. Consulta por WhatsApp.
+// Catálogo con reserva online opcional por excursión.
 model Excursion {
   id          String   @id @default(cuid())
   name        String
   description String
   duration    String
   priceCents  Int?
+  /// Cupo total por salida cuando se ofrecen reservas online. Incluye las ventas de oficina.
+  onlineCapacity Int?
   currency    String   @default("ARS")
   isPublished Boolean  @default(false)
   photos      ExcursionPhoto[]
@@ -1367,6 +1369,8 @@ model ExcursionDeparture {
 /// Venta de una excursión (issue #110). El cliente pidió que la planilla de la excursión tenga la
 /// misma forma que la orden de servicio del chofer, con la columna «Derivado por».
 model ExcursionBooking {
+  onlineTravelerId String?
+  onlineTraveler   TravelerAccount? @relation(fields: [onlineTravelerId], references: [googleSub], onDelete: SetNull)
   operatingDriverId  String?
   operatingDriver    User?     @relation(fields: [operatingDriverId], references: [id], onDelete: SetNull)
   operatingVehicleId String?
@@ -1404,6 +1408,7 @@ model ExcursionBooking {
 
   @@index([departureAt])
   @@index([excursionId, departureAt])
+  @@index([onlineTravelerId])
   @@index([paidAt])
 }
 
@@ -1664,6 +1669,7 @@ model TravelerAccount {
   createdAt     DateTime @default(now())
   hostedEmail   Boolean
   claims        TravelerClaim[]
+  excursionBookings ExcursionBooking[]
   sessions      TravelerSession[]
 }
 
