@@ -285,6 +285,20 @@ test("en una recorrida con dos trafics, la hoja del chofer se elige por combi", 
   await expect(centro).toBeChecked();
   await expect(lago).toBeChecked();
   for (const fila of [centro, lago]) await expect(fila).toHaveAccessibleName(new RegExp(`${primero.number} \\+ ${segundo.number}.* 8 pasajeros`));
+  const viewport = page.viewportSize()!;
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(centro).toHaveCSS("width", "20px");
+    await expect(centro).toHaveCSS("height", "20px");
+    const gap = await centro.evaluate(input => {
+      const text = input.nextElementSibling!.getBoundingClientRect();
+      return text.left - input.getBoundingClientRect().right;
+    });
+    expect(gap).toBeGreaterThanOrEqual(6);
+    expect(gap).toBeLessThanOrEqual(12);
+    expect(await modal.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await page.setViewportSize(viewport);
   await page.screenshot({ path: "/tmp/araucana-hoja-por-combi.png" });
 
   // Sólo la del lago: abre la orden de esa trafic, con gente de los dos vuelos.
