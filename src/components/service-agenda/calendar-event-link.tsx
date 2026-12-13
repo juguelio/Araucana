@@ -62,18 +62,21 @@ function DailyRoute({ plan, title, onCrewChange }: {
 function EventDetails({ data, onCrewChange, close }: {
   data: CalendarEvent; onCrewChange: (open: boolean) => void; close: () => void;
 }) {
+  const sale = data.actions?.find(action => action.kind === "reservation");
+  const actions = data.actions?.filter(action => action.kind !== "reservation");
   return <>
     <div className={styles.summary}>
       <span><Icon name="calendar" /><time>{data.date}</time></span>
       <span><Icon name="time" />{data.time}</span>
-      {data.passengers !== undefined && <span><Icon name="people" />
-        {data.passengers === null ? "Pasajeros sin informar" : data.passengers + (data.passengers === 1 ? " pasajero" : " pasajeros")}
+      {(data.passengers !== undefined || sale) && <span>
+        {data.passengers !== undefined && <span><Icon name="people" />
+          {data.passengers === null ? "Pasajeros sin informar" : data.passengers + (data.passengers === 1 ? " pasajero" : " pasajeros")}
+        </span>}
+        {sale && <ReservationPlus href={sale.href} label={sale.label} onNavigate={close} />}
       </span>}
     </div>
-    {data.actions?.length ? <div className={styles.actions}>
-      {data.actions.map(action => action.kind === "reservation"
-        ? <ReservationPlus key={action.href} href={action.href} label={action.label} onNavigate={close} />
-        : <Link key={action.href} href={action.href} prefetch={false} onNavigate={close}>{action.label}</Link>)}
+    {actions?.length ? <div className={styles.actions}>
+      {actions.map(action => <Link key={action.href} href={action.href} prefetch={false} onNavigate={close}>{action.label}</Link>)}
     </div> : null}
     {data.alerts.map(({ label, text }, i) => <div key={i} className={styles.alert}><strong>{label}</strong><p>{text}</p></div>)}
     {(data.contact || data.phone) && <div className={styles.contact}>

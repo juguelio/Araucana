@@ -263,6 +263,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
           <span className="flight-pax">
             <strong>{comunes}</strong>
             <span className="muted">{cupo.compartida ? " pax en este vuelo" : cupo.naves === 0 ? " pax · nave por asignar" : `/${cupo.capacidad} lugares${privadas.length ? " compartidos" : ""}`}</span>
+            <ReservarVuelo flight={v} />
           </span>
         </div>
 
@@ -290,7 +291,6 @@ export default async function AirportPage({ searchParams }: PageProps) {
             un renglón de datos (combi, recorrida, origen) y uno de acciones del mismo tamaño. */}
         <div className="flight-foot">
           <div className="flight-info">
-          <ReservarVuelo flight={v} />
           {faltanCombis ? <span className="pill pill-alerta pill-combi">falta combi</span> : null}
           {cupo.compartida && <span className={cupo.faltan ? "pill pill-alerta" : "muted"}>
             Recorrida · {cupo.ocupados} pax · {cupo.lugaresAsignados} lugares asignados

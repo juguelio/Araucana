@@ -94,7 +94,7 @@ test("Boletería muestra el listado completo, filtra por terminal y conserva el 
   await expect(list.locator("[data-schedule]")).toHaveCount(1);
   await expect(list.locator('[data-date="2020-12-31"]')).toContainText("23:45");
   await expect(list).toContainText("0 lugares a la venta");
-  await expect(list.getByRole("link", { name: "Vender", exact: true })).toHaveCount(0);
+  await expect(list.locator("[data-reservation-plus]")).toHaveCount(0);
   await list.getByText("Próximos", { exact: true }).click();
   await expect(list.locator('[data-date="2020-12-31"]')).toHaveCount(0);
   await list.getByLabel("Filtros", { exact: true }).click();
@@ -177,6 +177,10 @@ test("el celular abre la salida del chofer con toda la flota y vende el horario 
   await page.getByRole("region", { name: "Agenda del mes" }).getByRole("link", { name: /16:20/ }).click();
   const plus = dialog.getByRole("link", { name: "Vender pasaje" });
   await expect(plus).toHaveText("+");
+  const passengers = (await dialog.getByText("0 pasajeros", { exact: true }).boundingBox())!;
+  const button = (await plus.boundingBox())!;
+  expect(button.x).toBeGreaterThanOrEqual(passengers.x + passengers.width);
+  expect(button.y + button.height / 2).toBeCloseTo(passengers.y + passengers.height / 2, 0);
   await plus.click();
   await expect(page).toHaveURL(/reservas\/nueva\?servicio=regular/);
   await expect(page.locator('input[name="scheduleId"]')).toHaveValue(sid("segunda"));
@@ -209,7 +213,7 @@ test("secretaría puede vender y ver la planilla sin opciones de edición ni asi
   await expect(page.getByRole("navigation", { name: "Servicio público" }).getByText("Rutas")).toHaveCount(0);
   const list = page.getByRole("region", { name: "Salidas del día" });
   await expect(list.locator("[data-schedule]")).toHaveCount(3);
-  await list.locator('[data-schedule="' + sid("ida") + '"]').getByRole("link", { name: /07:25/ }).click();
+  await list.locator('[data-schedule="' + sid("ida") + '"]').getByRole("link", { name: /^07:25/ }).click();
   const dialog = page.getByRole("dialog", { name: route });
   await expect(dialog.getByRole("link", { name: "Vender pasaje" })).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Hoja del chofer" })).toHaveAttribute("href", /\/planilla$/);
@@ -218,4 +222,14 @@ test("secretaría puede vender y ver la planilla sin opciones de edición ni asi
   for (const id of [sid("oculta0"), sid("oculta1"), sid("oculta2")]) {
     expect((await page.request.get(base + "/" + id + "/detalle")).status()).toBe(404);
   }
+});
+
+
+test("el + del listado abre la venta con la salida elegida", async ({ page }) => {
+  await page.goto(base + "?fecha=" + date);
+  const row = page.locator('[data-schedule="' + sid("segunda") + '"]');
+  const plus = row.getByRole("link", { name: /Vender pasaje.*16:20/ });
+  await expect(plus).toHaveText("+");
+  await plus.click();
+  await expect(page.locator('input[name="scheduleId"]')).toHaveValue(sid("segunda"));
 });

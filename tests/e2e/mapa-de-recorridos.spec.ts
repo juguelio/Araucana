@@ -203,6 +203,18 @@ test("cada asignación del mapa llega al servicio elegido", async ({ page }) => 
     expect(await db.chapelcoRun.findFirst({ where: { operationDay: { routeId: chapelco.id } }, include: { vehicleDuty: true } }))
       .toMatchObject({ ascentSlot: "08:30", vehicleDuty: { vehicleId: vans[2], driverId } });
     expect(await db.schedule.findFirst({ where: { routeId } })).toMatchObject({ vehicleId: vans[3], driverId });
+
+    await page.goto(`/admin/salidas-del-dia?date=${day}`);
+    const flightRow = page.locator(`#vuelo-${flight.id}`);
+    const plus = flightRow.getByRole("link", { name: /Nueva reserva para/ });
+    await expect(plus).toHaveCount(1);
+    const query = new URL(await plus.getAttribute("href") as string, page.url()).searchParams;
+    expect(Object.fromEntries(query)).toMatchObject({ servicio: "aeropuerto", date: day, vuelo: flight.id, sentido: flight.direction });
+    const removeBox = await flightRow.getByRole("button", { name: /Quitar/ }).last().boundingBox();
+    const plusBox = await plus.boundingBox();
+    expect(plusBox!.y).toBeGreaterThanOrEqual(removeBox!.y + removeBox!.height);
+    expect(Math.abs(plusBox!.x + plusBox!.width / 2 - removeBox!.x - removeBox!.width / 2)).toBeLessThan(5);
+    await expect(page.locator('.sd-row[data-area="RUTA"] [data-reservation-plus]')).toHaveAttribute("href", new RegExp("salida=" + scheduleId));
   } finally {
     await db.schedule.updateMany({ where: { routeId }, data: { vehicleId, driverId: null } });
     await db.reservation.deleteMany({ where: { passengerId: passenger.id } });

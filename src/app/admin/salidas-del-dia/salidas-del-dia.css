@@ -97,7 +97,10 @@
 .sd-unit-name { margin: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sd-unit-name .muted { font-size: 12px; }
 .sd-driver { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin: 0; }
-.sd-remove { margin: 0; }
+.sd-remove { margin: 0; grid-column: -2 / -1; grid-row: 1; min-width: 42px; text-align: center; }
+.sd-assign > .inline-actions { display: flex; align-items: center; flex-wrap: wrap; }
+.sd-sale { display: inline-flex; justify-content: center; min-width: 42px; margin-left: auto; }
+.sd-sale + .sd-sale { margin-left: 0; }
 .sd-remove .text-button { padding: 4px 2px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .sd-remove .text-button:hover { text-decoration: underline; }
 .sd-units form .inline-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin: 0; padding: 0; border: 0; }
@@ -129,7 +132,7 @@
   .sd-crew { grid-template-columns: minmax(0, 1fr); }
   .sd-crew .ghost-button { width: 100%; }
   .sd-unit { grid-template-columns: minmax(0, 1fr) auto; }
-  .sd-unit .sd-driver { grid-column: 1 / -1; grid-row: 2; }
+  .sd-unit > span, .sd-unit .sd-driver { grid-column: 1 / -1; grid-row: 2; }
 }
 
 /* ── Más flexibilidad: varias unidades por ruta, sumar/quitar, crear desde el tablero ─────────── */

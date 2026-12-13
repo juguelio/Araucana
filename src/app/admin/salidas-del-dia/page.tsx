@@ -1,3 +1,7 @@
+import { ReservarVuelo } from "../aeropuerto/reservar-vuelo";
+import { scheduleSaleHref } from "../servicio-publico/view";
+import { ReservationPlus } from "@/components/service-agenda/reservation-plus";
+import { listAdminSchedules } from "@/lib/booking/repository";
 import { DayToolbar } from "@/components/service-agenda/day-toolbar";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
@@ -74,7 +78,7 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
     );
   }
   const requestedFilter = boardFilter(params?.falta);
-  const [data, vehicles, drivers, routes, occupations] = await Promise.all([
+  const [data, vehicles, drivers, routes, occupations, bookable] = await Promise.all([
     loadBoardRange(dateKey, dateKey),
     prisma.vehicle.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { ...VEHICLE_SELECT, internalNumber: true, licensePlate: true } }),
     prisma.user.findMany({ where: { role: "DRIVER", isActive: true }, orderBy: [{ name: "asc" }, { email: "asc" }], select: DRIVER_SELECT }),
@@ -83,7 +87,8 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
       where: { bookingMode: { notIn: ["AIRPORT", CHAPELCO_BOOKING_MODE] } },
       orderBy: [{ isActive: "desc" }, { from: "asc" }, { to: "asc" }],
       select: { id: true, from: true, to: true, isActive: true, durationMin: true }
-    }), cargarOcupacionDelDia(dateKey)
+    }), cargarOcupacionDelDia(dateKey),
+    listAdminSchedules({ date: dateKey, bookableOnly: true, excludeAirport: true })
   ]);
 
   const { schedules, specialTrips } = data;
@@ -103,8 +108,12 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
   const routeOptions = routes.map(route => ({ id: route.id, label: `${route.from} → ${route.to}${route.isActive ? "" : " (inactiva)"}` }));
   const dayHref = (key: string) => `/admin/salidas-del-dia?date=${key}${falta ? `&falta=${falta}` : ""}`;
 
+  const flightsById = new Map(data.flights.map(flight => [flight.id, flight]));
+  const sales = new Map(bookable.filter(s => s.availableSeats > 0 && s.bookingMode !== "CHAPELCO")
+    .map(s => [s.id, scheduleSaleHref(s.id, s.from, s.to, dateKey)]));
   const specialTripsById = new Map(specialTrips.map(trip => [trip.id, trip]));
   const renderRow = (row: BoardRow) => {
+    const flight = row.area === "AEROPUERTO" ? flightsById.get(row.serviceId) : undefined;
     const specialTrip = row.area === "ESPECIAL" ? specialTripsById.get(row.serviceId) : undefined;
     return (
     <li
@@ -146,10 +155,10 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
 
       <div className="sd-assign">
         {row.units.map(unit => <div key={unit.id} className="sd-unit">
-          <strong>{unit.vehicleName}</strong> · {unit.driverName ?? "Sin chofer"} · {unit.seats} lug.
+          <strong>{unit.vehicleName}</strong><span> · {unit.driverName ?? "Sin chofer"} · {unit.seats} lug.
           {unit.from && unit.to && <small>{unit.from.toLocaleString("es-AR", { timeZone: "America/Argentina/Salta" })} → {unit.to.toLocaleString("es-AR", { timeZone: "America/Argentina/Salta" })}</small>}
           {unit.editHref && <Link href={unit.editHref}>Editar</Link>}
-          {unit.status && <small>{unit.status}</small>}
+          {unit.status && <small>{unit.status}</small>}</span>
           {(row.area !== "RUTA" || (canEditRoutes && unit.removable)) && <form className="sd-remove" action={row.area === "RUTA" ? removeBoardScheduleAction
             : row.area === "AEROPUERTO" ? removeAssignmentAction : row.area === "CHAPELCO" ? releaseChapelcoVehicle : removeSpecialVehicleAction}>
             <input type="hidden" name="id" value={unit.id} /><input type="hidden" name="kind" value={unit.unitKind ?? ""} />
@@ -168,6 +177,13 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
               vehicle: { id: u.vehicleId, label: u.vehicleName }, driver: u.driverId ? { id: u.driverId, label: u.driverName ?? "Chofer" } : null })) }} />}
 
           {specialTrip && <TripCancellation tripId={specialTrip.id} version={specialTrip.updatedAt.toISOString()} client={specialTrip.client} />}
+          {flight && <span className="sd-sale"><ReservarVuelo flight={flight} /></span>}
+          {row.area === "RUTA" && row.units.map(unit => {
+            const href = unit.unitKind === "PRIMARY" && sales.get(unit.id);
+            return href ? <span key={unit.id} className="sd-sale">
+              <ReservationPlus href={href} label={`Nueva reserva para ${row.title} · ${unit.vehicleName}`} />
+            </span> : null;
+          })}
         </div>
       </div>
     </li>

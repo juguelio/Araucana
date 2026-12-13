@@ -76,7 +76,7 @@ html:has(.dialog[open]) { overflow: hidden; }
 .summary svg { color: var(--primary); }
 .summary time::first-letter { text-transform: uppercase; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 14px 0 0; }
-.content .actions a:where(:not([data-reservation-plus])) { padding-block: 7px; }
+.content .actions a { padding-block: 7px; }
 .contact { gap: 4px 14px; padding: 14px 0; }
 .contact span, .content dt, .content small { color: var(--ink-soft); font-size: 13px; }
 .content a:where(:not([data-reservation-plus])), .error button { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
@@ -173,7 +173,7 @@ html:has(.dialog[open]) { overflow: hidden; }
   .panel h2 { font-size: 23px; }
   .content { padding: 0 16px; }
   .summary { margin: 0 -16px; padding: 12px 16px; gap: 7px 16px; font-size: 13px; }
-  .summary span:first-child { flex-basis: 100%; }
+  .summary > span:first-child { flex-basis: 100%; }
   .contact { column-gap: 10px; }
   .contact span { flex-basis: 100%; }
   .route li { grid-template-columns: 78px minmax(0, 1fr); padding: 9px 10px; gap: 3px 8px; align-items: start; }

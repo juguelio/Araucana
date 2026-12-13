@@ -7,6 +7,7 @@ import { tituloMes } from "@/components/service-agenda/calendar";
 import { CalendarEventLink } from "@/components/service-agenda/calendar-event-link";
 import { DriverGroup } from "@/components/service-agenda/driver-group";
 import { DriverMonth } from "@/components/service-agenda/driver-month";
+import { ReservationPlus } from "@/components/service-agenda/reservation-plus";
 import { MonthGrid } from "@/components/service-agenda/month-grid";
 import { fullDate } from "@/lib/admin/calendar-event";
 import type { calendarMonth } from "@/lib/admin/monthly-calendar";
@@ -93,7 +94,7 @@ function DepartureRow({ row, date, today, admin, inMonth }: {
       </MenuFila>
     </div>
     <div className={styles.sale}>
-      {sale ? <Link href={sale} prefetch={false} className={styles.sell}>Vender</Link> :
+      {sale ? <ReservationPlus href={sale} label={`Vender pasaje · ${row.recorrido} · ${row.hora}`} /> :
         <span>{row.vendible && !row.libres ? "Completa" : "Venta cerrada"}</span>}
     </div>
   </div>;

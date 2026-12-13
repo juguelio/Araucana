@@ -113,7 +113,10 @@ export async function DetalleVuelo({ id, mes, panel, notice, connection }: {
     <div className="airport-month-flight-heading">
       <AirlineBadge code={airline} /><strong>{airlineName(airline) ?? "Aerolínea sin identificar"}</strong>
       <span className="airport-direction-badge" data-direction={flight.direction}>{departure ? "OUT · Salida" : "IN · Llegada"}</span>
-      <strong>{statusLabel(flight.status)}</strong>
+      <span className="airport-flight-status">
+        <strong>{statusLabel(flight.status)}</strong>
+        <ReservarVuelo flight={flight} />
+      </span>
     </div>
     <div className="airport-flight-summary">
       <strong>{aeropuertoLabel(extremoDelVuelo(flight))} · Programado {localInput(flight.scheduledAt).replace("T", " ")}</strong>
@@ -132,7 +135,6 @@ export async function DetalleVuelo({ id, mes, panel, notice, connection }: {
     </div>
     <div className="form-actions">
       <a className="button" href={hojaDelChoferHref(date, [id])} target="_blank" rel="noreferrer">Hoja del chofer ↗</a>
-      <ReservarVuelo flight={flight} />
       <Link className="ghost-button" prefetch={false} href={`/admin/aeropuerto?date=${date}#vuelo-${id}`}>Ver en Día</Link>
     </div>
     <nav className="flights-filters airport-flight-tabs" aria-label="Administrar vuelo">

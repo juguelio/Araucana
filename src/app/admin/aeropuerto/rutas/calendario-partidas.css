@@ -24,6 +24,7 @@
 .airport-month-number, .airport-month-code { overflow: hidden; text-overflow: ellipsis; }
 .airport-month-flight .airport-direction-badge { flex: none; margin: 0; padding: 0; font-size: .65rem; background: none; }
 .airport-month-flight .airline-badge { border-radius: 4px; font-size: 8px; }
+.airport-flight-status { display: inline-flex; align-items: center; gap: 8px; }
 .airport-month-flight-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .airport-direction-badge { justify-self: start; margin-block: 2px; padding: 2px 6px; border-radius: 4px; font-size: .75rem; font-weight: 700; line-height: 1.25; }
 .airport-direction-badge[data-direction="ARRIVAL"] { color: #16553d; background: #dff4e9; }

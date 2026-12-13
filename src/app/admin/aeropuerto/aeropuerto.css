@@ -5,13 +5,25 @@
    encabezado de un renglón, datos de un renglón y acciones de un renglón. Estilos propios de la pantalla. */
 
 /* Encabezado: un solo renglón; la aerolínea se recorta en vez de partirse. */
-.aero-tablero .flight-main { grid-template-columns: 78px minmax(0, 1fr) auto auto; }
+.aero-tablero .flight-main { grid-template-areas: "time id estado pax"; grid-template-columns: 78px minmax(0, 1fr) auto auto; }
 /* «13:25 estima» en un renglón: antes partía en dos y esa tarjeta salía más alta. */
 .aero-tablero .flight-estima { white-space: nowrap; letter-spacing: .02em; }
 .aero-tablero .flight-id > span { overflow: hidden; }
 .aero-tablero .flight-id strong { line-height: 1.2; }
 .aero-tablero .flight-airline { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.aero-tablero .flight-pax { white-space: nowrap; }
+.aero-tablero .flight-pax { flex-wrap: nowrap; justify-self: end; }
+@container (max-width: 560px) {
+  .aero-tablero .flight-card .flight-main {
+    grid-template-columns: 58px minmax(0, 1fr) auto;
+    grid-template-areas: "time id pax" "estado estado pax";
+    gap: 6px 8px;
+  }
+  .aero-tablero .flight-time { grid-area: time; }
+  .aero-tablero .flight-id { grid-area: id; }
+  .aero-tablero .pill-estado { grid-area: estado; justify-self: start; }
+  .aero-tablero .flight-pax { grid-area: pax; align-self: start; }
+  .aero-tablero .flight-pax .muted { max-width: 8ch; }
+}
 .aero-tablero .flight-card .error { margin: 0; font-size: 13px; }
 
 /* Pie: datos a la izquierda, acciones a la derecha cuando entran; si no, uno debajo del otro. */
@@ -117,7 +129,6 @@
   .flights-summary { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .flights-summary > div { grid-column: span 2; }
   .flights-summary > div:nth-child(n+4) { grid-column: span 3; }
-  .aero-tablero .flight-main { grid-template-columns: 58px minmax(0, 1fr); }
   .aero-tablero .flight-card-actions { justify-content: stretch; }
   .aero-tablero .flight-card-actions > * { flex: 1 1 0; }
   .aero-tablero .flight-card-actions .ghost-button,

@@ -60,6 +60,25 @@ for (const direction of directions) {
       const container = monthly ? page.getByRole("dialog") : page.locator(`#vuelo-${flight.id}`);
       const plus = container.getByRole("link", { name: "Nueva reserva para " + flight.number });
       await expect(plus).toHaveText("+");
+      if (monthly) {
+        for (const width of [1280, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          const status = (await container.locator(".airport-flight-status strong").boundingBox())!;
+          const button = (await plus.boundingBox())!;
+          expect(button.x).toBeGreaterThanOrEqual(status.x + status.width);
+          expect(button.y + button.height / 2).toBeCloseTo(status.y + status.height / 2, 0);
+        }
+      } else {
+        for (const width of [1280, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          const header = (await container.locator(".flight-main").boundingBox())!;
+          const seats = (await container.locator(".flight-pax .muted").boundingBox())!;
+          const button = (await plus.boundingBox())!;
+          expect(button.x).toBeGreaterThanOrEqual(seats.x + seats.width);
+          expect(button.y).toBeLessThan(seats.y + seats.height);
+          expect(button.x + button.width).toBeCloseTo(header.x + header.width, 0);
+        }
+      }
       await plus.click();
       await expect(page).toHaveURL(/admin\/reservas\/nueva/);
       const params = new URL(page.url()).searchParams;

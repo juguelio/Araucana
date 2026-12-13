@@ -48,13 +48,15 @@ export function publicHref(filters: PublicFilters, changes: Partial<PublicFilter
   return (month ? monthPath : base) + (query.size ? "?" + query : "");
 }
 
+export function scheduleSaleHref(salida: string, desde: string, hacia: string, date: string) {
+  return "/admin/reservas/nueva?" + new URLSearchParams({ servicio: "regular", desde, hacia, date, salida });
+}
+
 export function departureLinks(row: SalidaDeTerminal, date: string, admin: boolean) {
   const route = "/admin/rutas/" + row.routeId + "/salidas";
   const record = route + "/" + row.id;
   const sheet = record + "/planilla";
-  const sale = row.vendible && row.libres > 0 ? "/admin/reservas/nueva?" + new URLSearchParams({
-    servicio: "regular", desde: row.desde, hacia: row.hacia, date, salida: row.id
-  }) : null;
+  const sale = row.vendible && row.libres > 0 ? scheduleSaleHref(row.id, row.desde, row.hacia, date) : null;
   return { route, record, sheet, sale, href: admin ? record : sheet, detailHref: base + "/" + row.id + "/detalle" };
 }
 
