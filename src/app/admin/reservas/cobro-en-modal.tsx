@@ -68,9 +68,9 @@ export function CobroEnModal({ base, permiteAgrupar, otroTramo, listQuery, valid
           <li key={row.code}><ReservaElegida row={row} /><button type="button" className="ghost-button" disabled={pending}
             aria-label={"Agregar reserva " + row.shortCode} title="Agregar reserva" onClick={() => agregar(row)}>+</button></li>
         )}</ul> : <small role="status">{resultado.error ? "Falló la búsqueda. Volvé a escribir el nombre o código." : "Sin reservas pendientes que coincidan en " + base.currency + "."}</small>)}
-      {grupo && <><ul aria-label="Reservas incluidas en el pago">{seleccion.map((row, index) =>
-        <li key={row.code}><ReservaElegida row={row} />{index > 0 && <button type="button" className="ghost-button" disabled={pending}
-          aria-label={"Quitar reserva " + row.shortCode} onClick={() => quitar(row.code)}>Quitar</button>}</li>
+      {grupo && <><ul aria-label="Reservas agregadas al pago">{otras.map(row =>
+        <li key={row.code}><ReservaElegida row={row} /><button type="button" className="ghost-button" disabled={pending}
+          aria-label={"Quitar reserva " + row.shortCode} onClick={() => quitar(row.code)}>Quitar</button></li>
       )}</ul><strong aria-live="polite">Total de {seleccion.length} reservas · {formatPrice(total, base.currency)}</strong></>}
     </section>}
     {!grupo && validar ? validar : <form className="reservas-modal-form reservas-registro-pago" onSubmit={event => {

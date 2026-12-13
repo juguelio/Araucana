@@ -93,6 +93,11 @@ test("Por cobrar busca por pasajero o código y registra las reservas elegidas d
   }
   await modal.getByLabel("Referencia (opcional)").fill("COBRO-MODAL");
   await agregar(second.shortCode).click();
+  const agregadas = modal.getByRole("list", { name: "Reservas agregadas al pago" });
+  await expect(agregadas.getByRole("listitem")).toHaveCount(1);
+  await expect(agregadas.getByRole("button", { name: "Quitar reserva " + formatShortCode(second.shortCode) })).toBeVisible();
+  await expect(modal.getByText(formatShortCode(first.shortCode), { exact: false })).toHaveCount(1);
+  await expect(modal.getByText(/Total de 2 reservas.*70\.000/)).toBeVisible();
   await buscar.fill("Prueba Jose " + apellidoExtra);
   await agregar(tercero.shortCode).click();
   await buscar.fill(quitada.shortCode.toLowerCase());
@@ -100,7 +105,8 @@ test("Por cobrar busca por pasajero o código y registra las reservas elegidas d
   await modal.getByRole("button", { name: "Quitar reserva " + formatShortCode(quitada.shortCode) }).click();
   await buscar.fill(second.shortCode);
   await expect(modal.getByText(/Sin reservas pendientes/)).toBeVisible();
-  await expect(modal.getByRole("list", { name: "Reservas incluidas en el pago" }).getByRole("listitem")).toHaveCount(3);
+  await expect(agregadas.getByRole("listitem")).toHaveCount(2);
+  await expect(agregadas.getByRole("button", { name: /Quitar reserva/ })).toHaveCount(2);
   await expect(modal.getByText(/Total de 3 reservas.*95\.000/)).toBeVisible();
   await expect(modal.getByLabel("Referencia (opcional)")).toHaveValue("COBRO-MODAL");
   expect(new URL(page.url()).searchParams.get("code")).toBe(first.code);
