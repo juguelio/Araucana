@@ -1,7 +1,9 @@
+import { FinDeLista } from "./scroll-continuo";
 import Link from "next/link";
 import "./pagination.css";
 
 type PaginadorProps = {
+  superior?: boolean;
   page: number;
   totalPages: number;
   total: number;
@@ -39,6 +41,7 @@ function paginasVisibles(page: number, totalPages: number): Array<number | "…"
  * se puede pasar a ver más filas.
  */
 export function Paginador({
+  superior,
   page,
   totalPages,
   total,
@@ -55,7 +58,7 @@ export function Paginador({
   return (
     <nav className="pagination" aria-label={`Paginación de ${etiqueta}`}>
       {page > 1 ? (
-        <Link className="pagination-link" href={hrefPagina(1)} aria-label="Primera página">
+        <Link prefetch={false} className="pagination-link" href={hrefPagina(1)} aria-label="Primera página">
           « Primera
         </Link>
       ) : (
@@ -64,7 +67,7 @@ export function Paginador({
         </span>
       )}
       {page > 1 ? (
-        <Link className="pagination-link" href={hrefPagina(page - 1)} rel="prev">
+        <Link prefetch={false} className="pagination-link" href={hrefPagina(page - 1)} rel="prev">
           ← Anterior
         </Link>
       ) : (
@@ -84,7 +87,7 @@ export function Paginador({
                 {numero}
               </span>
             ) : (
-              <Link className="pagination-link" href={hrefPagina(numero)} key={numero}>
+              <Link prefetch={false} className="pagination-link" href={hrefPagina(numero)} key={numero}>
                 {numero}
               </Link>
             )
@@ -92,7 +95,7 @@ export function Paginador({
         </span>
       ) : null}
       {page < totalPages ? (
-        <Link className="pagination-link" href={hrefPagina(page + 1)} rel="next">
+        <Link prefetch={false} className="pagination-link" href={hrefPagina(page + 1)} rel="next">
           Siguiente →
         </Link>
       ) : (
@@ -101,7 +104,7 @@ export function Paginador({
         </span>
       )}
       {page < totalPages ? (
-        <Link className="pagination-link" href={hrefPagina(totalPages)} aria-label="Última página">
+        <Link prefetch={false} className="pagination-link" href={hrefPagina(totalPages)} aria-label="Última página">
           Última »
         </Link>
       ) : (
@@ -109,9 +112,8 @@ export function Paginador({
           Última »
         </span>
       )}
-      <span className="pagination-status">
-        Mostrando {desde}–{hasta} de {total} · página {page} de {totalPages}
-      </span>
+      <FinDeLista pagina={page} paginas={totalPages} siguiente={!superior && page < totalPages ? hrefPagina(page + 1) : undefined}
+        desde={desde} hasta={hasta} total={total} />
       {hayTamano ? (
         <span className="pagination-tamano">
           Filas por página{" "}
@@ -121,7 +123,7 @@ export function Paginador({
                 {tamano}
               </span>
             ) : (
-              <Link className="pagination-link" href={hrefTamano!(tamano)} key={tamano}>
+              <Link prefetch={false} className="pagination-link" href={hrefTamano!(tamano)} key={tamano}>
                 {tamano}
               </Link>
             )

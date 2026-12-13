@@ -1,3 +1,4 @@
+import { FilasContinuas, RangoContinuo } from "@/components/admin-list/scroll-continuo";
 import { DriverGroup } from "@/components/service-agenda/driver-group";
 import { ListPeriods } from "@/components/service-agenda/list-periods";
 import { TemporalField } from "@/components/temporal/temporal-field";
@@ -257,7 +258,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
       </div>
       <div className="vesp-resumen">
         <div><h2>{titulo}</h2>
-          <span>{count > porPagina ? `${desde}–${hasta} de ${count} viajes` : `${count} ${count === 1 ? "viaje" : "viajes"}`}</span>
+          <span>{count > porPagina ? <><RangoContinuo pagina={page} desde={desde} hasta={hasta} /> de {count} viajes</> : `${count} ${count === 1 ? "viaje" : "viajes"}`}</span>
         </div>
         <nav aria-label="Ordenar viajes">
           {COLUMNAS.map(columna => {
@@ -274,6 +275,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
         <p>Sin viajes para esta vista.</p>
         <Link href={byDriver ? `${base}?agrupar=chofer` : base}>Ver todos los viajes</Link>
       </div>}
+      <FilasContinuas pagina={page}>
       {grupos.map(grupo => <div className="vesp-grupo" key={grupo.items[0]?.id ?? grupo.clave}>
         {porMes && (grupos.length > 1 || filtroMes === null) && <h3>{etiquetaGrupo(grupo.fecha)}</h3>}
         <TripAgenda days={diasDelListado(grupo.items)} today={claveDia(hoy)} />
@@ -284,6 +286,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
           <TripAgenda days={diasDelListado(items)} today={claveDia(hoy)} />
         </DriverGroup>
       ))}
+      </FilasContinuas>
       <Paginador page={page} totalPages={totalPages} total={count} desde={desde} hasta={hasta}
         hrefPagina={(n) => url({ pagina: n > 1 ? String(n) : "" })} etiqueta="viajes" />
     </section>

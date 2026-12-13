@@ -1,3 +1,4 @@
+import { RangoContinuo } from "@/components/admin-list/scroll-continuo";
 import Link from "next/link";
 import { ConcesionesNav } from "@/components/concesiones-nav";
 import { ChipsDeFiltro, SelectorDeVista } from "@/components/modulo/modulo";
@@ -98,7 +99,7 @@ export function SchoolControls({ filters, today, month, days, total, totalPages,
     </MonthToolbar>}
     <div className={calendar.overview} id="listado-del-dia">
       <div className={calendar.totals} aria-live="polite">
-        <strong>{!showCounts && `${offset + 1}–${offset + size} de `}{total} {total === 1 ? "servicio" : "servicios"}</strong>
+        <strong>{!showCounts && <><RangoContinuo pagina={filters.pagina} desde={offset + 1} hasta={offset + size} /> de </>}{total} {total === 1 ? "servicio" : "servicios"}</strong>
         {fecha ? <Link className={styles.dateFilter} href={url({ fecha: null, pagina: 1 })} aria-label="Ver todas las fechas" title="Ver todas las fechas">
           {dayName.format(new Date(fecha))} ×
         </Link> : total > 0 && showCounts && <span>en {days.size} {days.size === 1 ? "día" : "días"}</span>}

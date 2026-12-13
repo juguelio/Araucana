@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
@@ -86,7 +87,7 @@ export default async function AuditPage({ searchParams }: AuditPageProps) {
               <th>Detalle</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody><FilasContinuas pagina={rango.page}>
             {rows.map((row) => {
               const lines = auditChangeLines(row.changes);
               const href = entityHref(row);
@@ -125,7 +126,7 @@ export default async function AuditPage({ searchParams }: AuditPageProps) {
             {rows.length === 0 ? (
               <tr><td colSpan={5}>{filtered ? "Ningún registro coincide con esos filtros." : "Todavía no hay registros de auditoría."}</td></tr>
             ) : null}
-          </tbody>
+          </FilasContinuas></tbody>
         </table>
       </div>
 

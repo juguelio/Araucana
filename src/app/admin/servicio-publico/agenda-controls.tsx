@@ -1,3 +1,4 @@
+import { RangoContinuo } from "@/components/admin-list/scroll-continuo";
 import Link from "next/link";
 import { ChipsDeFiltro, SelectorDeVista } from "@/components/modulo/modulo";
 import { tituloMes } from "@/components/service-agenda/calendar";
@@ -88,7 +89,7 @@ export function PublicControls({ filters, today, month, result }: Controls) {
     </MonthToolbar>}
     <div className={calendar.overview} id="listado-del-dia">
       <div className={calendar.totals} aria-live="polite">
-        <strong>{paged && (offset + 1) + "–" + (offset + size) + " de "}{departureCount(total)}</strong>
+        <strong>{paged && <><RangoContinuo pagina={filters.pagina} desde={offset + 1} hasta={offset + size} /> de </>}{departureCount(total)}</strong>
         {fecha ? <Link className={styles.dateFilter} href={url({ fecha: null, pagina: 1 })} aria-label="Ver todas las fechas">
           {dayName.format(new Date(fecha))} ×
         </Link> : total > 0 && !paged && <span>en {days.size} {days.size === 1 ? "día" : "días"}</span>}

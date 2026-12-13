@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { Paginador } from "@/components/admin-list/paginador";
@@ -77,7 +78,7 @@ export async function Respuestas({ seguimiento, atendidas, pagina, buscar, scope
       <button className="ghost-button">Buscar</button>{term && <Link href={scope ? path + "?" + new URLSearchParams({ tipo: scope.kind, ficha: scope.id }) : path}>Limpiar búsqueda</Link>}
     </form>}
     {reviews.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Pasajero y viaje</th><th>Evaluación</th><th>{seguimiento ? "Seguimiento" : "Beneficio"}</th></tr></thead>
-      <tbody>{reviews.map(r => {
+      <tbody><FilasContinuas pagina={page}>{reviews.map(r => {
         const ride = r.reservation;
         const outing = r.excursionBooking;
         const booking = ride ?? outing;
@@ -103,7 +104,7 @@ export async function Respuestas({ seguimiento, atendidas, pagina, buscar, scope
             {phone && <a href={"tel:" + phone}>Llamar al pasajero</a>}
             <input type="hidden" name="id" value={r.id} /><input type="hidden" name="version" value={r.updatedAt.toISOString()} />
             <button className="ghost-button">Marcar atendida</button></form> : reward ? reward.percent + "% · " + status : "Sin promoción"}</td></tr>;
-      })}</tbody></table></div> : <p className="sv-empty">{seguimiento ? (atendidas ? "Todavía no se marcaron respuestas como atendidas." : "No quedan respuestas con puntajes bajos por atender.") : term ? "Ninguna reseña coincide con la búsqueda." : "Todavía no hay encuestas respondidas."}</p>}
+      })}</FilasContinuas></tbody></table></div> : <p className="sv-empty">{seguimiento ? (atendidas ? "Todavía no se marcaron respuestas como atendidas." : "No quedan respuestas con puntajes bajos por atender.") : term ? "Ninguna reseña coincide con la búsqueda." : "Todavía no hay encuestas respondidas."}</p>}
       <Paginador page={page} total={total} totalPages={pages} desde={skip + 1} hasta={Math.min(total, skip + 25)} etiqueta="respuestas"
         hrefPagina={p => path + "?vista=" + view + "&page=" + p + (scope ? "&" + new URLSearchParams({ tipo: scope.kind, ficha: scope.id }) : "") + (atendidas ? "&atendidas=1" : "") + (term ? "&buscar=" + encodeURIComponent(term) : "")} />
     </section>

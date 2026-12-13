@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import type { AppRole } from "@/lib/auth/roles";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
@@ -45,9 +46,9 @@ export async function CajaOficina({ user, rango, hoy, moneda, pagina }: {
       <section className={s.panel} aria-label="Cobros registrados">
         <header className={s.cabecera}><h2>Cobros registrados</h2><span>{resumen.moneda}</span></header>
         {cobros.total ? <table className={s.lista}><thead><tr><th>Hora</th><th>Operación</th><th>Medio</th><th>Importe</th></tr></thead>
-          <tbody>{cobros.items.map(m => <tr key={m.id}><td data-label="Hora">{m.hora || "—"}</td><th scope="row">
+          <tbody><FilasContinuas pagina={cobros.page}>{cobros.items.map(m => <tr key={m.id}><td data-label="Hora">{m.hora || "—"}</td><th scope="row">
             {m.href ? <Link href={m.href}>{m.concepto}</Link> : m.concepto}<small>{m.referencia}</small>
-          </th><td data-label="Medio">{MEDIO_LABELS[m.medio] ?? m.medio}</td><td>{plata(m.importe)}</td></tr>)}</tbody>
+          </th><td data-label="Medio">{MEDIO_LABELS[m.medio] ?? m.medio}</td><td>{plata(m.importe)}</td></tr>)}</FilasContinuas></tbody>
         </table> : <p className={s.vacio}>Sin cobros registrados para este día.</p>}
         <Paginador {...cobros} etiqueta="cobros" hrefPagina={pagina => enlaceCaja(rango.fecha, { ...seleccion, pagina })} />
       </section>

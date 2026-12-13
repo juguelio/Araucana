@@ -159,7 +159,14 @@ test("el listado conserva la página de viajes históricos al alternar día y ch
     await expect(page).toHaveURL(/vista=pasados/);
     await expect(page.locator("[data-trip]")).toHaveCount(50);
     const paginador = page.getByRole("navigation", { name: "Paginación de viajes" });
+    await paginador.scrollIntoViewIfNeeded();
+    await expect(page.locator("[data-trip]")).toHaveCount(52);
+    await expect(page.locator("[data-trip]").first()).toContainText("Viaje 01");
+    await expect(page.locator("[data-trip]").last()).toContainText("Viaje 52");
+    await paginador.getByRole("link", { name: "Primera página" }).click();
+    await expect(page.locator("[data-trip]")).toHaveCount(50);
     await paginador.getByRole("link", { name: /Siguiente/ }).click();
+    await expect(page.locator("[data-trip]")).toHaveCount(2);
     for (const agrupacion of ["Por chofer", "Por día"]) {
       await page.getByRole("link", { name: agrupacion, exact: true }).click();
       await expect(page.getByRole("link", { name: agrupacion, exact: true })).toHaveAttribute("aria-current", "page");

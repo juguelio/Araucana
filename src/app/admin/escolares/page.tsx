@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { Paginador } from "@/components/admin-list/paginador";
@@ -29,7 +30,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
     <section className={`${agenda.week} ${calendar.month} ${styles.screen}`} aria-label="Listado de Concesiones">
       <SchoolControls filters={filters} today={today} {...result} />
       <div role="region" aria-label={filters.fecha ? "Servicios del día" : "Servicios del listado"}>
-        <SchoolAgenda days={days} today={today} filters={filters} />
+        <FilasContinuas pagina={filters.pagina}><SchoolAgenda days={days} today={today} filters={filters} /></FilasContinuas>
       </div>
       <Paginador page={filters.pagina} totalPages={totalPages} total={total} desde={offset + 1} hasta={offset + size}
         hrefPagina={hrefPagina} etiqueta="Concesiones" />

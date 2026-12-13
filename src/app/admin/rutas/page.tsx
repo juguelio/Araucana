@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import Link from "next/link";
 import { ConfirmRemovalButton } from "@/components/confirm-removal-button";
 import { AdminShell } from "@/components/admin-shell";
@@ -119,7 +120,7 @@ export default async function AdminRoutesPage({ searchParams }: AdminRoutesPageP
             <th>Acciones</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody><FilasContinuas pagina={pagina.page}>
           {pagina.items.map((route) => {
             const avisoPrecio = route.isActive && route.priceCents <= 0;
             const avisoSalidas = route.isActive && route.scheduleCount === 0;
@@ -172,7 +173,7 @@ export default async function AdminRoutesPage({ searchParams }: AdminRoutesPageP
             </tr>
             );
           })}
-        </tbody>
+        </FilasContinuas></tbody>
       </table>
       </div>
       <Paginador {...pagina} hrefPagina={(n) => hrefDePagina(BASE, filtros, n)} etiqueta="rutas" />

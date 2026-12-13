@@ -1,6 +1,7 @@
 /* === Paginador de los listados del panel (`<Paginador>`) ===
    Nació en Reservas; ahora lo comparten todos los listados (issue #192). */
 .pagination {
+  overflow-anchor: none;
   display: flex;
   align-items: center;
   justify-content: space-between;

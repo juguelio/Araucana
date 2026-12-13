@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 /**
  * Listado de naves: los vencimientos se ven por unidad (alerta en la fila + detalle en un modal), ya
  * no en un bloque «Vencimientos de la flota» arriba de la tabla. La tabla se ordena por cualquier
- * columna y se pagina de a 20.
+ * columna y se carga por tandas.
  */
 if (!process.env.E2E_DATABASE_URL || process.env.E2E_ISOLATED_DATABASE !== "1") throw new Error("Requires isolated E2E database");
 if (!["localhost", "127.0.0.1"].includes(new URL(process.env.E2E_DATABASE_URL).hostname)) throw new Error("Local database only");
@@ -15,7 +15,7 @@ const suffix = randomUUID().slice(0, 8);
 const email = `naves-${suffix}@example.com`;
 const password = `Test-${suffix}`;
 const dias = (n: number) => new Date(Date.now() + n * 86400000);
-// 25 unidades: la tabla necesita dos páginas.
+// Con el tamaño inicial de 12 unidades hay tres páginas.
 const unidades = Array.from({ length: 25 }, (_, i) => ({
   id: `nave-${suffix}-${i}`,
   name: `Prueba ${suffix} ${i}`,
@@ -53,18 +53,23 @@ test.beforeEach(async ({ page }) => {
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
 });
 
-const filas = (page: import("@playwright/test").Page) => page.locator(".naves-tabla tbody tr");
+const filas = (page: import("@playwright/test").Page) => page.locator(".naves-lista > .naves-fila");
 
-test("ya no está el bloque de vencimientos de la flota y la tabla se pagina de a 20", async ({ page }) => {
-  await page.goto("/admin/naves");
+test("scroll continuo de naves carga únicamente desde el paginador inferior", async ({ page }) => {
+  await page.goto(`/admin/naves?q=${suffix}`);
   await expect(page.getByText("Vencimientos de la flota")).toHaveCount(0);
-  await expect(filas(page)).toHaveCount(20);
-  const paginador = page.getByRole("navigation", { name: "Paginación de naves" });
-  await expect(paginador).toContainText("página 1 de");
-  await paginador.getByRole("link", { name: "Siguiente →" }).click();
+  const nav = page.getByRole("navigation", { name: "Paginación de naves" });
+  await expect(nav).toHaveCount(2);
+  await expect(nav.first()).toBeInViewport();
+  await expect(filas(page)).toHaveCount(12);
+  await nav.last().scrollIntoViewIfNeeded();
+  await expect(filas(page)).toHaveCount(24);
+  await expect(nav.first()).toContainText("Mostrando 1–24 de 25");
   await expect(page).toHaveURL(/page=2/);
-  await expect(paginador).toContainText("página 2 de");
-  expect(await filas(page).count()).toBeGreaterThanOrEqual(5);
+  expect(new URL(page.url()).hash).toBe("");
+  await nav.last().scrollIntoViewIfNeeded();
+  await expect(filas(page)).toHaveCount(25);
+  await expect(nav.last()).toContainText("página 3 de 3");
 });
 
 test("cada nave tiene su alerta y su propio detalle de vencimientos", async ({ page }) => {

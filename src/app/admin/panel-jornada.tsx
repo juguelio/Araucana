@@ -12,6 +12,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
+import { useInicioContinuo } from "@/components/admin-list/scroll-continuo";
 import { Paginador } from "@/components/admin-list/paginador";
 import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
 import { ChipsDeFiltro } from "@/components/modulo/modulo";
@@ -205,11 +206,12 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
 
   // Al guardar, la acción vuelve al Panel con un aviso: la URL cambia y el selector se cierra.
   const query = useSearchParams().toString();
+  const desde = useInicioContinuo(pagina, 0);
   const queryPrevia = useRef(query);
   useEffect(() => {
-    if (queryPrevia.current !== query) setSeleccion(null);
+    if (queryPrevia.current !== query && !desde) setSeleccion(null);
     queryPrevia.current = query;
-  }, [query]);
+  }, [query, desde]);
 
   const porDia = useMemo(() => {
     const mapa = new Map<string, ServicioDeJornada[]>();
@@ -288,8 +290,10 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
     .sort((a, b) => primerServicio(a.id) - primerServicio(b.id) || a.label.localeCompare(b.label, "es"));
   const listado = paginar(filas, pagina, RECURSOS_POR_PAGINA);
 
+  const filasVisibles = desde ? filas.slice(desde - 1, listado.hasta) : listado.items;
+
   // Un turno de jornada completa ocupa la franja visible, sin forzar dos marcas de medianoche.
-  const enLinea = listado.items.flatMap((fila) => deLaFila(fila.id))
+  const enLinea = filasVisibles.flatMap((fila) => deLaFila(fila.id))
     .concat(porNave ? opciones.map(({ turno }) => turno.servicio) : [])
     .filter((s) => !s.sinHorario && s.turnoDeclarado !== "Jornada completa");
   const inicio = Math.max(0, Math.floor(Math.min(480, esHoy ? aLas : 480, ...enLinea.map((s) => minutosDelDia(dia, s.desde))) / DOS_HORAS) * DOS_HORAS);
@@ -398,14 +402,14 @@ export function PanelJornada({ vista, dia, area, recursos, busqueda, pagina, ser
         ? `${plural(listado.total, porServicio ? "servicio" : porNave ? "nave" : "chofer", etiquetaFilas)} para «${busqueda}».`
         : `Sin resultados para «${busqueda}» en esta vista.`}</p>}
       {!lineaDeTiempo && listado.total > 0 && <div className="panel-agenda-cabecera"><span>{porServicio ? "Servicio y equipo" : porNave ? "Nave y disponibilidad" : "Chofer y disponibilidad"}</span><span>Servicios de la jornada</span></div>}
-      {lineaDeTiempo && !!listado.items.length && <div className="panel-jornada-regla" style={estiloRegla}><strong>{porServicio ? "Servicio" : porNave ? "Nave" : "Chofer"}</strong>
+      {lineaDeTiempo && !!filasVisibles.length && <div className="panel-jornada-regla" style={estiloRegla}><strong>{porServicio ? "Servicio" : porNave ? "Nave" : "Chofer"}</strong>
         <span>{marcas.map((t) => <small key={t} data-borde={t === inicio ? "inicio" : t === fin ? "fin" : undefined} style={{ "--en": pos(t) } as CSSProperties}>{hora(t)}</small>)}
           {esHoy && aLas >= inicio && aLas <= fin && <b className="panel-jornada-ahora" aria-label={`Ahora, ${hora(aLas)}`}>{hora(aLas)}</b>}</span>
       </div>}
       <div className="panel-jornada-lineas" data-hoy={esHoy || undefined} style={estiloRegla}>
-        {listado.items.map((fila, indice) => {
+        {filasVisibles.map((fila, indice) => {
           const porTipo = porServicio ? servicioPorClave.get(fila.id) : undefined;
-          const cabeceraArea = porTipo && (indice === 0 || servicioPorClave.get(listado.items[indice - 1].id)?.area !== porTipo.area);
+          const cabeceraArea = porTipo && (indice === 0 || servicioPorClave.get(filasVisibles[indice - 1].id)?.area !== porTipo.area);
           const equipo = porTipo?.unidades.map((u) => [nombreNave.get(u.vehicleId), nombresDe(u)].filter(Boolean).join(" · ")).join(" / ");
           const nave = porNave ? flota.find((d) => d.nave.id === fila.id) : undefined;
           const ausencia = porNave ? undefined : ausentesHoy.get(fila.id);

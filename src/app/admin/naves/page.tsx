@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AdminShell } from "@/components/admin-shell";
@@ -285,7 +286,7 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
   );
   const paginacion = (ubicacion: "arriba" | "abajo") => (
     <div className="naves-paginacion" data-ubicacion={ubicacion}>
-      <Paginador
+      <Paginador superior={ubicacion === "arriba"}
         page={pagina.page}
         totalPages={pagina.totalPages}
         total={pagina.total}
@@ -420,7 +421,7 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
         <p className="naves-vacio">No hay naves con esos filtros.</p>
       ) : (
         <ul className="naves-lista">
-          {pagina.items.map((vehicle) => {
+          <FilasContinuas pagina={pagina.page}>{pagina.items.map((vehicle) => {
             const fila = porId.get(vehicle.id);
             if (!fila) return null;
             const { estado, alertas, enCurso, senal, proximo, proximoDia, serviciosHoy, kmActual, preventivo } = fila;
@@ -630,7 +631,7 @@ export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesP
                 </details>
               </li>
             );
-          })}
+          })}</FilasContinuas>
         </ul>
       )}
 

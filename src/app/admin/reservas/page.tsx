@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import type { ReactNode } from "react";
 import { MonedaDelCobro } from "@/components/moneda-del-cobro";
 import Link from "next/link";
@@ -568,7 +569,7 @@ export default async function AdminReservationsPage({ searchParams }: AdminReser
       </p>
 
       {reservations.length > 0 && <OrdenDeReservas orden={orden} filtros={filtros} />}
-      {agrupadasPorViaje ? agruparPorDia(reservations).map((grupo, indice) => {
+      <FilasContinuas pagina={page}>{agrupadasPorViaje ? agruparPorDia(reservations).map((grupo, indice) => {
         const { titulo, relativo } = encabezadoDelDia(grupo.dia, hoy);
         return (
           <section className="reservas-dia" key={`${grupo.dia ?? "sin-fecha"}-${indice}`} aria-label={titulo}>
@@ -579,7 +580,7 @@ export default async function AdminReservationsPage({ searchParams }: AdminReser
             <ul className="reservas-lista">{grupo.reservas.map(fila)}</ul>
           </section>
         );
-      }) : reservations.length > 0 && <ul className="reservas-lista" aria-label="Reservas">{reservations.map(fila)}</ul>}
+      }) : reservations.length > 0 && <ul className="reservas-lista" aria-label="Reservas">{reservations.map(fila)}</ul>}</FilasContinuas>
 
       <Paginador
         page={page}

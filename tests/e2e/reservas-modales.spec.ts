@@ -64,6 +64,38 @@ async function comprobarSinScroll(modal: Locator) {
     .toEqual({ vertical: 0, horizontal: 0 });
 }
 
+test("scroll continuo mantiene las acciones de reservas en ambas páginas y respeta el tamaño elegido", async ({ page }) => {
+  const { scheduleId, routeId, passengerId } = await db.reservation.findUniqueOrThrow({ where: { code: codes.pago } });
+  const extras = Array.from({ length: 12 }, () => ({
+    code: randomUUID(), shortCode: createReservationShortCode(), scheduleId, routeId, passengerId,
+    bookingMode: "SEATED", passengerCount: 1, status: "PENDING_PAYMENT", totalCents: 1500000
+  }));
+  await db.reservation.createMany({ data: extras });
+  try {
+    await page.goto(`/admin/reservas?scheduleId=${scheduleId}&pageSize=25`);
+    const rows = page.locator("li.reservas-fila");
+    const nav = page.getByRole("navigation", { name: "Paginación de reservas" });
+    await expect(rows).toHaveCount(25);
+    const first = await rows.first().locator(".reservas-fila-codigo").innerText();
+    await nav.scrollIntoViewIfNeeded();
+    const count = Object.keys(codes).length + extras.length;
+    await expect(rows).toHaveCount(count);
+    await expect(rows.first().locator(".reservas-fila-codigo")).toHaveText(first);
+    expect(new Set(await rows.locator(".reservas-fila-codigo").allTextContents()).size).toBe(count);
+    for (const row of [rows.first(), rows.last()]) {
+      await row.getByRole("button", { name: /Ver estado y pago/ }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
+    await nav.getByRole("link", { name: "50", exact: true }).click();
+    await expect(page).toHaveURL(/pageSize=50/);
+    await expect(rows).toHaveCount(count);
+    await expect(nav).toContainText("página 1 de 1");
+  } finally {
+    await db.reservation.deleteMany({ where: { code: { in: extras.map(r => r.code) } } });
+  }
+});
+
 test("el precio se edita desde la fila, conserva los filtros y actualiza el importe pendiente", async ({ page }) => {
   const row = await fila(page, codes.precio);
   const trigger = row.getByRole("button", { name: /^Editar precio/ });

@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import { cajaDeSueldos, pagosDelPeriodoSalarial } from "@/lib/accounting/pagos-de-sueldos";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
@@ -977,7 +978,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                 {setColumnasIngresos.has("monto") ? encabezadoIngreso("Monto", "monto") : null}
               </tr>
             </thead>
-            <tbody>
+            <tbody><FilasContinuas pagina={paginaIngresos.page}>
               {paginaIngresos.items.map((ingreso) => (
                 <tr key={ingreso.id}>
                   {setColumnasIngresos.has("fecha") ? <td data-label="Fecha" className="cont-c-fecha" title={formatDate(fechaDeIngresoEnPantalla(ingreso))}>{fechaCorta(fechaDeIngresoEnPantalla(ingreso))}</td> : null}
@@ -998,7 +999,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               {!paginaIngresos.items.length ? (
                 <tr><td className="muted" colSpan={Math.max(1, columnasIngresos.length)}>No hay ingresos para este período.</td></tr>
               ) : null}
-            </tbody>
+            </FilasContinuas></tbody>
           </table>
         </div>
         <Paginador
@@ -1122,7 +1123,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                   <th scope="col"><span className="sr-only">Acciones</span></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody><FilasContinuas pagina={paginaLiquidaciones.page}>
                 {paginaLiquidaciones.items.map((fila) => (
                   <tr key={fila.userId} data-estado={fila.estado}>
                     {setColumnasLiquidaciones.has("persona") ? (
@@ -1245,7 +1246,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                     </td>
                   </tr>
                 ))}
-              </tbody>
+              </FilasContinuas></tbody>
             </table>
           </div>
         ) : (
@@ -1387,7 +1388,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                 <th scope="col">Acciones</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody><FilasContinuas pagina={pagina.page}>
               {pagina.items.map((entry) => (
                 <tr key={entry.id}>
                   <td data-label="Fecha" className="cont-c-fecha" title={formatDate(entry.occurredAt)}>{fechaCorta(entry.occurredAt)}</td>
@@ -1434,7 +1435,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                   </td>
                 </tr>
               ) : null}
-            </tbody>
+            </FilasContinuas></tbody>
           </table>
         </div>
         <Paginador {...pagina} hrefPagina={(n) => hrefDePagina(BASE, params, n)} etiqueta="egresos" />

@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { Paginador } from "@/components/admin-list/paginador";
@@ -35,7 +36,7 @@ export async function PublicBoard({ params, monthly = false }: { params: PublicP
     <section className={`${agenda.week} ${calendar.month} ${styles.screen}`} aria-label={month ? "Mes de Servicio público" : "Listado de Servicio público"}>
       <PublicControls filters={filters} today={today} month={month} result={result} />
       {month ? <PublicMonth {...props} month={month} /> : <>
-        <PublicAgenda {...props} />
+        <FilasContinuas pagina={filters.pagina}><PublicAgenda {...props} /></FilasContinuas>
         <Paginador page={filters.pagina} totalPages={totalPages} total={total} desde={offset + 1} hasta={offset + size}
           hrefPagina={hrefPagina} etiqueta="Servicio público" />
       </>}

@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import Link from "next/link";
 import { Paginador } from "@/components/admin-list/paginador";
 import { leerPagina, paginar } from "@/lib/admin/list-order";
@@ -35,7 +36,7 @@ export async function PendientesPorServicio({ periodo, seleccionado, pagina }: {
     })}</ul>
     {abierto && <div className="cont-detalle-deuda"><header className="cont-seccion-cabeza">
       <h3>{serviciosDeCobro[abierto]} · {listado.total} pendientes</h3><Link className="table-link" href={href()}>Cerrar detalle</Link></header>
-      <ul className="cont-deudas">{listado.items.map((p, i) => {
+      <ul className="cont-deudas"><FilasContinuas pagina={listado.page}>{listado.items.map((p, i) => {
         const filtros = new URLSearchParams({ month: mes, pendientes: abierto });
         if (listado.page > 1) filtros.set("paginaCobros", String(listado.page));
         const contexto = p.accionReserva ? `?cobros=${encodeURIComponent(filtros.toString())}` : "";
@@ -47,7 +48,7 @@ export async function PendientesPorServicio({ periodo, seleccionado, pagina }: {
           {p.accionReserva === "cobrar" && <Link className="table-link" href={p.href + "/pago" + contexto}>Registrar pago</Link>}
           {p.accionReserva === "revisar" && <Link className="table-link" href={p.href + contexto + "#revisar-pago"}>Revisar comprobante</Link>}
         </div>}
-      </li>})}</ul>
+      </li>})}</FilasContinuas></ul>
       <Paginador page={listado.page} total={listado.total} totalPages={listado.totalPages} desde={listado.desde} hasta={listado.hasta}
         etiqueta="pendientes de cobro" hrefPagina={(n) => href(abierto, n)}/>
     </div>}

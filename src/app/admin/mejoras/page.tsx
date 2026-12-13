@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { Paginador } from "@/components/admin-list/paginador";
@@ -32,7 +33,7 @@ export default async function FeedbackTicketsPage({ searchParams }: { searchPara
         <h2>{reviewer ? "Todos los tickets" : "Mis tickets"}</h2>
         {tickets.length ? (
           <ul className="feedback-list">
-            {tickets.map((ticket) => (
+            <FilasContinuas pagina={page}>{tickets.map((ticket) => (
               <li key={ticket.id}>
                 <div className="feedback-list-main">
                   <Link className="feedback-title" href={feedbackTicketPath(ticket.id)}>{ticket.title}</Link>
@@ -44,7 +45,7 @@ export default async function FeedbackTicketsPage({ searchParams }: { searchPara
                 </div>
                 <span className="feedback-status" data-status={ticket.status}>{feedbackStatusLabels[ticket.status]}</span>
               </li>
-            ))}
+            ))}</FilasContinuas>
           </ul>
         ) : <p className="feedback-empty">Todavía no hay tickets.</p>}
       </section>

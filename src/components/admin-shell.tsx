@@ -1,3 +1,4 @@
+import { ScrollContinuo } from "./admin-list/scroll-continuo";
 import { NewReservation, type ReservationContext } from "./service-agenda/new-reservation";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -149,7 +150,7 @@ export function AdminShell({ reservationContext, children, title, eyebrow = "Ope
         </div>
         <AdminToast message={notice} />
         {isOfficeRole(role) && <NewReservation {...reservationContext} />}
-        {children}
+        <ScrollContinuo>{children}</ScrollContinuo>
       </section>
     </main>
   );

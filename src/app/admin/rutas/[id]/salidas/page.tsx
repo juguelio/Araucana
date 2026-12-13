@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
@@ -200,7 +201,7 @@ export default async function RouteSchedulesPage({ params, searchParams }: Route
           </div>
           {!groups.length && <div className={agenda.empty}>Todavía no hay salidas cargadas para esta ruta.</div>}
           <div className={agenda.agenda}>
-            {groups.map(({ date, items }) => <article key={items[0].id} className={agenda.day} data-date={date}>
+            <FilasContinuas pagina={rango.page}>{groups.map(({ date, items }) => <article key={items[0].id} className={agenda.day} data-date={date}>
               <AgendaDate date={date} today={today} count={`${items.length} ${items.length === 1 ? "salida" : "salidas"}`} />
               <div className={agenda.trips}>
                 {items.map(item => <div key={item.id} className={agenda.trip}>
@@ -216,7 +217,7 @@ export default async function RouteSchedulesPage({ params, searchParams }: Route
                   <span className="salidas-estado" data-status={item.status}><i className={calendar.dot} />{statusLabel(item.status)}</span>
                 </div>)}
               </div>
-            </article>)}
+            </article>)}</FilasContinuas>
           </div>
           <Paginador {...rango} hrefPagina={numero => hrefDePagina(base, urlParams, numero)} etiqueta="salidas de la ruta" />
         </> : <>

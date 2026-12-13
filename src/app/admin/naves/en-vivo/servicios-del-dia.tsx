@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { Paginador } from "@/components/admin-list/paginador";
@@ -74,9 +75,9 @@ export function ServiciosDelDia({
     if (numero > 1) query.set("page", String(numero));
     return `/admin/naves/en-vivo?${query.toString()}#srv-lista`;
   };
-  const paginador = (
+  const paginador = (superior: boolean) => (
     <div className="srv-paginacion">
-      <Paginador
+      <Paginador superior={superior}
         page={pagina.page}
         totalPages={pagina.totalPages}
         total={pagina.total}
@@ -165,10 +166,10 @@ export function ServiciosDelDia({
         </p>
       ) : (
         <>
-        {pagina.totalPages > 1 ? paginador : null}
+        {pagina.totalPages > 1 ? paginador(true) : null}
         <div id="srv-lista" className="srv-ancla" />
         <ul className="srv-lista">
-          {pagina.items.map((servicio) => (
+          <FilasContinuas pagina={pagina.page}>{pagina.items.map((servicio) => (
             <li key={servicio.id} className={`srv-fila ${NIVEL[servicio.nivel].clase}`}>
               <div className="srv-hora">
                 <strong>{hora(servicio.at)}</strong>
@@ -258,9 +259,9 @@ export function ServiciosDelDia({
                 ) : null}
               </div>
             </li>
-          ))}
+          ))}</FilasContinuas>
         </ul>
-        {pagina.totalPages > 1 ? paginador : null}
+        {pagina.totalPages > 1 ? paginador(false) : null}
         </>
       )}
 

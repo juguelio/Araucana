@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import Link from "next/link";
 import { Paginador } from "@/components/admin-list/paginador";
 import { paginar } from "@/lib/admin/list-order";
@@ -58,7 +59,7 @@ export function ListadoMovimientos({ filas, pagina, plata, abrirFichas, confirma
       <thead><tr><th>{porVuelo ? "Fecha de cobro" : "Fecha"}</th><th>{confirmadas || porVuelo ? "Reserva" : "Movimiento"}</th>
         {!porVuelo && <th>Servicio</th>}
         {!confirmadas && <><th>Medio</th><th>Registrado por</th></>}<th>Importe</th></tr></thead>
-      <tbody>{paginado.items.map(m => <tr key={m.tipo + m.id}>
+      <tbody><FilasContinuas pagina={paginado.page}>{paginado.items.map(m => <tr key={m.tipo + m.id}>
         <td data-label={porVuelo ? "Fecha de cobro" : "Fecha"}><time dateTime={m.fecha}>{fecha(m.fecha)} {m.hora}</time></td>
         <th scope="row">
           {abrirFichas && m.href ? <Link className={s.ficha} href={m.href} prefetch={false}>{m.concepto}</Link> : m.concepto}
@@ -69,7 +70,7 @@ export function ListadoMovimientos({ filas, pagina, plata, abrirFichas, confirma
           {m.medioOriginal && (m.medio === SIN_MEDIO || m.medio === "OTHER") && <small>{m.medioOriginal}</small>}</span></td>
           <td data-label="Registrado por">{m.cobrador?.tipo === "oficina" ? "Oficina" : m.cobrador?.nombre ?? "—"}</td></>}
         <td data-label="Importe" data-negativo={m.tipo === "egreso" || undefined}>{plata(m.tipo === "egreso" ? -m.importe : m.importe)}</td>
-      </tr>)}</tbody>
+      </tr>)}</FilasContinuas></tbody>
     </table> : <p className={s.vacio}>No hay movimientos en esta selección.</p>}
     <Paginador {...paginado} etiqueta={porVuelo ? "reservas del vuelo" : "movimientos de caja"} hrefPagina={hrefPagina} />
   </>;
@@ -93,12 +94,12 @@ export async function DetalleActividad({ grupo, periodo, datos, pagina, enlace, 
     {filas.length ? <table className={s.lista} aria-label={recorridos ? "Servicios de concesiones" : "Ventas de excursiones"}>
       <thead><tr><th>Fecha</th><th>{recorridos ? "Recorrido" : "Excursión"}</th><th>{recorridos ? "Turno" : "Estado"}</th>
         {!recorridos && <th>Importe de venta</th>}</tr></thead>
-      <tbody>{filas.map(f => <tr key={f.id}>
+      <tbody><FilasContinuas pagina={rango.page}>{filas.map(f => <tr key={f.id}>
         <td data-label="Fecha"><time dateTime={f.fecha}>{fecha(f.fecha)}</time></td>
         <th scope="row">{f.titulo}<small>{f.detalle}</small></th>
         <td data-label={recorridos ? "Turno" : "Estado"}>{f.estado}</td>
         {f.importe !== null && <td data-label="Importe de venta">{plata(f.importe)}</td>}
-      </tr>)}</tbody>
+      </tr>)}</FilasContinuas></tbody>
     </table> : <p className={s.vacio}>No hay {recorridos ? "servicios" : "ventas"} en este día.</p>}
     <Paginador {...rango} etiqueta={grupo} hrefPagina={pagina => enlace({ grupo, pagina })} />
   </>;

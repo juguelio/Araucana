@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import { ResenasDeFicha } from "@/app/admin/reservas/calificaciones/resenas-de-ficha";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
@@ -109,7 +110,7 @@ export default async function DriverActivityPage({ params, searchParams }: {
             <thead>
               <tr><th scope="col">Fecha y hora</th><th scope="col">Servicio</th><th scope="col">Nave</th><th scope="col">Estado</th><th scope="col">Orden o planilla</th></tr>
             </thead>
-            <tbody>
+            <tbody><FilasContinuas pagina={page.page}>
               {page.items.map((entry) => {
                 const endDate = entry.endsAt ? localDateKey(entry.endsAt) : null;
                 return (
@@ -134,7 +135,7 @@ export default async function DriverActivityPage({ params, searchParams }: {
                 );
               })}
               {!page.total && <tr><td colSpan={5}>{invalidRange ? "Corregí el rango de fechas para ver la actividad." : "No hay servicios asignados para esta vista."}</td></tr>}
-            </tbody>
+            </FilasContinuas></tbody>
           </table>
         </div>
         <Paginador {...page}

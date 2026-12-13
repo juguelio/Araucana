@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import Link from "next/link";
 import type { SurveyCampaign } from "@prisma/client";
 import { Paginador } from "@/components/admin-list/paginador";
@@ -93,6 +94,7 @@ export async function Campana({ vista, pagina, busqueda = "" }: { vista?: string
       </div>
       {group === "preparadas" ? <HistorialInvitaciones busqueda={term} pagina={pagina} /> : <>
         <p className="sv-queue-help">{group === "llegadas" ? `El cierre del chofer confirma la llegada. Si ya llegó y falta el cierre, podés confirmarla acá. La espera es de ${wait} min. Si la espera pasa a mañana, la invitación queda lista al llegar.` : group === "contacto" ? "Completá el teléfono para contactar al pasajero y el email para que pueda entrar a la encuesta." : "Reservas de los últimos siete días con viaje terminado y encuesta pendiente."}</p>
+        <FilasContinuas pagina={page}>
         {rows.length && campaign ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Pasajero y viaje</th><th>{group === "llegadas" ? "Estado de la llegada" : group === "contacto" ? "Dato pendiente" : "Preparar mensaje"}</th></tr></thead>
           <tbody>{visible.map(row => <tr key={row.id + row.shortCode}>
             <td><strong>{row.name}</strong><small>{row.service} · {formatTravelDay(argentinaDateKey(row.arrival ? row.arrival.arrivalCompletedAt ?? row.expectedAt ?? now : new Date(row.end - 1)))}</small>
@@ -101,7 +103,7 @@ export async function Campana({ vista, pagina, busqueda = "" }: { vista?: string
                 (approvalCurrent(row, campaign.updatedAt) ? <form action={retirarAutorizacion}><small>Preparación autorizada</small>
                   <input type="hidden" name="version" value={row.arrival.updatedAt.toISOString()} /><input type="hidden" name="reserva" value={row.id} />
                   <button className="table-link">Retirar autorización</button></form> :
-                  <label><input type="checkbox" name="llegada" form="tanda-llegadas"
+                  <label><input type="checkbox" name="llegada" form={`tanda-llegadas-${page}`}
                     value={JSON.stringify([row.id, row.phone, row.email, row.arrival.updatedAt.toISOString()])} /> Autorizó la promoción en {row.phone}</label>)}</td>
             <td>{group === "llegadas" && row.arrival ? row.arrival.arrivalCompletedAt
               ? <>Llegó a las {hora.format(row.arrival.arrivalCompletedAt)}<small>Lista para invitar a las {hora.format(inviteAfter(row, wait))}</small></>
@@ -120,10 +122,11 @@ export async function Campana({ vista, pagina, busqueda = "" }: { vista?: string
                 <button className="ghost-button">Preparar mensaje</button>
               </form>}</td></tr>)}</tbody></table></div>
           : <p className="sv-empty">{term ? "Ningún viaje coincide con la búsqueda." : group === "llegadas" ? "No hay llegadas pendientes de confirmación o en espera." : group === "contacto" ? "Los contactos están completos." : "No hay reservas listas para invitar."}</p>}
-        {batch && <form id="tanda-llegadas" action={autorizarLlegadas} className="form-actions">
+        {batch && <form id={`tanda-llegadas-${page}`} action={autorizarLlegadas} className="form-actions">
           <input type="hidden" name="version" value={campaign.updatedAt.toISOString()} />
           <button className="button">Autorizar tanda de llegadas</button>
         </form>}
+        </FilasContinuas>
         {aprobadasListas && <form action={prepararAutorizadas}><button className="ghost-button">Preparar llegadas autorizadas</button></form>}
         <Paginador page={page} total={rows.length} totalPages={pages} desde={start + 1} hasta={Math.min(rows.length, start + 15)} etiqueta="invitaciones" hrefPagina={n => url(group, n)} />
       </>}

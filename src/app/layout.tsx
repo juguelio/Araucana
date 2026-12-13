@@ -65,7 +65,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   ];
 
   return (
-    <html lang={LOCALE_TAGS[locale]}>
+    <html lang={LOCALE_TAGS[locale]} data-scroll-behavior="smooth">
       <body className={poppins.variable}>
         <header className="site-header">
           <nav className="site-nav">

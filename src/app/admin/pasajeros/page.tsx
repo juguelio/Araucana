@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import Link from "next/link";
 import { listCrmPassengers, passengerColumns, type PassengerColumn } from "@/lib/crm/list-passengers";
 import { AdminShell } from "@/components/admin-shell";
@@ -57,7 +58,7 @@ export default async function AdminPassengersPage({
             <th>Excursiones</th>
             <th>Última reserva de traslado</th>
           </tr></thead>
-          <tbody>
+          <tbody><FilasContinuas pagina={rango.page}>
             {passengers.map((passenger) => (
               <tr key={passenger.id}>
                 <th scope="row"><Link className="table-link" href={`/admin/pasajeros/${passenger.id}`} prefetch={false}>{passenger.firstName} {passenger.lastName}</Link></th>
@@ -74,7 +75,7 @@ export default async function AdminPassengersPage({
             {passengers.length === 0 && (
               <tr><td colSpan={7}>{query ? "No hay pasajeros que coincidan con la búsqueda." : "Todavía no hay pasajeros registrados."}</td></tr>
             )}
-          </tbody>
+          </FilasContinuas></tbody>
         </table>
       </div>
       <Paginador {...rango} hrefPagina={(n) => hrefDePagina(BASE, params, n)} etiqueta="pasajeros" />

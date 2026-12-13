@@ -1,5 +1,6 @@
 "use client";
 
+import { useFinDeLista } from "@/components/admin-list/scroll-continuo";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -130,6 +131,8 @@ function BuscarViaje({ dia, soloDia, viajes, onElegir }: SelectorDeViajes & { di
 
 function ViajesDelRubro({ rubro, viajes, abiertoAlInicio, onElegir }: SelectorDeViajes & { rubro: string; abiertoAlInicio: boolean }) {
   const [limite, setLimite] = useState(40);
+  const cargar = () => setLimite(limite + 40);
+  const fin = useFinDeLista(viajes.length > limite ? limite : undefined, cargar);
   return <details className="jornada-rubro" open={abiertoAlInicio}>
     <summary>{rubro} <small>{viajes.length} {viajes.length === 1 ? "viaje" : "viajes"}</small></summary>
     <ul className="jornada-opciones" aria-label={rubro}>
@@ -139,7 +142,7 @@ function ViajesDelRubro({ rubro, viajes, abiertoAlInicio, onElegir }: SelectorDe
         </button>
       </li>)}
     </ul>
-    {viajes.length > limite && <button type="button" className="ghost-button" onClick={() => setLimite(limite + 40)}>Ver más viajes</button>}
+    {viajes.length > limite && <span ref={fin}><button type="button" className="ghost-button" onClick={cargar}>Ver más viajes</button></span>}
   </details>;
 }
 

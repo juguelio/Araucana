@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { DriverSheetLabel } from "@/components/driver-sheet-label";
@@ -144,7 +145,7 @@ export async function ManagedUsersPage({ role, notice, query = "", access = "adm
             {encabezado("Alta", "alta")}{encabezado("Estado", "estado")}<th>Acciones</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody><FilasContinuas pagina={pagina.page}>
           {pagina.items.map((user) => (
             <tr key={user.id}>
               <td>{esChoferes
@@ -199,7 +200,7 @@ export async function ManagedUsersPage({ role, notice, query = "", access = "adm
             </tr>
           ))}
           {users.length === 0 ? <tr><td colSpan={columnas}>{esChoferes ? "Todavía no hay choferes cargados." : "No hay cuentas que coincidan con la búsqueda."}</td></tr> : null}
-        </tbody>
+        </FilasContinuas></tbody>
       </table>
       <Paginador {...pagina} hrefPagina={(n) => hrefDePagina(base, params, n)} etiqueta="cuentas" />
     </AdminShell>

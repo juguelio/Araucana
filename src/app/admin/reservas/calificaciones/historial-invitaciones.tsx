@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { Paginador } from "@/components/admin-list/paginador";
@@ -26,7 +27,7 @@ export async function HistorialInvitaciones({ busqueda, pagina }: { busqueda: st
   return <>
     <p className="sv-queue-help">El envío queda registrado cuando alguien de la oficina confirma que tocó Enviar en WhatsApp.</p>
     {offers.length ? <div className="table-scroll"><table className="data-table" aria-label="Historial de invitaciones">
-      <thead><tr><th>Pasajero y reserva</th><th>Estado del mensaje</th><th>Encuesta</th></tr></thead><tbody>
+      <thead><tr><th>Pasajero y reserva</th><th>Estado del mensaje</th><th>Encuesta</th></tr></thead><tbody><FilasContinuas pagina={page}>
       {offers.map(offer => {
         const trip = offer.reservation ?? offer.excursionBooking;
         if (!trip) return null;
@@ -36,7 +37,7 @@ export async function HistorialInvitaciones({ busqueda, pagina }: { busqueda: st
           <small><Link href={path + "?" + new URLSearchParams({ vista: "invitaciones", cola: "preparadas", invitacion: offer.id }) + "#mensaje"}>Ver invitación</Link></small></td>
           <td>{trip.review ? "Respondida" : offer.expiresAt <= new Date() ? "Invitación vencida" : "Pendiente"}</td></tr>;
       })}
-      </tbody></table></div> : <p className="sv-empty">{term ? "Ninguna invitación coincide con la búsqueda." : "Todavía no se prepararon invitaciones."}</p>}
+      </FilasContinuas></tbody></table></div> : <p className="sv-empty">{term ? "Ninguna invitación coincide con la búsqueda." : "Todavía no se prepararon invitaciones."}</p>}
     <Paginador page={page} total={total} totalPages={pages} desde={skip + 1} hasta={Math.min(skip + 15, total)} etiqueta="invitaciones"
       hrefPagina={n => path + "?" + new URLSearchParams({ cola: "preparadas", lote: String(n), ...(term ? { q: term } : {}) })} />
   </>;

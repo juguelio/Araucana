@@ -257,3 +257,36 @@ test("ordena todas las columnas del directorio y conserva la búsqueda", async (
     ]);
   }
 });
+
+test("scroll continuo en pasajeros conserva el orden y reinicia la tabla al ordenar", async ({ page }) => {
+  const token = randomUUID();
+  const email = `scroll-${token}@example.test`;
+  const names = Array.from({ length: 57 }, (_, i) => `Persona ${String(i).padStart(2, "0")}`);
+  const user = await db.user.create({ data: { role: "ADMIN", email, isActive: true, passwordHash: await bcrypt.hash(token, 4) } });
+  try {
+    await db.passenger.createMany({ data: names.map((firstName, i) => ({
+      firstName, lastName: token, documentType: "", documentId: "", email: `${i}-${email}`, phone: ""
+    })) });
+    expect((await page.request.post("/api/v1/auth/login", { data: { email, password: token } })).status()).toBe(200);
+    await page.setViewportSize({ width: 390, height: 760 });
+    await page.goto(`/admin/pasajeros?q=${token}&orden=pasajero&dir=asc`);
+    const rows = page.locator(".data-table tbody tr");
+    const nav = page.getByRole("navigation", { name: "Paginación de pasajeros" });
+    await expect(rows).toHaveCount(25);
+    for (const count of [50, 57]) {
+      await nav.scrollIntoViewIfNeeded();
+      await expect(rows).toHaveCount(count);
+      await expect(nav).toContainText(`Mostrando 1–${count} de 57`);
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+      await expect(rows.locator("th")).toHaveText(names.slice(0, count).map(name => name + " " + token));
+    }
+    await expect(nav.getByRole("link", { name: /Siguiente/ })).toHaveCount(0);
+    await page.getByRole("columnheader", { name: /Pasajero/ }).getByRole("link").click();
+    await expect(rows).toHaveCount(25);
+    await expect(rows.first()).toContainText("Persona 56");
+    await expect(nav).toContainText("Mostrando 1–25 de 57");
+  } finally {
+    await db.passenger.deleteMany({ where: { lastName: token } });
+    await db.user.delete({ where: { id: user.id } });
+  }
+});

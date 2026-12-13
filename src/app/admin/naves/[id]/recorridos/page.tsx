@@ -1,3 +1,4 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { Paginador } from "@/components/admin-list/paginador";
@@ -88,7 +89,7 @@ export default async function RecorridosDeNavePage({ params, searchParams }: Pro
                   <th>Estado</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody><FilasContinuas pagina={pagina.page}>
                 {pagina.items.map((r) => (
                   <tr key={r.key}>
                     <td data-label="Fecha">
@@ -114,7 +115,7 @@ export default async function RecorridosDeNavePage({ params, searchParams }: Pro
                     <td data-label="Estado">{r.estado ?? "—"}</td>
                   </tr>
                 ))}
-              </tbody>
+              </FilasContinuas></tbody>
             </table>
           </div>
         )}

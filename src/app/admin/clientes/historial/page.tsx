@@ -1,3 +1,5 @@
+import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
+import { Paginador } from "@/components/admin-list/paginador";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
@@ -36,14 +38,14 @@ export default async function Historial({ searchParams }: { searchParams: Params
       <p><Link href={href(sheet.sourceSheet, 1, !all)}>{all ? "Ver actividad" : "Ver todos los registros"}</Link></p>
       <div className="table-scroll"><table className="data-table"><thead><tr>
         {["Fila", "Fecha", "Concepto", "A cobrar", "Pago recibido", "A pagar", "Pago entregado", "Origen"].map(h => <th key={h}>{h}</th>)}
-      </tr></thead><tbody>{rows.map(r => <tr key={r.sourceRow}>
+      </tr></thead><tbody><FilasContinuas pagina={page}>{rows.map(r => <tr key={r.sourceRow}>
         <th>{r.sourceRow}</th><td>{r.dateText ?? "—"}</td><td>{r.concept ?? "—"}</td>
         {[r.receivableCents, r.receivedCents, r.payableCents, r.paidCents].map((n,i) => <td key={i}>{amount(n)}</td>)}
         <td><details><summary>Ver detalle original</summary>{Object.entries(r.cells as Record<string, { v: unknown; f?: string; raw?: string; format?: string }>).map(([col,c]) =>
           <div key={col}><strong>{col}{r.sourceRow}</strong> {String(c.v ?? "—")} {c.f && <code>{c.f}</code>}{c.raw && <small> · Valor original {c.raw}</small>}</div>)}</details></td>
-      </tr>)}</tbody></table></div>
-      <nav className="form-actions" aria-label="Páginas del historial">{page > 1 && <Link href={href(sheet.sourceSheet, page-1, all)}>Anterior</Link>}
-        <span>Página {page} de {pages}</span>{page < pages && <Link href={href(sheet.sourceSheet, page+1, all)}>Siguiente</Link>}</nav>
+      </tr>)}</FilasContinuas></tbody></table></div>
+      <Paginador page={page} totalPages={pages} total={count} desde={(page - 1) * 50 + 1} hasta={Math.min(page * 50, count)}
+        etiqueta="historial de agencias" hrefPagina={n => href(sheet.sourceSheet, n, all)} />
     </> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Historial</th><th>Agencia</th><th>Estado</th><th>Saldo según movimientos</th><th>Saldo registrado</th><th>Saldo histórico aplicado</th></tr></thead>
       <tbody>{sheets.map(s => <tr key={s.sourceSheet}><th><Link href={href(s.sourceSheet)}>{s.sourceSheet}</Link></th>
         <td>{s.agencyName ?? "Por identificar"}</td><td>{statusName(s.status)}</td><td>{amount(s.calculatedCents)}</td><td>{amount(s.savedCents)}</td><td>{s.agencyName ? amount(historicalBalance(s)) : "—"}</td></tr>)}</tbody>
