@@ -16,11 +16,7 @@ import type { AdminReservationFilters } from "./admin-filters";
 export const ADMIN_RESERVATION_ORDER_COLUMNS = ["codigo", "pasajero", "creadaPor", "asiento", "estado", "pago", "alta", "viaje"] as const;
 export type AdminReservationOrderColumn = (typeof ADMIN_RESERVATION_ORDER_COLUMNS)[number];
 
-/**
- * El orden de siempre del listado: la reserva dada de alta más recientemente arriba. `alta` no tiene
- * encabezado propio —es el criterio con el que la pantalla abre desde siempre—, pero viaja en la URL
- * igual que las demás para que un link pueda reproducir la vista.
- */
+/** La reserva dada de alta más recientemente va arriba por defecto. */
 export const ADMIN_RESERVATION_DEFAULT_ORDER: OrdenDeListado<AdminReservationOrderColumn> = {
   columna: "alta",
   direccion: "desc"

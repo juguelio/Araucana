@@ -93,6 +93,87 @@ test("click en la fila abre la reserva y los controles no navegan", async ({ pag
   await expect(page).toHaveURL(new RegExp(`/admin/reservas\\?code=${code}`));
 });
 
+test("el listado muestra la fecha de carga y permite cambiar el orden desde las columnas", async ({ page }) => {
+  const original = await db.reservation.findUniqueOrThrow({ where: { code }, include: { schedule: true } });
+  const schedule = original.schedule!;
+  const marker = `orden-${suffix}`;
+  const schedules: string[] = [];
+  const reservations: string[] = [];
+
+  async function addSchedule(offset: number) {
+    const offsetMs = offset * 86_400_000;
+    const created = await db.schedule.create({
+      data: {
+        routeId: schedule.routeId, vehicleId: schedule.vehicleId, status: "OPEN",
+        departureAt: new Date(schedule.departureAt.getTime() + offsetMs),
+        arrivalAt: new Date(schedule.arrivalAt.getTime() + offsetMs)
+      }
+    });
+    schedules.push(created.id);
+    return created.id;
+  }
+
+  try {
+    const earlier = await addSchedule(-1);
+    const later = await addSchedule(1);
+    for (const { firstName, scheduleId, createdAt } of [
+      { firstName: "Bea", scheduleId: schedule.id, createdAt: "2026-11-10T02:05:00.000Z" },
+      { firstName: "Ana", scheduleId: later, createdAt: "2026-11-09T14:00:00.000Z" },
+      { firstName: "Zoe", scheduleId: earlier, createdAt: "2026-11-08T17:01:00.000Z" }
+    ]) {
+      const reservation = await db.reservation.create({
+        data: {
+          code: `ARC-ORDEN-${randomUUID()}`, shortCode: createReservationShortCode(),
+          route: { connect: { id: schedule.routeId } }, schedule: { connect: { id: scheduleId } },
+          status: "CONFIRMED", bookingMode: "SEATED", passengerCount: 1, totalCents: 1500000,
+          currency: "ARS", createdAt: new Date(createdAt),
+          passenger: { create: { firstName, lastName: marker, email: email, phone: "", documentType: "DNI", documentId: "" } }
+        }
+      });
+      reservations.push(reservation.id);
+    }
+
+    const labels = (names: string[]) => names.map((name) => `${name} ${marker}`);
+    const rows = page.locator(".reservas-fila-nombre").filter({ hasText: marker });
+    await page.goto("/admin/reservas");
+    const search = page.getByRole("searchbox", { name: "Buscar reserva" });
+    await expect(search).toBeVisible();
+    await expect(page.getByText("Más filtros", { exact: true })).toHaveCount(0);
+    await expect(rows).toHaveText(labels(["Bea", "Ana", "Zoe"]));
+    const first = page.locator(".reservas-fila").filter({ hasText: `Bea ${marker}` });
+    await expect(first.locator(".reservas-fila-alta time")).toHaveText(/09\/11\/2026.*23:05/);
+    await expect(first.locator(".reservas-fila-alta time")).toHaveAttribute("datetime", "2026-11-10T02:05:00.000Z");
+
+    await search.fill(marker);
+    await page.getByRole("button", { name: "Buscar", exact: true }).click();
+    await expect(page).toHaveURL((url) => url.searchParams.get("q") === marker);
+    await expect(page.locator(".reservas-fila-nombre")).toHaveText(labels(["Bea", "Ana", "Zoe"]));
+    await page.goto(`/admin/reservas?q=${marker}&page=2&pageSize=50`);
+    await expect(rows).toHaveText(labels(["Bea", "Ana", "Zoe"]));
+    const order = page.getByRole("navigation", { name: "Orden de las reservas" });
+    const loaded = order.getByRole("link", { name: /Fecha de carga/ });
+    await expect(loaded).toHaveAttribute("aria-current", "true");
+    await loaded.click();
+    await expect(page).toHaveURL((url) => url.searchParams.get("q") === marker &&
+      url.searchParams.get("pageSize") === "50" && url.searchParams.get("orden") === "alta" &&
+      url.searchParams.get("dir") === "asc" && !url.searchParams.has("page"));
+    await expect(rows).toHaveText(labels(["Zoe", "Ana", "Bea"]));
+
+    await order.getByRole("link", { name: /Pasajero/ }).click();
+    await expect(rows).toHaveText(labels(["Ana", "Bea", "Zoe"]));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await order.getByRole("link", { name: /Viaje/ }).click();
+    await expect(rows).toHaveText(labels(["Zoe", "Bea", "Ana"]));
+    await expect(order.getByRole("link", { name: /Viaje/ })).toHaveAttribute("aria-current", "true");
+    await expect(first.locator(".reservas-fila-alta-label")).toBeVisible();
+    expect(await page.locator(".admin-main").evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(390);
+  } finally {
+    await db.reservation.deleteMany({ where: { id: { in: reservations } } });
+    await db.schedule.deleteMany({ where: { id: { in: schedules } } });
+    await db.passenger.deleteMany({ where: { lastName: marker } });
+  }
+});
+
 test("editar reserva desde los tres puntos abre la ficha de edición", async ({ page }) => {
   await page.goto(`/admin/reservas?code=${code}`);
   const row = page.locator(".reservas-fila");
@@ -137,7 +218,7 @@ test("cambiar el día de un vuelo e invertir un traslado pagado desde la fila", 
     const row = page.locator(".reservas-fila");
     const modal = page.getByRole("dialog", { name: "Cambiar vuelo" });
     await page.goto(`/admin/reservas?code=${airportCode}`);
-    await expect(row.locator(".reservas-fila-viaje")).toHaveText(original.number);
+    await expect(row.locator(".reservas-vuelo-numero")).toHaveText(original.number);
     await row.getByRole("button", { name: /^10:20 · Cambiar vuelo/ }).click();
     await expect(modal.locator(".trip-search-flight", { hasText: original.number })).toHaveAttribute("aria-pressed", "true");
     await expect(modal.locator(".trip-search-flight", { hasText: grouped.number })).toContainText("1 lugar");

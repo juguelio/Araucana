@@ -426,23 +426,39 @@ describe("buildVoucher en el ida y vuelta", () => {
     expect(voucher.rows[0].recorrida).toBeUndefined();
   });
 
-  it("ordena la ida antes de la vuelta aunque se abra el voucher de la vuelta", () => {
-    const voucher = buildVoucher(
-      reserva({
+  it.each([
+    ["IN primero", "2026-12-15T12:20:00-03:00", "2026-12-18T15:10:00-03:00", ["AR1654", "AR1655"]],
+    ["OUT en diciembre e IN en enero", "2027-01-04T12:20:00-03:00", "2026-12-23T15:10:00-03:00", ["AR1655", "AR1654"]],
+    ["OUT más temprano el mismo día", "2026-12-23T12:20:00-03:00", "2026-12-23T08:10:00-03:00", ["AR1655", "AR1654"]]
+  ] as const)("ordena ambos vouchers por fecha y hora (%s)", (_caso, horaIn, horaOut, orden) => {
+    const entrada = tramo("ARRIVAL", "AR1654", horaIn, "Mariano Moreno 829");
+    const salida = tramo("DEPARTURE", "AR1655", horaOut, "Los Notros 120");
+    for (const [actual, otro] of [[entrada, salida], [salida, entrada]]) {
+      const voucher = buildVoucher(reserva({
         bookingMode: "AIRPORT",
-        airportDetails: tramo("DEPARTURE", "AR1655", "2026-12-18T18:10:00.000Z", "Los Notros 120"),
-        roundTripPartner: {
-          code: "ARC-2611-IDA",
-          shortCode: "IDA12345",
-          direction: "ARRIVAL",
-          airport: tramo("ARRIVAL", "AR1654", "2026-12-15T15:20:00.000Z", "Mariano Moreno 829")
-        }
-      })
-    );
+        airportDetails: actual,
+        roundTripPartner: { code: "ARC-2611-OTRO", shortCode: "OTRO1234", direction: otro.direction, airport: otro }
+      }));
 
-    expect(voucher.rows).toHaveLength(2);
-    expect(voucher.rows[0].observaciones).toContain("AR1654");
-    expect(voucher.rows[1].observaciones).toContain("AR1655");
+      expect(voucher.rows.map((fila) => fila.observaciones)).toEqual(orden.map((vuelo) => `Vuelo ${vuelo}`));
+    }
+  });
+
+  it("usa el día del servicio cuando falta el vuelo vinculado", () => {
+    const entrada = {
+      ...tramo("ARRIVAL", "AR1654", "2026-12-24T12:20:00-03:00", "Mariano Moreno 829"),
+      serviceDate: new Date("2026-12-24"), flight: null
+    };
+    const salida = tramo("DEPARTURE", "AR1655", "2026-12-23T23:10:00-03:00", "Los Notros 120");
+    const voucher = buildVoucher(reserva({
+      bookingMode: "AIRPORT",
+      airportDetails: entrada,
+      roundTripPartner: { code: "ARC-2611-OTRO", shortCode: "OTRO1234", direction: salida.direction, airport: salida }
+    }));
+
+    expect(voucher.rows.map(({ fecha, horario }) => [fecha, horario])).toEqual([
+      ["23/12/2026", "23:10"], ["24/12/2026", "A confirmar"]
+    ]);
   });
 
   it("sigue mostrando un solo renglón cuando la reserva no es ida y vuelta", () => {

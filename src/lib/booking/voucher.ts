@@ -132,6 +132,14 @@ const PROVEEDOR_SIN_CARGO = "disability_document";
 type TramoAeropuerto = NonNullable<ReservationDetailDto["airportDetails"]>
   | NonNullable<NonNullable<ReservationDetailDto["roundTripPartner"]>["airport"]>;
 
+function instanteParaOrdenarTramo(tramo: TramoAeropuerto): number {
+  if (tramo.flight) return horaEfectivaDelVuelo(tramo.flight).getTime();
+
+  // Sin vuelo vinculado, el día de calendario representa la medianoche en hora argentina.
+  const dia = tramo.serviceDate.toISOString().slice(0, 10);
+  return Date.parse(`${dia}T00:00:00-03:00`);
+}
+
 /** Un renglón de la tabla del voucher para un traslado al aeropuerto. */
 function filaDelAeropuerto(airport: TramoAeropuerto, vigente: boolean): VoucherRow {
   const instante = airport.flight ? horaEfectivaDelVuelo(airport.flight) : null;
@@ -166,7 +174,7 @@ function filaDelAeropuerto(airport: TramoAeropuerto, vigente: boolean): VoucherR
 
 /**
  * Arma el voucher desde la reserva. Un traslado al aeropuerto es un renglón; en el ida y vuelta se
- * suman los dos servicios en la misma tabla (#166), con la vuelta debajo de la ida.
+ * suman los dos servicios en la misma tabla (#166), por fecha y hora.
  */
 export function buildVoucher(reservation: ReservationDetailDto, now = new Date()): VoucherData {
   const airport = reservation.bookingMode === "AIRPORT" ? reservation.airportDetails ?? null : null;
@@ -179,11 +187,10 @@ export function buildVoucher(reservation: ReservationDetailDto, now = new Date()
     reservation.roundTripPartner && reservation.roundTripPartner.status !== "CANCELLED" ? reservation.roundTripPartner : null;
 
   if (airport) {
-    const vuelta = socio?.airport ?? null;
-    // Ida y vuelta: el comprobante tiene que mostrar también la vuelta, no sólo el tramo que se abrió.
-    // Se ordenan como el viaje —la llegada primero, la salida después— sin importar cuál se abrió.
-    const tramos = vuelta ? [airport, vuelta] : [airport];
-    tramos.sort((a, b) => Number(b.direction === "ARRIVAL") - Number(a.direction === "ARRIVAL"));
+    const otro = socio?.airport;
+    const tramos = otro ? [airport, otro] : [airport];
+    tramos.sort((a, b) => instanteParaOrdenarTramo(a) - instanteParaOrdenarTramo(b)
+      || Number(b.direction === "ARRIVAL") - Number(a.direction === "ARRIVAL"));
     rows.push(...tramos.map(tramo => filaDelAeropuerto(tramo, reservation.status !== "CANCELLED")));
   } else if (chapelco) {
     const notas = [`Regreso incluido desde las 17:00`];

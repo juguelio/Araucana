@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { MonedaDelCobro } from "@/components/moneda-del-cobro";
-import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
@@ -16,6 +15,10 @@ import {
   type AdminReservationFilters,
   type AdminReservationView
 } from "@/lib/booking/admin-filters";
+import { adminReservationOrder, type AdminReservationOrderColumn } from "@/lib/booking/admin-reservation-sort";
+import { alternarOrden, flechaDeOrden, hrefConOrden, type OrdenDeListado } from "@/lib/admin/list-order";
+import { ZONA_OPERATIVA } from "@/lib/booking/schedule-days";
+import { OrdenOculto } from "@/components/admin-list/encabezado-ordenable";
 import { Paginador } from "@/components/admin-list/paginador";
 import { voucherPath } from "@/lib/booking/voucher";
 import { comprobanteDe } from "@/lib/booking/comprobante";
@@ -63,6 +66,12 @@ type AdminReservationsPageProps = {
 /** Pestañas del listado (20-nov): tres colas de trabajo y tres vistas por día de viaje. */
 type Pestana = "pending-payment" | "receipt-pending" | "documentation-pending" | AdminReservationView;
 const COLAS: Pestana[] = ["pending-payment", "receipt-pending", "documentation-pending"];
+const COLUMNAS_DEL_LISTADO = [
+  { columna: "alta", etiqueta: "Fecha de carga" },
+  { columna: "viaje", etiqueta: "Viaje" },
+  { columna: "pasajero", etiqueta: "Pasajero" },
+  { columna: "estado", etiqueta: "Estado" }
+] as const;
 
 function formatTotal(reservation: Pick<AdminReservationRowDto, "currency" | "totalCents">) {
   return formatPrice(reservation.totalCents, reservation.currency);
@@ -88,12 +97,16 @@ function tamanoHref(tamano: number, params: Record<string, string | undefined>) 
   return `/admin/reservas?${query.toString()}`;
 }
 
-/** Link de una pestaña: arranca de cero (sin búsqueda ni filtros) y conserva las filas por página. */
-function pestanaHref(pestana: Pestana, pageSize?: string) {
+/** Link de una pestaña: cambia la vista y conserva el orden elegido y las filas por página. */
+function pestanaHref(pestana: Pestana, pageSize?: string, orden?: OrdenDeListado<AdminReservationOrderColumn>) {
   const query = new URLSearchParams();
   if (COLAS.includes(pestana)) query.set("payment", pestana);
   else if (pestana !== "proximas") query.set("vista", pestana);
   if (pageSize) query.set("pageSize", pageSize);
+  if (orden) {
+    query.set("orden", orden.columna);
+    query.set("dir", orden.direccion);
+  }
   const texto = query.toString();
   return texto ? `/admin/reservas?${texto}` : "/admin/reservas";
 }
@@ -118,6 +131,10 @@ function rutaCorta(route: string) {
 }
 
 const diaSemana = new Intl.DateTimeFormat("es-AR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+const fechaDeCarga = new Intl.DateTimeFormat("es-AR", {
+  timeZone: ZONA_OPERATIVA, day: "2-digit", month: "2-digit", year: "numeric",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+});
 
 /** «sáb 21 nov» (+ «Hoy» / «Mañana»), con el día calendario guardado como `YYYY-MM-DD`. */
 function encabezadoDelDia(dia: string | null, hoy: string) {
@@ -328,12 +345,14 @@ function FilaDeReserva({
   reservation,
   esAdmin,
   hoy,
-  listQuery
+  listQuery,
+  mostrarDiaDeViaje
 }: {
   reservation: AdminReservationRowDto;
   esAdmin: boolean;
   hoy: string;
   listQuery: string;
+  mostrarDiaDeViaje: boolean;
 }) {
   const estado = estadoDeFila(reservation, { esAdmin });
   const detailPath = `/admin/reservas/${reservation.code}`;
@@ -343,6 +362,9 @@ function FilaDeReserva({
   const pideAtencion = estado.accion === "validar-pago" || estado.accion === "aprobar-documentacion";
   const motivo = motivoDeCancelacion(reservation);
   const accion = etiquetaDeAccion(estado.accion);
+  const diaDeViaje = mostrarDiaDeViaje && (
+    <span className="reservas-fila-extra">{diaYHoraCortos(reservation.travelDay, null) || "Sin fecha de viaje"}</span>
+  );
   const notasDelViaje = (companero || motivo) && <span className="reservas-fila-extra">
     {companero && <Link className="reservas-tramo" href={`/admin/reservas/${companero.code}`} title={companero.isReturn ? "Ver la vuelta de este viaje" : "Ver la ida de este viaje"}>
       ⇄ {companero.isReturn ? "Vuelta" : "Ida"} {diaYHoraCortos(companero.travelDay, companero.travelTime)}{companero.estimatedFlightTime ? " (est.)" : ""}
@@ -353,16 +375,22 @@ function FilaDeReserva({
   return (
     <li className={`reservas-fila ${reservationRowClassName(reservation.status) ?? ""}`} data-atencion={pideAtencion || undefined}>
       <Link className="reservas-fila-hit" href={detailPath} aria-label={`Ver reserva de ${subtitulo}`} />
+      <span className="reservas-fila-alta">
+        <span className="reservas-fila-alta-label">Cargada</span>
+        <time dateTime={reservation.createdAt.toISOString()}>{fechaDeCarga.format(reservation.createdAt)}</time>
+      </span>
       {reservation.bookingMode === "AIRPORT" ? (
         <VueloDeFila key={reservation.airportTransfer?.flightId ?? reservation.code} code={reservation.code}
           flightNumber={reservation.flightNumber} transfer={reservation.airportTransfer} time={reservation.travelTime}
           estimated={reservation.estimatedFlightTime} cancelled={estado.cancelada} subtitle={subtitulo} listQuery={listQuery}>
+          {diaDeViaje}
           {notasDelViaje}
         </VueloDeFila>
       ) : <>
         <span className="reservas-fila-hora">{reservation.travelTime ?? (reservation.bookingMode === "CHAPELCO" ? "Chapelco" : "—")}</span>
         <div className="reservas-fila-viaje">
           <span className="reservas-fila-ruta">{rutaCorta(reservation.route)}</span>
+          {diaDeViaje}
           {notasDelViaje}
         </div>
       </>}
@@ -436,6 +464,27 @@ function FilaDeReserva({
   );
 }
 
+function OrdenDeReservas({ orden, filtros }: {
+  orden: OrdenDeListado<AdminReservationOrderColumn>;
+  filtros: Record<string, string | undefined>;
+}) {
+  return (
+    <nav className="reservas-orden" aria-label="Orden de las reservas">
+      {COLUMNAS_DEL_LISTADO.map(({ columna, etiqueta }) => {
+        const flecha = flechaDeOrden(orden, columna);
+        return (
+          <Link key={columna} className="orden-col" data-columna={columna} aria-current={flecha ? "true" : undefined}
+            href={hrefConOrden("/admin/reservas", filtros, alternarOrden(orden, columna))}>
+            {etiqueta}
+            <span aria-hidden="true" className="orden-col-flecha">{flecha ?? "↕"}</span>
+            {flecha && <span className="sr-only">{orden.direccion === "asc" ? " (ascendente)" : " (descendente)"}</span>}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 export default async function AdminReservationsPage({ searchParams }: AdminReservationsPageProps) {
   const user = await getCurrentReservationsUserOrRedirect();
   const esAdmin = isAdminRole(user.role);
@@ -449,9 +498,9 @@ export default async function AdminReservationsPage({ searchParams }: AdminReser
   const hayFiltros = ["q", "code", "date", "until", "route", "scheduleId", "payment"].some((clave) => Boolean(filtros[clave]));
   const vista: AdminReservationView = (parsed.success ? parsed.data.vista : undefined) ?? (hayFiltros ? "todas" : "proximas");
   const pestana: Pestana = cola ?? vista;
-  // Las colas y los próximos viajes, del más cercano al más lejano; «Todas», del más nuevo al más viejo.
-  const direccion = pestana === "todas" ? "desc" : "asc";
-  const consulta: AdminReservationFilters | null = parsed.success ? { ...parsed.data, vista, orden: "viaje", dir: direccion } : null;
+  const orden = adminReservationOrder(parsed.success ? parsed.data : {});
+  const ordenElegido = parsed.success && parsed.data.orden ? orden : undefined;
+  const consulta: AdminReservationFilters | null = parsed.success ? { ...parsed.data, vista } : null;
 
   const [pagina, porCobrar, comprobantes, documentacion, hoyCuenta, proximas] = await Promise.all([
     consulta
@@ -468,7 +517,12 @@ export default async function AdminReservationsPage({ searchParams }: AdminReser
   const desde = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const hasta = Math.min(page * pageSize, total);
   const listQuery = paginaHref(page, filtros).split("?")[1];
-  const masFiltrosActivos = ["date", "until", "cargada", "cargadaHasta", "flight", "route", "scheduleId", "code"].some((clave) => Boolean(filtros[clave])) || filtros.payment === "rejected";
+  const filtrosActivos = ["q", "date", "until", "cargada", "cargadaHasta", "flight", "route", "scheduleId", "code"].some((clave) => Boolean(filtros[clave])) || filtros.payment === "rejected";
+  const agrupadasPorViaje = orden.columna === "viaje";
+  const fila = (reservation: AdminReservationRowDto) => (
+    <FilaDeReserva key={reservation.code} reservation={reservation} esAdmin={esAdmin} hoy={hoy} listQuery={listQuery}
+      mostrarDiaDeViaje={!agrupadasPorViaje} />
+  );
 
   const pestanas: Array<{ id: Pestana; etiqueta: string; cuenta: number | null; alerta?: boolean }> = [
     { id: "pending-payment", etiqueta: "Por cobrar", cuenta: porCobrar },
@@ -486,6 +540,7 @@ export default async function AdminReservationsPage({ searchParams }: AdminReser
       <div className="reservas-cabecera">
         <form action="/admin/reservas" method="get" className="reservas-buscar" role="search">
           {params?.pageSize ? <input type="hidden" name="pageSize" value={params.pageSize} /> : null}
+          {ordenElegido && <OrdenOculto orden={ordenElegido} />}
           <label className="sr-only" htmlFor="reservas-q">Buscar reserva</label>
           <input id="reservas-q" name="q" type="search" defaultValue={params?.q} maxLength={100} placeholder="Buscar: apellido, DNI, teléfono o código" />
           <button className="button" type="submit">Buscar</button>
@@ -499,7 +554,7 @@ export default async function AdminReservationsPage({ searchParams }: AdminReser
           <Link
             key={item.id}
             className="reservas-pestana"
-            href={pestanaHref(item.id, params?.pageSize)}
+            href={pestanaHref(item.id, params?.pageSize, ordenElegido)}
             aria-current={pestana === item.id && !filtros.q ? "page" : undefined}
             data-alerta={item.alerta || undefined}
           >
@@ -509,47 +564,17 @@ export default async function AdminReservationsPage({ searchParams }: AdminReser
         ))}
       </nav>
 
-      <details className="reservas-mas-filtros" open={masFiltrosActivos}>
-        <summary>Más filtros{masFiltrosActivos ? <span className="reservas-filters-activos">activos</span> : null}</summary>
-        <form action="/admin/reservas" method="get" className="reservas-filter-grid">
-          {params?.pageSize ? <input type="hidden" name="pageSize" value={params.pageSize} /> : null}
-          {params?.q ? <input type="hidden" name="q" value={params.q} /> : null}
-          {parsed.success && parsed.data.vista ? <input type="hidden" name="vista" value={parsed.data.vista} /> : null}
-          {params?.scheduleId ? <input type="hidden" name="scheduleId" value={params.scheduleId} /> : null}
-          {params?.code ? <input type="hidden" name="code" value={params.code} /> : null}
-          <TemporalField label="Viaja desde el" kind="date" name="date" defaultValue={params?.date} />
-          <TemporalField label="Hasta el" kind="date" name="until" defaultValue={params?.until} />
-          <TemporalField label="Cargada desde el" kind="date" name="cargada" defaultValue={params?.cargada} />
-          <TemporalField label="Cargada hasta el" kind="date" name="cargadaHasta" defaultValue={params?.cargadaHasta} />
-          <label>Vuelo<input name="flight" defaultValue={params?.flight} maxLength={20} placeholder="AR-3184" /></label>
-          <label>Ruta o lugar<input name="route" defaultValue={params?.route} maxLength={100} placeholder="Traful, Hua Hum, Aeropuerto…" /></label>
-          <label>
-            Pago
-            <select name="payment" defaultValue={params?.payment ?? ""}>
-              <option value="">Todos</option>
-              <option value="pending-payment">Por cobrar</option>
-              <option value="receipt-pending">Comprobante por validar</option>
-              {esAdmin && <option value="documentation-pending">Documentación por revisar</option>}
-              <option value="rejected">Comprobante rechazado</option>
-            </select>
-          </label>
-          <div className="reservas-filter-actions">
-            <button className="button" type="submit">Aplicar</button>
-            <Link href="/admin/reservas">Limpiar</Link>
-          </div>
-        </form>
-      </details>
-
-      {!parsed.success ? <p className="error" role="alert">Revisá los filtros: ingresá una fecha válida y textos de hasta 100 caracteres.</p> : null}
+      {!parsed.success ? <p className="error" role="alert">Revisá los datos de la búsqueda y volvé a intentar.</p> : null}
       <p className="reservas-resumen" role="status">
         {filtros.q ? <>Resultados para «{filtros.q}» · </> : null}
         {total === 0
           ? "No hay reservas para mostrar."
           : `${total} ${total === 1 ? "reserva" : "reservas"}${total > pageSize ? ` · página ${page} de ${totalPages}` : ""}`}
-        {filtros.q || masFiltrosActivos ? <> · <Link href={pestanaHref("proximas", params?.pageSize)}>Volver a próximas</Link></> : null}
+        {filtrosActivos && <> · <Link href={pestanaHref("proximas", params?.pageSize, ordenElegido)}>Volver a próximas</Link></>}
       </p>
 
-      {agruparPorDia(reservations).map((grupo, indice) => {
+      {reservations.length > 0 && <OrdenDeReservas orden={orden} filtros={filtros} />}
+      {agrupadasPorViaje ? agruparPorDia(reservations).map((grupo, indice) => {
         const { titulo, relativo } = encabezadoDelDia(grupo.dia, hoy);
         return (
           <section className="reservas-dia" key={`${grupo.dia ?? "sin-fecha"}-${indice}`} aria-label={titulo}>
@@ -557,14 +582,10 @@ export default async function AdminReservationsPage({ searchParams }: AdminReser
               <span>{titulo}</span>
               {relativo ? <span className="reservas-dia-relativo" data-hoy={relativo === "Hoy" || undefined}>{relativo}</span> : null}
             </h2>
-            <ul className="reservas-lista">
-              {grupo.reservas.map((reservation) => (
-                <FilaDeReserva key={reservation.code} reservation={reservation} esAdmin={esAdmin} hoy={hoy} listQuery={listQuery} />
-              ))}
-            </ul>
+            <ul className="reservas-lista">{grupo.reservas.map(fila)}</ul>
           </section>
         );
-      })}
+      }) : reservations.length > 0 && <ul className="reservas-lista" aria-label="Reservas">{reservations.map(fila)}</ul>}
 
       <Paginador
         page={page}
