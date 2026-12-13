@@ -1,5 +1,5 @@
 export type NaveApp = { id: string; nombre: string; interno: string | null; patente: string | null };
-export type FilaApp = { id: string; nombre: string; cantidad: number; detalle: string; telefono: string | null; registroAnterior?: string };
+export type FilaApp = { id: string; arrivalReservationId?: string; nombre: string; cantidad: number; detalle: string; telefono: string | null; registroAnterior?: string };
 export type ServicioApp = {
   id: string;
   fecha: string;
@@ -13,6 +13,7 @@ export type ServicioApp = {
   indicaciones: string[];
   filas: FilaApp[];
   compartida: boolean;
+  arrivalFlightIds?: string[];
   comprobante?: string;
 };
 export type JornadaApp = { fecha: string; servicios: ServicioApp[] };

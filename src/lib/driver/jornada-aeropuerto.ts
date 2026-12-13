@@ -25,7 +25,8 @@ export function pasajerosDeOrden(block: ServiceOrderBlock) {
     repeticiones.set(base, indice + 1);
     const lugar = [p.lodging, p.lodgingDetail].filter(Boolean).join(" · ");
     if (lugar && lugar !== "—") lugares.add(lugar);
-    return { id: indice ? base + "-" + indice : base, nombre: p.name, cantidad: p.seats,
+    return { id: indice ? base + "-" + indice : base,
+      ...(block.direction === "ARRIVAL" && p.reservationId && { arrivalReservationId: p.reservationId }), nombre: p.name, cantidad: p.seats,
       detalle: [lugar, p.pickupNotes].filter(Boolean).join(" · "), telefono: p.contact || null };
   });
   return { filas, paradas: [...lugares] };
@@ -90,6 +91,7 @@ export async function aeropuertoAsignado(driverId: string, desde: Date, hasta: D
         nave: naveApp(asignacion.vehicle), paradas: hacia ? [...paradas, "Aeropuerto Chapelco"] : paradas,
         indicaciones: [...(block.privateOrderId ? ["Traslado privado"] : []), ...(asignacion.notes ? [asignacion.notes] : []),
           ...block.flights.map(f => "Vuelo " + f.number + " · " + (hacia ? "Despegue " : "Arribo ") + horaEnSalta(f.flightAt))],
+        ...(!hacia && conHoja && { arrivalFlightIds: block.flightIds }),
         filas, compartida: false
       });
     }

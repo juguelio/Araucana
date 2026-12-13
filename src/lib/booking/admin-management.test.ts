@@ -1013,6 +1013,8 @@ describe("pasar la reserva a otro servicio", () => {
       where: { reservationId: pending.id },
       data: {
         flightId: "f-nuevo", flightNumber: "AR1673", direction: "DEPARTURE",
+        arrivalCompletedAt: null, arrivalCompletedById: null, surveyCampaignVersion: null,
+        surveyApprovedById: null, surveyApprovedAt: null, surveyApprovedEmail: null, surveyApprovedPhone: null,
         // 22:30 UTC del 10 es 19:30 del 10 en Argentina: el día del servicio es el 10.
         serviceDate: new Date("2026-12-10T03:00:00.000Z"),
         assignmentId: null, routePosition: null

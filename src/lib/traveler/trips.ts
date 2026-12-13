@@ -96,6 +96,7 @@ export async function customerTrips(
             airportDetails: {
               select: {
                 direction: true,
+                arrivalCompletedAt: true,
                 flightNumber: true,
                 serviceDate: true,
                 flight: { select: { ...camposHorarioDeVuelo, id: true, number: true, status: true } }
@@ -156,7 +157,7 @@ export async function customerTrips(
       day,
       time,
       sortTime: at?.getTime() ?? 0,
-      endedAt: !a && !c && s ? +s.arrivalAt : undefined,
+      endedAt: a?.direction === "ARRIVAL" && a.arrivalCompletedAt ? +a.arrivalCompletedAt : !a && !c && s ? +s.arrivalAt : undefined,
       places: r.passengerCount,
       total: r.totalCents,
       currency: r.currency,
@@ -168,7 +169,7 @@ export async function customerTrips(
       ticketHref: publicService && r.serviceTickets.length ? boletoPath(r.code) : undefined,
       boarding: publicService ? lugarDeTerminal(r.boardingStop || itinerary?.from) : undefined,
       arrival: publicService ? lugarDeTerminal(r.dropoffStop || itinerary?.to) : undefined,
-      locationWindow: r.bookingMode === "AIRPORT" && r.status === "CONFIRMED" && !!a?.flight &&
+      locationWindow: !a?.arrivalCompletedAt && r.bookingMode === "AIRPORT" && r.status === "CONFIRMED" && !!a?.flight &&
         !!await airportTarget(r.id, a.flight, now, db)
     };
   }));

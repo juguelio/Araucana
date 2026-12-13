@@ -582,6 +582,13 @@ model FlightEvent {
 }
 
 model AirportReservationDetails {
+  arrivalCompletedAt DateTime?
+  arrivalCompletedById String?
+  surveyApprovedById String?
+  surveyApprovedAt DateTime?
+  surveyApprovedPhone String?
+  surveyApprovedEmail String?
+  surveyCampaignVersion DateTime?
   isPrivate     Boolean @default(false)
   privateStops  Json?
   id            String      @id @default(cuid())
@@ -1714,9 +1721,14 @@ model SurveyOffer {
   redeemedBookingId  String?           @unique
   redeemedBooking    ExcursionBooking? @relation("SurveyRedemption", fields: [redeemedBookingId], references: [id], onDelete: Restrict)
   discountCents      Int?
+  sentRecordedAt     DateTime?
+  sentRecordedBy     String?
+
+  @@index([createdAt, id])
 }
 
 model SurveyCampaign {
+  arrivalWaitMinutes Int @default(30) @db.SmallInt
   id        String   @id
   enabled   Boolean  @default(false)
   percent   Int      @db.SmallInt

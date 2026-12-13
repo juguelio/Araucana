@@ -428,13 +428,19 @@ type CrearTramoParams = {
 export { claveDelTramo } from "@/lib/booking/idempotency";
 import { claveDelTramo } from "@/lib/booking/idempotency";
 
+// El alta también se devuelve en reintentos del checkout público.
+const publicAirportDetails = { omit: {
+  arrivalCompletedById: true, arrivalCompletedAt: true, surveyApprovedById: true, surveyApprovedAt: true,
+  surveyApprovedPhone: true, surveyApprovedEmail: true, surveyCampaignVersion: true
+} } as const;
+
 type ReservaCreada = Awaited<ReturnType<typeof reservaPorClaveCruda>>;
 
 function reservaPorClaveCruda(clave: string) {
   return prisma.reservation.findUnique({
     where: { idempotencyKey: clave },
     omit: omitReservationCreator,
-    include: { route: true, passenger: true, airportDetails: true }
+    include: { route: true, passenger: true, airportDetails: publicAirportDetails }
   });
 }
 
@@ -448,7 +454,7 @@ async function viajePorClave(clave: string) {
   const tramos = await prisma.reservation.findMany({
     where: { idempotencyKey: { in: [claveDelTramo(clave, "ARRIVAL"), claveDelTramo(clave, "DEPARTURE")] } },
     omit: omitReservationCreator,
-    include: { route: true, passenger: true, airportDetails: true }
+    include: { route: true, passenger: true, airportDetails: publicAirportDetails }
   });
   const arrival = tramos.find((tramo) => tramo.airportDetails?.direction === "ARRIVAL");
   const departure = tramos.find((tramo) => tramo.airportDetails?.direction === "DEPARTURE");
@@ -537,7 +543,7 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
       }
     },
     omit: omitReservationCreator,
-    include: { route: true, passenger: true, airportDetails: true }
+    include: { route: true, passenger: true, airportDetails: publicAirportDetails }
   });
 
   if (tramo.privateTransfer?.crew?.length) {

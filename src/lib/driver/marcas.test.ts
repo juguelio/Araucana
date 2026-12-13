@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { permiteUbicacion } from "./gps-asignado";
-import { diferenciasDeEmbarque, resumenDeMarcas, ultimasMarcas, type Marca } from "./marcas";
+import { diferenciasDeEmbarque, resumenDeMarcas, reservasDeArriboCerradas, ultimasMarcas, type Marca } from "./marcas";
 import { firmarServicio, leerComprobante } from "./comprobante";
 import type { ServicioApp } from "./jornada-app-types";
 
@@ -17,6 +17,14 @@ function marca(data: Partial<Marca>): Marca {
     servicio: "Salida", nave: "Combi", fila: "Ana", ...data };
 }
 describe("registro de la hoja del chofer", () => {
+  it("el cierre toma sólo los pasajeros de esa hoja que siguen en la nave y descarta el embarque en cero", () => {
+    const filas = ["confirmada", "ausente", "nueva", "editada"].map(id => ({
+      ...servicio.filas[0], id, arrivalReservationId: id
+    }));
+    const emitidas = filas.filter(f => f.id !== "nueva").map(f => ({ ...f, cantidad: f.id === "editada" ? 1 : f.cantidad }));
+    expect(reservasDeArriboCerradas(filas, emitidas, [marca({ filaId: "ausente", cantidad: 0 })])).toEqual(["confirmada"]);
+  });
+
   it("conserva la corrección más reciente, aunque llegue primero, y detecta exceso entre naves", () => {
     const correccion = marca({ id: "m2", cantidad: 1, at: new Date(+ahora + 5), receivedAt: new Date(+ahora + 8) });
     const anterior = marca({ receivedAt: new Date(+ahora + 20) });

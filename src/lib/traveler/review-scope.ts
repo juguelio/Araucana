@@ -22,7 +22,7 @@ export async function customerTravelHistory(scope: ReviewScope) {
   const rides = await prisma.reservation.findMany({
     where: { ...customerBookings(scope), status: "CONFIRMED" },
     select: { serviceRating: true, review: { select: { id: true } }, schedule: { select: { departureAt: true, arrivalAt: true } },
-      airportDetails: { select: { serviceDate: true, flight: { select: camposHorarioDeVuelo } } },
+      airportDetails: { select: { direction: true, arrivalCompletedAt: true, serviceDate: true, flight: { select: camposHorarioDeVuelo } } },
       chapelcoDetails: { select: { serviceDate: true } } }
   });
   const now = new Date();

@@ -1,7 +1,7 @@
 import type { DriverServiceMark } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { shiftDateKey } from "@/lib/operations/day-board";
-import type { ServicioApp } from "./jornada-app-types";
+import type { ServicioApp, FilaApp } from "./jornada-app-types";
 
 export type Marca = DriverServiceMark;
 
@@ -21,6 +21,17 @@ export function ultimasMarcas(marcas: Marca[]) {
     ultimas.set(clave, marca);
   }
   return [...ultimas.values(), ...revisiones];
+}
+
+/** Sólo los pasajeros de la hoja descargada que siguen en esa nave al informar el fin. */
+export function reservasDeArriboCerradas(actuales: FilaApp[], emitidas: Pick<FilaApp, "id" | "nombre" | "cantidad">[], embarques: Marca[]) {
+  const originales = new Map(emitidas.map(f => [f.id, f]));
+  const ausentes = new Set(embarques.filter(m => m.cantidad === 0).map(m => m.filaId));
+  return [...new Set(actuales.flatMap(f => {
+    const original = originales.get(f.id);
+    return f.arrivalReservationId && original?.nombre === f.nombre && original.cantidad === f.cantidad && !ausentes.has(f.id)
+      ? [f.arrivalReservationId] : [];
+  }))];
 }
 
 export function diferenciasDeEmbarque(marcasVigentes: Marca[]) {

@@ -1,3 +1,6 @@
+import { prepareApprovedArrivals } from "../../src/lib/traveler/arrival-batch";
+import { argentinaDateKey } from "../../src/lib/booking/admin-filters";
+import type { ServicioApp } from "../../src/lib/driver/jornada-app-types";
 import { createHash, randomUUID } from "node:crypto";
 import { createExcursionBooking, InvalidSurveyCoupon } from "../../src/lib/excursions/booking-repository";
 import bcrypt from "bcryptjs";
@@ -311,6 +314,7 @@ test("una encuesta privada con puntaje bajo genera un único cupón canjeable po
   const staff = await browser.newContext({ baseURL: base });
   const campaign = await db.surveyCampaign.findUnique({ where: { id: "post-trip" } });
   try {
+    await db.surveyCampaign.deleteMany({ where: { id: "post-trip" } });
     await db.schedule.update({ where: { id: key }, data: {
       departureAt: new Date(Date.now() - 7200000), arrivalAt: new Date(Date.now() - 3600000) } });
     await db.passenger.update({ where: { id: source }, data: { phone: "+5492944123456" } });
@@ -322,18 +326,18 @@ test("una encuesta privada con puntaje bajo genera un único cupón canjeable po
     await office.getByRole("navigation", { name: "Administración", exact: true }).getByRole("link", { name: "Reseñas", exact: true }).click();
     await expect(office.getByRole("heading", { name: "Reseñas recibidas" })).toBeVisible();
     await office.getByRole("link", { name: "Invitaciones", exact: true }).click();
-    const settings = office.locator("details").filter({ has: office.getByRole("button", { name: "Guardar campaña", includeHidden: true }) });
-    if (!await settings.locator("form").isVisible()) await settings.locator("summary").click();
-    await settings.getByLabel("Descuento de campaña (%)").fill("15");
-    await settings.getByLabel("Días de vigencia desde la invitación").fill("8");
-    await settings.getByLabel("Activar campaña").check();
-    await settings.getByRole("button", { name: "Guardar campaña" }).click();
+    const settings = office.getByRole("region", { name: "Campaña semanal" });
+    await settings.getByLabel("Descuento en excursiones (%)").fill("15");
+    await settings.getByLabel("Días de vigencia").fill("8");
+    await settings.getByRole("button", { name: "Activar campaña" }).click();
+    await expect(settings.getByRole("button", { name: "Pausar campaña" })).toBeVisible();
+    expect(await db.surveyOffer.count({ where: { reservationId: source } })).toBe(0);
     const rowToInvite = office.getByRole("row").filter({ has: office.locator('input[name="viaje"][value="' + source + '"]') });
-    await office.getByRole("link", { name: /Revisar contacto/ }).click();
+    await office.getByRole("link", { name: /Completar contacto/ }).click();
     const missingContact = office.getByRole("row").filter({ hasText: "Falta teléfono válido" });
     await expect(missingContact.first()).toBeVisible();
-    await expect(missingContact.getByRole("button", { name: "Preparar WhatsApp" })).toHaveCount(0);
-    await office.getByRole("link", { name: /Por invitar/ }).click();
+    await expect(missingContact.getByRole("button", { name: "Preparar mensaje" })).toHaveCount(0);
+    await office.getByRole("link", { name: /Listas para invitar/ }).click();
     await office.getByRole("searchbox").fill("no-existe-esta-reserva");
     await office.getByRole("button", { name: "Buscar", exact: true }).click();
     await expect(office.getByText("Ningún viaje coincide con la búsqueda.")).toBeVisible();
@@ -342,17 +346,39 @@ test("una encuesta privada con puntaje bajo genera un único cupón canjeable po
     await rowToInvite.getByRole("checkbox").check();
     // Interceptá el enlace externo: el ensayo no contacta a WhatsApp ni envía mensajes.
     await staff.route("https://wa.me/**", r => r.fulfill({ contentType: "text/html", body: "WhatsApp de prueba" }));
-    await rowToInvite.getByRole("button", { name: "Preparar WhatsApp" }).click();
-    await expect(office).toHaveURL(/^https:\/\/wa.me\/5492944123456/);
-    const message = new URL(office.url()).searchParams.get("text")!;
+    await rowToInvite.getByRole("button", { name: "Preparar mensaje" }).click();
+    const draft = office.getByRole("region", { name: "Invitación seleccionada" });
+    await expect(draft.getByText("Envío sin confirmar.")).toBeVisible();
+    const popupPromise = office.waitForEvent("popup");
+    await draft.getByRole("link", { name: /Abrir chat en WhatsApp/ }).click();
+    const popup = await popupPromise;
+    await expect(popup).toHaveURL(/^https:\/\/wa.me\/5492944123456/);
+    const message = new URL(popup.url()).searchParams.get("text")!;
+    await popup.close();
     expect(message).not.toContain("Google");
     const surveyUrl = message.slice(message.lastIndexOf("https://") >= 0 ? message.lastIndexOf("https://") : message.lastIndexOf("http://"));
     const issued = await db.surveyOffer.findUniqueOrThrow({ where: { reservationId: source } });
     expect(new URL(surveyUrl).searchParams.get("invitacion")).toBe(issued.id);
-    await office.goto("/admin/reservas/calificaciones?vista=invitaciones");
-    await expect(rowToInvite).toHaveCount(0);
-    await office.getByRole("link", { name: /Preparadas/ }).click();
-    await expect(rowToInvite.getByRole("button", { name: "Volver a abrir WhatsApp" })).toBeVisible();
+    expect(issued.sentRecordedAt).toBeNull();
+    await draft.getByRole("button", { name: "Ya lo envié" }).click();
+    await expect(draft.getByRole("status")).toContainText(adminEmail);
+    expect((await db.surveyOffer.findUniqueOrThrow({ where: { id: issued.id } })).sentRecordedBy).toBe(adminEmail);
+    await settings.getByRole("button", { name: "Pausar campaña" }).click();
+    await expect(settings).toContainText("Pausada · 15%");
+    await settings.getByText("Editar descuento y vigencia").click();
+    await settings.getByLabel("Descuento en excursiones (%)").fill("10");
+    await settings.getByRole("button", { name: "Guardar descuento" }).click();
+    await expect(settings).toContainText("Pausada · 10%");
+    await expect(settings.getByRole("button", { name: "Reanudar campaña" })).toBeVisible();
+    await settings.getByRole("button", { name: "Reanudar campaña" }).click();
+    await settings.getByRole("button", { name: "Pausar campaña" }).click();
+    await expect(settings).toContainText("Pausada · 10%");
+    await settings.getByText("Eliminar campaña", { exact: true }).click();
+    await settings.getByRole("button", { name: "Confirmar eliminación" }).click();
+    await expect(office.getByRole("status").filter({ hasText: "Campaña eliminada" })).toBeVisible();
+    await expect(settings.getByRole("button", { name: "Activar campaña" })).toBeVisible();
+    const historyRow = office.getByRole("row").filter({ has: office.locator('a[href*="invitacion=' + issued.id + '"]') });
+    await expect(historyRow).toContainText("Envío registrado");
     await page.goto(surveyUrl);
     await expect(page.getByRole("link", { name: "Continuar con Google" })).toHaveAttribute("href", "/api/v1/auth/google?acceso=historial&invitacion=" + issued.id);
     await page.context().addCookies([{ name: "araucana_viajero", value: token, url: base }]);
@@ -446,7 +472,7 @@ test("una encuesta privada con puntaje bajo genera un único cupón canjeable po
     await office.getByRole("link", { name: /Seguimiento/ }).click();
     await expect(caseRow).toContainText("el atraso fue de media hora");
   } finally {
-    if (campaign) await db.surveyCampaign.update({ where: { id: campaign.id }, data: { enabled: campaign.enabled, percent: campaign.percent, validDays: campaign.validDays } });
+    if (campaign) await db.surveyCampaign.upsert({ where: { id: campaign.id }, create: campaign, update: campaign });
     else await db.surveyCampaign.deleteMany({ where: { id: "post-trip" } });
     await staff.close();
     const offer = await db.surveyOffer.findUnique({ where: { reservationId: source } });
@@ -455,6 +481,98 @@ test("una encuesta privada con puntaje bajo genera un único cupón canjeable po
     await db.passenger.deleteMany({ where: { documentId: key + "-promo" } });
     await db.user.deleteMany({ where: { email: adminEmail } });
     await db.schedule.update({ where: { id: key }, data: { departureAt: oldSchedule.departureAt, arrivalAt: oldSchedule.arrivalAt } });
+  }
+});
+
+test("la llegada a San Martín habilita la encuesta de hoy y una sola promoción en el IN/OUT", async ({ browser, page }) => {
+  const office = await browser.newContext({ baseURL: base });
+  const driver = await browser.newContext({ baseURL: base });
+  const password = randomUUID();
+  const adminEmail = "arribos-" + email;
+  const pair = randomUUID();
+  const surname = "Arribos" + key;
+  const ids = [randomUUID(), randomUUID(), randomUUID()];
+  const flight = randomUUID();
+  const now = new Date();
+  const midnight = new Date(argentinaDateKey(now) + "T00:00:00-03:00");
+  const flightAt = new Date(Math.max(+midnight, +now - 45 * 60000));
+  const oldCampaign = await db.surveyCampaign.findUnique({ where: { id: "post-trip" } });
+  try {
+    await db.surveyCampaign.upsert({ where: { id: "post-trip" }, update: { enabled: true, arrivalWaitMinutes: 30 },
+      create: { id: "post-trip", enabled: true, percent: 12, validDays: 7, arrivalWaitMinutes: 30 } });
+    const hash = await bcrypt.hash(password, 4);
+    await db.user.create({ data: { email: adminEmail, role: "ADMIN", isActive: true, passwordHash: hash } });
+    await db.user.update({ where: { id: key }, data: { passwordHash: hash } });
+    await db.passenger.update({ where: { id: key + "0" }, data: { phone: "+5492944112233", lastName: surname } });
+    await db.flight.create({ data: { id: flight, number: "AR1601", origin: "AEP", scheduledAt: flightAt,
+      assignments: { create: { id: flight, vehicleId: key, driverId: key } } } });
+    for (const [i, id] of ids.entries()) {
+      await db.reservation.create({ data: { id, passengerId: key + "0", bookingMode: "AIRPORT",
+        code: randomUUID(), shortCode: randomUUID().slice(0, 8).toUpperCase(), status: "CONFIRMED",
+        roundTripId: i < 2 ? pair : null, totalCents: 1200000,
+        airportDetails: { create: { direction: i === 1 ? "DEPARTURE" : "ARRIVAL", serviceDate: midnight,
+          flightNumber: "AR1601", flightId: i === 0 ? flight : null, assignmentId: i === 0 ? flight : null } } } });
+    }
+    for (const [context, loginEmail] of [[office, adminEmail], [driver, "chofer-" + key + "@example.test"]] as const)
+      expect((await context.request.post("/api/v1/auth/login", { data: { email: loginEmail, password } })).ok()).toBe(true);
+    const back = await office.newPage();
+    const path = "/admin/reservas/calificaciones?cola=llegadas&q=" + surname;
+    await back.goto(path);
+    const approval = (id: string) => back.locator('input[name="llegada"]').filter({ visible: true })
+      .and(back.locator('input[value*="' + id + '"]'));
+    await approval(ids[0]).check();
+    await approval(ids[2]).check();
+    await back.getByRole("button", { name: "Autorizar tanda de llegadas" }).click();
+    await expect(back.getByRole("status").filter({ hasText: "Tanda autorizada" })).toBeVisible();
+    expect(await db.surveyOffer.count({ where: { reservationId: { in: ids } } })).toBe(0);
+    const jornada = await (await driver.request.get("/api/v1/driver/jornada")).json();
+    const sheet = (jornada.servicios as ServicioApp[]).find(s => s.filas.some(f => f.arrivalReservationId === ids[0]));
+    expect(sheet?.comprobante).toBeTruthy();
+    const payload = { id: randomUUID(), tipo: "fin", at: new Date().toISOString(), servicioId: sheet!.id,
+      vehicleId: key, comprobante: sheet!.comprobante };
+    const mark = () => driver.request.post("/api/v1/driver/marcas", { data: payload });
+    expect(await (await mark()).json()).toMatchObject({ estado: "guardada" });
+    expect((await mark()).ok()).toBe(true);
+    const arrival = await db.airportReservationDetails.findUniqueOrThrow({ where: { reservationId: ids[0] } });
+    expect(arrival.arrivalCompletedById).toBe(key);
+    expect(arrival.arrivalCompletedAt?.toISOString()).toBe(payload.at);
+    await back.goto(path);
+    const manual = back.getByRole("row").filter({ has: back.locator('input[name="reserva"][value="' + ids[2] + '"]') });
+    await manual.getByRole("button", { name: "Confirmar que llegó" }).click();
+    await expect(back.getByRole("status").filter({ hasText: "Llegada confirmada" })).toBeVisible();
+    expect((await db.airportReservationDetails.findUniqueOrThrow({ where: { reservationId: ids[1] } })).arrivalCompletedAt).toBeNull();
+    await prepareApprovedArrivals(new Date(+arrival.arrivalCompletedAt! - 1));
+    expect(await db.surveyOffer.count({ where: { reservationId: { in: ids } } })).toBe(0);
+    const due = new Date(Date.now() + 31 * 60000);
+    await prepareApprovedArrivals(due, true);
+    expect(await db.surveyOffer.count({ where: { reservationId: { in: ids } } })).toBe(0);
+    await db.passenger.update({ where: { id: key + "0" }, data: { phone: "+5492944112234" } });
+    await prepareApprovedArrivals(due);
+    expect(await db.surveyOffer.count({ where: { reservationId: { in: ids } } })).toBe(0);
+    await db.passenger.update({ where: { id: key + "0" }, data: { phone: "+5492944112233" } });
+    await Promise.all([prepareApprovedArrivals(due), prepareApprovedArrivals(due)]);
+    await prepareApprovedArrivals(due);
+    expect(await db.surveyOffer.count({ where: { reservationId: { in: ids } } })).toBe(2);
+    expect(await db.surveyOffer.findUnique({ where: { reservationId: ids[1] } })).toBeNull();
+    const offer = await db.surveyOffer.findUniqueOrThrow({ where: { reservationId: ids[0] } });
+    expect(offer.sentRecordedAt).toBeNull();
+    await page.context().addCookies([{ name: "araucana_viajero", value: token, url: base }]);
+    await page.goto("/mis-viajes?vista=historial&invitacion=" + offer.id);
+    const card = page.locator("article").filter({ hasText: "Desde el aeropuerto Chapelco" });
+    for (const field of ["driver", "punctuality", "vehicle", "cleanliness", "valueForMoney"])
+      await card.locator('label:has(input[name="' + field + '"][value="4"])').click();
+    await card.getByRole("button", { name: "Guardar calificación" }).click();
+    await expect(card.getByText(/Tu descuento del/)).toBeVisible();
+  } finally {
+    await Promise.allSettled([office.close(), driver.close()]);
+    await db.passenger.update({ where: { id: key + "0" }, data: { lastName: "Prueba", phone: "123" } });
+    await db.surveyOffer.deleteMany({ where: { reservationId: { in: ids } } });
+    await db.driverServiceMark.deleteMany({ where: { driverId: key } });
+    await db.reservation.deleteMany({ where: { id: { in: ids } } });
+    await db.flight.deleteMany({ where: { id: flight } });
+    await db.user.deleteMany({ where: { email: adminEmail } });
+    if (oldCampaign) await db.surveyCampaign.update({ where: { id: oldCampaign.id }, data: oldCampaign });
+    else await db.surveyCampaign.deleteMany({ where: { id: "post-trip" } });
   }
 });
 

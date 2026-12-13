@@ -541,6 +541,10 @@ export async function manageReservation(code: string, command: ReservationOperat
                 where: { reservationId: id },
                 data: {
                   flightId: vuelo.id,
+                  arrivalCompletedAt: null,
+                  arrivalCompletedById: null,
+                  surveyCampaignVersion: null, surveyApprovedById: null, surveyApprovedAt: null,
+                  surveyApprovedEmail: null, surveyApprovedPhone: null,
                   flightNumber: vuelo.number,
                   direction: vuelo.direction,
                   serviceDate: rangoDelDia(argentinaDateKey(vuelo.scheduledAt)).desde,

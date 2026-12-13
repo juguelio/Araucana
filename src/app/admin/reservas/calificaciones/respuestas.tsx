@@ -18,14 +18,15 @@ const scoreFields = { driver: true, punctuality: true, vehicle: true, cleanlines
 
 export async function Indicadores() {
   const cohort = { createdAt: { gte: new Date(Date.now() - 30 * 86400000) } };
-  const [prepared, issued, redeemed] = await Promise.all([
+  const [prepared, sent, issued, redeemed] = await Promise.all([
     prisma.surveyOffer.count({ where: cohort }),
+    prisma.surveyOffer.count({ where: { ...cohort, sentRecordedAt: { not: null } } }),
     prisma.surveyOffer.count({ where: { ...cohort, coupon: { not: null } } }),
     prisma.surveyOffer.count({ where: { ...cohort, redeemedBookingId: { not: null } } })
   ]);
   return <section className="sv-band" aria-label="Resultados de las invitaciones">
     <div><h2>De la invitación al canje</h2><p>Invitaciones preparadas en los últimos 30 días</p></div>
-    <dl>{[["Preparadas", prepared], ["Cupones emitidos", issued], ["Canjeados", redeemed]].map(([label, value]) =>
+    <dl>{[["Invitaciones creadas", prepared], ["Envíos registrados", sent], ["Cupones emitidos", issued], ["Cupones canjeados", redeemed]].map(([label, value]) =>
       <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
   </section>;
 }

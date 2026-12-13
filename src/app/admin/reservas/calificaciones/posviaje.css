@@ -3,7 +3,7 @@
 .sv-workspace h2 { font-size: clamp(1.25rem, 2vw, 1.65rem); line-height: 1.15; }
 .sv-band { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1.5rem; background: var(--primary-deep); color: white; border-radius: 16px; padding: clamp(1rem, 2vw, 1.75rem); }
 .sv-band p { color: #e0ece6; font-size: .88rem; margin-top: .4rem; }
-.sv-band dl { flex: 1 1 18rem; max-width: 36rem; display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; gap: .5rem; }
+.sv-band dl { flex: 1 1 18rem; max-width: 36rem; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; gap: .5rem; }
 .sv-band dl div { border-left: 1px solid #ffffff40; padding-left: clamp(.5rem, 2vw, 1.5rem); }
 .sv-band dd { margin: .15rem 0 0; font-size: 1.9rem; font-variant-numeric: tabular-nums; line-height: 1.1; font-weight: 700; }
 .sv-band dt { font-size: .85rem; }
@@ -41,7 +41,7 @@
 .sv-scores span { font-size: 1.4rem; font-weight: 650; }
 .sv-scores meter { width: 100%; accent-color: var(--primary); }
 @media (max-width: 640px) {
-  .sv-band dl { flex-basis: 100%; }
+  .sv-band dl { flex-basis: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sv-card table, .sv-card tbody, .sv-card tr, .sv-card td { display: block; min-width: 0; }
   .sv-card .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .sv-card .data-table td { border: 0; padding: .25rem 0; }
@@ -65,3 +65,9 @@
 #resenas { scroll-margin-top: 6rem; }
 #resenas summary { color: var(--primary); cursor: pointer; }
 #resenas .sv-aspects { margin-top: .6rem; }
+
+.sv-campaign .sv-settings { margin-top: .8rem; }
+.sv-campaign .sv-settings form { align-items: end; }
+.sv-queue-help { color: var(--ink-soft); font-size: .92rem; }
+.sv-message { display: grid; gap: .65rem; border-left: 4px solid var(--primary); scroll-margin-top: 5rem; }
+.sv-message details p { overflow-wrap: anywhere; margin-top: .4rem; }

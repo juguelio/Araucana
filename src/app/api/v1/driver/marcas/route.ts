@@ -5,7 +5,7 @@ import { requireDriverUser } from "@/lib/auth/service";
 import { prisma } from "@/lib/db/prisma";
 import { leerComprobante } from "@/lib/driver/comprobante";
 import { cargarJornadaApp } from "@/lib/driver/jornada-app";
-import { marcasDeServicios } from "@/lib/driver/marcas";
+import { marcasDeServicios, reservasDeArriboCerradas, ultimasMarcas } from "@/lib/driver/marcas";
 import { localDateKey } from "@/lib/operations/day-board";
 
 const entrada = z.object({
@@ -61,15 +61,29 @@ export async function POST(request: Request) {
     if (!servicio) motivo = "La asignación cambió desde la descarga.";
     else if (servicio.salida !== hoja.salida || servicio.fin !== hoja.fin) motivo = "El horario cambió desde la descarga.";
     else if (fila && (!actual || actual.cantidad !== fila.cantidad || actual.nombre !== fila.nombre)) motivo = "La reserva cambió desde la descarga.";
-    await prisma.driverServiceMark.createMany({
-      skipDuplicates: true, data: {
-        id: m.id, driverId: driver.id, servicioId: m.servicioId, fecha: hoja.fecha,
-        vehicleId: m.vehicleId, tipo: m.tipo, at, filaId: m.filaId ?? null, cantidad: m.cantidad ?? null,
-        prevista: fila?.cantidad, fila: fila?.nombre, servicio: hoja.titulo, nave: hoja.nave,
-        estado: motivo ? "revision" : "guardada", motivo
+    const registro = await prisma.$transaction(async tx => {
+      const { count } = await tx.driverServiceMark.createMany({
+        skipDuplicates: true, data: {
+          id: m.id, driverId: driver.id, servicioId: m.servicioId, fecha: hoja.fecha,
+          vehicleId: m.vehicleId, tipo: m.tipo, at, filaId: m.filaId ?? null, cantidad: m.cantidad ?? null,
+          prevista: fila?.cantidad, fila: fila?.nombre, servicio: hoja.titulo, nave: hoja.nave,
+          estado: motivo ? "revision" : "guardada", motivo
+        }
+      });
+      if (count && !motivo && m.tipo === "fin" && servicio?.tipo === "Aeropuerto" &&
+          servicio.arrivalFlightIds?.length && servicio.filas.some(f => f.arrivalReservationId) && servicio.salida && +at >= Date.parse(servicio.salida)) {
+        const embarques = await tx.driverServiceMark.findMany({ where: {
+          servicioId: servicio.id, fecha: hoja.fecha, vehicleId: m.vehicleId, tipo: "embarque", estado: "guardada"
+        } });
+        const ids = reservasDeArriboCerradas(servicio.filas, hoja.filas, ultimasMarcas(embarques));
+        await tx.airportReservationDetails.updateMany({
+          where: { reservationId: { in: ids }, flightId: { in: servicio.arrivalFlightIds }, direction: "ARRIVAL", arrivalCompletedAt: null,
+            reservation: { status: "CONFIRMED" }, flight: { status: { notIn: ["CANCELLED", "DIVERTED"] }, source: { not: "RETIRADO" } } },
+          data: { arrivalCompletedAt: at, arrivalCompletedById: driver.id }
+        });
       }
+      return tx.driverServiceMark.findUniqueOrThrow({ where: { id: m.id } });
     });
-    const registro = await prisma.driverServiceMark.findUniqueOrThrow({ where: { id: m.id } });
     return respuesta(registro, m, driver.id, hoja.fecha);
   } catch (error) {
     return handleApiError(error);
