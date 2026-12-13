@@ -27,6 +27,7 @@ import { PasajeroDeFila } from "./pasajero-de-fila";
 import { PrecioDeFila } from "./precio-de-fila";
 import { formatPrice } from "@/app/reservas/[code]/presentation";
 import { canCorrectManualPayment } from "@/lib/booking/admin-price";
+import { IncluirOtroTramo } from "./[code]/pago/incluir-otro-tramo";
 import { ConfirmarQuitarPago } from "./[code]/quitar-pago";
 import { CancelarForm } from "./cancelar-form";
 import { MenuFila } from "@/components/admin-list/menu-fila";
@@ -252,6 +253,8 @@ function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: Adm
   const puedeAdjuntar = !reservation.sharedTransfer && politicaDeComprobante(reservation.status, pago) === "adjuntar";
   const tieneComprobanteAprobado = muestraPagoAprobado && reservation.hasReceipt;
   const registraPago = estado.puedeRegistrarPago && !estado.validaPagoManual;
+  const puedeAgrupar = reservation.bookingMode === "AIRPORT" && (estado.validaPagoManual || registraPago);
+  const otroTramo = reservation.roundTripPartner;
   const tieneArchivo = reservation.hasReceipt && estado.canViewReceipt && !estado.cancelada;
   const muestraArchivo = tieneArchivo && !registraPago;
   const esperaPago = !estado.pagada && reservation.totalCents > 0;
@@ -285,8 +288,13 @@ function EstadoYPagoModal({ reservation, estado, listQuery }: { reservation: Adm
             <ReceiptUploadForm code={reservation.code} replace={false} />
           ) : muestraPagoAprobado && !tieneComprobanteAprobado && !reservation.sharedTransfer ? <p className="muted">Este pago no tiene un comprobante adjunto.</p> : null}
           {reservation.sharedTransfer && <Link className="table-link" href={detailPath}>Ver transferencia compartida</Link>}
-          {reservation.bookingMode === "AIRPORT" && (estado.validaPagoManual || registraPago) &&
-            <Link className="button" href={`${detailPath}/pago`}>Agrupar en una transferencia</Link>}
+          {puedeAgrupar && <>
+            {estado.puedeRegistrarPago && otroTramo?.canShareTransfer && (
+              <IncluirOtroTramo href={`${detailPath}/pago?${new URLSearchParams({ paso: "reservas", otra: otroTramo.shortCode })}`}
+                shortCode={otroTramo.shortCode} />
+            )}
+            <Link className="button" href={`${detailPath}/pago`}>Agrupar en una transferencia</Link>
+          </>}
           {estado.validaPagoManual && <ValidarPagoForm code={reservation.code} listQuery={listQuery} currency={reservation.currency} />}
           {estado.revisaDocumentacion && <RevisarDocumentacionForm reservation={reservation} listQuery={listQuery} />}
           {registraPago && <RegistrarPagoForm reservation={reservation} listQuery={listQuery} />}

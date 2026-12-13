@@ -10,6 +10,7 @@ import { volverACobros } from "../../notices";
 import { RegistrarPagoForm } from "../registrar-pago-form";
 import { registerAirportPaymentAction } from "./actions";
 import { AirportPaymentForm } from "./airport-payment-form";
+import { IncluirOtroTramo } from "./incluir-otro-tramo";
 import styles from "./payment.module.css";
 
 type PaymentItem = {
@@ -192,10 +193,7 @@ export default async function RegisterReservationPaymentPage({ params, searchPar
             <section className={styles.card} aria-labelledby="payment-reservations-heading">
               <h2 id="payment-reservations-heading">Elegí qué reservas cubre el pago</h2>
               {partnerCode && !selectedCodes.includes(partnerCode) && (
-                <Link className={styles.roundTrip} href={groupHref("reservas", [...selectedCodes, partnerCode])}>
-                  <span><b>Incluir el otro tramo de ida y vuelta</b><small>Reserva {formatShortCode(partnerCode)}</small></span>
-                  <span aria-hidden="true">→</span>
-                </Link>
+                <IncluirOtroTramo href={groupHref("reservas", [...selectedCodes, partnerCode])} shortCode={partnerCode} />
               )}
               <form className={styles.lookup} action={paymentPath}>
                 <input type="hidden" name="paso" value="reservas" />

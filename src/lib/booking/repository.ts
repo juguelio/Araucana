@@ -20,7 +20,7 @@ import {
   ScheduleOptionDto,
   SeatMapDto
 } from "./types";
-import { canEditReservationTotal, reservationPriceCents, reservationAmountOutOfRange } from "./admin-price";
+import { canEditReservationTotal, canRegisterManualPayment, reservationPriceCents, reservationAmountOutOfRange } from "./admin-price";
 import { fareCounts, reservationTotalCents, seatsFromFares } from "./passenger-fares";
 import { adminPassengerSchema, adminReservationSchema, adminRouteRoundTripSchema, createReservationSchema, type AdminReservationInput, type AdminRouteRoundTripInput, type CreateReservationInput, type PassengerIdentityInput, type PassengerInput } from "./validation";
 import { manualPaymentProvider } from "@/lib/payments/manual-provider";
@@ -1643,10 +1643,13 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
       // Ida y vuelta: el otro tramo de cada reserva enlazada, aunque esté en otra página o en otro día.
       const roundTripIds = [...new Set(reservations.map((reservation) => reservation.roundTripId).filter((id): id is string => Boolean(id)))];
       const companeros = roundTripIds.length
-        ? ((await client.reservation.findMany({
+        ? await client.reservation.findMany({
             where: { roundTripId: { in: roundTripIds } },
-            select: { ...adminTravelOrderSelect(), roundTripId: true }
-          })) as unknown as Array<ClaveDeViaje & { roundTripId: string | null }>)
+            select: {
+              ...adminTravelOrderSelect(), roundTripId: true, shortCode: true, bookingMode: true,
+              status: true, totalCents: true, currency: true, payment: { select: { provider: true, status: true } }
+            }
+          })
         : [];
       const companeroDe = (reservation: ReservationRecord) => {
         if (!reservation.roundTripId) return null;
@@ -1656,6 +1659,9 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
         const suya = claveDeViaje(otro);
         return {
           code: otro.code,
+          shortCode: otro.shortCode,
+          canShareTransfer: otro.bookingMode === "AIRPORT" && otro.currency === reservation.currency &&
+            canRegisterManualPayment(otro.status, otro.totalCents, otro.payment),
           travelDay: suya.slice(0, 10),
           travelTime: horaDelViaje(otro),
           estimatedFlightTime: Boolean(otro.airportDetails?.flight && reliableEstimate(otro.airportDetails.flight)),

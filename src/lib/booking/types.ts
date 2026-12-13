@@ -296,7 +296,15 @@ export type AdminReservationRowDto = {
   travelTime?: string | null;
   estimatedFlightTime?: boolean;
   /** Ida y vuelta: el otro tramo, para mostrarlos enlazados en el listado (20-nov). */
-  roundTripPartner?: { code: string; travelDay: string | null; travelTime: string | null; estimatedFlightTime?: boolean; isReturn: boolean } | null;
+  roundTripPartner?: {
+    code: string;
+    shortCode: string;
+    canShareTransfer: boolean;
+    travelDay: string | null;
+    travelTime: string | null;
+    estimatedFlightTime?: boolean;
+    isReturn: boolean;
+  } | null;
 };
 
 /** Una página del listado de reservas del panel: `total` es el de la búsqueda, sin paginar. */

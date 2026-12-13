@@ -39,6 +39,10 @@ test("registra una transferencia para dos vuelos y muestra el único comprobante
   const second = await reservation("José", "AR1672", 4000000, { receiptBlobPathname: "isolated-test/transfer.pdf" });
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).ok()).toBeTruthy();
   await page.goto(`/admin/reservas?code=${first.code}`);
+  await page.getByRole("button", { name: "Por cobrar. Ver estado y pago" }).click();
+  const modal = page.getByRole("dialog");
+  await expect(modal.getByRole("link", { name: "Incluir el otro tramo de ida y vuelta" })).toHaveCount(0);
+  await modal.getByRole("button", { name: "Cerrar" }).click();
   await page.getByRole("link", { name: "Registrar pago", exact: true }).click();
   await expect(page.locator('[aria-current="step"]')).toHaveText(/Reservas/);
   await page.getByLabel("Código de la otra reserva").fill(formatShortCode(second.shortCode));
@@ -67,13 +71,25 @@ test("registra una transferencia para dos vuelos y muestra el único comprobante
   expect(paidSecond.payment?.receiptBlobPathname).toBe("isolated-test/transfer.pdf");
 });
 
-test("permite confirmar la transferencia de ida y vuelta sin adjuntar un archivo", async ({ page }) => {
+test("Por cobrar permite incluir el otro tramo y confirmar la transferencia sin adjuntar un archivo", async ({ page }) => {
   const roundTripId = randomUUID();
   const first = await reservation("Ana", "AR1670", 3500000, { roundTripId });
   const second = await reservation("Ana", "AR1671", 3500000, { roundTripId, direction: "DEPARTURE" });
   expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).ok()).toBeTruthy();
-  await page.goto(`/admin/reservas/${first.code}/pago`);
-  await page.getByRole("link", { name: "Incluir el otro tramo de ida y vuelta" }).click();
+  await page.setViewportSize({ width: 375, height: 667 });
+  const incluir = page.getByRole("dialog").getByRole("link", { name: "Incluir el otro tramo de ida y vuelta" });
+  for (const [current, partner] of [[second, first], [first, second]]) {
+    await page.goto(`/admin/reservas?code=${current.code}`);
+    await page.getByRole("button", { name: "Por cobrar. Ver estado y pago" }).click();
+    await expect(incluir).toBeInViewport({ ratio: 1 });
+    await expect(incluir).toContainText(`Reserva ${formatShortCode(partner.shortCode)}`);
+    await expect(incluir).toHaveAttribute("href", `/admin/reservas/${current.code}/pago?paso=reservas&otra=${partner.shortCode}`);
+  }
+  await incluir.click();
+  await expect(page.locator('[aria-current="step"]')).toHaveText(/Reservas/);
+  const summary = page.getByRole("region", { name: "Resumen del pago" });
+  await expect(summary.getByText(/AR1670/)).toBeVisible();
+  await expect(summary.getByText(/AR1671/)).toBeVisible();
   await page.getByRole("link", { name: "Revisar pago" }).click();
   await expect(page.getByLabel("Comprobante de transferencia (opcional)")).toBeVisible();
   await page.getByRole("button", { name: "Confirmar ambas reservas" }).click();

@@ -630,12 +630,13 @@ test("Editar y Ver reserva permiten quitar un cobro manual y el voucher reúne l
   const path = `/admin/reservas/${code}/editar`;
   await page.goto(path);
   const quitar = page.getByRole("button", { name: "Quitar pago", exact: true });
+  const aviso = page.locator(".ficha-aviso");
   await quitar.click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await quitar.click();
   await page.getByRole("dialog").getByRole("button", { name: "Confirmar y dejar pendiente" }).click();
-  await expect(page.getByRole("status")).toContainText("Pago quitado");
+  await expect(aviso).toContainText("Pago quitado");
   const reserva = await db.reservation.findUniqueOrThrow({ where: { code }, include: { payment: true } });
   expect(reserva).toMatchObject({ status: "CONFIRMED", totalCents: 1500000, payment: {
     status: "PENDING", amountCents: 1500000, method: null, approvedAt: null, externalRef: null, receiptBlobPathname: "local/pago.png"
@@ -645,7 +646,7 @@ test("Editar y Ver reserva permiten quitar un cobro manual y el voucher reúne l
   await expect(quitar).toHaveCount(0);
   await page.getByRole("radio", { name: "Efectivo" }).check();
   await page.getByRole("button", { name: "Registrar pago", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Pago registrado");
+  await expect(aviso).toContainText("Pago registrado");
   const pago = await db.payment.findUniqueOrThrow({ where: { reservationId: reserva.id } });
   expect(pago).toMatchObject({ status: "APPROVED", method: "Efectivo", amountCents: 1500000 });
 
@@ -670,9 +671,18 @@ test("Editar y Ver reserva permiten quitar un cobro manual y el voucher reúne l
 
   await quitar.click();
   await page.getByRole("dialog").getByRole("button", { name: "Confirmar y dejar pendiente" }).click();
-  await expect(page.getByRole("status")).toContainText("Pago quitado");
+  await expect(aviso).toContainText("Pago quitado");
   await expect(quitar).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Registrar pago" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/admin/reservas/${code}\\?`));
+  await page.setViewportSize({ width: 320, height: 740 });
+  const panel = page.getByRole("region", { name: "Pago y comprobante" });
+  const medios = panel.getByRole("group", { name: "Forma de pago" });
+  await expect(medios.getByRole("radio")).toHaveCount(5);
+  await expect(medios.getByRole("radio", { name: "Sin indicar" })).toBeChecked();
+  await medios.getByText("Tarjeta", { exact: true }).click();
+  await panel.getByRole("button", { name: "Registrar pago" }).click();
+  await expect(aviso).toContainText("Pago registrado");
+  await expect(panel).toContainText("Tarjeta");
 });
 
 test("la etiqueta «Por cobrar» abre el modal de estado: registrar pago, cancelar con motivo y restituir", async ({ page }) => {
@@ -839,6 +849,7 @@ test("Borrar está dentro de Editar", async ({ page }) => {
 test("Editar reserva permite registrar y corregir el medio de pago con tarjetas", async ({ page }) => {
   await page.goto(`/admin/reservas/${codes.editar}/editar`);
   const seccion = page.getByRole("region", { name: "Pago y comprobante" });
+  const aviso = page.locator(".ficha-aviso");
   await expect(seccion.getByLabel("Precio total (ARS)")).toHaveValue("15000.00");
   const medios = seccion.getByRole("group", { name: "Forma de pago" });
   await expect(medios.getByRole("radio")).toHaveCount(5);
@@ -853,7 +864,7 @@ test("Editar reserva permite registrar y corregir el medio de pago con tarjetas"
   await seccion.getByRole("button", { name: "Registrar pago" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/admin/reservas/${codes.editar}\\?`));
-  await expect(page.getByRole("status")).toContainText("Pago registrado, pero el comprobante no se adjuntó");
+  await expect(aviso).toContainText("Pago registrado, pero el comprobante no se adjuntó");
   const pagada = await db.reservation.findUniqueOrThrow({ where: { code: codes.editar }, include: { payment: true } });
   expect(pagada.payment?.status).toBe("APPROVED");
   expect(pagada.payment?.method).toBe("Transferencia");
@@ -872,7 +883,7 @@ test("Editar reserva permite registrar y corregir el medio de pago con tarjetas"
   await medios.getByRole("radio", { name: "Sin indicar" }).check();
   await expect(seccion.getByLabel("Otra forma de pago")).toHaveCount(0);
   await page.getByRole("button", { name: "Guardar cambios" }).click();
-  await expect(page.getByRole("status")).toContainText("Cambios guardados");
+  await expect(aviso).toContainText("Cambios guardados");
   expect(await db.payment.findUniqueOrThrow({ where: { reservationId: pagada.id } })).toMatchObject({
     method: null, status: "APPROVED", amountCents: 1500000, externalRef: "OP-123"
   });
