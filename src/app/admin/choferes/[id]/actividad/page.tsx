@@ -1,3 +1,4 @@
+import { ResenasDeFicha } from "@/app/admin/reservas/calificaciones/resenas-de-ficha";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -73,6 +74,7 @@ export default async function DriverActivityPage({ params, searchParams }: {
         <span>{driver.email}</span>
         <span className={`status-pill ${driver.isActive ? "active" : "inactive"}`}>{driver.isActive ? "Activo" : "Inactivo"}</span>
       </p>
+      {actorIsAdmin && <ResenasDeFicha scope={{ kind: "chofer", id }} />}
       <section className="plain-card admin-section driver-activity" aria-labelledby="driver-activity-title">
         <h2 id="driver-activity-title">Salidas y servicios</h2>
         <nav className="inline-actions driver-activity-periods" aria-label="Período de actividad">

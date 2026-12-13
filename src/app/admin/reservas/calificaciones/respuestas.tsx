@@ -6,8 +6,9 @@ import { normalizePassengerPhone } from "@/lib/booking/passenger-contact";
 import { formatShortCode, normalizeShortCode } from "@/lib/booking/codes";
 import { argentinaDateKey, formatTravelDay } from "@/lib/booking/admin-filters";
 import { reviewFields } from "@/lib/traveler/reviews";
-import { getAirportServiceOrderBlocks } from "@/lib/airport/service-order-data";
-import { crewLine, driverFields, EditarEquipo, Equipo, rideContext, rideFields, tripTime, vehicleFields, type CrewLine } from "./equipo-viaje";
+import { reviewWhere, reviewScopeName, type ReviewScope } from "@/lib/traveler/review-scope";
+import { crewLine, driverFields, airportCrewForReviews, rideContext, rideFields, tripTime, vehicleFields } from "@/lib/traveler/review-crew";
+import { EditarEquipo, Equipo } from "./equipo-viaje";
 import { atenderCalificacion } from "./actions";
 import { necesitaSeguimiento } from "./seguimiento";
 
@@ -29,7 +30,7 @@ export async function Indicadores() {
   </section>;
 }
 
-export async function Respuestas({ seguimiento, atendidas, pagina, buscar }: { seguimiento: boolean; atendidas: boolean; pagina?: string; buscar?: string }) {
+export async function Respuestas({ seguimiento, atendidas, pagina, buscar, scope }: { seguimiento: boolean; atendidas: boolean; pagina?: string; buscar?: string; scope?: ReviewScope }) {
   const where: Prisma.TripReviewWhereInput = seguimiento ? { ...necesitaSeguimiento, handledAt: atendidas ? { not: null } : null } : {};
   const term = seguimiento ? "" : (buscar ?? "").trim().slice(0, 100);
   if (term) {
@@ -41,57 +42,38 @@ export async function Respuestas({ seguimiento, atendidas, pagina, buscar }: { s
     const booking = { OR: [{ passenger }, ...(code.length === 8 ? [{ shortCode: code }] : [])] };
     where.OR = [{ reservation: booking }, { excursionBooking: booking }];
   }
+  if (scope) where.AND = await reviewWhere(scope);
   const total = await prisma.tripReview.count({ where });
   const pages = Math.max(1, Math.ceil(total / 25));
   const page = Math.min(pages, Math.max(1, Math.floor(Number(pagina) || 1)));
   const skip = (page - 1) * 25;
   const benefit = { select: { percent: true, coupon: true, expiresAt: true, redeemedBookingId: true } };
-  const passenger = { select: { firstName: true, lastName: true, phone: true } };
-  const [reviews, scores] = await Promise.all([
+  const passenger = { select: { id: true, crmProfileId: true, firstName: true, lastName: true, phone: true } };
+  const [reviews, scores, scopeName] = await Promise.all([
     prisma.tripReview.findMany({ where, skip, take: 25, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], include: {
-      reservation: { select: { code: true, shortCode: true, passenger, ...rideFields, surveyOffer: benefit } },
+      reservation: { select: { code: true, shortCode: true, passenger, referredBy: true, ...rideFields, surveyOffer: benefit } },
       excursionBooking: { select: { id: true, shortCode: true, passenger, departureAt: true, operatingDriver: { select: driverFields }, operatingVehicle: { select: vehicleFields }, excursion: { select: { id: true, name: true } }, surveyOffer: benefit } }
     } }),
-    seguimiento ? null : prisma.tripReview.aggregate({ _avg: scoreFields, _count: scoreFields })
+    seguimiento ? null : prisma.tripReview.aggregate({ where, _avg: scoreFields, _count: scoreFields }),
+    scope ? reviewScopeName(scope) : null
   ]);
   const needsRoster = reviews.some(r => r.excursionBooking);
-  const airportDays = new Set(reviews.flatMap(({ reservation }) => {
-    const airport = reservation?.airportDetails;
-    return airport ? [argentinaDateKey(airport.serviceDate)] : [];
-  }));
-  const [drivers, vehicles, orders] = await Promise.all([
+  const [drivers, vehicles, airportCrew] = await Promise.all([
     needsRoster ? prisma.user.findMany({ where: { role: "DRIVER" }, select: driverFields, orderBy: [{ name: "asc" }, { email: "asc" }] }) : [],
     needsRoster ? prisma.vehicle.findMany({ select: vehicleFields, orderBy: [{ internalNumber: "asc" }, { name: "asc" }] }) : [],
-    Promise.all([...airportDays].map(date => getAirportServiceOrderBlocks(date, null, { soloRecorrido: true, incluirVacias: false })))
+    airportCrewForReviews(reviews.flatMap(r => r.reservation ? [r.reservation] : []))
   ]);
-  const reservationIds = new Set(reviews.flatMap(r => r.reservation ? [r.reservation.id] : []));
-  const matchingBlocks = orders.flatMap(o => o.blocks).filter(b => b.vehicle && b.passengers.some(p => p.reservationId && reservationIds.has(p.reservationId)));
-  const assignmentIds = [...new Set(matchingBlocks.map(b => b.vehicle!.assignmentId))];
-  const assignments = assignmentIds.length ? await prisma.airportVehicleAssignment.findMany({
-    where: { id: { in: assignmentIds } }, select: { id: true, driver: { select: driverFields }, vehicle: { select: vehicleFields } }
-  }) : [];
-  const byId = new Map(assignments.map(a => [a.id, a]));
-  const airportCrew = new Map<string, CrewLine[]>();
-  for (const block of matchingBlocks) {
-    const assignment = byId.get(block.vehicle!.assignmentId);
-    if (!assignment) continue;
-    for (const id of new Set(block.passengers.map(p => p.reservationId))) {
-      if (!id || !reservationIds.has(id)) continue;
-      const lines = airportCrew.get(id) ?? [];
-      lines.push(crewLine("Orden de servicio", assignment));
-      airportCrew.set(id, lines);
-    }
-  }
   const view = seguimiento ? "seguimiento" : "resultados";
   return <>
-    <section className="sv-card"><div className="sv-heading"><div><h2>{seguimiento ? "Atención al pasajero" : "Reseñas recibidas"}</h2>
+    <section className="sv-card"><div className="sv-heading"><div><h2>{seguimiento ? "Atención al pasajero" : scope ? "Reseñas de " + (scopeName || "la ficha") : "Reseñas recibidas"}</h2>
       {seguimiento && <p>Viajes con al menos un aspecto calificado con 1 o 2 sobre 5.</p>}</div>
       {seguimiento && <nav className="sv-filters" aria-label="Estado del seguimiento">
         <Link href={path + "?vista=seguimiento"} aria-current={!atendidas ? "page" : undefined}>Pendientes</Link>
         <Link href={path + "?vista=seguimiento&atendidas=1"} aria-current={atendidas ? "page" : undefined}>Atendidas</Link></nav>}</div>
     {!seguimiento && <form className="sv-search sv-review-search" action={path}>
+      {scope && <><input type="hidden" name="tipo" value={scope.kind} /><input type="hidden" name="ficha" value={scope.id} /></>}
       <input name="buscar" type="search" maxLength={100} defaultValue={term} placeholder="Nombre o código de reserva" aria-label="Nombre o código de reserva" />
-      <button className="ghost-button">Buscar</button>{term && <Link href={path}>Limpiar búsqueda</Link>}
+      <button className="ghost-button">Buscar</button>{term && <Link href={scope ? path + "?" + new URLSearchParams({ tipo: scope.kind, ficha: scope.id }) : path}>Limpiar búsqueda</Link>}
     </form>}
     {reviews.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Pasajero y viaje</th><th>Evaluación</th><th>{seguimiento ? "Seguimiento" : "Beneficio"}</th></tr></thead>
       <tbody>{reviews.map(r => {
@@ -109,10 +91,10 @@ export async function Respuestas({ seguimiento, atendidas, pagina, buscar }: { s
         const phone = normalizePassengerPhone(name.phone);
         const reward = booking.surveyOffer;
         const status = reward?.redeemedBookingId ? "Canjeado" : reward && +reward.expiresAt <= Date.now() ? "Vencido" : reward?.coupon ? "Disponible" : "Sin emitir";
-        return <tr key={r.id}><td><strong>{name.firstName} {name.lastName}</strong><small className="sv-trip">{trip.title} · {trip.when}</small>
+        return <tr key={r.id}><td><Link href={`/admin/pasajeros/${name.crmProfileId ?? name.id}`}>{name.firstName} {name.lastName}</Link>{ride?.referredBy && <small><Link href={"/admin/clientes?" + new URLSearchParams({ cliente: ride.referredBy, vista: "resenas" })}>{ride.referredBy}</Link></small>}<small className="sv-trip">{trip.title} · {trip.when}</small>
           <Link href={href}>{formatShortCode(booking.shortCode)} ↗</Link>
           <Equipo lines={trip.crew} missing={trip.missing} />
-          {outing && <EditarEquipo bookingId={outing.id} unit={excursionCrew} drivers={drivers} vehicles={vehicles} view={view} attended={atendidas} page={page} buscar={term} />}
+          {outing && <EditarEquipo bookingId={outing.id} unit={excursionCrew} drivers={drivers} vehicles={vehicles} view={view} attended={atendidas} page={page} buscar={term} scope={scope} />}
           </td>
           <td><small>Reseña del {day(r.updatedAt)}</small><div className="sv-aspects">{reviewFields.filter(({ key }) => !seguimiento || (r[key] !== null && r[key]! <= 2)).map(({ key, label }) =>
             <span key={key} className={r[key] !== null && r[key]! <= 2 ? "sv-flag" : undefined}>{label} <b>{r[key] ?? "N/A"}</b></span>)}</div>{r.comment && <p className="sv-comment">{r.comment}</p>}</td>
@@ -122,7 +104,7 @@ export async function Respuestas({ seguimiento, atendidas, pagina, buscar }: { s
             <button className="ghost-button">Marcar atendida</button></form> : reward ? reward.percent + "% · " + status : "Sin promoción"}</td></tr>;
       })}</tbody></table></div> : <p className="sv-empty">{seguimiento ? (atendidas ? "Todavía no se marcaron respuestas como atendidas." : "No quedan respuestas con puntajes bajos por atender.") : term ? "Ninguna reseña coincide con la búsqueda." : "Todavía no hay encuestas respondidas."}</p>}
       <Paginador page={page} total={total} totalPages={pages} desde={skip + 1} hasta={Math.min(total, skip + 25)} etiqueta="respuestas"
-        hrefPagina={p => path + "?vista=" + view + "&page=" + p + (atendidas ? "&atendidas=1" : "") + (term ? "&buscar=" + encodeURIComponent(term) : "")} />
+        hrefPagina={p => path + "?vista=" + view + "&page=" + p + (scope ? "&" + new URLSearchParams({ tipo: scope.kind, ficha: scope.id }) : "") + (atendidas ? "&atendidas=1" : "") + (term ? "&buscar=" + encodeURIComponent(term) : "")} />
     </section>
     {scores && <section className="sv-card"><h2>Calidad del servicio</h2><p>Promedios históricos sobre 5, según las respuestas de los pasajeros.</p>
       <div className="sv-scores">{reviewFields.map(({ key, label }) => {

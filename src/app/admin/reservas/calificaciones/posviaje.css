@@ -58,3 +58,10 @@
 .sv-card .sv-edit-crew label { display: grid; gap: .15rem; }
 .sv-edit-crew select { max-width: min(100%, 15rem); }
 .sv-review-search { margin-top: .8rem; }
+
+.sv-profile-stats { display: flex; flex-wrap: wrap; gap: 1rem 2rem; margin: 1rem 0; }
+.sv-profile-stats dt { color: var(--ink-soft); font-size: .9rem; }
+.sv-profile-stats dd { margin: .15rem 0 0; color: var(--primary-deep); font-size: 1.4rem; font-weight: 700; }
+#resenas { scroll-margin-top: 6rem; }
+#resenas summary { color: var(--primary); cursor: pointer; }
+#resenas .sv-aspects { margin-top: .6rem; }

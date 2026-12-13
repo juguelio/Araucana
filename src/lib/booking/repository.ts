@@ -90,6 +90,7 @@ type ScheduleRecord = {
 };
 
 type PassengerRecord = {
+  crmProfileId?: string | null;
   id?: string;
   firstName: string;
   lastName: string;
@@ -1359,7 +1360,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
         }) : []
       ]);
       return {
-        ...mapReservation(reservation), creatorLabel: reservationCreatorLabel(reservation), roundTripPartner,
+        ...mapReservation(reservation), passengerProfileId: reservation.passenger.crmProfileId ?? reservation.passengerId, creatorLabel: reservationCreatorLabel(reservation), roundTripPartner,
         sharedTransfer: Boolean(transferGroupId),
         paidTogether: companions.map((item) => ({
           code: item.code, shortCode: item.shortCode, status: item.status, totalCents: item.totalCents,

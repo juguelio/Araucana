@@ -1,3 +1,4 @@
+import { ResenasDeFicha } from "@/app/admin/reservas/calificaciones/resenas-de-ficha";
 import Link from "next/link";
 import { EncabezadoOrdenable, OrdenOculto } from "@/components/admin-list/encabezado-ordenable";
 import { hrefConOrden, leerOrden, ordenarEnMemoria } from "@/lib/admin/list-order";
@@ -76,6 +77,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
     ...(verPlata ? [{ id: "cuenta", label: "Cuenta corriente" }] : []),
     { id: "reservas", label: `Reservas (${editing?.reservations ?? 0})` },
     { id: "servicios", label: verPlata ? "Servicios y tarifas" : "Servicios" },
+    ...(verPlata ? [{ id: "resenas", label: "Reseñas" }] : []),
     { id: "datos", label: "Datos de agencia" },
     ...(verPlata ? [{ id: "integracion", label: "Integración web" }] : [])
   ];
@@ -186,6 +188,7 @@ export default async function AdminClientsPage({ searchParams }: { searchParams:
       </>
       )}
 
+      {verPlata && ((editing && vista === "resenas") || (missing && contacto && !creating)) && <ResenasDeFicha scope={{ kind: "agencia", id: abierto }} />}
       {editing && verPlata && vista === "cuenta" && <AgencyAccount agency={editing.name} bps={editing.commissionBps} />}
       {editing && vista === "servicios" && <AgencyServices agency={editing.name} bps={editing.commissionBps} showMoney={verPlata} />}
       {editing && vista === "reservas" && <AgencyReservations agencyName={editing.name} />}

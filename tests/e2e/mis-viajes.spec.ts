@@ -473,3 +473,62 @@ test("un correo externo vincula sólo el traslado de su enlace privado y puede c
   await expect(page.getByRole("link", { name: "Contactar a la oficina" })).toBeVisible();
   expect(await db.travelerSession.count({ where: { tokenHash } })).toBe(0);
 });
+
+test("las fichas conectan la reseña con el pasajero unificado, la agencia y la unidad que hizo el viaje", async ({ page }) => {
+  const adminEmail = "fichas-" + email;
+  const password = randomUUID();
+  const agency = "Agencia " + key;
+  const other = key + "-extra";
+  const rating = { driver: 5, punctuality: 3, vehicle: 4, cleanliness: 4, valueForMoney: null, comment: "Llegó limpia." };
+  const first = key + "0";
+  const second = key + "1";
+  try {
+    await db.user.create({ data: { email: adminEmail, role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(password, 4) } });
+    await db.referralAgency.create({ data: { name: agency, nameKey: agency.toLowerCase() } });
+    await db.passenger.update({ where: { id: second }, data: { crmProfileId: first } });
+    await db.vehicle.create({ data: { id: other, name: "Segunda combi" } });
+    const seat = await db.seat.create({ data: { vehicleId: other, row: 1, column: 1, number: "1" } });
+    await db.schedule.update({ where: { id: key }, data: {
+      departureAt: new Date(Date.now() - 7200000), arrivalAt: new Date(Date.now() - 3600000),
+      extraUnits: { create: { vehicleId: other } }
+    } });
+    await db.reservation.update({ where: { id: second }, data: { seatId: seat.id, referredBy: agency } });
+    await db.tripReview.upsert({ where: { reservationId: second }, create: { reservationId: second, ...rating }, update: rating });
+    await db.tripReview.deleteMany({ where: { OR: [{ reservationId: first }, { excursionBookingId: key }] } });
+    await db.specialTrip.create({ data: { id: other, serviceDate: new Date(), client: agency, status: "COMPLETED", legs: [],
+      destinationSearch: "Neuquén", billingMode: "FIXED", currency: "ARS", payments: [] } });
+    expect((await page.request.post("/api/v1/auth/login", { data: { email: adminEmail, password } })).ok()).toBeTruthy();
+
+    const summary = page.getByRole("region", { name: "Reseñas y satisfacción" });
+    const metric = (name: string) => summary.locator("dt").filter({ hasText: name }).locator("..").locator("dd");
+    await page.goto("/admin/pasajeros/" + second);
+    await expect(page).toHaveURL(new RegExp(first + "$"));
+    await expect(metric("Viajes realizados")).toHaveText("3");
+    await expect(metric("Satisfacción promedio")).toHaveText("4 / 5");
+    await summary.getByRole("link", { name: "Ver encuestas (1)" }).click();
+    const row = page.getByRole("row").filter({ hasText: "Llegó limpia." });
+    await expect(row).toHaveCount(1);
+    await row.getByRole("link", { name: "Segunda combi" }).click();
+    await expect(metric("Estado del vehículo")).toHaveText("4 / 5");
+    await page.goto("/admin/naves/" + key);
+    await expect(metric("Viajes con reseña")).toHaveText("0");
+    await page.goto("/admin/choferes/" + key + "/actividad");
+    await expect(metric("Atención del chofer")).toHaveText("Sin respuestas");
+    await db.scheduleUnit.update({ where: { scheduleId_vehicleId: { scheduleId: key, vehicleId: other } }, data: { driverId: key } });
+    await page.reload();
+    await expect(metric("Atención del chofer")).toHaveText("5 / 5");
+    await summary.getByRole("link", { name: "Ver encuestas (1)" }).click();
+    await row.getByRole("link", { name: agency }).click();
+    await expect(metric("Viajes realizados")).toHaveText("2");
+    await expect(metric("Viajes con reseña")).toHaveText("1");
+  } finally {
+    await db.reservation.update({ where: { id: second }, data: { seatId: null, referredBy: null } });
+    await db.passenger.update({ where: { id: second }, data: { crmProfileId: null } });
+    await db.scheduleUnit.deleteMany({ where: { vehicleId: other } });
+    await db.seat.deleteMany({ where: { vehicleId: other } });
+    await db.vehicle.deleteMany({ where: { id: other } });
+    await db.specialTrip.deleteMany({ where: { id: other } });
+    await db.referralAgency.deleteMany({ where: { name: agency } });
+    await db.user.deleteMany({ where: { email: adminEmail } });
+  }
+});

@@ -19,6 +19,12 @@ const outingSelect = { ...common, excursionId: true, departureAt: true, excursio
 type Ride = Prisma.ReservationGetPayload<{select: typeof rideSelect}>;
 type Outing = Prisma.ExcursionBookingGetPayload<{select: typeof outingSelect}>;
 
+export function rideEnd({ airportDetails: airport, chapelcoDetails: cerro, schedule }: Pick<Ride, "airportDetails" | "chapelcoDetails" | "schedule">) {
+  const at = airport?.flight ? horaEfectivaDelVuelo(airport.flight) : schedule?.departureAt;
+  const day = travelDayKey(cerro?.serviceDate, at ?? airport?.serviceDate);
+  return !cerro && !airport && schedule ? +schedule.arrivalAt : day ? dayAfter(day) : NaN;
+}
+
 function candidate(booking: Ride | Outing) {
   let end: number;
   let service: string;
@@ -26,10 +32,8 @@ function candidate(booking: Ride | Outing) {
     service = booking.excursion.name;
     end = dayAfter(argentinaDateKey(booking.departureAt));
   } else {
-    const { airportDetails: airport, chapelcoDetails: cerro, schedule } = booking;
-    const at = airport?.flight ? horaEfectivaDelVuelo(airport.flight) : schedule?.departureAt;
-    const day = travelDayKey(cerro?.serviceDate, at ?? airport?.serviceDate);
-    end = !cerro && !airport && schedule ? +schedule.arrivalAt : day ? dayAfter(day) : NaN;
+    const { airportDetails: airport, chapelcoDetails: cerro } = booking;
+    end = rideEnd(booking);
     service = airport ? "Aeropuerto" : cerro ? "Cerro Chapelco" : booking.route ? booking.route.from + " → " + booking.route.to : "Traslado";
   }
   const source = "excursion" in booking ? { excursionBookingId: booking.id } : { reservationId: booking.id };

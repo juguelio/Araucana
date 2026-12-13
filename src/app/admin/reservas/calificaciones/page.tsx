@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { readReviewScope } from "@/lib/traveler/review-scope";
 import Link from "next/link";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { AdminShell } from "@/components/admin-shell";
@@ -14,10 +16,12 @@ import { prepararInvitacion } from "./actions";
 
 const path = "/admin/reservas/calificaciones";
 export default async function Calificaciones({ searchParams }: {
-  searchParams: Promise<{ buscar?: string; equipo?: string; vista?: string; atendidas?: string; estado?: string; q?: string; page?: string; error?: string; invitacion?: string; cola?: string; lote?: string }>
+  searchParams: Promise<{ tipo?: string; ficha?: string; buscar?: string; equipo?: string; vista?: string; atendidas?: string; estado?: string; q?: string; page?: string; error?: string; invitacion?: string; cola?: string; lote?: string }>
 }) {
   const user = await getCurrentAdminOrRedirect();
   const query = await searchParams;
+  const scope = readReviewScope(query.tipo, query.ficha);
+  if ((query.tipo || query.ficha) && !scope) notFound();
   // Los enlaces previos a invitaciones y sus errores siguen abriendo la cola correcta.
   const campaignLink = Boolean(query.cola || query.lote || query.error || query.invitacion);
   const vista = query.vista === "seguimiento" ? "seguimiento"
@@ -56,7 +60,7 @@ export default async function Calificaciones({ searchParams }: {
     </> : <>
       {vista === "seguimiento" && query.estado && <p role="status">{query.estado === "atendida" ? "Respuesta marcada como atendida." : "La respuesta cambió. Revisá su estado actual."}</p>}
       {query.equipo && <p role="status">{query.equipo === "guardado" ? "Equipo del viaje guardado." : query.equipo === "cambio" ? "La asignación cambió. Revisá los datos antes de volver a guardar." : "Elegí un chofer y una camioneta de la lista."}</p>}
-      <Respuestas seguimiento={vista === "seguimiento"} atendidas={query.atendidas === "1"} pagina={query.page} buscar={query.buscar} />
+      <Respuestas seguimiento={vista === "seguimiento"} atendidas={query.atendidas === "1"} pagina={query.page} buscar={query.buscar} scope={vista === "resultados" ? scope : undefined} />
       {vista === "resultados" && <Indicadores />}
     </>}
     </div>

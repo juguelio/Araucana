@@ -1,3 +1,4 @@
+import { ResenasDeFicha } from "@/app/admin/reservas/calificaciones/resenas-de-ficha";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
@@ -56,6 +57,7 @@ export default async function FichaDeNavePage({ params, searchParams }: FichaDeN
     <AdminShell role={sessionUser.role} title={nombreDeNave(nave)} eyebrow="Naves" notice={notice}>
       <CabeceraDeNave nave={nave} seccion="resumen" hoy={hoy} />
 
+      <ResenasDeFicha scope={{ kind: "nave", id }} />
       <section id="guarda-nocturna" className="plain-card admin-section" aria-labelledby="titulo-guarda-nocturna">
         <h2 id="titulo-guarda-nocturna">Guarda nocturna</h2>
         <form className="admin-form-grid" action={guardarGuardaNocturna.bind(null, id, nave.overnightDriverId)}>

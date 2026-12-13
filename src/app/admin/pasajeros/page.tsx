@@ -60,7 +60,7 @@ export default async function AdminPassengersPage({
           <tbody>
             {passengers.map((passenger) => (
               <tr key={passenger.id}>
-                <th scope="row">{passenger.firstName} {passenger.lastName}</th>
+                <th scope="row"><Link className="table-link" href={`/admin/pasajeros/${passenger.id}`} prefetch={false}>{passenger.firstName} {passenger.lastName}</Link></th>
                 <td>{passenger.documentId ? `${passenger.documentType} ${passenger.documentId}` : "—"}</td>
                 <td>{passenger.email || "—"}</td>
                 <td>{passenger.phone}</td>

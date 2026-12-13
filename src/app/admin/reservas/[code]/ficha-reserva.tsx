@@ -85,7 +85,7 @@ export async function FichaReserva({ params, searchParams, editar = false }: Rut
         <SeccionFicha id="viaje" titulo="Viaje y traslado">{ficha.viaje}</SeccionFicha>
         <SeccionFicha id="contacto" titulo="Pasajero y contacto" accion={whatsapp}>
           <dl className="ficha-datos">
-            <Dato titulo="Titular">{nombre}</Dato>
+            <Dato titulo="Titular">{admin ? <Link href={`/admin/pasajeros/${reserva.passengerProfileId}`}>{nombre}</Link> : nombre}</Dato>
             <Dato titulo="Teléfono">{titular.phone || "Sin cargar"}</Dato>
             <Dato titulo="Email">{titular.email || "Sin cargar"}</Dato>
             <Dato titulo="Documento">{titular.documentId.trim() ? `${titular.documentType} ${titular.documentId}`
@@ -94,6 +94,7 @@ export async function FichaReserva({ params, searchParams, editar = false }: Rut
           </dl>
         </SeccionFicha>
         <SeccionFicha id="pasajeros" titulo="Pasajeros y equipaje">{ficha.ocupacion}{ficha.adicionales}</SeccionFicha>
+        {admin && <Link className="table-link" href={"/admin/reservas/calificaciones?" + new URLSearchParams({ buscar: corto })}>Consultar reseña del viaje</Link>}
         <SeccionFicha id="origen" titulo="Origen e historial">{historial}</SeccionFicha>
       </FichaLayout>}
   </AdminShell>;

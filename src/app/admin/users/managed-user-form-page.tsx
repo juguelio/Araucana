@@ -126,6 +126,7 @@ export async function EditManagedUserPage({ id, driversOnly = false, notice }: {
           </div>}
         </section>
       )}
+      {driversOnly && isAdminRole(actor.role) && <Link className="table-link" href={`/admin/choferes/${user.id}/actividad#resenas`}>Ver reseñas del chofer</Link>}
       {driversOnly && <DriverAbsences driverId={user.id} />}
     </AdminShell>
   );

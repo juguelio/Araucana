@@ -57,6 +57,11 @@ export async function contactoDeViajes(nombre: string) {
   });
 }
 
+export async function cantidadEspecialesRealizados(nombre: string) {
+  const variantes = await nombresDelCliente(nombre);
+  return prisma.specialTrip.count({ where: { client: { in: variantes }, status: "COMPLETED" } });
+}
+
 export async function viajesDelCliente(nombre: string): Promise<ViajeDeCliente[]> {
   const variantes = await nombresDelCliente(nombre);
   if (!variantes.length) return [];

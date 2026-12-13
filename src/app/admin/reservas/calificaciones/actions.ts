@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { readReviewScope } from "@/lib/traveler/review-scope";
 import { necesitaSeguimiento } from "./seguimiento";
 import { normalizeShortCode } from "@/lib/booking/codes";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
@@ -87,6 +88,11 @@ export async function guardarEquipoExcursion(form: FormData) {
   const driver = String(form.get("chofer") ?? "") || null;
   const vehicle = String(form.get("nave") ?? "") || null;
   const params = new URLSearchParams({ vista: form.get("vista") === "seguimiento" ? "seguimiento" : "resultados" });
+  const scope = readReviewScope(String(form.get("tipo") ?? ""), String(form.get("ficha") ?? ""));
+  if (scope) {
+    params.set("tipo", scope.kind);
+    params.set("ficha", scope.id);
+  }
   const search = String(form.get("buscar") ?? "").trim().slice(0, 100);
   if (search) params.set("buscar", search);
   if (form.get("atendidas") === "1") params.set("atendidas", "1");

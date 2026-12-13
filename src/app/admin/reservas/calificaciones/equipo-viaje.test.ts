@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { rideContext } from "./equipo-viaje";
+import { rideContext } from "@/lib/traveler/review-crew";
 
 vi.mock("./actions", () => ({ guardarEquipoExcursion: vi.fn() }));
 
@@ -33,7 +33,7 @@ describe("equipo mostrado junto a la reseña", () => {
 
   it("muestra las unidades de la orden de aeropuerto sin tomar las de la salida pública", () => {
     const airport = { direction: "ARRIVAL", flightNumber: "AR1234", serviceDate: date, flight: { scheduledAt: date }, assignment: null };
-    const order = [{ source: "Orden de servicio", driver: "Luz", vehicle: "Interno 17" }];
+    const order = [{ source: "Orden de servicio", driverId: "luz", vehicleId: "17", driver: "Luz", vehicle: "Interno 17" }];
     const result = rideContext({ ...ride, airportDetails: airport }, order);
     expect(result.title).toContain("AR1234");
     expect(result.when).toContain("15:00");
