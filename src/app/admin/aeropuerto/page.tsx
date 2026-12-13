@@ -20,6 +20,7 @@ import { prisma } from "@/lib/db/prisma";
 import type { Prisma } from "@prisma/client";
 import { asegurarVuelosRealesDelDia } from "@/lib/airport/freshness";
 import { assignVehicleAction, createFlightAction, saveArrivalGroupAction, savePickupStartAction } from "./actions";
+import { ReservarVuelo } from "./reservar-vuelo";
 import { FlightForm } from "./flight-form";
 import { shiftDateKey } from "@/lib/operations/day-board";
 import { fechaDeLaOrden } from "@/lib/airport/service-order";
@@ -288,6 +289,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
             un renglón de datos (combi, recorrida, origen) y uno de acciones del mismo tamaño. */}
         <div className="flight-foot">
           <div className="flight-info">
+          <ReservarVuelo flight={v} compact />
           {faltanCombis ? <span className="pill pill-alerta pill-combi">falta combi</span> : null}
           {cupo.compartida && <span className={cupo.faltan ? "pill pill-alerta" : "muted"}>
             Recorrida · {cupo.ocupados} pax · {cupo.lugaresAsignados} lugares asignados

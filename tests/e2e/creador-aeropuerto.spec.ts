@@ -46,6 +46,32 @@ test.beforeEach(async ({ context }) => {
 });
 test.afterAll(async () => { await db.$disconnect(); });
 
+for (const direction of directions) {
+  test(`alta rápida desde el vuelo de ${direction} en Día y Mes`, async ({ page }) => {
+    const flight = await db.flight.findFirstOrThrow({ where: { number: numbers[direction] } });
+    for (const monthly of [false, true]) {
+      await page.setViewportSize({ width: monthly ? 390 : 1280, height: 844 });
+      if (monthly) {
+        await page.goto(`/admin/aeropuerto/rutas?mes=${day.slice(0, 7)}`);
+        await page.locator(`#partida-${flight.id}`).click();
+      } else {
+        await page.goto(`/admin/aeropuerto?date=${day}`);
+      }
+      const container = monthly ? page.getByRole("dialog") : page.locator(`#vuelo-${flight.id}`);
+      const plus = container.getByRole("link", { name: "Nueva reserva para " + flight.number });
+      await expect(plus).toContainText("+");
+      await plus.click();
+      await expect(page).toHaveURL(/admin\/reservas\/nueva/);
+      const params = new URL(page.url()).searchParams;
+      expect(Object.fromEntries(params)).toMatchObject({ servicio: "aeropuerto", date: day, sentido: direction, vuelo: flight.id });
+      await expect(page.locator(`[data-campo="${direction}"]`)).toContainText(flight.number);
+      await expect(page.locator('[data-campo="desde"]')).toContainText(direction === "ARRIVAL" ? "Aeropuerto Chapelco" : "San Martín de los Andes");
+      await expect(page.locator('[data-campo="hacia"]')).toContainText(direction === "ARRIVAL" ? "San Martín de los Andes" : "Aeropuerto Chapelco");
+      await expect(page.getByRole("combobox", { name: "Hotel, cabaña o dirección" })).toBeVisible();
+    }
+  });
+}
+
 async function elegirLugar(page: Page, campo: "desde" | "hacia", consulta: string, nombre: string) {
   const header = page.getByRole("region", { name: "Recorrido y servicio" });
   const trigger = header.locator(`[data-campo="${campo}"]`);

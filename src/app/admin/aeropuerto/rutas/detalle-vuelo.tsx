@@ -19,6 +19,7 @@ import { dayRange } from "@/lib/operations/day-board";
 import { localInput } from "@/lib/special-trips/data";
 import { saveArrivalGroupAction, savePickupStartAction, updateFlightAction } from "../actions";
 import { CombiDelVueloModal, combisDelVuelo, INCLUDE_COMBIS_DEL_VUELO, vueloDeLaRecorrida } from "../combi-modal";
+import { ReservarVuelo } from "../reservar-vuelo";
 import { FlightEditFields } from "../flight-edit-fields";
 import { EditarPartidaModal } from "./editar-partida-modal";
 
@@ -131,9 +132,7 @@ export async function DetalleVuelo({ id, mes, panel, notice, connection }: {
     </div>
     <div className="form-actions">
       <a className="button" href={hojaDelChoferHref(date, [id])} target="_blank" rel="noreferrer">Hoja del chofer ↗</a>
-      {operational && <Link className="ghost-button" prefetch={false} href={"/admin/reservas/nueva?" + new URLSearchParams({
-        servicio: "aeropuerto", date, sentido: flight.direction, vuelo: id
-      })}>Nueva reserva</Link>}
+      <ReservarVuelo flight={flight} />
       <Link className="ghost-button" prefetch={false} href={`/admin/aeropuerto?date=${date}#vuelo-${id}`}>Ver en Día</Link>
     </div>
     <nav className="flights-filters airport-flight-tabs" aria-label="Administrar vuelo">
