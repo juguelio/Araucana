@@ -64,8 +64,8 @@ export function Equipo({ lines, missing }: { lines: CrewLine[]; missing?: string
     <span><b>Camioneta</b> {line.vehicle ?? "Sin registrar"}</span></div>)}</div>;
 }
 
-export function EditarEquipo({ bookingId, unit, drivers, vehicles, view, attended, page }: {
-  bookingId: string; unit: Unit; drivers: Driver[]; vehicles: Vehicle[]; view: string; attended: boolean; page: number;
+export function EditarEquipo({ bookingId, unit, drivers, vehicles, view, attended, page, buscar }: {
+  bookingId: string; unit: Unit; drivers: Driver[]; vehicles: Vehicle[]; view: string; attended: boolean; page: number; buscar: string;
 }) {
   return <details className="sv-edit-crew"><summary>{unit.driver || unit.vehicle ? "Corregir equipo" : "Registrar equipo"}</summary>
     <form action={guardarEquipoExcursion}>
@@ -73,6 +73,7 @@ export function EditarEquipo({ bookingId, unit, drivers, vehicles, view, attende
       <input type="hidden" name="choferAnterior" value={unit.driver?.id ?? ""} />
       <input type="hidden" name="naveAnterior" value={unit.vehicle?.id ?? ""} />
       <input type="hidden" name="vista" value={view} /><input type="hidden" name="atendidas" value={attended ? "1" : ""} />
+      <input type="hidden" name="buscar" value={buscar} />
       <input type="hidden" name="pagina" value={page} />
       <label>Chofer de la reserva<select name="chofer" defaultValue={unit.driver?.id ?? ""}><option value="">Sin registrar</option>
         {drivers.map(d => <option key={d.id} value={d.id}>{d.name || d.email}</option>)}</select></label>

@@ -14,11 +14,14 @@ import { prepararInvitacion } from "./actions";
 
 const path = "/admin/reservas/calificaciones";
 export default async function Calificaciones({ searchParams }: {
-  searchParams: Promise<{ equipo?: string; vista?: string; atendidas?: string; estado?: string; q?: string; page?: string; error?: string; invitacion?: string; cola?: string; lote?: string }>
+  searchParams: Promise<{ buscar?: string; equipo?: string; vista?: string; atendidas?: string; estado?: string; q?: string; page?: string; error?: string; invitacion?: string; cola?: string; lote?: string }>
 }) {
   const user = await getCurrentAdminOrRedirect();
   const query = await searchParams;
-  const vista = query.vista === "seguimiento" || query.vista === "resultados" ? query.vista : "invitaciones";
+  // Los enlaces previos a invitaciones y sus errores siguen abriendo la cola correcta.
+  const campaignLink = Boolean(query.cola || query.lote || query.error || query.invitacion);
+  const vista = query.vista === "seguimiento" ? "seguimiento"
+    : query.vista === "invitaciones" || (!query.vista && campaignLink) ? "invitaciones" : "resultados";
   const [pending, offer] = await Promise.all([
     prisma.tripReview.count({ where: { ...necesitaSeguimiento, handledAt: null } }),
     query.invitacion ? prisma.surveyOffer.findUnique({ where: { id: query.invitacion }, include: { reservation: { select: { shortCode: true } }, excursionBooking: { select: { shortCode: true } } } }) : null
@@ -27,16 +30,16 @@ export default async function Calificaciones({ searchParams }: {
   const row = code && await lookupInvitation(code);
   const message = offer && row && eligible(row, new Date()) && row.email === offer.recipientEmail && row.phone === offer.authorizedPhone &&
     !offer.coupon && +offer.expiresAt > Date.now() ? invitationMessage(offer, await siteOrigin(), row.shortCode) : null;
-  return <AdminShell role={user.role} title="Encuestas posviaje" eyebrow="Reservas"
+  return <AdminShell role={user.role} title="Reseñas de pasajeros" eyebrow="Reservas"
     action={<Link className="ghost-button" href="/admin/reservas">Volver a reservas</Link>}>
     <div className="sv-workspace">
-    <Indicadores />
     <nav className="sv-nav" aria-label="Secciones de posviaje">
-      <Link aria-current={vista === "invitaciones" ? "page" : undefined} href={path}>Invitaciones</Link>
+      <Link aria-current={vista === "resultados" ? "page" : undefined} href={path + "?vista=resultados"}>Todas las reseñas</Link>
       <Link aria-current={vista === "seguimiento" ? "page" : undefined} href={path + "?vista=seguimiento"}>Seguimiento <b>{pending}</b></Link>
-      <Link aria-current={vista === "resultados" ? "page" : undefined} href={path + "?vista=resultados"}>Resultados</Link>
+      <Link aria-current={vista === "invitaciones" ? "page" : undefined} href={path + "?vista=invitaciones"}>Invitaciones</Link>
     </nav>
     {vista === "invitaciones" ? <>
+    <Indicadores />
     <Campana vista={query.cola} pagina={query.lote} busqueda={query.q} />
     <details className="plain-card" open={query.error ? true : undefined}>
       <summary>Invitar por WhatsApp con un descuento</summary>
@@ -53,7 +56,8 @@ export default async function Calificaciones({ searchParams }: {
     </> : <>
       {vista === "seguimiento" && query.estado && <p role="status">{query.estado === "atendida" ? "Respuesta marcada como atendida." : "La respuesta cambió. Revisá su estado actual."}</p>}
       {query.equipo && <p role="status">{query.equipo === "guardado" ? "Equipo del viaje guardado." : query.equipo === "cambio" ? "La asignación cambió. Revisá los datos antes de volver a guardar." : "Elegí un chofer y una camioneta de la lista."}</p>}
-      <Respuestas seguimiento={vista === "seguimiento"} atendidas={query.atendidas === "1"} pagina={query.page} />
+      <Respuestas seguimiento={vista === "seguimiento"} atendidas={query.atendidas === "1"} pagina={query.page} buscar={query.buscar} />
+      {vista === "resultados" && <Indicadores />}
     </>}
     </div>
   </AdminShell>;

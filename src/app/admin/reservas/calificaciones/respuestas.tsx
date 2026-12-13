@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { Paginador } from "@/components/admin-list/paginador";
 import { prisma } from "@/lib/db/prisma";
 import { normalizePassengerPhone } from "@/lib/booking/passenger-contact";
-import { formatShortCode } from "@/lib/booking/codes";
+import { formatShortCode, normalizeShortCode } from "@/lib/booking/codes";
 import { argentinaDateKey, formatTravelDay } from "@/lib/booking/admin-filters";
 import { reviewFields } from "@/lib/traveler/reviews";
 import { getAirportServiceOrderBlocks } from "@/lib/airport/service-order-data";
@@ -29,8 +29,18 @@ export async function Indicadores() {
   </section>;
 }
 
-export async function Respuestas({ seguimiento, atendidas, pagina }: { seguimiento: boolean; atendidas: boolean; pagina?: string }) {
+export async function Respuestas({ seguimiento, atendidas, pagina, buscar }: { seguimiento: boolean; atendidas: boolean; pagina?: string; buscar?: string }) {
   const where: Prisma.TripReviewWhereInput = seguimiento ? { ...necesitaSeguimiento, handledAt: atendidas ? { not: null } : null } : {};
+  const term = seguimiento ? "" : (buscar ?? "").trim().slice(0, 100);
+  if (term) {
+    const passenger = { AND: term.split(/\s+/).map(word => {
+      const contains = word.replace(/[\\%_]/g, "\\$&");
+      return { OR: [{ firstName: { contains, mode: "insensitive" as const } }, { lastName: { contains, mode: "insensitive" as const } }] };
+    }) };
+    const code = normalizeShortCode(term);
+    const booking = { OR: [{ passenger }, ...(code.length === 8 ? [{ shortCode: code }] : [])] };
+    where.OR = [{ reservation: booking }, { excursionBooking: booking }];
+  }
   const total = await prisma.tripReview.count({ where });
   const pages = Math.max(1, Math.ceil(total / 25));
   const page = Math.min(pages, Math.max(1, Math.floor(Number(pagina) || 1)));
@@ -74,17 +84,15 @@ export async function Respuestas({ seguimiento, atendidas, pagina }: { seguimien
   }
   const view = seguimiento ? "seguimiento" : "resultados";
   return <>
-    {scores && <section className="sv-card"><h2>Calidad del servicio</h2><p>Promedios históricos sobre 5, según las respuestas de los pasajeros.</p>
-      <div className="sv-scores">{reviewFields.map(({ key, label }) => {
-        const avg = scores._avg[key];
-        return <div key={key}><strong>{label}</strong><span>{avg === null ? "Sin datos" : avg.toLocaleString("es-AR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}</span>
-          <meter min="0" max="5" value={avg ?? 0} aria-label={label} /><small>{scores._count[key]} respuestas</small></div>;
-      })}</div></section>}
-    <section className="sv-card"><div className="sv-heading"><div><h2>{seguimiento ? "Atención al pasajero" : "Historial de respuestas"}</h2>
+    <section className="sv-card"><div className="sv-heading"><div><h2>{seguimiento ? "Atención al pasajero" : "Reseñas recibidas"}</h2>
       {seguimiento && <p>Viajes con al menos un aspecto calificado con 1 o 2 sobre 5.</p>}</div>
       {seguimiento && <nav className="sv-filters" aria-label="Estado del seguimiento">
         <Link href={path + "?vista=seguimiento"} aria-current={!atendidas ? "page" : undefined}>Pendientes</Link>
         <Link href={path + "?vista=seguimiento&atendidas=1"} aria-current={atendidas ? "page" : undefined}>Atendidas</Link></nav>}</div>
+    {!seguimiento && <form className="sv-search sv-review-search" action={path}>
+      <input name="buscar" type="search" maxLength={100} defaultValue={term} placeholder="Nombre o código de reserva" aria-label="Nombre o código de reserva" />
+      <button className="ghost-button">Buscar</button>{term && <Link href={path}>Limpiar búsqueda</Link>}
+    </form>}
     {reviews.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Pasajero y viaje</th><th>Evaluación</th><th>{seguimiento ? "Seguimiento" : "Beneficio"}</th></tr></thead>
       <tbody>{reviews.map(r => {
         const ride = r.reservation;
@@ -104,7 +112,7 @@ export async function Respuestas({ seguimiento, atendidas, pagina }: { seguimien
         return <tr key={r.id}><td><strong>{name.firstName} {name.lastName}</strong><small className="sv-trip">{trip.title} · {trip.when}</small>
           <Link href={href}>{formatShortCode(booking.shortCode)} ↗</Link>
           <Equipo lines={trip.crew} missing={trip.missing} />
-          {outing && <EditarEquipo bookingId={outing.id} unit={excursionCrew} drivers={drivers} vehicles={vehicles} view={view} attended={atendidas} page={page} />}
+          {outing && <EditarEquipo bookingId={outing.id} unit={excursionCrew} drivers={drivers} vehicles={vehicles} view={view} attended={atendidas} page={page} buscar={term} />}
           </td>
           <td><small>Reseña del {day(r.updatedAt)}</small><div className="sv-aspects">{reviewFields.filter(({ key }) => !seguimiento || (r[key] !== null && r[key]! <= 2)).map(({ key, label }) =>
             <span key={key} className={r[key] !== null && r[key]! <= 2 ? "sv-flag" : undefined}>{label} <b>{r[key] ?? "N/A"}</b></span>)}</div>{r.comment && <p className="sv-comment">{r.comment}</p>}</td>
@@ -112,9 +120,15 @@ export async function Respuestas({ seguimiento, atendidas, pagina }: { seguimien
             {phone && <a href={"tel:" + phone}>Llamar al pasajero</a>}
             <input type="hidden" name="id" value={r.id} /><input type="hidden" name="version" value={r.updatedAt.toISOString()} />
             <button className="ghost-button">Marcar atendida</button></form> : reward ? reward.percent + "% · " + status : "Sin promoción"}</td></tr>;
-      })}</tbody></table></div> : <p className="sv-empty">{seguimiento ? (atendidas ? "Todavía no se marcaron respuestas como atendidas." : "No quedan respuestas con puntajes bajos por atender.") : "Todavía no hay encuestas respondidas."}</p>}
+      })}</tbody></table></div> : <p className="sv-empty">{seguimiento ? (atendidas ? "Todavía no se marcaron respuestas como atendidas." : "No quedan respuestas con puntajes bajos por atender.") : term ? "Ninguna reseña coincide con la búsqueda." : "Todavía no hay encuestas respondidas."}</p>}
       <Paginador page={page} total={total} totalPages={pages} desde={skip + 1} hasta={Math.min(total, skip + 25)} etiqueta="respuestas"
-        hrefPagina={p => path + "?vista=" + view + "&page=" + p + (atendidas ? "&atendidas=1" : "")} />
+        hrefPagina={p => path + "?vista=" + view + "&page=" + p + (atendidas ? "&atendidas=1" : "") + (term ? "&buscar=" + encodeURIComponent(term) : "")} />
     </section>
+    {scores && <section className="sv-card"><h2>Calidad del servicio</h2><p>Promedios históricos sobre 5, según las respuestas de los pasajeros.</p>
+      <div className="sv-scores">{reviewFields.map(({ key, label }) => {
+        const avg = scores._avg[key];
+        return <div key={key}><strong>{label}</strong><span>{avg === null ? "Sin datos" : avg.toLocaleString("es-AR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}</span>
+          <meter min="0" max="5" value={avg ?? 0} aria-label={label} /><small>{scores._count[key]} respuestas</small></div>;
+      })}</div></section>}
   </>;
 }

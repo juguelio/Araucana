@@ -490,7 +490,7 @@ export default async function AdminReservationsPage({ searchParams }: AdminReser
           <input id="reservas-q" name="q" type="search" defaultValue={params?.q} maxLength={100} placeholder="Buscar: apellido, DNI, teléfono o código" />
           <button className="button" type="submit">Buscar</button>
         </form>
-        {esAdmin && <Link className="ghost-button" href="/admin/reservas/calificaciones">Calificaciones</Link>}
+        {esAdmin && <Link className="ghost-button" href="/admin/reservas/calificaciones">Reseñas</Link>}
         <Link className="button reservas-nueva" href="/admin/reservas/nueva">Reservar</Link>
       </div>
 

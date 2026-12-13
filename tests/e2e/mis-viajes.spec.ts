@@ -318,7 +318,10 @@ test("una encuesta privada con puntaje bajo genera un único cupón canjeable po
     const login = await staff.request.post("/api/v1/auth/login", { data: { email: adminEmail, password } });
     expect(login.ok()).toBe(true);
     const office = await staff.newPage();
-    await office.goto("/admin/reservas/calificaciones");
+    await office.goto("/admin/excursiones/planilla");
+    await office.getByRole("navigation", { name: "Administración", exact: true }).getByRole("link", { name: "Reseñas", exact: true }).click();
+    await expect(office.getByRole("heading", { name: "Reseñas recibidas" })).toBeVisible();
+    await office.getByRole("link", { name: "Invitaciones", exact: true }).click();
     const settings = office.locator("details").filter({ has: office.getByRole("button", { name: "Guardar campaña", includeHidden: true }) });
     if (!await settings.locator("form").isVisible()) await settings.locator("summary").click();
     await settings.getByLabel("Descuento de campaña (%)").fill("15");
@@ -346,7 +349,7 @@ test("una encuesta privada con puntaje bajo genera un único cupón canjeable po
     const surveyUrl = message.slice(message.lastIndexOf("https://") >= 0 ? message.lastIndexOf("https://") : message.lastIndexOf("http://"));
     const issued = await db.surveyOffer.findUniqueOrThrow({ where: { reservationId: source } });
     expect(new URL(surveyUrl).searchParams.get("invitacion")).toBe(issued.id);
-    await office.goto("/admin/reservas/calificaciones");
+    await office.goto("/admin/reservas/calificaciones?vista=invitaciones");
     await expect(rowToInvite).toHaveCount(0);
     await office.getByRole("link", { name: /Preparadas/ }).click();
     await expect(rowToInvite.getByRole("button", { name: "Volver a abrir WhatsApp" })).toBeVisible();
@@ -388,7 +391,7 @@ test("una encuesta privada con puntaje bajo genera un único cupón canjeable po
     await expect(caseRow).toHaveCount(0);
     await office.getByRole("link", { name: "Atendidas", exact: true }).click();
     await expect(caseRow).toContainText(adminEmail);
-    await office.getByRole("link", { name: "Resultados", exact: true }).click();
+    await office.getByRole("link", { name: "Todas las reseñas", exact: true }).click();
     await expect(office).toHaveURL(/vista=resultados/);
     await db.tripReview.upsert({ where: { excursionBookingId: key }, update: {},
       create: { excursionBookingId: key, driver: 5, vehicle: 4, punctuality: 5, cleanliness: 4 } });
@@ -404,6 +407,18 @@ test("una encuesta privada con puntaje bajo genera un único cupón canjeable po
     await expect(excursionReview.locator(".sv-crew")).toContainText("chofer-" + key + "@example.test");
     const row = office.getByRole("row").filter({ hasText: "15% · Canjeado" }).filter({ has: office.locator('a[href="/admin/reservas/' + code + '"]') });
     await expect(row).toHaveCount(1);
+    const search = office.getByRole("searchbox", { name: "Nombre o código de reserva" });
+    const reviewCode = key.slice(0, 7) + "0";
+    await search.fill(reviewCode.slice(0, 4) + "-" + reviewCode.slice(4));
+    await office.getByRole("button", { name: "Buscar", exact: true }).click();
+    await expect(office).toHaveURL(/buscar=/);
+    await expect(row).toHaveCount(1);
+    await expect(excursionReview).toHaveCount(0);
+    await search.fill("persona-sin-resena-" + key);
+    await office.getByRole("button", { name: "Buscar", exact: true }).click();
+    await expect(office.getByText("Ninguna reseña coincide con la búsqueda.")).toBeVisible();
+    await office.getByRole("link", { name: "Limpiar búsqueda" }).click();
+    await expect(excursionReview).toBeVisible();
     const comment = card.locator('textarea[name="comment"]');
     if (!await comment.isVisible()) await card.getByText("Calificación guardada · Ver o editar").click();
     await comment.fill("Agrego que el atraso fue de media hora.");

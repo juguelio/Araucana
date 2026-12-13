@@ -65,6 +65,7 @@ const grupos: Array<{ titulo: string | null; enlaces: EnlaceDelPanel[]; pie?: bo
     titulo: "Ventas",
     enlaces: [
       { href: "/admin/reservas", label: "Reservas", roles: ["ADMIN", "SECRETARY"] },
+      { href: "/admin/reservas/calificaciones", label: "Reseñas", roles: ["ADMIN"] },
       { href: "/admin/usuarios/calendario", label: "CRM", roles: ["ADMIN"], activeFor: ["/admin/usuarios", "/admin/pasajeros", "/admin/clientes"] },
       { href: "/admin/clientes", label: "CRM", roles: ["SECRETARY"] }
     ]

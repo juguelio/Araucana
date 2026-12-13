@@ -22,7 +22,7 @@ export async function guardarCampana(form: FormData) {
   const settings = { percent, validDays, enabled: form.get("activa") === "on" };
   await prisma.surveyCampaign.upsert({ where: { id: campaignId }, update: settings, create: { id: campaignId, ...settings } });
   revalidatePath(base);
-  redirect(base);
+  redirect(base + "?vista=invitaciones");
 }
 
 export async function prepararInvitacion(form: FormData) {
@@ -87,6 +87,8 @@ export async function guardarEquipoExcursion(form: FormData) {
   const driver = String(form.get("chofer") ?? "") || null;
   const vehicle = String(form.get("nave") ?? "") || null;
   const params = new URLSearchParams({ vista: form.get("vista") === "seguimiento" ? "seguimiento" : "resultados" });
+  const search = String(form.get("buscar") ?? "").trim().slice(0, 100);
+  if (search) params.set("buscar", search);
   if (form.get("atendidas") === "1") params.set("atendidas", "1");
   const page = Number(form.get("pagina"));
   if (Number.isSafeInteger(page) && page > 1) params.set("page", String(page));

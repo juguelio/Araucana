@@ -57,3 +57,4 @@
 .sv-card .sv-edit-crew form { margin-top: .5rem; }
 .sv-card .sv-edit-crew label { display: grid; gap: .15rem; }
 .sv-edit-crew select { max-width: min(100%, 15rem); }
+.sv-review-search { margin-top: .8rem; }
