@@ -18,6 +18,8 @@ export function cantidad(n: number, singular: string, plural = singular + "s") {
 }
 
 const trazos = {
+  listo: "m4 12 5 5L20 6",
+  resumen: "M3 3h7v9H3zM14 3h7v5h-7zM3 16h7v5H3zM14 12h7v9h-7z",
   anterior: "m15 6-6 6 6 6",
   siguiente: "m9 6 6 6-6 6",
   desplegar: "m6 9 6 6 6-6",

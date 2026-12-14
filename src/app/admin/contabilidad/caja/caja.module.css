@@ -322,3 +322,31 @@
   .registro:has(.correcciones) { grid-template-columns: auto 1fr; }
   .correcciones { grid-column: 2; }
 }
+
+.barraAdministrativa { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; margin: 8px 0 18px; }
+.barraAdministrativa .barraFecha { margin: 0; }
+.divisas { display: inline-flex; padding: 3px; background: #e9eee8; border-radius: 12px; }
+.divisas a { padding: 8px 14px; font-weight: 700; font-size: 13px; border-radius: 9px; color: var(--suave); }
+.divisas a[aria-current] { background: var(--papel); color: var(--primary); box-shadow: 0 1px 4px #153a2d18; }
+.resumen > .saldoAdministrativo { background: #204e43; color: white; border-color: #204e43; }
+.saldoAdministrativo svg { background: #ffffff20; }
+.saldoAdministrativo small { color: #d1e4dc; }
+.libro { margin-top: 20px; }
+.libro .cabecera p { margin: 4px 0 0; color: var(--suave); font-size: 14px; }
+@container (max-width: 730px) {
+  .saldoAdministrativo { grid-column: 1 / -1; }
+  .resumen .saldoAdministrativo strong { font-size: 26px; }
+}
+
+.resumen > div:has(strong a) { position: relative; }
+.resumen strong a { color: inherit; text-decoration: none; }
+.resumen strong a::after { content: ""; position: absolute; inset: 0; border-radius: 17px; }
+.resumen > div:has(strong a:hover), .resumen > [data-seleccionado] { border-color: var(--primary); background: #f2f6ef; }
+.resumen small:has(svg) { display: flex; align-items: center; justify-content: space-between; }
+.resumen small svg { width: 16px; height: 16px; padding: 0; background: none; }
+.libro { scroll-margin-top: 12px; }
+.buscarLibro { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 22px 16px; }
+.buscarLibro input[type="search"] { min-width: 0; flex: 1 1 10rem; max-width: 26rem; border: 1px solid var(--borde); border-radius: 10px; padding: 10px 12px; font: inherit; }
+.buscarLibro a, .confirmacion { font-size: 14px; font-weight: 650; color: var(--primary); }
+.confirmacion { align-self: center; }
+@container (max-width: 730px) { .buscarLibro { padding-inline: 16px; } }

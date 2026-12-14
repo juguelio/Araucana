@@ -137,6 +137,7 @@ export type AccountingExpenseRecord = {
 export type AccountingIncomeItem = {
   id: string;
   source: "reservation" | "special-trip" | "excursion";
+  excursionId?: string;
   bookingMode?: string;
   shortCode?: string;
   passengerName?: string;

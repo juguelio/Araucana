@@ -1,3 +1,4 @@
+import { vueltaDesdeCaja } from "@/lib/accounting/secciones";
 import { TurnosCaja } from "./turnos";
 import { CajaOficina } from "./oficina";
 import Link from "next/link";
@@ -44,9 +45,11 @@ export default async function CajaPage({ searchParams }: {
   const { resumen, monedas } = datos;
   const { saldo, moneda, total, cantidadEgresos, confirmadas } = resumen;
   const plata = formatearImportes(moneda);
-  const seleccion = { vista, moneda, ...(servicioDesplegado && { grupo: servicioDesplegado, medio }) };
+  const origen = valor("origen");
+  const vuelta = vueltaDesdeCaja(origen, rango.mes);
+  const seleccion = { vista, moneda, origen, ...(servicioDesplegado && { grupo: servicioDesplegado, medio }) };
   const enlace: Enlace = (cambios = {}, ancla = "desglose") =>
-    enlaceCaja(fecha, { vista, moneda, ...cambios }) + (ancla ? "#" + encodeURIComponent(ancla) : "");
+    enlaceCaja(fecha, { vista, moneda, origen, ...cambios }) + (ancla ? "#" + encodeURIComponent(ancla) : "");
   const titulo = vista === "medios" ? "Arqueo por medio de pago" : vista === "choferes" ? "Cobros por chofer" : "Cobros por servicio";
   const sinDatos = !datos.movimientosCaja.length && !resumen.movimientos.length && !confirmadas.length;
   const props = { resumen, enlace, plata };
@@ -58,7 +61,7 @@ export default async function CajaPage({ searchParams }: {
   return <AdminShell role={actor.role} eyebrow="Contabilidad" title="Caja" action={
     <>
       <a className="ghost-button" href={`/admin/reportes/export?month=${rango.mes}`} download>Descargar Excel del mes</a>
-      <Link className={s.retorno} href={`/admin/contabilidad?month=${rango.mes}`}><Icono nombre="volver" /> Volver a Contabilidad</Link>
+      <Link className={s.retorno} href={vuelta.href}><Icono nombre="volver" /> Volver a {vuelta.etiqueta}</Link>
     </>}>
     <div className={s.caja}>
       <div className={s.barraFecha}>
@@ -109,7 +112,7 @@ export default async function CajaPage({ searchParams }: {
       </div>
       <nav id="desglose" className={s.vistas} aria-label="Desglose de caja">
         {(Object.keys(vistas) as VistaCaja[]).map(v => <Link key={v} aria-current={vista === v ? "page" : undefined}
-          href={enlaceCaja(fecha, { vista: v, moneda })} prefetch={false} scroll={false}>{vistas[v]}</Link>)}
+          href={enlaceCaja(fecha, { vista: v, moneda, origen })} prefetch={false} scroll={false}>{vistas[v]}</Link>)}
       </nav>
       <section className={s.panel} aria-label={titulo}>
         {actividad ? <DetalleActividad grupo={grupo} periodo={periodo} datos={datos} pagina={pagina} enlace={enlace} plata={plata} />

@@ -23,6 +23,10 @@ describe("volver a los pendientes de Contabilidad", () => {
       "/admin/contabilidad?month=2026-12&pendientes=aeropuerto&paginaCobros=2&notice=Pago+registrado.#pendientes-de-cobro"
     );
   });
+  it("vuelve a los ingresos del día o del resumen que abrió la reserva", () => {
+    expect(volverACobros("month=2026-12&seccion=dia&fecha=2026-12-02")).toBe("/admin/contabilidad?month=2026-12&seccion=dia&fecha=2026-12-02#cont-d-ingresos");
+    expect(volverACobros("month=2026-12&seccion=resumen")).toBe("/admin/contabilidad?month=2026-12#cont-r-ingresos");
+  });
   it.each(["https://ejemplo.com", "month=2026-13&pendientes=publico", "month=2026-12&pendientes=otro", undefined])("descarta el contexto inválido %s", (valor) => {
     expect(volverACobros(valor)).toBeNull();
   });

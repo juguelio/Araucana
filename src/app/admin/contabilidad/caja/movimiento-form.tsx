@@ -4,23 +4,27 @@ import { useId, useRef, useState, useTransition } from "react";
 import { AvisoCarga } from "./caja-en-vivo";
 import { CurrencyField } from "@/components/currency-field";
 import type { DatosCaja } from "./data";
-import { corregirMovimiento, registrarMovimiento } from "./movimiento-action";
+import { corregirMovimiento, registrarMovimiento, registrarMovimientoAdministrativo } from "./movimiento-action";
 import { formatearImportes } from "./presentacion";
 import s from "./caja.module.css";
 
-type Props = { fecha: string; pendiente?: boolean; movimiento?: never } | { movimiento: DatosCaja["movimientosCaja"][number]; fecha?: never; pendiente?: never };
+type Props = { fecha: string; moneda?: "ARS" | "USD"; pendiente?: boolean; movimiento?: never } | { movimiento: DatosCaja["movimientosCaja"][number]; fecha?: never; moneda?: never; pendiente?: never };
 
-export function MovimientoForm({ fecha, movimiento: actual, pendiente }: Props) {
+export function MovimientoForm({ fecha, moneda, movimiento: actual, pendiente }: Props) {
   const [original, setOriginal] = useState(actual);
   const movimiento = original ?? actual;
+  const administrativa = moneda !== undefined;
+  const registrar = administrativa ? registrarMovimientoAdministrativo : registrarMovimiento;
   const dialog = useRef<HTMLDialogElement>(null);
   const titulo = useId();
   const [tipo, setTipo] = useState("Ingreso");
   const [id, setId] = useState("");
+  const [confirmacion, setConfirmacion] = useState("");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const [borrar, setBorrar] = useState(false);
   function abrir(opcion: string) {
+    setConfirmacion("");
     setOriginal(actual);
     setError("");
     setTipo(actual ? (actual.amountCents > 0 ? "Ingreso" : "Egreso") : opcion);
@@ -36,14 +40,15 @@ export function MovimientoForm({ fecha, movimiento: actual, pendiente }: Props) 
       <button type="button" aria-haspopup="dialog" onClick={() => abrir("Borrar")}>Borrar</button>
     </> : !pendiente && ["Ingreso", "Egreso"].map(opcion => <button key={opcion} className={s.movimiento} data-tipo={opcion} type="button"
       aria-haspopup="dialog" onClick={() => abrir(opcion)}><span aria-hidden="true">{opcion === "Ingreso" ? "+" : "−"}</span>{opcion}</button>)}
+    {confirmacion && <span role="status" className={s.confirmacion}>{confirmacion}</span>}
     <dialog ref={dialog} onClose={() => setId("")} className={s.dialogo} aria-labelledby={titulo} onCancel={e => { if (pending) e.preventDefault(); }}>
-      <h2 id={titulo}>{movimiento ? (borrar ? "Borrar movimiento" : "Editar movimiento") : tipo + " de efectivo"}</h2>
+      <h2 id={titulo}>{movimiento ? (borrar ? "Borrar movimiento" : "Editar movimiento") : tipo + " de efectivo"}{administrativa && " en caja administrativa"}</h2>
       {movimiento ? <>
         {borrar && <p>{tipo} de {formatearImportes(movimiento.currency)(Math.abs(movimiento.amountCents))} · {movimiento.reason}</p>}
         <p>{borrar ? "El borrado quedará registrado en auditoría y no se puede deshacer." : "Los cambios quedarán registrados en auditoría."}</p>
-      </> : <p>{tipo === "Ingreso" ? "Registrá dinero que entra, como un aporte para cambio." : "Registrá dinero que sale, como un retiro para depositar."} Si ya cargaste el cobro o el gasto, no lo repitas acá.</p>}
+      </> : administrativa ? <p>El movimiento se registra a tu nombre en el saldo de {moneda}.</p> : <p>{tipo === "Ingreso" ? "Registrá dinero que entra, como un aporte para cambio." : "Registrá dinero que sale, como un retiro para depositar."} Si ya cargaste el cobro o el gasto, no lo repitas acá.</p>}
       {pendiente ? <p role="alert">Hay una entrega pendiente. Esperá a que se reciba o se cancele.</p>
-        : fecha && id && <AvisoCarga key={"aviso-" + id} fecha={fecha} tipo={tipo} />}
+        : !administrativa && fecha && id && <AvisoCarga key={"aviso-" + id} fecha={fecha} tipo={tipo} />}
       <form key={id} className={`admin-form-grid ${s.formMovimiento}`} onSubmit={event => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -51,9 +56,12 @@ export function MovimientoForm({ fecha, movimiento: actual, pendiente }: Props) 
           try {
             const aviso = movimiento
               ? await corregirMovimiento(movimiento, borrar ? "borrar" : "editar", data)
-              : await registrarMovimiento(data);
+              : await registrar(data);
             if (aviso) setError(aviso);
-            else dialog.current?.close();
+            else {
+              dialog.current?.close();
+              if (administrativa) setConfirmacion(tipo + " registrado en " + moneda + ".");
+            }
           } catch {
             setError("No se pudo confirmar. Revisá los movimientos y el estado del mes antes de reintentar.");
           }
@@ -65,7 +73,8 @@ export function MovimientoForm({ fecha, movimiento: actual, pendiente }: Props) 
             <input type="hidden" name="tipo" value={tipo} />
             <input type="hidden" name="fecha" value={fecha} />
           </>}
-          <CurrencyField label="Moneda" name="currency" defaultValue={movimiento?.currency} required />
+          {administrativa ? <input type="hidden" name="currency" value={moneda} />
+            : <CurrencyField label="Moneda" name="currency" defaultValue={movimiento?.currency} required />}
           <label>Importe<input name="importe" inputMode="decimal" required placeholder="0,00" autoComplete="off"
             defaultValue={movimiento && (Math.abs(movimiento.amountCents) / 100).toFixed(2).replace(".", ",")} /></label>
           <label>Motivo<input required name="reason" maxLength={250} defaultValue={movimiento?.reason} /></label>

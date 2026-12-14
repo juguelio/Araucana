@@ -10,7 +10,7 @@ import { normalizarImporteDeCobro, parseMoney } from "@/lib/special-trips/data";
 import { diffRecords, hasChanges } from "@/lib/audit/diff";
 import { recordAudit } from "@/lib/audit/record";
 import { bloquearCaja } from "./responsable";
-import { rutaCaja } from "./periodo";
+import { rutaCaja, rutaCajaAdministrativa } from "./periodo";
 
 function leerMovimiento(form: FormData) {
   const datos = z.object({
@@ -28,7 +28,16 @@ function leerMovimiento(form: FormData) {
 const entregaPendiente = "Hay una entrega pendiente. Esperá a que se reciba o se cancele.";
 
 export async function registrarMovimiento(form: FormData) {
-  const actor = await getCurrentOfficeUserOrRedirect();
+  return guardarMovimiento(form, "OFFICE");
+}
+
+export async function registrarMovimientoAdministrativo(form: FormData) {
+  return guardarMovimiento(form, "ADMINISTRATION");
+}
+
+async function guardarMovimiento(form: FormData, register: "OFFICE" | "ADMINISTRATION") {
+  const oficina = register === "OFFICE";
+  const actor = oficina ? await getCurrentOfficeUserOrRedirect() : await getCurrentAdminOrRedirect();
   const datos = leerMovimiento(form);
   if (typeof datos === "string") return datos;
   const alta = z.object({ id: z.uuid(), fecha: z.iso.date() }).safeParse(Object.fromEntries(form));
@@ -36,19 +45,23 @@ export async function registrarMovimiento(form: FormData) {
   const { id, fecha } = alta.data;
   const { tipo, data: { amountCents, currency, reason } } = datos;
   const error = await prisma.$transaction(async tx => {
-    await bloquearCaja(tx);
+    if (oficina) await bloquearCaja(tx);
     const createdAt = new Date();
     if (argentinaDateKey(createdAt) !== fecha) return "Cambió el día. Actualizá la caja.";
-    if (await tx.cashHandover.count({ where: { receivedAt: null, cancelledAt: null } })) return entregaPendiente;
+    if (oficina && await tx.cashHandover.count({ where: { receivedAt: null, cancelledAt: null } })) return entregaPendiente;
     await assertMesAbierto(new Date(fecha), tx);
-    if (await tx.cashMovement.findUnique({ where: { id } })) return "Ese movimiento ya se registró.";
-    await tx.cashMovement.create({ data: { id, createdAt, amountCents, currency, reason, actorId: actor.id, actorName: actor.name || actor.email } });
+    const insertado = await tx.cashMovement.createMany({
+      data: { id, register, createdAt, amountCents, currency, reason, actorId: actor.id, actorName: actor.name || actor.email },
+      skipDuplicates: true
+    });
+    if (!insertado.count) return "Ese movimiento ya se registró.";
     await recordAudit(tx, { actor, entity: "CASH_MOVEMENT", entityId: id, action: "CREATE",
-      entityLabel: tipo, summary: tipo + " de efectivo · " + reason,
+      entityLabel: tipo, summary: `${tipo} de efectivo${oficina ? "" : " en caja administrativa"} · ${reason}`,
       changes: { amountCents: { before: null, after: amountCents, currency } } });
     return "";
   });
-  revalidatePath(rutaCaja);
+  revalidatePath(oficina ? rutaCaja : rutaCajaAdministrativa);
+  if (!oficina && !error) revalidatePath("/admin/contabilidad");
   return error;
 }
 
@@ -66,7 +79,7 @@ export async function corregirMovimiento(original: z.infer<typeof originalSchema
 
   const error = await prisma.$transaction(async tx => {
     await bloquearCaja(tx);
-    const actual = await tx.cashMovement.findUnique({ where: { id } });
+    const actual = await tx.cashMovement.findUnique({ where: { id, register: "OFFICE" } });
     if (!actual || actual.amountCents !== amountCents || actual.currency !== currency || actual.reason !== reason)
       return "El movimiento cambió o ya se borró. Actualizá la caja.";
     if (await tx.cashHandover.count({ where: { receivedAt: null, cancelledAt: null } })) return entregaPendiente;

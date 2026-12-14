@@ -1,5 +1,7 @@
 "use client";
 
+import { OrigenDelFormulario } from "./origen-del-formulario";
+
 import { TemporalField } from "@/components/temporal/temporal-field";
 
 import { RowModal } from "@/app/admin/reservas/row-modal";
@@ -77,7 +79,7 @@ export function AdelantoDeChofer({ action, persona, mes, mesLabel, fecha, seccio
       <form className="admin-form-grid" action={action}>
         <input type="hidden" name="driverId" value={persona.id} />
         <input type="hidden" name="volverA" value={mes} />
-        {seccion ? <input type="hidden" name="volverSeccion" value={seccion} /> : null}
+        {seccion ? <OrigenDelFormulario seccion={seccion} /> : null}
         <label>
           Monto
           <input name="amount" inputMode="decimal" placeholder="Ej: 20000" required />
@@ -120,7 +122,7 @@ export function AnularEgreso({ action, egreso, mes, seccion, closeKey }: {
       <form className="admin-form-grid" action={action}>
         <input type="hidden" name="id" value={egreso.id} />
         <input type="hidden" name="volverA" value={mes} />
-        {seccion ? <input type="hidden" name="volverSeccion" value={seccion} /> : null}
+        {seccion ? <OrigenDelFormulario seccion={seccion} /> : null}
         <label className="span-2">
           Por qué se anula
           <input name="motivo" required minLength={3} maxLength={120} placeholder="Ej: cargado dos veces, era de otro mes" />
@@ -157,7 +159,7 @@ export function EditarSueldo({ action, persona, mes, mesLabel, seccion, closeKey
       <form className="admin-form-grid" action={action}>
         <input type="hidden" name="userId" value={persona.id} />
         <input type="hidden" name="volverA" value={mes} />
-        {seccion ? <input type="hidden" name="volverSeccion" value={seccion} /> : null}
+        {seccion ? <OrigenDelFormulario seccion={seccion} /> : null}
         <label>
           Sueldo mensual
           <input name="amount" inputMode="decimal" placeholder="Ej: 500.000" defaultValue={tiene ? montoEditable(persona.sueldoCents!) : ""} />
@@ -193,7 +195,7 @@ export function EditarAdelanto({ action, adelanto, mes, seccion, closeKey }: {
         <input type="hidden" name="id" value={adelanto.id} />
         <input type="hidden" name="driverId" value={adelanto.driverId} />
         <input type="hidden" name="volverA" value={mes} />
-        {seccion ? <input type="hidden" name="volverSeccion" value={seccion} /> : null}
+        {seccion ? <OrigenDelFormulario seccion={seccion} /> : null}
         <label>
           Monto
           <input name="amount" inputMode="decimal" required defaultValue={montoEditable(adelanto.amountCents)} />
@@ -235,7 +237,7 @@ export function AnularAdelanto({ action, adelanto, mes, seccion, closeKey }: {
       <form className="admin-form-grid" action={action}>
         <input type="hidden" name="id" value={adelanto.id} />
         <input type="hidden" name="volverA" value={mes} />
-        {seccion ? <input type="hidden" name="volverSeccion" value={seccion} /> : null}
+        {seccion ? <OrigenDelFormulario seccion={seccion} /> : null}
         <label className="span-2">
           Por qué se anula
           <input name="motivo" required minLength={3} maxLength={120} placeholder="Ej: se cargó dos veces, era un pago de sueldo" />
@@ -290,7 +292,7 @@ export function CerrarMes({ action, mes, mesLabel, seccion, closeKey }: {
       <form className="admin-form-grid" action={action}>
         <input type="hidden" name="period" value={mes} />
         <input type="hidden" name="volverA" value={mes} />
-        {seccion ? <input type="hidden" name="volverSeccion" value={seccion} /> : null}
+        {seccion ? <OrigenDelFormulario seccion={seccion} /> : null}
         <label className="span-2">
           Nota del cierre (opcional)
           <input name="note" maxLength={120} placeholder="Ej: cerrado para el contador" />
@@ -318,7 +320,7 @@ export function ReabrirMes({ action, mes, mesLabel, seccion, closeKey }: {
       <form className="admin-form-grid" action={action}>
         <input type="hidden" name="period" value={mes} />
         <input type="hidden" name="volverA" value={mes} />
-        {seccion ? <input type="hidden" name="volverSeccion" value={seccion} /> : null}
+        {seccion ? <OrigenDelFormulario seccion={seccion} /> : null}
         <label className="span-2">
           Por qué se reabre
           <input name="motivo" required minLength={3} maxLength={120} placeholder="Ej: faltó cargar los peajes de diciembre" />

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { plata } from "../clientes/corporativos/formato";
 import { centavosDePago } from "@/lib/accounting/sueldos";
 import { saldoSalarial } from "@/lib/accounting/saldo-salarial";
-import { SECCIONES } from "@/lib/accounting/secciones";
+import { consultaDeOrigen, SECCIONES, type Seccion } from "@/lib/accounting/secciones";
 import { assertMesAbierto, cerrarMes, fechaYHora, reabrirMes } from "@/lib/accounting/cierre";
 import { createAccountingEntry, createDriverAdvance, parseAccountingEntryInput, registrarPagoDeSueldo, updateAccountingEntry, updateDriverAdvance, updateUserSalary, voidAccountingEntry, voidDriverAdvance } from "@/lib/accounting/service";
 import { mesDelReporteYpf } from "@/lib/accounting/fuel";
@@ -33,15 +33,20 @@ function revalidateAccountingPaths() {
 }
 
 /** Vuelve al mes y a la sección que se estaban mirando (si vinieron en el formulario), con el aviso. */
-function noticeRedirect(path: string, notice: string, mes?: string, seccion?: string): never {
+function noticeRedirect(path: string, notice: string, mes?: string, seccion?: string, origen?: string): never {
   // `n` es sólo para que el cliente sepa que volvió de un guardado y cierre el modal, aunque
   // el aviso sea el mismo en dos pagos seguidos.
-  const query = new URLSearchParams({
-    ...(mes && /^\d{4}-\d{2}$/.test(mes) ? { month: mes } : {}),
-    ...(seccion && seccion !== "resumen" && (SECCIONES as readonly string[]).includes(seccion) ? { seccion } : {}),
-    notice,
-    n: Date.now().toString(36)
-  });
+  const query = new URLSearchParams();
+  if (mes && /^\d{4}-\d{2}$/.test(mes)) query.set("month", mes);
+  if (seccion && (SECCIONES as readonly string[]).includes(seccion)) {
+    if (seccion !== "resumen") query.set("seccion", seccion);
+    if (mes && origen && origen.length <= 4096) {
+      const filtros = new URLSearchParams(consultaDeOrigen(seccion as Seccion, new URLSearchParams(origen), mes));
+      for (const [clave, valor] of filtros) if (clave !== "month" && clave !== "seccion") query.append(clave, valor);
+    }
+  }
+  query.set("notice", notice);
+  query.set("n", Date.now().toString(36));
   redirect(`${path}?${query}`);
 }
 
@@ -66,7 +71,7 @@ export async function createExpenseAction(_state: AdminFormState, formData: Form
   }
 
   revalidateAccountingPaths();
-  noticeRedirect("/admin/contabilidad", "Egreso guardado.", value(formData, "volverA"), value(formData, "volverSeccion"));
+  noticeRedirect("/admin/contabilidad", "Egreso guardado.", value(formData, "volverA"), value(formData, "volverSeccion"), value(formData, "consultaOrigen"));
 }
 
 /** Corregir un egreso ya cargado: importe, fecha, taller, medio o nave. */
@@ -94,7 +99,7 @@ export async function updateExpenseAction(_state: AdminFormState, formData: Form
   }
 
   revalidateAccountingPaths();
-  noticeRedirect("/admin/contabilidad", "Egreso corregido.", value(formData, "volverA"), value(formData, "volverSeccion"));
+  noticeRedirect("/admin/contabilidad", "Egreso corregido.", value(formData, "volverA"), value(formData, "volverSeccion"), value(formData, "consultaOrigen"));
 }
 
 /**
@@ -112,7 +117,7 @@ export async function voidExpenseAction(formData: FormData): Promise<void> {
   }
 
   revalidateAccountingPaths();
-  noticeRedirect("/admin/contabilidad", notice, value(formData, "volverA"), value(formData, "volverSeccion"));
+  noticeRedirect("/admin/contabilidad", notice, value(formData, "volverA"), value(formData, "volverSeccion"), value(formData, "consultaOrigen"));
 }
 
 /**
@@ -132,7 +137,7 @@ export async function cerrarMesAction(formData: FormData): Promise<void> {
   }
 
   revalidateAccountingPaths();
-  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"), value(formData, "consultaOrigen"));
 }
 
 /** Reabrir es una decisión con motivo, y queda en la auditoría. No borra el cierre. */
@@ -152,7 +157,7 @@ export async function reabrirMesAction(formData: FormData): Promise<void> {
   }
 
   revalidateAccountingPaths();
-  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"), value(formData, "consultaOrigen"));
 }
 
 /**
@@ -195,7 +200,7 @@ export async function createAdvanceAction(formData: FormData): Promise<void> {
   }
 
   revalidateAccountingPaths();
-  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"), value(formData, "consultaOrigen"));
 }
 
 /** Corregir un adelanto: mueve el egreso y el descuento del sueldo juntos, y queda en la auditoría. */
@@ -230,7 +235,7 @@ export async function updateAdvanceAction(formData: FormData): Promise<void> {
   }
 
   revalidateAccountingPaths();
-  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"), value(formData, "consultaOrigen"));
 }
 
 /** Anular un adelanto: deja de descontarse del sueldo y su egreso sale de los totales, con motivo. */
@@ -246,7 +251,7 @@ export async function voidAdvanceAction(formData: FormData): Promise<void> {
   }
 
   revalidateAccountingPaths();
-  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"), value(formData, "consultaOrigen"));
 }
 
 /** El sueldo pactado se carga y se corrige acá, en la fila de Sueldos, sin abrir Usuarios. */
@@ -262,7 +267,7 @@ export async function updateSalaryAction(formData: FormData): Promise<void> {
   }
 
   revalidateAccountingPaths();
-  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"));
+  noticeRedirect("/admin/contabilidad", notice, mes, value(formData, "volverSeccion"), value(formData, "consultaOrigen"));
 }
 
 export async function consultarSaldoParaPago(userId: string, mes: string) {
@@ -324,7 +329,8 @@ export async function createSalaryPaymentAction(_state: AdminFormState, formData
     "/admin/contabilidad",
     aviso,
     value(formData, "salaryPeriod"),
-    value(formData, "volverSeccion")
+    value(formData, "volverSeccion"),
+    value(formData, "consultaOrigen")
   );
 }
 

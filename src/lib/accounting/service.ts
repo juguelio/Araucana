@@ -761,7 +761,7 @@ export async function getAccountingReport(options: {
     cobrosDeViajes(options.period, options.vehicleId),
     options.vehicleId ? [] : prisma.excursionBooking.findMany({
       where: { paidAt: { gte: limiteReservas.from, lt: limiteReservas.to } },
-      select: { id: true, code: true, shortCode: true, status: true, departureAt: true, paidAt: true,
+      select: { id: true, excursionId: true, code: true, shortCode: true, status: true, departureAt: true, paidAt: true,
         paidAmountCents: true, paidCurrency: true, paymentMethod: true, excursion: { select: { name: true } } }
     }),
     prisma.reservation.findMany({
@@ -901,7 +901,7 @@ export async function getAccountingReport(options: {
     if (!venta.paidAt || !venta.paidCurrency || !venta.paidAmountCents) return [];
     const name = venta.excursion.name;
     return [{
-      id: venta.id, source: "excursion", code: venta.code, shortCode: venta.shortCode,
+      id: venta.id, source: "excursion", excursionId: venta.excursionId, code: venta.code, shortCode: venta.shortCode,
       description: `${venta.shortCode} · ${name}`, routeFrom: "Excursión", routeTo: name, routeLabel: name,
       amountCents: venta.paidAmountCents, currency: venta.paidCurrency, occurredAt: venta.paidAt, departureAt: venta.departureAt,
       vehicleId: "sin-nave", vehicleName: "Sin nave asignada", driverId: null, driverName: null,

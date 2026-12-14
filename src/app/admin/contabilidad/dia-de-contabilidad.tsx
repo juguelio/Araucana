@@ -1,3 +1,4 @@
+import { EnlaceDeIngreso } from "./enlace-de-ingreso";
 import Link from "next/link";
 import { Cifras, type Cifra } from "@/components/modulo/modulo";
 import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_METHOD_LABELS, type AccountingReport } from "@/lib/accounting/types";
@@ -30,12 +31,12 @@ export function DiaDeContabilidad({
   fecha,
   report,
   hrefSeccion,
-  hrefDeIngreso
+  origen, soloLectura
 }: {
   fecha: string;
   report: AccountingReport;
   hrefSeccion: (destino: Seccion) => string;
-  hrefDeIngreso: (code: string) => string;
+  origen: string; soloLectura: boolean;
 }) {
   const monedas = [...new Set([...report.incomes, ...report.expenses].map((mov) => mov.currency))];
   if (!monedas.length) monedas.push("ARS");
@@ -53,11 +54,11 @@ export function DiaDeContabilidad({
     const sufijo = varias ? ` (${moneda})` : "";
     const movimientos = (cuantos: number) => `${cuantos} ${cuantos === 1 ? "movimiento" : "movimientos"}`;
     return [
-      { rotulo: `Ingresos del día${sufijo}`, valor: importe(ingresos, moneda), href: hrefSeccion("ingresos"),
+      { rotulo: `Saldo del día${sufijo}`, valor: importe(ingresos - egresos, moneda), alerta: ingresos - egresos < 0 },
+      { rotulo: `Ingresos del día${sufijo}`, valor: importe(ingresos, moneda), href: "#cont-d-ingresos",
         detalle: movimientos(ingreso.cuantos) },
-      { rotulo: `Egresos del día${sufijo}`, valor: importe(egresos, moneda), href: hrefSeccion("egresos"),
-        detalle: movimientos(egreso.cuantos) },
-      { rotulo: `Saldo del día${sufijo}`, valor: importe(ingresos - egresos, moneda), alerta: ingresos - egresos < 0 }
+      { rotulo: `Egresos del día${sufijo}`, valor: importe(egresos, moneda), href: "#cont-d-egresos",
+        detalle: movimientos(egreso.cuantos) }
     ];
   };
 
@@ -98,9 +99,9 @@ export function DiaDeContabilidad({
                   </span>
                   <span className="cont-lista-quien">
                     <strong>
-                      {mov.tripId
-                        ? <Link href={`/admin/viajes-especiales/${mov.tripId}#facturacion`}>{mov.code}</Link>
-                        : <Link href={hrefDeIngreso(mov.code)}>{rutaCorta(mov.routeFrom, mov.routeTo)}</Link>}
+                      <EnlaceDeIngreso ingreso={mov} origen={origen} soloLectura={soloLectura}>
+                        {mov.tripId ? mov.code : rutaCorta(mov.routeFrom, mov.routeTo)}
+                      </EnlaceDeIngreso>
                     </strong>
                     <small title={mov.code}>
                       {mov.tripId ? `Viaje especial · ${mov.routeTo}` : codigoCorto(mov.code)}
