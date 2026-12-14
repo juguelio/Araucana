@@ -141,7 +141,8 @@ function ServiceOrderSheet({ date, blocks, variante, oficina, documentoSuelto, e
                 </tbody>
               )}
               {filasEnBlanco > 0 && (
-                <tbody className="orden-ventas-manuales" aria-label="Ventas para completar a mano">
+                <tbody className="orden-ventas-manuales" data-direccion={block.direction}
+                  aria-label="Ventas para completar a mano">
                   {Array.from({ length: filasEnBlanco }, (_, fila) => (
                     <tr key={fila}>
                       {SERVICE_ORDER_COLUMNS.map(columna => <td key={columna} data-columna={columna} />)}
