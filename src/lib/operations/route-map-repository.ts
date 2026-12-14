@@ -203,6 +203,10 @@ function legPlaces(leg: Leg | null) {
     const place = resolveMapPlace(p.name, p.point);
     return place ? [{ place, at: null }] : [];
   });
+  if (leg.legKind === "outing") {
+    if (to) stops.push({ place: to, at: null });
+    return { from, to: from, stops };
+  }
   return { from, to, stops };
 }
 
@@ -222,8 +226,8 @@ function addSpecialTrip(data: MapData, trip: Trip) {
     const previous = legs[index - 1]?.end;
     const next = legs[index + 1]?.start;
     const tripLastDay = claveDe(ultimoDia(trip));
-    const knownStart = start ? localDateKey(start) : previous ? localDateKey(previous) : claveDe(trip.serviceDate);
-    const knownEnd = end ? localDateKey(end) : next ? localDateKey(next) : tripLastDay;
+    const knownStart = start ? localDateKey(start) : leg?.departureDate || (previous ? localDateKey(previous) : claveDe(trip.serviceDate));
+    const knownEnd = end ? localDateKey(end) : leg?.legKind || leg?.departureDate ? knownStart : next ? localDateKey(next) : tripLastDay;
     const firstDay = !start && end && knownStart > knownEnd ? knownEnd : knownStart;
     const lastDay = !end && start && knownEnd < knownStart ? knownStart : knownEnd;
     // El turno puede cubrir sólo la ida o una parte del viaje. Una asignación parcial

@@ -393,7 +393,7 @@ for (const service of ["privado", "especial"]) test(`el buscador ${service} comp
   } else {
     await page.goto(`/admin/reservas/nueva?servicio=especial&date=${day}`);
   }
-  const field = page.getByRole("combobox", { name: service === "privado" ? "Destino 1" : "Hacia", exact: true });
+  const field = page.getByRole("combobox", { name: service === "privado" ? "Destino 1" : "Hasta", exact: true });
   const cases = [
     { query: "Piedra del Aguila", label: /^Piedra del Águila$/ },
     { query: "La represa", label: /^Represa Piedra del Águila$/ },
@@ -596,7 +596,7 @@ for (const direction of directions) {
     const nextGap = (await specialPanel.boundingBox())!.y - (await services.boundingBox())!.y;
     expect(Math.abs(nextGap - topGap)).toBeLessThanOrEqual(2);
     await expect(page.getByRole("combobox", { name: "Desde", exact: true })).toHaveValue(arrives ? "Neuquén" : from);
-    await expect(page.getByRole("combobox", { name: "Hacia", exact: true })).toHaveValue(arrives ? to : "Neuquén");
+    await expect(page.getByRole("combobox", { name: "Hasta", exact: true })).toHaveValue(arrives ? to : "Neuquén");
     await expect(page.locator(".trip-search-leg")).toHaveCount(0);
   });
 }
@@ -617,7 +617,7 @@ test("cambia el aeropuerto de la vuelta y conserva la parada elegida para ese tr
   await page.getByRole("button", { name: `Usar «${destination}» Viaje especial` }).click();
   await expect(page.getByRole("button", { name: "Viajes especiales", pressed: true })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Desde", exact: true })).toHaveValue(stop);
-  await expect(page.getByRole("combobox", { name: "Hacia", exact: true })).toHaveValue(destination);
+  await expect(page.getByRole("combobox", { name: "Hasta", exact: true })).toHaveValue(destination);
 });
 
 test("una parada elegida fuera de la base antes del vuelo se guarda en su tramo privado", { tag: "@alta-privado" }, async ({ page }) => {
@@ -674,7 +674,7 @@ for (const direction of directions) {
     await page.route("**/api/v1/airport/address", route => route.fulfill({ json: { matches: [] } }));
     await page.goto(`/admin/reservas/nueva?servicio=especial&date=${day}`);
     const from = page.getByRole("combobox", { name: "Desde", exact: true });
-    const to = page.getByRole("combobox", { name: "Hacia", exact: true });
+    const to = page.getByRole("combobox", { name: "Hasta", exact: true });
     const arrives = direction === "ARRIVAL";
     const brc = "Aeropuerto de Bariloche";
     await from.fill(arrives ? "CPC" : brc);

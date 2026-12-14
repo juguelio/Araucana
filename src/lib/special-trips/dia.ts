@@ -1,5 +1,7 @@
+import { readLegs } from "./daily-plan";
+import { departureDay } from "./itinerary";
 import { dayInterval } from "./conflicts";
-import { dateOnly, legSchema, localDateTime } from "./data";
+import { dateOnly, localDateTime } from "./data";
 
 /**
  * Lo que la vista «Día» del panel muestra de un viaje especial (issue #443).
@@ -36,7 +38,7 @@ export function fechaInicialDeAlta(raw: string | string[] | undefined): string {
 }
 
 export function salidaProgramada(legs: unknown, dia: string): Date | null {
-  const leg = legSchema.safeParse(Array.isArray(legs) ? legs[0] : null).data;
-  if (!leg || leg.departure.slice(0, 10) !== dia) return null;
+  const leg = readLegs(legs).find(item => departureDay(item) === dia);
+  if (!leg) return null;
   return localDateTime(leg.departure, leg.zone);
 }

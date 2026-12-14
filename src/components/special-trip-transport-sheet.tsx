@@ -19,7 +19,7 @@ function origenYDestino(trip: SpecialTripOrder) {
   const ultimo = trip.legs[trip.legs.length - 1];
   return {
     origen: primero?.origin || trip.destinationSearch || "—",
-    destino: ultimo?.destination || trip.destinationSearch || "—"
+    destino: (ultimo?.legKind === "outing" ? ultimo.origin : ultimo?.destination) || trip.destinationSearch || "—"
   };
 }
 

@@ -1,3 +1,4 @@
+import { legRoute, pendingDeparture } from "@/lib/special-trips/itinerary";
 import { z } from "zod";
 import { plata } from "@/app/admin/clientes/corporativos/formato";
 import { claveDeCobro, comprobantesDe } from "@/lib/accounting/attachments";
@@ -51,8 +52,8 @@ async function tripEvent(id: string, role: AppRole, requestedDate: string | null
     };
   }
   const itinerary = legs.map((leg, index) => ({
-    title: [leg.origin, leg.destination].filter(Boolean).join(" → ") || "Tramo " + (index + 1),
-    schedule: join(leg.departure && "Sale " + horaTramo(leg.departure), leg.arrival && "Llega " + horaTramo(leg.arrival),
+    title: legRoute(leg) || "Tramo " + (index + 1),
+    schedule: join(leg.departure ? "Sale " + horaTramo(leg.departure) : pendingDeparture(leg), leg.arrival && (leg.legKind === "outing" ? "Regresa " : "Llega ") + horaTramo(leg.arrival),
       leg.country === "AR_CL" ? "Argentina y Chile" : leg.country === "CL" && "Chile", leg.included && "Incluido"),
     stops: pointsForLeg(leg).map(point => {
       const amount = parseMoney(point.amount);

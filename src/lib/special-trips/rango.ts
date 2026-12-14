@@ -120,6 +120,15 @@ export function ocupacionDelViaje(desdeClave: string, hastaClave: string) {
   return { start: `${desdeClave}T08:00`, end: `${hasta}T20:00` };
 }
 
+/** Solo el bloque estándar acompaña los cambios de fechas. Los turnos parciales se revisan por separado. */
+export function ajustarOcupacion<T extends { start: string; end: string }>(
+  items: T[], anterior: { start: string; end: string }, siguiente: { start: string; end: string }
+): T[] {
+  if (!anterior.start || !siguiente.start || (anterior.start === siguiente.start && anterior.end === siguiente.end)) return items;
+  return items.map(item => item.start === anterior.start && item.end === anterior.end
+    ? { ...item, ...siguiente } : item);
+}
+
 /**
  * Naves que no cubren todos los días del viaje (empiezan después del día de salida o terminan antes del de
  * la vuelta). Fechas en hora argentina tal como las muestra el formulario («2026-11-20T08:00»).

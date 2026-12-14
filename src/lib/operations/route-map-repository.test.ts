@@ -97,6 +97,23 @@ describe("datos del mapa temporal de salidas", () => {
     });
   });
 
+  it("ubica el paseo sin hora solo en su día y termina donde empezó", async () => {
+    db.specialTrip.findMany.mockResolvedValue([{
+      updatedAt: day(dateKey), id: "paseo", client: "Grupo", assignments: [],
+      serviceDate: day("2026-11-30"), endDate: day("2026-12-03"),
+      legs: [
+        { ...emptyLeg, origin: "NQN", destination: "SMA", departure: "2026-11-30T08:00", legKind: "transfer" },
+        { ...emptyLeg, origin: "SMA", destination: "Mirador", destinationPoint: [-40.2, -71.4], departureDate: dateKey, legKind: "outing" }
+      ]
+    }]);
+    const { movements } = await cargarMapaDeRecorridos(dateKey);
+    expect(movements[1]).toMatchObject({
+      firstDay: dateKey, lastDay: dateKey, start: null, end: null,
+      from: { name: "San Martín de los Andes" }, to: { name: "San Martín de los Andes" },
+      stops: [{ place: { name: "Mirador", coords: [-40.2, -71.4] } }]
+    });
+  });
+
   it("separa relevos parciales de los tramos y conserva la estadía entre ida y vuelta", async () => {
     db.specialTrip.findMany.mockResolvedValue([{
       updatedAt: day(dateKey),

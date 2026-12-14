@@ -138,11 +138,11 @@ test("elegir Neuquén desde San Martín abre y guarda el viaje especial con un s
   await expect(page.getByRole("button", { name: "Viajes especiales", pressed: true })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Desde", { exact: true })).toHaveValue(sma.name);
-  await expect(page.getByLabel("Hacia", { exact: true })).toHaveValue("Neuquén");
+  await expect(page.getByLabel("Hasta", { exact: true })).toHaveValue("Neuquén");
   await expect(page.locator('input[name="serviceDate"]')).toHaveValue(date);
   const swap = page.getByRole("button", { name: "Invertir origen y destino" });
   const from = page.getByLabel("Desde", { exact: true });
-  const to = page.getByLabel("Hacia", { exact: true });
+  const to = page.getByLabel("Hasta", { exact: true });
   const [fromBox, toBox, swapBox] = await Promise.all([from.boundingBox(), to.boundingBox(), swap.boundingBox()]);
   const centerX = swapBox!.x + swapBox!.width / 2;
   expect(centerX).toBeGreaterThan(fromBox!.x + fromBox!.width);
@@ -172,6 +172,7 @@ test("el kilometraje se actualiza antes de cotizar al agregar una parada y la vu
   await expect(km).toHaveText(/^[\d,]+ km$/);
   const ida = await km.innerText();
   await expect(page.locator(".checkout-summary")).toContainText(ida);
+  await page.getByText("Puntos intermedios de los traslados").click();
   await page.getByRole("button", { name: "Agregar punto intermedio" }).click();
   await expect(km).toHaveCount(0);
   await expect(distancia).toContainText("punto intermedio 1");
@@ -182,10 +183,8 @@ test("el kilometraje se actualiza antes de cotizar al agregar una parada y la vu
   await punto.press("Escape");
   await page.getByRole("button", { name: "Quitar punto 1" }).click();
   await expect(km).toHaveText(ida);
-  await page.getByText("Recorridos, horarios y otras opciones", { exact: true }).click();
-  await page.getByRole("button", { name: "Agregar recorrido" }).click();
-  await expect(km).toHaveCount(0);
-  await page.getByRole("combobox", { name: "Hacia", exact: true }).fill(sma.name);
+  await page.getByRole("button", { name: "Agregar vuelta" }).click();
+  await expect(page.getByRole("group", { name: "Tramo 2" })).toContainText(sma.name);
   await expect(distancia).toContainText("en 2 recorridos");
   await expect(km).toHaveText(/^7\d\d(,\d)? km$/);
   await expect(page.getByRole("textbox", { name: "Importe acordado" })).toHaveValue("");
@@ -208,7 +207,7 @@ test("el mapa busca el destino escrito, permite afinarlo y guarda el punto confi
   await page.goto("/admin/reservas/nueva?" + new URLSearchParams({
     servicio: "especial", origenLugar: sma.name, destinoEspecial: "Moquehue", date
   }));
-  const destination = page.getByRole("combobox", { name: "Hacia", exact: true });
+  const destination = page.getByRole("combobox", { name: "Hasta", exact: true });
   await destination.focus();
   const panel = page.getByRole("region", { name: "Ubicación del destino" });
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -272,7 +271,7 @@ test("un lugar fuera del catálogo se elige como especial y conserva el otro ext
   await action.press("Enter");
   await expect(page.getByRole("button", { name: "Viajes especiales", pressed: true })).toBeVisible();
   await expect(page.getByLabel("Desde", { exact: true })).toHaveValue(lugar);
-  await expect(page.getByLabel("Hacia", { exact: true })).toHaveValue(traful.name);
+  await expect(page.getByLabel("Hasta", { exact: true })).toHaveValue(traful.name);
   await page.getByRole("button", { name: "Transporte público", exact: true }).click();
   await expect(page.getByRole("button", { name: "Desde", exact: true })).toContainText("Elegir origen");
   await expect(page.getByRole("button", { name: "Hacia", exact: true })).toContainText(traful.name);
@@ -288,19 +287,19 @@ test("una ruta activa sin horarios sigue siendo regular y un tramo sin ruta pasa
   await page.getByRole("option", { name: "Villa Traful Viaje especial", exact: true }).click();
   await expect(page.getByRole("button", { name: "Viajes especiales", pressed: true })).toBeVisible();
   await expect(page.getByLabel("Desde", { exact: true })).toHaveValue(baseSinSalidas);
-  await expect(page.getByLabel("Hacia", { exact: true })).toHaveValue(traful.name);
+  await expect(page.getByLabel("Hasta", { exact: true })).toHaveValue(traful.name);
   await page.getByRole("button", { name: "Transporte público", exact: true }).click();
   await expect(page.getByRole("button", { name: "Hacia", exact: true })).toContainText("Elegir destino");
 
   await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ origenLugar: baseSinSalidas, destinoLugar: traful.name }));
   await expect(page.getByRole("button", { name: "Viajes especiales", pressed: true })).toBeVisible();
-  await expect(page.getByLabel("Hacia", { exact: true })).toHaveValue(traful.name);
+  await expect(page.getByLabel("Hasta", { exact: true })).toHaveValue(traful.name);
 });
 
 test("desde Viajes especiales se puede reservar Falkner como viaje especial", { tag: "@alta-especial" }, async ({ page }) => {
   await page.route("**/api/v1/airport/address", route => route.fulfill({ json: { matches: [] } }));
   await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ servicio: "especial", origenLugar: sma.name, date }));
-  const destination = page.getByRole("combobox", { name: "Hacia", exact: true });
+  const destination = page.getByRole("combobox", { name: "Hasta", exact: true });
   await destination.focus();
   await expect(page.getByRole("option", { name: "Falkner · Transporte público" })).toBeVisible();
   await destination.fill("falkner");
@@ -319,7 +318,7 @@ test("desde Viajes especiales se puede reservar Falkner como viaje especial", { 
 
 test("elegir primero Falkner y luego San Martín abre las salidas sólo al seleccionar Transporte público", async ({ page }) => {
   await page.goto("/admin/reservas/nueva?" + new URLSearchParams({ servicio: "especial", date }));
-  const destination = page.getByRole("combobox", { name: "Hacia", exact: true });
+  const destination = page.getByRole("combobox", { name: "Hasta", exact: true });
   await destination.fill("falk");
   await page.getByRole("option", { name: "Falkner · Parada del recorrido" }).click();
   await expect(destination).toHaveValue("Falkner");
@@ -348,7 +347,7 @@ test("el viaje especial conserva el tramo base y permite elegir después el hote
   await pickup.fill(hotel.name);
   await page.getByRole("option", { name: new RegExp(hotel.name) }).click();
   const hotelLabel = await pickup.inputValue();
-  await expect(form.getByRole("combobox", { name: "Hacia", exact: true })).toHaveValue(traful.name);
+  await expect(form.getByRole("combobox", { name: "Hasta", exact: true })).toHaveValue(traful.name);
   await expect(form.getByRole("status", { name: "Kilometraje del viaje" })).toContainText(/Distancia estimada por ruta\s*10\d(,\d)? km/);
   await form.getByRole("textbox", { name: "Salida", exact: true }).fill(date + "T10:15");
   await form.getByLabel(/Cliente o grupo/).fill(name);
@@ -371,6 +370,7 @@ test("el acceso de regreso conserva los parámetros del panel y el cliente corpo
   await expect(form.getByRole("combobox", { name: "Desde", exact: true })).toHaveValue("Hotel del muelle, Villa Traful");
   await expect(form.getByRole("textbox", { name: "Salida", exact: true })).toHaveValue(date.split("-").reverse().join("/") + " 17:15");
   await expect(page.getByText(/Nave sugerida:/)).toContainText(name);
+  await form.getByText("Puntos intermedios de los traslados").click();
   await form.getByRole("button", { name: "Agregar punto intermedio" }).click();
   const point = form.getByRole("group", { name: "Punto 1" });
   await point.getByRole("combobox", { name: "Lugar" }).fill("Mirador del lago");
@@ -378,7 +378,7 @@ test("el acceso de regreso conserva los parámetros del panel y el cliente corpo
   await form.getByText("Recorridos, horarios y otras opciones", { exact: true }).click();
   await form.getByLabel("Incluido en el paquete").check();
   const nextDay = new Date(Date.parse(date) + 86400000).toISOString().slice(0, 10);
-  await form.getByRole("button", { name: "+ Agregar fecha de fin" }).click();
+  await form.getByRole("button", { name: "Abrir selector · Fecha de fin" }).click();
   const calendar = page.getByRole("dialog", { name: "Fecha de fin" });
   if (nextDay.slice(0, 7) !== date.slice(0, 7)) await calendar.getByRole("button", { name: /Siguiente/ }).click();
   await calendar.getByRole("gridcell").getByText(String(Number(nextDay.slice(-2))), { exact: true }).click();
@@ -643,3 +643,36 @@ for (const sale of ["familia", "discapacidad", "agencia"] as const) {
     }
   });
 }
+
+test("la vuelta sigue la base y el paseo guarda su origen manual y su fecha sin hora", { tag: "@alta-especial" }, async ({ page }) => {
+  await page.route("**/api/v1/airport/address", route => route.fulfill({ json: { matches: [] } }));
+  await page.goto("/admin/reservas/nueva?" + new URLSearchParams({
+    servicio: "especial", origenLugar: "Neuquén", destinoLugar: sma.name, date
+  }));
+  const row = (n: number) => page.getByRole("group", { name: `Tramo ${n}`, exact: true });
+  const day = (offset: number) => new Date(Date.parse(date) + offset * 86400000).toISOString().slice(0, 10);
+  await row(1).getByLabel("Salida", { exact: true }).fill(date + "T08:10");
+  await page.getByRole("button", { name: "Agregar parada" }).click();
+  await expect(row(2).getByLabel("Desde")).toHaveValue(sma.name);
+  await row(2).getByLabel("Hasta").fill("Cerro Catedral");
+  await row(2).getByLabel("Desde").fill("Dina Huapi");
+  await row(2).getByLabel("Fecha", { exact: true }).fill(day(1));
+  await row(2).getByLabel("Paseo").check();
+  await expect(row(2)).toContainText("Regresa a Dina Huapi");
+  await page.getByRole("button", { name: "Agregar vuelta" }).click();
+  await row(3).getByLabel("Fecha", { exact: true }).fill(day(2));
+  await row(1).getByLabel("Hasta").fill("Bariloche");
+  await expect(row(3).getByLabel("Desde")).toHaveValue("Bariloche");
+  await expect(row(3)).toContainText("Neuquén");
+  await expect(page.locator('input[name="endDate"]')).toHaveValue(day(2));
+  await page.getByLabel("Cliente o grupo").fill(name + " paseo");
+  await page.getByRole("button", { name: "Guardar viaje" }).click();
+  await expect(page).toHaveURL(/guardado=1/);
+  await page.getByRole("link", { name: "Editar viaje", exact: true }).click();
+  await expect(row(2).getByLabel("Paseo")).toBeChecked();
+  await expect(row(2).getByLabel("Desde")).toHaveValue("Dina Huapi");
+  await expect(row(2).getByLabel("Hora (opcional)")).toHaveValue("");
+  await expect(row(2).getByLabel("Fecha", { exact: true })).toHaveValue(day(1).split("-").reverse().join("/"));
+  await row(2).getByRole("button", { name: "Usar origen automático" }).click();
+  await expect(row(2).getByLabel("Desde")).toHaveValue("Bariloche");
+});

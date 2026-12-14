@@ -19,6 +19,7 @@ type Props = TemporalLimits & Pick<AriaAttributes, "aria-label" | "aria-invalid"
   initialDate?: string;
   onPartialDateChange?: (day: string) => void;
   emptyAction?: string;
+  placeholder?: string;
   pickerLabel?: string;
   label?: ReactNode;
   className?: string;
@@ -34,7 +35,7 @@ function PickerIcon({ time }: { time: boolean }) {
 }
 
 export function TemporalField({ kind, id, name, value, defaultValue = "", onValueChange, required, disabled,
-  initialDate, onPartialDateChange, emptyAction, pickerLabel, label: caption, className, children, min, max, availableValues, ...aria }: Props) {
+  initialDate, onPartialDateChange, emptyAction, placeholder, pickerLabel, label: caption, className, children, min, max, availableValues, ...aria }: Props) {
   const copy = useTemporalCopy();
   const fieldId = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -104,7 +105,7 @@ export function TemporalField({ kind, id, name, value, defaultValue = "", onValu
   const actionOnly = Boolean(emptyAction && !committed && !text && !required);
   const control = <span className={styles.field} data-temporal-kind={kind} data-action={actionOnly || undefined} data-shortcut={Boolean(pickerLabel) || undefined}>
     {!pickerLabel && !actionOnly && <input ref={input} id={id ?? fieldId} type="text" className={styles.input} value={text}
-      autoComplete="off" spellCheck={false} placeholder={hint} disabled={disabled} required={required}
+      autoComplete="off" spellCheck={false} placeholder={placeholder ?? hint} disabled={disabled} required={required}
       inputMode={kind === "time" || kind === "month" || kind === "date" ? "numeric" : "text"}
       {...aria} aria-invalid={aria["aria-invalid"] || (touched && Boolean(error)) || undefined}
       onChange={event => type(event.target.value)}

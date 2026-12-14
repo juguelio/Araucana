@@ -167,7 +167,7 @@ export async function loadSpecialTripsByDriver(dates: string[], filters: Filters
           updatedAt: trip.updatedAt, cancellationReason: trip.cancellationReason,
           plan: trip.itinerary && planForDay(route, items, true),
           needsVehicle: !items.length && canAssign(trip.status),
-          hora: start && start >= midnight ? time.format(start) : scheduled || route?.departure || ""
+          hora: scheduled || route?.departure || (start && start >= midnight ? time.format(start) : "")
         });
       }
     }

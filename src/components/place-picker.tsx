@@ -118,11 +118,12 @@ export function PlacePicker({ label, locationLabel, mapActionLabel, value, point
 }
 
 /** El itinerario despliega un solo mapa debajo de los campos del recorrido. */
-export function InlinePlacePicker({ label, locationLabel, mapActionLabel, value, point, onChange, open, onOpenChange, onConfirm, routeOptions,
+export function InlinePlacePicker({ label, locationLabel, mapActionLabel, value, point, onChange, open, onOpenChange, onConfirm, onCancel, routeOptions,
   className, placeholder, required, maxLength = 500, scope = "worldwide" }: Omit<PlacePickerProps, "name"> & {
   routeOptions?: PlaceSearchOption[];
   open: boolean; onOpenChange: (open: boolean) => void;
   onConfirm?: (name: string, point?: PickupPoint | null) => void;
+  onCancel?: PlacePickerProps["onChange"];
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -188,7 +189,7 @@ export function InlinePlacePicker({ label, locationLabel, mapActionLabel, value,
       <div className={styles.pointActions}>
         <button type="button" className="button" disabled={Boolean((latitude || longitude) && !point)} onClick={() => { close(); onConfirm?.(value, point); }}>Listo</button>
         <button type="button" className="ghost-button" onClick={() => {
-          onChange(original.current.value, original.current.point ?? null); close();
+          (onCancel ?? onChange)(original.current.value, original.current.point ?? null); close();
         }}>Cancelar</button>
         {point && <button type="button" className={styles.pointLink} onClick={() => update(value, null)}>Quitar ubicación</button>}
       </div>

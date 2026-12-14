@@ -11,10 +11,12 @@ import { pagosDelViaje } from "@/lib/clients/clientes-corporativos";
 import { prisma } from "@/lib/db/prisma";
 import {
   argentina, assignmentSchema, billingModes, dateOnly, legSchema, localDateTime, MAX_CANCELLATION_REASON, MAX_TRIP_PAYMENTS, MAX_TRIP_POINTS, minutosDeHora, parseMoney,
-  normalizarImporteDeCobro, paymentSchema, sinElPago, statuses, topeDeCobro, tripPaymentAppliedCents, tripPaymentTotals, type Leg
+  normalizarImporteDeCobro, paymentSchema, sinElPago, statuses, topeDeCobro, tripPaymentAppliedCents, tripPaymentTotals
 } from "@/lib/special-trips/data";
-import { conflictKey, fleetConflicts, lockFleet, recordAcceptance, type FleetConflict } from "@/lib/special-trips/conflicts";
+import { driverAbsenceProblem } from "@/lib/driver/absences";
+import { conflictKey, driverConflicts, fleetConflicts, lockFleet, recordAcceptance, type FleetConflict } from "@/lib/special-trips/conflicts";
 import { canSaveTripPoints } from "@/lib/special-trips/map-coordinates";
+import { itineraryError, lastDay, linkLegs } from "@/lib/special-trips/itinerary";
 import { leerRango } from "@/lib/special-trips/rango";
 import { listChange, recordEntityAudit } from "@/lib/audit/entity";
 import { formatAuditDate } from "@/lib/audit/labels";
@@ -87,10 +89,6 @@ export async function saveTrip(id: string | null, version: string | null, _state
   let tripId: string;
   try {
     const client = value("client");
-    // Sale el / vuelve el: un viaje de varios días figura en cada día del rango.
-    const rango = leerRango(value("serviceDate"), value("endDate"), dateOnly);
-    if ("error" in rango) throw new TripError(rango.error);
-    const { serviceDate, endDate } = rango;
     const status = value("status");
     const cancellationReason = status === "CANCELLED" ? readCancellationReason(form) : null;
     const billingMode = value("billingMode");
@@ -122,28 +120,27 @@ export async function saveTrip(id: string | null, version: string | null, _state
       throw new TripError("Revisá los datos de los recorridos.");
     }
     // Los campos del tramo que la app valida, más lo que el cliente haya cargado de más (#459).
-    const legs: Leg[] = parsedLegs.data;
-    if (!id && !legs[0].departure.startsWith(`${value("serviceDate")}T`)) {
-      throw new TripError("Elegí el día y la hora de salida del viaje.");
-    }
+    const legs = linkLegs(parsedLegs.data);
+    const error = itineraryError(legs, value("serviceDate"), Boolean(id));
+    if (error) throw new TripError(error);
     for (const leg of legs) {
-      if ((!leg.origin || !leg.destination) && !leg.description.trim()) throw new TripError("Ingresá origen y destino o una descripción para cada tramo.");
-      const departure = localDateTime(leg.departure, leg.zone);
-      const arrival = localDateTime(leg.arrival, leg.arrivalZone ?? leg.zone);
-      if ((leg.departure && !departure) || (leg.arrival && !arrival) || (departure && arrival && departure >= arrival)) {
-        throw new TripError("Revisá los horarios de los tramos. Si el regreso es al día siguiente, indicá esa fecha.");
+      if ((!leg.origin || !leg.destination) && (leg.legKind || !leg.description.trim())) {
+        throw new TripError("Ingresá origen y destino para cada tramo.");
       }
     }
+    const fin = !id || legs.at(-1)?.legKind ? lastDay(legs) : "";
+    const rango = leerRango(value("serviceDate"), value("endDate") || fin, dateOnly);
+    if ("error" in rango) throw new TripError(rango.error);
+    if (value("endDate") && value("endDate") < fin) throw new TripError("La fecha de fin es antes del último tramo.");
+    const { serviceDate, endDate } = rango;
     const assignments = z.array(assignmentSchema).max(50).parse(JSON.parse(value("assignments"))).map((a) => {
       const startsAt = localDateTime(a.start, argentina);
       const endsAt = localDateTime(a.end, argentina);
       if (!startsAt || !endsAt || endsAt <= startsAt) throw new TripError("Cada ocupación necesita un inicio y un fin posterior.");
-      return { vehicleId: a.vehicleId, driverId: a.driverId || null, startsAt, endsAt };
+      if (a.coDriverId && a.coDriverId === a.driverId) throw new TripError("Los dos choferes deben ser distintos.");
+      return { vehicleId: a.vehicleId, driverId: a.driverId || null, coDriverId: a.coDriverId || null, startsAt, endsAt };
     });
-    if (assignments.some((a, i) => assignments.slice(i + 1).some((b) =>
-      a.vehicleId === b.vehicleId && a.startsAt < b.endsAt && a.endsAt > b.startsAt))) {
-      throw new TripError("Unificá las ocupaciones superpuestas de una misma nave en este viaje.");
-    }
+    const driversOf = (a: typeof assignments[number]) => [a.driverId, a.coDriverId].filter((id): id is string => !!id);
     const payments = z.array(paymentSchema).max(MAX_TRIP_PAYMENTS).parse(JSON.parse(value("payments")));
     if (payments.some((p) => (parseMoney(p.amount) ?? 0) <= 0 || (p.currency && p.currency !== currency
       ? !p.appliedAmount || !(parseMoney(p.appliedAmount) ?? 0) : p.appliedAmount !== undefined) || ((p.date || p.kind) && !dateOnly(p.date)))) {
@@ -167,7 +164,7 @@ export async function saveTrip(id: string | null, version: string | null, _state
         previous = current;
         current.assignments.forEach((a) => {
           assignedVehicles.add(a.vehicleId);
-          if (a.driverId) assignedDrivers.add(a.driverId);
+          for (const driver of driversOf(a)) assignedDrivers.add(driver);
         });
         await lockFleet(tx, [...current.assignments, ...assignments].map((a) => a.vehicleId));
       } else {
@@ -184,7 +181,7 @@ export async function saveTrip(id: string | null, version: string | null, _state
         throw new TripError("La suma de los cobros supera el importe acordado.");
       }
       const vehiclesToCheck = [...new Set(assignments.map((a) => a.vehicleId))].filter((vehicleId) => !assignedVehicles.has(vehicleId));
-      const driversToCheck = [...new Set(assignments.flatMap((a) => a.driverId ?? []))].filter((driverId) => !assignedDrivers.has(driverId));
+      const driversToCheck = [...new Set(assignments.flatMap(driversOf))].filter((driverId) => !assignedDrivers.has(driverId));
       const [vehicleCount, driverCount] = await Promise.all([
         tx.vehicle.count({ where: { id: { in: vehiclesToCheck }, isActive: true, kind: { not: "UTILITARIO" } } }),
         tx.user.count({ where: { id: { in: driversToCheck }, isActive: true, role: "DRIVER" } })
@@ -192,10 +189,28 @@ export async function saveTrip(id: string | null, version: string | null, _state
       if (vehicleCount !== vehiclesToCheck.length || driverCount !== driversToCheck.length) throw new TripError("Elegí naves y choferes activos.");
       const previousAssignments = previous?.assignments ?? [];
       const changed = assignments.filter((a) => !previousAssignments.some((p) =>
-        p.vehicleId === a.vehicleId && p.driverId === a.driverId && +p.startsAt === +a.startsAt && +p.endsAt === +a.endsAt
+        p.vehicleId === a.vehicleId && p.driverId === a.driverId && (p.coDriverId ?? null) === a.coDriverId && +p.startsAt === +a.startsAt && +p.endsAt === +a.endsAt
       ));
       const toCheck = previous?.status === "CANCELLED" ? assignments : changed;
-      const conflicts = status === "CANCELLED" ? [] : (await Promise.all(toCheck.map((a) => fleetConflicts(tx, a, id ?? undefined)))).flat();
+      const conflicts: FleetConflict[] = [];
+      if (status !== "CANCELLED") {
+        for (const driver of [...new Set(toCheck.flatMap(driversOf))].sort()) {
+          await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${driver} FOR NO KEY UPDATE`;
+        }
+        for (const a of toCheck) {
+          if (assignments.some(b => b !== a && a.startsAt < b.endsAt && a.endsAt > b.startsAt &&
+            (a.vehicleId === b.vehicleId || driversOf(a).some(driver => driversOf(b).includes(driver))))) {
+            throw new TripError("Una nave o un chofer se repite en horarios superpuestos.");
+          }
+          conflicts.push(...await fleetConflicts(tx, a, id ?? undefined));
+          for (const driverId of driversOf(a)) {
+            const interval = { ...a, driverId };
+            const absence = await driverAbsenceProblem(tx, interval);
+            if (absence) throw new TripError(absence);
+            conflicts.push(...await driverConflicts(tx, interval, undefined, id ?? undefined));
+          }
+        }
+      }
       const unique = [...new Map(conflicts.map((c) => [c.href + c.id, c])).values()];
       const confirmation = conflictKey(unique, assignments);
       if (unique.length && value("confirmation") !== confirmation) return { conflicts: unique, confirmation };
@@ -244,6 +259,9 @@ export async function saveTrip(id: string | null, version: string | null, _state
   }
 
   revalidatePath("/admin/viajes-especiales");
+  revalidatePath("/admin/viajes-especiales/semana");
+  revalidatePath("/admin/viajes-especiales/dia");
+  revalidatePath("/admin/viajes-especiales/mes");
   revalidatePath("/admin/salidas-del-dia");
   revalidatePath("/admin/contabilidad");
   revalidatePath("/admin/reportes");

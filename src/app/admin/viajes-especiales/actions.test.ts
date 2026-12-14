@@ -23,8 +23,9 @@ vi.mock("@/lib/db/prisma", () => ({
 vi.mock("@/lib/auth/admin", () => ({ getCurrentReservationsUserOrRedirect: async () => ({ id: "operador" }) }));
 vi.mock("@/lib/audit/entity", () => ({ recordEntityAudit: db.audit, listChange: () => null }));
 vi.mock("@/lib/special-trips/conflicts", () => ({
-  lockFleet: async () => {}, fleetConflicts: async () => [], conflictKey: () => "", recordAcceptance: async () => {}
+  lockFleet: async () => {}, driverConflicts: async () => [], fleetConflicts: async () => [], conflictKey: () => "", recordAcceptance: async () => {}
 }));
+vi.mock("@/lib/driver/absences", () => ({ driverAbsenceProblem: async () => undefined }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(url); } }));
 
@@ -112,11 +113,11 @@ it("guarda un viaje de varios días con recorridos, contacto y seña", async () 
   db.create.mockResolvedValue({ id: "viaje", client: "Grupo" });
   const legs = [
     { ...emptyLeg, origin: "San Martín", destination: "Lago Puelo", departure: "2026-12-01T00:00", stops: "El Bolsón\nCerro Radal" },
-    { ...emptyLeg, origin: "Lago Puelo", destination: "El Hoyo", points: [
+    { ...emptyLeg, origin: "Lago Puelo", destination: "El Hoyo", departureDate: "2026-12-02", points: [
       { name: "Puerto Patriada", date: "2026-12-02", amount: "12500,50" },
       { name: "Cascada Corbata Blanca", date: "", amount: "" }
     ] },
-    { ...emptyLeg, origin: "El Hoyo", destination: "San Martín" }
+    { ...emptyLeg, origin: "El Hoyo", destination: "San Martín", departureDate: "2026-12-04" }
   ];
   const payments = [{ date: "2026-11-22", amount: "300.00", kind: "DEPOSIT", note: "" }];
   const form = new FormData();
@@ -163,4 +164,28 @@ it("tolera repetir la misma operación después de que ya se registró", async (
   await expect(addTripPayment("viaje", operationId, {}, paymentForm("700"))).rejects.toThrow("?cobro=1#facturacion");
   expect(db.update).not.toHaveBeenCalled();
   expect(db.audit).not.toHaveBeenCalled();
+});
+
+it("al editar una vuelta recalcula el origen, la fecha y conserva ambos choferes", async () => {
+  const vehicles = [{ vehicleId: "combi", driverId: "uno", coDriverId: "dos" }];
+  db.findUnique.mockResolvedValue({ ...trip, payments: [], assignments: [
+    { ...vehicles[0], startsAt: new Date("2027-01-15T11:00Z"), endsAt: new Date("2027-01-18T23:00Z") }
+  ] });
+  db.update.mockResolvedValue(trip);
+  const form = new FormData();
+  const legs = [
+    { ...emptyLeg, origin: "Neuquén", destination: "Bariloche", legKind: "transfer", departure: "2027-01-15T08:00" },
+    { ...emptyLeg, origin: "Dina Huapi", destination: "Catedral", legKind: "outing", originMode: "manual", departureDate: "2027-01-16" },
+    { ...emptyLeg, origin: "Catedral", destination: "San Martín", legKind: "return", originMode: "auto", departureDate: "2027-01-20" }
+  ];
+  for (const [key, value] of Object.entries({
+    client: "Grupo", serviceDate: "2027-01-15", status: "CONFIRMED", billingMode: "UNKNOWN", currency: "ARS",
+    legs: JSON.stringify(legs), payments: "[]",
+    assignments: JSON.stringify([{ ...vehicles[0], start: "2027-01-15T08:00", end: "2027-01-20T20:00" }])
+  })) form.set(key, value);
+  await expect(saveTrip(trip.id, version, {}, form)).rejects.toThrow("?guardado=1");
+  expect(db.update.mock.calls[0][0].data).toMatchObject({
+    endDate: new Date("2027-01-20"), legs: [legs[0], legs[1], { origin: "Bariloche", destination: "Neuquén" }],
+    assignments: { createMany: { data: [{ ...vehicles[0], endsAt: new Date("2027-01-20T23:00Z") }] } }
+  });
 });

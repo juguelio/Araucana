@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
-import { argentina, dateOnly, emptyLeg, localDateTime, localInput, MAX_PUBLIC_TRIP_POINTS, MAX_TRAMOS_WEB, pointsForLeg, type Leg } from "./data";
+import { argentina, dateOnly, emptyLeg, itineraryFields, localDateTime, localInput, MAX_PUBLIC_TRIP_POINTS, MAX_TRAMOS_WEB, pointsForLeg, type Leg } from "./data";
+import { departureDay, itineraryError, lastDay, linkLegs } from "./itinerary";
 import { leerRango } from "./rango";
 
 /**
@@ -37,12 +38,13 @@ const puntoSchema = z.object({
 
 /** Un tramo, con los mismos datos que «Recorridos» del panel (sin zona horaria, paquete ni descripción). */
 const tramoSchema = z.object({
+  ...itineraryFields,
   origin: texto(300).min(2, "Indicá desde dónde sale cada tramo."),
   originPoint: coordenadas.nullish(),
   destination: texto(300).min(2, "Indicá hacia dónde va cada tramo."),
   destinationPoint: coordenadas.nullish(),
   /** Salida en hora argentina, «YYYY-MM-DDTHH:mm». */
-  departure: z.string().regex(fechaHora, "Elegí el día y la hora de salida de cada tramo."),
+  departure: z.union([z.literal(""), z.string().regex(fechaHora, "Revisá la hora de salida.")]),
   /** Llegada estimada; vacía si el pasajero no la sabe. */
   arrival: z.string().regex(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})?$/, "Revisá la llegada."),
   country: z.enum(["AR", "CL", "AR_CL"]),
@@ -94,33 +96,30 @@ export class PedidoEspecialError extends Error {}
 export function viajeDelPedido(pedido: PedidoEspecial, ahora = new Date()) {
   const varios = pedido.legs.length > 1;
   const cual = (indice: number) => (varios ? ` del tramo ${indice + 1}` : "");
-  let anterior = 0;
-  pedido.legs.forEach((tramo, indice) => {
+  const legs = linkLegs(pedido.legs.map((tramo): Leg => ({
+    ...emptyLeg, ...tramo, legKind: tramo.legKind ?? "transfer",
+    originPoint: tramo.originPoint ?? null, destinationPoint: tramo.destinationPoint ?? null,
+    points: tramo.points.map(point => ({ ...point, point: point.point ?? null, amount: "" }))
+  })));
+  const primero = legs[0];
+  const inicio = departureDay(primero);
+  const error = itineraryError(legs, inicio);
+  if (error) throw new PedidoEspecialError(error);
+  const maximo = new Date(+ahora + MAX_DIAS_DE_ANTICIPACION * 86_400_000);
+  const ultimoDiaPermitido = localInput(maximo).slice(0, 10);
+  legs.forEach((tramo, indice) => {
     const salida = localDateTime(tramo.departure, argentina);
-    if (!salida) throw new PedidoEspecialError(`Elegí el día y la hora de salida${cual(indice)}.`);
-    if (+salida < +ahora) throw new PedidoEspecialError(`La salida${cual(indice)} ya pasó. Elegí un día y una hora que vengan.`);
-    if (+salida > +ahora + MAX_DIAS_DE_ANTICIPACION * 86_400_000) throw new PedidoEspecialError(`Revisá el año de la salida${cual(indice)}.`);
-    if (+salida < anterior) throw new PedidoEspecialError(`El tramo ${indice + 1} sale antes de que termine el tramo ${indice}.`);
-    const llegada = tramo.arrival ? localDateTime(tramo.arrival, argentina) : null;
-    if (tramo.arrival && (!llegada || +llegada <= +salida)) throw new PedidoEspecialError(`La llegada${cual(indice)} tiene que ser después de la salida.`);
-    anterior = +(llegada ?? salida);
+    if (salida && salida < ahora) throw new PedidoEspecialError(`La salida${cual(indice)} ya pasó. Elegí un día y una hora que vengan.`);
+    if (salida ? salida > maximo : departureDay(tramo) > ultimoDiaPermitido) {
+      throw new PedidoEspecialError(`Revisá el año de la salida${cual(indice)}.`);
+    }
   });
-
-  const primero = pedido.legs[0], ultimo = pedido.legs.at(-1)!;
-  const inicio = primero.departure.slice(0, 10);
-  const fin = (ultimo.arrival || ultimo.departure).slice(0, 10);
+  const fin = lastDay(legs);
   if (pedido.endDate && pedido.endDate < fin) throw new PedidoEspecialError("La fecha de fin es antes del último tramo.");
-  const rango = leerRango(inicio, pedido.endDate || (fin > inicio ? fin : ""), dateOnly);
+  const rango = leerRango(inicio, pedido.endDate || fin, dateOnly);
   if ("error" in rango) throw new PedidoEspecialError(rango.error);
 
   const codigo = codigoDePedido(pedido.creationId);
-  const legs: Leg[] = pedido.legs.map((tramo) => ({
-    ...emptyLeg,
-    origin: tramo.origin, originPoint: tramo.originPoint ?? null,
-    destination: tramo.destination, destinationPoint: tramo.destinationPoint ?? null,
-    departure: tramo.departure, arrival: tramo.arrival, country: tramo.country,
-    points: tramo.points.map((point) => ({ name: point.name, point: point.point ?? null, date: point.date, amount: "" }))
-  }));
   const [hora, minuto] = primero.departure.slice(11).split(":").map(Number);
   const notas = [
     `${MARCA_PEDIDO_WEB} ${codigo} · recibido ${localInput(ahora).replace("T", " ")} · importe a cotizar.`,
@@ -196,7 +195,7 @@ export type ParadaDelViaje = { numero: number; nombre: string; tipo: "inicio" | 
  * Los lugares del viaje en orden, para el mapa de la ficha: el origen, los puntos intermedios y el
  * destino de cada tramo. El origen de un tramo que repite el destino del anterior no se vuelve a contar.
  */
-export function paradasDelViaje(legs: readonly Pick<Leg, "origin" | "originPoint" | "destination" | "destinationPoint" | "points" | "stops">[]): ParadaDelViaje[] {
+export function paradasDelViaje(legs: readonly Pick<Leg, "legKind" | "origin" | "originPoint" | "destination" | "destinationPoint" | "points" | "stops">[]): ParadaDelViaje[] {
   const paradas: ParadaDelViaje[] = [];
   const agregar = (nombre: string, punto: [number, number] | null | undefined, tipo: ParadaDelViaje["tipo"], tramo: number) => {
     if (!nombre.trim() && !punto) return;
@@ -208,7 +207,9 @@ export function paradasDelViaje(legs: readonly Pick<Leg, "origin" | "originPoint
       && (previa.punto?.join() ?? "") === (leg.originPoint?.join() ?? "");
     if (!repite) agregar(leg.origin, leg.originPoint, "inicio", index + 1);
     for (const point of pointsForLeg(leg)) agregar(point.name, point.point, "parada", index + 1);
-    agregar(leg.destination, leg.destinationPoint, "destino", index + 1);
+    const paseo = leg.legKind === "outing";
+    agregar(leg.destination, leg.destinationPoint, paseo ? "parada" : "destino", index + 1);
+    if (paseo) agregar(leg.origin, leg.originPoint, "destino", index + 1);
   });
   return paradas;
 }

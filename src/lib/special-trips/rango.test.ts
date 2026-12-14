@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  cadenaDeDias, cantidadDias, diaDelViaje, esDeVariosDias, estadoDelDia, etiquetaRango, etiquetaRangoLarga, leerRango,
+  ajustarOcupacion, cadenaDeDias, cantidadDias, diaDelViaje, esDeVariosDias, estadoDelDia, etiquetaRango, etiquetaRangoLarga, leerRango,
   motivoParaNoUnir, navesQueNoCubren, ocupacionDelViaje, ultimoDia, vigenteEn, whereNoTerminado, whereSolapa, whereVigenteEn
 } from "./rango";
 import { dateOnly } from "./data";
@@ -93,4 +93,15 @@ describe("viajes especiales de varios días", () => {
     expect(motivoParaNoUnir([{ ...vacio, assignments: 1 }])).toMatch(/naves/);
     expect(motivoParaNoUnir([{ ...vacio, planillas: 2 }])).toMatch(/planillas/);
   });
+});
+
+
+it("ajusta solo la ocupación estándar al extender el último tramo", () => {
+  const original = ocupacionDelViaje("2027-01-15", "2027-01-18");
+  const nuevo = ocupacionDelViaje("2027-01-15", "2027-01-20");
+  const completa = { ...original, vehicleId: "combi", driverId: "uno", coDriverId: "dos" };
+  const parcial = { ...completa, end: "2027-01-16T14:00" };
+  expect(ajustarOcupacion([completa, parcial], original, nuevo)).toEqual([
+    { ...completa, end: "2027-01-20T20:00" }, parcial
+  ]);
 });

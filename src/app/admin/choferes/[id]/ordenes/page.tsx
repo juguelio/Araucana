@@ -1,3 +1,4 @@
+import { legRoute, pendingDeparture } from "@/lib/special-trips/itinerary";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { AvisoLlegadaOrden } from "@/components/aviso-llegada-orden";
 import { MarcasDelServicio } from "@/components/marcas-del-servicio";
@@ -58,9 +59,9 @@ function SpecialOrderSheet({ order, driver, date }: { order: SpecialOrder; drive
             const points = pointsForLeg(leg);
             return (
               <li key={index}>
-                <strong>{[leg.origin, leg.destination].filter(Boolean).join(" → ") || `Tramo ${index + 1}`}</strong>
-                {leg.departure ? <div>Salida · {horarioDelTramo(leg.departure, leg.zone)}</div> : null}
-                {leg.arrival ? <div>Llegada · {horarioDelTramo(leg.arrival, leg.arrivalZone ?? leg.zone)}</div> : null}
+                <strong>{legRoute(leg) || `Tramo ${index + 1}`}</strong>
+                {leg.departure ? <div>Salida · {horarioDelTramo(leg.departure, leg.zone)}</div> : leg.departureDate && <div>{pendingDeparture(leg)}</div>}
+                {leg.arrival ? <div>{leg.legKind === "outing" ? "Regreso" : "Llegada"} · {horarioDelTramo(leg.arrival, leg.arrivalZone ?? leg.zone)}</div> : null}
                 {points.length ? (
                   <ul aria-label="Puntos intermedios">
                     {points.map((point, i) => <li key={i}>{point.name}{point.date ? ` · ${point.date.split("-").reverse().join("/")}` : null}</li>)}

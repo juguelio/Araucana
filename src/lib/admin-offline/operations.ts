@@ -16,7 +16,9 @@ import { canRegisterManualPayment } from "@/lib/booking/admin-price";
 import { saveOfflineRouteReservation } from "@/lib/booking/repository";
 import { pagosDelViaje } from "@/lib/clients/clientes-corporativos";
 import { prisma } from "@/lib/db/prisma";
-import { dateOnly, localDateTime, MAX_TRIP_PAYMENTS, MAX_TRIP_POINTS, parseMoney, topeDeCobro } from "@/lib/special-trips/data";
+import { itineraryError, lastDay, linkLegs } from "@/lib/special-trips/itinerary";
+import { leerRango } from "@/lib/special-trips/rango";
+import { dateOnly, MAX_TRIP_PAYMENTS, MAX_TRIP_POINTS, parseMoney, topeDeCobro } from "@/lib/special-trips/data";
 import { addOfflineRegularVehicle, addOfflineAirportVehicle, saveOfflineCrew } from "./crew";
 import type { OfflineResult, ValidatedOfflineOperation } from "./contracts";
 import { OfflineReview } from "./review";
@@ -74,26 +76,23 @@ async function apply(tx: Prisma.TransactionClient, actor: PublicUser, operation:
         { review: "La salida cambió o ya comenzó. Revisá el servicio que se confirmó." }) }] };
     }
     case "special": {
-      const serviceDate = dateOnly(command.serviceDate);
-      const endDate = command.endDate ? dateOnly(command.endDate) : null;
-      if (!serviceDate || (command.endDate && (!endDate || endDate < serviceDate))) {
-        throw new OfflineReview("Revisá las fechas del viaje especial.");
-      }
-      if (!command.legs[0].departure.startsWith(`${command.serviceDate}T`)) throw new OfflineReview("Revisá la fecha de salida del primer tramo.");
-      for (const leg of command.legs) {
-        const from = localDateTime(leg.departure, leg.zone);
-        const to = leg.arrival ? localDateTime(leg.arrival, leg.arrivalZone ?? leg.zone) : null;
-        if (!from || (leg.arrival && (!to || to <= from)) || (!leg.description && (!leg.origin || !leg.destination)) ||
-            (leg.points?.length ?? 0) > MAX_TRIP_POINTS) {
-          throw new OfflineReview("Revisá los lugares y los horarios de los tramos.");
+      const legs = linkLegs(command.legs);
+      const error = itineraryError(legs, command.serviceDate);
+      if (error) throw new OfflineReview(error);
+      const fin = lastDay(legs);
+      const rango = leerRango(command.serviceDate, command.endDate || fin, dateOnly);
+      if ("error" in rango || (command.endDate && command.endDate < fin)) throw new OfflineReview("Revisá las fechas del viaje especial.");
+      const { serviceDate, endDate } = rango;
+      for (const leg of legs) {
+        if ((!leg.description && (!leg.origin || !leg.destination)) || (leg.points?.length ?? 0) > MAX_TRIP_POINTS) {
+          throw new OfflineReview("Revisá los lugares de los tramos.");
         }
       }
-      const legs = command.legs as Prisma.InputJsonValue;
       const saved = await tx.specialTrip.create({ data: {
         serviceDate, endDate, client: command.client, contactName: command.contactName || null,
         contactPhone: command.contactPhone || null, passengers: command.passengers, notes: command.notes || null,
         status: "CONFIRMED", billingMode: "FIXED", currency: command.currency, totalCents: command.totalCents,
-        legs, payments: [], destinationSearch: command.legs.map(leg => leg.destination || leg.description).join("\n")
+        legs, payments: [], destinationSearch: legs.map(leg => leg.destination || leg.description).join("\n")
       } });
       await recordEntityAudit(tx, { actor, entity: "SPECIAL_TRIP", entityId: saved.id, entityLabel: saved.client,
         summary: "Viaje especial confirmado durante el corte.", after: saved, json: ["legs"] });

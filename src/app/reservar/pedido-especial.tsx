@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { TripItinerary } from "@/app/admin/viajes-especiales/trip-itinerary";
 import { emptyLeg, type Leg } from "@/lib/special-trips/data";
+import { pendingDeparture } from "@/lib/special-trips/itinerary";
 import { cantidadDias } from "@/lib/special-trips/rango";
 import tripStyles from "@/app/admin/viajes-especiales/trip-form.module.css";
 import styles from "./reservar.module.css";
@@ -25,7 +26,7 @@ function fechaLegible(departure: string) {
  */
 export function PedidoEspecialForm({ habilitado, initialDate }: { habilitado: boolean; initialDate: string }) {
   const [creationId] = useState(() => crypto.randomUUID());
-  const [legs, setLegs] = useState<Leg[]>([emptyLeg]);
+  const [legs, setLegs] = useState<Leg[]>([{ ...emptyLeg, legKind: "transfer" }]);
   const [serviceDate, setServiceDate] = useState(initialDate);
   const [endDate, setEndDate] = useState("");
   const [passengers, setPassengers] = useState("");
@@ -41,16 +42,13 @@ export function PedidoEspecialForm({ habilitado, initialDate }: { habilitado: bo
   }, [enviado]);
 
   const leg = legs[0];
-  const ultimo = legs.at(-1)!;
-  // Sin fecha de fin, el viaje termina el día del último tramo (igual que lo guarda el pedido).
-  const finDelUltimo = (ultimo.arrival || ultimo.departure).slice(0, 10);
-  const fin = endDate || (finDelUltimo > serviceDate ? finDelUltimo : "");
-  const dias = serviceDate ? cantidadDias({ serviceDate: new Date(serviceDate + "T00:00:00Z"), endDate: fin ? new Date(fin + "T00:00:00Z") : null }) : 1;
-  const tramo = (item: Leg) => `${item.origin || "…"} → ${item.destination || "…"}`;
+  const dias = serviceDate ? cantidadDias({ serviceDate: new Date(serviceDate + "T00:00:00Z"), endDate: endDate ? new Date(endDate + "T00:00:00Z") : null }) : 1;
+  const tramo = (item: Leg) => `${item.origin || "…"} → ${item.destination || "…"}${item.legKind === "outing" ? " → " + item.origin : ""}`;
+  const salida = (item: Leg) => fechaLegible(item.departure) || pendingDeparture(item);
   const resumenWhatsApp = [
     "Hola, quiero pedir un viaje especial.",
     ...legs.map((item, index) => [legs.length > 1 ? `Tramo ${index + 1}: ${tramo(item)}` : `${tramo(item)}`,
-      item.departure && fechaLegible(item.departure)].filter(Boolean).join(" · ")),
+      salida(item)].filter(Boolean).join(" · ")),
     endDate && `Fin: ${endDate.split("-").reverse().join("/")}`,
     passengers && `Pasajeros: ${passengers}`
   ].filter(Boolean).join("\n");
@@ -70,6 +68,7 @@ export function PedidoEspecialForm({ habilitado, initialDate }: { habilitado: bo
           legs: legs.map((item) => ({
             origin: item.origin, originPoint: item.originPoint ?? null,
             destination: item.destination, destinationPoint: item.destinationPoint ?? null,
+            legKind: item.legKind, originMode: item.originMode, departureDate: item.departureDate,
             departure: item.departure, arrival: item.arrival, country: item.country,
             points: (item.points ?? []).map(({ name, point, date }) => ({ name, point: point ?? null, date }))
           })),
@@ -124,11 +123,11 @@ export function PedidoEspecialForm({ habilitado, initialDate }: { habilitado: bo
           <div className="summary-list" aria-live="polite">
             {legs.length === 1 ? <>
               <div><span>Desde</span><strong>{leg.origin || "Por definir"}</strong></div>
-              <div><span>Hacia</span><strong>{leg.destination || "Por definir"}</strong></div>
+              <div><span>Hasta</span><strong>{leg.destination || "Por definir"}</strong></div>
               <div><span>Salida</span><strong>{fechaLegible(leg.departure) || "Por definir"}</strong></div>
             </> : legs.map((item, index) => (
-              <div key={index}><span>Tramo {index + 1}</span><strong>{tramo(item)}</strong>
-                <small className="muted">{fechaLegible(item.departure) || "Salida por definir"}</small></div>
+              <div key={index}><span>{item.legKind === "outing" ? "Paseo" : item.legKind === "return" ? "Vuelta" : `Tramo ${index + 1}`}</span><strong>{tramo(item)}</strong>
+                <small className="muted">{salida(item) || "Salida por definir"}</small></div>
             ))}
             <div><span>Duración</span><strong>{dias} {dias === 1 ? "día" : "días"}</strong></div>
             <div><span>Pasajeros</span><strong>{passengers || "Por definir"}</strong></div>

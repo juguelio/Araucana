@@ -8,6 +8,7 @@ import { sumarDias } from "@/lib/school-runs/week";
 import { BarraDelDia, Cifras, ROTULO_DE_SERVICIOS, textoDeAsignar } from "@/components/modulo/modulo";
 import { TripActions } from "../trip-actions";
 import { navesDelDia, salidaDelDia, salidaProgramada } from "@/lib/special-trips/dia";
+import { itineraryByDate, readLegs } from "@/lib/special-trips/daily-plan";
 import { estadoDelDia, whereSolapa } from "@/lib/special-trips/rango";
 import { NavesPendientes } from "../naves-pendientes";
 import { TripCancellation } from "../trip-cancellation";
@@ -82,14 +83,17 @@ export default async function SpecialTripDayPage({ searchParams }: {
                 const naves = navesDelDia(trip.assignments, clave);
                 const choferesDelDia = [...new Set(trip.assignments.flatMap(({ driver, coDriver }) => [driver, coDriver].flatMap((quien) => quien ? [quien.name?.trim() || quien.email] : [])))];
                 const sinChofer = trip.assignments.length > 0 && trip.assignments.some(({ driverId }) => !driverId);
+                const legs = readLegs(trip.legs);
+                const route = legs.some(leg => leg.legKind) ? itineraryByDate(trip, legs).get(clave) : undefined;
                 const programada = salidaProgramada(trip.legs, clave);
                 const salida = programada ?? salidaDelDia(trip.assignments, clave)?.startsAt;
+                const pendiente = route?.departure === "A definir";
                 return <tr key={trip.id}>
                   <td><Link className="table-link" href={`${base}/${trip.id}`}>{trip.client}</Link></td>
                   <td>{delDia
-                    ? [delDia, programada && hora.format(programada)].filter(Boolean).join(" · ")
-                    : salida ? `Sale ${hora.format(salida)}` : "—"}</td>
-                  <td>{trip.destinationSearch.trim().replace(/\s*\n\s*/g, " · ")}</td>
+                    ? [delDia, pendiente ? "Hora a definir" : programada && hora.format(programada)].filter(Boolean).join(" · ")
+                    : pendiente ? "Hora a definir" : salida ? `Sale ${hora.format(salida)}` : "—"}</td>
+                  <td>{route?.places.join(" → ") || trip.destinationSearch.trim().replace(/\s*\n\s*/g, " · ")}</td>
                   <td>{naves.length ? naves.join(", ") : <span className="vesp-falta-dato">Sin nave</span>}</td>
                   <td>{choferesDelDia.length ? choferesDelDia.join(", ") : naves.length ? <span className="vesp-falta-dato">Sin chofer</span> : "—"}{sinChofer && choferesDelDia.length ? <span className="vesp-falta-dato"> · falta uno</span> : null}</td>
                   <td>{trip.passengers ?? "—"}</td>

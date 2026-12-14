@@ -70,7 +70,14 @@ export const tripPointSchema = z.object({
 // El tramo es un JSON libre en la base y el cliente ya cargó datos que la app no conoce
 // (`mapPoints`, las coordenadas del mapa). Sin `.passthrough()` zod las descarta al parsear y el
 // próximo guardado desde el panel las borra sin aviso (#459).
+export const itineraryFields = {
+  legKind: z.enum(["transfer", "outing", "return"]).optional(),
+  originMode: z.enum(["auto", "manual"]).optional(),
+  // Solo cuando el día está confirmado y la hora sigue pendiente.
+  departureDate: z.iso.date().optional()
+};
 const legBase = z.object({
+  ...itineraryFields,
   origin: line, destination: line, country: z.enum(["AR", "CL", "AR_CL"]), stops: line,
   originPoint: tripCoordinates.nullish(), destinationPoint: tripCoordinates.nullish(),
   points: z.array(tripPointSchema).optional(),

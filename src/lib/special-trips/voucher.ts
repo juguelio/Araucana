@@ -43,26 +43,26 @@ export function buildSpecialTripVoucher(trip: VoucherTrip, now = new Date()) {
   const horaInicio = horaDeMinutos(trip.startMinutes);
   const legs = Array.isArray(trip.legs) ? trip.legs.flatMap(leg => legSchema.safeParse(leg).data ?? []) : [];
   const rows: VoucherRow[] = legs.map((leg, index) => {
-    const [departureDate, departureTime] = leg.departure.split("T");
+    const [departureDate, departureTime] = (leg.departure || leg.departureDate || "").split("T");
     const [arrivalDate, arrivalTime] = leg.arrival.split("T");
-    const fechaSalida = departureTime && dateOnly(departureDate) ? diaCalendario(departureDate) : "";
+    const fechaSalida = dateOnly(departureDate) ? diaCalendario(departureDate) : "";
     const fecha = fechaSalida || (index === 0 || sameDay ? firstDay : "—");
     const fechaLlegada = arrivalTime && dateOnly(arrivalDate) ? diaCalendario(arrivalDate) : "";
     const arrivalZone = leg.arrivalZone ?? leg.zone;
     const showZone = leg.country !== "AR" || leg.zone !== argentina || arrivalZone !== argentina;
-    const departure = departureTime || leg.departure || (index === 0 ? horaInicio : "");
+    const departure = departureTime || leg.departure || (leg.departureDate ? "a definir" : "") || (index === 0 ? horaInicio : "");
     const arrival = arrivalTime || leg.arrival;
     const times = [
       departure && `Salida ${departure}${showZone ? ` (${zonas[leg.departure ? leg.zone : argentina]})` : ""}`,
-      arrival && `Llegada ${fechaLlegada && fechaLlegada !== fecha ? `${fechaLlegada} · ` : ""}${arrival}${showZone ? ` (${zonas[arrivalZone]})` : ""}`
+      arrival && `${leg.legKind === "outing" ? "Regreso" : "Llegada"} ${fechaLlegada && fechaLlegada !== fecha ? `${fechaLlegada} · ` : ""}${arrival}${showZone ? ` (${zonas[arrivalZone]})` : ""}`
     ];
     const stops = pointsForLeg(leg).map(point => `${point.name}${point.date ? ` · ${diaCalendario(point.date)}` : ""}`);
     return {
       fecha,
       horario: times.filter(Boolean).join("\n") || "—",
       inicio: leg.origin || "—",
-      fin: leg.destination || "—",
-      observaciones: [leg.description, stops.length ? `Paradas · ${stops.join(" · ")}` : ""].filter(Boolean).join("\n")
+      fin: leg.legKind === "outing" ? leg.origin : leg.destination || "—",
+      observaciones: [leg.legKind === "outing" && `Paseo a ${leg.destination} con regreso`, leg.description, stops.length ? `Paradas · ${stops.join(" · ")}` : ""].filter(Boolean).join("\n")
     };
   });
   if (!rows.length) rows.push({

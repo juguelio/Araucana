@@ -12,12 +12,13 @@ import {
 } from "@/lib/special-trips/data";
 import { matchClientByName, type ClientOption } from "@/lib/clients/referral-clients";
 import styles from "./trip-form.module.css";
+import { legRoute, pendingDeparture } from "@/lib/special-trips/itinerary";
 import { TripItinerary } from "./trip-itinerary";
 import { TripFleetModal } from "./trip-fleet-modal";
 import { FleetConflictWarning } from "../fleet-assignment-form";
 import { cancelTrip, saveTrip, type TripFormResult } from "./actions";
 import { CancellationReasonField } from "./trip-cancellation";
-import { cantidadDias, navesQueNoCubren, ocupacionDelViaje } from "@/lib/special-trips/rango";
+import { ajustarOcupacion, cantidadDias, navesQueNoCubren, ocupacionDelViaje } from "@/lib/special-trips/rango";
 import { horaDeMinutos } from "@/lib/special-trips/data";
 import { distanciaDelViaje, kilometros, type DistanciaLocal, type DistanciaViaje } from "@/lib/special-trips/distancia";
 
@@ -67,9 +68,14 @@ function Kilometraje({ distancia, recorridos }: { distancia: DistanciaViaje; rec
 export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }: { sugerencia?: Pick<AssignmentInput, "vehicleId" | "driverId">; draft: Draft; vehicles: Option[]; drivers: Option[]; clients?: ClientOption[] }) {
   const creator = useContext(BookingRouteFieldsContext);
   const [creationId] = useState(draft.creationId);
-  const [legs, setLegs] = useState(draft.legs.length ? draft.legs : [emptyLeg]);
+  const [legs, setLegs] = useState<Leg[]>(() => {
+    const initial = draft.legs.length ? draft.legs : [emptyLeg];
+    return draft.id ? initial : initial.map(leg => ({ ...leg, legKind: leg.legKind ?? "transfer" }));
+  });
   const distancia = useDistancia(legs);
-  const [assignments, setAssignments] = useState(draft.assignments);
+  const [fleet, setFleet] = useState(() => ({
+    items: draft.assignments, range: ocupacionDelViaje(draft.serviceDate, draft.endDate)
+  }));
   const [savingAssignments, setSavingAssignments] = useState(false);
   const [version, setVersion] = useState(draft.version);
   const [payments, setPayments] = useState(draft.payments);
@@ -98,6 +104,8 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
   const fechasValidas = /^\d{4}-\d{2}-\d{2}$/.test(serviceDate) && (!endDate || /^\d{4}-\d{2}-\d{2}$/.test(endDate));
   const dias = fechasValidas && endDate >= serviceDate ? cantidadDias({ serviceDate: diaDe(serviceDate), endDate: endDate ? diaDe(endDate) : null }) : 1;
   const bloque = ocupacionDelViaje(serviceDate, endDate);
+  const assignments = ajustarOcupacion(fleet.items, fleet.range, bloque);
+  const setAssignments = (items: AssignmentInput[]) => setFleet({ items, range: bloque });
   const sinCubrir = dias > 1 ? navesQueNoCubren(assignments, serviceDate, endDate) : [];
   const nombreNave = (id: string) => vehicles.find((v) => v.id === id)?.name ?? "La nave";
   const action = tripToCancel ? cancelTrip.bind(null, tripToCancel, version) : saveTrip.bind(null, draft.id, version);
@@ -107,16 +115,22 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
   const formatter = new Intl.NumberFormat("es-AR", { style: "currency", currency });
   const money = (value: number) => formatter.format(value / 100);
   const origin = legs[0]?.origin.trim();
-  const destination = legs.at(-1)?.destination.trim();
+  const last = legs.at(-1)!;
+  const destination = (last.legKind === "outing" ? last.origin : last.destination).trim();
   const extremoLocal = (raw: string, zone: string) => {
     const instante = localDateTime(raw, zone);
     return instante ? localInput(instante) : "";
   };
-  const ultimoTramo = legs[legs.length - 1];
+
+  const localStart = extremoLocal(legs[0].departure, legs[0].zone);
   const rangoSugerido = sugerencia && {
-    start: extremoLocal(legs[0].departure, legs[0].zone),
-    end: extremoLocal(ultimoTramo.arrival, ultimoTramo.arrivalZone ?? ultimoTramo.zone)
+    start: localStart,
+    end: extremoLocal(last.arrival, last.arrivalZone ?? last.zone)
   };
+  const initialTime = horaDeMinutos(draft.startMinutes);
+  const [customStart, setCustomStart] = useState<string | null>(
+    initialTime && initialTime !== localStart.slice(11) ? initialTime : null
+  );
   const showDescriptions = Boolean(draft.id && draft.legs.some((leg) => leg.description && (!leg.origin || !leg.destination)));
 
   const confirmRoute = creator && !draft.id && legs.length === 1 && !pointsForLeg(legs[0]).length
@@ -174,7 +188,8 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
                   onChange={(event) => setContactName(event.target.value)} /></label>
                 <label>Teléfono de contacto<input name="contactPhone" type="tel" maxLength={32} autoComplete="tel" value={contactPhone}
                   onChange={(event) => setContactPhone(event.target.value)} /></label>
-                <TemporalField label="Hora de inicio del recorrido" name="startTime" kind="time" defaultValue={horaDeMinutos(draft.startMinutes)}>
+                <TemporalField label="Hora de inicio del recorrido" name="startTime" kind="time"
+                  value={customStart ?? (legs[0].legKind ? localStart.slice(11) : initialTime)} onValueChange={setCustomStart}>
                   <small className="muted" style={{ display: "block", marginTop: 4 }}>
                     Es la hora del viaje, no la del turno de la nave. Va impresa en la orden de servicio.
                   </small>
@@ -190,13 +205,16 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
             <section className={`plain-card admin-section ${styles.section}`}>
               <h2>Naves y choferes</h2>
               <p className="muted">Ingresá el intervalo durante el que la nave no estará disponible, en hora argentina.{dias > 1 ? ` Al agregar una, se propone el viaje entero (${dias} días).` : ""}</p>
+              {assignments.some((item, i) => item !== fleet.items[i]) && <p role="status" className="muted">
+                La ocupación de jornada completa se ajustó a las fechas del viaje. Revisá los horarios antes de guardar.
+              </p>}
               {sinCubrir.length > 0 && <div className={styles.aviso} role="status">
                 <p>{sinCubrir.map((a) => nombreNave(a.vehicleId)).join(", ")} no {sinCubrir.length === 1 ? "queda ocupada" : "quedan ocupadas"} todos los días del viaje: el tablero la{sinCubrir.length === 1 ? "" : "s"} va a mostrar libre{sinCubrir.length === 1 ? "" : "s"} mientras está afuera.</p>
                 {!draft.id && <button type="button" className="ghost-button" onClick={() => setAssignments(assignments.map((a) => sinCubrir.includes(a) ? { ...a, ...bloque } : a))}>Ocupar los {dias} días</button>}
               </div>}
                 <TripFleetModal id={draft.id} version={version} client={client} assignments={assignments}
                   vehicles={vehicles} drivers={drivers} sugerencia={sugerencia}
-                  range={rangoSugerido ?? bloque} disabled={pending} onSavingChange={setSavingAssignments}
+                  range={dias > 1 ? bloque : rangoSugerido ?? bloque} disabled={pending} onSavingChange={setSavingAssignments}
                   extend={sinCubrir.length ? { days: dias, assignments: assignments.map((a) => sinCubrir.includes(a) ? { ...a, ...bloque } : a) } : undefined}
                   onSaved={(next, savedVersion) => { if (savedVersion) setVersion(savedVersion); setAssignments(next); }} />
             </section>
@@ -247,6 +265,10 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia }:
             <div className="summary-list" aria-live="polite">
               <div><span>Inicio</span><strong>{origin || "Por definir"}</strong></div>
               <div><span>Fin</span><strong>{destination || "Por definir"}</strong></div>
+              {legs.length > 1 && legs.map((leg, index) => <div key={index}>
+                <span>{leg.legKind === "outing" ? "Paseo" : leg.legKind === "return" ? "Vuelta" : `Tramo ${index + 1}`}</span>
+                <strong>{legRoute(leg)}{leg.departureDate && <small className="muted"><br />{pendingDeparture(leg)}</small>}</strong>
+              </div>)}
               <div><span>Duración</span><strong>{dias} {dias === 1 ? "día" : "días"}</strong></div>
               {distancia.tipo === "ruta" && <div><span>Distancia estimada por ruta</span><strong>{kilometros(distancia.metros)}</strong></div>}
               <div><span>Importe acordado</span><strong>{cents === null ? "Por confirmar" : money(cents)}</strong></div>

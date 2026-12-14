@@ -1,5 +1,6 @@
 import { tituloDeNave } from "@/lib/fleet/titulo-de-nave";
 import { legSchema, pointsForLeg, type Leg } from "./data";
+import { departureDay } from "./itinerary";
 import { claveDe, ultimoDia } from "./rango";
 
 type Trip = { serviceDate: Date; endDate: Date | null };
@@ -23,9 +24,17 @@ export function itineraryByDate(trip: Trip, legs: Leg[]) {
     days.set(date, day);
   }
   legs.forEach((leg, index) => {
-    add(leg.departure.slice(0, 10) || (index === 0 ? start : ""), leg.origin, leg.departure.slice(11, 16));
+    const day = departureDay(leg) || (index === 0 ? start : "");
+    add(day, leg.origin, leg.departure.slice(11, 16));
+    const entry = days.get(day);
+    if (entry && leg.departureDate && !entry.departure) entry.departure = "A definir";
+    if (leg.legKind === "outing") {
+      add(day, leg.destination);
+      add(leg.arrival.slice(0, 10) || day, leg.origin);
+      return;
+    }
     for (const point of pointsForLeg(leg)) add(point.date, point.name);
-    add(leg.arrival.slice(0, 10) || (index === legs.length - 1 ? end : ""), leg.destination);
+    add(leg.arrival.slice(0, 10) || (leg.legKind ? day : index === legs.length - 1 ? end : ""), leg.destination);
   });
   return days;
 }

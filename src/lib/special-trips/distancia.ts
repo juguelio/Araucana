@@ -1,7 +1,8 @@
 import { routeStopPoint } from "@/lib/booking/route-stops";
 import { distanceMeters } from "@/lib/driver/location";
 import { resolveMapPlace } from "@/lib/operations/route-map-places";
-import { pointsForLeg, type Leg, type TripCoordinates } from "./data";
+import { routePlaces } from "./itinerary";
+import type { Leg, TripCoordinates } from "./data";
 import tabla from "./distancias-viales.json";
 
 type Punto = TripCoordinates;
@@ -37,16 +38,12 @@ function mapaDelRecorrido(puntos: Punto[]) {
 export function distanciaDelViaje(legs: readonly Leg[], local?: DistanciaLocal | null): DistanciaViaje {
   const recorridos: Punto[][] = [];
   for (const [i, leg] of legs.entries()) {
-    const lugares = [
-      { name: leg.origin, point: leg.originPoint },
-      ...pointsForLeg(leg),
-      { name: leg.destination, point: leg.destinationPoint }
-    ];
+    const lugares = routePlaces(leg);
     const puntos: Punto[] = [];
     for (const [j, lugar] of lugares.entries()) {
       const punto = coordenadas(lugar.name, lugar.point);
       if (!punto) {
-        const campo = j === 0 ? "el origen" : j === lugares.length - 1 ? "el destino" : `el punto intermedio ${j}`;
+        const campo = j === 0 ? "el origen" : leg.legKind === "outing" || j === lugares.length - 1 ? "el destino" : `el punto intermedio ${j}`;
         const cual = campo + (legs.length > 1 ? ` del recorrido ${i + 1}` : "");
         return { tipo: "pendiente", mensaje: lugar.name.trim()
           ? `Elegí una sugerencia o marcá ${cual} en el mapa.` : `Completá ${cual} para calcular los kilómetros.` };

@@ -1,3 +1,4 @@
+import { legRoute, pendingDeparture } from "@/lib/special-trips/itinerary";
 import { AvisoLlegadaOrden } from "./aviso-llegada-orden";
 import { ORDER_LOGO_PNG_BASE64 } from "@/lib/airport/service-order-logo";
 import { argentina, horaDeMinutos, pointsForLeg, statuses, tripContactLabel, type Leg } from "@/lib/special-trips/data";
@@ -23,8 +24,9 @@ function legTime(value: string, zone: Leg["zone"]) {
   return time ? `${date.split("-").reverse().join("/")} · ${time} (${zones[zone]})` : value;
 }
 
-function legTitle({ origin, destination }: Leg, number: number) {
-  if (origin && destination) return `${origin} → ${destination}`;
+function legTitle(leg: Leg, number: number) {
+  const { origin, destination } = leg;
+  if (origin && destination) return legRoute(leg);
   if (origin) return `Desde ${origin}`;
   if (destination) return `Hasta ${destination}`;
   return `Tramo ${number}`;
@@ -73,9 +75,9 @@ export function SpecialTripOrderSheet({ trip, legal }: { trip: SpecialTripOrder;
             <li key={index}>
               <h3>{legTitle(leg, index + 1)}</h3>
               {leg.country !== "AR" && <p>{leg.country === "CL" ? "Chile" : "Argentina y Chile"}</p>}
-              {(leg.departure || leg.arrival) && <dl className={styles.times}>
-                {leg.departure && <div><dt>Salida</dt><dd>{legTime(leg.departure, leg.zone)}</dd></div>}
-                {leg.arrival && <div><dt>Llegada</dt><dd>{legTime(leg.arrival, leg.arrivalZone ?? leg.zone)}</dd></div>}
+              {(leg.departure || leg.departureDate || leg.arrival) && <dl className={styles.times}>
+                {(leg.departure || leg.departureDate) && <div><dt>Salida</dt><dd>{leg.departure ? legTime(leg.departure, leg.zone) : pendingDeparture(leg)}</dd></div>}
+                {leg.arrival && <div><dt>{leg.legKind === "outing" ? "Regreso" : "Llegada"}</dt><dd>{legTime(leg.arrival, leg.arrivalZone ?? leg.zone)}</dd></div>}
               </dl>}
               {leg.description && <p className={styles.text}>{leg.description}</p>}
               {stops.length > 0 && <>

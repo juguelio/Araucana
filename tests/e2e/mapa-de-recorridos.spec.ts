@@ -282,7 +282,7 @@ test("un destino marcado en un especial se proyecta al llegar y pierde el pin al
   ];
   await originPicker.getByRole("button", { name: "Listo" }).click();
   await expect(originPicker).not.toBeVisible();
-  await page.getByRole("combobox", { name: "Hacia", exact: true }).fill(destination);
+  await page.getByRole("combobox", { name: "Hasta", exact: true }).fill(destination);
   const picker = page.getByRole("region", { name: "Ubicación del destino" });
   await picker.getByText("Ingresar coordenadas", { exact: true }).click();
   await picker.getByLabel("Latitud", { exact: true }).fill(String(coordinates[0]));
@@ -307,7 +307,7 @@ test("un destino marcado en un especial se proyecta al llegar y pierde el pin al
   await page.getByRole("link", { name: "Editar viaje", exact: true }).click();
   await expect(page.getByRole("button", { name: "Editar ubicación del origen", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Editar ubicación del destino", exact: true })).toBeVisible();
-  await page.getByRole("combobox", { name: "Hacia", exact: true }).fill(renamed);
+  await page.getByRole("combobox", { name: "Hasta", exact: true }).fill(renamed);
   await expect(page.getByRole("region", { name: "Ubicación del destino", exact: true })).toBeVisible();
   await expect(page.locator(".leaflet-marker-icon")).toHaveCount(0);
   await page.getByRole("button", { name: "Guardar viaje", exact: true }).click();
@@ -354,7 +354,7 @@ test("Secretaría elige sugerencias regionales en Desde y Hacia y conserva los p
   await page.getByLabel(/Cliente o grupo/).fill(clientWithSuggestions);
 
   const fromField = page.getByRole("combobox", { name: "Desde", exact: true });
-  const toField = page.getByRole("combobox", { name: "Hacia", exact: true });
+  const toField = page.getByRole("combobox", { name: "Hasta", exact: true });
   const suggestions = page.getByRole("listbox", { name: "Sugerencias de lugares" });
   await fromField.fill("Berlín");
   await expect(page.getByText(/Sin coincidencias/)).toBeVisible();

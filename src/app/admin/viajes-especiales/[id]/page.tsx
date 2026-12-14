@@ -1,3 +1,4 @@
+import { legRoute, pendingDeparture } from "@/lib/special-trips/itinerary";
 import { ReceiptFile } from "@/components/receipt-file";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
@@ -172,10 +173,10 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                   <li key={index} className="viaje-tramo">
                     <span className="viaje-tramo-numero" aria-hidden="true">{index + 1}</span>
                     <div className="viaje-tramo-cuerpo">
-                      <h3>{[leg.origin, leg.destination].filter(Boolean).join(" → ") || `Tramo ${index + 1}`}</h3>
+                      <h3>{legRoute(leg) || `Tramo ${index + 1}`}</h3>
                       <p className="viaje-tramo-meta">
-                        {leg.departure ? <span>Sale {horaTramo(leg.departure)}</span> : null}
-                        {leg.arrival ? <span>Llega {horaTramo(leg.arrival)}</span> : null}
+                        {leg.departure ? <span>Sale {horaTramo(leg.departure)}</span> : leg.departureDate && <span>{pendingDeparture(leg)}</span>}
+                        {leg.arrival ? <span>{leg.legKind === "outing" ? "Regresa" : "Llega"} {horaTramo(leg.arrival)}</span> : null}
                         {leg.country !== "AR" ? <span>{paises[leg.country] ?? leg.country}</span> : null}
                         {leg.included ? <span>Incluido</span> : null}
                       </p>

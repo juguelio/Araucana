@@ -1,7 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { dayRange, localDateKey, shiftDateKey } from "@/lib/operations/day-board";
-import { legSchema, pointsForLeg, tripContactLabel } from "@/lib/special-trips/data";
+import { routePlaces } from "@/lib/special-trips/itinerary";
+import { legSchema, tripContactLabel } from "@/lib/special-trips/data";
 import { leerTurno } from "@/lib/school-runs/dia";
 import { registroAnteriorChapelco } from "@/lib/chapelco/registro-manifiesto";
 import { lugarDeTerminal } from "@/lib/booking/terminals";
@@ -79,7 +80,7 @@ async function serviciosEspeciales(driverId: string, desde: Date, hasta: Date, c
         if (!manifiesto.has(documento)) manifiesto.set(documento, { id: p.id, nombre: nombre(p), cantidad: 1, detalle: "", telefono: null });
       }
     }
-    const paradas = tramos.flatMap(l => textos([l.origin, ...pointsForLeg(l).map(p => p.name), l.destination]));
+    const paradas = tramos.flatMap(l => textos(routePlaces(l).map(p => p.name)));
     return {
       id: "especial-" + a.id, fecha: localDateKey(a.startsAt), tipo: "Especial", titulo: "Viaje especial · " + t.client,
       salida: a.startsAt.toISOString(), fin: a.endsAt.toISOString(), origen: tramos[0]?.origin ?? "",
