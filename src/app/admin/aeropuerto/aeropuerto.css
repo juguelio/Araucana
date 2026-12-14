@@ -11,6 +11,8 @@
 .aero-tablero .flight-id > span { overflow: hidden; }
 .aero-tablero .flight-id strong { line-height: 1.2; }
 .aero-tablero .flight-airline { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aero-tablero .flight-saldo { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; }
+.aero-tablero .flight-disponibles { font-weight: 700; }
 .aero-tablero .flight-pax { flex-wrap: nowrap; justify-self: end; }
 @container (max-width: 560px) {
   .aero-tablero .flight-card .flight-main {

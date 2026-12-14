@@ -1,3 +1,4 @@
+import { AvisosAeropuerto } from "@/components/avisos-aeropuerto";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import type { CSSProperties } from "react";
@@ -91,6 +92,8 @@ export async function CalendarioPartidas({ date: focus, mes, editar, notice, pan
   const outside = (date: string) => <span aria-hidden="true" key={date} className={styles.outside}>{Number(date.slice(-2))}</span>;
 
   return <section className={`airport-month ${agenda.week} ${styles.month}`} aria-label="Vuelos de Chapelco">
+    {porChofer && <AvisosAeropuerto tablero vuelos={flights.map(v => v.id)}
+      reservas={flights.flatMap(v => v.reservations.map(r => r.reservationId))} />}
     <VistasAeropuerto vista="mes" fecha={month.selected} porChofer={porChofer} />
     <MonthToolbar path={path} month={month.key} previous={month.previous} next={month.next}
       label={tituloMes(month.range.gte)} current={today.slice(0, 7)} query={porChofer ? "agrupar=chofer" : ""} filterCount={0} showFilters={false}

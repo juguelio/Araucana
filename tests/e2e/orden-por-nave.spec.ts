@@ -577,3 +577,87 @@ test("optimiza oficina → retiros → aeropuerto igual en panel, Excel y enlace
     await anonimo.close();
   }
 });
+
+test("sincroniza altas, cobros, cupos y cancelaciones sin recargar las tres pantallas", async ({ page, browser }) => {
+  const fecha = "2031-03-18";
+  const apellido = `Sync${suffix}`;
+  const vuelo = await db.flight.create({ data: {
+    number: "AR" + Math.floor(1000 + Math.random() * 8000), origin: "Aeroparque", direction: "ARRIVAL",
+    scheduledAt: new Date(`${fecha}T15:15:00-03:00`), source: "MANUAL",
+    assignments: { create: { vehicleId: naves.a.id } }
+  } });
+  const otro = await db.flight.create({ data: {
+    number: vuelo.number.replace("AR", "JA"), origin: "Aeroparque", direction: "ARRIVAL",
+    scheduledAt: new Date(`${fecha}T18:15:00-03:00`), source: "MANUAL"
+  } });
+  const tablero = await browser.newPage();
+  const listado = await browser.newPage();
+  const codigo = `ARA-SYNC-${suffix}`;
+  try {
+    for (const otra of [tablero, listado]) {
+      expect((await otra.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
+    }
+    const abrirVista = async (vista: Page, ruta: string) => {
+      const conectado = vista.waitForResponse(r => r.url().endsWith("/api/orden/cambios") && r.ok());
+      await vista.goto(ruta);
+      await conectado;
+    };
+    await abrirVista(page, `/admin/aeropuerto/orden-de-servicio/ver?date=${fecha}&flight=${vuelo.id}`);
+    await abrirVista(tablero, `/admin/aeropuerto?date=${fecha}`);
+    await abrirVista(listado, `/admin/reservas?q=${apellido}`);
+    const tarjeta = tablero.locator(`#vuelo-${vuelo.id}`);
+    const pax = tarjeta.locator(".flight-pax strong");
+    const libres = tarjeta.locator(".flight-disponibles");
+    const pasajeros = page.locator(".orden-pasajeros:visible");
+    await expect(libres).toHaveText("4 lugares libres");
+    await expect(pasajeros).toContainText("Pasajeros IN 0");
+    const navegaciones: string[] = [];
+    for (const vista of [page, tablero, listado]) vista.on("request", r => {
+      if (r.isNavigationRequest()) navegaciones.push(r.url());
+    });
+    const reserva = await db.reservation.create({ data: {
+      code: codigo, shortCode: createReservationShortCode(), bookingMode: "AIRPORT", status: "CONFIRMED",
+      passengerCount: 2, totalCents: 2000000, currency: "ARS",
+      passenger: { create: { firstName: "Luz", lastName: apellido, email, phone: "", documentType: "DNI", documentId: "30111222" } },
+      airportDetails: { create: { flightId: vuelo.id, flightNumber: vuelo.number, direction: "ARRIVAL",
+        serviceDate: new Date(`${fecha}T00:00:00-03:00`), pickupName: "Hotel Luz" } }
+    } });
+    await expect(pasajeros).toContainText("Pasajeros IN 2");
+    await expect(pax).toHaveText("2");
+    await expect(libres).toHaveText("2 lugares libres");
+    await expect(listado.locator(".reservas-fila-nombre")).toContainText(apellido);
+    await db.payment.create({ data: { reservationId: reserva.id, status: "APPROVED", provider: "MANUAL",
+      method: "Efectivo", amountCents: reserva.totalCents, currency: "ARS" } });
+    await expect(tarjeta.locator(".flight-saldo")).toContainText("1 reserva pagada");
+    await expect(page.getByRole("combobox", { name: /Forma de pago de Luz/ })).toHaveValue("Efectivo");
+    await expect(listado.locator(".reservas-fila-estado")).toContainText("Pagada");
+    await db.reservation.update({ where: { id: reserva.id }, data: { passengerCount: 3 } });
+    await expect(libres).toHaveText("1 lugar libre");
+    await expect(pasajeros).toContainText("Pasajeros IN 3");
+    await db.seat.create({ data: { vehicleId: naves.a.id, number: "9", row: 9, column: 1 } });
+    await expect(libres).toHaveText("2 lugares libres");
+    await db.reservation.update({ where: { id: reserva.id }, data: { status: "CANCELLED" } });
+    await expect(pax).toHaveText("0");
+    await expect(libres).toHaveText("5 lugares libres");
+    await expect(pasajeros).toContainText("Pasajeros IN 0");
+    await db.reservation.update({ where: { id: reserva.id }, data: { status: "CONFIRMED" } });
+    await expect(pasajeros).toContainText("Pasajeros IN 3");
+    await expect(libres).toHaveText("2 lugares libres");
+    const otroPax = tablero.locator(`#vuelo-${otro.id} .flight-pax strong`);
+    await db.airportReservationDetails.update({ where: { reservationId: reserva.id }, data: { flightId: otro.id, flightNumber: otro.number } });
+    await expect(otroPax).toHaveText("3");
+    await expect(libres).toHaveText("5 lugares libres");
+    await expect(pasajeros).toContainText("Pasajeros IN 0");
+    await db.airportReservationDetails.update({ where: { reservationId: reserva.id }, data: { flightId: vuelo.id, flightNumber: vuelo.number } });
+    await expect(otroPax).toHaveText("0");
+    await expect(pasajeros).toContainText("Pasajeros IN 3");
+    await expect(libres).toHaveText("2 lugares libres");
+    expect(navegaciones).toEqual([]);
+  } finally {
+    await tablero.close();
+    await listado.close();
+    await db.seat.deleteMany({ where: { vehicleId: naves.a.id, number: "9" } });
+    await db.reservation.deleteMany({ where: { code: codigo } });
+    await db.flight.deleteMany({ where: { id: { in: [vuelo.id, otro.id] } } });
+  }
+});

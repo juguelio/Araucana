@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 
 import "./actualizar-reservas.css";
 
-export function ActualizarReservas({ suscripcion }: { suscripcion?: string }) {
-  const listado = !suscripcion;
+export function ActualizarReservas({ suscripcion, tablero = false }: { suscripcion?: string; tablero?: boolean }) {
+  const mensaje = tablero ? "Actualizando vuelos y cupos…" :
+    suscripcion ? "Cambió la orden. Actualizando…" : "Cambios en reservas. Actualizando…";
   const router = useRouter();
   const [aviso, setAviso] = useState("");
 
@@ -22,7 +23,7 @@ export function ActualizarReservas({ suscripcion }: { suscripcion?: string }) {
       window.clearTimeout(actualizar);
       actualizar = window.setTimeout(() => {
         router.refresh();
-        setAviso(listado ? "Cambios en reservas. Actualizando…" : "Cambió la orden. Actualizando…");
+        setAviso(mensaje);
         window.clearTimeout(ocultar);
         ocultar = window.setTimeout(() => setAviso(""), 3500);
       }, 150);
@@ -92,7 +93,7 @@ export function ActualizarReservas({ suscripcion }: { suscripcion?: string }) {
       window.removeEventListener("online", visibilidad);
       window.removeEventListener("offline", visibilidad);
     };
-  }, [router, suscripcion, listado]);
+  }, [router, suscripcion, mensaje]);
 
   return aviso ? <div className="reservas-aviso-push no-print" role="status">{aviso}</div> : null;
 }

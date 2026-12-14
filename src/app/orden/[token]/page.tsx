@@ -39,7 +39,7 @@ export default async function OrdenPublicaPage({ params }: PageProps) {
 
   return (
     <main className="page-shell section orden-publica">
-      <AirportServiceOrders date={payload.date} blocks={blocks} variante="chofer"
+      <AirportServiceOrders vuelosPedidos={payload.flight ? [payload.flight] : []} date={payload.date} blocks={blocks} variante="chofer"
         enlaceDeCobro={payload.collectionDriver && payload.vehicle ? { token, assignmentId: payload.vehicle, driverId: payload.collectionDriver } : undefined}
         oficina={oficina} />
       <p className="orden-pie orden-publica-pie no-print">La Araucana Viajes S.R.L. · San Martín de los Andes</p>

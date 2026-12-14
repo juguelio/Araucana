@@ -1,3 +1,5 @@
+import { DISABILITY_DOCUMENT_PROVIDER } from "@/lib/booking/disability-fare";
+import { AvisosAeropuerto } from "@/components/avisos-aeropuerto";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { cargarOcupacionDelDia } from "@/lib/fleet/cargar-ocupacion";
 import { esHorarioPublicado, flightEvidenceWarning, flightSourceLabel, reliableEstimate } from "@/lib/airport/data-quality";
@@ -45,6 +47,7 @@ const INCLUDE_VUELO = {
     include: {
       reservation: {
         select: {
+          payment: { select: { status: true, provider: true } },
           passengerCount: true,
           status: true,
           code: true,
@@ -229,6 +232,8 @@ export default async function AirportPage({ searchParams }: PageProps) {
     const ocupados = pasajerosOcupados(v.reservations.map((r) => r.reservation));
     const privadas = v.reservations.filter(r => r.isPrivate && r.reservation.status !== "CANCELLED");
     const comunes = pasajerosOcupados(v.reservations.filter((r) => !r.isPrivate).map((r) => r.reservation));
+    const pagadas = v.reservations.filter(({ reservation }) => reservation.status !== "CANCELLED" &&
+      reservation.payment?.status === "APPROVED" && reservation.payment.provider !== DISABILITY_DOCUMENT_PROVIDER).length;
     const cupo = cupos.get(v.id)!;
     const faltanCombis = !cupo.compartida && cupo.naves > 0 && comunes > cupo.lugaresAsignados;
     const extra = flightSourceLabel(v.source);
@@ -276,6 +281,14 @@ export default async function AirportPage({ searchParams }: PageProps) {
           </span>
         </div>
 
+        {(ocupados > 0 || cupo.disponibles !== null) && (
+          <div className="flight-saldo muted">
+            {cupo.disponibles !== null && <span className="flight-disponibles">
+              {cupo.disponibles === 1 ? "1 lugar libre" : `${cupo.disponibles} lugares libres`}{cupo.compartida ? " en recorrida" : ""}
+            </span>}
+            {ocupados > 0 && <span>{pagadas === 1 ? "1 reserva pagada" : `${pagadas} reservas pagadas`}</span>}
+          </div>
+        )}
         {corrioElHorario(v) ? <span className="flight-estima">Est. · programado {hhmm(v.scheduledAt)}</span> : null}
         {v.direction === "DEPARTURE" && (
           <div className="flight-info-recorrida">
@@ -433,6 +446,8 @@ export default async function AirportPage({ searchParams }: PageProps) {
         </Link>
       ) : null}
     >
+      <AvisosAeropuerto tablero dia={fecha} vuelos={vuelos.map(v => v.id)}
+        reservas={vuelos.flatMap(v => v.reservations.map(r => r.reservationId))} />
       <VistasAeropuerto vista="dia" fecha={fecha} porChofer={porChofer} soloAlerta={soloAlerta} mostrarMes={isAdminRole(usuario.role)} />
       <DayToolbar path="/admin/aeropuerto" date={fecha} today={hoy}
         filters={{ ...(soloAlerta && { solo: "alerta" }), ...(porChofer && { agrupar: "chofer" }) }}>

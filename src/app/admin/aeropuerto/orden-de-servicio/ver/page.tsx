@@ -1,3 +1,4 @@
+import { AvisosAeropuerto } from "@/components/avisos-aeropuerto";
 import { pasajerosDeOrden } from "@/lib/driver/jornada-aeropuerto";
 import { MarcasDelServicio } from "@/components/marcas-del-servicio";
 import { cargarOcupacionDelDia } from "@/lib/fleet/cargar-ocupacion";
@@ -188,15 +189,17 @@ export default async function VerOrdenDeServicioPage({ searchParams }: VerOrdenP
         </div>
       }
     >
-      {chofer && !blocks.length ? <p className="plain-card admin-section" role="status">
-        Este chofer no tiene órdenes de aeropuerto asignadas para el día seleccionado.
-      </p> : <>
+      {chofer && !blocks.length ? <>
+        <AvisosAeropuerto dia={date} vuelos={[]} reservas={[]} />
+        <p className="plain-card admin-section" role="status">Este chofer no tiene órdenes de aeropuerto asignadas para el día seleccionado.</p>
+      </> : <>
         <p className="orden-ayuda no-print">
           Arrastrá las filas (o usá las flechas)
           para ordenar la recorrida. Si el vuelo usa varios vehículos, podés pasar un pasajero a otro vehículo
           arrastrando su fila o eligiendo el vehículo en la columna «Acción». Los cambios se guardan solos.
         </p>
         <AirportServiceOrders
+          vuelosPedidos={flightId ? [flightId] : [...flightIdsPedidos, ...ordenesPedidas.map(item => item.flight)]}
           openPreview={Boolean(chofer) && params?.imprimir === "1"}
           date={date}
           blocks={blocks}
