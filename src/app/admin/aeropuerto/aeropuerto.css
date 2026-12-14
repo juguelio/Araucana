@@ -6,8 +6,8 @@
 
 /* Encabezado: un solo renglón; la aerolínea se recorta en vez de partirse. */
 .aero-tablero .flight-main { grid-template-areas: "time id estado pax"; grid-template-columns: 78px minmax(0, 1fr) auto auto; }
-/* «13:25 estima» en un renglón: antes partía en dos y esa tarjeta salía más alta. */
-.aero-tablero .flight-estima { white-space: nowrap; letter-spacing: .02em; }
+/* La hora programada usa todo el ancho debajo del encabezado. */
+.aero-tablero .flight-estima { letter-spacing: .02em; }
 .aero-tablero .flight-id > span { overflow: hidden; }
 .aero-tablero .flight-id strong { line-height: 1.2; }
 .aero-tablero .flight-airline { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

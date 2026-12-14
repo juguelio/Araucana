@@ -160,3 +160,30 @@ test("una partida adelantada a las 09:57 corrige el inicio y respeta la coordina
     await db.flight.delete({ where });
   }
 });
+
+test("el horario programado no se superpone con la aerolínea en arribos y partidas", async ({ page }) => {
+  const dia = "2031-06-11";
+  const ids = ["ARRIVAL", "DEPARTURE"].map(direction => `demora-${direction}-${suffix}`);
+  await db.flight.createMany({ data: ["ARRIVAL", "DEPARTURE"].map((direction, i) => ({
+    id: ids[i], direction, number: [vuelos.a.number, vuelos.b.number][i], airline: "AR",
+    origin: "AEP", destination: "CPC", source: "MANUAL", status: "DELAYED",
+    scheduledAt: new Date(`${dia}T12:00:00-03:00`), estimatedAt: new Date(`${dia}T12:21:00-03:00`)
+  })) });
+  try {
+    expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
+    await page.goto(`/admin/aeropuerto?date=${dia}`);
+    for (const width of [1920, 1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const id of ids) {
+        const tarjeta = page.locator(`#vuelo-${id}`);
+        await expect(tarjeta.locator(".flight-estima")).toContainText("12:00");
+        await expect(tarjeta.locator(".flight-time strong")).toHaveText("12:21");
+        const aviso = await tarjeta.locator(".flight-estima").boundingBox();
+        const aerolinea = await tarjeta.locator(".flight-id").boundingBox();
+        expect(aviso!.y).toBeGreaterThanOrEqual(aerolinea!.y + aerolinea!.height);
+      }
+    }
+  } finally {
+    await db.flight.deleteMany({ where: { id: { in: ids } } });
+  }
+});

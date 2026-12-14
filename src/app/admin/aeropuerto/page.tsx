@@ -255,7 +255,6 @@ export default async function AirportPage({ searchParams }: PageProps) {
           <div className="flight-time">
             {(porChofer || v.direction === "DEPARTURE") && <small className="muted">{v.direction === "DEPARTURE" ? "Partida" : "Arribo"}</small>}
             <strong>{horarioVisibleDelVuelo(v)}</strong>
-            {corrioElHorario(v) ? <span className="flight-estima">Est. · programado {hhmm(v.scheduledAt)}</span> : null}
           </div>
           <div className="flight-id">
             <AirlineBadge code={v.airline} size={30} />
@@ -277,6 +276,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
           </span>
         </div>
 
+        {corrioElHorario(v) ? <span className="flight-estima">Est. · programado {hhmm(v.scheduledAt)}</span> : null}
         {v.direction === "DEPARTURE" && (
           <div className="flight-info-recorrida">
             Inicio de recorrida: {pickupStart ? <>
