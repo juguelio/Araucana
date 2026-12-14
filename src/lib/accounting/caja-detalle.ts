@@ -50,8 +50,8 @@ export function cobradoresDeReservas(recientesPrimero: RegistroDePago[], nombres
 
 export type MovimientoCaja = {
   id: string; fecha: string; hora?: string; concepto: string; referencia: string; importe: number;
-  tipo: "cobro" | "egreso" | "confirmada"; medio: string; medioOriginal?: string | null;
-  servicio?: Servicio; cobrador?: Cobrador; href?: string; cancelado?: boolean;
+  tipo: "cobro" | "ingreso" | "egreso" | "confirmada"; medio: string; medioOriginal?: string | null;
+  autorManual?: string; servicio?: Servicio; cobrador?: Cobrador; href?: string; cancelado?: boolean;
   viaje?: { id: string; nombre: string; detalle?: string; salida: Date; desde: string; hasta?: string };
 };
 
@@ -140,12 +140,44 @@ export function cobrosPorViaje(movimientos: MovimientoCaja[], servicio: "publico
   return { filas, total, totalDia };
 }
 
-export function resumenDeCaja(ingresos: AccountingIncomeItem[], gastos: AccountingExpenseRecord[], moneda: string, cobradores: Map<string, Cobrador>) {
+type Manual = { id: string; createdAt: Date; actorName: string; currency: string; amountCents: number; reason: string };
+
+export function resumenDeCaja(ingresos: AccountingIncomeItem[], gastos: AccountingExpenseRecord[], moneda: string,
+  cobradores: Map<string, Cobrador>, manuales: Manual[] = []) {
   const propios = ingresos.filter(i => (i.currency || "ARS") === moneda);
   const egresos = gastos.filter(e => !e.voidedAt && (e.currency || "ARS") === moneda);
   const pagados = propios.filter(i => i.source === "special-trip" || i.paymentStatus === "APPROVED");
   const filas = arqueoPorMedio(pagados, egresos);
+  // El neto contable se calcula antes de incorporar el efectivo manual al arqueo.
   const [saldo] = totalesDeCaja(filas);
+  const deCaja = manuales.filter(m => m.currency === moneda);
+  const detalleManual: MovimientoCaja[] = [];
+  let retiros = 0;
+  if (deCaja.length) {
+    let efectivo = filas.find(f => f.medio === "CASH");
+    if (!efectivo) {
+      efectivo = { medio: "CASH", label: MEDIO_LABELS.CASH, currency: moneda, movimientos: 0,
+        ingresosCents: 0, egresosCents: 0, saldoCents: 0 };
+      filas.unshift(efectivo);
+    }
+    for (const m of deCaja) {
+      const ingreso = m.amountCents > 0;
+      if (ingreso) efectivo.ingresosCents += m.amountCents;
+      else {
+        efectivo.egresosCents -= m.amountCents;
+        retiros++;
+      }
+      efectivo.movimientos++;
+      efectivo.saldoCents += m.amountCents;
+      detalleManual.push({
+        id: "caja:" + m.id, fecha: argentinaDateKey(m.createdAt), hora: hora.format(m.createdAt),
+        concepto: m.reason, referencia: ingreso ? "Ingreso de caja" : "Egreso de caja",
+        tipo: ingreso ? "ingreso" : "egreso", medio: "CASH", autorManual: m.actorName, importe: Math.abs(m.amountCents)
+      });
+    }
+  }
+  const [saldoArqueo] = totalesDeCaja(filas);
+  const vacio = { currency: moneda, ingresosCents: 0, egresosCents: 0, saldoCents: 0, movimientosSinMedio: 0 };
   const serviciosMes = new Map<string, GrupoCaja>();
   const personas = new Map<string, GrupoCaja>();
   const total = grupo("todos", "Total cobrado", "total");
@@ -170,8 +202,9 @@ export function resumenDeCaja(ingresos: AccountingIncomeItem[], gastos: Accounti
   const porChofer = [...personas.values()].sort((a, b) => Number(b.tipo === "chofer") - Number(a.tipo === "chofer")
     || b.importe - a.importe || a.nombre.localeCompare(b.nombre, "es"));
   return {
-    moneda, filas, porServicio, porChofer, total, cantidadEgresos: egresos.length,
-    saldo: saldo ?? { currency: moneda, ingresosCents: 0, egresosCents: 0, saldoCents: 0, movimientosSinMedio: 0 },
+    moneda, filas, porServicio, porChofer, total, cantidadEgresos: egresos.length + retiros,
+    saldo: saldo ?? vacio, saldoArqueo: saldoArqueo ?? vacio,
+    movimientosArqueo: [...movimientos, ...detalleManual].sort(orden),
     movimientos: movimientos.sort(orden), confirmadas: confirmadas.sort(orden),
     importeConfirmado: confirmadas.reduce((sum, m) => sum + m.importe, 0)
   };

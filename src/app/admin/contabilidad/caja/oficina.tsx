@@ -39,9 +39,9 @@ export async function CajaOficina({ user, rango, hoy, moneda, pagina }: {
       <TurnosCaja user={user} fecha={rango.fecha} hoy={hoy} efectivo={efectivo} />
       <section className={s.panel} aria-label="Resumen de caja">
         <header className={s.cabecera}><h2>Movimientos del día</h2><span>{resumen.moneda}</span></header>
-        <table className={s.arqueo}><thead><tr><th scope="col">Medio</th><th scope="col">Cobrado</th><th scope="col">Egresos</th><th scope="col">Neto</th></tr></thead>
-          <tbody>{resumen.filas.map(f => <tr key={f.medio}><th scope="row">{f.label}</th><td data-label="Cobrado">{plata(f.ingresosCents)}</td><td data-label="Egresos">{plata(f.egresosCents)}</td><td data-label="Neto">{plata(f.saldoCents)}</td></tr>)}</tbody>
-          <tfoot><tr><th scope="row">Total</th><td data-label="Cobrado">{plata(resumen.saldo.ingresosCents)}</td><td data-label="Egresos">{plata(resumen.saldo.egresosCents)}</td><td data-label="Neto">{plata(resumen.saldo.saldoCents)}</td></tr></tfoot>
+        <table className={s.arqueo}><thead><tr><th scope="col">Medio</th><th scope="col">Ingresos</th><th scope="col">Egresos</th><th scope="col">Saldo</th></tr></thead>
+          <tbody>{resumen.filas.map(f => <tr key={f.medio}><th scope="row">{f.label}</th><td data-label="Ingresos">{plata(f.ingresosCents)}</td><td data-label="Egresos">{plata(f.egresosCents)}</td><td data-label="Saldo">{plata(f.saldoCents)}</td></tr>)}</tbody>
+          <tfoot><tr><th scope="row">Total</th><td data-label="Ingresos">{plata(resumen.saldoArqueo.ingresosCents)}</td><td data-label="Egresos">{plata(resumen.saldoArqueo.egresosCents)}</td><td data-label="Saldo">{plata(resumen.saldoArqueo.saldoCents)}</td></tr></tfoot>
         </table>
       </section>
       <section className={s.panel} aria-label="Movimientos de efectivo">

@@ -57,3 +57,32 @@ describe("Caja por servicio y chofer", () => {
     expect(resumenDeCaja([], [], "USD", new Map()).saldo.saldoCents).toBe(0);
   });
 });
+
+it("el arqueo separa entradas y retiros aunque se compensen, sin alterar ventas ni neto contable", () => {
+  const manuales = [100000, -100000, 10000, -10000, -10000, -2350].map((pesos, i) => ({
+    id: String(i), currency: "ARS", amountCents: pesos * 100, actorName: "Oficina", reason: "Movimiento " + i,
+    createdAt: new Date("2026-12-15T01:15:00Z")
+  }));
+  const caja = resumenDeCaja([
+    ...[1, 2, 3, 4].map(i => pago({ id: "p" + i, amountCents: 1200000 })),
+    pago({ id: "t", method: "TR", amountCents: 25650000 })
+  ], [], "ARS", new Map(), [...manuales, { ...manuales[0], currency: "USD" }]);
+  expect(caja.filas[0]).toMatchObject({ medio: "CASH", movimientos: 10, ingresosCents: 15800000, egresosCents: 12235000, saldoCents: 3565000 });
+  expect(caja.saldoArqueo.saldoCents).toBe(29215000);
+  expect(caja.saldo.saldoCents).toBe(30450000);
+  expect(caja.total.importe).toBe(30450000);
+  expect(caja.cantidadEgresos).toBe(4);
+  expect(caja.movimientosArqueo).toHaveLength(11);
+  expect(caja.movimientosArqueo[0]).toMatchObject({ fecha: "2026-12-14", hora: "22:15", tipo: "ingreso", autorManual: "Oficina" });
+});
+
+it("crea la fila de efectivo con un retiro solo y combina gastos vigentes sin duplicarlos", () => {
+  const retiro = { id: "r", createdAt: new Date(), amountCents: -2000, currency: "ARS", actorName: "Ana", reason: "Retiro" };
+  const solo = resumenDeCaja([], [], "ARS", new Map(), [retiro]);
+  expect(solo.filas[0]).toMatchObject({ medio: "CASH", movimientos: 1, saldoCents: -2000 });
+  expect(solo.saldo.saldoCents).toBe(0);
+  const mixto = resumenDeCaja([], [egreso, { ...egreso, voidedAt: new Date() }], "ARS", new Map(), [retiro]);
+  expect(mixto.cantidadEgresos).toBe(2);
+  expect(mixto.saldoArqueo.egresosCents).toBe(2505);
+  expect(mixto.saldo.saldoCents).toBe(-505);
+});

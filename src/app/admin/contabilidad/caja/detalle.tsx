@@ -24,8 +24,8 @@ export function Detalle({ resumen, vista, grupo, medio, pagina, enlace, plata, a
   const arqueo = vista === "medios" && !confirmadas;
   const nombre = confirmadas ? "Confirmadas sin pago aprobado" : arqueo ? resumen.filas.find(f => f.medio === grupo)?.label
     : grupo === "todos" ? "Todos los cobros" : (vista === "choferes" ? resumen.porChofer : resumen.porServicio).find(g => g.id === grupo)?.nombre;
-  const movimientos = confirmadas ? resumen.confirmadas : resumen.movimientos.filter(m => arqueo ? m.medio === grupo
-    : m.tipo === "cobro" && (grupo === "todos" || (vista === "choferes" ? m.cobrador?.id : m.servicio) === grupo));
+  const movimientos = confirmadas ? resumen.confirmadas : arqueo ? resumen.movimientosArqueo.filter(m => m.medio === grupo)
+    : resumen.movimientos.filter(m => m.tipo === "cobro" && (grupo === "todos" || (vista === "choferes" ? m.cobrador?.id : m.servicio) === grupo));
   const usados = new Set(movimientos.map(m => m.medio));
   const filtro = !arqueo && !confirmadas && usados.has(medio) ? medio : "";
   const filas = filtro ? movimientos.filter(m => m.medio === filtro) : movimientos;
@@ -65,10 +65,10 @@ export function ListadoMovimientos({ filas, pagina, plata, abrirFichas, confirma
           {abrirFichas && m.href ? <Link className={s.ficha} href={m.href} prefetch={false}>{m.concepto}</Link> : m.concepto}
           <small>{m.referencia}</small>{m.cancelado && <small>Servicio cancelado con cobro</small>}
         </th>
-        {!porVuelo && <td data-label="Servicio">{m.servicio ? servicios[m.servicio] : "Egreso"}</td>}
+        {!porVuelo && <td data-label="Servicio">{m.servicio ? servicios[m.servicio] : m.autorManual !== undefined ? "Caja" : "Egreso"}</td>}
         {!confirmadas && <><td data-label="Medio"><span><i data-medio={m.medio} />{etiquetaMedio(m.medio)}
           {m.medioOriginal && (m.medio === SIN_MEDIO || m.medio === "OTHER") && <small>{m.medioOriginal}</small>}</span></td>
-          <td data-label="Registrado por">{m.cobrador?.tipo === "oficina" ? "Oficina" : m.cobrador?.nombre ?? "—"}</td></>}
+          <td data-label="Registrado por">{m.cobrador?.tipo === "oficina" ? "Oficina" : m.autorManual ?? m.cobrador?.nombre ?? "—"}</td></>}
         <td data-label="Importe" data-negativo={m.tipo === "egreso" || undefined}>{plata(m.tipo === "egreso" ? -m.importe : m.importe)}</td>
       </tr>)}</FilasContinuas></tbody>
     </table> : <p className={s.vacio}>No hay movimientos en esta selección.</p>}

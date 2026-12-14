@@ -503,6 +503,18 @@ test("movimientos manuales aparecen en Caja sin modificar las ventas", async ({ 
   await expect(tabla.getByText("Ingreso de prueba")).toBeVisible();
   await expect(tabla.getByText("Egreso de prueba")).toBeVisible();
   await expect(tabla).toContainText(/ADMIN.*Egreso de prueba/);
+  await page.getByRole("link", { name: "Por medio de pago" }).click();
+  const arqueo = page.getByRole("table", { name: "Arqueo por medio de pago" });
+  await expect(arqueo.getByRole("row", { name: /Efectivo/ })).toContainText(/Efectivo2.*500,00.*500,00.*0,00/);
+  const totales = arqueo.getByRole("row", { name: /Total/ }).getByRole("cell");
+  await expect(totales.nth(2)).toHaveText("$ 500,00");
+  await expect(totales.last()).toHaveText(neto);
+  await arqueo.getByRole("link", { name: "Efectivo" }).click();
+  const detalle = page.getByRole("table", { name: "Detalle de movimientos" });
+  await expect(detalle.getByRole("row", { name: /Ingreso de prueba/ })).toContainText(/Ingreso de caja.*ADMIN.*500,00/);
+  await expect(detalle.getByRole("row", { name: /Egreso de prueba/ })).toContainText(/Egreso de caja.*ADMIN.*-.*500,00/);
+  await page.getByRole("link", { name: "Por servicio", exact: true }).click();
+  await tabla.getByRole("button", { name: /^Caja/ }).click();
   await verificarResumen("500,00", "1 egreso");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(tabla.getByText("Ingreso de prueba")).toBeVisible();

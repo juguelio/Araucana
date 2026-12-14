@@ -43,8 +43,6 @@ export default async function CajaPage({ searchParams }: {
   const datos = await datosCaja(periodo, valor("moneda"), { detalle, conCobradores: vista === "choferes" || (detalle && grupo !== "confirmadas") });
   const { resumen, monedas } = datos;
   const { saldo, moneda, total, cantidadEgresos, confirmadas } = resumen;
-  const egresosManuales = datos.movimientosCaja.filter(m => m.amountCents < 0);
-  const egresosDelDia = egresosManuales.reduce((suma, m) => suma - m.amountCents, saldo.egresosCents);
   const plata = formatearImportes(moneda);
   const seleccion = { vista, moneda, ...(servicioDesplegado && { grupo: servicioDesplegado, medio }) };
   const enlace: Enlace = (cambios = {}, ancla = "desglose") =>
@@ -87,8 +85,8 @@ export default async function CajaPage({ searchParams }: {
           </div>
           <div className={s.salida}>
             <span><Icono nombre="salida" />Egresos del día</span>
-            <strong>{plata(egresosDelDia)}</strong>
-            <small>{cantidad(cantidadEgresos + egresosManuales.length, "egreso")}</small>
+            <strong>{plata(resumen.saldoArqueo.egresosCents)}</strong>
+            <small>{cantidad(cantidadEgresos, "egreso")}</small>
           </div>
         </section>
       </TurnosCaja>
@@ -124,7 +122,7 @@ export default async function CajaPage({ searchParams }: {
           </>}
       </section>
       {vista === "servicios" && (!grupo || servicioDesplegado) && <Actividad datos={datos} enlace={enlace} plata={plata} />}
-      <p className={s.criterio}>El neto resta los gastos contables de los cobros del día. Los egresos manuales de Caja se incluyen en Egresos del día y se descuentan del efectivo, sin modificar el neto.
+      <p className={s.criterio}>El neto resta los gastos contables de los cobros del día. El arqueo incluye además las entradas y salidas manuales de efectivo. Estas modifican el saldo del arqueo sin afectar el neto contable.
         {!!confirmadas.length && <> El saldo contable con las reservas confirmadas sin pago es {plata(saldo.saldoCents + resumen.importeConfirmado)}.</>}
       </p>
     </div>

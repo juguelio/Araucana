@@ -40,7 +40,7 @@ export async function datosCaja(periodo: AccountingPeriod, solicitada: string, o
   return {
     movimientosCaja: movimientosCaja.filter(m => m.currency === moneda),
     efectivo: await efectivoEnCaja(periodo, await netoEfectivo(report)),
-    resumen: resumenDeCaja(report.incomes, report.expenses, moneda, cobradores), monedas, concesiones,
+    resumen: resumenDeCaja(report.incomes, report.expenses, moneda, cobradores, movimientosCaja), monedas, concesiones,
     excursiones: { cantidad: venta?._count._all ?? 0, importe: venta?._sum.totalCents ?? 0 }
   };
 }

@@ -101,20 +101,20 @@ export function Matriz({ caja, administrarCaja, resumen, enlace, plata, choferes
 export function Arqueo({ resumen, enlace, plata }: Props) {
   if (!resumen.filas.length) return <p className={s.vacio}>No hay movimientos para arquear en este día.</p>;
   return <table className={s.arqueo} aria-label="Arqueo por medio de pago">
-    <thead><tr><th>Medio de pago</th><th>Movimientos</th><th>Cobros</th><th>Egresos</th><th>Saldo</th></tr></thead>
+    <thead><tr><th>Medio de pago</th><th>Movimientos</th><th>Ingresos</th><th>Egresos</th><th>Saldo</th></tr></thead>
     <tbody>{resumen.filas.map(f => <tr key={f.medio}>
       <th scope="row"><Link className={s.abrir} href={enlace({ grupo: f.medio })} prefetch={false}>
         <i data-medio={f.medio} />{f.label}<Icono nombre="siguiente" />
       </Link></th>
       <td data-label="Movimientos">{f.movimientos}</td>
-      <td data-label="Cobros">{plata(f.ingresosCents)}</td>
+      <td data-label="Ingresos">{plata(f.ingresosCents)}</td>
       <td data-label="Egresos">{plata(f.egresosCents)}</td>
       <td data-label="Saldo" data-negativo={f.saldoCents < 0 || undefined}><strong>{plata(f.saldoCents)}</strong></td>
     </tr>)}</tbody>
-    <tfoot><tr><th>Total</th><td data-label="Movimientos">{resumen.movimientos.length}</td>
-      <td data-label="Cobros">{plata(resumen.saldo.ingresosCents)}</td>
-      <td data-label="Egresos">{plata(resumen.saldo.egresosCents)}</td>
-      <td data-label="Saldo">{plata(resumen.saldo.saldoCents)}</td></tr></tfoot>
+    <tfoot><tr><th>Total</th><td data-label="Movimientos">{resumen.movimientosArqueo.length}</td>
+      <td data-label="Ingresos">{plata(resumen.saldoArqueo.ingresosCents)}</td>
+      <td data-label="Egresos">{plata(resumen.saldoArqueo.egresosCents)}</td>
+      <td data-label="Saldo">{plata(resumen.saldoArqueo.saldoCents)}</td></tr></tfoot>
   </table>;
 }
 
