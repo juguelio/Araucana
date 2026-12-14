@@ -444,6 +444,20 @@ test("el chofer registra la transferencia en dólares y administración copia lo
   }
 });
 
+test("actualiza un cobro externo sin recargar la orden ni conservar un borrador viejo", async ({ page }) => {
+  await abrir(page);
+  const fila = orden(page, naves.a.name);
+  const selector = fila.getByRole("combobox", { name: `Forma de pago de Ana ${suffix}` });
+  await selector.selectOption("Transferencia");
+  const reserva = await db.reservation.findUniqueOrThrow({ where: { code: pasajeros.ana.code } });
+  await db.payment.create({ data: {
+    reservationId: reserva.id, method: "Efectivo", status: "APPROVED", provider: "MANUAL",
+    amountCents: reserva.totalCents, currency: "ARS"
+  } });
+  await expect(selector).toHaveValue("Efectivo", { timeout: 5_000 });
+  await expect(fila.getByRole("button", { name: "Guardar método" })).toBeDisabled();
+});
+
 test("cargar transferencia conserva el pago aprobado y sus datos", async ({ page }) => {
   const reserva = await db.reservation.findUniqueOrThrow({ where: { code: pasajeros.ana.code } });
   await db.payment.create({ data: {

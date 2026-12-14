@@ -1,3 +1,4 @@
+import { ActualizarReservas } from "@/components/actualizar-reservas";
 import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import type { ReactNode } from "react";
 import { MonedaDelCobro } from "@/components/moneda-del-cobro";
@@ -534,6 +535,7 @@ export default async function AdminReservationsPage({ searchParams }: AdminReser
 
   return (
     <AdminShell title="Reservas" notice={params?.notice} role={user.role}>
+      <ActualizarReservas />
       <div className="reservas-cabecera">
         <form action="/admin/reservas" method="get" className="reservas-buscar" role="search">
           {params?.pageSize ? <input type="hidden" name="pageSize" value={params.pageSize} /> : null}

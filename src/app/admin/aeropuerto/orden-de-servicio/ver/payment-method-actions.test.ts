@@ -52,9 +52,16 @@ describe("cobros desde la orden", () => {
   it("sólo edita el método si el personal pidió corregir un pago aprobado", async () => {
     mocks.find.mockResolvedValue({ ...reserva, payment: manual });
     expect(await guardarFormaDePagoAction({ ...input, method: "Transferencia" })).toHaveProperty("error");
-    expect(await guardarFormaDePagoAction({ ...input, operation: "edit", method: "Transferencia" })).toHaveProperty("ok");
+    expect(await guardarFormaDePagoAction({ ...input, operation: "edit", previousMethod: "Efectivo", method: "Transferencia" })).toHaveProperty("ok");
     expect(mocks.update).toHaveBeenCalledWith({ where: { reservationId: "r1" }, data: { method: "Transferencia" } });
     expect(mocks.upsert).not.toHaveBeenCalled();
+  });
+  it("no pisa una corrección hecha en otra PC", async () => {
+    mocks.find.mockResolvedValue({ ...reserva, payment: { ...manual, method: "Tarjeta" } });
+    const result = await guardarFormaDePagoAction({ ...input, operation: "edit", previousMethod: "Efectivo" });
+    expect(result.error).toContain("otra sesión");
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.audit).not.toHaveBeenCalled();
   });
   it.each([null, { ...reserva, totalCents: 0 }, { ...reserva, totalCents: 5 }, { ...reserva, currency: "USD" },
     { ...reserva, payment: { ...manual, provider: "DISABILITY_DOCUMENT" } }])("rechaza cobros que no corresponden", async row => {

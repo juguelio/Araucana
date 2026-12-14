@@ -12,10 +12,21 @@ type Props = Omit<Pago, "method"> & { nombre: string; metodo: string };
 
 export function FormaDePagoEditable({ destino, operation, nombre, metodo, amountCents, currency }: Props) {
   const [pendiente, startTransition] = useTransition();
-  const [estado, setEstado] = useState<{ error?: string; ok?: string } | null>(null);
+  const [resultado, setEstado] = useState<{ error?: string; ok?: string; metodo: string; operation: Pago["operation"] } | null>(null);
+  const estado = resultado?.metodo === metodo && resultado.operation === operation ? resultado : null;
   const [paymentCurrency, setPaymentCurrency] = useState<"ARS" | "USD" | undefined>();
   const [paymentAmount, setPaymentAmount] = useState("");
   const [draft, setDraft] = useState<Pago["method"] | null>(null);
+  // Un cambio remoto invalida sólo el borrador de este pasajero.
+  const firma = JSON.stringify(["code" in destino ? destino.code : destino.reservationId, operation, metodo, amountCents, currency]);
+  const [firmaVista, setFirmaVista] = useState(firma);
+  if (firmaVista !== firma) {
+    setFirmaVista(firma);
+    setDraft(null);
+    setPaymentCurrency(undefined);
+    setPaymentAmount("");
+    if (!estado) setEstado(null);
+  }
   const valor = normalizarMedioDePago(metodo) ?? metodo;
   const elegido = draft ?? valor;
   const registrar = operation === "register";
@@ -43,9 +54,9 @@ export function FormaDePagoEditable({ destino, operation, nombre, metodo, amount
           value={paymentAmount} disabled={pendiente} onChange={event => setPaymentAmount(event.target.value)} />}
         <button type="button" disabled={pendiente || !puedeGuardar}
           onClick={() => startTransition(async () => {
-            const respuesta = await guardarFormaDePagoAction({ destino, operation, amountCents, currency, paymentCurrency, paymentAmountCents: recibido ?? undefined, method: elegido as Pago["method"] });
+            const respuesta = await guardarFormaDePagoAction({ destino, operation, previousMethod: metodo, amountCents, currency, paymentCurrency, paymentAmountCents: recibido ?? undefined, method: elegido as Pago["method"] });
             if (respuesta.ok) setDraft(null);
-            setEstado(respuesta);
+            setEstado({ ...respuesta, metodo: respuesta.ok ? elegido : metodo, operation: respuesta.ok ? "edit" : operation });
           })}>{registrar ? "Registrar cobro" : "Guardar método"}</button>
         {pendiente ? <small role="status">Guardando…</small>
           : estado ? <small role={estado.error ? "alert" : "status"}>{estado.error ?? estado.ok}</small> : null}

@@ -17,7 +17,7 @@ const destino = z.union([
   z.object({ date: z.iso.date(), code: z.string().min(1).max(64) })
 ]);
 const schema = z.object({
-  destino, operation: z.enum(["register", "edit"]), method: z.enum(["", ...MEDIOS_DE_PAGO_NOMBRES]),
+  destino, previousMethod: z.string().optional(), operation: z.enum(["register", "edit"]), method: z.enum(["", ...MEDIOS_DE_PAGO_NOMBRES]),
   amountCents: z.int32().positive(), currency: z.string().min(1).max(8),
   paymentCurrency: collectionCurrency.optional(), paymentAmountCents: z.int32().positive().optional()
 });
@@ -75,6 +75,9 @@ export async function guardarFormaDePagoAction(input: z.input<typeof schema>): P
         });
       } else {
         if (!corregible) return { error: "La reserva no tiene un pago manual que se pueda modificar." };
+        if ((payment?.method?.trim() ?? "") !== parsed.data.previousMethod) {
+          return { error: "La forma de pago cambió en otra sesión. Revisá el pago actualizado antes de corregirlo." };
+        }
         await tx.payment.update({ where: { reservationId: reserva.id }, data: { method: metodo } });
       }
       await recordAudit(tx, {

@@ -1,3 +1,5 @@
+import { firmaDeAvisos } from "@/lib/airport/order-events";
+import { ActualizarReservas } from "./actualizar-reservas";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -194,9 +196,13 @@ export function airportPrintDocument(date: string, block: ServiceOrderBlock, ofi
 
 export function AirportServiceOrders({ openPreview, ...props }: Omit<ServiceOrderSheetProps, "documentoSuelto"> & { openPreview?: boolean }) {
   const { date, blocks } = props;
+  const ids = [...new Set(blocks.flatMap(block => block.passengers.flatMap(p => p.reservationId ? [p.reservationId] : [])))].sort();
+  const hora = 3_600_000;
+  const vence = (Math.floor(Date.now() / hora) + 2) * hora;
   return (
     <ServicePrintSelection key={JSON.stringify([date, blocks.map(block => block.key)])}
       documents={blocks.map(block => airportPrintDocument(date, block))} defaultGrouped={groupAirportPair(blocks)} preview openPreview={openPreview}>
+      {ids.length > 0 && <ActualizarReservas suscripcion={JSON.stringify({ ids, vence, firma: firmaDeAvisos(ids, vence) })} />}
       <ServiceOrderSheet {...props} />
     </ServicePrintSelection>
   );
