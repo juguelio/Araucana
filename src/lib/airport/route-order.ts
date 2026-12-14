@@ -25,6 +25,8 @@ const coordenadasDirectas = <T,>(parada: T): PickupCoords | null => {
 
 /** Aeropuerto Chapelco: origen de los arribos y destino de las partidas. */
 export const AEROPUERTO_CHAPELCO: PickupCoords = { latitude: -40.0753, longitude: -71.1374 };
+// Acceso vehicular frente al edificio de la terminal, sobre el circuito de mano única.
+export const ACCESO_TERMINAL_CHAPELCO: PickupCoords = { latitude: -40.08138, longitude: -71.14305 };
 
 /**
  * Ordena las paradas por cercanía encadenada desde `origen`. Las que no tienen coordenadas van al final,

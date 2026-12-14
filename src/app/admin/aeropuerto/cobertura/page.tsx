@@ -17,7 +17,7 @@ export default async function AirportCoveragePage() {
   return (
     <AdminShell title="Cobertura de aeropuerto" role={user.role}
       action={<Link className="ghost-button" href="/admin/aeropuerto">Volver a aeropuerto</Link>}>
-      <CoverageTabs points={points}>
+      <CoverageTabs points={points} office={officePickup}>
         <section className="plain-card admin-section">
           <CoverageEditor initialCoverage={coverage} />
         </section>

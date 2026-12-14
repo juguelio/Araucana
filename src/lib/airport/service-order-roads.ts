@@ -3,12 +3,11 @@ import { distanceMeters } from "../driver/location";
 import { minimumDistanceOrder } from "./open-route";
 import { airportSearchBounds, airportSearchLocality, normalizePlaceText } from "./place-search-area";
 import { streetNetwork, type RoadStop } from "./road-routing";
-import type { PickupCoords } from "./route-order";
+import { ACCESO_TERMINAL_CHAPELCO, type PickupCoords } from "./route-order";
 import type { ServiceOrderBlock, ServiceOrderPassenger } from "./service-order";
 
 const roads = streetNetwork(network.points, network.segments);
-// Acceso vehicular frente al edificio de la terminal, sobre el circuito de mano única.
-const terminal = roads.snap({ latitude: -40.08138, longitude: -71.14305 })!;
+const terminal = roads.snap(ACCESO_TERMINAL_CHAPELCO)!;
 
 // Referencias de barrio que acompañan al domicilio de la sucursal en las hojas de San Martín.
 const barriosDeLaSucursal = new Set(["calderon", "tiro federal", "centro"]);

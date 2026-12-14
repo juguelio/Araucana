@@ -1,11 +1,13 @@
 "use client";
 
+import type { AirportOfficePickup } from "@/lib/airport/office-pickup";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import { useMemo, useEffect, useRef, useState } from "react";
 import * as L from "leaflet";
 import type { Map as LeafletMap } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import network from "@/lib/airport/data/sma-road-network.json";
+import { ACCESO_TERMINAL_CHAPELCO } from "@/lib/airport/route-order";
 import { streetNetwork } from "@/lib/airport/road-routing";
 import { catalogueLodgings, lodgingDisplayName, municipalLodgingSuggestion } from "@/lib/airport/lodging-catalogue";
 import { normalizePlaceText } from "@/lib/airport/place-search-area";
@@ -19,6 +21,7 @@ const catalogue = catalogueLodgings.map(item => {
 }).sort((a,b) => a.name.localeCompare(b.name, "es"));
 
 const roads = streetNetwork(network.points, network.segments);
+const terminal = roads.snap(ACCESO_TERMINAL_CHAPELCO)!.point;
 const center: [number, number] = [-40.1588, -71.3538];
 const one = "#99400c", both = "#12649a";
 
@@ -55,15 +58,32 @@ function drawRoads(L: typeof import("leaflet"), map: LeafletMap) {
 }
 
 type Props = {
+  office: AirportOfficePickup;
   points: Record<string, PickupPoint>;
   save: (id: string, previous: PickupPoint | null, point: PickupPoint) => Promise<{ error: string | null }>;
 };
 
-export default function InspectionMap({ points, save }: Props) {
+export default function InspectionMap({ points, save, office }: Props) {
   const places = useMemo(() => catalogue.map(p => ({ ...p, point: points[p.id] ?? p.point })), [points]);
   const [draft, setDraft] = useState<PickupPoint>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [expanded, expand] = useState(false);
+  const [panel, showPanel] = useState(false);
+  useEffect(() => {
+    if (!expanded) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") expand(false);
+    }
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("keydown", escape);
+      document.body.style.overflow = previous;
+    };
+  }, [expanded]);
+
   const host = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<LeafletMap>();
   const [query, setQuery] = useState("");
@@ -113,6 +133,30 @@ export default function InspectionMap({ points, save }: Props) {
   }, [map, directions]);
 
   useEffect(() => {
+    if (!map) return;
+    const title = "Aeropuerto de Chapelco · Acceso a la terminal";
+    const icon = L.divIcon({
+      className: "inspection-airport", iconSize: [36, 36],
+      html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5Z"/></svg>'
+    });
+    const marker = L.marker(terminal, { icon, title, bubblingMouseEvents: false }).bindPopup(title).addTo(map);
+    return () => { marker.remove(); };
+  }, [map]);
+
+  useEffect(() => {
+    if (!map || !office.point) return;
+    const label = document.createElement("strong");
+    label.textContent = "Sucursal · " + office.address;
+    const icon = L.divIcon({
+      className: "inspection-office", iconSize: [32, 32],
+      html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 11 12 2l10 9-1.6 1.8L19 11.5V21h-5v-7h-4v7H5v-9.5l-1.4 1.3Z"/></svg>'
+    });
+    const marker = L.marker(office.point, { icon, title: label.textContent, bubblingMouseEvents: false })
+      .bindPopup(label).addTo(map);
+    return () => { marker.remove(); };
+  }, [map, office]);
+
+  useEffect(() => {
     if (!map || !hotels) return;
     const layer = L.layerGroup().addTo(map);
     for (const place of places) {
@@ -120,7 +164,7 @@ export default function InspectionMap({ points, save }: Props) {
       const text = document.createElement("span");
       text.textContent = place.name + " · " + place.address;
       L.circleMarker(place.point, { radius: 6, color: "white", weight: 2, bubblingMouseEvents: false, fillColor: "#702696", fillOpacity: 1 })
-        .bindTooltip(text).on("click", () => { if (!locked) { select(place.id); setMessage(""); } }).addTo(layer);
+        .bindTooltip(text).on("click", () => { if (!locked) { select(place.id); showPanel(true); setMessage(""); } }).addTo(layer);
     }
     return () => { layer.remove(); };
   }, [map, hotels, term, places, locked, selectedId]);
@@ -132,6 +176,7 @@ export default function InspectionMap({ points, save }: Props) {
   useEffect(() => {
     if (!map || !selected || busy) return;
     function move({ latlng }: L.LeafletMouseEvent) {
+      showPanel(true);
       setDraft([latlng.lat, latlng.lng]);
       setMessage("");
     }
@@ -153,23 +198,32 @@ export default function InspectionMap({ points, save }: Props) {
     }).addTo(layer);
     marker.on("dragend", () => {
       const { lat, lng } = marker.getLatLng();
+      showPanel(true);
       setDraft([lat, lng]);
       setMessage("");
     });
     return () => { layer.remove(); };
   }, [map, point, busy]);
 
-  return <section className="plain-card admin-section inspection">
+  return <section className={`plain-card admin-section inspection${expanded ? " inspection-expanded" : ""}`}>
     <h2>Sentidos de circulación y alojamientos</h2>
     <p className="muted">Las flechas muestran la red que usa Araucana para calcular recorridos al {network.updated.slice(0,10).split("-").reverse().join("/")}. Verificá la señalización y la entrada real de cada alojamiento.</p>
-    <div className="inspection-tools">
-      <label><input type="checkbox" checked={directions} onChange={e => showDirections(e.target.checked)} /> Sentidos</label>
-      <strong style={{color:one}}>➜ Mano única</strong><strong style={{color:both}}>↔ Doble mano</strong>
-      <label><input type="checkbox" checked={hotels} onChange={e => showHotels(e.target.checked)} /> <span style={{color:"#702696"}}>● Alojamientos</span></label>
-      <button type="button" className="ghost-button" disabled={locked} onClick={() => { select(undefined); setQuery(""); map?.setView(center,16); }}>Volver al centro</button>
-    </div>
     <div className="inspection-body">
-      <div className="inspection-list">
+      <div className="inspection-list" data-open={panel}>
+        <div className="inspection-tools">
+          <label><input type="checkbox" checked={directions} onChange={e => showDirections(e.target.checked)} /> Sentidos</label>
+          <strong style={{color:one}}>➜ Mano única</strong><strong style={{color:both}}>↔ Doble mano</strong>
+          <label><input type="checkbox" checked={hotels} onChange={e => showHotels(e.target.checked)} /> <span style={{color:"#702696"}}>● Alojamientos</span></label>
+          {office.point && <button type="button" className="ghost-button" onClick={() => {
+            showPanel(false);
+            if (office.point) map?.closePopup().setView(office.point, 18);
+          }}>Ir a la sucursal</button>}
+          <button type="button" className="ghost-button" onClick={() => {
+            showPanel(false);
+            map?.closePopup().setView(terminal, 17);
+          }}>Ir al aeropuerto</button>
+          <button type="button" className="ghost-button" disabled={locked} onClick={() => { select(undefined); setQuery(""); map?.closePopup().setView(center,16); }}>Volver al centro</button>
+        </div>
         <input type="search" aria-label="Buscar alojamiento o dirección" placeholder="Nombre o dirección" value={query} disabled={locked}
           onChange={e => { setQuery(e.target.value); setMessage(""); select(undefined); showHotels(true); }} />
         {!term && !selected && <small>Buscá por nombre o dirección, o tocá un punto violeta del mapa.</small>}
@@ -197,6 +251,14 @@ export default function InspectionMap({ points, save }: Props) {
         </div>}
       </div>
       <div className="inspection-view">
+        <div className="inspection-buttons">
+          <button type="button" className="inspection-panel-toggle" aria-expanded={panel} onClick={() => showPanel(!panel)}>
+            {panel ? "Ver mapa" : "Buscar y editar"}
+          </button>
+          <button type="button" aria-pressed={expanded} onClick={() => expand(!expanded)}>
+            {expanded ? "Salir" : "Pantalla completa"}
+          </button>
+        </div>
         <div className="inspection-map" ref={host} aria-label="Mapa de calles y alojamientos" />
         {(failed || (far && directions)) && <span role="status">{failed ? "No se pudo cargar el mapa de fondo" : "Acercá el mapa para ver los sentidos"}</span>}
       </div>
