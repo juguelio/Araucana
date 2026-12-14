@@ -474,9 +474,12 @@ test("movimientos manuales aparecen en Caja sin modificar las ventas", async ({ 
     await modal.getByLabel("Motivo").fill(tipo + " de prueba");
     await modal.getByRole("button", { name: "Confirmar " + tipo.toLowerCase() }).click();
     await expect(modal).toBeHidden();
+    const fila = page.getByRole("row").filter({ has: page.getByRole("button", { name: /^Caja/ }) });
+    await expect(fila.getByRole("cell").first()).toContainText(tipo === "Ingreso" ? "500,00" : "$ 0,00");
+    await expect(fila.getByRole("cell").last()).toHaveText("—");
   }
   const tabla = page.getByRole("table", { name: "Cobros por servicio y medio de pago" });
-  await tabla.locator("summary").filter({ hasText: "Caja" }).click();
+  await tabla.getByRole("button", { name: /^Caja/ }).click();
   await expect(tabla.getByText("Ingreso de prueba")).toBeVisible();
   await expect(tabla.getByText("Egreso de prueba")).toBeVisible();
   await expect(tabla).toContainText(/ADMIN.*Egreso de prueba/);

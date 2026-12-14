@@ -1,3 +1,4 @@
+import { MovimientosCaja } from "./movimientos-caja";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { etiquetaMedio, medios, type GrupoCaja, type ResumenCaja, type TotalesCobros } from "@/lib/accounting/caja-detalle";
@@ -33,7 +34,7 @@ export function FilaDesplegada({ id, columnas, children }: { id: string; columna
 }
 
 export function Matriz({ caja, resumen, enlace, plata, choferes, desplegado }: Props & {
-  caja?: ReactNode; choferes: boolean; desplegado?: { grupo: string; contenido: ReactNode };
+  caja?: DatosCaja["movimientosCaja"]; choferes: boolean; desplegado?: { grupo: string; contenido: ReactNode };
 }) {
   const grupos = choferes ? resumen.porChofer : resumen.porServicio;
   const conductores = grupos.filter(g => g.tipo === "chofer");
@@ -90,7 +91,7 @@ export function Matriz({ caja, resumen, enlace, plata, choferes, desplegado }: P
         <th scope="col">Total cobrado</th>
       </tr></thead>
       <tbody>{grupos.map(fila)}
-        {!choferes && caja && <tr className={s.filaDesplegada}><td colSpan={columnas.length + 2}>{caja}</td></tr>}
+        {!choferes && caja && <MovimientosCaja filas={caja} moneda={resumen.moneda} columnas={columnas} />}
       </tbody>
       <tfoot>{fila(resumen.total)}</tfoot>
     </table>

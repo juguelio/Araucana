@@ -1,4 +1,3 @@
-import { MovimientosCaja } from "./movimientos-caja";
 import { TurnosCaja } from "./turnos";
 import { CajaOficina } from "./oficina";
 import Link from "next/link";
@@ -118,7 +117,7 @@ export default async function CajaPage({ searchParams }: {
           : <>
             <header className={s.cabecera}><h2>{titulo}</h2><span>Importes en {moneda}</span></header>
             {sinDatos && vista === "servicios" && <p className={s.vacio}>Sin movimientos en este día.</p>}
-            {vista === "medios" ? <Arqueo {...props} /> : <Matriz {...props} caja={<MovimientosCaja filas={datos.movimientosCaja} moneda={moneda} />} choferes={vista === "choferes"}
+            {vista === "medios" ? <Arqueo {...props} /> : <Matriz {...props} caja={datos.movimientosCaja} choferes={vista === "choferes"}
               desplegado={servicioDesplegado && { grupo: servicioDesplegado, contenido: detalleDesplegado }} />}
           </>}
       </section>

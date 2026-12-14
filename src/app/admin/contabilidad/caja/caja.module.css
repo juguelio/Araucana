@@ -292,7 +292,14 @@
 .manual summary strong { margin-left: auto; text-align: right; }
 .manual summary small { display: block; font-weight: 450; color: var(--suave); }
 .manual[open] summary > svg { transform: rotate(180deg); }
-.manual .nota { margin-top: 0; }
+.detalleManual { padding-top: 12px; }
+.detalleManual .nota { margin-top: 0; }
+.abrirCaja {
+  display: inline-flex; align-items: center; gap: 10px; cursor: pointer; padding: 0;
+  border: 0; background: transparent; font: inherit; color: var(--primary-deep); text-align: left;
+}
+.abrirCaja small { display: block; font-weight: 450; color: var(--suave); }
+.abrirCaja[aria-expanded="true"] > svg { transform: rotate(180deg); }
 .registro {
   display: grid; grid-template-columns: auto 1fr 1.5fr auto; gap: 8px 18px;
   padding: 13px 22px; border-top: 1px solid var(--borde); overflow-wrap: anywhere; font-size: 14px;
