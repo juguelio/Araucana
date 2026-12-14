@@ -18,8 +18,8 @@ const fecha = (n: number) => new Date(dia(n) + "T14:00:00-03:00");
 
 test.beforeAll(async () => {
   const passwordHash = await bcrypt.hash(id, 4);
-  await db.user.createMany({ data: ["ADMIN", "ACCOUNTANT", "SECRETARY", "DRIVER", "DRIVER"].map((role, i) => ({
-    role, email: email(String(i)), id: id + i, isActive: true, passwordHash, name: i === 3 ? "Ana Ríos" : i === 4 ? "Julián Soto" : role
+  await db.user.createMany({ data: ["ADMIN", "ACCOUNTANT", "SECRETARY", "DRIVER", "DRIVER", "SUPERADMIN"].map((role, i) => ({
+    role, email: email(String(i)), id: id + i, isActive: true, passwordHash, name: i === 2 ? "Vale" : i === 3 ? "Ana Ríos" : i === 4 ? "Julián Soto" : role
   })) });
   await db.travelRoute.createMany({ data: ["AIRPORT", "SEATED", "CHAPELCO"].map((bookingMode, i) => ({
     id: id + i, slug: id + i, from: i ? "San Martín de los Andes" : "Aeropuerto Chapelco", to: ["San Martín de los Andes", "Villa Traful", "Cerro Chapelco"][i],
@@ -319,6 +319,9 @@ test("el efectivo pasa de un usuario a otro con recuento y constancia de la dife
   await entrar(page, 2);
   await page.goto("/admin/contabilidad/caja");
   const turno = page.getByRole("region", { name: "Cambio de turno" });
+  await turno.getByRole("button", { name: "Tomar caja" }).click();
+  await expect(turno.getByText("Responsable de caja · Vale", { exact: true })).toBeVisible();
+  expect(await db.auditLog.count({ where: { entity: "CASH_HANDOVER", actorId: id + "2", entityId: "oficina-apertura" } })).toBe(1);
   await turno.getByRole("button", { name: "Cerrar caja" }).click();
   const dialog = page.getByRole("dialog", { name: "Cerrar caja" });
   await dialog.getByLabel("Quién recibe la caja").selectOption(id + "0");
@@ -337,8 +340,9 @@ test("el efectivo pasa de un usuario a otro con recuento y constancia de la dife
   await page.goto("/admin/contabilidad/caja");
   const resumen = page.getByRole("region", { name: "Resumen de caja en ARS" });
   const antes = await resumen.innerText();
-  const entrega = turno.locator("article").filter({ hasText: "SECRETARY" });
+  const entrega = turno.locator("article").filter({ hasText: "Vale" });
   await expect(turno.getByRole("heading", { name: "Efectivo estimado en caja" })).toBeVisible();
+  await expect(turno.getByText("Responsable de caja · ADMIN · Recepción pendiente")).toBeVisible();
   await expect(entrega.getByText(/Pendiente de recepción/)).toBeVisible();
   await entrega.getByLabel("Pesos contados (ARS)").fill("12.400");
   await entrega.getByLabel("Dólares contados (USD)").fill("50");
@@ -350,6 +354,12 @@ test("el efectivo pasa de un usuario a otro con recuento y constancia de la dife
   await expect(entrega.getByRole("button")).toHaveCount(0);
   expect(await resumen.innerText()).toBe(antes);
   const fila = await db.cashHandover.findFirstOrThrow({ where: { senderId: id + "2", currency: "ARS" } });
+  await expect(turno.getByText("Responsable de caja · ADMIN", { exact: true })).toBeVisible();
+  const eventos = await db.auditLog.findMany({ where: { entity: "CASH_HANDOVER", entityId: fila.closingId! }, orderBy: { createdAt: "asc" } });
+  expect(eventos).toMatchObject([
+    { action: "CREATE", actorName: "Vale", entityLabel: "Vale → ADMIN" },
+    { action: "CONFIRM", actorId: id + "0", changes: { cashARSCents: { before: 1250000, after: 1240000 }, cashUSDCents: { currency: "USD" } } }
+  ]);
   await expect(turno.locator("strong").first()).toContainText("12.400,00");
   expect(await db.cashHandover.findUniqueOrThrow({ where: { closingId_currency: { closingId: fila.closingId!, currency: "USD" } } }))
     .toMatchObject({ recipientId: id + "0", sentCents: 5000, receivedCents: 5000 });
@@ -380,6 +390,28 @@ test("una entrega anterior en una sola moneda se puede recibir antes del próxim
   await entrega.getByRole("button", { name: "Confirmar recepción" }).click();
   await expect(caja.getByRole("button", { name: "Cerrar caja" })).toBeVisible();
   expect((await db.cashHandover.findUniqueOrThrow({ where: { id: anterior.id } })).receivedCents).toBe(0);
+});
+
+test("cancelar la entrega restituye el responsable y deja un solo evento de auditoría", async ({ page }) => {
+  const cierre = randomUUID();
+  await db.cashHandover.createMany({ data: ["ARS", "USD"].map(currency => ({
+    id: currency === "ARS" ? cierre : randomUUID(), closingId: cierre, currency, sentCents: 0,
+    senderId: id + "0", senderName: "ADMIN", recipientId: id + "2", recipientName: "Vale"
+  })) });
+  await entrar(page);
+  await page.goto("/admin/contabilidad/caja");
+  const turno = page.getByRole("region", { name: "Cambio de turno" });
+  await expect(turno.getByText("Responsable de caja · Vale · Recepción pendiente")).toBeVisible();
+  await turno.getByRole("button", { name: "Cancelar entrega" }).click();
+  await expect(turno.getByText("Responsable de caja · ADMIN", { exact: true })).toBeVisible();
+  expect(await db.auditLog.findMany({ where: { entity: "CASH_HANDOVER", entityId: cierre } })).toMatchObject([
+    { action: "CANCEL", actorId: id + "0", changes: { cashResponsible: { before: "Vale", after: "ADMIN" } } }
+  ]);
+  await page.context().clearCookies();
+  await entrar(page, 5);
+  await page.getByRole("link", { name: "Ver auditoría de caja" }).click();
+  await expect(page.getByLabel("Sección")).toHaveValue("CASH_HANDOVER");
+  await expect(page.getByRole("row").filter({ hasText: "ADMIN canceló la entrega a Vale." })).toContainText("Responsable de caja");
 });
 
 test("secretaría adjunta el PDF al registrar una transferencia y puede sumar otro al mismo cobro", async ({ page }) => {

@@ -24,7 +24,7 @@ export function CerrarCaja({ id, personas }: { id: string; personas: Persona[] }
 }
 
 export function TurnoForm({ id, accion, personas, monedas, volver }: {
-  id: string; accion: "entregar" | "recibir" | "cancelar"; personas?: Persona[]; monedas: string[]; volver?: () => void;
+  id: string; accion: "tomar" | "entregar" | "recibir" | "cancelar"; personas?: Persona[]; monedas: string[]; volver?: () => void;
 }) {
   const [error, action, pending] = useActionState(cambiarTurno, "");
   return <form className="admin-form-grid" onSubmit={event => {
@@ -36,7 +36,7 @@ export function TurnoForm({ id, accion, personas, monedas, volver }: {
     {personas && <label>Quién recibe la caja<select name="recibe" required defaultValue="">
       <option value="">Elegir persona</option>{personas.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
     </select></label>}
-    {accion !== "cancelar" && <>
+    {(accion === "entregar" || accion === "recibir") && <>
       <div className={s.recuento}>{monedas.map(m => <label key={m}>{m === "USD" ? "Dólares" : "Pesos"} contados ({m})
         <input name={m} required inputMode="decimal" placeholder="0,00" autoComplete="off" />
       </label>)}</div>
@@ -46,7 +46,7 @@ export function TurnoForm({ id, accion, personas, monedas, volver }: {
     <div className={s.acciones}>
       {volver && <button className="ghost-button" type="button" onClick={volver} disabled={pending}>Volver</button>}
       <button className={accion === "cancelar" ? "ghost-button" : "button"} disabled={pending}>
-        {accion === "entregar" ? "Confirmar cierre y salir" : accion === "recibir" ? "Confirmar recepción" : "Cancelar entrega"}
+        {accion === "tomar" ? "Tomar caja" : accion === "entregar" ? "Confirmar cierre y salir" : accion === "recibir" ? "Confirmar recepción" : "Cancelar entrega"}
       </button>
     </div>
   </form>;

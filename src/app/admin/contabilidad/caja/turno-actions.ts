@@ -14,6 +14,9 @@ import { closeTravelerSession } from "@/lib/traveler/session";
 import { prisma } from "@/lib/db/prisma";
 import { normalizarImporteDeCobro, parseMoney } from "@/lib/special-trips/data";
 import { monedasEfectivo } from "./efectivo";
+import { recordAudit } from "@/lib/audit/record";
+import type { AuditChanges } from "@/lib/audit/diff";
+import { aperturaCaja, bloquearCaja, responsableCaja } from "./responsable";
 import { rutaCaja } from "./periodo";
 
 const importe = (form: FormData, campo: string) => parseMoney(normalizarImporteDeCobro(String(form.get(campo) ?? "")));
@@ -25,26 +28,48 @@ export async function cambiarTurno(_state: string, form: FormData): Promise<stri
   const accion = form.get("accion");
   const note = String(form.get("nota") ?? "").trim();
   if (note.length > 500) return "La observación admite hasta 500 caracteres.";
+  const nombre = user.name || user.email;
+  if (accion === "tomar") {
+    const error = await prisma.$transaction(async tx => {
+      await bloquearCaja(tx);
+      if ((await responsableCaja(tx)).nombre) return "La caja ya tiene responsable.";
+      if (await tx.cashHandover.count({ where: { receivedAt: null, cancelledAt: null } })) return "Hay una entrega pendiente.";
+      await recordAudit(tx, { actor: user, entity: "CASH_HANDOVER", entityId: aperturaCaja,
+        action: "CREATE", entityLabel: nombre, changes: { cashResponsible: { before: null, after: nombre } }, summary: `${nombre} tomó la caja al iniciar el turno.` });
+      return "";
+    });
+    revalidatePath(rutaCaja);
+    return error;
+  }
   if (accion === "entregar") {
     const recipientId = String(form.get("recibe") ?? "");
     if (!recipientId || recipientId === user.id) return "Elegí otra persona de la oficina.";
     const ars = importe(form, "ARS"), usd = importe(form, "USD");
     if (ars === null || usd === null) return "Ingresá los dos importes contados. Si no hay efectivo de una moneda, ingresá 0.";
     const contado = { ARS: ars, USD: usd };
-    const createdAt = new Date();
     const jar = await cookies();
     const token = jar.get(SESSION_COOKIE_NAME)?.value;
     if (!token) redirect("/login");
     try {
       const ok = await prisma.$transaction(async tx => {
+        await bloquearCaja(tx);
+        const createdAt = new Date();
         const recibe = await tx.user.findFirst({ where: { id: recipientId, isActive: true, role: { in: ["SECRETARY", "ADMIN", "SUPERADMIN"] } },
           select: { name: true, email: true } });
         if (!recibe) return false;
+        const anterior = await responsableCaja(tx);
         await tx.cashHandover.createMany({ data: monedasEfectivo.map(currency => ({
           id: currency === "ARS" ? id : randomUUID(), closingId: id, createdAt, currency,
           senderId: user.id, senderName: user.name || user.email, recipientId, recipientName: recibe.name || recibe.email,
           sentCents: contado[currency], note
         })) });
+        const destinatario = recibe.name || recibe.email;
+        await recordAudit(tx, { actor: user, entity: "CASH_HANDOVER", entityId: id, action: "CREATE",
+          entityLabel: `${nombre} → ${destinatario}`, summary: `${nombre} cerró la caja y la entregó a ${destinatario}. Recepción pendiente.`,
+          changes: { cashResponsible: { before: anterior.nombre ?? nombre, after: destinatario },
+            cashARSCents: { before: null, after: ars, currency: "ARS" },
+            cashUSDCents: { before: null, after: usd, currency: "USD" }, ...(note && { notes: { before: null, after: note } }) }
+        });
         await deleteSessionByToken(token, tx);
         return true;
       });
@@ -61,25 +86,33 @@ export async function cambiarTurno(_state: string, form: FormData): Promise<stri
   if (accion !== "recibir" && accion !== "cancelar") return "Acción de turno inválida.";
   const titular = accion === "recibir" ? { recipientId: user.id } : { senderId: user.id };
   const pendiente = { ...titular, receivedAt: null, cancelledAt: null };
-  const entregas = await prisma.cashHandover.findMany({ where: { ...pendiente, OR: [{ closingId: id }, { id, closingId: null }] } });
-  if (!entregas.length) return "La entrega ya no está pendiente para tu usuario.";
-  const cambios = [];
-  const ahora = new Date();
-  for (const entrega of entregas) {
-    const recibido = importe(form, entrega.currency);
-    if (accion === "recibir" && recibido === null) return "Ingresá el efectivo contado en cada moneda, incluso si es cero.";
-    if (accion === "recibir" && recibido !== entrega.sentCents && !note) return "Explicá la diferencia entre el efectivo entregado y el recibido.";
-    cambios.push(prisma.cashHandover.update({
-      where: { id: entrega.id, ...pendiente },
-      data: accion === "cancelar" ? { cancelledAt: ahora } : { receivedAt: ahora, receivedCents: recibido, receivingNote: note }
-    }));
-  }
-  try {
-    await prisma.$transaction(cambios);
-  } catch (error) {
-    if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2025") throw error;
-    return "La entrega cambió. Revisá el estado de caja.";
-  }
+  const error = await prisma.$transaction(async tx => {
+    await bloquearCaja(tx);
+    const entregas = await tx.cashHandover.findMany({ where: { ...pendiente, OR: [{ closingId: id }, { id, closingId: null }] } });
+    if (!entregas.length) return "La entrega ya no está pendiente para tu usuario.";
+    const recuentos = entregas.map(entrega => ({ entrega, recibido: importe(form, entrega.currency) }));
+    if (accion === "recibir") {
+      if (recuentos.some(f => f.recibido === null)) return "Ingresá el efectivo contado en cada moneda, incluso si es cero.";
+      if (!note && recuentos.some(f => f.recibido !== f.entrega.sentCents)) return "Explicá la diferencia entre el efectivo entregado y el recibido.";
+    }
+    const ahora = new Date();
+    const changes: AuditChanges = {};
+    for (const { entrega, recibido } of recuentos) {
+      await tx.cashHandover.update({
+        where: { id: entrega.id, ...pendiente },
+        data: accion === "cancelar" ? { cancelledAt: ahora } : { receivedAt: ahora, receivedCents: recibido, receivingNote: note }
+      });
+      if (accion === "recibir") changes[`cash${entrega.currency}Cents`] = { before: entrega.sentCents, after: recibido, currency: entrega.currency };
+    }
+    if (note) changes.notes = { before: null, after: note };
+    const { senderName, recipientName } = entregas[0];
+    if (accion === "cancelar" && entregas[0].closingId) changes.cashResponsible = { before: recipientName, after: senderName };
+    await recordAudit(tx, { actor: user, entity: "CASH_HANDOVER", entityId: id,
+      action: accion === "recibir" ? "CONFIRM" : "CANCEL", entityLabel: `${senderName} → ${recipientName}`, changes,
+      summary: accion === "recibir" ? `${nombre} confirmó la recepción de la entrega de ${senderName}.`
+        : `${nombre} canceló la entrega a ${recipientName}.` });
+    return "";
+  });
   revalidatePath(rutaCaja);
-  return "";
+  return error;
 }

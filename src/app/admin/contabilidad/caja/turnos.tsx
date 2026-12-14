@@ -1,10 +1,12 @@
+import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
 import { createDayPeriod, enHoraArgentina } from "@/lib/accounting/period";
-import { isOfficeRole } from "@/lib/auth/roles";
+import { isOfficeRole, isSuperAdminRole } from "@/lib/auth/roles";
 import s from "./caja.module.css";
 import type { Efectivo } from "./efectivo";
 import { CerrarCaja, TurnoForm } from "./turno-form";
+import { responsableCaja } from "./responsable";
 import { formatearImportes } from "./presentacion";
 
 const hora = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Salta" });
@@ -14,7 +16,8 @@ export async function TurnosCaja({ user, fecha, hoy, efectivo }: { user: { id: s
   const operar = actual && isOfficeRole(user.role);
   const periodo = enHoraArgentina(createDayPeriod(fecha));
   const delDia = { gte: periodo.from, lt: periodo.to };
-  const [entregas, personas] = await Promise.all([
+  const [responsable, entregas, personas] = await Promise.all([
+    responsableCaja(prisma, periodo.to),
     prisma.cashHandover.findMany({
       where: { OR: [{ createdAt: delDia }, { receivedAt: delDia }, { cancelledAt: delDia },
         ...(actual ? [{ receivedAt: null, cancelledAt: null }] : [])] },
@@ -33,7 +36,14 @@ export async function TurnosCaja({ user, fecha, hoy, efectivo }: { user: { id: s
   const pendientes = entregas.some(e => !e.receivedAt && !e.cancelledAt);
   return <section className={s.turno} aria-label="Cambio de turno">
     <header className={s.cabecera}>
-      <h2>{efectivo.desde ? "Efectivo estimado en caja" : "Efectivo del día"}</h2>
+      <div className={s.tituloTurno}>
+        <h2>{efectivo.desde ? "Efectivo estimado en caja" : "Efectivo del día"}</h2>
+        <span className={s.responsable}>Responsable de caja · {responsable.nombre ?? "Sin asignar"}
+          {responsable.pendiente && " · Recepción pendiente"}
+        </span>
+        {isSuperAdminRole(user.role) && <Link className={s.historialTurnos} href="/admin/auditoria?entity=CASH_HANDOVER">Ver auditoría de caja</Link>}
+      </div>
+      {operar && !responsable.nombre && !pendientes && <TurnoForm accion="tomar" id={randomUUID()} monedas={[]} />}
       {operar && !pendientes && personas.length > 0 && <CerrarCaja id={randomUUID()} personas={personas.map(p => ({ id: p.id, nombre: p.name || p.email }))} />}
     </header>
     <div className={s.billetes}>{(["ARS", "USD"] as const).map(m => <div key={m}>
@@ -46,22 +56,24 @@ export async function TurnosCaja({ user, fecha, hoy, efectivo }: { user: { id: s
     {operar && pendientes && <p className={s.nota}>Hay una entrega pendiente de recepción. Completala antes del próximo cierre.</p>}
     {Array.from(grupos, ([clave, filas]) => {
       const e = filas[0];
-      const pendiente = !e.receivedAt && !e.cancelledAt;
+      const recibida = e.receivedAt && e.receivedAt < periodo.to;
+      const cancelada = e.cancelledAt && e.cancelledAt < periodo.to;
+      const pendiente = !recibida && !cancelada;
       filas.sort((a, b) => a.currency.localeCompare(b.currency));
       const monedas = filas.map(f => f.currency);
       return <article key={clave} className={s.entrega}>
         <strong>{e.senderName} → {e.recipientName}</strong>
-        <p>Entrega del {hora.format(e.createdAt)} · {e.cancelledAt ? "Cancelada" : pendiente ? "Pendiente de recepción" : "Recibida"}</p>
+        <p>Entrega del {hora.format(e.createdAt)} · {cancelada ? "Cancelada" : pendiente ? "Pendiente de recepción" : "Recibida"}</p>
         {filas.map(f => {
           const plata = formatearImportes(f.currency);
           return <p key={f.id}><b>{f.currency}</b> · Entregado {plata(f.sentCents)}
-            {f.receivedCents !== null && <> · Recibido {plata(f.receivedCents)}
+            {recibida && f.receivedCents !== null && <> · Recibido {plata(f.receivedCents)}
               {f.receivedCents !== f.sentCents && <> · Diferencia {plata(f.receivedCents - f.sentCents)}</>}</>}
           </p>;
         })}
         {e.note && <p>{e.note}</p>}
-        {e.receivedAt && <p>Recepción del {hora.format(e.receivedAt)}</p>}
-        {e.receivingNote && <p>{e.receivingNote}</p>}
+        {recibida && e.receivedAt && <p>Recepción del {hora.format(e.receivedAt)}</p>}
+        {recibida && e.receivingNote && <p>{e.receivingNote}</p>}
         {operar && pendiente && e.recipientId === user.id && <TurnoForm accion="recibir" id={clave} monedas={monedas} />}
         {operar && pendiente && e.senderId === user.id && <TurnoForm accion="cancelar" id={clave} monedas={monedas} />}
       </article>;

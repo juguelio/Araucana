@@ -29,6 +29,7 @@ export const auditActionLabels: Record<AuditAction, string> = {
 export const auditEntityLabels: Record<AuditEntity, string> = {
   PASSENGER: "Pasajeros del CRM",
   SESSION: "Accesos",
+  CASH_HANDOVER: "Turnos de caja",
   RESERVATION: "Reservas y pagos",
   ACCOUNTING_ENTRY: "Contabilidad",
   USER: "Usuarios",
@@ -65,6 +66,9 @@ export function auditRoleLabel(role: string) {
 
 const fieldLabels: Record<string, string> = {
   status: "Estado",
+  cashResponsible: "Responsable de caja",
+  cashARSCents: "Recuento en pesos",
+  cashUSDCents: "Recuento en dólares",
   totalCents: "Total",
   amountCents: "Importe",
   currency: "Moneda",

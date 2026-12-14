@@ -230,6 +230,9 @@
 }
 
 .turno { clear: both; margin: 0 0 16px; border: 1px solid var(--borde); border-radius: 17px; background: var(--papel); }
+.tituloTurno { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+.historialTurnos { color: var(--primary); font-size: 13px; text-decoration: underline; }
+.responsable { padding: 4px 10px; border-radius: 999px; background: #fae9e4; color: #94271d; font: 700 13px/1.45 var(--body); overflow-wrap: anywhere; }
 .billetes { display: flex; flex-wrap: wrap; gap: 14px 42px; padding: 0 22px 18px; }
 .billetes div { display: grid; gap: 4px; }
 .billetes span { color: var(--suave); font-size: .9rem; }
