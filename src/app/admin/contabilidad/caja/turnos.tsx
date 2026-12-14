@@ -9,7 +9,7 @@ import { isOfficeRole, isSuperAdminRole } from "@/lib/auth/roles";
 import s from "./caja.module.css";
 import type { Efectivo } from "./efectivo";
 import { CerrarCaja, TurnoForm } from "./turno-form";
-import { responsableCaja } from "./responsable";
+import { puedeCerrarCaja, responsableCaja } from "./responsable";
 import { formatearImportes } from "./presentacion";
 
 const hora = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Salta" });
@@ -73,7 +73,9 @@ export async function TurnosCaja({ user, fecha, hoy, efectivo, children }: { chi
       </div>
       {operar && <MovimientoForm key={fecha} fecha={fecha} pendiente={!!pendientes} />}
       {operar && !responsable.nombre && !pendientes && <TurnoForm accion="tomar" id={randomUUID()} monedas={[]} />}
-      {operar && !pendientes && responsable.id === user.id && personas.length > 0 && <CerrarCaja estimado={efectivo.estimado} id={randomUUID()} personas={personas.map(p => ({ id: p.id, nombre: p.name || p.email }))} />}
+      {operar && !pendientes && responsable.id && puedeCerrarCaja(user, responsable.id) && personas.length > 0 && <CerrarCaja
+        responsableId={responsable.id} otroResponsable={responsable.id !== user.id ? responsable.nombre : null}
+        estimado={efectivo.estimado} id={randomUUID()} personas={personas.map(p => ({ id: p.id, nombre: p.name || p.email }))} />}
     </header>
     <div className={s.totales}>
       <section className={s.efectivo} aria-label="Total en efectivo">

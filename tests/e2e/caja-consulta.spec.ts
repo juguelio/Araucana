@@ -615,3 +615,43 @@ test("Caja en vivo avisa a ambos operadores y conserva la carga al cambiar el ef
     await db.cashMovement.deleteMany({ where: { actorId: id + "0", reason: motivo } });
   }
 });
+
+test("administración cierra el turno de otra persona y al cancelar devuelve la caja a su responsable", async ({ page }) => {
+  const previo = randomUUID();
+  await db.cashHandover.createMany({ data: ["ARS", "USD"].map(currency => ({
+    id: randomUUID(), closingId: previo, currency, sentCents: 0, receivedCents: 0, receivedAt: new Date(),
+    senderId: id + "5", senderName: "SUPERADMIN", recipientId: id + "2", recipientName: "Vale"
+  })) });
+  const caja = "/admin/contabilidad/caja";
+  await entrar(page, 5);
+  await page.goto(caja);
+  const cerrar = page.getByRole("button", { name: "Cerrar caja" });
+  await expect(cerrar).toBeVisible();
+  await page.context().clearCookies();
+  await entrar(page);
+  await page.goto(caja);
+  await cerrar.click();
+  const dialogo = page.getByRole("dialog", { name: "Cerrar caja" });
+  await expect(dialogo).toContainText("Vas a cerrar el turno de Vale");
+  await dialogo.getByLabel("Quién recibe la caja").selectOption(id + "5");
+  await dialogo.getByLabel("Pesos contados (ARS)").fill("0");
+  await dialogo.getByLabel("Dólares contados (USD)").fill("0");
+  await dialogo.getByRole("button", { name: "Confirmar cierre y salir" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  sesiones.delete(0);
+  const entrega = await db.cashHandover.findFirstOrThrow({ where: {
+    senderId: id + "0", recipientId: id + "5", currency: "ARS", receivedAt: null, cancelledAt: null
+  } });
+  const where = { entity: "CASH_HANDOVER", entityId: entrega.closingId! };
+  expect(await db.auditLog.findFirstOrThrow({ where: { ...where, action: "CREATE" } })).toMatchObject({
+    actorId: id + "0", actorRole: "ADMIN", changes: { cashResponsible: { before: "Vale", after: "SUPERADMIN" } }
+  });
+  await entrar(page);
+  await page.goto(caja);
+  await expect(cerrar).toHaveCount(0);
+  await page.getByRole("button", { name: "Cancelar entrega" }).click();
+  await expect(page.getByText("Responsable de caja · Vale", { exact: true })).toBeVisible();
+  expect(await db.auditLog.findFirstOrThrow({ where: { ...where, action: "CANCEL" } })).toMatchObject({
+    actorId: id + "0", changes: { cashResponsible: { before: "SUPERADMIN", after: "Vale" } }
+  });
+});

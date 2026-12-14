@@ -19,7 +19,7 @@ import { getAccountingReport } from "@/lib/accounting/service";
 import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { recordAudit } from "@/lib/audit/record";
 import type { AuditChanges } from "@/lib/audit/diff";
-import { aperturaCaja, bloquearCaja, responsableCaja } from "./responsable";
+import { aperturaCaja, bloquearCaja, puedeCerrarCaja, responsableCaja } from "./responsable";
 import { rutaCaja } from "./periodo";
 
 const importe = (form: FormData, campo: string) => parseMoney(normalizarImporteDeCobro(String(form.get(campo) ?? "")));
@@ -68,7 +68,8 @@ export async function cambiarTurno(_state: string, form: FormData): Promise<stri
           select: { name: true, email: true } });
         if (!recibe) return "La persona elegida ya no tiene acceso a la caja.";
         const anterior = await responsableCaja(tx);
-        if (anterior.id !== user.id) return "Solo la persona responsable del turno puede cerrar la caja.";
+        if (!puedeCerrarCaja(user, anterior.id)) return "Solo la persona responsable o un administrador pueden cerrar el turno.";
+        if (form.get("responsableId") !== anterior.id) return "Cambió el responsable de caja. Actualizá la página y revisá el turno.";
         if (await tx.cashHandover.count({ where: { receivedAt: null, cancelledAt: null } }))
           return "Hay una entrega pendiente. Completala antes de cerrar la caja.";
         if (argentinaDateKey(createdAt) !== argentinaDateKey(inicio) ||
@@ -79,8 +80,9 @@ export async function cambiarTurno(_state: string, form: FormData): Promise<stri
           sentCents: contado[currency], note
         })) });
         const destinatario = recibe.name || recibe.email;
+        const turno = anterior.id === user.id ? "la caja" : `la caja del turno de ${anterior.nombre}`;
         await recordAudit(tx, { actor: user, entity: "CASH_HANDOVER", entityId: id, action: "CREATE",
-          entityLabel: `${nombre} → ${destinatario}`, summary: `${nombre} cerró la caja y la entregó a ${destinatario}. Recepción pendiente.`,
+          entityLabel: `${nombre} → ${destinatario}`, summary: `${nombre} cerró ${turno} y la entregó a ${destinatario}. Recepción pendiente.`,
           changes: { cashResponsible: { before: anterior.nombre ?? nombre, after: destinatario },
             cashARSCents: { before: estimado.ARS, after: ars, currency: "ARS" },
             cashUSDCents: { before: estimado.USD, after: usd, currency: "USD" }, ...(note && { notes: { before: null, after: note } }) }
@@ -121,7 +123,10 @@ export async function cambiarTurno(_state: string, form: FormData): Promise<stri
     }
     if (note) changes.notes = { before: null, after: note };
     const { senderName, recipientName } = entregas[0];
-    if (accion === "cancelar" && entregas[0].closingId) changes.cashResponsible = { before: recipientName, after: senderName };
+    if (accion === "cancelar" && entregas[0].closingId) {
+      const restaurado = await responsableCaja(tx);
+      changes.cashResponsible = { before: recipientName, after: restaurado.nombre };
+    }
     await recordAudit(tx, { actor: user, entity: "CASH_HANDOVER", entityId: id,
       action: accion === "recibir" ? "CONFIRM" : "CANCEL", entityLabel: `${senderName} → ${recipientName}`, changes,
       summary: accion === "recibir" ? `${nombre} confirmó la recepción de la entrega de ${senderName}.`

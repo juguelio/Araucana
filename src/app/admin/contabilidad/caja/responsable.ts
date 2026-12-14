@@ -1,27 +1,40 @@
+import { isAdminRole, isOfficeRole } from "@/lib/auth/roles";
 import type { Prisma } from "@prisma/client";
 
 export const aperturaCaja = "oficina-apertura";
+
+export function puedeCerrarCaja(user: { id: string; role: string }, responsableId?: string | null) {
+  return !!responsableId && (isAdminRole(user.role) || (isOfficeRole(user.role) && user.id === responsableId));
+}
 
 // Los cierres completos abarcan ambas monedas. Una entrega antigua de una sola
 // moneda no alcanza para atribuir la responsabilidad de toda la caja.
 export async function responsableCaja(db: Prisma.TransactionClient, hasta?: Date) {
   const createdAt = hasta ? { lt: hasta } : undefined;
   const cierre = await db.cashHandover.findFirst({
-    where: { closingId: { not: null }, currency: "ARS", createdAt },
+    where: { closingId: { not: null }, currency: "ARS", createdAt,
+      OR: [{ cancelledAt: null }, ...(hasta ? [{ cancelledAt: { gte: hasta } }] : [])] },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    select: { senderId: true, recipientId: true, senderName: true, recipientName: true, receivedAt: true, cancelledAt: true }
+    select: { recipientId: true, recipientName: true, receivedAt: true }
   });
   if (cierre) {
-    const cancelado = cierre.cancelledAt && (!hasta || cierre.cancelledAt < hasta);
     const recibido = cierre.receivedAt && (!hasta || cierre.receivedAt < hasta);
-    return { id: cancelado ? cierre.senderId : cierre.recipientId, nombre: cancelado ? cierre.senderName : cierre.recipientName, pendiente: !cancelado && !recibido };
+    return { id: cierre.recipientId, nombre: cierre.recipientName, pendiente: !recibido };
   }
+  // Un cierre cancelado no cambia al responsable, incluso si lo hizo un administrador.
   const apertura = await db.auditLog.findFirst({
     where: { entity: "CASH_HANDOVER", entityId: aperturaCaja, action: "CREATE", createdAt },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: { actorId: true, actorName: true, actorEmail: true }
   });
-  return { id: apertura?.actorId, nombre: apertura?.actorName || apertura?.actorEmail || null, pendiente: false };
+  if (apertura) return { id: apertura.actorId, nombre: apertura.actorName || apertura.actorEmail || null, pendiente: false };
+  // En cajas antiguas sin apertura registrada solo consta quién hizo la primera entrega.
+  const primera = await db.cashHandover.findFirst({
+    where: { closingId: { not: null }, currency: "ARS", createdAt, cancelledAt: { not: null } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { senderId: true, senderName: true }
+  });
+  return { id: primera?.senderId, nombre: primera?.senderName ?? null, pendiente: false };
 }
 
 export async function bloquearCaja(tx: Prisma.TransactionClient) {

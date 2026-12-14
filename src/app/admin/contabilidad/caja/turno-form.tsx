@@ -9,25 +9,28 @@ import s from "./caja.module.css";
 
 type Persona = { id: string; nombre: string };
 
-export function CerrarCaja({ id, personas, estimado }: { estimado: Efectivo; id: string; personas: Persona[] }) {
+type Cierre = { id: string; estimado: Efectivo; responsableId: string; otroResponsable: string | null };
+
+export function CerrarCaja({ personas, ...cierre }: Cierre & { personas: Persona[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titulo = useId();
-  const [inicio, setInicio] = useState<{ id: string; estimado: Efectivo } | null>(null);
+  const [inicio, setInicio] = useState<Cierre | null>(null);
   return <>
     <button className="button" type="button" aria-haspopup="dialog" onClick={() => {
-      setInicio({ id, estimado });
+      setInicio(cierre);
       dialog.current?.showModal();
     }}>Cerrar caja</button>
     <dialog ref={dialog} aria-labelledby={titulo} className={s.dialogo} onClose={() => setInicio(null)}>
       <h2 id={titulo}>Cerrar caja</h2>
+      {inicio?.otroResponsable && <p>Vas a cerrar el turno de <strong>{inicio.otroResponsable}</strong>. El cierre quedará registrado a tu nombre.</p>}
       <p>Contá el efectivo y elegí quién lo recibe. Al confirmar, se cerrará tu sesión.</p>
-      {inicio && <TurnoForm id={inicio.id} accion="entregar" estimado={inicio.estimado} monedas={["ARS", "USD"]} personas={personas} volver={() => dialog.current?.close()} />}
+      {inicio && <TurnoForm id={inicio.id} responsableId={inicio.responsableId} accion="entregar" estimado={inicio.estimado} monedas={["ARS", "USD"]} personas={personas} volver={() => dialog.current?.close()} />}
     </dialog>
   </>;
 }
 
-export function TurnoForm({ id, accion, personas, monedas, volver, estimado }: {
-  estimado?: Efectivo;
+export function TurnoForm({ id, accion, personas, monedas, volver, estimado, responsableId }: {
+  responsableId?: string; estimado?: Efectivo;
   id: string; accion: "tomar" | "entregar" | "recibir" | "cancelar"; personas?: Persona[]; monedas: string[]; volver?: () => void;
 }) {
   const [conteo, contar] = useState<Record<string, string>>({});
@@ -38,6 +41,7 @@ export function TurnoForm({ id, accion, personas, monedas, volver, estimado }: {
     startTransition(() => action(data));
   }}>
     <input type="hidden" name="id" value={id} /><input type="hidden" name="accion" value={accion} />
+    {responsableId && <input type="hidden" name="responsableId" value={responsableId} />}
     {personas && <label>Quién recibe la caja<select name="recibe" required defaultValue="">
       <option value="">Elegir persona</option>{personas.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
     </select></label>}
