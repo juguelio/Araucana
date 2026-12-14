@@ -22,12 +22,21 @@ export async function netoEfectivo(report: Pick<Awaited<ReturnType<typeof getAcc
 
 /** Lo que hay en el cajón: el último recuento más lo movido en efectivo desde ese instante. */
 export async function efectivoEnCaja(periodo: AccountingPeriod, delDia: Efectivo) {
-  const hasta = enHoraArgentina(periodo).to;
+  const { from, to: hasta } = enHoraArgentina(periodo);
   const ultimos = await prisma.cashHandover.findMany({
     where: { closingId: { not: null }, createdAt: { lt: hasta }, OR: [{ cancelledAt: null }, { cancelledAt: { gte: hasta } }] },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 2
   });
-  if (!ultimos.length) return { estimado: delDia, desde: null };
+  // Un recuento ya incluye todos los movimientos manuales anteriores.
+  const movimientos = await prisma.cashMovement.groupBy({
+    by: ["currency"], where: { createdAt: { gte: ultimos[0]?.createdAt ?? from, lt: hasta } },
+    _sum: { amountCents: true }
+  });
+  const manual = { ARS: 0, USD: 0 };
+  for (const { currency, _sum } of movimientos) {
+    if (currency === "ARS" || currency === "USD") manual[currency] = _sum.amountCents ?? 0;
+  }
+  if (!ultimos.length) return { estimado: { ARS: delDia.ARS + manual.ARS, USD: delDia.USD + manual.USD }, desde: null };
   const cierre = ultimos[0].createdAt;
   const estimado: Efectivo = { ARS: 0, USD: 0 };
   for (const fila of ultimos) {
@@ -42,7 +51,7 @@ export async function efectivoEnCaja(periodo: AccountingPeriod, delDia: Efectivo
   const despues = await netoEfectivo(recortado(await getAccountingReport({
     period: createRangePeriod(cierre.toISOString().slice(0, 10), fin.toISOString().slice(0, 10)), cashView: "summary"
   }), cierre, hasta));
-  for (const moneda of monedasEfectivo) estimado[moneda] += despues[moneda];
+  for (const moneda of monedasEfectivo) estimado[moneda] += despues[moneda] + manual[moneda];
   return { estimado, desde: argentinaDateKey(cierre) };
 }
 

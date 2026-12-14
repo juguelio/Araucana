@@ -1,3 +1,4 @@
+import { MovimientoForm } from "./movimiento-form";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
@@ -16,7 +17,7 @@ export async function TurnosCaja({ user, fecha, hoy, efectivo }: { user: { id: s
   const operar = actual && isOfficeRole(user.role);
   const periodo = enHoraArgentina(createDayPeriod(fecha));
   const delDia = { gte: periodo.from, lt: periodo.to };
-  const [responsable, entregas, personas] = await Promise.all([
+  const [responsable, entregas, personas, movimientos] = await Promise.all([
     responsableCaja(prisma, periodo.to),
     prisma.cashHandover.findMany({
       where: { OR: [{ createdAt: delDia }, { receivedAt: delDia }, { cancelledAt: delDia },
@@ -24,7 +25,8 @@ export async function TurnosCaja({ user, fecha, hoy, efectivo }: { user: { id: s
       orderBy: [{ createdAt: "desc" }, { id: "desc" }]
     }),
     operar ? prisma.user.findMany({ where: { id: { not: user.id }, isActive: true, role: { in: ["SECRETARY", "ADMIN", "SUPERADMIN"] } },
-      select: { id: true, name: true, email: true }, orderBy: { name: "asc" } }) : []
+      select: { id: true, name: true, email: true }, orderBy: { name: "asc" } }) : [],
+    prisma.cashMovement.findMany({ where: { createdAt: delDia }, orderBy: { createdAt: "desc" } })
   ]);
   const grupos = new Map<string, typeof entregas>();
   for (const fila of entregas) {
@@ -52,6 +54,18 @@ export async function TurnosCaja({ user, fecha, hoy, efectivo }: { user: { id: s
     <p className={s.nota}>{efectivo.desde
       ? "Último recuento más los movimientos posteriores en efectivo."
       : "Cobros menos egresos en efectivo del día. El primer cierre fija el saldo contado en caja."} Los cobros identificados como recibidos por choferes se incorporan al contar el efectivo entregado en oficina.</p>
+    <div className={s.cabecera}>
+      <h3>Ingresos y egresos de efectivo</h3>
+      {operar && !pendientes && responsable.id === user.id && <MovimientoForm fecha={fecha} />}
+    </div>
+    <p className={s.nota}>Estos movimientos ajustan el efectivo disponible. Las ventas y los gastos se registran por separado.
+      {operar && !pendientes && responsable.id !== user.id && (responsable.id
+        ? " Solo quien tiene la caja puede registrar movimientos." : " Tomá la caja para registrar movimientos.")}
+    </p>
+    {movimientos.map(m => <article className={s.entrega} key={m.id}>
+      <strong>{m.amountCents > 0 ? "Ingreso" : "Egreso"} · {formatearImportes(m.currency)(m.amountCents)}</strong>
+      <p>{m.reason}</p><small>{hora.format(m.createdAt)} · {m.actorName}</small>
+    </article>)}
     {operar && !personas.length && <p className={s.nota}>Hace falta otra cuenta de oficina activa para recibir la caja.</p>}
     {operar && pendientes && <p className={s.nota}>Hay una entrega pendiente de recepción. Completala antes del próximo cierre.</p>}
     {Array.from(grupos, ([clave, filas]) => {

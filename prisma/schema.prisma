@@ -1805,3 +1805,16 @@ model FeedbackImage {
 
   @@index([commentId, id])
 }
+
+/// Entradas y retiros físicos sin venta ni gasto asociado. Un retiro tiene signo negativo.
+model CashMovement {
+  id          String   @id
+  currency    String
+  amountCents Int
+  reason      String
+  actorId     String
+  actorName   String
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}

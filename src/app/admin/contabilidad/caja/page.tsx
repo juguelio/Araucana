@@ -72,6 +72,10 @@ export default async function CajaPage({ searchParams }: {
       </div>
 
       <TurnosCaja user={actor} fecha={fecha} hoy={hoy} efectivo={datos.efectivo} />
+      <nav className={s.monedas} aria-label="Movimientos contables del mes">
+        <Link href={`/admin/contabilidad?month=${rango.mes}&seccion=ingresos`}>Ingresos del mes</Link>
+        <Link href={`/admin/contabilidad?month=${rango.mes}&seccion=egresos`}>Egresos del mes</Link>
+      </nav>
       <section className={s.resumen} aria-label={`Resumen de caja en ${moneda}`}>
         <div className={s.neto}>
           <span><Icono nombre="caja" />Neto de todos los medios <b>{moneda}</b></span>

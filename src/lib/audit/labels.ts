@@ -30,6 +30,7 @@ export const auditEntityLabels: Record<AuditEntity, string> = {
   PASSENGER: "Pasajeros del CRM",
   SESSION: "Accesos",
   CASH_HANDOVER: "Turnos de caja",
+  CASH_MOVEMENT: "Movimientos de efectivo",
   RESERVATION: "Reservas y pagos",
   ACCOUNTING_ENTRY: "Contabilidad",
   USER: "Usuarios",

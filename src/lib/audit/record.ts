@@ -20,7 +20,7 @@ export const auditEntities = [
   // Fichas de agencia/clientes recurrentes: no había entidad para auditarlas (datos fiscales, 7-dic).
   "REFERRAL_AGENCY",
   // Conciliación bancaria: el extracto subido y cada movimiento que se cuelga de una reserva o egreso.
-  "CASH_HANDOVER", "BANK_STATEMENT", "BANK_TRANSACTION", "EMPLOYEE", "FEEDBACK_TICKET"
+  "CASH_HANDOVER", "CASH_MOVEMENT", "BANK_STATEMENT", "BANK_TRANSACTION", "EMPLOYEE", "FEEDBACK_TICKET"
 ] as const;
 export type AuditEntity = (typeof auditEntities)[number];
 

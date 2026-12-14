@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ cashHandover: { findMany: vi.fn() } }));
+const db = vi.hoisted(() => ({ cashMovement: { groupBy: vi.fn() }, cashHandover: { findMany: vi.fn() } }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: db }));
 vi.mock("./cobradores", () => ({ leerCobradores: vi.fn(async () => new Map()) }));
 vi.mock("@/lib/accounting/service", () => ({ getAccountingReport: vi.fn() }));
@@ -18,6 +18,7 @@ const cierre = (over: Record<string, unknown>) => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
+  db.cashMovement.groupBy.mockResolvedValue([]);
   (getAccountingReport as any).mockResolvedValue({ incomes: [], expenses: [] });
 });
 
@@ -60,4 +61,18 @@ describe("efectivoEnCaja", () => {
     expect(estimado).toEqual({ ARS: 11500000, USD: 5500 });
     expect(desde).toBe("2026-12-13");
   });
+});
+
+it("suma aportes y resta retiros desde el cierre hasta el fin del día argentino", async () => {
+  const ultimo = cierre({ sentCents: 10580000 });
+  db.cashHandover.findMany.mockResolvedValue([ultimo]);
+  db.cashMovement.groupBy.mockResolvedValue([
+    { currency: "ARS", _sum: { amountCents: -580000 } },
+    { currency: "USD", _sum: { amountCents: 2000 } }
+  ]);
+  const resultado = await efectivoEnCaja(createDayPeriod("2026-12-14"), { ARS: 0, USD: 0 });
+  expect(resultado.estimado).toEqual({ ARS: 10000000, USD: 2000 });
+  expect(db.cashMovement.groupBy).toHaveBeenCalledWith(expect.objectContaining({
+    where: { createdAt: { gte: ultimo.createdAt, lt: new Date("2026-12-15T03:00:00Z") } }
+  }));
 });
