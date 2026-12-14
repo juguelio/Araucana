@@ -17,6 +17,31 @@
 .imprimir[data-compacta] { font-size: 11px; padding: 5px 7px; gap: 4px; }
 .imprimir:hover, .imprimir:focus-visible { background: var(--primary); color: white; }
 .asignar { background: var(--primary); color: white; }
+.asignar svg { width: 16px; height: 16px; }
 .asignar:hover, .asignar:focus-visible { background: var(--primary-deep); }
-.vuelo { display: grid; gap: 6px; font-weight: 700; }
-.vuelo select { width: 100%; min-height: 42px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 10px; font: inherit; color: var(--ink); background: var(--surface); }
+.vuelos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; }
+.vuelos h3 { grid-column: 1 / -1; margin: 0 0 2px; font-size: 15px; }
+.vuelo {
+  display: flex; align-items: center; gap: 12px; padding: 13px 14px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong);
+  border-radius: 13px; text-align: left; font: inherit; cursor: pointer;
+}
+.vuelo:hover, .vuelos[data-elegido="true"] .vuelo { border-color: var(--primary); background: var(--primary-soft); }
+.vuelo:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.vuelo:disabled { opacity: 1; cursor: default; }
+.vuelo strong { font-size: 17px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.empresa, .horario { display: grid; gap: 4px; min-width: 0; }
+.empresa { flex: 1; overflow-wrap: anywhere; }
+.empresa small { font-size: 12px; color: var(--ink-soft); }
+.horario { justify-items: end; text-align: right; }
+.horario small { padding: 3px 7px; border-radius: 6px; color: #254a7d; background: #e7edfb; font-size: 11px; font-weight: 700; }
+.horario small[data-arribo="true"] { color: #205538; background: #e1f1e7; }
+.vuelo svg { color: var(--ink-soft); flex: none; }
+.vuelos[data-elegido="true"] { grid-template-columns: minmax(0, 1fr); }
+.cambiar { font-size: 13px; font-weight: 700; color: var(--primary-deep); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 760px) {
+  .vuelos { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .vuelo { padding: 10px; gap: 8px; flex-wrap: wrap; }
+  .empresa { flex-basis: 88px; }
+  .cambiar { margin-left: auto; }
+}

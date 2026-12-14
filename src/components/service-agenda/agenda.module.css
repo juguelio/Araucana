@@ -202,8 +202,8 @@
 .driver > summary:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 .driver > summary strong { overflow-wrap: anywhere; }
 .driver > summary svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.driver > summary svg:last-child { margin-left: auto; }
-.driver:not([open]) > summary svg:last-child { transform: rotate(-90deg); }
+.driver > summary > svg:last-child { margin-left: auto; }
+.driver:not([open]) > summary > svg:last-child { transform: rotate(-90deg); }
 .driver > summary > strong + span {
   flex: none; border-radius: 20px; padding: 4px 9px; font-size: 12px; font-weight: 700; background: var(--primary-soft);
 }

@@ -314,7 +314,7 @@ test("en una recorrida con dos trafics, la hoja del chofer se elige por combi", 
   await expect(orden).toContainText(segundo.number);
 });
 
-test("«Por chofer» permite asignar una nave al IN y abrir la hoja IN/OUT", async ({ page }) => {
+test("«Por chofer» permite asignar un vuelo al chofer y abrir la hoja IN/OUT", async ({ page }) => {
   const nombre = `Chofer Lago ${suffix}`;
   const lago = await db.user.create({ data: { email: `lago-${suffix}@example.com`, name: nombre, role: "DRIVER", isActive: true } });
   await db.airportVehicleAssignment.updateMany({ where: { flightId: recorrida[1].id }, data: { driverId: lago.id } });
@@ -324,9 +324,17 @@ test("«Por chofer» permite asignar una nave al IN y abrir la hoja IN/OUT", asy
   const grupo = page.locator(`details[aria-label="${nombre}"]`);
   await expect(grupo.locator(".flight-card")).toHaveCount(2);
   await expect(page.getByText("Recorridas por combi")).toHaveCount(0);
-  await grupo.getByRole("button", { name: `Asignar nave · ${nombre}` }).click();
+  const boton = grupo.getByRole("button", { name: `Asignar vuelo a ${nombre}` });
+  await expect(boton).toHaveText("Asignar");
+  await expect(boton.locator("svg")).toBeVisible();
+  await boton.click();
   const asignar = page.getByRole("dialog", { name: nombre });
-  await asignar.getByRole("combobox", { name: "Vuelo" }).selectOption(arribo.id);
+  const opciones = asignar.getByRole("group", { name: "Vuelo", exact: true });
+  const partida = opciones.getByRole("button", { name: new RegExp(`${vuelos[0].number}.*09:10.*OUT`) });
+  await expect(partida.getByRole("img", { name: "AR" })).toBeVisible();
+  await partida.click();
+  await opciones.getByRole("button", { name: /Cambiar vuelo/ }).click();
+  await opciones.getByRole("button", { name: new RegExp(`${arribo.number}.*22:40.*IN`) }).click();
   await expect(asignar.locator(".flota-resumen")).toContainText(`Trafic Lago ${suffix}`);
   await expect(asignar.locator(".flota-resumen")).toContainText(nombre);
   await asignar.getByRole("button", { name: "Asignar", exact: true }).click();

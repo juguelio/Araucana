@@ -5,7 +5,7 @@ import { aeropuertoLabel, extremoDelVuelo } from "@/lib/airport/airports";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { AirlineBadge } from "@/components/airline-badge";
-import { airlineName } from "@/lib/airport/airlines";
+import { airlineName, flightAirlineCode } from "@/lib/airport/airlines";
 import { combisSugeridas, pasajerosOcupados } from "@/lib/airport/booking";
 import { cargarMiembrosDeRecorridas, cupoDeRecorrida } from "@/lib/airport/recorrida-capacity";
 import { separarVuelosDelTablero, vuelosParaElTablero } from "@/lib/airport/flight-board";
@@ -18,7 +18,7 @@ import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import type { Prisma } from "@prisma/client";
 import { asegurarVuelosRealesDelDia } from "@/lib/airport/freshness";
-import { AsignarNaveChofer } from "./asignar-nave-chofer";
+import { AsignarVueloChofer } from "./asignar-vuelo-chofer";
 import { saveArrivalGroupAction, savePickupStartAction } from "./actions";
 import { ReservarVuelo } from "./reservar-vuelo";
 import { ImprimirInOut, VistasAeropuerto } from "./vistas";
@@ -210,9 +210,13 @@ export default async function AirportPage({ searchParams }: PageProps) {
   ) : [];
   const vuelosParaAsignar = porChofer ? visibles
     .filter(v => !["CANCELLED", "DIVERTED"].includes(v.status))
+    .sort((a, b) => +horaEfectivaDelVuelo(a) - +horaEfectivaDelVuelo(b))
     .map(v => ({
       id: v.id,
-      label: `${horarioVisibleDelVuelo(v)} · ${v.direction === "ARRIVAL" ? "IN" : "OUT"} · ${v.number}`
+      numero: v.number,
+      aerolinea: flightAirlineCode(v),
+      hora: horarioVisibleDelVuelo(v, { indicarEstimada: true }),
+      arribo: v.direction === "ARRIVAL"
     })) : [];
   const pasados = new Set(porChofer ? separarVuelosDelTablero(visibles, ahora).terminados : []);
   const grupo = porChofer && <input type="hidden" name="agrupar" value="chofer" />;
@@ -476,7 +480,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
             const opciones = sinChofer ? vuelosParaAsignar.filter(v => filas.some(f => f.flight.id === v.id)) : vuelosParaAsignar;
             return <DriverGroup key={clave} name={nombre} unassigned={sinChofer} count={`${total} ${total === 1 ? "vuelo" : "vuelos"}`}
               action={<span className="aero-acciones-chofer">
-                <AsignarNaveChofer nombre={nombre} choferId={sinChofer ? undefined : clave}
+                <AsignarVueloChofer nombre={nombre} choferId={sinChofer ? undefined : clave}
                   naveId={navesDelDia.size === 1 ? [...navesDelDia][0] : undefined} vuelos={opciones} />
                 {ordenes.length > 0 && <ImprimirInOut chofer={{ clave, nombre }} fecha={fecha} />}
               </span>}>
