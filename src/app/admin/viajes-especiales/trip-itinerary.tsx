@@ -1,3 +1,4 @@
+import { airport as chapelco, isChapelcoAirport } from "../reservas/nueva/creator-places";
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
 import { useContext, useRef, useState, type ReactNode } from "react";
@@ -8,10 +9,12 @@ import { suggestMunicipalLodgings } from "@/lib/airport/lodging-catalogue";
 import { suggestRouteMapPlaces } from "@/lib/operations/route-map-places";
 import { appendLeg, departureDay, lastDay, linkLegs, tripEnd } from "@/lib/special-trips/itinerary";
 import { MAX_PUBLIC_TRIP_POINTS, MAX_TRAMOS_WEB, MAX_TRIP_POINTS, pointsForLeg, timezones, type Leg, type TripPoint } from "@/lib/special-trips/data";
+import { IconoAvion, IconoPin } from "@/components/route-place-icons";
+import "@/components/private-trip-search.css";
 import styles from "./trip-form.module.css";
 
 type Props = {
-  onConfirmRoute?: (leg: Leg) => boolean;
+  schedule?: (index: number, remove: () => void) => ReactNode;
   isNew: boolean;
   legs: Leg[];
   setLegs: (legs: Leg[]) => void;
@@ -40,7 +43,11 @@ function referenciasLocales(term: string): PlaceSearchOption[] {
   ];
 }
 
-export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDate, endDate, setServiceDate, setEndDate, currency, kilometraje, showDescriptions, publico = false }: Props) {
+// En aeropuerto la primera fila la dibuja el selector de vuelos y aporta la base.
+export function useItineraryRows({ legs, serviceDate, setServiceDate, commit, isNew = true, publico = false, schedule, airport = false, maxDate }: {
+  legs: Leg[]; serviceDate: string; setServiceDate?: Props["setServiceDate"]; commit: (legs: Leg[]) => void; isNew?: boolean; publico?: boolean;
+  schedule?: Props["schedule"]; airport?: boolean; maxDate?: string;
+}) {
   const creator = useContext(BookingRouteFieldsContext);
   const [activePlace, setActivePlace] = useState<string | null>(null);
 
@@ -54,9 +61,105 @@ export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDat
 
   const first = legs[0];
   const hasReturn = legs.at(-1)?.legKind === "return";
-  const limit = publico ? MAX_TRAMOS_WEB : 200;
   const [keys, setKeys] = useState(() => legs.map((_, i) => i));
   const nextKey = useRef(legs.length);
+  function changeLeg(index: number, changes: Partial<Leg>) {
+    commit(legs.map((leg, i) => i === index ? { ...leg, ...changes } : leg));
+  }
+
+  function add(kind: "transfer" | "return") {
+    setActivePlace(null);
+    const index = legs.length - Number(hasReturn);
+    setKeys([...keys.slice(0, index), nextKey.current++, ...keys.slice(index)]);
+    commit(appendLeg(legs, kind));
+  }
+
+  function removeLeg(index: number) {
+    setActivePlace(null);
+    setKeys(keys.filter((_, i) => i !== index));
+    commit(legs.filter((_, i) => i !== index));
+  }
+
+  function place(index: number, field: "origin" | "destination") {
+    const leg = legs[index];
+    const from = field === "origin";
+    const pin = from ? "originPoint" : "destinationPoint";
+    const endpoint = from ? "origen" : "destino";
+    const description = index ? `${endpoint} del recorrido ${index + 1}` : endpoint;
+    return <InlinePlacePicker {...mapPanel(`leg-${index}-${field}`, leg.originMode)} label={from ? "Desde" : airport ? "Hacia" : "Hasta"}
+      airportLabel={schedule && isChapelcoAirport(leg[field]) ? chapelco.name : undefined}
+      value={leg[field]} point={leg[pin]} className="trip-search-field trip-search-place" required={isNew || Boolean(leg.legKind)}
+      locationLabel={`del ${description}`} mapActionLabel={`Ubicar el ${description} en el mapa`}
+      scope={publico ? "shared" : "private"} maxLength={publico ? 300 : 500}
+      routeOptions={publico ? referenciasLocales(leg[field]) : isNew ? creator?.specialPlaceOptions(field, leg[field],
+        from ? leg.destination : leg.origin, serviceDate, !airport && !schedule && legs.length === 1 && !pointsForLeg(first).length) : undefined}
+      placeholder={from ? "Buscar origen" : "Buscar destino"}
+      onCancel={from && index > 0 ? (origin, originPoint) =>
+        changeLeg(index, { origin, originPoint, originMode: originalMode.current }) : undefined}
+      onChange={(name, point) => {
+        if (isNew && !airport && isChapelcoAirport(name)) setActivePlace(null);
+        changeLeg(index, { [field]: name, [pin]: point, ...(from && index > 0 && { originMode: "manual" }) });
+      }} />;
+  }
+
+  const rows = legs.map((leg, index) => {
+    if (airport && index === 0) return null;
+    const outing = leg.legKind === "outing";
+    const back = leg.legKind === "return";
+    const legacy = !isNew && !leg.legKind;
+    const previousDay = index ? legs[index - 1].arrival.slice(0, 10) || departureDay(legs[index - 1]) || serviceDate : "";
+    const change = (patch: Partial<Leg>) => changeLeg(index, patch);
+    const stops = pointsForLeg(leg).length;
+    const stage = !index ? "Ida" : back ? "Vuelta" : `Parada ${index}`;
+    return <div className={`private-trip-row ${styles.itineraryBar}`} role="group" aria-label={`Tramo ${index + 1}`} key={keys[index]}>
+      {place(index, "origin")}
+      {legs.length === 1 && <RouteSwapButton disabled={!first.origin && !first.destination}
+        onClick={() => {
+          setActivePlace(null);
+          change({ origin: first.destination, originPoint: first.destinationPoint,
+            destination: first.origin, destinationPoint: first.originPoint });
+        }} />}
+      {back ? <div className={`trip-search-field ${styles.backTo}`} data-trip-place-control>
+        <span className="trip-search-label">Hasta</span>
+        <span className="trip-search-chip">{schedule && isChapelcoAirport(first.origin)
+          ? <><IconoAvion /><span>{chapelco.name}</span></> : <><IconoPin /><span>{first.origin || "Por definir"}</span></>}</span>
+        <small>Origen de la ida</small>
+      </div> : place(index, "destination")}
+      {schedule?.(index, () => removeLeg(index)) ?? <div className="trip-search-leg-slot">
+        <div className={`trip-search-field trip-search-leg ${styles.schedule}`} onFocusCapture={() => setActivePlace(null)}
+          data-listo={Boolean(departureDay(leg)) || undefined} data-con-cruz={index > 0 || undefined}>
+          <div className={styles.scheduleTitle}>
+            <span className="trip-search-label">{stage} · Salida</span>
+            {index > 0 && !back && <label className={styles.paseo} title={stops ? "Los paseos admiten un único destino" : "Incluye el regreso al origen de este tramo"}>
+              <input type="checkbox" checked={outing} disabled={Boolean(stops)}
+                onChange={event => change({ legKind: event.target.checked ? "outing" : "transfer" })} />
+              Paseo
+            </label>}
+          </div>
+          {index === 0 && !legacy ? <>
+            <TemporalField kind="datetime-local" aria-label="Salida" required initialDate={serviceDate}
+              onPartialDateChange={setServiceDate} value={leg.departure} onValueChange={departure => change({ departure })} />
+            <input type="hidden" name="serviceDate" value={serviceDate} />
+          </> : index === 0 ? <div className={styles.legacySchedule}>
+            <TemporalField label="Fecha de inicio" kind="date" name="serviceDate" required value={serviceDate} onValueChange={setServiceDate} />
+            <TemporalField label="Salida" kind="datetime-local" value={leg.departure} onValueChange={departure => change({ departure })} />
+          </div> : <LegSchedule leg={leg} min={previousDay} max={maxDate} legacy={legacy} change={change} />}
+        </div>
+        {index > 0 && <button type="button" className="trip-search-remove" aria-label={`Quitar tramo ${index + 1}`}
+          onClick={() => removeLeg(index)}>✕</button>}
+      </div>}
+      {index > 0 && (outing || leg.originMode === "manual") && <div className={styles.legNotes}>
+        {outing && <span>↩ Regresa a {leg.origin || "su origen"}</span>}
+        {leg.originMode === "manual" && <button type="button" className={styles.restore}
+          onClick={() => { setActivePlace(null); change({ originMode: "auto" }); }}>Usar origen automático</button>}
+      </div>}
+    </div>;
+  });
+  return { rows, add, changeLeg, keys, mapPanel, setActivePlace, hasReturn };
+}
+
+export function TripItinerary({ schedule, isNew, legs, setLegs, serviceDate, endDate, setServiceDate, setEndDate, currency, kilometraje, showDescriptions, publico = false }: Props) {
+  const limit = publico ? MAX_TRAMOS_WEB : 200;
   const hasPoints = legs.some(leg => pointsForLeg(leg).length);
   const minimumEnd = legs.at(-1)?.legKind ? lastDay(legs) || serviceDate : serviceDate;
 
@@ -72,107 +175,23 @@ export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDat
     setLegs(linkLegs(next));
   }
 
-  function changeLeg(index: number, changes: Partial<Leg>) {
-    commit(legs.map((leg, i) => i === index ? { ...leg, ...changes } : leg));
-  }
-
-  function add(kind: "transfer" | "return") {
-    setActivePlace(null);
-    const index = legs.length - Number(hasReturn);
-    setKeys([...keys.slice(0, index), nextKey.current++, ...keys.slice(index)]);
-    setLegs(appendLeg(legs, kind));
-  }
-
-  function removeLeg(index: number) {
-    setActivePlace(null);
-    setKeys(keys.filter((_, i) => i !== index));
-    commit(legs.filter((_, i) => i !== index));
-  }
-
-  function place(index: number, field: "origin" | "destination") {
-    const leg = legs[index];
-    const from = field === "origin";
-    const pin = from ? "originPoint" : "destinationPoint";
-    const endpoint = from ? "origen" : "destino";
-    const description = index ? `${endpoint} del recorrido ${index + 1}` : endpoint;
-    return <InlinePlacePicker {...mapPanel(`leg-${index}-${field}`, leg.originMode)} label={from ? "Desde" : "Hasta"}
-      value={leg[field]} point={leg[pin]} className="trip-search-field" required={isNew || Boolean(leg.legKind)}
-      locationLabel={`del ${description}`} mapActionLabel={`Ubicar el ${description} en el mapa`}
-      scope={publico ? "shared" : "private"} maxLength={publico ? 300 : 500}
-      routeOptions={publico ? referenciasLocales(leg[field]) : isNew ? creator?.specialPlaceOptions(field, leg[field],
-        from ? leg.destination : leg.origin, serviceDate, Boolean(onConfirmRoute)) : undefined}
-      placeholder="Buscá ciudad, dirección o lugar"
-      onConfirm={index === 0 && onConfirmRoute ? (name, point) => onConfirmRoute({ ...first, [field]: name, [pin]: point }) : undefined}
-      onCancel={from && index > 0 ? (origin, originPoint) =>
-        changeLeg(index, { origin, originPoint, originMode: originalMode.current }) : undefined}
-      onChange={(name, point) => changeLeg(index, { [field]: name, [pin]: point,
-        ...(from && index > 0 && { originMode: "manual" }) })} />;
-  }
+  const { rows, add, changeLeg, keys, mapPanel, setActivePlace, hasReturn } =
+    useItineraryRows({ legs, serviceDate, setServiceDate, commit, isNew, publico, schedule });
 
   return (
-    <section className={styles.itinerary} aria-label="Fechas e itinerario">
-      <div className={`trip-search-bar ${styles.routeCard}`}>
-        {legs.map((leg, index) => {
-          const outing = leg.legKind === "outing";
-          const back = leg.legKind === "return";
-          const legacy = !isNew && !leg.legKind;
-          const previousDay = index ? legs[index - 1].arrival.slice(0, 10) || departureDay(legs[index - 1]) || serviceDate : "";
-          const change = (patch: Partial<Leg>) => changeLeg(index, patch);
-          const stops = pointsForLeg(leg).length;
-          return <div className={styles.leg} role="group" aria-label={`Tramo ${index + 1}`} key={keys[index]}>
-            <div className={styles.legHeader}>
-              <span className={styles.number}>{index + 1}</span>
-              <strong>{!index ? "Ida" : back ? "Vuelta" : "Parada"}</strong>
-              {outing && <span className={styles.returnHint}>↩ Regresa a {leg.origin || "su origen"}</span>}
-              {index > 0 && leg.originMode === "manual" && <button type="button" className={styles.restore}
-                onClick={() => { setActivePlace(null); change({ originMode: "auto" }); }}>Usar origen automático</button>}
-              {index > 0 && <div className={styles.rowActions}>
-                {!back && <label className={styles.paseo} title={stops ? "Los paseos admiten un único destino" : "Incluye el regreso al origen de este tramo"}>
-                  <input type="checkbox" checked={outing} disabled={Boolean(stops)}
-                    onChange={event => change({ legKind: event.target.checked ? "outing" : "transfer" })} />
-                  Paseo
-                </label>}
-                <button type="button" className={styles.remove} aria-label={`Quitar tramo ${index + 1}`}
-                  onClick={() => removeLeg(index)}>×</button>
-              </div>}
-            </div>
-            <div className={styles.itineraryBar} data-legacy={index === 0 && legacy || undefined}>
-              {place(index, "origin")}
-              {legs.length === 1 && <RouteSwapButton disabled={!first.origin && !first.destination}
-                onClick={() => {
-                  setActivePlace(null);
-                  change({ origin: first.destination, originPoint: first.destinationPoint,
-                    destination: first.origin, destinationPoint: first.originPoint });
-                }} />}
-              {back ? <div className={`trip-search-field ${styles.backTo}`} data-trip-place-control>
-                <span className="trip-search-label">Hasta</span>
-                <strong>{first.origin || "Por definir"}</strong>
-                <small>Origen de la ida</small>
-              </div> : place(index, "destination")}
-              {index === 0 && !legacy ? <>
-                <TemporalField className="trip-search-field" label={<span className="trip-search-label">Salida</span>}
-                  kind="datetime-local" aria-label="Salida" required initialDate={serviceDate} onPartialDateChange={setServiceDate}
-                  value={leg.departure} onValueChange={departure => change({ departure })} />
-                <input type="hidden" name="serviceDate" value={serviceDate} />
-              </> : index === 0 ? <>
-                <TemporalField className="trip-search-field" label="Fecha de inicio" kind="date" name="serviceDate"
-                  required value={serviceDate} onValueChange={setServiceDate} />
-                <TemporalField className="trip-search-field" label="Salida" kind="datetime-local" value={leg.departure}
-                  onValueChange={departure => change({ departure })} />
-              </> : <LegSchedule leg={leg} min={previousDay} legacy={legacy} change={change} />}
-            </div>
-          </div>;
-        })}
+    <section className={`trip-search ${styles.itinerary}`} aria-label="Fechas e itinerario">
+      <div className="trip-search-bar private-trip-bar">
+        {rows}
         {kilometraje}
-        <div className={styles.routeFooter}>
-          <TemporalField className={styles.endDate} label="Fecha de fin" kind="date" name="endDate" aria-label="Fecha de fin"
+        <div className="private-trip-tools">
+          {schedule ? <strong>Traslado privado de aeropuerto · Nave exclusiva</strong> : <TemporalField className={styles.endDate} label="Fecha de fin" kind="date" name="endDate" aria-label="Fecha de fin"
             min={minimumEnd || undefined} initialDate={minimumEnd} value={endDate}
-            onValueChange={date => setEndDate(date || tripEnd(legs, serviceDate, ""))} />
-          <div className={styles.legActions}>
-            <button type="button" className="ghost-button" disabled={legs.length >= limit}
+            onValueChange={date => setEndDate(date || tripEnd(legs, serviceDate, ""))} />}
+          <div className="private-trip-actions">
+            <button type="button" className="trip-search-add-return" disabled={legs.length >= limit}
               onClick={() => add("transfer")}><span aria-hidden="true">＋</span> Agregar parada</button>
-            <button type="button" className="ghost-button" disabled={legs.length >= limit || hasReturn}
-              onClick={() => add("return")}><span aria-hidden="true">↩</span> Agregar vuelta</button>
+            {!hasReturn && <button type="button" className="trip-search-add-return" disabled={legs.length >= limit}
+              onClick={() => add("return")}><span aria-hidden="true">+</span> Agregar vuelta</button>}
           </div>
         </div>
         {legs.length >= limit && <small>Podés cargar hasta {limit} tramos.</small>}
@@ -192,7 +211,7 @@ export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDat
         </section>
       ) : null}
 
-      <div className={`plain-card admin-section ${styles.section}`}>
+      {(!schedule || hasPoints) && <div className={`plain-card admin-section ${styles.section}`}>
         <details className={styles.legDetails}>
           <summary>Recorridos, horarios y otras opciones</summary>
           {legs.map((leg, index) => {
@@ -245,24 +264,24 @@ export function TripItinerary({ onConfirmRoute, isNew, legs, setLegs, serviceDat
             </div>;
           })}
         </details>}
-      </div>
+      </div>}
     </section>
   );
 }
 
 // Conservar la hora mientras se vuelve a escribir la fecha, sin inventar medianoche.
-function LegSchedule({ leg, min, legacy, change }: {
-  leg: Leg; min: string; legacy: boolean; change: (patch: Partial<Leg>) => void;
+function LegSchedule({ leg, min, max, legacy, change }: {
+  leg: Leg; min: string; max?: string; legacy: boolean; change: (patch: Partial<Leg>) => void;
 }) {
   const [time, setTime] = useState(leg.departure.slice(11));
   const day = departureDay(leg);
   function update(date: string, hour: string) {
     change({ departure: date && hour ? `${date}T${hour}` : "", departureDate: date && !hour ? date : undefined });
   }
-  return <div className={styles.schedule}>
-    <TemporalField kind="date" label="Fecha" required={!legacy} min={legacy ? undefined : min || undefined}
+  return <div className={styles.dateTime}>
+    <TemporalField kind="date" aria-label="Fecha" required={!legacy} min={legacy ? undefined : min || undefined} max={max}
       initialDate={min} value={day} onValueChange={date => update(date, time)} />
-    <TemporalField kind="time" label="Hora (opcional)" placeholder="A definir" value={time} disabled={!day}
+    <TemporalField kind="time" aria-label="Hora (opcional)" placeholder="Hora opc." value={time} disabled={!day}
       onValueChange={hour => { setTime(hour); update(day, hour); }} />
   </div>;
 }

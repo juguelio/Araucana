@@ -8,7 +8,7 @@ import { prisma } from "@/lib/db/prisma";
 import { TripDriverTable } from "../trip-driver-table";
 import { TripCalendarFilters } from "../calendar-filters";
 import { loadSpecialTripsByDriver, loadSpecialTripsCalendar, readTripCalendarFilters, tripWeekQuery } from "../semana/data";
-import { porChofer, specialTripsPath as base, type TripParams } from "../view";
+import { porChofer, agendaHref, specialTripsPath as base, type TripParams } from "../view";
 import { SpecialTripsViewTabs } from "../view-tabs";
 import { estadosMes, resumenMes, ordenarSalidas } from "./calendar";
 import { tituloMes } from "@/components/service-agenda/calendar";
@@ -78,8 +78,8 @@ export default async function SpecialTripsMonthPage({ searchParams }: { searchPa
       </div>}
       {calendar && <MonthGrid start={month.range.gte} today={today} label={label} singular="viaje" plural="viajes"
         days={calendar.days.map(day => ({ ...day, cards: ordenarSalidas(day.cards).map(trip => ({
-          ...trip, href: `${base}/${trip.id}`,
-          detailHref: trip.plan && `${base}/${trip.id}/detalle?fecha=${day.date}`,
+          ...trip, href: agendaHref(trip),
+          detailHref: trip.reservationCode ? null : trip.plan && `${base}/${trip.id}/detalle?fecha=${day.date}`,
           detail: [trip.hour, trip.title, trip.progress, trip.stage,
             trip.plan ? trip.plan.places.join(" → ") || "Ubicación pendiente" : trip.destination,
             trip.plan && (trip.plan.vehicles.join(", ") || "Sin nave asignada"), trip.status.label].filter(Boolean).join(" · ")

@@ -1,4 +1,3 @@
-import type { Prisma } from "@prisma/client";
 
 /**
  * Viajes especiales de varios días (reunión con Kike, 20-nov): un viaje «del 20 al 26» se carga una
@@ -63,17 +62,17 @@ export function leerRango(desdeRaw: string, hastaRaw: string, aFecha: (raw: stri
 }
 
 /** Viajes que ocupan ese día: salen, siguen afuera o vuelven. */
-export function whereVigenteEn(dia: Date): Prisma.SpecialTripWhereInput {
+export function whereVigenteEn(dia: Date) {
   return { serviceDate: { lte: dia }, OR: [{ serviceDate: dia }, { endDate: { gte: dia } }] };
 }
 
 /** Viajes que tocan algún día de [desde, hastaExclusivo). */
-export function whereSolapa(desde: Date, hastaExclusivo: Date): Prisma.SpecialTripWhereInput {
+export function whereSolapa(desde: Date, hastaExclusivo: Date) {
   return { serviceDate: { lt: hastaExclusivo }, OR: [{ serviceDate: { gte: desde } }, { endDate: { gte: desde } }] };
 }
 
 /** Viajes que todavía no terminaron: salen hoy o después, o están afuera. */
-export function whereNoTerminado(hoy: Date): Prisma.SpecialTripWhereInput {
+export function whereNoTerminado(hoy: Date) {
   return { OR: [{ serviceDate: { gte: hoy } }, { endDate: { gte: hoy } }] };
 }
 

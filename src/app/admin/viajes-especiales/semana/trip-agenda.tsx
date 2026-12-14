@@ -2,7 +2,7 @@ import { AgendaDate } from "@/components/service-agenda/agenda-date";
 import Link from "next/link";
 import { IconoPin } from "@/components/route-place-icons";
 import { fechaUTC } from "@/lib/school-runs/week";
-import { specialTripsPath as base } from "../view";
+import { agendaHref } from "../view";
 import { TripActions } from "../trip-actions";
 import { TripAssignmentButton } from "./trip-assignment-button";
 import type { tripCard } from "./data";
@@ -16,7 +16,7 @@ function TripRow({ trip, date, label }: { trip: Trip; date: string; label: strin
   const { hour, progress, title, destination, vehicles, passengers } = trip;
   return (
     <div className={styles.trip} data-trip={trip.id}>
-      <Link className={styles.tripLink} href={`${base}/${trip.id}`} prefetch={false}>
+      <Link className={styles.tripLink} href={agendaHref(trip)} prefetch={false}>
         <span className={styles.time}>
           {hour ? <time dateTime={hour}>{hour}</time> : <span>Sin horario</span>}
           {progress && <small>{progress}</small>}
@@ -46,9 +46,9 @@ function TripRow({ trip, date, label }: { trip: Trip; date: string; label: strin
           {passengers}
         </span>}
       </span>
-      <TripActions id={trip.id} client={title} version={trip.updatedAt.toISOString()}
+      {trip.reservationCode ? <Link className="ghost-button" href={agendaHref(trip)}>{trip.status.label} · Ver reserva</Link> : <TripActions id={trip.id} client={title} version={trip.updatedAt.toISOString()}
         day={date} status={trip.statusKey} cancellationReason={trip.cancellationReason}
-        subtitle={[trip.range || label, hour, destination].filter(Boolean).join(" · ")} />
+        subtitle={[trip.range || label, hour, destination].filter(Boolean).join(" · ")} />}
     </div>
   );
 }

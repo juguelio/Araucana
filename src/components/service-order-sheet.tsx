@@ -106,6 +106,9 @@ function ServiceOrderSheet({ date, blocks, variante, oficina, documentoSuelto, e
               </h2>
               {accionesDeOrden ? accionesDeOrden(block) : null}
             </div>
+            {block.privateItinerary?.length ? <ol aria-label="Tramos del traslado privado">
+              {block.privateItinerary.map((leg, i) => <li key={i}>{leg}</li>)}
+            </ol> : null}
             <table className="orden-tabla">
               <thead>
                 <tr>

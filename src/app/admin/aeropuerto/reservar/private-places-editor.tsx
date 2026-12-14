@@ -173,7 +173,7 @@ export function PrivatePlacesEditor({ stops, direction, disabled, base, onChange
           setKeys([...keys, key]);
           setMapRow(key);
           onChange([...stops, { destination: "", passengers: 1 }]);
-        }}><span aria-hidden="true">+</span> Agregar parada</button>
+        }}><span aria-hidden="true">+</span> {direction === "ARRIVAL" ? "Agregar bajada" : "Agregar subida"}</button>
       <span>{total} {total === 1 ? "pasajero" : "pasajeros"}</span>
     </div>
   </div>;

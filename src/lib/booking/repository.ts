@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { fullPaymentAmounts, type CollectionCurrency } from "@/lib/payments/currency";
+import { privateItinerarySchema } from "@/lib/airport/private-itinerary";
 import { privateStopsSchema } from "@/lib/airport/private-transfer";
 import { camposHorarioDeVuelo, type HorarioDeVuelo } from "@/lib/airport/effective-time";
 import { airportLocalDay, reliableEstimate } from "@/lib/airport/data-quality";
@@ -202,6 +203,7 @@ type ReservationRecord = {
     updatedAt?: Date;
     isPrivate?: boolean;
     privateStops?: unknown;
+    privateItinerary?: unknown;
     halfFareCount?: number;
     sportsLuggageCount?: number;
     sportsLuggageUnitCents?: number;
@@ -569,7 +571,8 @@ function mapReservation(reservation: ReservationRecord): ReservationDetailDto {
       : null,
     airportDetails: reservation.airportDetails
       ? {
-          ...(airport?.isPrivate && { isPrivate: true, privateStops: privateStopsSchema.parse(airport.privateStops) }),
+          ...(airport?.isPrivate && { isPrivate: true, privateStops: privateStopsSchema.parse(airport.privateStops),
+            ...(airport.privateItinerary != null && { privateItinerary: privateItinerarySchema.parse(airport.privateItinerary) }) }),
           halfFareCount: reservation.airportDetails.halfFareCount ?? 0,
           sportsLuggageCount: reservation.airportDetails.sportsLuggageCount ?? 0,
           sportsLuggageUnitCents: reservation.airportDetails.sportsLuggageUnitCents ?? 0,

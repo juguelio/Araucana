@@ -3,6 +3,7 @@ import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
 import { editedAirportCharges } from "@/lib/airport/leg-quote";
 import { getAirportExtras } from "@/lib/airport/extras-settings";
 import { MAX_SPORTS_LUGGAGE } from "@/lib/airport/extras";
+import { privateItinerarySchema, privateLegs, linkPrivateItinerary } from "@/lib/airport/private-itinerary";
 import { privateDestination, privatePassengerCount, privateStopsSchema } from "@/lib/airport/private-transfer";
 import { z } from "zod";
 import { collectionCurrency, fullPaymentAmounts } from "@/lib/payments/currency";
@@ -463,7 +464,13 @@ export async function manageReservation(code: string, command: ReservationOperat
               passengerCount = privatePassengerCount(stops);
               if (passengerCount > MAX_STORED_PASSENGERS) throw new BookingError("INVALID_PASSENGER_COUNT", "Revisá la cantidad total de pasajeros.");
             }
-            await tx.airportReservationDetails.update({ where: { reservationId: id }, data: { privateStops: stops, pickupAddress: privateDestination(stops) } });
+            const existing = privateStopPlaces && details.privateItinerary ? privateItinerarySchema.parse(details.privateItinerary) : null;
+            const privateItinerary = existing
+              ? privateItinerarySchema.parse(linkPrivateItinerary(details.direction, stops, privateLegs(existing), ""))
+              : undefined;
+            await tx.airportReservationDetails.update({ where: { reservationId: id }, data: {
+              privateStops: stops, pickupAddress: privateDestination(stops), ...(privateItinerary && { privateItinerary })
+            } });
           }
           const cambiaCantidad = passengerCount !== undefined && passengerCount !== reservation.passengerCount;
           if (privada && ((cambiaCantidad && !privateStopCounts) || pickup || pickupName !== undefined)) {

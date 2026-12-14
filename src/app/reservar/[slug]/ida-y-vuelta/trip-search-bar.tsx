@@ -4,14 +4,14 @@ import { BookingRouteFieldsContext } from "@/components/booking-route-panel";
 
 import { horaEfectivaDelVuelo, horarioVisibleDelVuelo } from "@/lib/airport/effective-time";
 import { TemporalField } from "@/components/temporal/temporal-field";
-import { useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import { IconoAvion, IconoPin } from "@/components/route-place-icons";
 import { RouteSwapButton } from "@/components/route-swap-button";
 import { RoutePlacePicker } from "@/components/route-place-picker";
 import Link from "next/link";
-import "./private-trip-search.css";
-import { PrivateAirportChoiceContext, PrivateAirportContext } from "../private-airport-context";
+import "@/components/private-trip-search.css";
+import { PrivateAirportChoiceContext, PrivateAirportContext, PrivateItineraryContext } from "../private-airport-context";
 import { airportLocalDay, avisoItinerario, reliableEstimate } from "@/lib/airport/data-quality";
 import { tramoDeVuelo } from "@/lib/airport/airports";
 import { airlineName } from "@/lib/airport/airlines";
@@ -148,7 +148,7 @@ export type LugarDeOtroServicio = { nombre: string; detalle: string; href: strin
 export function TripSearchBar({
   orden, tramos, routeSlug, confirmarCambio = false,
   onPedirOrden, onConfirmarCambio, onCancelarCambio, onFecha, onVuelo, agregarVuelta, quitarVueltaHref, lugaresExtra,
-  onAbrirVuelos, locale = "es", abrirLaVuelta = false, openFirstFlight = false, unified = false, edicionDeVuelo
+  onAbrirVuelos, locale = "es", abrirLaVuelta = false, openFirstFlight = false, flightOnly, unified = false, edicionDeVuelo
 }: {
   /** Edición administrativa: cada extremo abre el selector que le corresponde. */
   edicionDeVuelo?: { lugar: string; alojamiento: ReactNode; errorDeCarga?: ReactNode; pieDeVuelos?: ReactNode };
@@ -188,11 +188,13 @@ export function TripSearchBar({
    */
   abrirLaVuelta?: boolean;
   openFirstFlight?: boolean;
+  flightOnly?: { remove?: () => void };
 }) {
   const t = (es: string, en: string, pt: string) => locale === "en" ? en : locale === "pt" ? pt : es;
   const id = useId();
   const privateCheckout = useContext(PrivateAirportContext);
   const routeFields = useContext(BookingRouteFieldsContext);
+  const itinerary = useContext(PrivateItineraryContext);
   const privateChoice = useContext(PrivateAirportChoiceContext);
   const raiz = useRef<HTMLDivElement>(null);
   const initialLeg = abrirLaVuelta ? tramos[1] : openFirstFlight ? tramos[0] : undefined;
@@ -225,11 +227,14 @@ export function TripSearchBar({
    */
   const lugaresFijos = !onPedirOrden && !lugaresExtra;
   const editandoVuelo = Boolean(edicionDeVuelo);
+  const soloVuelo = Boolean(flightOnly);
 
   // Al cerrar el panel, los controles de abajo se mueven. Esperar al clic permite activarlos con ese mismo toque.
   useEffect(() => {
     if (!abierto) return;
     function afuera(event: MouseEvent) {
+      if (soloVuelo && event.target instanceof Element && event.target.closest('[role="option"]') &&
+        event.target.closest(".private-trip-row") === raiz.current?.closest(".private-trip-row")) return;
       if (!editandoVuelo && raiz.current && !raiz.current.contains(event.target as Node)) setAbierto(null);
     }
     function tecla(event: KeyboardEvent) {
@@ -245,7 +250,7 @@ export function TripSearchBar({
       document.removeEventListener("click", afuera, true);
       document.removeEventListener("keydown", tecla);
     };
-  }, [abierto, editandoVuelo]);
+  }, [abierto, editandoVuelo, soloVuelo]);
 
   // Al abrir un panel, el foco va a lo que está elegido (o a lo primero), para seguir con el teclado.
   useEffect(() => {
@@ -254,8 +259,8 @@ export function TripSearchBar({
     const firstInput = abierto.startsWith("paradas-") ? panel?.querySelector<HTMLElement>('input:not([type="hidden"]):not([disabled])') : null;
     const destino = firstInput ?? panel?.querySelector<HTMLElement>("[aria-pressed='true'], [aria-checked='true']") ??
       panel?.querySelector<HTMLElement>("button:not([disabled])");
-    destino?.focus({ preventScroll: !firstInput });
-  }, [abierto]);
+    if (!soloVuelo) destino?.focus({ preventScroll: !firstInput });
+  }, [abierto, soloVuelo]);
 
   // Al pasar solo a la vuelta, la pantalla se acomoda: el casillero de la vuelta arriba y el panel debajo,
   // con el anuncio a la vista (en el celular quedaba tapado por el encabezado del sitio).
@@ -364,7 +369,7 @@ export function TripSearchBar({
         <button
           type="button"
           className="trip-search-field trip-search-leg"
-          data-con-cruz={quitarHref ? "true" : undefined}
+          data-con-cruz={quitarHref || flightOnly?.remove ? "true" : undefined}
           data-campo={tramo.sentido}
           data-abierto={abierto === tramo.sentido || undefined}
           data-listo={Boolean(vuelo) || undefined}
@@ -387,6 +392,7 @@ export function TripSearchBar({
           </span>
         </button>
         {/* La cruz es hermana del botón (no puede ir adentro de otro botón). */}
+        {flightOnly?.remove && <button type="button" className="trip-search-remove" aria-label="Quitar vuelta" onClick={flightOnly.remove}>✕</button>}
         {quitarHref ? (
           <Link
             href={quitarHref}
@@ -558,7 +564,7 @@ export function TripSearchBar({
                     {vuelo.source === "ITINERARIO" ? <small>{avisoItinerario}</small> : null}
                   </span>
                   <span className="trip-search-flight-seats">
-                    {elegido ? "✓ Elegido" : privateCheckout || vuelo.available === null ? "Elegir vuelo" : `${vuelo.available} ${vuelo.available === 1 ? "lugar" : "lugares"}`}
+                    {elegido ? "✓ Elegido" : flightOnly || privateCheckout || vuelo.available === null ? "Elegir vuelo" : `${vuelo.available} ${vuelo.available === 1 ? "lugar" : "lugares"}`}
                   </span>
                 </button>
               );
@@ -598,7 +604,7 @@ export function TripSearchBar({
       </span>
     </>;
     if (aeropuerto && routeFields) {
-      return routeFields.airportField({ side: campo === "desde" ? "from" : "to", stop: privateCheckout?.firstStop(indice),
+      return routeFields.airportField({ side: campo === "desde" ? "from" : "to", stop: privateCheckout?.firstStop(indice, tramo.sentido),
         open: abierto === campo, onOpenChange: openAirportField, children: contenido });
     }
     if (aeropuerto) return <div className="trip-search-field trip-search-place" data-fijo="true" data-campo={campo}>{contenido}</div>;
@@ -615,24 +621,33 @@ export function TripSearchBar({
   const tituloParadas = tramoPrivado ? `${tramoPrivado.etapa} · ${tramoPrivado.sentido === "ARRIVAL" ? "Dónde bajan" : "Dónde se buscan"}` : "";
 
   return (
-    <div className="trip-search" ref={raiz}>
-      {privateCheckout ? (
+    <div className="trip-search" ref={raiz} data-flight-only={flightOnly ? true : undefined}>
+      {flightOnly ? campoTramo(tramos[0]) : privateCheckout ? (
         <div className="trip-search-bar private-trip-bar" data-tramos={tramos.length}>
           {tramos.map((tramo, i) => (
-            <div key={tramo.sentido} className="private-trip-row" data-private-leg={i === 0 ? "ida" : "vuelta"}>
-              <div className="trip-search-places-row">
-                {lugarPrivado("desde", tramo, i)}
-                {i === 0 && botonInvertir()}
-                {lugarPrivado("hacia", tramo, i)}
+            <Fragment key={tramo.sentido}>
+              <div className="private-trip-row" data-private-leg={i === 0 ? "ida" : "vuelta"}>
+                <div className="trip-search-places-row">
+                  {lugarPrivado("desde", tramo, i)}
+                  {i === 0 && botonInvertir()}
+                  {lugarPrivado("hacia", tramo, i)}
+                </div>
+                {campoTramo(tramo, i === 1 ? quitarVueltaHref : undefined)}
               </div>
-              {campoTramo(tramo, i === 1 ? quitarVueltaHref : undefined)}
-            </div>
+              {i === 0 && itinerary?.rows}
+            </Fragment>
           ))}
           <div className="private-trip-tools">
             {privateChoice}
-            {tramos.length === 1 && agregarVuelta && <Link className="trip-search-add-return" scroll={false} href={agregarVuelta.href}>
-              <span aria-hidden="true">+</span> Agregar vuelta
-            </Link>}
+            <div className="private-trip-actions">
+              {itinerary && <button type="button" className="trip-search-add-return" disabled={itinerary.full}
+                onClick={() => { setAbierto(null); setRecienPaso(null); itinerary.add(); }}>
+                <span aria-hidden="true">+</span> Agregar parada
+              </button>}
+              {tramos.length === 1 && agregarVuelta && <Link className="trip-search-add-return" scroll={false} href={agregarVuelta.href}>
+                <span aria-hidden="true">+</span> Agregar vuelta
+              </Link>}
+            </div>
           </div>
         </div>
       ) : (
@@ -666,7 +681,7 @@ export function TripSearchBar({
       {abierto && !(privateCheckout && (abierto === "desde" || abierto === "hacia")) && !confirmarCambio && (indicePrivado < 0 || tramoPrivado) ? (
         <div
           // La clave cambia con el campo: al pasar de la ida a la vuelta el panel vuelve a entrar, con su animación.
-          key={abierto}
+          key={`panel-${abierto}`}
           className="trip-search-panel" data-temporal-overlay-root
           id={panelId}
           role="group"

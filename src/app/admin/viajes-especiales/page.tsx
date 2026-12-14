@@ -24,7 +24,7 @@ import { OrdenOculto } from "@/components/admin-list/encabezado-ordenable";
 import { Paginador } from "@/components/admin-list/paginador";
 import { alternarOrden, flechaDeOrden, leerOrden, type OrdenDeListado } from "@/lib/admin/list-order";
 import { agruparPorChofer, sinChofer } from "./por-chofer";
-import { listadoHref, listadoQuery, porChofer, specialTripsPath as base, type TripParams } from "./view";
+import { listadoHref, listadoQuery, porChofer, agendaHref, specialTripsPath as base, type TripParams } from "./view";
 import { SpecialTripsViewTabs } from "./view-tabs";
 import "./listado.css";
 
@@ -38,8 +38,8 @@ type Columna = (typeof COLUMNAS)[number];
 const ETIQUETAS: Record<Columna, string> = { fecha: "Fecha", cliente: "Cliente", destino: "Destino", pax: "Pasajeros", estado: "Estado" };
 
 /** `orderBy` de Prisma; a igual valor sigue la fecha de la vista y, al final, el id (las páginas no se pisan). */
-function orderByDe({ columna, direccion }: OrdenDeListado<Columna>, porFecha: "asc" | "desc"): Prisma.SpecialTripOrderByWithRelationInput[] {
-  const despues: Prisma.SpecialTripOrderByWithRelationInput[] = [{ serviceDate: porFecha }, { client: "asc" }, { id: "asc" }];
+function orderByDe({ columna, direccion }: OrdenDeListado<Columna>, porFecha: "asc" | "desc"): Prisma.SpecialAgendaOrderByWithRelationInput[] {
+  const despues: Prisma.SpecialAgendaOrderByWithRelationInput[] = [{ serviceDate: porFecha }, { client: "asc" }, { id: "asc" }];
   switch (columna) {
     case "fecha": return [{ serviceDate: direccion }, { startMinutes: { sort: "asc", nulls: "last" } }, { client: "asc" }, { id: "asc" }];
     case "cliente": return [{ client: direccion }, ...despues];
@@ -55,7 +55,7 @@ function pendientesDe(trip: Parameters<typeof tripContactLabel>[0] & {
 }) {
   if (trip.status === "CANCELLED" || trip.status === "COMPLETED") return [];
   return [
-    trip.totalCents === null && trip.billingMode !== "INCLUDED" ? "precio" : null,
+    trip.totalCents === null && !["INCLUDED", "AIRPORT"].includes(trip.billingMode) ? "precio" : null,
     !tripContactLabel(trip) ? "contacto" : null,
     trip.passengers === null ? "pasajeros" : null,
     !Array.isArray(trip.legs) || trip.legs.length === 0 ? "itinerario" : null
@@ -93,7 +93,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
   const condicion = condicionVista(vista, hoy);
   const filtroMes = rangoMes(mes);
   // En AND: la vista y el mes usan su propio OR (un viaje de varios días toca más de un día) y no se pisan con la búsqueda.
-  const where: Prisma.SpecialTripWhereInput = {
+  const where: Prisma.SpecialAgendaWhereInput = {
     AND: [
       filtroMes ? whereSolapa(filtroMes.gte, filtroMes.lt) : condicion.where,
       ...(status ? [{ status }] : []),
@@ -115,8 +115,8 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
   const desdeHoy = !ordenElegido && !filtroMes && (vista === "todos" || vista === "pendientes");
   const page = Math.min(10000, Math.max(1, Number.parseInt(value("pagina"), 10) || 1));
   const skip = (page - 1) * porPagina;
-  function buscar(filtro: Prisma.SpecialTripWhereInput, offset: number, take: number, criterio = orden) {
-    return prisma.specialTrip.findMany({
+  function buscar(filtro: Prisma.SpecialAgendaWhereInput, offset: number, take: number, criterio = orden) {
+    return prisma.specialAgenda.findMany({
       where: filtro, skip: offset, take, orderBy: orderByDe(criterio, porFecha),
       include: { assignments: {
         select: { vehicleId: true, startsAt: true, endsAt: true, driver: byDriver && driverFields, coDriver: byDriver && driverFields },
@@ -130,7 +130,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
     const vigentes = { AND: [where, whereNoTerminado(hoy)] };
     const proximos = await buscar(vigentes, skip, porPagina);
     if (proximos.length === porPagina) return proximos;
-    const saltarPasados = skip && !proximos.length ? Math.max(0, skip - await prisma.specialTrip.count({ where: vigentes })) : 0;
+    const saltarPasados = skip && !proximos.length ? Math.max(0, skip - await prisma.specialAgenda.count({ where: vigentes })) : 0;
     const pasados = await buscar({ AND: [where, condicionVista("pasados", hoy).where] },
       saltarPasados, porPagina - proximos.length, { columna: "fecha", direccion: "desc" });
     return [...proximos, ...pasados];
@@ -138,11 +138,11 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
   const [vehicles, trips, count, dias, agenda, conteos] = await Promise.all([
     prisma.vehicle.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     viajesDePagina(),
-    prisma.specialTrip.count({ where }),
-    prisma.specialTrip.groupBy({ by: ["serviceDate"], _count: { _all: true } }),
-    prisma.specialTripAssignment.findMany({
+    prisma.specialAgenda.count({ where }),
+    prisma.specialAgenda.groupBy({ by: ["serviceDate"], _count: { _all: true } }),
+    prisma.specialAgendaAssignment.findMany({
       where: { startsAt: { lt: endsAt }, endsAt: { gt: startsAt }, trip: { status: { not: "CANCELLED" } }, ...(vehicleId && { vehicleId }) },
-      orderBy: { startsAt: "asc" }, include: { trip: { select: { client: true, status: true } } }
+      orderBy: { startsAt: "asc" }, include: { trip: { select: { id: true, reservationCode: true, client: true, status: true } } }
     }),
     // Los números de las vistas, en una sola consulta: cada count suelto es otro viaje de ida y vuelta a la base.
     prisma.$queryRaw<{ hoy: number; semana: number; pendientes: number; sinnave: number; total: number; pedidosweb: number }[]>`
@@ -152,9 +152,9 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
         count(*) filter (where t.status = 'PENDING')::int as pendientes,
         count(*) filter (where t.status = 'PENDING' and t."notes" like ${PREFIJO_PEDIDO_WEB + "%"})::int as pedidosweb,
         count(*) filter (where t.status = 'CONFIRMED' and coalesce(t."endDate", t."serviceDate") >= ${claveDia(hoy)}::date
-          and not exists (select 1 from "SpecialTripAssignment" a where a."tripId" = t.id))::int as sinnave,
+          and not exists (select 1 from "SpecialAgendaAssignment" a where a."tripId" = t.id))::int as sinnave,
         count(*)::int as total
-      from "SpecialTrip" t`
+      from "SpecialAgenda" t`
   ]);
   const naves = new Map(vehicles.map((v) => [v.id, v.name]));
   const meses = mesesConViajes(dias.map((d) => ({ serviceDate: d.serviceDate, count: d._count._all })));
@@ -309,7 +309,7 @@ export default async function SpecialTripsPage({ searchParams }: { searchParams:
         {vehicles.filter((v) => agenda.some((a) => a.vehicleId === v.id)).map((vehicle) => <section key={vehicle.id}>
           <h3>{vehicle.name}</h3>
           <ul>{agenda.filter((a) => a.vehicleId === vehicle.id).map((a) => <li key={a.id}>
-            <Link href={`${base}/${a.tripId}`}>{a.trip.client}</Link> · {localInput(a.startsAt).replace("T", " ")} → {localInput(a.endsAt).replace("T", " ")} · {duration(a.startsAt, a.endsAt)} · {statuses[a.trip.status as keyof typeof statuses]}
+            <Link href={agendaHref(a.trip)}>{a.trip.client}</Link> · {localInput(a.startsAt).replace("T", " ")} → {localInput(a.endsAt).replace("T", " ")} · {duration(a.startsAt, a.endsAt)} · {statuses[a.trip.status as keyof typeof statuses]}
           </li>)}</ul>
         </section>)}
         {!agenda.length && <p>Sin ocupaciones de naves en esta semana.</p>}

@@ -11,7 +11,7 @@ import { AirportSwapGuard } from "../../aeropuerto/reservar/airport-swap-guard";
 import { AeropuertoAlta } from "../../aeropuerto/reservar/aeropuerto-alta";
 import { NuevaReservaForm } from "./nueva-reserva-form";
 import { CreatorSearch } from "./creator-search";
-import { airport, airportDirection, airportEndpoints, airportGroundBases, baseChoices, creatorHref, farePlace, readCreatorPlace, readPrivateStop, serviceKey, sma, specialAirportRoute } from "./creator-places";
+import { airport, airportDirection, airportEndpoints, airportGroundBases, baseChoices, creatorHref, farePlace, readCreatorPlace, readPrivateStop, serviceKey, sma } from "./creator-places";
 import { OtherServiceForm } from "./other-service-form";
 import { destinosDesde, origenes, serviciosDeRutas, unificarLugares } from "./viaje-utils";
 
@@ -70,10 +70,6 @@ export default async function NewReservationPage({ searchParams }: {
   if (!explicit || explicit === "aeropuerto" || explicit === "especial") {
     from ??= readPrivateStop(rawFrom) ?? readCreatorPlace(rawFrom, airportBases);
     to ??= readPrivateStop(rawTo) ?? readCreatorPlace(rawTo, airportBases);
-  }
-  if (explicit === "especial" && (params.origenEspecial || params.destinoEspecial)) {
-    const places = specialAirportRoute(params.origenEspecial ?? from?.name ?? "", params.destinoEspecial ?? to?.name ?? "");
-    if (places) redirect(creatorHref(new URLSearchParams(params), places, "aeropuerto"));
   }
   if (explicit === "regular" && (from?.kind === "airport" || to?.kind === "airport")) {
     redirect(creatorHref(new URLSearchParams(params), { from, to }, explicit));

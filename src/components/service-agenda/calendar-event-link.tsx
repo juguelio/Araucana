@@ -115,9 +115,9 @@ function EventDetails({ data, onCrewChange, close }: {
   </>;
 }
 
-type EventLinkTarget = { href: string; name: string; detailHref?: string };
+type EventLinkTarget = { href: string; name: string; detailHref?: string | null };
 
-function EventDialog({ href, name, detailHref = href + "/detalle", dismiss }: EventLinkTarget & { dismiss: () => void }) {
+function EventDialog({ href, name, detailHref = href + "/detalle", dismiss }: EventLinkTarget & { detailHref?: string; dismiss: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const assigning = useRef(false);
   // El selector de flota vive en su propio portal. El diálogo nativo debe dejarle el foco.
@@ -177,6 +177,8 @@ export function CalendarEventLink({ href, detailHref, name, title, statusKey, cl
 }) {
   const [open, setOpen] = useState(false);
   const dismiss = useCallback(() => setOpen(false), []);
+  if (detailHref === null) return <Link href={href} prefetch={false} className={className} data-status={statusKey}
+    title={title} aria-label={title}>{children}</Link>;
   return <>
     <Link href={href} prefetch={false} className={className} data-status={statusKey} data-page-dialog={pageDialog || undefined} title={title}
       aria-label={title} aria-haspopup="dialog" scroll={pageDialog ? false : undefined}

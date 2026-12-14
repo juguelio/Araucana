@@ -1,5 +1,6 @@
 generator client {
   provider = "prisma-client-js"
+  previewFeatures = ["views"]
 }
 
 datasource db {
@@ -33,6 +34,8 @@ model User {
   accountingEntries AccountingEntry[]
   chapelcoDuties ChapelcoVehicleDuty[]
   airportDuties AirportVehicleAssignment[]
+  agendaAssignments SpecialAgendaAssignment[] @relation("AgendaDriver")
+  agendaCoAssignments SpecialAgendaAssignment[] @relation("AgendaCoDriver")
   specialTripAssignments SpecialTripAssignment[]
   agencyWidgetMemberships AgencyWidgetMember[]
   specialTripCoAssignments SpecialTripAssignment[] @relation("SpecialTripCoDriver")
@@ -225,6 +228,7 @@ model FuelLoad {
 }
 
 model Vehicle {
+  agendaVehicles SpecialAgendaAssignment[]
   operatedExcursionBookings ExcursionBooking[]
   panelAlerts PanelAlert[]
   fuelLoads   FuelLoad[]
@@ -591,6 +595,8 @@ model AirportReservationDetails {
   surveyCampaignVersion DateTime?
   isPrivate     Boolean @default(false)
   privateStops  Json?
+  /// Recorridos terrestres antes o después del traslado privado, sin sumar pasajeros ni vuelos.
+  privateItinerary Json?
   id            String      @id @default(cuid())
   reservationId String      @unique
   reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
@@ -1882,4 +1888,41 @@ model ReservationEditor {
 
   @@index([reservationId])
   @@index([expiresAt])
+}
+
+/// Lectura de Viajes especiales. Un ida y vuelta privado tiene una sola entrada.
+view SpecialAgenda {
+  id                 String @unique
+  reservationCode    String?
+  serviceDate        DateTime @db.Date
+  endDate            DateTime? @db.Date
+  startMinutes       Int?
+  client             String
+  contact            String?
+  contactName        String?
+  contactPhone       String?
+  passengers         Int?
+  status             String
+  cancellationReason String?
+  notes              String?
+  legs               Json
+  destinationSearch  String
+  billingMode        String
+  totalCents         Int?
+  updatedAt          DateTime
+  assignments        SpecialAgendaAssignment[]
+}
+
+view SpecialAgendaAssignment {
+  id         String @unique
+  tripId     String
+  trip       SpecialAgenda @relation(fields: [tripId], references: [id])
+  vehicleId  String
+  vehicle    Vehicle @relation(fields: [vehicleId], references: [id])
+  driverId   String?
+  driver     User? @relation("AgendaDriver", fields: [driverId], references: [id])
+  coDriverId String?
+  coDriver   User? @relation("AgendaCoDriver", fields: [coDriverId], references: [id])
+  startsAt   DateTime
+  endsAt     DateTime
 }

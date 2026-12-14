@@ -1,4 +1,5 @@
 import { canRegisterManualPayment, canCorrectManualPayment } from "@/lib/booking/admin-price";
+import { privateItinerarySchema, privateLegLabel } from "./private-itinerary";
 import { privateStopsSchema } from "./private-transfer";
 import { prisma } from "@/lib/db/prisma";
 import { butacasParaAeropuerto, rangoDelDia } from "./booking";
@@ -81,7 +82,7 @@ export async function getAirportServiceOrderInputs(
       payment: soloRecorrido ? false : { select: { status: true, method: true, provider: true, amountCents: true, currency: true } },
       airportDetails: {
         select: {
-          id: true, isPrivate: true, privateStops: true, direction: true, flightNumber: true, offlinePickupPending: true,
+          id: true, isPrivate: true, privateStops: true, privateItinerary: !soloRecorrido, direction: true, flightNumber: true, offlinePickupPending: true,
           pickupName: true, pickupAddress: true, pickupNotes: !soloRecorrido, pickupLatitude: true, pickupLongitude: true,
           assignmentId: true, routePosition: true,
           flight: { select: selectVuelo }
@@ -117,6 +118,8 @@ export async function getAirportServiceOrderInputs(
         paymentOperation: canRegisterManualPayment(reserva.status, reserva.totalCents, reserva.payment) ? "register"
           : reserva.totalCents > 0 && canCorrectManualPayment(reserva.status, reserva.payment) ? "edit" : undefined,
         privateOrderId: detalle.isPrivate ? detalle.id : null,
+        privateItinerary: detalle.isPrivate && detalle.privateItinerary
+          ? privateItinerarySchema.parse(detalle.privateItinerary).map(privateLegLabel) : undefined,
         privateStops: detalle.isPrivate ? privateStopsSchema.parse(detalle.privateStops) : undefined,
         // Quién derivó la venta (#109): lo carga el panel y el chofer lo lee en su hoja.
         referredBy: reserva.referredBy,

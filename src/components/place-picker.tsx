@@ -118,9 +118,10 @@ export function PlacePicker({ label, locationLabel, mapActionLabel, value, point
 }
 
 /** El itinerario despliega un solo mapa debajo de los campos del recorrido. */
-export function InlinePlacePicker({ label, locationLabel, mapActionLabel, value, point, onChange, open, onOpenChange, onConfirm, onCancel, routeOptions,
+export function InlinePlacePicker({ airportLabel, label, locationLabel, mapActionLabel, value, point, onChange, open, onOpenChange, onConfirm, onCancel, routeOptions,
   className, placeholder, required, maxLength = 500, scope = "worldwide" }: Omit<PlacePickerProps, "name"> & {
   routeOptions?: PlaceSearchOption[];
+  airportLabel?: string;
   open: boolean; onOpenChange: (open: boolean) => void;
   onConfirm?: (name: string, point?: PickupPoint | null) => void;
   onCancel?: PlacePickerProps["onChange"];
@@ -170,7 +171,7 @@ export function InlinePlacePicker({ label, locationLabel, mapActionLabel, value,
       onBlurCapture={event => {
         if (event.target instanceof HTMLInputElement && !document.getElementById(id)?.contains(event.relatedTarget)) onConfirm?.(value, point);
       }}>
-      <PlaceSearchInput label={label} value={value} hasPoint={Boolean(point)} routeOptions={routeOptions} scope={scope}
+      <PlaceSearchInput airportLabel={airportLabel} label={label} value={value} hasPoint={Boolean(point)} routeOptions={routeOptions} scope={scope}
         onSelect={option => {
           const name = option.label.slice(0, maxLength);
           update(name, option.point, option.approximate);
@@ -179,7 +180,7 @@ export function InlinePlacePicker({ label, locationLabel, mapActionLabel, value,
       <button ref={trigger} type="button" className={styles.pointLink} aria-expanded={open}
         aria-controls={open ? id : undefined} aria-label={open ? `Ocultar mapa ${locationLabel}` : point ? `Editar ubicación ${locationLabel}` : mapActionLabel}
         onClick={() => { if (open) close();
-          else trigger.current?.parentElement?.querySelector("input")?.focus({ preventScroll: true }); }}>{open ? "Ocultar mapa" : point ? "Editar ubicación" : "Ver mapa"}</button>
+          else trigger.current?.parentElement?.querySelector("input")?.focus({ preventScroll: true }); }}>{open ? "Ocultar mapa" : point ? "Editar ubicación" : "Ubicar en el mapa"}</button>
     </div>
     {open && <section id={id} className={styles.inlineMap} aria-label={`Ubicación ${locationLabel}`}>
       <h3>Ubicación {locationLabel}</h3>

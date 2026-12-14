@@ -15,7 +15,7 @@ type MonthEvent = {
   statusKey: string;
   detail: string;
   href: string;
-  detailHref?: string;
+  detailHref?: string | null;
 };
 type MonthDay = { date: string; href: string; cards: MonthEvent[] };
 

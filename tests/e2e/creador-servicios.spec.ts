@@ -244,9 +244,9 @@ test("el mapa busca el destino escrito, permite afinarlo y guarda el punto confi
   const swap = page.getByRole("button", { name: "Invertir origen y destino" });
   const from = page.getByRole("combobox", { name: "Desde", exact: true });
   const [fromBox, toBox, swapBox] = await Promise.all([from.boundingBox(), destination.boundingBox(), swap.boundingBox()]);
-  const centerY = swapBox!.y + swapBox!.height / 2;
-  expect(centerY).toBeGreaterThan(fromBox!.y + fromBox!.height);
-  expect(centerY).toBeLessThan(toBox!.y);
+  const centerX = swapBox!.x + swapBox!.width / 2;
+  expect(centerX).toBeGreaterThan(fromBox!.x + fromBox!.width);
+  expect(centerX).toBeLessThan(toBox!.x);
   await swap.click();
   await expect(from).toHaveValue(muelle.label);
   await expect(destination).toHaveValue(sma.name);
@@ -671,7 +671,7 @@ test("la vuelta sigue la base y el paseo guarda su origen manual y su fecha sin 
   await page.getByRole("link", { name: "Editar viaje", exact: true }).click();
   await expect(row(2).getByLabel("Paseo")).toBeChecked();
   await expect(row(2).getByLabel("Desde")).toHaveValue("Dina Huapi");
-  await expect(row(2).getByLabel("Hora (opcional)")).toHaveValue("");
+  await expect(row(2).getByLabel("Hora (opcional)", { exact: true })).toHaveValue("");
   await expect(row(2).getByLabel("Fecha", { exact: true })).toHaveValue(day(1).split("-").reverse().join("/"));
   await row(2).getByRole("button", { name: "Usar origen automático" }).click();
   await expect(row(2).getByLabel("Desde")).toHaveValue("Bariloche");

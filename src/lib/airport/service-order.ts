@@ -35,6 +35,7 @@ export type ServiceOrderDirection = "ARRIVAL" | "DEPARTURE";
 export type ServiceOrderReservationInput = {
   privateOrderId?: string | null;
   privateStops?: PrivateStop[];
+  privateItinerary?: string[];
   code: string;
   reservationId?: string;
   paymentOperation?: "register" | "edit";
@@ -131,6 +132,7 @@ export type ServiceOrderPassenger = {
 };
 
 export type ServiceOrderBlock = {
+  privateItinerary?: string[];
   roadPath?: [number, number][];
   roadNote?: string;
   privateOrderId?: string | null;
@@ -614,6 +616,7 @@ export function buildServiceOrderBlocks(
     const key = reserva.privateOrderId ? `privada:${reserva.privateOrderId}` : reserva.flight?.id ??
       `sin-vuelo:${direccionDelVuelo(reserva.direction)}:${reserva.flightNumber}`;
     const grupo = grupos.get(key) ?? grupoDeVuelo(key, reserva.flight, reserva.flightNumber, reserva.direction, reserva.privateOrderId);
+    if (reserva.privateOrderId && reserva.privateItinerary?.length) grupo.privateItinerary = reserva.privateItinerary;
     if (reserva.privateStops?.length) {
       grupo.passengers.push(...reserva.privateStops.map((stop, index): ServiceOrderPassenger => ({
         ...pasajero, seats: stop.passengers, lodging: stop.destination, lodgingDetail: null,
@@ -1186,6 +1189,13 @@ export async function buildServiceOrderWorkbook(
       }
     }
 
+    for (const leg of block.privateItinerary ?? []) {
+      sheet.mergeCells(`A${fila}:H${fila}`);
+      const row = sheet.getRow(fila++);
+      row.getCell(1).value = leg;
+      row.getCell(1).alignment = { wrapText: true, vertical: "middle" };
+      row.height = 16 * lineasDeTexto(leg, ANCHOS.reduce((sum, width) => sum + width, 0));
+    }
     const subtotal = sheet.getRow(fila);
     sheet.mergeCells(`A${fila}:E${fila}`);
     const etiquetaSubtotal = subtotal.getCell(1);

@@ -41,3 +41,7 @@ export function enlacesDeVista(active: "listado" | "mes" | "dia", params: TripPa
   const chofer = porChofer(params);
   return { listado: listado(chofer), mes: mes(chofer), porDia: agrupar(false), porChofer: agrupar(true) };
 }
+
+export function agendaHref(trip: { id: string; reservationCode?: string | null }) {
+  return trip.reservationCode ? `/admin/reservas/${trip.reservationCode}` : `${specialTripsPath}/${trip.id}`;
+}

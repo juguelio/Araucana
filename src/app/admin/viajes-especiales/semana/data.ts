@@ -23,15 +23,15 @@ const detail = (count: number) => `${count} ${count === 1 ? "pasajero" : "pasaje
 const canAssign = (status: string) => status === "PENDING" || status === "CONFIRMED";
 
 export function tripCard(trip: {
-  id: string; client: string; status: string; updatedAt: Date; cancellationReason: string | null;
+  id: string; reservationCode?: string | null; client: string; status: string; updatedAt: Date; cancellationReason: string | null;
   destinationSearch: string; passengers: number | null;
 }, vehicles: string[], startTime: string, departure?: Date) {
   return {
-    id: trip.id, title: trip.client, statusKey: trip.status, updatedAt: trip.updatedAt, cancellationReason: trip.cancellationReason,
+    id: trip.id, reservationCode: trip.reservationCode, title: trip.client, statusKey: trip.status, updatedAt: trip.updatedAt, cancellationReason: trip.cancellationReason,
     hour: startTime || (departure ? time.format(departure) : ""),
     destination: trip.destinationSearch.trim().replace(/\s*\n\s*/g, " · "),
     vehicles: [...new Set(vehicles)],
-    needsVehicle: !vehicles.length && canAssign(trip.status),
+    needsVehicle: !trip.reservationCode && !vehicles.length && canAssign(trip.status),
     passengers: trip.passengers === null ? "" : detail(trip.passengers),
     status: {
       label: statuses[trip.status as keyof typeof statuses] ?? trip.status,
@@ -45,7 +45,7 @@ type Filters = ReturnType<typeof readTripCalendarFilters>;
 async function findCalendarTrips(start: string, end: string, { q, status, vehicleId }: Filters, withDrivers: boolean) {
   const weekStart = dayInterval(start).startsAt;
   const weekEnd = dayInterval(end).startsAt;
-  const trips = await prisma.specialTrip.findMany({
+  const trips = await prisma.specialAgenda.findMany({
     where: {
       AND: [
         whereSolapa(dateOnly(start)!, dateOnly(end)!),
@@ -61,7 +61,7 @@ async function findCalendarTrips(start: string, end: string, { q, status, vehicl
     },
     orderBy: [{ serviceDate: "asc" }, { client: "asc" }, { id: "asc" }],
     select: {
-      id: true, client: true, destinationSearch: true, status: true, passengers: true, serviceDate: true, endDate: true, startMinutes: true,
+      id: true, reservationCode: true, client: true, destinationSearch: true, status: true, passengers: true, serviceDate: true, endDate: true, startMinutes: true,
       updatedAt: true, cancellationReason: true, legs: true,
       assignments: {
         where: {
@@ -93,8 +93,8 @@ export async function loadSpecialTripsWeek(start: string, filters: Filters): Pro
   // El endpoint de calendario conserva los siete días y el formato de las tarjetas compartidas.
   return { days: days.map(({ date, href, cards }) => ({
     date, href,
-    cards: cards.map(({ id, title, progress, hour, destination, vehicles, passengers, status }) => ({
-      id, href, title, status,
+    cards: cards.map(({ id, reservationCode, title, progress, hour, destination, vehicles, passengers, status }) => ({
+      id, href: reservationCode ? `/admin/reservas/${reservationCode}` : href, title, status,
       kicker: [progress, hour].filter(Boolean).join(" · "),
       details: [destination, vehicles.join(", ") || "Sin nave asignada", passengers].filter(Boolean)
     }))
@@ -136,7 +136,7 @@ export async function loadSpecialTripsCalendar(dates: string[], filters: Filters
 }
 
 type DriverTrip = {
-  id: string; client: string; status: string; updatedAt: Date; cancellationReason: string | null;
+  id: string; reservationCode?: string | null; client: string; status: string; updatedAt: Date; cancellationReason: string | null;
   vehicles: Set<string>; needsVehicle: boolean; start: Date | null; hora: string;
   plan?: ReturnType<typeof planForDay>;
 };
@@ -163,10 +163,10 @@ export async function loadSpecialTripsByDriver(dates: string[], filters: Filters
         row.ids.add(trip.id);
         if (!row.dias.has(date)) row.dias.set(date, []);
         row.dias.get(date)!.push({
-          id: trip.id, client: trip.client, status: trip.status, vehicles: new Set(items.map(unit => unit.vehicle.name)), start,
+          id: trip.id, reservationCode: trip.reservationCode, client: trip.client, status: trip.status, vehicles: new Set(items.map(unit => unit.vehicle.name)), start,
           updatedAt: trip.updatedAt, cancellationReason: trip.cancellationReason,
           plan: trip.itinerary && planForDay(route, items, true),
-          needsVehicle: !items.length && canAssign(trip.status),
+          needsVehicle: !trip.reservationCode && !items.length && canAssign(trip.status),
           hora: scheduled || route?.departure || (start && start >= midnight ? time.format(start) : "")
         });
       }

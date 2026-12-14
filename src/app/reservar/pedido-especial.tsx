@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { TripItinerary } from "@/app/admin/viajes-especiales/trip-itinerary";
+import { useSpecialAirport } from "@/app/admin/viajes-especiales/special-airport";
+import type { AirportFares } from "@/lib/airport/fares";
 import { emptyLeg, type Leg } from "@/lib/special-trips/data";
-import { pendingDeparture } from "@/lib/special-trips/itinerary";
+import { lastDay, pendingDeparture } from "@/lib/special-trips/itinerary";
 import { cantidadDias } from "@/lib/special-trips/rango";
 import tripStyles from "@/app/admin/viajes-especiales/trip-form.module.css";
 import styles from "./reservar.module.css";
@@ -24,7 +26,7 @@ function fechaLegible(departure: string) {
  * No reserva ni cobra: deja un pedido que la oficina cotiza. Con el interruptor apagado
  * (`PUBLIC_SPECIAL_REQUESTS_ENABLED`) no hay botón para enviarlo: queda el aviso con WhatsApp.
  */
-export function PedidoEspecialForm({ habilitado, initialDate }: { habilitado: boolean; initialDate: string }) {
+export function PedidoEspecialForm({ habilitado, initialDate, fares }: { fares?: AirportFares; habilitado: boolean; initialDate: string }) {
   const [creationId] = useState(() => crypto.randomUUID());
   const [legs, setLegs] = useState<Leg[]>([{ ...emptyLeg, legKind: "transfer" }]);
   const [serviceDate, setServiceDate] = useState(initialDate);
@@ -41,21 +43,31 @@ export function PedidoEspecialForm({ habilitado, initialDate }: { habilitado: bo
     confirmacion.current?.focus({ preventScroll: true });
   }, [enviado]);
 
+  const airport = useSpecialAirport(fares, legs, serviceDate, setLegs, setServiceDate);
+  const flightNotes = airport.transfer?.legs.flatMap(({ direction, date, flight }) => flight
+    ? [`${direction === "ARRIVAL" ? "Llegada a" : "Salida de"} CPC · ${date.split("-").reverse().join("/")} · Vuelo ${flight.number}`] : []) ?? [];
+  const flightInfo = flightNotes.join("\n");
+  const finish = airport.transfer ? lastDay(legs) : endDate;
   const leg = legs[0];
-  const dias = serviceDate ? cantidadDias({ serviceDate: new Date(serviceDate + "T00:00:00Z"), endDate: endDate ? new Date(endDate + "T00:00:00Z") : null }) : 1;
+  const dias = serviceDate ? cantidadDias({ serviceDate: new Date(serviceDate + "T00:00:00Z"), endDate: finish ? new Date(finish + "T00:00:00Z") : null }) : 1;
   const tramo = (item: Leg) => `${item.origin || "…"} → ${item.destination || "…"}${item.legKind === "outing" ? " → " + item.origin : ""}`;
   const salida = (item: Leg) => fechaLegible(item.departure) || pendingDeparture(item);
   const resumenWhatsApp = [
     "Hola, quiero pedir un viaje especial.",
     ...legs.map((item, index) => [legs.length > 1 ? `Tramo ${index + 1}: ${tramo(item)}` : `${tramo(item)}`,
       salida(item)].filter(Boolean).join(" · ")),
-    endDate && `Fin: ${endDate.split("-").reverse().join("/")}`,
+    ...flightNotes,
+    finish && `Fin: ${finish.split("-").reverse().join("/")}`,
     passengers && `Pasajeros: ${passengers}`
   ].filter(Boolean).join("\n");
 
   async function enviar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!habilitado || enviando) return;
+    if (airport.transfer) {
+      if (airport.transfer.error) return setError(airport.transfer.error);
+      if (airport.transfer.legs.some(leg => !leg.flight)) return setError("Elegí el vuelo de cada traslado de aeropuerto.");
+    }
     const form = new FormData(event.currentTarget);
     const value = (name: string) => String(form.get(name) ?? "").trim();
     setError("");
@@ -72,9 +84,9 @@ export function PedidoEspecialForm({ habilitado, initialDate }: { habilitado: bo
             departure: item.departure, arrival: item.arrival, country: item.country,
             points: (item.points ?? []).map(({ name, point, date }) => ({ name, point: point ?? null, date }))
           })),
-          endDate,
+          endDate: finish,
           name: value("name"), phone: value("phone"), email: value("email"),
-          passengers: Number(passengers), notes: value("notes"), website: value("website")
+          passengers: Number(passengers), notes: [flightInfo, value("notes")].filter(Boolean).join("\n"), website: value("website")
         })
       });
       const body = await response.json().catch(() => null);
@@ -99,7 +111,7 @@ export function PedidoEspecialForm({ habilitado, initialDate }: { habilitado: bo
 
   return (
     <form className={styles.pedido} onSubmit={enviar} noValidate={!habilitado}>
-      <TripItinerary publico isNew legs={legs} setLegs={setLegs} serviceDate={serviceDate} endDate={endDate}
+      <TripItinerary publico isNew schedule={airport.schedule} legs={legs} setLegs={airport.update} serviceDate={serviceDate} endDate={endDate}
         setServiceDate={setServiceDate} setEndDate={setEndDate} currency="ARS" showDescriptions={false} />
       <div className="checkout-layout">
         <div className="checkout-main">
@@ -113,7 +125,7 @@ export function PedidoEspecialForm({ habilitado, initialDate }: { habilitado: bo
               <label>Pasajeros<input name="passengers" required inputMode="numeric" value={passengers}
                 onChange={(event) => setPassengers(event.target.value.replace(/\D/g, "").slice(0, 3))} /></label>
               <label className="span-2">Observaciones (opcional)
-                <textarea name="notes" maxLength={2000} rows={3} placeholder="Equipaje, sillas para chicos, horario de vuelta, lo que tengamos que saber." /></label>
+                <textarea name="notes" maxLength={2000 - (flightInfo ? flightInfo.length + 1 : 0)} rows={3} placeholder="Equipaje, sillas para chicos, horario de vuelta, lo que tengamos que saber." /></label>
               <label className={styles.trampa} aria-hidden="true">No completar<input name="website" tabIndex={-1} autoComplete="off" /></label>
             </div>
           </section>
@@ -129,6 +141,7 @@ export function PedidoEspecialForm({ habilitado, initialDate }: { habilitado: bo
               <div key={index}><span>{item.legKind === "outing" ? "Paseo" : item.legKind === "return" ? "Vuelta" : `Tramo ${index + 1}`}</span><strong>{tramo(item)}</strong>
                 <small className="muted">{salida(item) || "Salida por definir"}</small></div>
             ))}
+            {flightNotes.map(note => <div key={note}><strong>{note}</strong></div>)}
             <div><span>Duración</span><strong>{dias} {dias === 1 ? "día" : "días"}</strong></div>
             <div><span>Pasajeros</span><strong>{passengers || "Por definir"}</strong></div>
             <div><span>Importe</span><strong>A cotizar</strong></div>

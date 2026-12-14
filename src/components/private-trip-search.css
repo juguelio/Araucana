@@ -32,6 +32,9 @@
   align-items: center;
   min-height: 40px;
   padding: 6px 12px;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
   border: 1px dashed var(--line-strong);
   border-radius: 10px;
   color: var(--primary);
@@ -39,6 +42,7 @@
   font-weight: 700;
 }
 
+.private-trip-tools .trip-search-add-return:disabled { opacity: .52; cursor: default; }
 .private-trip-tools .trip-search-add-return:hover {
   background: var(--primary-soft);
 }
@@ -83,4 +87,16 @@
   }
 
   .private-trip-row .trip-search-swap svg { width: 16px; height: 16px; }
+}
+
+.private-trip-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+@container (max-width: 600px) {
+  .private-trip-actions { width: 100%; }
+  .private-trip-actions .trip-search-add-return { flex: 1; justify-content: center; padding-inline: 6px; }
+}
+
+.private-trip-row > .trip-search[data-flight-only] { display: contents; container-type: normal; }
+.private-trip-row > .trip-search[data-flight-only] > .trip-search-panel {
+  grid-column: 1 / -1;
+  order: 1;
 }

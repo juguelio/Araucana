@@ -135,15 +135,20 @@ export function readPrivateStop(raw?: string) {
   try { return privateStopPlace.safeParse(JSON.parse(raw)).data; } catch { return; }
 }
 
+export function isChapelcoAirport(name: string) {
+  // Los geocodificadores suelen añadir la localidad después del nombre del aeropuerto.
+  return routePlace(name.split(",")[0]).kind === "airport";
+}
+
 export function specialAirportRoute(origin: string, destination: string, originPoint?: PickupPoint | null, destinationPoint?: PickupPoint | null) {
   if (!origin.trim() || !destination.trim()) return;
-  // Los geocodificadores suelen añadir la localidad después del nombre del aeropuerto.
-  const arrives = routePlace(origin.split(",")[0]).kind === "airport";
-  const departs = routePlace(destination.split(",")[0]).kind === "airport";
+  const arrives = isChapelcoAirport(origin);
+  const departs = isChapelcoAirport(destination);
   if (arrives === departs) return;
   const name = (arrives ? destination : origin).trim();
-  const base = routePlace(name, (arrives ? destinationPoint : originPoint) ?? undefined);
-  const ground: CreatorPlace = base.name === sma ? sanMartin :
+  const coords = arrives ? destinationPoint : originPoint;
+  const base = routePlace(name, coords ?? undefined);
+  const ground: CreatorPlace = base.name === sma && !coords ? sanMartin :
     { kind: "private-stop", name: name.slice(0, 200), point: base.point };
   return arrives ? { from: airport, to: ground } : { from: ground, to: airport };
 }

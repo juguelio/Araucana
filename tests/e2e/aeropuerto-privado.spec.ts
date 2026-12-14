@@ -46,7 +46,7 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   const stops = ["Hotel Lago, Villa La Angostura", "Cabañas del Río, Junín", "Hostería del Bosque, Traful"];
   await page.route("**/api/v1/airport/address", async route => {
     const query = route.request().postDataJSON();
-    const matches = query.kind === "suggestions" && query.scope === "private" && query.address === "Hotel Lago"
+    const matches = query?.kind === "suggestions" && query.scope === "private" && query.address === "Hotel Lago"
       ? [{ label: stops[0], point: [-40.765, -71.644], source: "photon", precision: "exact", approximate: false }]
       : [];
     await route.fulfill({ json: { matches } });
@@ -59,11 +59,19 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   await expect(map.locator(".leaflet-marker-icon")).toBeVisible();
   await page.getByLabel("Pasajeros en la parada 1", { exact: true }).fill("2");
   for (let i = 1; i < stops.length; i++) {
-    await page.getByRole("button", { name: "Agregar parada" }).click();
+    await page.getByRole("button", { name: "Agregar bajada" }).click();
     await anotarDireccion(page, `Destino ${i + 1}`, stops[i]);
     await page.getByLabel(`Pasajeros en la parada ${i + 1}`, { exact: true }).fill(i === 2 ? "1" : "2");
   }
   await page.getByRole("button", { name: "Listo", exact: true }).click();
+  await page.getByRole("button", { name: "Agregar parada" }).click();
+  const outing = page.getByRole("group", { name: "Tramo 2", exact: true });
+  await expect(outing.getByLabel("Desde")).toHaveValue(stops[2]);
+  await outing.getByLabel("Hacia").fill("Mirador del lago");
+  await outing.getByLabel("Fecha", { exact: true }).fill("2032-09-03");
+  await outing.getByLabel("Paseo").check();
+  await expect(outing).toContainText("Regresa a " + stops[2]);
+  await expect(page.getByRole("button", { name: /Ida · Llegada/ })).toContainText(flight.number);
   await expect(page.getByLabel(/Precio total del tramo/)).toBeEditable();
   await page.getByRole("button", { name: "Crear agencia" }).click();
   await page.getByLabel("Nombre de la agencia").fill(`Agencia ${suffix}`);
@@ -86,6 +94,9 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   const saved = await db.reservation.findUniqueOrThrow({ where: { code }, include: { payment: true, privateAirportVehicles: true, airportDetails: true } });
   expect(saved).toMatchObject({ referredBy: null, passengerCount: 5, totalCents: 100050, currency: "USD", privateAirportVehicles: [],
     payment: { amountCents: 100050, currency: "USD" }, airportDetails: { isPrivate: true } });
+  expect(saved.airportDetails?.privateItinerary).toMatchObject([{ legKind: "outing", origin: stops[2],
+    destination: "Mirador del lago", departureDate: "2032-09-03", departure: "" }]);
+  await expect(page.getByText(/Paseo · .*Mirador del lago/)).toBeVisible();
   const recorded = privateStopsSchema.parse(saved.airportDetails?.privateStops);
   expect(recorded).toMatchObject(stops.map((destination, i) => ({ destination, passengers: i === 2 ? 1 : 2 })));
   expect(recorded.map(stop => stop.point ?? null)).toEqual([[-40.765, -71.644], null, null]);
@@ -107,9 +118,14 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   expect((await duplicate.json()).error.code).toBe("PRIVATE_VEHICLE_UNAVAILABLE");
   const shared = await page.request.post("/api/v1/airport/reservations?source=admin", { headers, data: { ...common, pickupPoint: [-40.157, -71.353] } });
   expect(shared.ok(), await shared.text()).toBe(true);
+  const onFlight = await db.reservation.findMany({ where: { airportDetails: { flightId: flight.id } }, select: { code: true } });
+  const visible = await db.specialAgenda.findMany({ where: { reservationCode: { in: onFlight.map(r => r.code) } },
+    select: { reservationCode: true, assignments: { select: { vehicleId: true } } } });
+  expect(visible).toEqual([{ reservationCode: code, assignments: [{ vehicleId: vehicle.id }] }]);
   await page.goto(`/admin/aeropuerto/orden-de-servicio/ver?date=${day}&flight=${flight.id}`);
   const order = page.locator(".orden-bloque").filter({ has: page.getByRole("heading", { name: `Privada · Vehículo/interno: ${vehicle.name}`, exact: false }) });
-  await expect(order.locator("tbody tr")).toHaveCount(3);
+  await expect(order.getByText(/Paseo · .*Mirador del lago/)).toBeVisible();
+  await expect(order.locator("tbody:not(.orden-ventas-manuales) tr")).toHaveCount(3);
   await expect(order.locator("tbody tr").filter({ hasText: "Silvia Del Valle" })).toHaveCount(3);
   await expect(order.getByText("Otro Pasajero")).toHaveCount(0);
   for (const stop of stops) await expect(order.locator("tbody tr").filter({ hasText: stop })).toHaveCount(1);
@@ -121,6 +137,7 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   await workbook.xlsx.load(Uint8Array.from(await download.body()).buffer);
   const exported = JSON.stringify(workbook.worksheets[0].getSheetValues());
   for (const stop of stops) expect(exported).toContain(stop);
+  expect(exported).toContain("Mirador del lago");
   expect(exported).not.toContain("Otro Pasajero");
   expect(await db.reservation.count({ where: { airportDetails: { flightId: flight.id } } })).toBe(2);
 });
@@ -153,11 +170,18 @@ test("editar la cantidad de pasajeros por parada conserva el precio del traslado
   const first = page.getByLabel("Pasajeros en la parada 1", { exact: true });
   await expect(first).toHaveValue("1");
   await first.fill("65");
+  await page.getByRole("button", { name: "Agregar parada" }).click();
+  const row = page.getByRole("group", { name: "Tramo 2", exact: true });
+  await row.getByLabel("Hacia").fill("Cerro Catedral");
+  await row.getByLabel("Fecha", { exact: true }).fill("2032-10-09");
+  await row.getByLabel("Paseo").check();
   await page.getByRole("button", { name: "Guardar pasajeros y paradas" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Traslado privado actualizado" })).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Editar pasajeros y paradas" }).click();
   await expect(first).toHaveValue("65");
+  await expect(row.getByLabel("Paseo")).toBeChecked();
+  await expect(row.getByLabel("Hacia")).toHaveValue("Cerro Catedral");
   await expect(page.getByLabel("Pasajeros en la parada 2", { exact: true })).toHaveValue("2");
   expect(await db.reservation.findUniqueOrThrow({ where: { code: reservation.code }, include: { airportDetails: true } }))
     .toMatchObject({ passengerCount: 67, totalCents: 900000, airportDetails: { pickupAddress: "River House (65 pax) · Centro (2 pax)" } });
@@ -183,6 +207,11 @@ test("ida y vuelta privada conserva la tarifa de cada tramo y permite asignar la
   const body = { routeSlug: `vuelta-arrival-${suffix}`, passengerCount: 3, idempotencyKey: randomUUID(), arrival: legs[0], departure: legs[1],
     passenger: { firstName: "Lila", lastName: "Pérez", phone: "+5492944123456", email: "", documentType: "DNI", documentId: "" } };
   const endpoint = "/api/v1/airport/reservations/round-trip?source=admin";
+  const invalid = await request.post(endpoint, { headers, data: { ...body, arrival: { ...legs[0],
+    privateTransfer: { ...legs[0].privateTransfer, itinerary: [{ origin: "Villa Meliquina", destination: "Lago",
+      legKind: "outing", originMode: "auto", departure: "2032-09-04T18:10" }] } } } });
+  expect(invalid.status()).toBe(400);
+  expect((await invalid.json()).error.message).toContain("vuelo de vuelta");
   const response = await request.post(endpoint, { headers, data: body });
   expect(response.ok(), await response.text()).toBe(true);
   const { roundTrip } = await response.json();
@@ -466,3 +495,71 @@ for (const [privado, primero, day] of [
     ]));
   });
 }
+
+test("la vuelta privada sale de la última base y conserva el vuelo al agregar paseos", { tag: "@alta-privado" }, async ({ page }) => {
+  const suffix = randomUUID().slice(0, 8);
+  const email = `paseo-${suffix}@example.com`;
+  const password = `Test-${suffix}`;
+  await db.user.create({ data: { email, role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(password, 4) } });
+  const flights = [];
+  for (const [i, direction] of ["ARRIVAL", "DEPARTURE"].entries()) {
+    await db.travelRoute.create({ data: { slug: `paseo-${direction.toLowerCase()}-${suffix}`, from: "Origen", to: "Destino", via: "Directo",
+      durationMin: 60, priceCents: 1000, category: "Argentina", bookingMode: "AIRPORT", specialType: direction, description: "Traslado", stops: [] } });
+    flights.push(await db.flight.create({ data: { number: `AR${suffix}${i}`.toUpperCase(), direction, origin: "Aeroparque",
+      scheduledAt: new Date(`2033-06-${11 + 3 * i}T15:00:00-03:00`), source: "MANUAL" } }));
+  }
+  await login(page.request, email, password);
+  await page.route("**/api/v1/airport/address", route => route.fulfill({ json: { matches: [] } }));
+  await page.goto("/admin/reservas/nueva?servicio=aeropuerto&sentido=ARRIVAL&date=2033-06-11");
+  await page.getByRole("button", { name: /Ida · Llegada/ }).click();
+  await page.getByRole("button", { name: new RegExp("Vuelo " + flights[0].number) }).click();
+  await page.getByRole("checkbox", { name: /Privada · nave exclusiva/ }).check();
+  const to = page.locator('[data-private-leg="ida"] [data-campo="hacia"]');
+  if (await to.getAttribute("aria-expanded") !== "true") await to.click();
+  await anotarDireccion(page, "Destino 1", "Bariloche");
+  await page.getByRole("button", { name: "Listo", exact: true }).click();
+  const add = page.getByRole("button", { name: "Agregar parada", exact: true });
+  await add.click();
+  const row = (n: number) => page.getByRole("group", { name: `Tramo ${n}`, exact: true });
+  await expect(row(2).getByLabel("Desde")).toHaveValue("Bariloche");
+  await row(2).getByLabel("Hacia").fill("Cerro Catedral");
+  await row(2).getByLabel("Fecha", { exact: true }).fill("2033-06-12");
+  await row(2).getByLabel("Paseo").check();
+  await page.getByRole("link", { name: /Agregar vuelta/ }).click();
+  const from = page.locator('[data-private-leg="vuelta"] [data-campo="desde"]');
+  await expect(from).toContainText("Bariloche");
+  await page.getByRole("button", { name: /14\/06/ }).click();
+  await page.getByRole("button", { name: new RegExp("Vuelo " + flights[1].number) }).click();
+  await add.click();
+  await expect(row(3).getByLabel("Desde")).toHaveValue("Bariloche");
+  await row(3).getByLabel("Hacia").fill("Villa Traful");
+  await row(3).getByLabel("Fecha", { exact: true }).fill("2033-06-13");
+  const hour = row(3).getByLabel("Hora (opcional)", { exact: true });
+  await hour.fill("0810");
+  await hour.blur();
+  await expect(hour).toHaveValue("08:10");
+  await expect(from).toContainText("Villa Traful");
+  await expect(row(3).getByRole("region", { name: /Ubicación/ })).toHaveCount(0);
+  await page.setViewportSize({ width: 1660, height: 1250 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator(".private-trip-bar").screenshot({ path: test.info().outputPath("aeropuerto.png") });
+  await page.setViewportSize({ width: 390, height: 2100 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator(".private-trip-bar").screenshot({ path: test.info().outputPath("aeropuerto-celular.png") });
+  const bar = page.locator(".private-trip-bar");
+  expect(await bar.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(page.locator('[data-campo="DEPARTURE"]')).toContainText(flights[1].number);
+  await page.locator('[name="firstName"]').fill("Sol");
+  await page.locator('[name="lastName"]').fill("Pérez");
+  await page.locator('[name="phone"]').fill("2944123456");
+  await page.getByRole("button", { name: "Crear reserva privada" }).click();
+  await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
+  const ida = await db.reservation.findUniqueOrThrow({ where: { code: page.url().split("/").pop()! }, include: { airportDetails: true } });
+  expect(ida.airportDetails?.privateItinerary).toMatchObject([
+    { legKind: "outing", origin: "Bariloche", destination: "Cerro Catedral", departureDate: "2033-06-12" },
+    { legKind: "transfer", origin: "Bariloche", destination: "Villa Traful", departure: "2033-06-13T08:10" }
+  ]);
+  const vuelta = await db.airportReservationDetails.findFirstOrThrow({ where: { flightId: flights[1].id, reservation: { roundTripId: ida.roundTripId } } });
+  expect(vuelta.privateStops).toMatchObject([{ destination: "Villa Traful", passengers: 1 }]);
+  expect(vuelta.privateItinerary).toBeNull();
+});

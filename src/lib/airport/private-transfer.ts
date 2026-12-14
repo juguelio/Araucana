@@ -1,4 +1,5 @@
 import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
+import { privateItinerarySchema } from "./private-itinerary";
 import { z } from "zod";
 import { airportPickupPointSchema } from "./pickup-point-schema";
 import { reservationPriceCents } from "@/lib/booking/admin-price";
@@ -13,6 +14,7 @@ export type PrivateStop = z.infer<typeof privateStopsSchema>[number];
 
 export const privateTransferSchema = z.object({
   stops: privateStopsSchema,
+  itinerary: privateItinerarySchema.optional(),
   flightId: z.string().min(1).optional(),
   totalCents: reservationPriceCents.optional(),
   vehicleId: z.string().min(1).optional(),

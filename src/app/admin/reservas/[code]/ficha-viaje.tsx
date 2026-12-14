@@ -3,6 +3,7 @@ import { AirportAddressMap } from "@/components/airport-address-map";
 import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
 import { formatDateTime, formatPrice } from "@/app/reservas/[code]/presentation";
 import { ParadasDeLaReserva } from "@/app/reservas/[code]/paradas-de-la-reserva";
+import { flightLocalTime, privateLegLabel } from "@/lib/airport/private-itinerary";
 import { horaEfectivaDelVuelo } from "@/lib/airport/effective-time";
 import { isPaihuenReservation, paihuenPickupTime } from "@/lib/airport/paihuen";
 import { airportPickupStart } from "@/lib/airport/pickup-start";
@@ -58,6 +59,8 @@ export async function Viaje({ reserva, editar, contexto }: { reserva: Reservatio
   const privado = airport?.isPrivate;
   const activo = reserva.status !== "CANCELLED";
   const otro = reserva.roundTripPartner;
+  const start = privado && vuelo ? flightLocalTime(vuelo) : undefined;
+  const partner = privado && otro?.airport?.flight ? flightLocalTime(otro.airport.flight) : undefined;
   const unidades = await flotaDeReserva(reserva);
   const inicio = vuelo && airport && activo ? paihuenPickupTime(airportPickupStart({ ...vuelo, direction: airport.direction }),
     airport.direction === "DEPARTURE" && isPaihuenReservation(airport)) : null;
@@ -83,9 +86,14 @@ export async function Viaje({ reserva, editar, contexto }: { reserva: Reservatio
           {parada.point && <details><summary>Ver mapa de la parada {i + 1}</summary>
             <AirportAddressMap address={parada.destination} point={parada.point} /></details>}
         </li>)}</ol>
+      {airport.privateItinerary?.length ? <>
+        <h3>Tramos del viaje privado</h3>
+        <ol className="ficha-paradas">{airport.privateItinerary.map((leg, i) => <li key={i}>{privateLegLabel(leg)}</li>)}</ol>
+      </> : null}
       {activo && <RowModal trigger="Editar pasajeros y paradas" triggerLabel="Editar pasajeros y paradas" triggerClassName="ghost-button"
         eyebrow={reserva.shortCode} title="Pasajeros y paradas del traslado privado">
-        <PrivateTransferEdit code={reserva.code} direction={airport.direction === "DEPARTURE" ? "DEPARTURE" : "ARRIVAL"} initialStops={airport.privateStops} />
+        <PrivateTransferEdit code={reserva.code} direction={airport.direction === "DEPARTURE" ? "DEPARTURE" : "ARRIVAL"} initialStops={airport.privateStops}
+          initialItinerary={airport.privateItinerary} start={start && (!partner || partner > start) ? start : undefined} end={partner} />
       </RowModal>}
       {activo && airport.flightId && <ServiceCrewButton kind="AEROPUERTO" id={airport.flightId} privateId={reserva.id} title={`Traslado privado · ${reserva.shortCode}`} />}
       {activo && vuelo && <Link className="table-link" href={`/admin/aeropuerto?date=${argentinaDateKey(vuelo.scheduledAt)}#vuelo-${airport.flightId}`}>Administrar naves y choferes</Link>}

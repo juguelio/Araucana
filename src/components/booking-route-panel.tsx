@@ -2,7 +2,6 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { PlaceSearchOption } from "./place-search-input";
-import type { Leg } from "@/lib/special-trips/data";
 import type { PrivateStop } from "@/lib/airport/private-transfer";
 
 export type AirportEndpointProps = {
@@ -20,7 +19,6 @@ export const BookingRouteFieldsContext = createContext<{
   swap: () => void;
   restoreSharedAirportRoute: () => void;
   specialPlaceOptions: (field: "origin" | "destination", query: string, opposite: string, date: string, allowRegular: boolean) => PlaceSearchOption[];
-  onSpecialRoute: (leg: Leg, date: string) => boolean;
 } | null>(null);
 
 export function BookingRoutePanel({ children, privateRoute = false }: { children?: ReactNode; privateRoute?: boolean }) {

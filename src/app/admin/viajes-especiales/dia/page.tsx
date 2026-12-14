@@ -9,10 +9,11 @@ import { BarraDelDia, Cifras, ROTULO_DE_SERVICIOS, textoDeAsignar } from "@/comp
 import { TripActions } from "../trip-actions";
 import { navesDelDia, salidaDelDia, salidaProgramada } from "@/lib/special-trips/dia";
 import { itineraryByDate, readLegs } from "@/lib/special-trips/daily-plan";
+import { statuses } from "@/lib/special-trips/data";
 import { estadoDelDia, whereSolapa } from "@/lib/special-trips/rango";
 import { NavesPendientes } from "../naves-pendientes";
 import { TripCancellation } from "../trip-cancellation";
-import { specialTripsPath as base } from "../view";
+import { agendaHref, specialTripsPath as base } from "../view";
 import { SpecialTripsViewTabs } from "../view-tabs";
 import "../listado.css";
 import { papelesDeChofer } from "@/lib/fleet/papeles";
@@ -31,7 +32,7 @@ export default async function SpecialTripDayPage({ searchParams }: {
   const clave = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : argentinaDateKey();
   const fecha = new Date(`${clave}T00:00:00Z`);
   const siguiente = new Date(+fecha + 86_400_000);
-  const trips = await prisma.specialTrip.findMany({
+  const trips = await prisma.specialAgenda.findMany({
     where: whereSolapa(fecha, siguiente),
     orderBy: [{ serviceDate: "asc" }, { client: "asc" }, { id: "asc" }],
     include: {
@@ -89,7 +90,7 @@ export default async function SpecialTripDayPage({ searchParams }: {
                 const salida = programada ?? salidaDelDia(trip.assignments, clave)?.startsAt;
                 const pendiente = route?.departure === "A definir";
                 return <tr key={trip.id}>
-                  <td><Link className="table-link" href={`${base}/${trip.id}`}>{trip.client}</Link></td>
+                  <td><Link className="table-link" href={agendaHref(trip)}>{trip.client}</Link></td>
                   <td>{delDia
                     ? [delDia, pendiente ? "Hora a definir" : programada && hora.format(programada)].filter(Boolean).join(" · ")
                     : pendiente ? "Hora a definir" : salida ? `Sale ${hora.format(salida)}` : "—"}</td>
@@ -97,16 +98,16 @@ export default async function SpecialTripDayPage({ searchParams }: {
                   <td>{naves.length ? naves.join(", ") : <span className="vesp-falta-dato">Sin nave</span>}</td>
                   <td>{choferesDelDia.length ? choferesDelDia.join(", ") : naves.length ? <span className="vesp-falta-dato">Sin chofer</span> : "—"}{sinChofer && choferesDelDia.length ? <span className="vesp-falta-dato"> · falta uno</span> : null}</td>
                   <td>{trip.passengers ?? "—"}</td>
-                  <td><TripActions id={trip.id} client={trip.client} status={trip.status}
+                  <td>{trip.reservationCode ? statuses[trip.status as keyof typeof statuses] : <TripActions id={trip.id} client={trip.client} status={trip.status}
                     version={trip.updatedAt.toISOString()} cancellationReason={trip.cancellationReason} compact
-                    subtitle={[fechaLarga.format(fecha), trip.destinationSearch].filter(Boolean).join(" · ")} /></td>
-                  <td><div className="inline-actions vesp-acciones-dia">{!["PENDING", "CONFIRMED"].includes(trip.status) ? null : naves.length
+                    subtitle={[fechaLarga.format(fecha), trip.destinationSearch].filter(Boolean).join(" · ")} />}</td>
+                  <td>{trip.reservationCode ? <Link className="ghost-button" href={agendaHref(trip)}>Ver reserva</Link> : <div className="inline-actions vesp-acciones-dia">{!["PENDING", "CONFIRMED"].includes(trip.status) ? null : naves.length
                     ? <ServiceCrewButton kind="ESPECIAL" id={trip.id} className="ghost-button modulo-asignar" title={trip.client} trigger={textoDeAsignar(!sinChofer)} />
                     : <NavesPendientes id={trip.id} version={trip.updatedAt.toISOString()} client={trip.client}
                         start={trip.serviceDate.toISOString().slice(0, 10)} end={(trip.endDate ?? trip.serviceDate).toISOString().slice(0, 10)}
                         label={textoDeAsignar(false)} tone="atencion" boton vehicles={vehiculos} drivers={choferes.map((chofer) => ({ id: chofer.id, name: chofer.name?.trim() || chofer.email, ...papelesDeChofer(chofer) }))} />}
                     {trip.status !== "CANCELLED" && <TripCancellation tripId={trip.id} version={trip.updatedAt.toISOString()} client={trip.client} className="ghost-button modulo-asignar" />}
-                  </div></td>
+                  </div>}</td>
                 </tr>;
               })}</tbody>
             </table>

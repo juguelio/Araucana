@@ -9,7 +9,7 @@ import type { AdminScheduleRowDto } from "@/lib/booking/types";
 const mock = vi.hoisted(() => ({ user: vi.fn(), schedules: vi.fn(), trips: vi.fn() }));
 vi.mock("@/lib/auth/service", () => ({ getAppUserFromToken: mock.user, getTokenFromRequest: () => null }));
 vi.mock("@/lib/booking/repository", () => ({ listAdminSchedules: mock.schedules }));
-vi.mock("@/lib/db/prisma", () => ({ prisma: { specialTrip: { findMany: mock.trips } } }));
+vi.mock("@/lib/db/prisma", () => ({ prisma: { specialAgenda: { findMany: mock.trips } } }));
 
 beforeEach(() => vi.resetAllMocks());
 

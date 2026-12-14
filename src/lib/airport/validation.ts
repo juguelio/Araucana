@@ -177,6 +177,8 @@ export const adminAirportRoundTripSchema = airportRoundTripFields
     arrival: airportLegFields.extend({ ...reservationPriceOverrideFields, privateTransfer: privateTransferSchema.optional() }),
     departure: airportLegFields.extend({ ...reservationPriceOverrideFields, privateFlight: adminPrivateFlightSchema.optional(), privateTransfer: privateTransferSchema.optional() })
   })
+  .refine(v => !(v.firstLeg === "ARRIVAL" ? v.departure : v.arrival).privateTransfer?.itinerary?.length,
+    "Las paradas intermedias se cargan en la ida.")
   .refine(v => stopsMatchCount(v.arrival.privateTransfer, v.passengerCount) && stopsMatchCount(v.departure.privateTransfer, v.passengerCount), stopCountError)
   .refine(halfFareFitsSeats, halfFareCountError)
   .refine(faresHaveFull, noFullFareError)

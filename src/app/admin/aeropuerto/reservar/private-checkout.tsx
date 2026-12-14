@@ -13,16 +13,20 @@ import { reservationPriceOverride } from "@/lib/booking/admin-price";
 import { nuevaClaveDeIdempotencia } from "@/lib/booking/idempotency";
 import { privatePassengerCount, type PrivateStop } from "@/lib/airport/private-transfer";
 import { effectiveFlightTime } from "@/lib/airport/round-trip-summary";
+import { flightLocalTime, privateItineraryError, privateRoute, type PrivateLeg } from "@/lib/airport/private-itinerary";
+import type { Leg } from "@/lib/special-trips/data";
+import { PrivateRoute } from "./private-route";
 import { PrivatePlacesEditor } from "./private-places-editor";
 import { CrewDraft, type CrewPair } from "@/components/asignar-flota/crew-draft";
 import type { ChoferOpcion, NaveOpcion } from "@/components/asignar-flota/selector-nave-chofer";
 import "./private-transfer.css";
 import type { AirportFares } from "@/lib/airport/fares";
-import { otherAirportBase, type CreatorPlace } from "../../reservas/nueva/creator-places";
+import { specialAirportRoute, otherAirportBase, type CreatorPlace } from "../../reservas/nueva/creator-places";
 
 function initialLeg(place?: CreatorPlace) {
   return {
     manualFor: "", manualFlight: null as ManualFlight | null, price: "", overrideCurrency: undefined as CollectionCurrency | undefined, crew: [] as CrewPair[],
+    stopsEdited: false,
     stops: [{ destination: place?.name ?? "", point: place?.point, passengers: 1 }] as PrivateStop[]
   };
 }
@@ -32,7 +36,7 @@ function manualKey(leg: Pick<PrivateAirportLeg, "direction" | "date">) {
   return `${leg.direction}/${leg.date}`;
 }
 
-function legPayload(leg: PrivateAirportLeg, draft: Draft, agency: string) {
+function legPayload(leg: PrivateAirportLeg, draft: Draft, agency: string, itinerary?: Leg[]) {
   const manual = !leg.flight && draft.manualFor === manualKey(leg) ? draft.manualFlight : null;
   const totalCents = reservationPriceOverride(draft.price, agency);
   return {
@@ -43,13 +47,15 @@ function legPayload(leg: PrivateAirportLeg, draft: Draft, agency: string) {
       pickupTime: leg.direction === "DEPARTURE" ? manual.pickupTime || undefined : undefined,
       airline: manual.airline.trim() || undefined, origin: manual.origin.trim() || undefined } : undefined,
     privateTransfer: {
+      itinerary: itinerary?.length ? itinerary : undefined,
       flightId: leg.flight?.id, stops: draft.stops, crew: draft.crew.length ? draft.crew : undefined,
       totalCents
     }
   };
 }
 
-export function AirportTransferChoice({ children, fares, vehicles, drivers, slug, privateBase, initialAgency = "" }: {
+export function AirportTransferChoice({ special, children, fares, vehicles, drivers, slug, privateBase, initialAgency = "" }: {
+  special?: { rows: Leg[]; itinerary: PrivateLeg[]; legs: PrivateAirportLeg[]; error: string };
   initialAgency?: string;
   privateBase?: CreatorPlace;
   children: ReactNode; fares: AirportFares; vehicles: NaveOpcion[]; drivers: ChoferOpcion[]; slug: string
@@ -60,6 +66,8 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
   const privada = Boolean(privateBase) || privateSelected;
   const [first, setFirst] = useState(() => initialLeg(privateBase?.kind === "private-stop" ? privateBase : undefined));
   const [second, setSecond] = useState(initialLeg);
+  const [extraLegs, setExtraLegs] = useState<Leg[]>([]);
+  const [passengers, setPassengers] = useState(1);
   const [passenger, setPassenger] = useState(initialPassenger);
   const [errors, setErrors] = useState<PassengerFieldErrors>({});
   const [error, setError] = useState("");
@@ -67,12 +75,33 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
   const [referredBy, setReferredBy] = useState(initialAgency);
   const attempt = useRef({ request: "", key: "" });
 
+  // Para la salida hacia CPC, el regreso parte de la última base. En sentido
+  // inverso se deja al grupo en el origen de la ida. Una edición explícita prevalece.
+  function returnDraft(direction: PrivateAirportLeg["direction"]) {
+    if (second.stopsEdited || !extraLegs.length) return second;
+    const route = privateRoute(direction === "DEPARTURE" ? "ARRIVAL" : "DEPARTURE", first.stops, extraLegs, "");
+    const base = route.filter(leg => leg.legKind !== "outing").at(-1)!;
+    const place = direction === "DEPARTURE" ? { destination: base.destination, point: base.destinationPoint } : first.stops[0];
+    return { ...second, stops: [{ ...place, passengers: privatePassengerCount(first.stops) }] };
+  }
+
+  function routeFor(leg: PrivateAirportLeg) {
+    return privateRoute(leg.direction, first.stops, extraLegs, leg.flight ? flightLocalTime(leg.flight).slice(0, 10) : leg.date);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>, legs: PrivateAirportLeg[]) {
     event.preventDefault();
     if (pending) return;
     setError("");
-    const drafts = [first, second];
-    const [ida, vuelta] = legs.map((leg, i) => legPayload(leg, drafts[i], referredBy));
+    if (special?.error) return;
+    const drafts = special ? legs.map((leg, i) => {
+      const row = special.rows[i];
+      const places = specialAirportRoute(row.origin, row.destination, row.originPoint, row.destinationPoint);
+      const ground = leg.direction === "ARRIVAL" ? places?.to : places?.from;
+      return { ...(i ? second : first), stops: [{ destination: ground?.name ?? "", point: ground?.point, passengers }] };
+    }) : [first, legs[1] ? returnDraft(legs[1].direction) : second];
+    const itinerary = special?.itinerary ?? routeFor(legs[0]).slice(1);
+    const [ida, vuelta] = legs.map((leg, i) => legPayload(leg, drafts[i], referredBy, i === 0 ? itinerary : undefined));
     if (!ida.flightNumber || (vuelta && !vuelta.flightNumber)) {
       setError(!ida.flightNumber ? "Elegí el vuelo de ida." : "Elegí el vuelo de vuelta.");
       return;
@@ -101,11 +130,14 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
         return;
       }
     }
+    const issue = privateItineraryError(itinerary, flightLocalTime(legs[0].flight ?? ida.privateFlight!),
+      vuelta ? flightLocalTime(legs[1].flight ?? vuelta.privateFlight!) : undefined);
+    if (issue) { setError(issue); return; }
     const issues = validateCheckoutPassenger(passenger, true, true);
     setErrors(issues);
     if (Object.keys(issues).length) { setError("Revisá los datos del titular."); return; }
-    const count = privatePassengerCount(first.stops);
-    if (vuelta && count !== privatePassengerCount(second.stops)) {
+    const count = privatePassengerCount(drafts[0].stops);
+    if (vuelta && count !== privatePassengerCount(drafts[1].stops)) {
       setError("La cantidad de pasajeros debe coincidir en ambos tramos."); return;
     }
     if (ida.privateTransfer.totalCents === null || (vuelta && vuelta.privateTransfer.totalCents === null)) {
@@ -135,10 +167,8 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
   }
 
   function renderForm(search: ReactNode, legs: PrivateAirportLeg[], flightError: string) {
-    return <form onSubmit={event => submit(event, legs)} inert={pending} className="private-transfer-form" aria-label="Traslado privado de aeropuerto">
-      <BookingRoutePanel privateRoute>
-        <PrivateAirportChoiceContext.Provider value={<div className="airport-flight-tools">
-          {choice}
+    const tools = <div className="airport-flight-tools">
+          {!special && choice}
           {legs.map((leg, i) => {
             const [draft, change] = i === 0 ? [first, setFirst] as const : [second, setSecond] as const;
             const key = manualKey(leg);
@@ -149,8 +179,16 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
                 setError("");
               }} />;
           })}
-        </div>}>{search}</PrivateAirportChoiceContext.Provider>
-      </BookingRoutePanel>
+        </div>;
+    return <form onSubmit={event => submit(event, legs)} inert={pending} className="private-transfer-form" aria-label="Traslado privado de aeropuerto">
+      {special ? tools : <BookingRoutePanel privateRoute>
+        <PrivateAirportChoiceContext.Provider value={tools}>
+          <PrivateRoute legs={routeFor(legs[0])} maxDate={legs[1]?.flight ? flightLocalTime(legs[1].flight).slice(0, 10) : legs[1]?.date}
+            onChange={next => { setExtraLegs(next); setError(""); }}>
+            {search}
+          </PrivateRoute>
+        </PrivateAirportChoiceContext.Provider>
+      </BookingRoutePanel>}
       <div className="form-panel checkout-panel private-transfer-details">
         {flightError && <p className="error" role="alert">{flightError}</p>}
         {legs.map((leg, i) => {
@@ -161,6 +199,8 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
               choferes={drivers} initial={draft.crew} onChange={crew => change(current => ({ ...current, crew }))} />
           </section>;
         })}
+        {special && <label>Pasajeros<input type="number" min={1} required value={passengers || ""}
+          onChange={event => setPassengers(Number(event.target.value))} /></label>}
         <h3>Datos del titular</h3>
         <PassengerFields passenger={passenger} fieldErrors={errors} optionalIdentity optionalDocument
           onChange={(key, value) => setPassenger({ ...passenger, [key]: value })} />
@@ -182,12 +222,12 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
     </form>;
   }
 
-  function firstStop(index: number) {
-    return (index === 0 ? first : second).stops[0];
+  function firstStop(index: number, direction: PrivateAirportLeg["direction"]) {
+    return (index === 0 ? first : returnDraft(direction)).stops[0];
   }
 
   function placeLabel(index: number, direction: PrivateAirportLeg["direction"]) {
-    const { stops } = index === 0 ? first : second;
+    const { stops } = index === 0 ? first : returnDraft(direction);
     const place = stops[0].destination.trim();
     if (!place) {
       const prompt = direction === "ARRIVAL" ? "Buscar destino" : "Buscar origen";
@@ -197,9 +237,9 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
   }
 
   function renderPlaces(index: number, direction: PrivateAirportLeg["direction"]) {
-    const [draft, setDraft] = index === 0 ? [first, setFirst] as const : [second, setSecond] as const;
+    const [draft, setDraft] = index === 0 ? [first, setFirst] as const : [returnDraft(direction), setSecond] as const;
     function updateStops(stops: PrivateStop[]) {
-      setDraft(current => ({ ...current, stops }));
+      setDraft(current => ({ ...current, stops, stopsEdited: true }));
       setError("");
     }
     return <PrivatePlacesEditor stops={draft.stops} onChange={updateStops} direction={direction} disabled={pending}
@@ -218,6 +258,7 @@ export function AirportTransferChoice({ children, fares, vehicles, drivers, slug
       {privateBase ? "Traslado privado · este recorrido lleva una nave exclusiva" : "Privada · nave exclusiva para el grupo"}
     </label>
   );
+  if (special) return renderForm(null, special.legs, special.error);
   return <PrivateAirportContext.Provider value={privada ? { firstStop, placeLabel, renderPlaces, renderForm } : null}>
     <PrivateAirportChoiceContext.Provider value={choice}>{children}</PrivateAirportChoiceContext.Provider>
   </PrivateAirportContext.Provider>;

@@ -82,7 +82,7 @@ export default async function ReservarPage({ searchParams }: RoutesPageProps) {
               ))}
             </nav>
             {servicio === "especial" ? (
-              <PedidoEspecialForm habilitado={pedidosEspecialesHabilitados()} initialDate={fecha} />
+              <PedidoEspecialForm fares={airportRoute ? fares : undefined} habilitado={pedidosEspecialesHabilitados()} initialDate={fecha} />
             ) : servicio === "aeropuerto" && airportRoute ? (
               <PublicAirportCheckout key={JSON.stringify([idaYVuelta, sentido, vuelo, fecha, params?.abrir])} route={{...airportRoute, specialType: fares.DEPARTURE ? "DEPARTURE" : "ARRIVAL"}} fares={fares} catalog={catalog} fecha={fecha}
                 sentido={sentido} vuelo={vuelo} locale={locale}

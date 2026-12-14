@@ -6,8 +6,7 @@ import { useAirportSwapGuard } from "../../aeropuerto/reservar/airport-swap-guar
 import { BookingRouteFieldsContext, type AirportEndpointProps } from "@/components/booking-route-panel";
 import { IconoAvion, IconoPin } from "@/components/route-place-icons";
 import { RoutePlacePicker } from "@/components/route-place-picker";
-import { airport, airportDirection, airportEndpoints, creatorHref, creatorServices, baseChoices, matchingBases, matchingCreatorChoices, otherAirportBase, routePlace, sma, specialAirportRoute, type CreatorChoice, type CreatorNavigation, type CreatorPlace, type CreatorService } from "./creator-places";
-import type { Leg } from "@/lib/special-trips/data";
+import { airport, airportDirection, airportEndpoints, creatorHref, creatorServices, baseChoices, matchingBases, matchingCreatorChoices, otherAirportBase, routePlace, sma, type CreatorChoice, type CreatorNavigation, type CreatorPlace, type CreatorService } from "./creator-places";
 import type { PlaceSearchOption } from "@/components/place-search-input";
 import { mismoLugar } from "@/lib/booking/place-names";
 import type { Lugar } from "./viaje-utils";
@@ -166,14 +165,6 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
     setOpenSide(next === "regular" ? airportSide : null);
     go(places.from, places.to, next, { openFirstFlight: next === "aeropuerto" && service === "regular" });
   }
-  function onSpecialRoute(leg: Leg, date: string) {
-    const places = specialAirportRoute(leg.origin, leg.destination, leg.originPoint, leg.destinationPoint);
-    if (!places) return false;
-    const query = new URLSearchParams(params);
-    if (date) query.set("date", date);
-    start(() => router.push(creatorHref(query, places, "aeropuerto"), { scroll: false }));
-    return true;
-  }
   function specialPlaceOptions(field: "origin" | "destination", query: string, opposite: string, date: string, allowRegular: boolean): PlaceSearchOption[] {
     const isOrigin = field === "origin";
     const other = routePlace(opposite);
@@ -258,7 +249,7 @@ export function CreatorSearch({ from, to, service, explicit, origins, destinatio
         </button>
       ))}
     </div>
-    <BookingRouteFieldsContext.Provider value={{ fields, airportField, pending, swap, restoreSharedAirportRoute, onSpecialRoute, specialPlaceOptions }}>
+    <BookingRouteFieldsContext.Provider value={{ fields, airportField, pending, swap, restoreSharedAirportRoute, specialPlaceOptions }}>
       {children}
     </BookingRouteFieldsContext.Provider>
   </>;

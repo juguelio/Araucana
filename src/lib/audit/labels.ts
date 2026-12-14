@@ -78,6 +78,7 @@ const fieldLabels: Record<string, string> = {
   createdAt: "Fecha de registro",
   currency: "Moneda",
   passengerCount: "Pasajeros",
+  "airport.privateItinerary": "Itinerario del traslado privado",
   "airport.privateStops": "Paradas del traslado privado",
   halfFareCount: "Pasajeros con media tarifa",
   freeFareCount: "Pasajeros sin cargo",

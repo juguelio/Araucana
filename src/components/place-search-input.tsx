@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { IconoAvion, IconoPin } from "./route-place-icons";
 import { createPortal } from "react-dom";
 import { lodgingNameWords, suggestMunicipalLodgings } from "@/lib/airport/lodging-catalogue";
 import { fetchPlaceSuggestions } from "@/lib/airport/client-place-suggestions";
@@ -9,6 +10,7 @@ import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import styles from "./place-picker.module.css";
 
 type Props = {
+  airportLabel?: string;
   routeOptions?: PlaceSearchOption[];
   label: string;
   value: string;
@@ -40,7 +42,7 @@ function sameSuggestion(existing: PlaceSearchOption, incoming: PlaceSearchOption
   ) <= 50;
 }
 
-export function PlaceSearchInput({ label, value, hasPoint, inline = false, required, disabled, placeholder, name, scope = "worldwide", maxLength = 500, onChange, onSelect, routeOptions }: Props) {
+export function PlaceSearchInput({ airportLabel, label, value, hasPoint, inline = false, required, disabled, placeholder, name, scope = "worldwide", maxLength = 500, onChange, onSelect, routeOptions }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const popup = useRef<HTMLDivElement>(null);
@@ -199,7 +201,8 @@ export function PlaceSearchInput({ label, value, hasPoint, inline = false, requi
     <label htmlFor={id} className={styles.placeControl}>
       <span className={placeholder ? "trip-search-label" : undefined}>{label}</span>
       {placeholder ? <span className="trip-search-chip">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>{field}
+        {airportLabel ? <IconoAvion /> : <IconoPin />}{field}
+        {!inline && value && <span aria-hidden="true" className={styles.placeValue} data-value={airportLabel ?? value} />}
       </span> : field}
     </label>
     {suggestions && (inline ? suggestions : createPortal(suggestions, document.body))}

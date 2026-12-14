@@ -1,5 +1,6 @@
 import { butacasParaAeropuerto } from "./capacity";
 import { CAPACIDAD_POR_VUELO, cargarMiembrosDeRecorridas, cupoDeRecorrida, incluirCupoDelVuelo, leerCupoDeRecorrida } from "./recorrida-capacity";
+import { flightLocalTime, privateItineraryError, privateItinerarySchema, privateLegs, linkPrivateItinerary } from "./private-itinerary";
 import { privateDestination, type PrivateTransfer } from "./private-transfer";
 import { lockFleet, driverConflicts } from "@/lib/special-trips/conflicts";
 import { airportServiceWindow } from "./service-window";
@@ -419,6 +420,7 @@ type CrearTramoParams = {
   reglas: ReglasDeExtras;
   /** Las dos reservas de un ida y vuelta comparten este id; un tramo suelto va sin él. */
   roundTripId?: string;
+  returnTime?: string;
   /** Clave de idempotencia de esta fila (#139): en el ida y vuelta viene con el sufijo del tramo. */
   idempotencyKey?: string | null;
   creator?: ReservationCreationContext["creator"];
@@ -477,6 +479,15 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
     params.reglas.extras.arrivalCutoffMinutes,
     params.reglas.extras.departureCutoffMinutes
   );
+  const transfer = tramo.privateTransfer;
+  let privateItinerary;
+  if (transfer?.itinerary?.length) {
+    const start = flightLocalTime(vuelo);
+    const legs = linkPrivateItinerary(tramo.direction, transfer.stops, privateLegs(transfer.itinerary), start.slice(0, 10));
+    const error = privateItineraryError(legs, start, params.returnTime);
+    if (error) throw new BookingError("INVALID_ROUND_TRIP_ORDER", error);
+    privateItinerary = privateItinerarySchema.parse(legs);
+  }
   if (!params.offline && !tramo.privateTransfer && disponible !== null && passengerCount > disponible) {
     throw new BookingError("CAPACITY_FULL", "No hay suficientes lugares en ese vuelo");
   }
@@ -527,7 +538,7 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
           flightId: vuelo.id,
           direction: vuelo.direction,
           serviceDate: desde,
-          ...(tramo.privateTransfer && { isPrivate: true, privateStops: tramo.privateTransfer.stops }),
+          ...(tramo.privateTransfer && { isPrivate: true, privateStops: tramo.privateTransfer.stops, privateItinerary }),
           pickupName: tramo.privateTransfer ? "Traslado privado" : tramo.pickupName ?? null,
           pickupAddress: tramo.privateTransfer ? privateDestination(tramo.privateTransfer.stops) : tramo.pickupAddress ?? null,
           pickupLatitude: tramo.pickupPoint?.[0] ?? null,
@@ -759,7 +770,8 @@ export async function createAirportRoundTripReservation(input: AirportRoundTripI
           throw new BookingError("INVALID_ROUND_TRIP_ORDER", "El vuelo de vuelta debe ser posterior al vuelo de ida. Revisá los horarios.");
         }
         const passenger = await tx.passenger.create({ data: parsed.passenger });
-        const base = { passengerId: passenger.id, passengerCount, halfFareCount, freeFareCount, roundTripId, referredBy: parsed.referredBy ?? null, reglas, creator };
+        const returnTime = flightLocalTime(parsed.firstLeg === "ARRIVAL" ? departureFlight.vuelo : arrivalFlight.vuelo);
+        const base = { returnTime, passengerId: passenger.id, passengerCount, halfFareCount, freeFareCount, roundTripId, referredBy: parsed.referredBy ?? null, reglas, creator };
         const arrival = await crearTramo(tx, {
           ...base, tramo: arrivalLeg, idempotencyKey: claves?.arrival ?? null,
           overrideTotalCents: parsed.arrival.overrideTotalCents ?? (parsed.referredBy ? 0 : undefined),

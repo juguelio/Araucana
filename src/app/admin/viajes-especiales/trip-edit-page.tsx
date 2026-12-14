@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
+import { butacasParaAeropuerto } from "@/lib/airport/capacity";
+import { getAirportFares } from "@/lib/airport/fares";
 import { prisma } from "@/lib/db/prisma";
 import { emptyLeg, legSchema, localInput, paymentSchema, type Leg } from "@/lib/special-trips/data";
 import { prepareLegMapForEdit } from "@/lib/special-trips/map-coordinates";
@@ -26,10 +28,10 @@ export async function TripEditPage({ id, embedded, initialDate, initialLeg, regr
     where: { id }, include: { assignments: { orderBy: { startsAt: "asc" } } }
   }) : null;
   if (!trip && id) notFound();
-  const [vehicles, drivers, clients] = await Promise.all([
+  const [vehicles, drivers, clients, fares] = await Promise.all([
     prisma.vehicle.findMany({
       where: { OR: [{ isActive: true, kind: { not: "UTILITARIO" } }, { id: { in: trip?.assignments.map((a) => a.vehicleId) ?? [] } }] },
-      orderBy: { name: "asc" }, select: { id: true, name: true, internalNumber: true, licensePlate: true, rtoDueAt: true, technicalInspectionDueAt: true, policyDueAt: true }
+      orderBy: { name: "asc" }, select: { _count: { select: { seats: true } }, id: true, name: true, internalNumber: true, licensePlate: true, rtoDueAt: true, technicalInspectionDueAt: true, policyDueAt: true }
     }),
     prisma.user.findMany({
       where: { OR: [{ role: "DRIVER", isActive: true }, { id: { in: trip?.assignments.flatMap((a) => [a.driverId, a.coDriverId].filter((id): id is string => !!id)) ?? [] } }] },
@@ -37,13 +39,14 @@ export async function TripEditPage({ id, embedded, initialDate, initialLeg, regr
     }),
     prisma.referralAgency.findMany({
       orderBy: { name: "asc" }, select: { name: true, legalName: true, cuit: true, contactName: true, phone: true }
-    })
+    }),
+    !id && embedded ? getAirportFares() : undefined
   ]);
   const nave = vehicles.find((v) => v.id === regreso?.nave);
   const sugerencia = regreso && nave ? { vehicleId: nave.id, driverId: drivers.find((d) => d.id === regreso.chofer)?.id ?? "" } : undefined;
   const editor = <>
     {regreso && <p className="flights-note">Regreso desde {regreso.origen}{nave && ` · Nave sugerida: ${nave.name}`}. Revisá el horario de salida y confirmá la asignación en «Naves y choferes».</p>}
-    <TripForm sugerencia={sugerencia} key={trip?.id ?? JSON.stringify(initialLeg ?? regreso ?? "new")} vehicles={vehicles} drivers={drivers.map((d) => ({ id: d.id, name: d.name ?? d.email, email: d.email, ...papelesDeChofer(d) }))} clients={clients}
+    <TripForm fares={fares} sugerencia={sugerencia} key={trip?.id ?? JSON.stringify(initialLeg ?? regreso ?? "new")} vehicles={vehicles.map(({ _count, ...vehicle }) => ({ ...vehicle, seats: butacasParaAeropuerto(_count.seats) }))} drivers={drivers.map((d) => ({ id: d.id, name: d.name ?? d.email, email: d.email, ...papelesDeChofer(d) }))} clients={clients}
       draft={{
         id: trip?.id ?? null, creationId: trip ? undefined : randomUUID(), version: trip?.updatedAt.toISOString() ?? null, client: trip?.client ?? clienteInicial ?? "",
         serviceDate: trip?.serviceDate.toISOString().slice(0, 10) ?? initialDate ?? "",

@@ -77,101 +77,59 @@
   container-type: inline-size;
 }
 
-.itinerary .routeCard {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  padding: clamp(12px, 1.5cqi, 18px);
+.itineraryBar:global(.private-trip-row) {
+  position: relative;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(306px, 1fr);
 }
 
-.leg + .leg {
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-
-.legHeader, .rowActions, .routeFooter, .legActions, .paseo {
+.scheduleTitle, .legNotes, .scheduleTitle .paseo {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.legHeader, .routeFooter, .legActions { flex-wrap: wrap; }
-.legHeader {
-  margin-bottom: 8px;
-  min-height: 30px;
-  color: var(--primary-deep);
-}
-
-.number {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--primary-soft);
+.legNotes {
+  grid-column: 1 / -1;
+  margin-top: -4px;
+  color: var(--primary);
   font-size: 14px;
-  font-weight: 750;
+  overflow-wrap: anywhere;
 }
-
-.rowActions, .legActions { margin-left: auto; }
-.legActions { justify-content: flex-end; }
-.legActions button { min-height: 42px; }
-.legActions button:first-child { background: var(--primary-soft); }
-.legActions button:disabled { opacity: .52; cursor: default; }
-.returnHint, .restore { font-size: 14px; color: var(--primary); overflow-wrap: anywhere; }
-.restore { border: 0; background: transparent; text-decoration: underline; cursor: pointer; }
-.legHeader .paseo { margin: 0; cursor: pointer; font-size: 15px; font-weight: 650; }
-.paseo input[type=checkbox] { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--primary); }
-.remove {
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 9px;
-  color: var(--ink-soft);
-  background: var(--surface);
-  font-size: 23px;
+.restore { border: 0; background: transparent; color: inherit; text-decoration: underline; cursor: pointer; }
+.itineraryBar .schedule { cursor: default; padding: 10px 12px; gap: 10px; }
+.scheduleTitle { min-height: 24px; justify-content: space-between; }
+.schedule[data-con-cruz] .scheduleTitle { padding-right: 34px; }
+.schedule[data-con-cruz] .scheduleTitle :global(.trip-search-label) { padding-right: 0; }
+.scheduleTitle .paseo {
+  margin: 0;
   cursor: pointer;
+  font-size: 14px;
+  color: var(--primary);
+  font-weight: 650;
 }
-.remove:hover { background: #fbecea; color: var(--accent-deep); }
-.itineraryBar {
-  --itinerary-gap: 10px;
-  display: grid;
-  position: relative;
-  gap: var(--itinerary-gap);
-  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(295px, 1.1fr);
-}
-.itineraryBar[data-legacy] {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(185px, .8fr) minmax(244px, 1fr);
-}
-.schedule {
+.paseo input[type=checkbox] { width: 17px; height: 17px; min-height: 0; margin: 0; accent-color: var(--primary); }
+.dateTime, .legacySchedule {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  align-content: center;
   gap: 8px;
 }
+.legacySchedule { grid-template-columns: 1fr; }
 .schedule label, .endDate label { font-weight: 650; font-size: 14px; color: var(--ink-soft); }
-.endDate { width: 196px; }
-.routeFooter { align-items: flex-end; gap: 12px; }
-.itineraryBar .backTo { cursor: default; overflow-wrap: anywhere; background: var(--primary-soft); }
-.backTo small { color: var(--ink-soft); }
-.itineraryBar > :global(.trip-search-field) { padding: 8px 12px; gap: 4px; align-content: center; }
-.itineraryBar > [data-trip-place-control] { position: relative; }
-.itineraryBar > [data-trip-place-control] > button {
-  position: absolute;
-  top: 4px;
-  right: 12px;
-  padding-block: 4px;
-}
-.itineraryBar > :global(.trip-search-field):has([data-temporal-kind]) {
-  padding-inline: 0;
-  border: 0;
-  background: transparent;
-}
-.itineraryBar > :global(.trip-search-field):has([data-temporal-kind]):focus-within { box-shadow: none; }
+.itinerary .endDate { display: flex; align-items: center; gap: 10px; }
+.endDate label { white-space: nowrap; }
+.endDate [data-temporal-kind] { width: 160px; }
+.itineraryBar .backTo { cursor: default; }
+.backTo small { color: var(--ink-soft); font-size: 13px; }
+.itineraryBar > [data-trip-place-control] { padding: 10px 16px; gap: 6px; }
+.itineraryBar > [data-trip-place-control] > button { padding: 0; }
+.itineraryBar:has(> :global(.trip-search-swap)) > [data-trip-place-control]:first-child { padding-right: 24px; }
+.itineraryBar > :global(.trip-search-swap) + [data-trip-place-control] { padding-left: 24px; }
 
 /* Anchor the swap to the origin grid cell so opening a full-width map never shifts it. */
 .itineraryBar > :global(.trip-search-swap) {
   grid-area: 1 / 1 / 2 / 2;
-  left: calc(100% + var(--itinerary-gap) / 2);
+  left: calc(100% + 5px);
   right: auto;
   transform: translate(-50%, -50%);
 }
@@ -188,7 +146,7 @@
 }
 
 .itineraryBar :global(.trip-search-chip) {
-  min-height: 42px;
+  min-height: 48px;
   font-size: 15px;
 }
 
@@ -204,7 +162,7 @@
 }
 
 .itineraryBar :global(.trip-search-chip) input::placeholder {
-  color: rgba(255, 255, 255, 0.83);
+  color: white;
 }
 
 .itineraryBar :global(.trip-search-field):focus-within {
@@ -296,59 +254,36 @@
 .legDetails fieldset { min-width: 0; margin-inline: 0; }
 .legDetails legend { overflow-wrap: anywhere; }
 
-@container (max-width: 930px) {
-  .itinerary .leg .itineraryBar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .schedule, .itineraryBar:not([data-legacy]) > :has([data-temporal-kind=datetime-local]) { grid-column: 1 / -1; }
+@container (max-width: 850px) {
+  .itineraryBar:global(.private-trip-row) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .itineraryBar > [data-flight-only] > :global(.trip-search-leg-slot),
+  .itineraryBar > :global(.trip-search-leg-slot) { grid-column: 1 / -1; }
 }
 
 @container (max-width: 720px) {
-  .pointGroup .pointRow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  .pointGroup .pointRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@container (max-width: 560px) {
-  .itineraryBar > :not([data-trip-place-control]):not(section):not(.distancia) { order: 2; }
-
+@container (max-width: 600px) {
+  .itineraryBar:global(.private-trip-row) > [data-trip-place-control] { padding: 8px; }
+  .itineraryBar :global(.trip-search-chip) { padding: 6px; gap: 4px; font-size: 14px; }
+  .itineraryBar:global(.private-trip-row) > :global(.trip-search-swap) { top: 18px; left: calc(100% + 5px); }
+  .itineraryBar > :global(.trip-search-swap):hover { transform: translate(-50%, -50%) rotate(180deg); }
   .distancia small { margin-inline-start: 0; }
-  .legActions { width: 100%; }
-  .legActions button { flex: 1; font-size: 14px; padding-inline: 7px; }
-  .returnHint { order: 2; width: 100%; }
-  .endDate { width: 100%; }
-  .restore { order: 3; }
-
-
-  .itineraryBar > :global(.trip-search-swap) {
-    grid-column: 1 / -1;
-    top: calc(100% + var(--itinerary-gap) / 2);
-    left: auto;
-    right: 12px;
-    transform: translateY(-50%) rotate(90deg);
-  }
-  .itineraryBar > :global(.trip-search-swap):hover {
-    transform: translateY(-50%) rotate(270deg);
-  }
-
-  .itineraryBar > [data-trip-place-control],
-  .itineraryBar > :has([data-temporal-kind]) {
-    grid-column: 1 / -1;
-  }
+  .itinerary .endDate { width: 100%; justify-content: space-between; }
 }
 
 @container (max-width: 380px) {
-  .itineraryBar > [data-trip-place-control] {
-    padding-inline: 8px;
-  }
-
-  .itineraryBar :global(.trip-search-chip) {
-    padding-inline: 6px;
-  }
-
-  .pointGroup .pointRow {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  .pointGroup .pointRow { grid-template-columns: minmax(0, 1fr); }
+  .itineraryBar .schedule { padding-inline: 8px; }
+  .dateTime { gap: 4px; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); }
+  .dateTime [data-temporal-kind] { font-size: 14px; }
+  .dateTime [data-temporal-kind] button { padding-inline: 4px; min-width: 30px; }
+}
+@container (max-width: 330px) {
+  .itineraryBar:global(.private-trip-row) { grid-template-columns: minmax(0, 1fr); }
+  .itineraryBar:global(.private-trip-row) > :global(.trip-search-swap) { left: auto; right: 12px; top: calc(100% + 5px); transform: translateY(-50%) rotate(90deg); }
+  .dateTime { grid-template-columns: minmax(0, 1fr); }
 }
 
 .aviso {

@@ -96,3 +96,22 @@
 @container (max-width: 480px) {
   .inlineMap { padding: 8px; }
 }
+
+/* El nombre completo puede ocupar más de una línea. Al editar, vuelve el campo de búsqueda. */
+.placeValue { display: none; }
+.placeValue::before { content: attr(data-value); }
+@container (max-width: 850px) {
+  [data-trip-place-control] :global(.trip-search-chip):has(.placeValue) { position: relative; }
+  [data-trip-place-control] input:not(:focus) + .placeValue {
+    display: block;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+  }
+  [data-trip-place-control] input:not(:focus):has(+ .placeValue) {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    height: 100%;
+    cursor: text;
+  }
+}

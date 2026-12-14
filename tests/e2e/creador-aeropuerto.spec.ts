@@ -678,19 +678,21 @@ for (const direction of directions) {
     const arrives = direction === "ARRIVAL";
     const brc = "Aeropuerto de Bariloche";
     await from.fill(arrives ? "CPC" : brc);
+    if (arrives) await expect(page.locator('[data-campo="ARRIVAL"]')).toHaveAttribute("aria-expanded", "true");
     await page.getByRole("option", { name: arrives ? /^Aeropuerto Chapelco(?: · (?:Parada del recorrido|Viaje especial))?$/ : brc, exact: true }).click();
     await to.fill(arrives ? brc : "Aeropuerto de San Martín de los Andes");
     if (arrives) await page.getByRole("option", { name: brc, exact: true }).click();
-    else await to.press("Tab");
-    await expect(page.getByRole("button", { name: "Aeropuerto", pressed: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Traslado privado de aeropuerto" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Aeropuerto Privado", pressed: true })).toBeVisible();
-    await expect(page.getByRole("checkbox", { name: /nave exclusiva/ })).toBeEnabled();
-    await expect(page.locator("[data-private-panel='paradas-ida']")).toContainText(brc);
-    await page.reload();
-    await page.locator(`[data-campo="${direction}"]`).click();
+    else {
+      await expect(page.locator('[data-campo="DEPARTURE"]')).toHaveAttribute("aria-expanded", "true");
+      await to.press("Tab");
+    }
+    await expect(page.getByRole("button", { name: "Viajes especiales", pressed: true })).toBeVisible();
+    await expect(page.getByRole("form", { name: "Traslado privado de aeropuerto" })).toBeVisible();
+    await expect(arrives ? to : from).toHaveValue(brc);
+    const chooser = page.locator(`[data-campo="${direction}"]`);
+    if (await chooser.getAttribute("aria-expanded") !== "true") await chooser.click();
     await page.locator(".trip-search-flight").filter({ hasText: numbers[direction] }).click();
-    await expect(page.locator("[data-private-panel='paradas-ida']")).toContainText(brc);
+    await expect(chooser).toContainText(numbers[direction]);
     await page.getByLabel(/Precio total del tramo de ida/).fill("85000");
     await page.getByLabel("Nombre", { exact: true }).fill("Prueba");
     await page.getByLabel("Apellido", { exact: true }).fill("Bariloche");
@@ -702,6 +704,12 @@ for (const direction of directions) {
     const saved = await db.reservation.findUniqueOrThrow({ where: { code }, include: { airportDetails: true } });
     expect(saved.airportDetails).toMatchObject({ isPrivate: true, direction, flightNumber: numbers[direction],
       privateStops: [{ destination: brc, passengers: 1, point: [-41.15, -71.1667] }] });
+    await page.goto(`/admin/viajes-especiales?q=${numbers[direction]}`);
+    const row = page.locator(`[data-trip="airport:${saved.id}"]`).filter({ hasText: numbers[direction] });
+    await expect(row).toHaveCount(1);
+    await expect(row.getByRole("link", { name: /Ver reserva/ })).toHaveAttribute("href", `/admin/reservas/${code}`);
+    await page.goto(`/admin/viajes-especiales/dia?fecha=${day}`);
+    await expect(page.locator(`tr a[href="/admin/reservas/${code}"]`).first()).toBeVisible();
   });
 }
 
@@ -771,3 +779,95 @@ for (const direction of directions) {
       }
     });
 }
+
+test("especial con paseo y dos vuelos se ve una vez y conserva los importes de aeropuerto", async ({ page }) => {
+  const client = "Catedral" + run.replace(/[0-9]/g, "z");
+  const original = await db.specialTrip.count();
+  await page.route("**/api/v1/airport/address", route => route.fulfill({ json: { matches: [] } }));
+  await page.goto(`/admin/reservas/nueva?servicio=especial&date=${day}&origenEspecial=cpc&destinoEspecial=Bariloche`);
+  const row = (i: number) => page.getByRole("group", { name: "Tramo " + i, exact: true });
+  const flight = (direction: typeof directions[number]) => page.locator(".trip-search-flight").filter({ hasText: numbers[direction] });
+  const bar = page.locator(".private-trip-bar");
+  await expect(flight("ARRIVAL")).toBeVisible();
+  await page.setViewportSize({ width: 1500, height: 1200 });
+  await bar.screenshot({ path: test.info().outputPath("vuelos.png") });
+  await flight("ARRIVAL").click();
+  await page.getByRole("button", { name: "Agregar parada", exact: true }).click();
+  await row(2).getByLabel("Hasta", { exact: true }).fill("Cerro Catedral");
+  await row(2).getByLabel("Fecha", { exact: true }).fill(day);
+  await row(2).getByLabel("Paseo").check();
+  await page.getByRole("button", { name: "Agregar vuelta", exact: true }).click();
+  await expect(row(3).getByLabel("Desde", { exact: true })).toHaveValue("Bariloche");
+  await flight("DEPARTURE").click();
+  await bar.screenshot({ path: test.info().outputPath("especial-privado.png") });
+  await page.setViewportSize({ width: 390, height: 1600 });
+  expect(await bar.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const width = await row(1).evaluate(el => el.clientWidth);
+  await expect.poll(() => row(1).locator("[data-campo]").evaluate(el => el.clientWidth)).toBeGreaterThan(width * 0.9);
+  await bar.screenshot({ path: test.info().outputPath("especial-privado-celular.png") });
+  await page.getByLabel("Pasajeros", { exact: true }).fill("3");
+  await page.getByLabel(/Precio total del tramo de ida/).fill("80000");
+  await page.getByLabel(/Precio total del tramo de vuelta/).fill("90000");
+  await page.getByLabel("Nombre", { exact: true }).fill("Ana");
+  await page.getByLabel("Apellido", { exact: true }).fill(client);
+  await page.getByLabel("Codigo de pais").selectOption("+54");
+  await page.getByLabel("Telefono", { exact: true }).fill("9 294 400 0000");
+  await page.getByRole("button", { name: "Crear reserva privada" }).click();
+  await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
+  const code = page.url().split("/").at(-1)!;
+  const ida = await db.reservation.findUniqueOrThrow({ where: { code }, include: { airportDetails: true } });
+  expect(ida.roundTripId).toBeTruthy();
+  expect(ida.airportDetails?.privateItinerary).toMatchObject([{ legKind: "outing", origin: "Bariloche", destination: "Cerro Catedral" }]);
+  const tickets = await db.reservation.findMany({ where: { roundTripId: ida.roundTripId }, include: { airportDetails: { include: { flight: true } } } });
+  expect(tickets).toHaveLength(2);
+  expect(tickets.map(r => r.airportDetails?.flight?.number)).toEqual(expect.arrayContaining(Object.values(numbers)));
+  expect(tickets.every(r => r.airportDetails?.isPrivate && r.passengerCount === 3)).toBe(true);
+  expect(tickets.reduce((total, r) => total + r.totalCents, 0)).toBe(17000000);
+  expect(await db.specialTrip.count()).toBe(original);
+  await page.goto(`/admin/viajes-especiales?q=${client}`);
+  await expect(page.locator("[data-trip]")).toHaveCount(1);
+  await expect(page.locator("[data-trip]")).toContainText("Cerro Catedral");
+  await expect(page.locator("[data-trip]")).toContainText(numbers.DEPARTURE);
+  await page.goto(`/admin/viajes-especiales/mes?mes=${day.slice(0, 7)}&q=${client}`);
+  await page.locator(`a[href="/admin/reservas/${code}"]:visible`).first().click();
+  await expect(page).toHaveURL(new RegExp("/admin/reservas/" + code));
+});
+
+test("detecta CPC en una parada posterior y conserva la salida del primer tramo terrestre", async ({ page }) => {
+  const previous = new Date(new Date(day).getTime() - 86400000).toISOString().slice(0, 10);
+  await page.route("**/api/v1/airport/address", route => route.fulfill({ json: { matches: [] } }));
+  await page.goto(`/admin/reservas/nueva?servicio=especial&date=${previous}&origenEspecial=Bariloche&destinoEspecial=Villa+Traful`);
+  await page.getByRole("textbox", { name: "Salida", exact: true }).fill(previous + "T08:10");
+  await page.getByRole("button", { name: "Agregar parada", exact: true }).click();
+  const row = page.getByRole("group", { name: "Tramo 2" });
+  await row.getByLabel("Fecha", { exact: true }).fill(day);
+  await row.getByLabel("Hasta", { exact: true }).fill("Aviador Carlos Campos");
+  await expect(row.locator('[data-campo="DEPARTURE"]')).toHaveAttribute("aria-expanded", "true");
+  await page.locator(".trip-search-flight").filter({ hasText: numbers.DEPARTURE }).click();
+  await page.getByLabel("Nombre", { exact: true }).fill("Sol");
+  await page.getByLabel("Apellido", { exact: true }).fill("Montaña");
+  await page.getByLabel("Codigo de pais").selectOption("+54");
+  await page.getByLabel("Telefono", { exact: true }).fill("9 294 400 0000");
+  await page.getByRole("button", { name: "Crear reserva privada" }).click();
+  await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
+  const code = page.url().split("/").at(-1)!;
+  const agenda = await db.specialAgenda.findFirstOrThrow({ where: { reservationCode: code } });
+  expect(agenda.serviceDate.toISOString().slice(0, 10)).toBe(previous);
+  expect(agenda.startMinutes).toBe(490);
+  expect(agenda.endDate?.toISOString().slice(0, 10)).toBe(day);
+  expect(agenda.legs).toMatchObject([{ origin: "Bariloche", destination: "Villa Traful" },
+    { destination: "Aeropuerto Chapelco" }]);
+});
+
+test("la web pública incluye el vuelo en la cotización sin vender ni cobrar", async ({ page }) => {
+  const original = await db.reservation.count();
+  await page.goto(`/reservar?servicio=especial&date=${day}`);
+  await page.getByRole("combobox", { name: "Desde", exact: true }).fill("CPC");
+  await page.locator(".trip-search-flight").filter({ hasText: numbers.ARRIVAL }).click();
+  const summary = page.locator(".checkout-summary");
+  await expect(summary).toContainText("Vuelo " + numbers.ARRIVAL);
+  await expect(summary).toContainText("A cotizar");
+  const whatsapp = summary.locator('a[href*="wa.me"]');
+  if (await whatsapp.count()) expect(decodeURIComponent((await whatsapp.getAttribute("href"))!)).toContain(numbers.ARRIVAL);
+  expect(await db.reservation.count()).toBe(original);
+});

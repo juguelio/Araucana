@@ -37,7 +37,7 @@ export function sumarDias(date: Date, days: number) {
  * Filtro y orden de cada vista. Las que miran al futuro van en orden ascendente (lo más cercano primero).
  * Un viaje de varios días cuenta en cada día del rango: «Hoy» incluye los que están afuera.
  */
-export function condicionVista(vista: Vista, hoy: Date): { where: Prisma.SpecialTripWhereInput; orden: "asc" | "desc" } {
+export function condicionVista(vista: Vista, hoy: Date): { where: Prisma.SpecialAgendaWhereInput; orden: "asc" | "desc" } {
   switch (vista) {
     // El estado administrativo no determina si pasó la fecha de regreso.
     case "pasados": return { where: { serviceDate: { lt: hoy }, OR: [{ endDate: null }, { endDate: { lt: hoy } }] }, orden: "desc" };

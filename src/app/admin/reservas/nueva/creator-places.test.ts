@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { airport, airportEndpoints, airportGroundBases, baseChoices, creatorHref, farePlace, matchingBases, matchingCreatorChoices, otherAirportBase, readCreatorPlace, routePlace, sanMartin, serviceKey, specialAirportRoute } from "./creator-places";
+import { airport, isChapelcoAirport, airportEndpoints, airportGroundBases, baseChoices, creatorHref, farePlace, matchingBases, matchingCreatorChoices, otherAirportBase, readCreatorPlace, routePlace, sanMartin, serviceKey, specialAirportRoute } from "./creator-places";
 
 const bases = baseChoices([
   { nombre: airport.name, salidas: 0 },
@@ -10,6 +10,14 @@ const bases = baseChoices([
 ]);
 
 describe("bases del creador de reservas", () => {
+  it("reconoce los alias del aeropuerto sin confundir el cerro ni otras terminales", () => {
+    for (const name of ["cpc", "C.P.C.", "Aeropuerto Chapelco", "Aeropuerto de Chapelco, Neuquén",
+      "aeropuerto de san martin de los andes", "Aviador Carlos Campos", "SAZY"]) expect(isChapelcoAirport(name)).toBe(true);
+    for (const name of ["SMA", "Cerro Chapelco", "Acceso Chapelco", "Aeropuerto de Bariloche", "Hotel CPC"]) {
+      expect(isChapelcoAirport(name)).toBe(false);
+    }
+  });
+
   it("filtra las bases del recorrido por nombre, alias o terminal", () => {
     expect(matchingBases("sma", bases).map(p => p.nombre)).toEqual([sanMartin.name]);
     expect(matchingBases("terminal", bases).map(p => p.nombre)).toEqual([sanMartin.name, "Villa Traful"]);
