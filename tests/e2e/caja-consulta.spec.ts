@@ -470,10 +470,26 @@ test("movimientos manuales aparecen en Caja sin modificar las ventas", async ({ 
   await entrar(page);
   await page.goto("/admin/contabilidad/caja");
   const resumen = page.getByRole("region", { name: "Resumen de caja en ARS" });
-  const antes = await resumen.innerText();
+  const importes = resumen.locator("strong");
+  const [neto, cobrado] = await importes.allInnerTexts();
+  const verificarResumen = async (importe: string, cantidad: string) => {
+    await expect(importes.nth(0)).toHaveText(neto);
+    await expect(importes.nth(1)).toHaveText(cobrado);
+    await expect(importes.nth(2)).toContainText(importe);
+    await expect(resumen.getByText(cantidad, { exact: true })).toBeVisible();
+  };
   for (const tipo of ["Ingreso", "Egreso"]) {
     await page.getByRole("button", { name: tipo, exact: true }).click();
     const modal = page.getByRole("dialog");
+    const moneda = modal.getByRole("radiogroup", { name: "Moneda" });
+    const pesos = moneda.getByRole("radio", { name: /Pesos/ });
+    const dolares = moneda.getByRole("radio", { name: /Dólares/ });
+    await expect(pesos).toBeChecked();
+    await dolares.check();
+    await expect(dolares).toBeChecked();
+    await pesos.check();
+    const ancho = await moneda.evaluate(el => el.clientWidth);
+    expect(await modal.getByLabel("Motivo").evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(ancho - 2);
     await modal.getByLabel("Importe").fill("500");
     await modal.getByLabel("Motivo").fill(tipo + " de prueba");
     await modal.getByRole("button", { name: "Confirmar " + tipo.toLowerCase() }).click();
@@ -487,20 +503,23 @@ test("movimientos manuales aparecen en Caja sin modificar las ventas", async ({ 
   await expect(tabla.getByText("Ingreso de prueba")).toBeVisible();
   await expect(tabla.getByText("Egreso de prueba")).toBeVisible();
   await expect(tabla).toContainText(/ADMIN.*Egreso de prueba/);
-  expect(await resumen.innerText()).toBe(antes);
+  await verificarResumen("500,00", "1 egreso");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(tabla.getByText("Ingreso de prueba")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
-  const ingreso = await db.cashMovement.findFirstOrThrow({ where: { actorId: id + "0", reason: "Ingreso de prueba" } });
-  const fila = tabla.getByText("Ingreso de prueba", { exact: true }).locator("..");
+  const egreso = await db.cashMovement.findFirstOrThrow({ where: { actorId: id + "0", reason: "Egreso de prueba" } });
+  const fila = tabla.getByText("Egreso de prueba", { exact: true }).locator("..");
   await fila.getByRole("button", { name: "Editar" }).click();
   const dialogo = page.getByRole("dialog");
+  await expect(dialogo.getByRole("radio", { name: /Pesos/ })).toBeChecked();
+  expect(await dialogo.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(dialogo.getByLabel("Importe")).toHaveValue("500,00");
   await dialogo.getByLabel("Importe").fill("320,25");
   await dialogo.getByLabel("Motivo").fill("Cambio corregido");
   await dialogo.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(dialogo).toBeHidden();
+  await verificarResumen("320,25", "1 egreso");
   const corregida = tabla.getByText("Cambio corregido", { exact: true }).locator("..");
   await expect(corregida).toContainText("320,25");
   await corregida.getByRole("button", { name: "Borrar" }).click();
@@ -509,13 +528,13 @@ test("movimientos manuales aparecen en Caja sin modificar las ventas", async ({ 
   await dialogo.getByRole("button", { name: "Confirmar borrado" }).click();
   await expect(dialogo).toBeHidden();
   await expect(corregida).toHaveCount(0);
-  expect(await db.cashMovement.findUnique({ where: { id: ingreso.id } })).toBeNull();
-  expect(await db.auditLog.findMany({ where: { entity: "CASH_MOVEMENT", entityId: ingreso.id }, orderBy: { createdAt: "asc" } })).toMatchObject([
+  expect(await db.cashMovement.findUnique({ where: { id: egreso.id } })).toBeNull();
+  expect(await db.auditLog.findMany({ where: { entity: "CASH_MOVEMENT", entityId: egreso.id }, orderBy: { createdAt: "asc" } })).toMatchObject([
     { action: "CREATE" },
-    { action: "UPDATE", actorId: id + "0", changes: { amountCents: { before: 50000, after: 32025 } } },
+    { action: "UPDATE", actorId: id + "0", changes: { amountCents: { before: -50000, after: -32025 } } },
     { action: "DELETE", actorId: id + "0", changes: { reason: { before: "Cambio corregido", after: null } } }
   ]);
-  expect(await resumen.innerText()).toBe(antes);
+  await verificarResumen("0,00", "0 egresos");
 });
 
 test("secretaría registra efectivo durante el turno de otra persona sin poder cerrarlo", async ({ page }) => {

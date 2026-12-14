@@ -257,6 +257,8 @@
 .entrega { border-top: 1px solid var(--borde); padding: 16px 22px; }
 .entrega p { margin: 6px 0; }
 .dialogo { width: min(30rem, calc(100% - 2rem)); max-height: 85dvh; padding: 1.5rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.dialogo .formMovimiento { grid-template-columns: minmax(0, 1fr); }
+.dialogo .formMovimiento > label { min-width: 0; }
 .dialogo::backdrop { background: #18372e88; }
 .dialogo h2 { margin: 0; }
 .recuento, .acciones { display: flex; flex-wrap: wrap; gap: .75rem; grid-column: 1 / -1; }

@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, useTransition } from "react";
 import { AvisoCarga } from "./caja-en-vivo";
+import { CurrencyField } from "@/components/currency-field";
 import type { DatosCaja } from "./data";
 import { corregirMovimiento, registrarMovimiento } from "./movimiento-action";
 import { formatearImportes } from "./presentacion";
@@ -43,7 +44,7 @@ export function MovimientoForm({ fecha, movimiento: actual, pendiente }: Props) 
       </> : <p>{tipo === "Ingreso" ? "Registrá dinero que entra, como un aporte para cambio." : "Registrá dinero que sale, como un retiro para depositar."} Si ya cargaste el cobro o el gasto, no lo repitas acá.</p>}
       {pendiente ? <p role="alert">Hay una entrega pendiente. Esperá a que se reciba o se cancele.</p>
         : fecha && id && <AvisoCarga key={"aviso-" + id} fecha={fecha} tipo={tipo} />}
-      <form key={id} className="admin-form-grid" onSubmit={event => {
+      <form key={id} className={`admin-form-grid ${s.formMovimiento}`} onSubmit={event => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         start(async () => {
@@ -64,11 +65,9 @@ export function MovimientoForm({ fecha, movimiento: actual, pendiente }: Props) 
             <input type="hidden" name="tipo" value={tipo} />
             <input type="hidden" name="fecha" value={fecha} />
           </>}
-          <div className={s.recuento}>
-            <label>Moneda<select name="currency" defaultValue={movimiento?.currency}><option value="ARS">Pesos (ARS)</option><option value="USD">Dólares (USD)</option></select></label>
-            <label>Importe<input name="importe" inputMode="decimal" required placeholder="0,00" autoComplete="off"
-              defaultValue={movimiento && (Math.abs(movimiento.amountCents) / 100).toFixed(2).replace(".", ",")} /></label>
-          </div>
+          <CurrencyField label="Moneda" name="currency" defaultValue={movimiento?.currency} required />
+          <label>Importe<input name="importe" inputMode="decimal" required placeholder="0,00" autoComplete="off"
+            defaultValue={movimiento && (Math.abs(movimiento.amountCents) / 100).toFixed(2).replace(".", ",")} /></label>
           <label>Motivo<input required name="reason" maxLength={250} defaultValue={movimiento?.reason} /></label>
         </>}
         {error && <p role="alert">{error}</p>}
