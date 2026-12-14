@@ -144,6 +144,10 @@ test("el listado muestra la fecha de carga y permite cambiar el orden desde las 
     await expect(first.locator(".reservas-fila-alta time")).toHaveText(/09\/11\/2026.*23:05/);
     await expect(first.locator(".reservas-fila-alta time")).toHaveAttribute("datetime", "2026-11-10T02:05:00.000Z");
 
+    const travelDay = schedule.departureAt.toISOString().slice(0, 10);
+    const travelDate = first.locator(".reservas-fila-fecha time");
+    await expect(travelDate).toHaveAttribute("datetime", travelDay);
+    await expect(travelDate).toHaveText(travelDay.split("-").reverse().join("/"));
     await search.fill(marker);
     await page.getByRole("button", { name: "Buscar", exact: true }).click();
     await expect(page).toHaveURL((url) => url.searchParams.get("q") === marker);
@@ -162,9 +166,10 @@ test("el listado muestra la fecha de carga y permite cambiar el orden desde las 
     await order.getByRole("link", { name: /Pasajero/ }).click();
     await expect(rows).toHaveText(labels(["Ana", "Bea", "Zoe"]));
     await page.setViewportSize({ width: 390, height: 844 });
-    await order.getByRole("link", { name: /Viaje/ }).click();
+    await order.getByRole("link", { name: /Fecha de viaje/ }).click();
     await expect(rows).toHaveText(labels(["Zoe", "Bea", "Ana"]));
-    await expect(order.getByRole("link", { name: /Viaje/ })).toHaveAttribute("aria-current", "true");
+    await expect(order.getByRole("link", { name: /Fecha de viaje/ })).toHaveAttribute("aria-current", "true");
+    await expect(travelDate).toBeVisible();
     await expect(first.locator(".reservas-fila-alta-label")).toBeVisible();
     expect(await page.locator(".admin-main").evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(390);
   } finally {

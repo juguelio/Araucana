@@ -70,7 +70,7 @@ type Pestana = "pending-payment" | "receipt-pending" | "documentation-pending" |
 const COLAS: Pestana[] = ["pending-payment", "receipt-pending", "documentation-pending"];
 const COLUMNAS_DEL_LISTADO = [
   { columna: "alta", etiqueta: "Fecha de carga" },
-  { columna: "viaje", etiqueta: "Viaje" },
+  { columna: "viaje", etiqueta: "Fecha de viaje" },
   { columna: "pasajero", etiqueta: "Pasajero" },
   { columna: "estado", etiqueta: "Estado" }
 ] as const;
@@ -347,14 +347,12 @@ function FilaDeReserva({
   reservation,
   esAdmin,
   hoy,
-  listQuery,
-  mostrarDiaDeViaje
+  listQuery
 }: {
   reservation: AdminReservationRowDto;
   esAdmin: boolean;
   hoy: string;
   listQuery: string;
-  mostrarDiaDeViaje: boolean;
 }) {
   const estado = estadoDeFila(reservation, { esAdmin });
   const detailPath = `/admin/reservas/${reservation.code}`;
@@ -364,9 +362,6 @@ function FilaDeReserva({
   const pideAtencion = estado.accion === "validar-pago" || estado.accion === "aprobar-documentacion";
   const motivo = motivoDeCancelacion(reservation);
   const accion = etiquetaDeAccion(estado.accion);
-  const diaDeViaje = mostrarDiaDeViaje && (
-    <span className="reservas-fila-extra">{diaYHoraCortos(reservation.travelDay, null) || "Sin fecha de viaje"}</span>
-  );
   const notasDelViaje = (companero || motivo) && <span className="reservas-fila-extra">
     {companero && <Link className="reservas-tramo" href={`/admin/reservas/${companero.code}`} title={companero.isReturn ? "Ver la vuelta de este viaje" : "Ver la ida de este viaje"}>
       ⇄ {companero.isReturn ? "Vuelta" : "Ida"} {diaYHoraCortos(companero.travelDay, companero.travelTime)}{companero.estimatedFlightTime ? " (est.)" : ""}
@@ -381,18 +376,22 @@ function FilaDeReserva({
         <span className="reservas-fila-alta-label">Cargada</span>
         <time dateTime={reservation.createdAt.toISOString()}>{fechaDeCarga.format(reservation.createdAt)}</time>
       </span>
+      <span className="reservas-fila-fecha">
+        <span className="reservas-fila-fecha-label">Fecha de viaje</span>
+        {reservation.travelDay
+          ? <time dateTime={reservation.travelDay}>{reservation.travelDay.split("-").reverse().join("/")}</time>
+          : "Sin fecha"}
+      </span>
       {reservation.bookingMode === "AIRPORT" ? (
         <VueloDeFila key={reservation.airportTransfer?.flightId ?? reservation.code} code={reservation.code}
           flightNumber={reservation.flightNumber} transfer={reservation.airportTransfer} time={reservation.travelTime}
           estimated={reservation.estimatedFlightTime} cancelled={estado.cancelada} subtitle={subtitulo} listQuery={listQuery}>
-          {diaDeViaje}
           {notasDelViaje}
         </VueloDeFila>
       ) : <>
         <span className="reservas-fila-hora">{reservation.travelTime ?? (reservation.bookingMode === "CHAPELCO" ? "Chapelco" : "—")}</span>
         <div className="reservas-fila-viaje">
           <span className="reservas-fila-ruta">{rutaCorta(reservation.route)}</span>
-          {diaDeViaje}
           {notasDelViaje}
         </div>
       </>}
@@ -468,6 +467,7 @@ function OrdenDeReservas({ orden, filtros }: {
 }) {
   return (
     <nav className="reservas-orden" aria-label="Orden de las reservas">
+      <span className="reservas-orden-ruta">Viaje</span>
       {COLUMNAS_DEL_LISTADO.map(({ columna, etiqueta }) => {
         const flecha = flechaDeOrden(orden, columna);
         return (
@@ -518,8 +518,7 @@ export default async function AdminReservationsPage({ searchParams }: AdminReser
   const filtrosActivos = ["q", "date", "until", "cargada", "cargadaHasta", "flight", "route", "scheduleId", "code"].some((clave) => Boolean(filtros[clave])) || filtros.payment === "rejected";
   const agrupadasPorViaje = orden.columna === "viaje";
   const fila = (reservation: AdminReservationRowDto) => (
-    <FilaDeReserva key={reservation.code} reservation={reservation} esAdmin={esAdmin} hoy={hoy} listQuery={listQuery}
-      mostrarDiaDeViaje={!agrupadasPorViaje} />
+    <FilaDeReserva key={reservation.code} reservation={reservation} esAdmin={esAdmin} hoy={hoy} listQuery={listQuery} />
   );
 
   const pestanas: Array<{ id: Pestana; etiqueta: string; cuenta: number | null; alerta?: boolean }> = [

@@ -97,13 +97,13 @@
 .reservas-orden,
 .reservas-fila {
   display: grid;
-  grid-template-columns: minmax(108px, 125px) 48px minmax(115px, 1.35fr) minmax(120px, 1fr) minmax(112px, 170px) 128px 38px;
+  grid-template-columns: minmax(108px, 125px) 110px 48px minmax(115px, 1.35fr) minmax(120px, 1fr) minmax(112px, 170px) 128px 38px;
   align-items: center;
-  gap: 4px 14px;
+  gap: 4px 10px;
 }
 
 .reservas-orden {
-  grid-template-areas: "alta viaje viaje pasajero estado . .";
+  grid-template-areas: "alta fecha viaje viaje pasajero estado . .";
   margin: 0 1px 8px;
   padding: 0 12px 0 16px;
   color: var(--ink-soft);
@@ -111,7 +111,10 @@
 }
 .reservas-orden a { justify-self: start; min-height: 32px; }
 .reservas-orden [data-columna="alta"] { grid-area: alta; }
-.reservas-orden [data-columna="viaje"] { grid-area: viaje; }
+.reservas-orden [data-columna="viaje"] { grid-area: fecha; }
+.reservas-orden-ruta { grid-area: viaje; font-weight: 800; }
+.reservas-fila-fecha { grid-area: fecha; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.reservas-fila-fecha-label { display: none; }
 .reservas-orden [data-columna="pasajero"] { grid-area: pasajero; }
 .reservas-orden [data-columna="estado"] { grid-area: estado; }
 .reservas-orden [aria-current] { color: var(--primary-deep); }
@@ -120,7 +123,7 @@
 /* --- Una reserva: alta · hora · viaje · pasajero · estado · acción · ⋯ --- */
 .reservas-fila {
   position: relative;
-  grid-template-areas: "alta hora viaje pasajero estado accion menu";
+  grid-template-areas: "alta fecha hora viaje pasajero estado accion menu";
   padding: 10px 12px 10px 16px;
   border-bottom: 1px solid var(--line);
 }
@@ -195,13 +198,16 @@
 .reservas-row-cancelled .reservas-fila-hora { color: var(--ink-muted); }
 
 /* --- En pantallas angostas las filas se apilan y el orden queda a mano --- */
-@media (max-width: 1080px) {
+@media (max-width: 1200px) {
+  .reservas-orden-ruta { display: none; }
+  .reservas-fila-fecha-label { display: inline; margin-right: 5px; }
   .reservas-orden { display: flex; flex-wrap: wrap; gap: 0 14px; padding: 0; }
   .reservas-fila {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
       "hora viaje menu"
       "pasajero pasajero pasajero"
+      "fecha fecha fecha"
       "alta alta alta"
       "estado estado accion";
     gap: 6px 10px;
