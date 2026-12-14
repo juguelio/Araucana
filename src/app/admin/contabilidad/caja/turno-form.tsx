@@ -12,16 +12,16 @@ type Persona = { id: string; nombre: string };
 export function CerrarCaja({ id, personas, estimado }: { estimado: Efectivo; id: string; personas: Persona[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titulo = useId();
-  const [abierto, setAbierto] = useState(false);
+  const [inicio, setInicio] = useState<{ id: string; estimado: Efectivo } | null>(null);
   return <>
     <button className="button" type="button" aria-haspopup="dialog" onClick={() => {
-      setAbierto(true);
+      setInicio({ id, estimado });
       dialog.current?.showModal();
     }}>Cerrar caja</button>
-    <dialog ref={dialog} aria-labelledby={titulo} className={s.dialogo} onClose={() => setAbierto(false)}>
+    <dialog ref={dialog} aria-labelledby={titulo} className={s.dialogo} onClose={() => setInicio(null)}>
       <h2 id={titulo}>Cerrar caja</h2>
       <p>Contá el efectivo y elegí quién lo recibe. Al confirmar, se cerrará tu sesión.</p>
-      {abierto && <TurnoForm id={id} accion="entregar" estimado={estimado} monedas={["ARS", "USD"]} personas={personas} volver={() => dialog.current?.close()} />}
+      {inicio && <TurnoForm id={inicio.id} accion="entregar" estimado={inicio.estimado} monedas={["ARS", "USD"]} personas={personas} volver={() => dialog.current?.close()} />}
     </dialog>
   </>;
 }

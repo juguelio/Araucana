@@ -1,3 +1,4 @@
+import { CajaEnVivo } from "./caja-en-vivo";
 import { DetallesTurno } from "./detalles-turno";
 import { MovimientoForm } from "./movimiento-form";
 import Link from "next/link";
@@ -62,6 +63,7 @@ export async function TurnosCaja({ user, fecha, hoy, efectivo, children }: { chi
   });
   const anteriores = historial.filter(h => !h.pendiente);
   return <section className={s.turno} aria-label="Cambio de turno">
+    <CajaEnVivo fecha={fecha} />
     <header className={s.cabecera}>
       <div className={s.tituloTurno}>
         <DetallesTurno nombre={responsable.nombre ?? "Sin asignar"} pendiente={responsable.pendiente}>
@@ -69,7 +71,7 @@ export async function TurnosCaja({ user, fecha, hoy, efectivo, children }: { chi
         </DetallesTurno>
         {isSuperAdminRole(user.role) && <Link className={s.historialTurnos} href="/admin/auditoria?entity=CASH_HANDOVER">Ver auditoría de caja</Link>}
       </div>
-      {operar && !pendientes && <MovimientoForm fecha={fecha} />}
+      {operar && <MovimientoForm key={fecha} fecha={fecha} pendiente={!!pendientes} />}
       {operar && !responsable.nombre && !pendientes && <TurnoForm accion="tomar" id={randomUUID()} monedas={[]} />}
       {operar && !pendientes && responsable.id === user.id && personas.length > 0 && <CerrarCaja estimado={efectivo.estimado} id={randomUUID()} personas={personas.map(p => ({ id: p.id, nombre: p.name || p.email }))} />}
     </header>

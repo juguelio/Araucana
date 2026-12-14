@@ -1926,3 +1926,13 @@ view SpecialAgendaAssignment {
   startsAt   DateTime
   endsAt     DateTime
 }
+
+model CashEditor {
+  id        String   @id
+  userId    String
+  day       String
+  kind      String
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}

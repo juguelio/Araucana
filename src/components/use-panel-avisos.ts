@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent } from "react";
 
 // El servidor renueva el canal antes de que expire la función. Al reconectar
 // entrega el estado actual para cubrir el intervalo sin conexión.
-export function usePanelAvisos(body: string | null, recibir: (linea: string) => void, mantenerOculto = false) {
+export function usePanelAvisos(body: string | null, recibir: (linea: string) => void, mantenerOculto = false, ruta = "/api/admin/avisos") {
   const evento = useEffectEvent(recibir);
   useEffect(() => {
     if (!body) return;
@@ -23,7 +23,7 @@ export function usePanelAvisos(body: string | null, recibir: (linea: string) => 
       const controller = new AbortController();
       actual = controller;
       try {
-        const response = await fetch("/api/admin/avisos", {
+        const response = await fetch(ruta, {
           method: "POST", headers: { "Content-Type": "application/json" }, body: payload, signal: controller.signal
         });
         if (response.status === 404) { evento("eliminada"); return; }
@@ -68,5 +68,5 @@ export function usePanelAvisos(body: string | null, recibir: (linea: string) => 
       window.removeEventListener("pageshow", conectar);
       document.removeEventListener("visibilitychange", visibilidad);
     };
-  }, [body, mantenerOculto]);
+  }, [body, mantenerOculto, ruta]);
 }

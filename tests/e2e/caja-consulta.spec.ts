@@ -552,3 +552,35 @@ test("secretaría registra efectivo durante el turno de otra persona sin poder c
   await modal.getByRole("button", { name: "Confirmar cierre y salir" }).click();
   await expect(modal.getByRole("alert")).toContainText("El saldo cambió");
 });
+
+test("Caja en vivo avisa a ambos operadores y conserva la carga al cambiar el efectivo", async ({ page, browser }) => {
+  const otra = await browser.newPage();
+  const caja = "/admin/contabilidad/caja";
+  const motivo = "Prueba simultánea " + id;
+  try {
+    await Promise.all([entrar(page), entrar(otra, 2)]);
+    await Promise.all([page.goto(caja), otra.goto(caja)]);
+    const efectivo = otra.locator('section[aria-label="Total en efectivo"]');
+    const antes = await efectivo.innerText();
+    await page.getByRole("button", { name: "Ingreso", exact: true }).click();
+    await otra.getByRole("button", { name: "Egreso", exact: true }).click();
+    const ingreso = page.getByRole("dialog");
+    const egreso = otra.getByRole("dialog");
+    await expect(ingreso).toContainText("Vale está cargando un egreso");
+    await expect(egreso).toContainText("ADMIN está cargando un ingreso");
+    await egreso.getByLabel("Motivo").fill("Mi borrador");
+    await ingreso.getByLabel("Importe").fill("372");
+    await ingreso.getByLabel("Motivo").fill(motivo);
+    await ingreso.getByRole("button", { name: "Confirmar ingreso" }).click();
+    await expect(ingreso).toBeHidden();
+    await expect(egreso).toContainText("Se modificó la caja");
+    await expect(egreso).not.toContainText("ADMIN está cargando");
+    await expect.poll(() => efectivo.innerText(), { timeout: 5000 }).not.toBe(antes);
+    await expect(egreso.getByLabel("Motivo")).toHaveValue("Mi borrador");
+    await egreso.getByRole("button", { name: "Cancelar" }).click();
+    await expect.poll(() => db.cashEditor.count({ where: { userId: { startsWith: id } } })).toBe(0);
+  } finally {
+    await otra.close();
+    await db.cashMovement.deleteMany({ where: { actorId: id + "0", reason: motivo } });
+  }
+});
