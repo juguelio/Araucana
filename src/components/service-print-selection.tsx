@@ -3,7 +3,8 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { ImprimirTodas } from "@/components/imprimir-todas";
-import { prepareServicePrint } from "./service-print-fit";
+import { PrintSizeControl } from "./print-size-control";
+import { prepareServicePrint, type RowCapacity } from "./service-print-fit";
 import { PrintTypography, printFontStyle, type PrintFontSizes } from "./service-print-typography";
 import "./service-print-selection.css";
 
@@ -49,6 +50,7 @@ export function ServicePrintSelection({ documents, children, defaultGrouped = fa
   const [printConfigured, setPrintConfigured] = useState(false);
   const printRoot = useRef<HTMLDivElement>(null);
   const [fitSingles, setFitSingles] = useState(preview);
+  const [rows, setRows] = useState<Record<string, number>>({});
   const [fontSizes, setFontSizes] = useState<PrintFontSizes>({});
   const configureOnPrint = hasOriginal || preview;
   useEffect(() => {
@@ -175,12 +177,12 @@ export function ServicePrintSelection({ documents, children, defaultGrouped = fa
       {(printConfigured || (!preview && !hasOriginal)) && (
         <div ref={printRoot} className={configureOnPrint ? "service-print-output service-print-only" : "service-print-output"}>
           <PrintPages sheets={previewSheets} fitSingles={fitSingles} showLabels={!preview && documents.length > 1}
-            fontSizes={preview ? fontSizes : undefined} />
+            rows={rows} fontSizes={preview ? fontSizes : undefined} />
         </div>
       )}
       {!preview && sheets.length === 0 && <p className="plain-card admin-section no-print">Marcá al menos una orden para imprimir.</p>}
       {preview && scope && (
-        <PrintPreview sheets={previewSheets} fitSingles={fitSingles} fontSizes={fontSizes} onClose={() => setScope(null)}>
+        <PrintPreview rows={rows} onRowsChange={setRows} sheets={previewSheets} fitSingles={fitSingles} fontSizes={fontSizes} onClose={() => setScope(null)}>
           {fitOption}
           {individual ? <p className="service-print-individual"><strong>{individual.title}</strong><br />{individual.detail}</p> : options}
           <PrintTypography sizes={fontSizes} onChange={setFontSizes} hasColumns={availableDocuments.some(({ table }) => table != null)}
@@ -191,30 +193,37 @@ export function ServicePrintSelection({ documents, children, defaultGrouped = fa
   );
 }
 
-function PrintPages({ sheets, fitSingles, showLabels, fontSizes }: {
+function PrintPages({ sheets, fitSingles, showLabels, fontSizes, rows }: {
+  rows?: Record<string, number>;
   sheets: PrintSheet[];
   fitSingles: boolean;
   showLabels?: boolean;
   fontSizes?: PrintFontSizes;
 }) {
   const style = fontSizes && printFontStyle(fontSizes);
-  return sheets.map(([sheet, group]) => (
-    <section className="driver-print-sheet" data-fit-page={group.length > 1 || fitSingles} key={sheet}>
-      {showLabels && <h3 className="driver-print-sheet-title no-print">Hoja {sheet}</h3>}
-      <div className={fontSizes ? "service-print-content service-print-paper" : "service-print-content"} style={style}>
-        {group.map(({ id, content }) => <div className="driver-orders-document" key={id}>{content}</div>)}
-      </div>
-    </section>
-  ));
+  return sheets.map(([sheet, group]) => {
+    const rowKey = JSON.stringify(group.map(doc => doc.id));
+    return (
+      <section data-sheet={sheet} data-row-key={rowKey} data-rows={rows?.[rowKey]} className="driver-print-sheet" data-fit-page={group.length > 1 || fitSingles} key={sheet}>
+        {showLabels && <h3 className="driver-print-sheet-title no-print">Hoja {sheet}</h3>}
+        <div className={fontSizes ? "service-print-content service-print-paper" : "service-print-content"} style={style}>
+          {group.map(({ id, content }) => <div className="driver-orders-document" key={id}>{content}</div>)}
+        </div>
+      </section>
+    );
+  });
 }
 
-function PrintPreview({ sheets, fitSingles, fontSizes, onClose, children }: {
+function PrintPreview({ sheets, fitSingles, fontSizes, rows, onRowsChange, onClose, children }: {
+  rows: Record<string, number>;
+  onRowsChange: (rows: Record<string, number>) => void;
   sheets: PrintSheet[];
   fitSingles: boolean;
   fontSizes: PrintFontSizes;
   onClose: () => void;
   children: ReactNode;
 }) {
+  const [capacities, setCapacities] = useState<RowCapacity[]>([]);
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const pages = useRef<HTMLDivElement>(null);
@@ -238,15 +247,15 @@ function PrintPreview({ sheets, fitSingles, fontSizes, onClose, children }: {
   useLayoutEffect(() => {
     const root = pages.current;
     if (!root) return;
-    let reset = prepareServicePrint(root);
+    let reset = prepareServicePrint(root, setCapacities);
     let active = true;
     void document.fonts.ready.then(() => {
       if (!active) return;
       reset();
-      reset = prepareServicePrint(root);
+      reset = prepareServicePrint(root, setCapacities);
     });
     return () => { active = false; reset(); };
-  }, [sheets, fitSingles, fontSizes]);
+  }, [sheets, fitSingles, fontSizes, rows]);
 
   return (
     <dialog ref={dialog} className="service-print-dialog no-print" aria-labelledby={titleId} onClose={onClose}>
@@ -260,12 +269,26 @@ function PrintPreview({ sheets, fitSingles, fontSizes, onClose, children }: {
       <div className="service-print-dialog-body">
         <section className="service-print-preview" aria-label="Hojas para imprimir">
           <div ref={pages}>
-            <PrintPages sheets={sheets} fitSingles={fitSingles} showLabels fontSizes={fontSizes} />
+            <PrintPages sheets={sheets} fitSingles={fitSingles} showLabels fontSizes={fontSizes} rows={rows} />
             {sheets.length === 0 && <p className="service-print-empty">Marcá al menos una orden para ver la hoja.</p>}
           </div>
         </section>
         <aside className="service-print-dialog-options" aria-label="Ajustes de impresión">
           <h3>Ajustes de impresión</h3>
+          {capacities.map(({ key, sheet, automatic, max }) => (
+            <div className="service-print-rows" key={key}>
+              <PrintSizeControl label={`Renglones en blanco IN · Hoja ${sheet}`} min={0} max={max} unit="filas"
+                value={Math.min(rows[key] ?? automatic, max)} buttonStep={1} resetLabel="Automático"
+                onChange={count => onRowsChange({ ...rows, [key]: count })}
+                onReset={rows[key] === undefined ? undefined : () => {
+                  const next = { ...rows };
+                  delete next[key];
+                  onRowsChange(next);
+                }} />
+              <small className="muted">Ajuste automático · {automatic} {automatic === 1 ? "renglón" : "renglones"}.
+                {max > automatic && " Si agregás más, se achica el contenido."}</small>
+            </div>
+          ))}
           {children}
           {!fitSingles && <p className="muted">Una orden larga puede continuar en otra hoja.</p>}
         </aside>

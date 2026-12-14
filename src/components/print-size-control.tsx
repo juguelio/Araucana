@@ -3,12 +3,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import "./print-size-control.css";
 
-export function PrintSizeControl({ label, value, min, max, unit, onChange, onReset }: {
+export function PrintSizeControl({ label, value, min, max, unit, onChange, onReset, buttonStep = 2, resetLabel = "Original" }: {
   label: string;
   value: number;
   min: number;
   max: number;
   unit: string;
+  buttonStep?: number;
+  resetLabel?: string;
   onChange: (value: number) => void;
   onReset?: () => void;
 }) {
@@ -27,15 +29,15 @@ export function PrintSizeControl({ label, value, min, max, unit, onChange, onRes
       <div className="print-size-label">
         <label htmlFor={id}>{label}</label>
         {onReset && (
-          <button className="print-size-reset" type="button" aria-label={`Restaurar tamaño de ${label}`} onClick={() => {
+          <button className="print-size-reset" type="button" aria-label={resetLabel === "Original" ? `Restaurar tamaño de ${label}` : `${resetLabel} · ${label}`} onClick={() => {
             onReset();
             slider.current?.focus();
-          }}>Original</button>
+          }}>{resetLabel}</button>
         )}
       </div>
       <div className="print-size-number">
         <button type="button" aria-label={`Reducir ${label}`} disabled={value <= min}
-          onClick={() => onChange(Math.max(min, value - 2))}>−</button>
+          onClick={() => onChange(Math.max(min, value - buttonStep))}>−</button>
         <input id={id} type="number" min={min} max={max} step={1} value={draft}
           aria-describedby={`${id}-unidad`}
           onChange={event => {
@@ -50,7 +52,7 @@ export function PrintSizeControl({ label, value, min, max, unit, onChange, onRes
         />
         <span id={`${id}-unidad`}>{unit}</span>
         <button type="button" aria-label={`Agrandar ${label}`} disabled={value >= max}
-          onClick={() => onChange(Math.min(max, value + 2))}>+</button>
+          onClick={() => onChange(Math.min(max, value + buttonStep))}>+</button>
       </div>
       <input ref={slider} type="range" min={min} max={max} step={1} value={value}
         aria-label={`${label}, deslizador`} aria-valuetext={`${value} ${unit}`}

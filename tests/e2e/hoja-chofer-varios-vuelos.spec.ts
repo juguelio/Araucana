@@ -117,7 +117,14 @@ test("incluye los cuatro vuelos asignados aunque un OUT y un IN estén vacíos",
   }
   const href = await jornada.getByRole("link", { name: /Imprimir IN\/OUT/ }).getAttribute("href");
   await page.goto(href!);
-  await page.getByRole("dialog", { name: "Vista previa de impresión" }).getByRole("button", { name: "Cerrar" }).click();
+  const previa = page.getByRole("dialog", { name: "Vista previa de impresión" });
+  const inVacio = previa.locator(".orden-bloque").filter({ hasText: vuelos[3].number });
+  const ajuste = previa.getByRole("slider", { name: /Renglones en blanco IN/ });
+  await expect(ajuste).toBeVisible();
+  const cantidad = Number(await ajuste.inputValue());
+  expect(cantidad).toBeGreaterThan(4);
+  await expect(inVacio.locator(".orden-ventas-manuales tr:visible")).toHaveCount(cantidad);
+  await previa.getByRole("button", { name: "Cerrar" }).click();
   await page.emulateMedia({ media: "print" });
   const ordenes = page.locator("section.orden-bloque:visible");
   await expect(ordenes).toHaveCount(4);
