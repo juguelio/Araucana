@@ -11,6 +11,7 @@ import { roundTripOrderValid } from "./round-trip-summary";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { omitReservationCreator, reservationCreatorData, type ReservationCreationContext } from "@/lib/booking/reservation-creator";
+import { avisoDeTercero } from "@/lib/booking/notices";
 import { reservationPriceCents, reservationAmountOutOfRange } from "@/lib/booking/admin-price";
 import { fareCounts } from "@/lib/booking/passenger-fares";
 import { createReservationCode, createReservationShortCode } from "@/lib/booking/codes";
@@ -505,7 +506,8 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
       shortCode: createReservationShortCode(),
       roundTripId: params.roundTripId ?? null,
       idempotencyKey: params.idempotencyKey ?? null,
-      bookingNotice: { create: {} },
+      // La oficina no se avisa a sí misma: sólo las reservas que entran de un tercero.
+      ...(avisoDeTercero(params.creator?.role) ? { bookingNotice: { create: {} } } : {}),
       ...reservationCreatorData(params.creator),
       routeId: rutaDelSentido.id,
       passengerId,

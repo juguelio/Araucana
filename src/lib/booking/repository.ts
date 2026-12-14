@@ -31,6 +31,7 @@ import { diffRecords, hasChanges } from "@/lib/audit/diff";
 import { guestActor, recordAudit, type AuditActor, type AuditClient } from "@/lib/audit/record";
 import { recordReservationCreated, withShortCode } from "@/lib/audit/reservation";
 import { reservationCreatorData, reservationCreatorLabel, type ReservationCreationContext } from "./reservation-creator";
+import { avisoDeTercero } from "./notices";
 import { emitServiceTicket, type TicketTransactionClient } from "@/lib/tickets/service-tickets";
 import { corridorStops, segmentPrice } from "./segment-fares";
 import { getStopFares } from "./stop-fares";
@@ -952,7 +953,8 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
         code,
         shortCode: createShortCode(),
         ...(tramo.adminSubmissionKey && { idempotencyKey: tramo.adminSubmissionKey }),
-        bookingNotice: { create: {} },
+        // La oficina no se avisa a sí misma: sólo las reservas que entran de un tercero.
+        ...(avisoDeTercero(tramo.creator?.role) ? { bookingNotice: { create: {} } } : {}),
         ...reservationCreatorData(tramo.creator),
         scheduleId: schedule.id,
         routeId: schedule.routeId,

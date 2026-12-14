@@ -1,4 +1,5 @@
 import { omitReservationCreator, reservationCreatorData, type ReservationCreationContext } from "@/lib/booking/reservation-creator";
+import { avisoDeTercero } from "@/lib/booking/notices";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { recordReservationCreated } from "@/lib/audit/reservation";
@@ -248,7 +249,7 @@ export async function createChapelcoReservation(input: ChapelcoReservationInput,
       data: {
         code,
         shortCode: createReservationShortCode(),
-        bookingNotice: { create: {} },
+        ...(avisoDeTercero(creator?.role) ? { bookingNotice: { create: {} } } : {}),
         ...reservationCreatorData(creator),
         routeId: route.id,
         passengerId: passenger.id,

@@ -74,25 +74,27 @@ beforeEach(() => {
 });
 
 describe("reserva de aeropuerto: pago pendiente", () => {
+  const pedido = {
+    routeSlug: "aeropuerto-chapelco-sma",
+    flightNumber: "AR1656",
+    direction: "ARRIVAL" as const,
+    serviceDate: "2030-01-01",
+    passengerCount: 2,
+    passenger: {
+      firstName: "Ana",
+      lastName: "Gomez",
+      email: "ana@example.com",
+      phone: "+542944111222",
+      documentType: "DNI",
+      documentId: "30111222",
+      nationality: "Argentina"
+    }
+  };
+
   it.each(["AR_OFICIAL", "JA_OFICIAL", "ITINERARIO"])("conserva tarifa, pasajero y vuelo al reservar desde %s", async (source) => {
     const [vuelo] = await mocks.findManyFlights();
     mocks.findManyFlights.mockResolvedValue([{ ...vuelo, source }]);
-    await createAirportReservation({
-      routeSlug: "aeropuerto-chapelco-sma",
-      flightNumber: "AR1656",
-      direction: "ARRIVAL",
-      serviceDate: "2030-01-01",
-      passengerCount: 2,
-      passenger: {
-        firstName: "Ana",
-        lastName: "Gomez",
-        email: "ana@example.com",
-        phone: "+542944111222",
-        documentType: "DNI",
-        documentId: "30111222",
-        nationality: "Argentina"
-      }
-    });
+    await createAirportReservation(pedido);
 
     expect(mocks.createReservation.mock.calls[0][0].data).toMatchObject({
       totalCents: 5000000, currency: "ARS", passengerCount: 2, passengerId: "pax-1",
@@ -105,5 +107,17 @@ describe("reserva de aeropuerto: pago pendiente", () => {
     expect(data.status).toBe("PENDING");
     expect(data.amountCents).toBe(5000000);
     expect(data.currency).toBe("ARS");
+  });
+
+  it("avisa a la oficina sólo cuando la reserva entra de un tercero, no cuando la carga el panel", async () => {
+    await createAirportReservation(pedido);
+    expect(mocks.createReservation.mock.calls[0][0].data.bookingNotice).toEqual({ create: {} });
+
+    mocks.createReservation.mockClear();
+    await createAirportReservation(pedido, {
+      fromAdmin: true,
+      creator: { id: "secretaria-1", name: "Vale", email: "vale@example.com", role: "SECRETARY" }
+    });
+    expect(mocks.createReservation.mock.calls[0][0].data).not.toHaveProperty("bookingNotice");
   });
 });

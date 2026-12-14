@@ -620,6 +620,19 @@ describe("booking repository", () => {
     expect((await repository.listAdminReservations()).items[0]).toMatchObject({ creatorLabel: label });
   });
 
+  it("avisa a la oficina sólo de las reservas que entran de un tercero, no de las que carga el panel", async () => {
+    const web = new FakeBookingClient();
+    await createTestRepository(web).createWebReservation(input);
+    expect(web.reservations[0]).toHaveProperty("bookingNotice", { create: {} });
+
+    const panel = new FakeBookingClient();
+    await createTestRepository(panel).createWebReservation(input, {
+      fromAdmin: true,
+      creator: { id: "secretaria-1", name: "Vale", email: "vale@example.com", role: "SECRETARY" }
+    });
+    expect(panel.reservations[0]).not.toHaveProperty("bookingNotice");
+  });
+
   it("identifica las reservas anteriores como sin registro de autor", async () => {
     const client = new FakeBookingClient();
     const repository = createTestRepository(client);

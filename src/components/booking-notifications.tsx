@@ -92,6 +92,7 @@ export function BookingNotifications() {
   const [focused, setFocused] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState<string | null>(null);
+  const [markingAll, setMarkingAll] = useState(false);
 
   const refresh = useCallback(async () => {
     if (document.hidden) return;
@@ -166,6 +167,21 @@ export function BookingNotifications() {
     }
   }
 
+  async function markAllRead() {
+    setMarkingAll(true);
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ all: true })
+      });
+      if (!response.ok) throw new Error();
+      await refresh();
+    } catch {
+      setError("No pudimos marcar los avisos como vistos. Volvé a intentarlo.");
+    } finally {
+      setMarkingAll(false);
+    }
+  }
+
   const items = feed?.[view] ?? [];
   return (
     <>
@@ -208,6 +224,11 @@ export function BookingNotifications() {
         <div className={styles.switcher} role="group" aria-label="Mostrar avisos">
           <button type="button" aria-pressed={view === "pending"} onClick={() => setView("pending")}>Pendientes {feed && <b>{feed.pendingCount}</b>}</button>
           <button type="button" aria-pressed={view === "recent"} onClick={() => setView("recent")}>Vistos recientemente</button>
+          {view === "pending" && feed && feed.pendingCount > 0 && (
+            <button type="button" className={styles.markAll} disabled={markingAll} onClick={markAllRead}>
+              {markingAll ? "Marcando…" : "Marcar todo como leído"}
+            </button>
+          )}
         </div>
         <div className={styles.body}>
           {error && <p role="alert">{error} <button type="button" className={styles.textButton} onClick={refresh}>Reintentar</button></p>}

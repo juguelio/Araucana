@@ -18,6 +18,13 @@
 .switcher { display: flex; gap: 16px; padding: 0 22px; border-bottom: 1px solid var(--line); }
 .switcher button { padding: 15px 0 12px; background: transparent; border: 0; border-bottom: 3px solid transparent; color: var(--ink-soft); font-size: 13px; }
 .switcher [aria-pressed=true] { border-color: var(--primary); color: var(--primary-deep); font-weight: 700; }
+.switcher .markAll {
+  margin-left: auto; padding: 15px 0 12px; border: 0; background: transparent;
+  color: var(--primary); font-size: 13px; font-weight: 700;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.switcher .markAll:hover { color: var(--primary-deep); }
+.switcher .markAll:disabled { color: var(--ink-soft); cursor: progress; text-decoration: none; }
 .body { overflow-y: auto; overscroll-behavior: contain; padding: 16px; }
 .item { background: #fff; border: 1px solid var(--line); border-radius: 13px; padding: 18px; overflow-wrap: anywhere; }
 .item + .item { margin-top: 10px; }
