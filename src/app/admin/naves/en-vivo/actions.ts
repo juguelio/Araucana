@@ -7,7 +7,7 @@ import { airportPickupStart } from "@/lib/airport/pickup-start";
 import { flightLabel } from "@/lib/airport/fleet-assignment";
 import { recordEntityAudit } from "@/lib/audit/entity";
 import { recordScheduleAudit } from "@/lib/audit/schedule";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { vehicleConflictNotice } from "@/lib/booking/schedule-vehicle";
 import { prisma } from "@/lib/db/prisma";
 import { parseServicioId } from "@/lib/driver/servicio-id";
@@ -34,7 +34,7 @@ function volver(fecha: string, clave: "ok" | "error", mensaje: string, vista: "e
 }
 
 export async function asignarUnidadAction(formData: FormData) {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentOfficeUserOrRedirect();
   const servicioId = String(formData.get("servicioId") ?? "");
   const vehicleId = String(formData.get("vehicleId") ?? "");
   const driverId = String(formData.get("driverId") ?? "") || null;

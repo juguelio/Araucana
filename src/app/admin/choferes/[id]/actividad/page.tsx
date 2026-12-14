@@ -64,18 +64,18 @@ export default async function DriverActivityPage({ params, searchParams }: {
       action={<div className="inline-actions">
         <Link className="ghost-button" href={`/admin/choferes?dia=${dia}`}>Volver a choferes</Link>
         <Link className="ghost-button" href={driverHref}>Editar chofer</Link>
-        {actorIsAdmin && driver.isActive && (
+        {driver.isActive && (
           <AsignarViaje origen="ficha" dia={dia} fechaTexto={dateLabel(dia)} driverId={driver.id} nombre={driver.name || driver.email} />
         )}
         <Link className="button" href={`${driverHref}/ordenes?fecha=${dia}`} prefetch={false}>Ver hoja del chofer</Link>
       </div>}
     >
-      {actorIsAdmin && <FlotaDelViajeAsignado query={query} day={dia} />}
+      <FlotaDelViajeAsignado query={query} day={dia} />
       <p className="inline-actions">
         <span>{driver.email}</span>
         <span className={`status-pill ${driver.isActive ? "active" : "inactive"}`}>{driver.isActive ? "Activo" : "Inactivo"}</span>
       </p>
-      {actorIsAdmin && <ResenasDeFicha scope={{ kind: "chofer", id }} />}
+      <ResenasDeFicha scope={{ kind: "chofer", id }} verEncuestas={actorIsAdmin} />
       <section className="plain-card admin-section driver-activity" aria-labelledby="driver-activity-title">
         <h2 id="driver-activity-title">Salidas y servicios</h2>
         <nav className="inline-actions driver-activity-periods" aria-label="Período de actividad">

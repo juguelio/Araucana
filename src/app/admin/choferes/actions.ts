@@ -6,7 +6,7 @@ import { recordEntityAudit } from "@/lib/audit/entity";
 import { camposHorarioDeVuelo } from "@/lib/airport/effective-time";
 import { flightLabel } from "@/lib/airport/fleet-assignment";
 import { recordScheduleAudit } from "@/lib/audit/schedule";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentDriverManagerOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { driverAbsenceProblem } from "@/lib/driver/absences";
 import { cargarServiciosDelDia } from "@/lib/driver/cargar-servicios-del-dia";
@@ -39,7 +39,7 @@ function partes(clave: string): [string, string] {
  * aeropuerto o Chapelco se muestra y se guarda si se confirma, igual que en el resto del sistema.
  */
 export async function asignarChoferANaveAction(_estado: AsignarChoferState, formData: FormData): Promise<AsignarChoferState> {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentDriverManagerOrRedirect();
   const driverId = texto(formData, "driverId");
   const vehicleId = texto(formData, "vehicleId");
   const dia = texto(formData, "dia");
@@ -94,7 +94,7 @@ export async function asignarChoferANaveAction(_estado: AsignarChoferState, form
   redirect(`/admin/choferes?${new URLSearchParams({ dia, notice: aviso })}`);
 }
 
-type Actor = Awaited<ReturnType<typeof getCurrentAdminOrRedirect>>;
+type Actor = Awaited<ReturnType<typeof getCurrentDriverManagerOrRedirect>>;
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
 /**

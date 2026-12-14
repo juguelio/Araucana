@@ -35,7 +35,7 @@ const mocks = vi.hoisted(() => ({
   removeUnit: vi.fn()
 }));
 
-vi.mock("@/lib/auth/admin", () => ({ getCurrentAdminOrRedirect: mocks.admin, getCurrentReservationsUserOrRedirect: mocks.staff }));
+vi.mock("@/lib/auth/admin", () => ({ getCurrentAdminOrRedirect: mocks.admin, getCurrentOfficeUserOrRedirect: mocks.staff, getCurrentReservationsUserOrRedirect: mocks.staff }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.refresh }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("@/lib/audit/entity", () => ({ recordEntityAudit: mocks.audit, recordEntityAuditAfterCommit: mocks.auditAfterCommit }));
@@ -120,13 +120,13 @@ beforeEach(() => {
 });
 
 describe("salidas del día: nave y chofer de una salida de ruta (issue #174)", () => {
-  it("sólo un administrador cambia la nave o el chofer de una salida", async () => {
-    mocks.admin.mockRejectedValue(new Error("auth-denied"));
+  it("fuera de oficina no se puede cambiar nave ni chofer", async () => {
+    mocks.staff.mockRejectedValue(new Error("auth-denied"));
     await expect(saveScheduleCrewAction({}, form({ id: "s1", vehicleId: "v1", driverId: "d1" }))).rejects.toThrow("auth-denied");
     expect(mocks.updateSchedule).not.toHaveBeenCalled();
   });
 
-  it("asigna el chofer sin tocar la nave ni mirar choques de flota, y vuelve al tablero del día", async () => {
+  it("secretaría asigna el chofer sin tocar la nave ni mirar choques de flota, y vuelve al tablero del día", async () => {
     const url = await redirectTo(saveScheduleCrewAction({}, form({ id: "s1", vehicleId: "v1", driverId: "d1", date: "2026-11-17" })));
     expect(mocks.updateSchedule).toHaveBeenCalledWith({ where: { id: "s1" }, data: { vehicleId: "v1", driverId: "d1" } });
     expect(mocks.fleetConflicts).not.toHaveBeenCalled();
@@ -134,7 +134,7 @@ describe("salidas del día: nave y chofer de una salida de ruta (issue #174)", (
     expect(url).toBe("redirect:/admin/salidas-del-dia?date=2026-11-17&notice=Chofer asignado a la salida.");
     // La auditoría guarda el chofer por nombre.
     expect(mocks.audit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-      entity: "SCHEDULE", summary: "Chofer de la salida asignado.",
+      actor: { id: "secre", role: "SECRETARY" }, entity: "SCHEDULE", summary: "Chofer de la salida asignado.",
       before: expect.objectContaining({ driver: null }), after: expect.objectContaining({ driver: "Ramón Paz" })
     }));
   });

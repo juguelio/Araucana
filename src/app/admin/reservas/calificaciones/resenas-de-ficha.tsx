@@ -9,7 +9,7 @@ import "./posviaje.css";
 const aspects = { driver: true, punctuality: true, vehicle: true, cleanliness: true, valueForMoney: true } as const;
 const score = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 1 });
 
-export async function ResenasDeFicha({ scope }: { scope: ReviewScope }) {
+export async function ResenasDeFicha({ scope, verEncuestas = true }: { scope: ReviewScope; verEncuestas?: boolean }) {
   const where = await reviewWhere(scope);
   const customer = scope.kind === "pasajero" || scope.kind === "agencia";
   const [stats, latest, history, specials] = await Promise.all([
@@ -24,7 +24,7 @@ export async function ResenasDeFicha({ scope }: { scope: ReviewScope }) {
   const points = fields.reduce((sum, { key }) => sum + (stats._sum[key] ?? 0), history?.legacyPoints ?? 0);
   return <section id="resenas" className="sv-card admin-section" aria-label="Reseñas y satisfacción">
     <div className="sv-heading"><h2>Reseñas y satisfacción</h2>
-      {count > 0 && <Link className="table-link" href={"/admin/reservas/calificaciones?" + new URLSearchParams({ tipo: scope.kind, ficha: scope.id })}>Ver encuestas ({count}) →</Link>}
+      {verEncuestas && count > 0 && <Link className="table-link" href={"/admin/reservas/calificaciones?" + new URLSearchParams({ tipo: scope.kind, ficha: scope.id })}>Ver encuestas ({count}) →</Link>}
     </div>
     {scope.kind === "agencia" && <p>Las encuestas corresponden a pasajeros de reservas derivadas por la agencia.</p>}
     <dl className="sv-profile-stats">

@@ -3,7 +3,7 @@
 import { CHAPELCO_BOOKING_MODE, chapelcoActiveReservationStatuses } from "@/lib/chapelco/constants";
 import { disponibilidadServicio } from "@/lib/school-runs/ocupacion";
 import { prisma } from "@/lib/db/prisma";
-import { getCurrentReservationsUserOrRedirect, getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { dayRange, localDateKey } from "@/lib/operations/day-board";
 import { cargarOcupacionDelDia } from "@/lib/fleet/cargar-ocupacion";
 import { opcionesParaAsignar } from "@/lib/fleet/opciones";
@@ -15,8 +15,8 @@ import { asignacionesDelDia } from "@/lib/special-trips/dia";
 import { claveDe, vigenteEn } from "@/lib/special-trips/rango";
 
 export async function loadServiceCrew(kind: FleetKind, id: string, returnTo: string, privateId?: string, day?: string) {
+  await getCurrentOfficeUserOrRedirect();
   if (kind === "AEROPUERTO") {
-    await getCurrentReservationsUserOrRedirect();
     const flight = await prisma.flight.findUnique({ where: { id }, include: INCLUDE_COMBIS_DEL_VUELO });
     if (!flight) return { type: "error", message: "El vuelo ya no existe." } as const;
     const [options, occupations, peers] = await Promise.all([
@@ -28,7 +28,6 @@ export async function loadServiceCrew(kind: FleetKind, id: string, returnTo: str
   }
   const include = { vehicle: { select: { id: true, name: true } }, driver: { select: { id: true, name: true, email: true } } };
   if (kind === "CONCESION") {
-    await getCurrentAdminOrRedirect();
     const [run, options] = await Promise.all([
       prisma.schoolRun.findUnique({ where: { id }, include: { extraUnits: { orderBy: { id: "asc" } } } }), opcionesParaAsignar()
     ]);
@@ -38,7 +37,6 @@ export async function loadServiceCrew(kind: FleetKind, id: string, returnTo: str
       fields: { id, returnTo, fecha: run.serviceDate.toISOString().slice(0, 10), revision: String(run.revision) } } };
   }
   if (kind === "ESPECIAL" || kind === "CHAPELCO") {
-    await getCurrentReservationsUserOrRedirect();
     const trip = kind === "ESPECIAL" ? await prisma.specialTrip.findUnique({ where: { id }, include: { assignments: { include, orderBy: { startsAt: "asc" } } } }) : null;
     const serviceDate = day && dateOnly(day);
     // La primera asignación puede crear la jornada si ya hay reservas para esa fecha.
@@ -73,7 +71,6 @@ export async function loadServiceCrew(kind: FleetKind, id: string, returnTo: str
     return { type: "service" as const, props: { movement: { area: kind, title: trip?.client ?? "Jornada Chapelco", firstDay, lastDay, ...window },
       assignment: { serviceId: id, units }, options: { firstDay, lastDay, canEditRoutes: false, vehicles: kind === "CHAPELCO" ? options.naves.filter(v => v.seats > 0 && v.seats <= 80) : options.naves, drivers: options.choferes, occupations }, returnTo } };
   }
-  await getCurrentAdminOrRedirect();
   const schedule = await prisma.schedule.findUnique({ where: { id }, include: {
     ...include, route: { select: { from: true, to: true } }, extraUnits: { include, orderBy: { createdAt: "asc" } }
   } });

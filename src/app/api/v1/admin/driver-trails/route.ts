@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api/responses";
 import { acotarHoras, cargarRecorridosDeHoy, cargarRecorridosResultado, VENTANA_RECORRIDO_HORAS } from "@/lib/driver/recorrido";
-import { requireAdminApi } from "../_utils";
+import { requireFleetApi } from "../_utils";
 
 /**
  * Recorridos dibujados (issue #321). Sólo lectura del historial que escribe el panel del chofer.
@@ -12,7 +12,7 @@ import { requireAdminApi } from "../_utils";
  */
 export async function GET(request: Request) {
   try {
-    await requireAdminApi(request);
+    await requireFleetApi(request);
     const query = new URL(request.url).searchParams;
     if (query.get("dia") === "hoy") return NextResponse.json(await cargarRecorridosDeHoy());
     const pedidas = query.get("horas");

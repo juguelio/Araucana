@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { readCrew } from "@/lib/fleet/crew-input";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect, getCurrentAdminOrRedirect } from "@/lib/auth/admin";
 import { recordEntityAudit } from "@/lib/audit/entity";
 import { prisma } from "@/lib/db/prisma";
 import { absenceDay, driverAbsenceProblem } from "@/lib/driver/absences";
@@ -36,7 +36,7 @@ async function writeExtras(tx: Prisma.TransactionClient, runId: string, crew: Pa
 }
 
 export async function assignSchoolRunResources(form: FormData) {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentOfficeUserOrRedirect();
   const field = (name: string) => String(form.get(name) ?? "").trim();
   const id = field("id");
   const vehicleId = field("vehicleId");
@@ -46,7 +46,7 @@ export async function assignSchoolRunResources(form: FormData) {
   const returnTo = field("returnTo");
   const back = (notice: string): never => {
     // Choferes y el Panel vuelven a su pantalla con el aviso.
-    if (/^\/admin(?:\/choferes(?:\/[\w-]+\/actividad)?)?(?:\?|$)/.test(returnTo)) {
+    if (/^\/admin(?:\/choferes(?:\/calendario|\/[\w-]+\/actividad)?)?(?:\?|$)/.test(returnTo)) {
       const url = new URL(returnTo, "https://araucana.local");
       url.searchParams.set("notice", notice);
       url.searchParams.set("guardado", Date.now().toString(36));

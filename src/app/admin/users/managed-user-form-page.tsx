@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { canDeleteManagedUser, canManageManagedUser, canSeeSalary, forcedManagedRole, managedUsersBasePath } from "@/lib/admin/driver-access";
 import { getCurrentAdminOrRedirect, getCurrentDriverManagerOrRedirect } from "@/lib/auth/admin";
-import { isAdminRole, toPublicRole } from "@/lib/auth/roles";
+import { toPublicRole } from "@/lib/auth/roles";
 import { tituloDeNave } from "@/lib/fleet/titulo-de-nave";
 import { isSuperAdmin } from "@/lib/auth/super-admin";
 import { prisma } from "@/lib/db/prisma";
@@ -78,7 +78,7 @@ export async function EditManagedUserPage({ id, driversOnly = false, notice }: {
         ) : null}
         <ManagedUserForm
           action={updateManagedUserAction}
-          user={{ id: user.id, email: user.email, name: user.name, isActive: user.isActive, monthlySalaryCents: user.monthlySalaryCents, role: toPublicRole(user.role) }}
+          user={{ id: user.id, email: user.email, name: user.name, isActive: user.isActive, monthlySalaryCents: canSeeSalary(actor.role) ? user.monthlySalaryCents : null, role: toPublicRole(user.role) }}
           driverDocuments={user.driverProfile ? {
             documentNumber: user.driverProfile.documentNumber,
             phone: user.driverProfile.phone ?? "",
@@ -98,9 +98,7 @@ export async function EditManagedUserPage({ id, driversOnly = false, notice }: {
       {user.role === "DRIVER" && <section className="plain-card admin-section" aria-labelledby="nave-guarda-nocturna">
         <h2 id="nave-guarda-nocturna">Nave en guarda nocturna</h2>
         {user.overnightVehicle
-          ? <p>{isAdminRole(actor.role)
-            ? <Link href={`/admin/naves/${user.overnightVehicle.id}#guarda-nocturna`}>{tituloDeNave(user.overnightVehicle)}</Link>
-            : tituloDeNave(user.overnightVehicle)}</p>
+          ? <p><Link href={`/admin/naves/${user.overnightVehicle.id}#guarda-nocturna`}>{tituloDeNave(user.overnightVehicle)}</Link></p>
           : <p className="muted">Sin nave asignada para la noche.</p>}
       </section>}
       {user.role === "DRIVER" && (
@@ -126,7 +124,7 @@ export async function EditManagedUserPage({ id, driversOnly = false, notice }: {
           </div>}
         </section>
       )}
-      {driversOnly && isAdminRole(actor.role) && <Link className="table-link" href={`/admin/choferes/${user.id}/actividad#resenas`}>Ver reseñas del chofer</Link>}
+      {driversOnly && <Link className="table-link" href={`/admin/choferes/${user.id}/actividad#resenas`}>Ver reseñas del chofer</Link>}
       {driversOnly && <DriverAbsences driverId={user.id} />}
     </AdminShell>
   );

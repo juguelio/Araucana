@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { formatCurrency } from "@/lib/admin/salary";
 import { DIAS_ALERTA, complianceLabel, complianceLevel, formatoFecha, vencimientosDe } from "@/lib/vehicles/compliance";
@@ -15,7 +15,7 @@ type Props = {
 
 /** Papeles de la nave: técnica, RTO y póliza, el seguro, su historial y los pagos de seguro. */
 export default async function VencimientosDeNavePage({ params, searchParams }: Props) {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentOfficeUserOrRedirect();
   const { id } = await params;
   const notice = (await searchParams)?.notice;
   const hoy = new Date();

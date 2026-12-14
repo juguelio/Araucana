@@ -3,7 +3,7 @@
 import { createScheduleCrew } from "@/lib/booking/create-schedule-crew";
 import { readCrew } from "@/lib/fleet/crew-input";
 import { revalidatePath } from "next/cache";
-import { getCurrentAdminOrRedirect, getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect, getCurrentAdminOrRedirect, getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { recordScheduleAudit } from "@/lib/audit/schedule";
 import { recordEntityAuditAfterCommit } from "@/lib/audit/entity";
@@ -63,7 +63,7 @@ function tripBoardDate(formData: FormData, serviceDate: Date) {
  * nuevo: antes las salidas de ruta no tenían.
  */
 export async function saveScheduleCrewAction(_state: CrewState, formData: FormData): Promise<CrewState> {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentOfficeUserOrRedirect();
   const id = value(formData, "id");
   const vehicleId = value(formData, "vehicleId");
   const driverId = value(formData, "driverId") || null;
@@ -286,7 +286,7 @@ function afterUnitChange(result: UnitResult, formData: FormData): CrewState {
 
 /** Sumar otra nave (con su chofer) a una salida: el cupo pasa a ser la suma de los asientos. */
 export async function addBoardUnitAction(_state: BoardFormState, formData: FormData): Promise<BoardFormState> {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentOfficeUserOrRedirect();
   const vehicleId = value(formData, "vehicleId");
   if (!vehicleId) return { error: "Elegí la nave." };
   const result = await addScheduleUnit({

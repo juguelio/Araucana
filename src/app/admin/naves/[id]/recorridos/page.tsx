@@ -2,7 +2,7 @@ import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { Paginador } from "@/components/admin-list/paginador";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { hrefDePagina, leerPagina, paginar } from "@/lib/admin/list-order";
 import {
   AREA_LABEL,
@@ -31,7 +31,7 @@ const MOMENTOS: Array<{ momento: FiltroDeRecorridos; label: string }> = [
 
 /** Historial de recorridos de una nave: salidas, viajes especiales, aeropuerto y Chapelco juntos. */
 export default async function RecorridosDeNavePage({ params, searchParams }: Props) {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentOfficeUserOrRedirect();
   const { id } = await params;
   const query = (await searchParams) ?? {};
   const momento = leerFiltroDeRecorridos(query.momento);

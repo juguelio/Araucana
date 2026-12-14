@@ -1,9 +1,11 @@
 import { ApiError } from "@/lib/api/responses";
-import { requireAdminUser } from "@/lib/auth/service";
+import { requireAdminUser, requireReservationsUser } from "@/lib/auth/service";
 
 export async function requireAdminApi(request: Request) {
   return requireAdminUser(request);
 }
+
+export const requireFleetApi = requireReservationsUser;
 
 export async function readJsonBody(request: Request) {
   try {

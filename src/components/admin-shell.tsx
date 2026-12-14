@@ -46,7 +46,7 @@ const grupos: Array<{ titulo: string | null; enlaces: EnlaceDelPanel[]; pie?: bo
       { href: "/admin/salidas-del-dia", label: "Salidas del día", roles: ["ADMIN", "SECRETARY"] },
       // Naves abre directo en el mapa: es la pantalla que el cliente mira todo el día. El tablero de flota
       // queda a un clic desde ahí («Tablero de flota»), y sigue marcando «Naves» en el menú.
-      { href: "/admin/naves/en-vivo", label: "Naves", roles: ["ADMIN"], activeFor: ["/admin/naves"] },
+      { href: "/admin/naves/en-vivo", label: "Naves", roles: ["ADMIN", "SECRETARY"], activeFor: ["/admin/naves"] },
       // Los choferes son cuentas con acceso a su planilla: los carga también la secretaría.
       { href: "/admin/choferes", label: "Choferes", roles: ["ADMIN", "SECRETARY"] }
     ]

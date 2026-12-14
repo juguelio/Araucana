@@ -100,7 +100,7 @@ export async function createManagedUserAction(_state: AdminFormState, formData: 
     password: typeof passwordValue === "string" ? passwordValue : "",
     role,
     isActive: value(formData, "isActive") !== "false",
-    monthlySalary: value(formData, "monthlySalary")
+    monthlySalary: canSeeSalary(actor.role) ? value(formData, "monthlySalary") : ""
   });
 
   const documents = role === "DRIVER" ? readDriverDocuments(formData) : null;

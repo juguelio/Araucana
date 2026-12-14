@@ -1,7 +1,8 @@
 import { ResenasDeFicha } from "@/app/admin/reservas/calificaciones/resenas-de-ficha";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { isAdminRole } from "@/lib/auth/roles";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { AdminSubmitButton } from "../../form-ui";
 import { formatCurrency } from "@/lib/admin/salary";
@@ -22,7 +23,7 @@ type FichaDeNaveProps = {
  * y un panel con las secciones donde se ve el detalle (recorridos, vencimientos, daños, arreglos).
  */
 export default async function FichaDeNavePage({ params, searchParams }: FichaDeNaveProps) {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentOfficeUserOrRedirect();
   const { id } = await params;
   const notice = (await searchParams)?.notice;
   const hoy = new Date();
@@ -57,7 +58,7 @@ export default async function FichaDeNavePage({ params, searchParams }: FichaDeN
     <AdminShell role={sessionUser.role} title={nombreDeNave(nave)} eyebrow="Naves" notice={notice}>
       <CabeceraDeNave nave={nave} seccion="resumen" hoy={hoy} />
 
-      <ResenasDeFicha scope={{ kind: "nave", id }} />
+      <ResenasDeFicha scope={{ kind: "nave", id }} verEncuestas={isAdminRole(sessionUser.role)} />
       <section id="guarda-nocturna" className="plain-card admin-section" aria-labelledby="titulo-guarda-nocturna">
         <h2 id="titulo-guarda-nocturna">Guarda nocturna</h2>
         <form className="admin-form-grid" action={guardarGuardaNocturna.bind(null, id, nave.overnightDriverId)}>

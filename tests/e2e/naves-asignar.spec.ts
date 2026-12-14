@@ -9,6 +9,7 @@ if (!["localhost", "127.0.0.1"].includes(new URL(process.env.E2E_DATABASE_URL).h
 const db = new PrismaClient({ datasourceUrl: process.env.E2E_DATABASE_URL });
 const token = randomUUID();
 const email = `naves-${token}@example.com`;
+const secretaria = `secretaria-${token}@example.com`;
 const password = `Test-${token}`;
 const day = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
 const local = (value: string) => new Date(`${value}:00-03:00`);
@@ -22,6 +23,7 @@ let driverEmail = "";
 
 test.beforeAll(async () => {
   await db.user.create({ data: { email, name: "Admin naves", role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(password, 4) } });
+  await db.user.create({ data: { email: secretaria, role: "SECRETARY", isActive: true, passwordHash: await bcrypt.hash(password, 4) } });
   const activa = await db.vehicle.create({
     data: {
       name: `Combi privada ${token.slice(0, 6)}`,
@@ -73,15 +75,16 @@ test.afterAll(async () => {
   if (scheduleId) await db.schedule.delete({ where: { id: scheduleId } });
   if (routeId) await db.travelRoute.delete({ where: { id: routeId } });
   await db.vehicle.deleteMany({ where: { id: { in: [activaId, inactivaId, asignableId].filter(Boolean) } } });
-  await db.user.deleteMany({ where: { email: { in: [email, driverEmail].filter(Boolean) } } });
+  await db.user.deleteMany({ where: { email: { in: [email, driverEmail, secretaria].filter(Boolean) } } });
   await db.$disconnect();
 });
 
-test.beforeEach(async ({ page }) => {
-  expect((await page.request.post("/api/v1/auth/login", { data: { email, password } })).status()).toBe(200);
-});
+async function entrar(page: import("@playwright/test").Page, cuenta: string) {
+  expect((await page.request.post("/api/v1/auth/login", { data: { email: cuenta, password } })).status()).toBe(200);
+}
 
 test("una nave activa sin transporte público no se muestra como no habilitada", async ({ page }) => {
+  await entrar(page, email);
   await page.goto("/admin/naves");
   await page.screenshot({ path: "/tmp/araucana-487-naves.png", fullPage: true });
   const activa = page.locator(".naves-fila").filter({ hasText: `N${token.slice(0, 4)}` });
@@ -97,6 +100,7 @@ test("una nave activa sin transporte público no se muestra como no habilitada",
 });
 
 test("abre la asignación desde la fila de la nave", async ({ page }) => {
+  await entrar(page, email);
   await page.goto(`/admin/naves?fecha=${day}#flota`);
   await page.screenshot({ path: "/tmp/araucana-490-before.png", fullPage: true });
   const fila = page.locator(".naves-fila").filter({ hasText: `A${token.slice(0, 4)}` });
@@ -111,6 +115,7 @@ test("abre la asignación desde la fila de la nave", async ({ page }) => {
 });
 
 test("asigna nave y chofer desde la fila de la nave", async ({ page }) => {
+  await entrar(page, email);
   await page.goto(`/admin/naves?fecha=${day}&asignar=${asignableId}#flota`);
   const asignar = page.locator(`#asignar-${asignableId}`);
   await expect(asignar).toBeVisible();
@@ -129,4 +134,37 @@ test("asigna nave y chofer desde la fila de la nave", async ({ page }) => {
   const saved = await db.schedule.findUniqueOrThrow({ where: { id: scheduleId }, select: { vehicleId: true, driverId: true } });
   expect(saved).toEqual({ vehicleId: asignableId, driverId });
   await expect(page.locator(".naves-fila").filter({ hasText: `A${token.slice(0, 4)}` })).toContainText("Salida de ruta");
+});
+
+test("secretaría accede a la flota, edita una nave y gestiona choferes sin borrar cuentas ni unidades", async ({ page }) => {
+  await entrar(page, secretaria);
+  await page.goto("/admin/naves/en-vivo");
+  await expect(page.getByRole("heading", { name: "Naves en vivo" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Naves", exact: true }).first()).toBeVisible();
+  for (const endpoint of ["driver-locations", "driver-trails?dia=hoy", "vehicles", "vehicles/" + activaId]) {
+    expect((await page.request.get("/api/v1/admin/" + endpoint)).status(), endpoint).toBe(200);
+  }
+  await page.getByRole("link", { name: "Tablero de flota" }).click();
+  await expect(page.getByRole("link", { name: "Agregar nave" })).toBeVisible();
+  await page.goto(`/admin/naves/${activaId}/editar`);
+  await expect(page.getByRole("button", { name: /Borrar nave|Archivar nave/ })).toHaveCount(0);
+  const nombre = "Unidad editada " + token.slice(0, 6);
+  await page.locator('input[name="name"]').fill(nombre);
+  await page.locator('input[name="brand"]').fill("Mercedes-Benz");
+  await page.locator('input[name="model"]').fill("Sprinter");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page).toHaveURL(new RegExp("/admin/naves/" + activaId + "[?]notice="));
+  expect((await db.vehicle.findUniqueOrThrow({ where: { id: activaId } })).name).toBe(nombre);
+  for (const seccion of ["documentacion", "vencimientos", "recorridos", "danios", "reparaciones", "service", "consumos"]) {
+    await page.goto(`/admin/naves/${activaId}/${seccion}`);
+    await expect(page).toHaveURL(new RegExp("/" + seccion + "$"));
+    await expect(page.locator("h1").first()).toBeVisible();
+  }
+  await page.goto(`/admin/choferes/${driverId}/actividad?dia=${day}`);
+  await expect(page.getByRole("button", { name: /Asignar viaje a/ })).toBeVisible();
+  await page.getByRole("link", { name: "Editar chofer" }).click();
+  await expect(page.locator('input[name="role"]')).toHaveValue("DRIVER");
+  await expect(page.getByRole("button", { name: "Eliminar chofer" })).toHaveCount(0);
+  await page.goto(`/admin/choferes/calendario?dia=${day}`);
+  await expect(page.getByRole("button", { name: /Asignar viaje a/ }).first()).toBeVisible();
 });

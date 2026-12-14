@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { BarraDelMes, Cifras } from "@/components/modulo/modulo";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { consumoPorNave } from "@/lib/fleet/consumo-por-nave";
 import { referenciaDeKm } from "@/lib/fleet/kilometraje";
@@ -36,7 +36,7 @@ const href = (mes: string, extra: Record<string, string | undefined> = {}) => {
  * cargas del mes. Arriba, subir el reporte. Antes sumaba toda la historia y listaba las últimas 25.
  */
 export default async function ConsumosDeFlotaPage({ searchParams }: Props) {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentOfficeUserOrRedirect();
   const params = (await searchParams) ?? {};
 
   const ultima = await prisma.fuelLoad.findFirst({ orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });

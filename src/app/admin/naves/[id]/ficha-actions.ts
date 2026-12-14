@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { recordAudit } from "@/lib/audit/record";
 import { diffRecords } from "@/lib/audit/diff";
@@ -31,7 +31,7 @@ function volver(vehicleId: string, seccion: "danios" | "reparaciones" | "service
 }
 
 export async function createDamageAction(_state: AdminFormState, formData: FormData): Promise<AdminFormState> {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentOfficeUserOrRedirect();
   const vehicleId = value(formData, "vehicleId");
   const leido = leerDanio({
     occurredAt: value(formData, "occurredAt"),
@@ -71,7 +71,7 @@ export async function createDamageAction(_state: AdminFormState, formData: FormD
 }
 
 export async function setDamageStatusAction(formData: FormData) {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentOfficeUserOrRedirect();
   const damageId = value(formData, "damageId");
   const status = value(formData, "status");
   if (!esEstadoDeDanio(status)) throw new Error("Estado de daño inválido.");
@@ -104,7 +104,7 @@ export async function setDamageStatusAction(formData: FormData) {
  * puesta. Si se elige un daño, ese daño queda reparado y enlazado al arreglo.
  */
 export async function createRepairAction(_state: AdminFormState, formData: FormData): Promise<AdminFormState> {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentOfficeUserOrRedirect();
   const vehicleId = value(formData, "vehicleId");
   const damageId = value(formData, "damageId") || null;
 
@@ -176,7 +176,7 @@ export async function createRepairAction(_state: AdminFormState, formData: FormD
  * el historial del taller sin abrir la libreta de papel.
  */
 export async function createServiceSheetAction(_state: AdminFormState, formData: FormData): Promise<AdminFormState> {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentOfficeUserOrRedirect();
   const vehicleId = value(formData, "vehicleId");
   const checks: Record<string, string> = {};
   const notas: Record<string, string> = {};
@@ -241,7 +241,7 @@ export async function createServiceSheetAction(_state: AdminFormState, formData:
  * service, la unidad avisa cuánto falta para el próximo. No bloquea asignaciones.
  */
 export async function createOdometerReadingAction(formData: FormData) {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentOfficeUserOrRedirect();
   const vehicleId = value(formData, "vehicleId");
   if (!vehicleId) redirect("/admin/naves");
   const km = Number.parseInt(value(formData, "km").replace(/[.\s]/g, ""), 10);
@@ -272,7 +272,7 @@ export async function createOdometerReadingAction(formData: FormData) {
 
 /** Intervalo de service de la unidad, en km. Vacío = sin intervalo (no se avisa nada). */
 export async function saveServiceIntervalAction(formData: FormData) {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentOfficeUserOrRedirect();
   const vehicleId = value(formData, "vehicleId");
   if (!vehicleId) redirect("/admin/naves");
   const crudo = value(formData, "intervalKm").replace(/[.\s]/g, "");

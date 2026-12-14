@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { formatCurrency } from "@/lib/admin/salary";
 import { GRAVEDAD_LABEL, type Gravedad } from "@/lib/vehicles/ficha";
@@ -18,7 +18,7 @@ type Props = {
  * daño que cerró cada uno. Se pueden registrar desde acá (quedan también en Contabilidad).
  */
 export default async function ReparacionesDeNavePage({ params, searchParams }: Props) {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentOfficeUserOrRedirect();
   const { id } = await params;
   const query = (await searchParams) ?? {};
   const nave = await cargarNave(id);

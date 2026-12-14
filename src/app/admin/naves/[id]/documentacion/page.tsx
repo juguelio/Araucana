@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { documentosPorTipo, fechaDePapel, tipoCorto } from "@/lib/vehicles/documents";
 import { CabeceraDeNave, SinDatos, cargarNave, fechaHora, hrefDeNave, nombreDeNave } from "../ficha-de-nave";
@@ -18,7 +18,7 @@ type Props = {
  * mismos archivos desde su pantalla, sólo lectura.
  */
 export default async function DocumentacionDeNavePage({ params, searchParams }: Props) {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentOfficeUserOrRedirect();
   const { id } = await params;
   const notice = (await searchParams)?.notice;
   const nave = await cargarNave(id);

@@ -4,11 +4,11 @@ import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { recordAudit } from "@/lib/audit/record";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 
 export async function guardarGuardaNocturna(id: string, anterior: string | null, form: FormData) {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentOfficeUserOrRedirect();
   const value = form.get("overnightDriverId");
   const path = `/admin/naves/${encodeURIComponent(id)}`;
   const done = (notice: string) => redirect(`${path}?${new URLSearchParams({ notice })}#guarda-nocturna`);

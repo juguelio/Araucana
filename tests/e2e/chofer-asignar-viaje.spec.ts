@@ -10,6 +10,7 @@ const suffix = randomUUID();
 const day = "2034-07-18";
 const nextDay = "2034-07-19";
 const adminEmail = `oficina-${suffix}@example.com`;
+const secretaryEmail = `secretaria-${suffix}@example.com`;
 const driverEmail = `chofer-${suffix}@example.com`;
 const password = `Prueba-${suffix}`;
 const driverName = `Chofer ${suffix.slice(0, 8)}`;
@@ -20,6 +21,7 @@ let privateFlightId: string;
 
 test.beforeAll(async () => {
   await db.user.create({ data: { email: adminEmail, role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(password, 4) } });
+  await db.user.create({ data: { email: secretaryEmail, role: "SECRETARY", isActive: true, passwordHash: await bcrypt.hash(password, 4) } });
   driverId = (await db.user.create({ data: { email: driverEmail, role: "DRIVER", name: driverName, isActive: true } })).id;
   vehicleId = (await db.vehicle.create({ data: { name: "Nave de prueba", seats: { create: [{ number: "1", row: 1, column: 1 }] } } })).id;
   routeId = (await db.travelRoute.create({ data: { slug: suffix, from: tripTitle.split(" → ")[0], to: "Terminal", via: "Ruta 40",
@@ -57,7 +59,7 @@ test.afterAll(async () => {
   if (flightId) await db.flight.delete({ where: { id: flightId } });
   if (routeId) await db.travelRoute.delete({ where: { id: routeId } });
   if (vehicleId) await db.vehicle.delete({ where: { id: vehicleId } });
-  await db.user.deleteMany({ where: { email: { in: [adminEmail, driverEmail] } } });
+  await db.user.deleteMany({ where: { email: { in: [adminEmail, driverEmail, secretaryEmail] } } });
   await db.$disconnect();
 });
 
@@ -141,4 +143,18 @@ test("agrupa los viajes pendientes por rubro y asigna sólo el viaje elegido con
   await expect(page).toHaveURL(new RegExp("dia=" + nextDay));
   await expect(modal).toBeHidden();
   expect(await db.schoolRun.findUnique({ where: { id: runId }, select: { driverId: true, vehicleId: true } })).toEqual({ driverId, vehicleId });
+});
+
+test("secretaría asigna una concesión desde el calendario del chofer", async ({ page }) => {
+  expect((await page.request.post("/api/v1/auth/login", { data: { email: secretaryEmail, password } })).status()).toBe(200);
+  await db.schoolRun.update({ where: { id: runId }, data: { driverId: null, vehicleId: null } });
+  await page.goto(`/admin/choferes/calendario?dia=${nextDay}`);
+  await page.getByRole("button", { name: `Asignar viaje a ${driverName}` }).click();
+  const modal = page.getByRole("dialog");
+  await modal.getByRole("button", { name: /Traslado de personal/ }).click();
+  await modal.getByRole("radio", { name: /Nave de prueba/ }).check();
+  await modal.getByRole("button", { name: "Asignar viaje", exact: true }).click();
+  await expect.poll(() => db.schoolRun.findUnique({ where: { id: runId }, select: { driverId: true, vehicleId: true } })).toEqual({ driverId, vehicleId });
+  await page.getByRole("button", { name: /Editar asignación · Traslado de personal/ }).click();
+  await expect(modal.getByRole("button", { name: /Guardar/ }).first()).toBeVisible();
 });

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { BarraDelMes, Cifras } from "@/components/modulo/modulo";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { comparacion, diaArgentino, leerMes, mesVecino, nombreDelMes, rangoDelMes } from "@/lib/fleet/consumos-del-mes";
 import { kmCreible, referenciaDeKm } from "@/lib/fleet/kilometraje";
@@ -25,7 +25,7 @@ const href = (mes: string) => `${BASE}?mes=${mes}`;
  * el punto de partida para el mantenimiento preventivo.
  */
 export default async function KilometrajeDeFlotaPage({ searchParams }: Props) {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentOfficeUserOrRedirect();
   const params = (await searchParams) ?? {};
 
   const ultima = await prisma.fuelLoad.findFirst({ where: { vehicleId: { not: null } }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });

@@ -170,8 +170,7 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
             <button type="submit" className="text-button" aria-label={`Quitar ${unit.vehicleName}`}>Quitar</button>
           </form>}
         </div>)}
-        <div className="inline-actions">{row.area === "RUTA" && !canEditRoutes ? <small>La asignación de rutas la hace un administrador.</small> :
-          row.area === "AEROPUERTO" ? <ServiceCrewButton kind="AEROPUERTO" id={row.serviceId} title={row.title} /> :
+        <div className="inline-actions">{row.area === "AEROPUERTO" ? <ServiceCrewButton kind="AEROPUERTO" id={row.serviceId} title={row.title} /> :
           <ServiceCrewModal options={crew} returnTo={dayHref(dateKey) + "#" + encodeURIComponent(row.key)}
             movement={{ area: row.area, title: row.title, start: row.units[0]?.from?.getTime() ?? row.at?.getTime() ?? null,
               end: row.units[0]?.to?.getTime() ?? schedules.find(v => v.id === row.serviceId)?.arrivalAt.getTime() ?? null,
@@ -285,8 +284,8 @@ export default async function DayBoardPage({ searchParams }: PageProps) {
             </RowModal>
             <Link className="ghost-button" href={`/admin/reservas/nueva?servicio=aeropuerto&date=${dateKey}`}>Reserva de aeropuerto</Link>
             <Link className="ghost-button" href={`/admin/viajes-especiales/nuevo?fecha=${dateKey}`}>Viaje especial</Link>
-            {canEditRoutes ? <Link className="ghost-button" href="/admin/naves/nueva">Nave nueva</Link> : null}
-            {canEditRoutes ? <Link className="ghost-button" href="/admin/choferes/nueva">Chofer nuevo</Link> : null}
+            <Link className="ghost-button" href="/admin/naves/nueva">Nave nueva</Link>
+            <Link className="ghost-button" href="/admin/choferes/nueva">Chofer nuevo</Link>
           </div>
         </div>
       </details>

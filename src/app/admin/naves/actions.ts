@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { revalidarNaves } from "./revalidate";
 import { redirect } from "next/navigation";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentAdminOrRedirect, getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { lockFleet } from "@/lib/special-trips/conflicts";
 import { prisma } from "@/lib/db/prisma";
 import { listChange, recordEntityAudit } from "@/lib/audit/entity";
@@ -126,7 +126,7 @@ function revalidateVehiclePaths() {
 }
 
 export async function createVehicleAction(_state: AdminFormState, formData: FormData): Promise<AdminFormState> {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentOfficeUserOrRedirect();
 
   try {
     const { vehicle, seats } = vehicleData(formData);
@@ -154,7 +154,7 @@ export async function createVehicleAction(_state: AdminFormState, formData: Form
 }
 
 export async function updateVehicleAction(_state: AdminFormState, formData: FormData): Promise<AdminFormState> {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentOfficeUserOrRedirect();
 
   const id = value(formData, "id");
   if (!id) {
@@ -236,7 +236,7 @@ export async function updateVehicleAction(_state: AdminFormState, formData: Form
 }
 
 export async function setVehicleActiveAction(formData: FormData) {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentOfficeUserOrRedirect();
 
   const id = value(formData, "id");
   const isActive = value(formData, "isActive") === "true";

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentDriverManagerOrRedirect } from "@/lib/auth/admin";
 import { assignPendingTrip, listPendingTrips } from "@/lib/driver/assign-trip";
 import { tripKinds, type AssignTripResult } from "@/lib/driver/assign-trip-types";
 import { prisma } from "@/lib/db/prisma";
@@ -9,7 +9,7 @@ import { tituloDeNave } from "@/lib/fleet/titulo-de-nave";
 import { fechaUTC } from "@/lib/school-runs/week";
 
 export async function cargarViajesPendientes(day: string, soloDia = false) {
-  await getCurrentAdminOrRedirect();
+  await getCurrentDriverManagerOrRedirect();
   if (typeof day !== "string" || !fechaUTC(day)) throw new Error("Fecha inválida.");
   const [viajes, flota] = await Promise.all([
     listPendingTrips(day, !soloDia),
@@ -26,7 +26,7 @@ export async function cargarViajesPendientes(day: string, soloDia = false) {
 }
 
 export async function asignarViajeAction(form: FormData): Promise<AssignTripResult> {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentDriverManagerOrRedirect();
   const field = (name: string) => {
     const val = form.get(name);
     return typeof val === "string" ? val.trim() : "";

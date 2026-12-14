@@ -16,7 +16,7 @@ const recordEntityAudit = vi.fn();
 
 vi.mock("next/navigation", () => ({ redirect: (url: string) => redirectMock(url) }));
 vi.mock("next/cache", () => ({ revalidatePath: (path: string) => revalidatePath(path) }));
-vi.mock("@/lib/auth/admin", () => ({ getCurrentAdminOrRedirect: async () => ({ id: "admin-1", role: "ADMIN" }) }));
+vi.mock("@/lib/auth/admin", () => ({ getCurrentOfficeUserOrRedirect: async () => ({ id: "admin-1", role: "ADMIN" }) }));
 vi.mock("@/lib/special-trips/conflicts", () => ({
   lockFleet: async () => undefined,
   fleetConflicts: (...args: unknown[]) => fleetConflicts(...args)

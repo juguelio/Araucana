@@ -1,10 +1,10 @@
 import { AdminShell } from "@/components/admin-shell";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { createVehicleAction } from "../actions";
 import { VehicleForm } from "../vehicle-form";
 
 export default async function NewVehiclePage() {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentOfficeUserOrRedirect();
 
   return (
     <AdminShell role={sessionUser.role} title="Agregar nave">

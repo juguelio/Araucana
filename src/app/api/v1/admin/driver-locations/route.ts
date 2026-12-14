@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api/responses";
 import { cargarFlotaEnVivo } from "@/lib/driver/en-vivo";
-import { requireAdminApi } from "../_utils";
+import { requireFleetApi } from "../_utils";
 
 /**
  * Posiciones de la flota para el mapa en vivo (issue #316). Sólo lectura: la escritura sigue siendo
@@ -9,7 +9,7 @@ import { requireAdminApi } from "../_utils";
  */
 export async function GET(request: Request) {
   try {
-    await requireAdminApi(request);
+    await requireFleetApi(request);
     return NextResponse.json({ flota: await cargarFlotaEnVivo() });
   } catch (error) {
     return handleApiError(error);

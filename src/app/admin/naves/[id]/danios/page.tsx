@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { formatCurrency } from "@/lib/admin/salary";
 import { ESTADO_DANIO_LABEL, GRAVEDAD_LABEL, resumenDeDanios, type EstadoDeDanio, type Gravedad } from "@/lib/vehicles/ficha";
@@ -18,7 +18,7 @@ const TONO_ESTADO: Record<EstadoDeDanio, string> = { PENDIENTE: "atencion", EN_R
 
 /** Daños de la nave: se anotan acá, pasan a «en reparación» y se cierran con un arreglo. */
 export default async function DaniosDeNavePage({ params, searchParams }: Props) {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentOfficeUserOrRedirect();
   const { id } = await params;
   const notice = (await searchParams)?.notice;
   const nave = await cargarNave(id);

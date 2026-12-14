@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "./route";
 
-const { findMany, requireAdminApi } = vi.hoisted(() => ({ findMany: vi.fn(), requireAdminApi: vi.fn() }));
+const { findMany, requireFleetApi } = vi.hoisted(() => ({ findMany: vi.fn(), requireFleetApi: vi.fn() }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: { driverLocationSample: { findMany } } }));
-vi.mock("../_utils", () => ({ requireAdminApi }));
+vi.mock("../_utils", () => ({ requireFleetApi }));
 vi.mock("@/lib/api/responses", () => ({
   handleApiError: (error: { status?: number }) => Response.json({ error: "denegado" }, { status: error.status ?? 500 })
 }));
 
-beforeEach(() => { vi.clearAllMocks(); findMany.mockResolvedValue([]); requireAdminApi.mockResolvedValue({ id: "admin" }); });
+beforeEach(() => { vi.clearAllMocks(); findMany.mockResolvedValue([]); requireFleetApi.mockResolvedValue({ id: "admin" }); });
 
 describe("GET driver-trails", () => {
   it.each([["", 8], ["?horas=", 8], ["?horas=Infinity", 8], ["?horas=NaN", 8], ["?horas=no", 8],
@@ -18,7 +18,7 @@ describe("GET driver-trails", () => {
       const response = await GET(request);
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ recorridos: [], horas, truncado: false });
-      expect(requireAdminApi).toHaveBeenCalledWith(request);
+      expect(requireFleetApi).toHaveBeenCalledWith(request);
       const filtro = findMany.mock.calls[0][0].where.recordedAt;
       expect(filtro.lte.getTime() - filtro.gte.getTime()).toBe(horas * 3_600_000);
     }
@@ -38,7 +38,7 @@ describe("GET driver-trails", () => {
     }
   });
   it.each([401, 403])("no consulta posiciones sin autorización (%s)", async status => {
-    requireAdminApi.mockRejectedValueOnce({ status });
+    requireFleetApi.mockRejectedValueOnce({ status });
     const response = await GET(new Request("http://localhost/api/v1/admin/driver-trails"));
     expect(response.status).toBe(status);
     expect(findMany).not.toHaveBeenCalled();

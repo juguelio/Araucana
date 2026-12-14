@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { recordAudit } from "@/lib/audit/record";
 import { prisma } from "@/lib/db/prisma";
 import { importarConsumos } from "@/lib/fleet/importar-consumos";
@@ -12,7 +12,7 @@ import { ReporteInvalido, leerReporteYpf } from "@/lib/fleet/reporte-ypf";
  * El archivo se procesa en memoria: no se guarda en ningún lado, sólo quedan las cargas en la base.
  */
 export async function importarReporteYpfAction(formData: FormData) {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentOfficeUserOrRedirect();
   const archivo = formData.get("archivo");
   if (!(archivo instanceof File) || archivo.size === 0) redirect("/admin/naves/consumos?error=sin-archivo");
 
@@ -50,7 +50,7 @@ export async function importarReporteYpfAction(formData: FormData) {
  * ahí cuenta en el consumo de esa nave y en su egreso de Contabilidad, que se arma al leer.
  */
 export async function asignarCargaAction(formData: FormData) {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentOfficeUserOrRedirect();
   const cargaId = String(formData.get("carga") ?? "");
   const vehicleId = String(formData.get("nave") ?? "");
   const mes = String(formData.get("mes") ?? "");

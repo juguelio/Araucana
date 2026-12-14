@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { cargarFlotaEnVivo, VENTANA_SENAL_MINUTOS } from "@/lib/driver/en-vivo";
 import { cargarPlanesDelDia } from "@/lib/driver/planes-del-dia";
 import { cargarRecorridosDeHoy } from "@/lib/driver/recorrido";
@@ -33,7 +33,7 @@ type Props = {
  * factura) y **servicios de hoy** cruza el tablero con la señal real de cada unidad asignada.
  */
 export default async function NavesEnVivoPage({ searchParams }: Props) {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentOfficeUserOrRedirect();
   const query = (await searchParams) ?? {};
   const vista = query.vista === "dia" ? "dia" : query.vista === "servicios" ? "servicios" : "en-vivo";
   const ahora = new Date();

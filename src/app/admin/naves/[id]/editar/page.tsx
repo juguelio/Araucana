@@ -1,6 +1,7 @@
+import { isAdminRole } from "@/lib/auth/roles";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { deleteVehicleAction, setVehicleActiveAction, updateVehicleAction } from "../../actions";
 import { ConfirmVehicleButton } from "../confirm-vehicle-button";
@@ -15,7 +16,7 @@ type EditVehiclePageProps = {
 };
 
 export default async function EditVehiclePage({ params, searchParams }: EditVehiclePageProps) {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentOfficeUserOrRedirect();
   const { id } = await params;
   const vehicle = await prisma.vehicle.findUnique({
     where: { id },
@@ -61,7 +62,7 @@ export default async function EditVehiclePage({ params, searchParams }: EditVehi
               pregunta={vehicle.isActive ? `¿Inactivar ${vehicle.name}? No se va a poder asignar a nuevas salidas.` : `¿Activar ${vehicle.name}?`}
             />
           </form>
-          <form action={deleteVehicleAction}>
+          {isAdminRole(sessionUser.role) && <form action={deleteVehicleAction}>
             <input type="hidden" name="id" value={vehicle.id} />
             <ConfirmVehicleButton
               className="danger-button"
@@ -72,9 +73,9 @@ export default async function EditVehiclePage({ params, searchParams }: EditVehi
                   : `¿Borrar ${vehicle.name}? No se puede deshacer.`
               }
             />
-          </form>
+          </form>}
         </div>
-        {conHistorial ? (
+        {isAdminRole(sessionUser.role) && conHistorial ? (
           <p className="muted">Tiene salidas, viajes o daños registrados: no se borra, se archiva para conservar el historial.</p>
         ) : null}
       </section>

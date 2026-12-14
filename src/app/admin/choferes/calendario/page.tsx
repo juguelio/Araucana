@@ -1,5 +1,6 @@
 import { TemporalField } from "@/components/temporal/temporal-field";
 import Link from "next/link";
+import { ServiceCrewButton } from "@/components/asignar-flota/service-crew-button";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentDriverManagerOrRedirect } from "@/lib/auth/admin";
 import { roleCanAccess } from "@/lib/auth/roles";
@@ -30,7 +31,7 @@ export default async function DriverCalendarPage({ searchParams }: {
   searchParams: Promise<{ dia?: string; vista?: string; notice?: string }>;
 }) {
   const actor = await getCurrentDriverManagerOrRedirect();
-  const canAssign = roleCanAccess(actor.role, ["ADMIN"]);
+  const canEditConcesiones = roleCanAccess(actor.role, ["ADMIN"]);
   const params = await searchParams;
   const today = localDateKey(new Date());
   const selected = leerSemana(params.dia) ?? today;
@@ -141,7 +142,7 @@ export default async function DriverCalendarPage({ searchParams }: {
                     <div>{blocked ? (working ? "Ausente · tiene servicios asignados" : "Ausente") : working ? "Con servicios asignados" : "Libre todo el día"}</div>
                     {records.map(record => <small key={record.id} className={styles.reason}>{absenceLabel(record.kind)}{!record.approved && " · Pendiente"}</small>)}
                   </div>
-                  {canAssign && !blocked && <AsignarViaje key={selected} origen="calendario" vista={view} dia={selected} fechaTexto={selectedLabel} driverId={driver.id} nombre={name} />}
+                  {!blocked && <AsignarViaje key={selected} origen="calendario" vista={view} dia={selected} fechaTexto={selectedLabel} driverId={driver.id} nombre={name} />}
                 </li>;
               })}
             </ul> : <p className="muted">No hay choferes activos.</p>}
@@ -151,12 +152,15 @@ export default async function DriverCalendarPage({ searchParams }: {
             {detail.servicesToday.length ? <ul className={styles.rows}>
               {[...detail.servicesToday].sort((a, b) => +a.desde - +b.desde).map(service => <li key={service.clave}>
                 <div>
-                  {service.area === "CONCESION" && !canAssign ? <strong>{service.titulo}</strong> :
+                  {service.area === "CONCESION" && !canEditConcesiones ? <strong>{service.titulo}</strong> :
                     <Link href={service.href}><strong>{service.titulo}</strong></Link>}
                   <div>{ETIQUETA_AREA[service.area]} · {service.turno ?? `${hour.format(service.desde)}–${hour.format(service.hasta)}`}</div>
                   <small>{crewLabel(service)}</small>
                 </div>
-                {((service.area === "CONCESION" && canAssign) || service.area === "VIAJE_ESPECIAL") && (
+                {service.area === "CONCESION" && !canEditConcesiones && (
+                  <ServiceCrewButton kind="CONCESION" id={service.clave.split(":")[1]} title={service.titulo} trigger="Editar asignación" />
+                )}
+                {((service.area === "CONCESION" && canEditConcesiones) || service.area === "VIAJE_ESPECIAL") && (
                   <Link className="ghost-button" href={`${service.href}/editar`} aria-label={`Editar asignación de ${service.titulo}`}>Editar asignación</Link>
                 )}
               </li>)}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import {
   SECCIONES_DE_SERVICE, checksGuardados, fallasDePlanilla, fallasQueSeRepiten, notasGuardadas, resumenDePlanilla, type EstadoDeItem
@@ -35,7 +35,7 @@ function haceCuanto(dia: Date, hoyClave: string) {
  * planilla de papel que hoy se archiva en la carpeta de la unidad.
  */
 export default async function ServiceDeNavePage({ params, searchParams }: Props) {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentOfficeUserOrRedirect();
   const { id } = await params;
   const notice = (await searchParams)?.notice;
   const nave = await cargarNave(id);

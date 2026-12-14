@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { createAdminApiVehicle, listAdminApiVehicles } from "@/lib/admin/api";
 import { handleApiError } from "@/lib/api/responses";
-import { readJsonBody, requireAdminApi } from "../_utils";
+import { readJsonBody, requireFleetApi } from "../_utils";
 
 export async function GET(request: Request) {
   try {
-    await requireAdminApi(request);
+    await requireFleetApi(request);
     return NextResponse.json({ vehicles: await listAdminApiVehicles() });
   } catch (error) {
     return handleApiError(error);
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const actor = await requireAdminApi(request);
+    const actor = await requireFleetApi(request);
     const vehicle = await createAdminApiVehicle(await readJsonBody(request), actor);
     return NextResponse.json({ vehicle }, { status: 201 });
   } catch (error) {

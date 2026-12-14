@@ -1,4 +1,4 @@
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { SECCIONES_DE_SERVICE } from "@/lib/vehicles/service-sheet";
 import { cargarNave, diaUtc, nombreDeNave } from "../../ficha-de-nave";
@@ -10,7 +10,7 @@ import "../service.css";
  * tarjeta, con el interno y la patente ya puestos y casillas para tildar. Después se carga en el sistema.
  */
 export default async function ImprimirPlanillaPage({ params }: { params: Promise<{ id: string }> }) {
-  await getCurrentAdminOrRedirect();
+  await getCurrentOfficeUserOrRedirect();
   const { id } = await params;
   const nave = await cargarNave(id);
   const ultima = await prisma.vehicleServiceSheet.findFirst({ where: { vehicleId: id }, orderBy: [{ servicedAt: "desc" }, { createdAt: "desc" }], select: { servicedAt: true, odometerKm: true } });

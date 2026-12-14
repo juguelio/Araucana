@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { AdminShell } from "@/components/admin-shell";
 import { MenuFila } from "@/components/admin-list/menu-fila";
 import { Paginador } from "@/components/admin-list/paginador";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { isDateKey, localDateKey, shiftDateKey } from "@/lib/operations/day-board";
 import { cargarMapaDeRecorridos } from "@/lib/operations/route-map-repository";
@@ -98,7 +98,7 @@ function textoCadencia(cadencia: ReturnType<typeof cadenciaTecnica>) {
 }
 
 export default async function AdminVehiclesPage({ searchParams }: AdminVehiclesPageProps) {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentOfficeUserOrRedirect();
   const params = await searchParams;
   const ahora = new Date();
   const pestana = leerPestanaDeFlota(params?.vista);

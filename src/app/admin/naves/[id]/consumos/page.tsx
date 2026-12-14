@@ -1,5 +1,5 @@
 import { AdminShell } from "@/components/admin-shell";
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { rendimientoPromedio, rendimientosDeCargas } from "@/lib/fleet/consumos";
 import { prisma } from "@/lib/db/prisma";
 import { CabeceraDeNave, SinDatos, cargarNave, nombreDeNave } from "../ficha-de-nave";
@@ -16,7 +16,7 @@ const NUMERO = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
  * o por DNI del chofer; las que no tienen patente quedan listadas abajo para asignarlas a mano.
  */
 export default async function ConsumosDeNavePage({ params }: Props) {
-  const sessionUser = await getCurrentAdminOrRedirect();
+  const sessionUser = await getCurrentOfficeUserOrRedirect();
   const { id } = await params;
   const nave = await cargarNave(id);
   const filas = await prisma.fuelLoad.findMany({

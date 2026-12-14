@@ -3,7 +3,6 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { EXPIRY_LABELS, expiryDaysLabel, expiryStatus, todayInArgentina, worstStatus, type ExpiryStatus } from "@/lib/admin/driver-documents";
 import { getCurrentDriverManagerOrRedirect } from "@/lib/auth/admin";
-import { roleCanAccess } from "@/lib/auth/roles";
 import { prisma } from "@/lib/db/prisma";
 import { absenceLabel, absenceRange } from "@/lib/driver/absences";
 import { cargarServiciosDelDia } from "@/lib/driver/cargar-servicios-del-dia";
@@ -48,11 +47,10 @@ const horas = (valor: number) => `${valor.toLocaleString("es-AR", { maximumFract
  * asignarle un viaje y su nave. Los papeles siguen a la vista, como una marca en cada chofer y una
  * pestaña para lo que hay que renovar.
  *
- * Lo ve la secretaría (sólo mirar); asignar es de administración, igual que el chofer de una salida.
+ * Administración y secretaría pueden consultar y asignar la jornada.
  */
 export default async function ChoferesPage({ searchParams }: Props) {
   const usuario = await getCurrentDriverManagerOrRedirect();
-  const puedeAsignar = roleCanAccess(usuario.role, ["ADMIN"]);
   const params = (await searchParams) ?? {};
   const texto = (clave: string) => (typeof params[clave] === "string" ? (params[clave] as string) : "");
   const hoy = localDateKey(new Date());
@@ -152,7 +150,7 @@ export default async function ChoferesPage({ searchParams }: Props) {
       notice={texto("notice") || undefined}
       action={<div className="inline-actions"><Link className="ghost-button" href={`/admin/choferes/calendario?dia=${dia}`}>Calendario</Link><Link className="button" href="/admin/choferes/nueva">Crear chofer</Link></div>}
     >
-      {puedeAsignar && <FlotaDelViajeAsignado query={params} day={dia} />}
+      <FlotaDelViajeAsignado query={params} day={dia} />
       <TableroConReloj activo={esHoy} inicio={limitesDelDia.inicio} fin={limitesDelDia.fin} ahoraInicial={ahora.getTime()}>
       <nav className="choferes-dia" aria-label="Día">
         <Link className="choferes-dia-flecha" href={enlace({ dia: shiftDateKey(dia, -1) })} aria-label="Día anterior">‹</Link>
@@ -195,12 +193,10 @@ export default async function ChoferesPage({ searchParams }: Props) {
                   <strong>{tituloNave(vehicleId)}</strong>
                   <span>{pendientes.map((s) => `${hora.format(s.desde)} ${s.titulo}`).join(" · ")}</span>
                 </div>
-                {puedeAsignar ? (
-                  <AsignarJornada
-                    dia={dia} diaTexto={fechaTexto} servicios={serviciosVista} tituloNave={tituloNave(vehicleId)} choferes={choferesVista}
-                    vehicleId={vehicleId} trigger="Asignar chofer" triggerClassName="button choferes-asignar"
-                  />
-                ) : null}
+                <AsignarJornada
+                  dia={dia} diaTexto={fechaTexto} servicios={serviciosVista} tituloNave={tituloNave(vehicleId)} choferes={choferesVista}
+                  vehicleId={vehicleId} trigger="Asignar chofer" triggerClassName="button choferes-asignar"
+                />
               </li>
             ))}
           </ul>
@@ -341,7 +337,7 @@ export default async function ChoferesPage({ searchParams }: Props) {
                   ) : null}
                 </div>
                 <div className="chofer-acciones">
-                  {puedeAsignar && chofer.isActive && !fila.ausencia && jornada.length === 0 && (
+                  {chofer.isActive && !fila.ausencia && jornada.length === 0 && (
                     <AsignarViaje origen="listado" dia={dia} fechaTexto={fechaTexto} driverId={chofer.id} nombre={fila.nombre} />
                   )}
                   {(jornada.length > 0 || !chofer.isActive) && <Link className="button choferes-asignar" href={`/admin/choferes/${chofer.id}/ordenes?fecha=${dia}`} prefetch={false}>

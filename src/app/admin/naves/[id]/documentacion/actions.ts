@@ -1,6 +1,6 @@
 "use server";
 
-import { getCurrentAdminOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { recordAudit } from "@/lib/audit/record";
 import { prisma } from "@/lib/db/prisma";
 import {
@@ -26,7 +26,7 @@ function value(formData: FormData, key: string) {
 }
 
 export async function uploadVehicleDocumentAction(_state: AdminFormState, formData: FormData): Promise<AdminFormState> {
-  const actor = await getCurrentAdminOrRedirect();
+  const actor = await getCurrentOfficeUserOrRedirect();
   const vehicleId = value(formData, "vehicleId");
   const kind = value(formData, "kind");
   if (!vehicleId) return errorState("No se sabe de qué unidad es el papel.");
