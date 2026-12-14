@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
-import { recordEntityAuditAfterCommit } from "@/lib/audit/entity";
+import { recordEntityAudit } from "@/lib/audit/entity";
 import { camposHorarioDeVuelo } from "@/lib/airport/effective-time";
 import { flightLabel } from "@/lib/airport/fleet-assignment";
 import { rangoDelDia } from "@/lib/airport/booking";
@@ -52,9 +52,16 @@ async function reservasDelVuelo(date: string, flightIds: string[], codes: string
  * Los vuelos de la orden en la que está `flightId`: él solo, o todos los que la hoja une porque la
  * misma camioneta los hace en la misma vuelta (ver `unirVuelosCoordinados`).
  */
-async function vuelosDeLaOrden(date: string, flightId: string) {
+async function ordenActual(date: string, flightId: string) {
   const { blocks } = await getAirportServiceOrder(date, flightId, { incluirVacias: true });
-  return blocks.find((block) => block.flightIds.length > 1 && block.flightIds.includes(flightId))?.flightIds ?? [flightId];
+  const ordenes = blocks.filter(block => !block.privateOrderId && block.flightIds.includes(flightId));
+  const flightIds = ordenes.find(block => block.flightIds.length > 1)?.flightIds ?? [flightId];
+  return { ordenes, flightIds };
+}
+
+// Sólo se persisten las secuencias manuales. La sugerencia se calcula al abrir la hoja.
+function recorridaAnterior(orden?: { manualOrder: boolean; passengers: { code: string }[] }) {
+  return orden?.manualOrder ? orden.passengers.map(p => p.code).join(" → ") : "sugerida";
 }
 
 /**
@@ -82,7 +89,7 @@ async function guardar(
   { date, flightId, assignmentId, codes }: { date: string; flightId: string; assignmentId: string | null; codes: string[] }
 ): Promise<RecorridoState> {
   // En una orden que une varios vuelos, la nave de cada pasajero se guarda con la asignación de su vuelo.
-  const flightIds = await vuelosDeLaOrden(date, flightId);
+  const { ordenes, flightIds } = await ordenActual(date, flightId);
   const [reservas, nave, vuelo] = await Promise.all([
     reservasDelVuelo(date, flightIds, codes),
     naveDelVuelo(flightIds, assignmentId),
@@ -92,30 +99,32 @@ async function guardar(
   if (!nave) return { error: "Esa nave ya no está asignada al vuelo. Recargá la orden." };
   if (!reservas) return { error: "Algún pasajero cambió de vuelo o se canceló. Recargá la orden." };
 
-  const antes = codes.map((code) => reservas.get(code)!);
-  await prisma.$transaction(
-    codes.map((code, indice) =>
-      prisma.airportReservationDetails.update({
-        where: { id: reservas.get(code)!.id },
-        data: {
-          routePosition: indice,
-          assignmentId: assignmentId ? nave.porVuelo.get(reservas.get(code)!.flightId ?? "") ?? assignmentId : null
-        }
-      })
-    )
-  );
+  const anterior = ordenes.find(block => (block.vehicle?.assignmentId ?? null) === assignmentId);
+  await prisma.$transaction(async (tx) => {
+    await Promise.all(
+      codes.map((code, indice) =>
+        tx.airportReservationDetails.update({
+          where: { id: reservas.get(code)!.id },
+          data: {
+            routePosition: indice,
+            assignmentId: assignmentId ? nave.porVuelo.get(reservas.get(code)!.flightId ?? "") ?? assignmentId : null
+          }
+        })
+      )
+    );
 
-  await recordEntityAuditAfterCommit(prisma, {
-    actor,
-    entity: "AIRPORT",
-    entityId: flightId,
-    entityLabel: flightLabel(vuelo),
-    action: "UPDATE",
-    summary: nave.name
-      ? `Recorrida de la nave ${nave.name} ordenada a mano en la orden de servicio.`
-      : "Recorrida ordenada a mano en la orden de servicio.",
-    before: { recorrida: antes.map((detalle) => detalle.reservation.code).join(" → ") },
-    after: { nave: nave.name, recorrida: codes.join(" → ") }
+    await recordEntityAudit(tx, {
+      actor,
+      entity: "AIRPORT",
+      entityId: flightId,
+      entityLabel: flightLabel(vuelo),
+      action: "UPDATE",
+      summary: nave.name
+        ? `Recorrida de la nave ${nave.name} ordenada a mano en la orden de servicio.`
+        : "Recorrida ordenada a mano en la orden de servicio.",
+      before: { recorrida: recorridaAnterior(anterior) },
+      after: { recorrida: codes.join(" → ") }
+    });
   });
 
   revalidatePath(ORDEN_PATH);
@@ -173,25 +182,31 @@ export async function restablecerRecorridoAction(input: z.input<typeof restablec
   if (!parsed.success) return { error: "No se pudo restablecer la recorrida." };
   const { date, flightId, codes } = parsed.data;
 
+  const { ordenes, flightIds } = await ordenActual(date, flightId);
+  const anterior = ordenes.find(block => block.passengers.some(p => p.code === codes[0]));
   const [reservas, vuelo] = await Promise.all([
-    reservasDelVuelo(date, await vuelosDeLaOrden(date, flightId), codes),
+    reservasDelVuelo(date, flightIds, codes),
     prisma.flight.findUnique({ where: { id: flightId }, select: { number: true, ...camposHorarioDeVuelo } })
   ]);
   if (!vuelo || !reservas) return { error: "Algún pasajero cambió de vuelo o se canceló. Recargá la orden." };
 
-  await prisma.airportReservationDetails.updateMany({
-    where: { id: { in: [...reservas.values()].map((detalle) => detalle.id) } },
-    data: { routePosition: null, assignmentId: null }
-  });
-  await recordEntityAuditAfterCommit(prisma, {
-    actor,
-    entity: "AIRPORT",
-    entityId: flightId,
-    entityLabel: flightLabel(vuelo),
-    action: "UPDATE",
-    summary: "Recorrida devuelta al orden sugerido en la orden de servicio.",
-    before: { recorrida: "a mano" },
-    after: { recorrida: "sugerida" }
+  await prisma.$transaction(async (tx) => {
+    await tx.airportReservationDetails.updateMany({
+      where: { id: { in: [...reservas.values()].map((detalle) => detalle.id) } },
+      data: { routePosition: null, assignmentId: null }
+    });
+    await recordEntityAudit(tx, {
+      actor,
+      entity: "AIRPORT",
+      entityId: flightId,
+      entityLabel: flightLabel(vuelo),
+      action: "UPDATE",
+      summary: anterior?.vehicle
+        ? `Recorrida de la nave ${anterior.vehicle.name} devuelta al orden sugerido.`
+        : "Recorrida devuelta al orden sugerido en la orden de servicio.",
+      before: { recorrida: recorridaAnterior(anterior) },
+      after: { recorrida: "sugerida" }
+    });
   });
 
   revalidatePath(ORDEN_PATH);

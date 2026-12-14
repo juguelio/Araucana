@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ServiceOrderReservationInput, ServiceOrderVehicle } from "@/lib/airport/service-order";
 
 const mocks = vi.hoisted(() => ({
+  audit: vi.fn(),
   reservations: vi.fn(),
   findDetails: vi.fn(),
   updateDetail: vi.fn(),
@@ -12,20 +13,21 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth/admin", () => ({ getCurrentReservationsUserOrRedirect: vi.fn(async () => ({ id: "secre", role: "SECRETARY" })) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("@/lib/audit/entity", () => ({ recordEntityAuditAfterCommit: vi.fn() }));
+
 vi.mock("@/lib/airport/service-order-repository", () => ({ getAirportServiceOrderInputs: async () => ({ reservations: await mocks.reservations(), vuelosAsignados: [] }) }));
 vi.mock("@/lib/airport/office-pickup", () => ({ getAirportOfficePickup: async () => ({ point: null }) }));
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
+    auditLog: { create: mocks.audit },
     airportReservationDetails: { findMany: mocks.findDetails, update: mocks.updateDetail, updateMany: vi.fn() },
     airportVehicleAssignment: { findFirst: mocks.findAssignment, findMany: mocks.findAssignments },
     flight: { findUnique: mocks.findFlight },
-    $transaction: (operaciones: Array<Promise<unknown>>) => Promise.all(operaciones)
+    $transaction(run: (tx: unknown) => Promise<unknown>) { return run(this); }
   }
 }));
 
 import { createReservationCode } from "@/lib/booking/codes";
-import { guardarRecorridoAction, moverANaveAction } from "./actions";
+import { guardarRecorridoAction, moverANaveAction, restablecerRecorridoAction } from "./actions";
 
 const trafic = (flight: string, numero: 1 | 2): ServiceOrderVehicle => ({
   assignmentId: `t${numero}-${flight}`, vehicleId: `trafic-${numero}`, name: `Trafic ${numero}`, seats: 8, driver: null
@@ -92,5 +94,29 @@ describe("códigos de reserva reales", () => {
 
     expect(await guardarRecorridoAction({ date: "2026-11-20", flightId: "f-ar", assignmentId: "t1-ar", codes: [code] })).toEqual({ ok: "Recorrida guardada." });
     expect(await moverANaveAction({ date: "2026-11-20", flightId: "f-ar", assignmentId: "t1-ar", code })).toEqual({ ok: "Recorrida guardada." });
+  });
+});
+
+it("audita cada secuencia manual, omite repeticiones y conserva la última al restablecer", async () => {
+  const input = { date: "2026-11-20", flightId: "f-ar", assignmentId: null, codes: ["A2", "A1"] };
+  const filas = ["A1", "A2"].map(code => reserva(code, "ar", []));
+  mocks.reservations.mockResolvedValue(filas);
+  await guardarRecorridoAction(input);
+  expect(mocks.audit.mock.calls[0][0].data.changes).toEqual({
+    recorrida: { before: "sugerida", after: "A2 → A1" }
+  });
+
+  mocks.reservations.mockResolvedValue(filas.map((fila, i) => ({ ...fila, routePosition: 1 - i })));
+  await guardarRecorridoAction(input);
+  expect(mocks.audit).toHaveBeenCalledTimes(1);
+  await guardarRecorridoAction({ ...input, codes: ["A1", "A2"] });
+  expect(mocks.audit.mock.calls[1][0].data.changes).toEqual({
+    recorrida: { before: "A2 → A1", after: "A1 → A2" }
+  });
+
+  mocks.reservations.mockResolvedValue(filas.map((fila, i) => ({ ...fila, routePosition: i })));
+  await restablecerRecorridoAction(input);
+  expect(mocks.audit.mock.calls[2][0].data.changes).toEqual({
+    recorrida: { before: "A1 → A2", after: "sugerida" }
   });
 });
