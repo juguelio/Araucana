@@ -138,7 +138,7 @@ export function ordenarIngresos(ingresos: readonly AccountingIncomeItem[], orden
 export type FiltrosDeLiquidacion = {
   q?: string;
   rol?: "todos" | "DRIVER" | "SECRETARY";
-  estado?: "todos" | EstadoDeSueldo;
+  estado?: "todos" | "por-pagar" | EstadoDeSueldo;
 };
 
 export type EstadoDeSueldoFiltro = NonNullable<FiltrosDeLiquidacion["estado"]>;
@@ -147,7 +147,9 @@ export function filtrarLiquidaciones(filas: readonly FilaDeSueldo[], filtros: Fi
   const texto = normalizar(filtros.q ?? "");
   return filas.filter((fila) => {
     if (filtros.rol && filtros.rol !== "todos" && fila.rol !== filtros.rol) return false;
-    if (filtros.estado && filtros.estado !== "todos" && fila.estado !== filtros.estado) return false;
+    if (filtros.estado === "por-pagar") {
+      if (!(fila.pendienteCents && fila.pendienteCents > 0)) return false;
+    } else if (filtros.estado && filtros.estado !== "todos" && fila.estado !== filtros.estado) return false;
     if (!texto) return true;
     return normalizar(fila.nombre).includes(texto);
   });

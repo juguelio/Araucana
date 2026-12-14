@@ -29,7 +29,7 @@ export async function efectivoEnCaja(periodo: AccountingPeriod, delDia: Efectivo
   });
   // Un recuento ya incluye todos los movimientos manuales anteriores.
   const movimientos = await prisma.cashMovement.groupBy({
-    by: ["currency"], where: { createdAt: { gte: ultimos[0]?.createdAt ?? from, lt: hasta } },
+    by: ["currency"], where: { register: "OFFICE", createdAt: { gte: ultimos[0]?.createdAt ?? from, lt: hasta } },
     _sum: { amountCents: true }
   });
   const manual = { ARS: 0, USD: 0 };

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { EncabezadoOrdenable } from "@/components/admin-list/encabezado-ordenable";
 import { Paginador } from "@/components/admin-list/paginador";
-import { BarraDelDia, BarraDelMes, ChipsDeFiltro, Cifras, SelectorDeVista, type Cifra } from "@/components/modulo/modulo";
+import { ChipsDeFiltro, type Cifra } from "@/components/modulo/modulo";
 import { totalsByCurrency } from "@/lib/accounting/export-rows";
 import { buildAccountingReport, createMonthPeriod, getAccountingReport } from "@/lib/accounting/service";
 import { fechaDelIngreso } from "@/lib/accounting/period";
@@ -38,7 +38,7 @@ import {
 import {
   ETIQUETA_ESTADO_SUELDO, fechaPorDefecto, mesVecino, sueldosDelMes, totalesDeSueldos, type PersonaConSueldo
 } from "@/lib/accounting/sueldos";
-import { ETIQUETA_SECCION, SECCIONES, codigoCorto, rutaCorta, seccionDeContabilidad, type Seccion } from "@/lib/accounting/secciones";
+import { ETIQUETA_SECCION, consultaDeOrigen, filtrosDelMes, rutaSeccion, codigoCorto, rutaCorta, seccionDeContabilidad, type Seccion } from "@/lib/accounting/secciones";
 import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_METHOD_LABELS, type AccountingExpenseRecord } from "@/lib/accounting/types";
 import {
   hrefDePagina, leerOrden, leerPagina, ordenarEnMemoria, paginar, type OrdenDeListado
@@ -67,6 +67,12 @@ import { PendientesPorServicio } from "./pendientes-por-servicio";
 import { ViajesEspecialesEnContabilidad } from "./viajes-especiales";
 import { concesiones } from "@/lib/accounting/concesiones";
 import { schoolUnitDetails } from "@/lib/school-runs/crew";
+import { SelectorPeriodo } from "./selector-periodo";
+import { cantidad, Icono } from "./caja/presentacion";
+import { EnlaceDeIngreso } from "./enlace-de-ingreso";
+import { EfectivoAdministrativo } from "./efectivo-administrativo";
+import { NavegacionContable } from "./navegacion";
+import { rutaCaja } from "./caja/periodo";
 import "./contabilidad.css";
 
 type AccountingPageProps = {
@@ -158,7 +164,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const hoy = argentinaDateKey();
   const seccion = seccionDeContabilidad(params);
   const fechaDelDia = fechaDeLaUrl(texto(params.fecha), hoy);
-  const period = createMonthPeriod(seccion === "dia" ? fechaDelDia.slice(0, 7) : texto(params.month));
+  const period = createMonthPeriod(seccion === "dia" ? fechaDelDia.slice(0, 7) : texto(params.month) ?? hoy.slice(0, 7));
   const mes = period.from.toISOString().slice(0, 7);
   // La consulta de cargas de YPF va en hora argentina: el mes del cliente no es el mes UTC.
   const limiteYpf = instantesEnHusoArgentino(period);
@@ -168,25 +174,16 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const mesInicio = period.from.toISOString().slice(0, 10);
   const mesSiguiente = period.to.toISOString().slice(0, 10);
   const hrefDia = (fecha: string) => `${BASE}?seccion=dia&fecha=${fecha}`;
-  const hrefSeccion = (destino: Seccion, mesDestino = mes) =>
-    `${BASE}?month=${mesDestino}${destino === "resumen" ? "" : `&seccion=${destino}`}`;
+  const hrefSeccion = (destino: Seccion, mesDestino = mes) => rutaSeccion(destino, mesDestino);
+  const origen = consultaDeOrigen(seccion, seccion === "dia" ? { fecha: fechaDelDia } : params, mes);
+  const filtrosMes = filtrosDelMes(seccion, params);
+  const hrefMes = (destino: string) => {
+    const query = new URLSearchParams(filtrosMes);
+    query.set("month", destino);
+    return BASE + "?" + query;
+  };
 
-  const contextoViajes = Object.fromEntries(["cliente", "q", "orden"].flatMap((k) => {
-    const valor = texto(params[k]);
-    return seccion === "viajes" && valor ? [[k, valor]] : [];
-  }));
-  const hrefMes = (destino: string) => hrefSeccion(seccion, destino) +
-    (Object.keys(contextoViajes).length ? `&${new URLSearchParams(contextoViajes)}` : "");
-
-  const filtrosDeIngreso = new URLSearchParams({ month: mes, seccion: "ingresos" });
-  if (seccion === "ingresos") {
-    for (const [clave, valor] of Object.entries(params)) {
-      if (clave === "month" || clave === "seccion" || clave === "notice" || clave === "n") continue;
-      for (const v of Array.isArray(valor) ? valor : valor ? [valor] : []) filtrosDeIngreso.append(clave, v);
-    }
-  }
-  const fichaDeIngreso = (code: string) => `/admin/reservas/${encodeURIComponent(code)}?cobros=${encodeURIComponent(filtrosDeIngreso.toString())}`;
-  const periodoIngresos = periodoDeIngresos(params);
+  const periodoIngresos = periodoDeIngresos({ ...params, month: mes });
   const muestraCifrasDelMes = seccion !== "viajes" && seccion !== "dia" && seccion !== "concesiones";
   const informeDelMes = muestraCifrasDelMes
     ? getAccountingReport({ period })
@@ -430,8 +427,8 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const hrefCon = (cambios: Record<string, string | undefined>, borrar: string[] = []) => {
     const query = new URLSearchParams();
     for (const [clave, valor] of Object.entries(params)) {
-      if (typeof valor !== "string" || !valor || clave === "notice" || clave === "n" || borrar.includes(clave)) continue;
-      query.set(clave, valor);
+      if (clave === "notice" || clave === "n" || borrar.includes(clave)) continue;
+      for (const item of Array.isArray(valor) ? valor : [valor]) if (item) query.append(clave, item);
     }
     for (const [clave, valor] of Object.entries(cambios)) {
       if (valor) query.set(clave, valor);
@@ -462,9 +459,9 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const ordenLiquidaciones = leerOrden<OrdenDeLiquidacion>(ORDEN_DE_LIQUIDACIONES, ORDEN_DE_LIQUIDACIONES_POR_DEFECTO, {
     orden: texto(params.ordenSueldos), dir: texto(params.dirSueldos)
   });
-  const estadosDeSueldo = Object.keys(ETIQUETA_ESTADO_SUELDO) as Exclude<EstadoDeSueldoFiltro, "todos">[];
+  const estadosDeSueldo = Object.keys(ETIQUETA_ESTADO_SUELDO) as (keyof typeof ETIQUETA_ESTADO_SUELDO)[];
   const estadoParametro = texto(params.estadoSueldo);
-  const estadoSueldo: EstadoDeSueldoFiltro = estadoParametro && estadosDeSueldo.includes(estadoParametro as Exclude<EstadoDeSueldoFiltro, "todos">)
+  const estadoSueldo: EstadoDeSueldoFiltro = estadoParametro === "por-pagar" || (estadoParametro && Object.hasOwn(ETIQUETA_ESTADO_SUELDO, estadoParametro))
     ? (estadoParametro as Exclude<EstadoDeSueldoFiltro, "todos">)
     : "todos";
   const rolSueldo = texto(params.rolSueldo) === "DRIVER" || texto(params.rolSueldo) === "SECRETARY"
@@ -485,21 +482,23 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const varias = monedas.length > 1;
   const cifrasDe = (moneda: string): Cifra[] => {
     const t = totales.find((total) => total.currency === moneda) ?? { incomeCents: 0, expenseCents: 0 };
+    const sinSueldo = sueldos.filter(fila => fila.activo && fila.moneda === moneda && fila.estado === "sin-sueldo").length;
     const s = totalesSueldos.find((total) => total.moneda === moneda);
     const confirmadasSinCobro = report.incomes
       .filter((i) => i.currency === moneda && i.source === "reservation" && i.paymentStatus !== "APPROVED")
       .reduce((suma, i) => suma + i.amountCents, 0);
     const sufijo = varias ? ` (${moneda})` : "";
     return [
+      { rotulo: `Saldo contable${sufijo}`, valor: formatCurrency(t.incomeCents - t.expenseCents, moneda), alerta: t.incomeCents < t.expenseCents, detalle: "Ingresos menos egresos del mes" },
       { rotulo: `Ingresos${sufijo}`, valor: formatCurrency(t.incomeCents, moneda), href: hrefSeccion("ingresos"),
         detalle: `Cobrado ${formatCurrency(t.incomeCents - confirmadasSinCobro, moneda)} · Confirmado sin cobro ${formatCurrency(confirmadasSinCobro, moneda)}` },
-      { rotulo: `Egresos${sufijo}`, valor: formatCurrency(t.expenseCents, moneda) },
-      { rotulo: `Saldo${sufijo}`, valor: formatCurrency(t.incomeCents - t.expenseCents, moneda), alerta: t.incomeCents - t.expenseCents < 0 },
+      { rotulo: `Egresos${sufijo}`, valor: formatCurrency(t.expenseCents, moneda), href: hrefSeccion("egresos") },
       {
         rotulo: s && s.personasPendientes ? `Sueldos por pagar · ${s.personasPendientes} ${s.personasPendientes === 1 ? "persona" : "personas"}${sufijo}` : `Sueldos por pagar${sufijo}`,
-        valor: s && s.pendienteCents ? formatCurrency(s.pendienteCents, moneda) : "Nada pendiente",
-        alerta: Boolean(s?.pendienteCents),
-        href: hrefSeccion("sueldos")
+        valor: s && s.pendienteCents ? formatCurrency(s.pendienteCents, moneda) : sinSueldo ? "A determinar" : "Nada pendiente",
+        detalle: sinSueldo ? cantidad(sinSueldo, "sueldo sin definir", "sueldos sin definir") : null,
+        alerta: Boolean(s?.pendienteCents || sinSueldo),
+        href: hrefSeccion("sueldos") + (s?.personasPendientes ? "&estadoSueldo=por-pagar" : sinSueldo ? "&estadoSueldo=sin-sueldo" : "")
       }
     ];
   };
@@ -552,7 +551,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const encabezado = (etiqueta: string, columna: Columna) => (
     <EncabezadoOrdenable etiqueta={etiqueta} columna={columna} orden={orden} base={BASE} params={params} />
   );
-  const fechaSugerida = fechaPorDefecto(mes, hoy);
+  const fechaSugerida = seccion === "dia" ? fechaDelDia : fechaPorDefecto(mes, hoy);
   const fichaDe = (fila: (typeof sueldos)[number]) => (fila.rol === "DRIVER" ? `/admin/choferes/${fila.userId}` : `/admin/secretarias/${fila.userId}`);
   const hrefVista = (vista: VistaDeIngresos) => hrefCon(
     {
@@ -605,36 +604,29 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   );
   const mesConMayuscula = mesLabel.replace(/^./, (letra) => letra.toUpperCase());
 
+  const cifrasMensuales = monedas.map(moneda => (
+    <section className="cont-balance" key={moneda} aria-label={`Resumen de ${mesLabel} en ${moneda}`}>
+      {cifrasDe(moneda).map((cifra, indice) => {
+        const contenido = <>
+          <span className="cont-balance-label"><Icono nombre={["caja", "entrada", "salida", "persona"][indice]} />{cifra.rotulo}</span>
+          <strong>{cifra.valor}</strong>
+          {cifra.detalle && <small>{cifra.detalle}</small>}
+        </>;
+        return cifra.href ? <Link key={cifra.rotulo} href={cifra.href}>{contenido}<span className="cont-balance-flecha" aria-hidden="true">↗</span></Link> :
+          <div key={cifra.rotulo} className="cont-balance-saldo">{contenido}<span className="cont-balance-moneda">{moneda}</span></div>;
+      })}
+    </section>
+  ));
+  const resumen = seccion === "dia" || seccion === "resumen";
+  const diaDelPeriodo = seccion === "dia" ? fechaDelDia : mes === mesDeHoy ? hoy : mesInicio;
+
   return (
-    <AdminShell role={sessionUser.role} title="Contabilidad" eyebrow="Administración" notice={texto(params.notice)}
-      action={<div className="inline-actions">
-        <Link className="ghost-button" href={`/admin/contabilidad/caja?fecha=${seccion === "dia" ? fechaDelDia : mes === mesDeHoy ? hoy : mesInicio}`}>Ver caja</Link>
+    <AdminShell role={sessionUser.role} title={resumen ? "Contabilidad" : ETIQUETA_SECCION[seccion]} eyebrow={resumen ? "Administración" : "Contabilidad"} notice={texto(params.notice)}
+      action={<div className="inline-actions cont-acceso-cajas">
+        <Link className="ghost-button" href={rutaCaja + "?" + new URLSearchParams({ fecha: diaDelPeriodo, origen })}><Icono nombre="oficina" />Caja de oficina</Link>
         <Link className="ghost-button" href={`/admin/reportes?month=${mes}`}>Reporte y Excel</Link>
-        <Link className="ghost-button" href="/admin/contabilidad/banco">Conciliar banco</Link>
-        {/* IVA informativo: un interruptor, porque no entra en ningún total. Apagado, la pantalla es
-            la de siempre; prendido, los egresos nuevos pueden discriminar IVA. */}
-        {soloLectura ? null : (
-          <form action={setIvaInformativoAction}>
-            <input type="hidden" name="volver" value={hrefSeccion(seccion as Seccion)} />
-            <input type="hidden" name="on" value={ivaActivo ? "off" : "on"} />
-            <button className="ghost-button" type="submit"
-              title={ivaActivo ? "Apagar: vuelve a cargarse sin IVA discriminado (no borra lo cargado)" : "Prender: permite discriminar el IVA incluido, sólo informativo"}>
-              IVA informativo: {ivaActivo ? "sí" : "no"}
-            </button>
-          </form>
-        )}
-        {soloLectura ? null : cerrado
-          ? <ReabrirMes action={reabrirMesAction} mes={mes} mesLabel={mesLabel} seccion={seccion} closeKey={modalKey} />
-          : <CerrarMes action={cerrarMesAction} mes={mes} mesLabel={mesLabel} seccion={seccion} closeKey={modalKey} />}
-        {bloqueado ? null : (
-          <>
-            <NuevoEgreso action={createExpenseAction} vehicles={vehicles} mes={mes} fecha={fechaSugerida} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion} ivaActivo={ivaActivo} />
-            {usuariosParaPago.length ? (
-              <PagoDeSueldo action={createSalaryPaymentAction} users={usuariosParaPago} mes={mes} fecha={hoy} trigger="Registrar pago de sueldo" triggerClassName="button" closeKey={modalKey} seccion={seccion} />
-            ) : null}
-          </>
-        )}
       </div>}>
+      <NavegacionContable seccion={seccion} mes={mes} origen={origen} />
       {cerrado ? (
         <p className="cont-cerrado" role="status">
           <strong>{mesConMayuscula}</strong> está cerrado{cierre?.closedByName ? ` por ${cierre.closedByName}` : ""}. Para corregir algo de este mes hay que reabrirlo.
@@ -649,41 +641,53 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
           {cierre?.reopenedReason ? ` (${cierre.reopenedReason})` : ""}. Después vuelve a cerrarse solo.
         </p>
       ) : null}
-      <SelectorDeVista
-        opciones={SECCIONES.filter((id) => id !== "dia").map((id) => ({ id, etiqueta: ETIQUETA_SECCION[id], href: hrefSeccion(id) }))}
-        actual={seccion}
-      />
-      {/* Mes y día son dos formas de mirar la misma pantalla, no dos secciones: el selector de período va
-          pegado a la barra de la fecha, que es donde se cambia el día o el mes. */}
       <div className="cont-periodo">
-        <nav className="cont-vistas" aria-label="Período">
-          <Link className="cont-vista" data-active={seccion !== "dia"}
+        {resumen && <nav className="cont-vistas" aria-label="Período del resumen">
+          <Link className="cont-vista" data-active={seccion !== "dia"} aria-current={seccion !== "dia" ? "page" : undefined}
             href={seccion === "dia" ? hrefSeccion("resumen") : hrefSeccion(seccion)}>Mes</Link>
-          <Link className="cont-vista" data-active={seccion === "dia"} href={hrefDia(fechaDelDia)}>Día</Link>
-        </nav>
-        {seccion === "dia" ? (
-          <BarraDelDia
-            accion={BASE}
-            fecha={fechaDelDia}
-            anterior={hrefDia(diaVecino(fechaDelDia, -1))}
-            siguiente={hrefDia(diaVecino(fechaDelDia, 1))}
-            ocultos={{ seccion: "dia" }}
-          >
-            <Link className="ghost-button" href={hrefDia(hoy)}>Hoy</Link>
-          </BarraDelDia>
-        ) : (
-          <BarraDelMes
-            accion={BASE}
-            mes={mes}
-            anterior={hrefMes(mesVecino(mes, -1))}
-            siguiente={hrefMes(mesVecino(mes, 1))}
-            esteMes={mes !== mesDeHoy ? hrefMes(mesDeHoy) : null}
-            ocultos={{ seccion: seccion === "resumen" ? null : seccion, ...contextoViajes }}
-          />
-        )}
+          <Link className="cont-vista" data-active={seccion === "dia"} aria-current={seccion === "dia" ? "page" : undefined} href={hrefDia(diaDelPeriodo)}>Día</Link>
+        </nav>}
+        {seccion === "dia" ? <SelectorPeriodo dia valor={fechaDelDia} base={BASE} filtros="seccion=dia"
+          etiqueta={new Intl.DateTimeFormat("es-AR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(fechaDelDia))}
+          anterior={hrefDia(diaVecino(fechaDelDia, -1))} siguiente={hrefDia(diaVecino(fechaDelDia, 1))}
+          actual={fechaDelDia !== hoy ? hrefDia(hoy) : undefined} /> :
+          <SelectorPeriodo valor={mes} etiqueta={mesConMayuscula} base={BASE} filtros={filtrosMes.toString()}
+            anterior={hrefMes(mesVecino(mes, -1))} siguiente={hrefMes(mesVecino(mes, 1))}
+            actual={mes !== mesDeHoy ? hrefMes(mesDeHoy) : undefined} />}
       </div>
-      {muestraCifrasDelMes && <div className="cont-cifras">
-        {monedas.map((moneda) => <Cifras key={moneda} etiqueta={`Resumen de ${mesLabel}${varias ? ` en ${moneda}` : ""}`} cifras={cifrasDe(moneda)} />)}
+      {muestraCifrasDelMes && (resumen ? cifrasMensuales : <details className="cont-resumen-plegado">
+        <summary>Resumen financiero de {mesLabel}</summary>{cifrasMensuales}
+      </details>)}
+      {!soloLectura && <div className="cont-operaciones">
+        <details className="cont-herramientas">
+          <summary>Herramientas del mes</summary>
+          <div className="inline-actions">
+            <Link className="ghost-button" href="/admin/contabilidad/banco">Conciliar banco</Link>
+            {/* IVA informativo: un interruptor, porque no entra en ningún total. Apagado, la pantalla es
+                la de siempre; prendido, los egresos nuevos pueden discriminar IVA. */}
+            <form action={setIvaInformativoAction}>
+                <input type="hidden" name="volver" value={BASE + "?" + origen} />
+                <input type="hidden" name="on" value={ivaActivo ? "off" : "on"} />
+                <button className="ghost-button" type="submit"
+                  title={ivaActivo ? "Apagar: vuelve a cargarse sin IVA discriminado (no borra lo cargado)" : "Prender: permite discriminar el IVA incluido, sólo informativo"}>
+                  IVA informativo: {ivaActivo ? "sí" : "no"}
+                </button>
+            </form>
+            {cerrado
+              ? <ReabrirMes action={reabrirMesAction} mes={mes} mesLabel={mesLabel} seccion={seccion} closeKey={modalKey} />
+              : <CerrarMes action={cerrarMesAction} mes={mes} mesLabel={mesLabel} seccion={seccion} closeKey={modalKey} />}
+          </div>
+        </details>
+        <div className="inline-actions">
+          {bloqueado ? null : (
+            <>
+              {(resumen || seccion === "egresos") && <NuevoEgreso action={createExpenseAction} vehicles={vehicles} mes={mes} fecha={fechaSugerida} mesLabel={mesLabel} closeKey={modalKey} seccion={seccion} ivaActivo={ivaActivo} />}
+              {(resumen || seccion === "sueldos") && usuariosParaPago.length ? (
+                <PagoDeSueldo action={createSalaryPaymentAction} users={usuariosParaPago} mes={mes} fecha={seccion === "dia" ? fechaDelDia : hoy} trigger="Pagar sueldo" triggerClassName="button" closeKey={modalKey} seccion={seccion} />
+              ) : null}
+            </>
+          )}
+        </div>
       </div>}
 
       {seccion === "viajes" ? (
@@ -700,24 +704,26 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
           fecha={fechaDelDia}
           report={reporteDelDia}
           hrefSeccion={hrefSeccion}
-          hrefDeIngreso={fichaDeIngreso}
+          origen={origen} soloLectura={soloLectura}
         />
       ) : null}
 
       {seccion === "resumen" ? (
         <>
-          <p className="muted flights-note">
-            <strong>{mesConMayuscula}</strong> · los ingresos incluyen las reservas pagadas o confirmadas y los cobros de viajes especiales por fecha de pago;
+          <details className="cont-criterio"><summary>Cómo se calcula el saldo</summary><p>Los ingresos incluyen las reservas pagadas o confirmadas y los cobros de viajes especiales por fecha de pago;
             los egresos, lo cargado a mano más el combustible del reporte de YPF (incluidos los sueldos pagados en el mes).
-          </p>
-          <PendientesPorServicio periodo={period} seleccionado={texto(params.pendientes)} pagina={texto(params.paginaCobros)} />
+          </p></details>
+          <div className="cont-prioridades">
+            <PendientesPorServicio soloLectura={soloLectura} periodo={period} seleccionado={texto(params.pendientes)} pagina={texto(params.paginaCobros)} />
+            <EfectivoAdministrativo periodo={period} origen={origen} />
+          </div>
           <div className="cont-resumen">
             <section className="plain-card admin-section cont-bloque" aria-labelledby="cont-r-sueldos">
               <header className="cont-bloque-cabeza">
                 <h2 id="cont-r-sueldos">Sueldos por pagar</h2>
-                {ver(`Ver los ${sueldos.length} sueldos`, "sueldos")}
+                {ver("Ver sueldos", "sueldos")}
               </header>
-              {totalesSueldos.map((total) => (
+              {totalesSueldos.filter(total => total.pactadoCents || total.pagadoCents || total.adelantoCents).map((total) => (
                 <div key={total.moneda} className="cont-sueldos-total">
                   <span>
                     Cubierto {formatCurrency(total.pagadoCents + total.adelantoCents, total.moneda)} de {formatCurrency(total.pactadoCents, total.moneda)}
@@ -734,7 +740,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                         <strong>{fila.nombre}</strong>
                         <small>{fila.rol === "DRIVER" ? "Chofer" : "Secretaria"} · {ETIQUETA_ESTADO_SUELDO[fila.estado]}</small>
                       </span>
-                      {fila.estado === "sin-sueldo" ? (
+                      {fila.estado === "sin-sueldo" ? (soloLectura ? null :
                         <Link className="cont-falta-dato" href={fichaDe(fila)}>Cargar en la ficha</Link>
                       ) : (
                         <>
@@ -754,11 +760,11 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
             <section className="plain-card admin-section cont-bloque" aria-labelledby="cont-r-ingresos">
               <header className="cont-bloque-cabeza">
                 <h2 id="cont-r-ingresos">Ingresos</h2>
-                <Link className="table-link" href={hrefSeccion("viajes")}>Registrar cobro de viaje</Link>
-                {ver(`Ver los ${report.incomes.length} ingresos`, "ingresos")}
+                {!bloqueado && <Link className="table-link" href={hrefSeccion("viajes")}>Registrar cobro de viaje</Link>}
+                {ver("Ver ingresos", "ingresos")}
               </header>
               <p className="cont-bloque-dato">
-                {report.incomes.length} movimientos · {report.incomes.filter((i) => i.source === "special-trip").length} cobros de viajes especiales
+                {cantidad(report.incomes.length, "movimiento")} · {cantidad(report.incomes.filter((i) => i.source === "special-trip").length, "cobro de viaje especial", "cobros de viajes especiales")}
                 {ingresosSinChofer ? <> · <span className="muted">{ingresosSinChofer} {ingresosSinChofer === 1 ? "reserva sin chofer" : "reservas sin chofer"}</span></> : null}
               </p>
               {ultimosIngresos.length ? (
@@ -767,7 +773,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                     <li key={ingreso.id}>
                       <span className="cont-lista-fecha" title={formatDate(fechaDeIngresoEnPantalla(ingreso))}>{fechaCorta(fechaDeIngresoEnPantalla(ingreso))}</span>
                       <span className="cont-lista-quien">
-                        <strong>{ingreso.tripId ? <Link href={`/admin/viajes-especiales/${ingreso.tripId}#facturacion`}>{ingreso.code}</Link> : <Link href={fichaDeIngreso(ingreso.code)}>{rutaCorta(ingreso.routeFrom, ingreso.routeTo)}</Link>}</strong>
+                        <strong><EnlaceDeIngreso ingreso={ingreso} origen={origen} soloLectura={soloLectura}>{ingreso.tripId ? ingreso.code : rutaCorta(ingreso.routeFrom, ingreso.routeTo)}</EnlaceDeIngreso></strong>
                         <small title={ingreso.code}>{ingreso.tripId ? ingreso.routeTo : codigoCorto(ingreso.code)} · {etiquetaDeIngreso(ingreso)}</small>
                       </span>
                       <strong className="cont-num">{formatCurrency(ingreso.amountCents, ingreso.currency)}</strong>
@@ -782,7 +788,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
             <section className="plain-card admin-section cont-bloque cont-bloque-ancho" aria-labelledby="cont-r-egresos">
               <header className="cont-bloque-cabeza">
                 <h2 id="cont-r-egresos">En qué se fueron los egresos</h2>
-                {ver(`Ver los ${report.expenses.length} egresos`, "egresos")}
+                {ver("Ver egresos", "egresos")}
               </header>
               <div className="cont-egresos-resumen">
                 {categorias.length ? (
@@ -982,11 +988,11 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
               {paginaIngresos.items.map((ingreso) => (
                 <tr key={ingreso.id}>
                   {setColumnasIngresos.has("fecha") ? <td data-label="Fecha" className="cont-c-fecha" title={formatDate(fechaDeIngresoEnPantalla(ingreso))}>{fechaCorta(fechaDeIngresoEnPantalla(ingreso))}</td> : null}
-                  {setColumnasIngresos.has("reserva") ? <td data-label="Reserva o cliente" className="cont-c-reserva"><span className="cont-codigo" title={ingreso.code}>{ingreso.tripId ? <Link href={`/admin/viajes-especiales/${ingreso.tripId}#facturacion`}>{ingreso.code}</Link> : <Link href={fichaDeIngreso(ingreso.code)}>{codigoCorto(ingreso.code)}</Link>}</span></td> : null}
+                  {setColumnasIngresos.has("reserva") ? <td data-label="Reserva o cliente" className="cont-c-reserva"><span className="cont-codigo" title={ingreso.code}><EnlaceDeIngreso ingreso={ingreso} origen={origen} soloLectura={soloLectura}>{ingreso.tripId ? ingreso.code : codigoCorto(ingreso.code)}</EnlaceDeIngreso></span></td> : null}
                   {setColumnasIngresos.has("ruta") ? <td data-label="Ruta" className="cont-c-ruta" title={ingreso.routeLabel}>{rutaCorta(ingreso.routeFrom, ingreso.routeTo)}</td> : null}
                   {setColumnasIngresos.has("chofer") ? (
                     <td data-label="Chofer" className="cont-c-chofer">
-                      {ingreso.driverId ? <Link href={`/admin/choferes/${ingreso.driverId}`}>{ingreso.driverName ?? "Chofer sin nombre"}</Link> : <span className="muted">{reservaSinChofer(ingreso) ? "Sin chofer" : "Sin individualizar"}</span>}
+                      {ingreso.driverId ? (soloLectura ? ingreso.driverName ?? "Chofer sin nombre" : <Link href={`/admin/choferes/${ingreso.driverId}`}>{ingreso.driverName ?? "Chofer sin nombre"}</Link>) : <span className="muted">{reservaSinChofer(ingreso) ? "Sin chofer" : "Sin individualizar"}</span>}
                     </td>
                   ) : null}
                   {setColumnasIngresos.has("nave") ? (
@@ -1078,6 +1084,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
             <label>Estado
               <select name="estadoSueldo" defaultValue={estadoSueldo}>
                 <option value="todos">Todos</option>
+                <option value="por-pagar">Con saldo por pagar</option>
                 {estadosDeSueldo.map((estado) => <option key={estado} value={estado}>{ETIQUETA_ESTADO_SUELDO[estado]}</option>)}
               </select>
             </label>

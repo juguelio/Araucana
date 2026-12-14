@@ -70,3 +70,50 @@ export function lugarCorto(lugar: string) {
 export function rutaCorta(desde: string, hasta: string) {
   return `${lugarCorto(desde)} → ${lugarCorto(hasta)}`;
 }
+
+export const RUTA_CONTABILIDAD = "/admin/contabilidad";
+
+export function rutaSeccion(seccion: Seccion, mes: string) {
+  const query = new URLSearchParams({ month: mes });
+  if (seccion !== "resumen") query.set("seccion", seccion);
+  return RUTA_CONTABILIDAD + "?" + query;
+}
+
+/** Filtros del listado que siguen teniendo sentido al pasar a otro mes. */
+export function filtrosDelMes(seccion: Seccion, params: Params) {
+  const query = new URLSearchParams();
+  if (seccion !== "resumen") query.set("seccion", seccion);
+  const conservar: Record<Seccion, string[]> = {
+    resumen: ["pendientes"], dia: [], ingresos: ["qIngresos", "driverId", "ordenIngresos", "dirIngresos", "colsIngresos", "pageSize"],
+    egresos: ["gasto", "orden", "dir"], sueldos: ["qSueldos", "rolSueldo", "estadoSueldo", "ordenSueldos", "dirSueldos", "colsSueldos", "pageSize"],
+    concesiones: [], viajes: ["cliente", "q", "orden"]
+  };
+  for (const clave of conservar[seccion]) {
+    const valor = params[clave];
+    for (const item of Array.isArray(valor) ? valor : [valor]) if (item) query.append(clave, item);
+  }
+  if (params.seccion === "recurrentes") query.set("gasto", "proveedores");
+  return query;
+}
+
+/** La vuelta a Contabilidad se construye siempre sobre la ruta local del módulo. */
+export function consultaDeOrigen(seccion: Seccion, params: Params | URLSearchParams, mes: string) {
+  const query = new URLSearchParams({ month: mes, seccion });
+  const claves = seccion === "resumen" ? ["pendientes", "paginaCobros"] : PARAMETROS[seccion];
+  for (const clave of [...claves, "pageSize", ...(seccion === "viajes" ? ["anio"] : [])]) {
+    const valor = params instanceof URLSearchParams ? params.getAll(clave) : params[clave];
+    for (const item of Array.isArray(valor) ? valor : [valor]) if (item) query.append(clave, item);
+  }
+  const anterior = params instanceof URLSearchParams ? params.get("seccion") : params.seccion;
+  if (anterior === "recurrentes") query.set("gasto", "proveedores");
+  return query.toString();
+}
+
+export function vueltaDesdeCaja(origen: string | undefined, mes: string) {
+  if (!origen || origen.length > 4096) return { href: rutaSeccion("resumen", mes), etiqueta: "Contabilidad" };
+  const query = new URLSearchParams(origen);
+  const month = query.get("month") ?? "";
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { href: rutaSeccion("resumen", mes), etiqueta: "Contabilidad" };
+  const seccion = seccionDeContabilidad({ seccion: query.get("seccion") ?? undefined });
+  return { href: RUTA_CONTABILIDAD + "?" + consultaDeOrigen(seccion, query, month), etiqueta: seccion === "dia" ? "la vista diaria" : ETIQUETA_SECCION[seccion] };
+}

@@ -1866,8 +1866,14 @@ model NotificationDelivery {
   @@index([reservationId])
 }
 
+enum CashRegister {
+  OFFICE
+  ADMINISTRATION
+}
+
 /// Entradas y retiros físicos sin venta ni gasto asociado. Un retiro tiene signo negativo.
 model CashMovement {
+  register    CashRegister @default(OFFICE)
   id          String   @id
   currency    String
   amountCents Int
@@ -1877,6 +1883,7 @@ model CashMovement {
   createdAt   DateTime @default(now())
 
   @@index([createdAt])
+  @@index([register, currency, createdAt])
 }
 
 /// Una sesión por pestaña. Caduca aunque el navegador se cierre sin avisar.

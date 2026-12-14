@@ -26,7 +26,7 @@ export async function datosCaja(periodo: AccountingPeriod, solicitada: string, o
       by: ["currency"], where: filtroExcursiones(periodo), _sum: { totalCents: true }, _count: { _all: true }
     }),
     prisma.cashMovement.findMany({
-      where: { createdAt: { gte: from, lt: to } }, orderBy: { createdAt: "desc" },
+      where: { register: "OFFICE", createdAt: { gte: from, lt: to } }, orderBy: { createdAt: "desc" },
       select: { id: true, createdAt: true, actorName: true, currency: true, reason: true, amountCents: true }
     })
   ]);

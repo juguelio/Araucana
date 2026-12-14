@@ -17,7 +17,18 @@ export function volverACobros(contexto: unknown, aviso?: string) {
   const month = filtros.get("month") ?? "";
   if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month)) return null;
   const query = new URLSearchParams({ month });
-  const ingresos = filtros.get("seccion") === "ingresos";
+  const seccion = filtros.get("seccion");
+  if (seccion === "dia" || (seccion === "resumen" && !filtros.has("pendientes"))) {
+    if (seccion === "dia") {
+      const fecha = filtros.get("fecha") ?? "";
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !fecha.startsWith(month + "-")) return null;
+      query.set("seccion", "dia");
+      query.set("fecha", fecha);
+    }
+    if (aviso) query.set("notice", aviso);
+    return "/admin/contabilidad?" + query + (seccion === "dia" ? "#cont-d-ingresos" : "#cont-r-ingresos");
+  }
+  const ingresos = seccion === "ingresos";
   if (ingresos) {
     query.set("seccion", "ingresos");
     for (const clave of ["vista", "semana", "dia", "desde", "hasta", "qIngresos", "driverId", "pageIngresos", "pageSize", "ordenIngresos", "dirIngresos", "colsIngresos"]) {

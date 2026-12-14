@@ -1,5 +1,7 @@
 "use client";
 
+import { OrigenDelFormulario } from "./origen-del-formulario";
+
 import { centavosDePago } from "@/lib/accounting/sueldos";
 import { consultarSaldoParaPago } from "./actions";
 import type { SaldoSalarial } from "@/lib/accounting/saldo-salarial";
@@ -129,7 +131,7 @@ export function SalaryPaymentForm({ action, users, userId, periodo, fecha, secci
   return (
     <form className="admin-form-grid sueldo-form" action={formAction}>
       <AdminFormAlert state={state} />
-      {seccion && <input type="hidden" name="volverSeccion" value={seccion} />}
+      {seccion && <OrigenDelFormulario seccion={seccion} />}
       <label className="span-2">Persona
         <select name="userId" required value={selectedUserId} onChange={(e) => setSelectedUserId(e.target.value)}>
           {users.map((user) => <option key={user.id} value={user.id}>{userLabel(user)}</option>)}

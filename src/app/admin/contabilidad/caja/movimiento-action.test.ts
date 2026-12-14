@@ -1,9 +1,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { corregirMovimiento, registrarMovimiento } from "./movimiento-action";
+import { corregirMovimiento, registrarMovimiento, registrarMovimientoAdministrativo } from "./movimiento-action";
 
 const mocks = vi.hoisted(() => ({
   admin: vi.fn(), update: vi.fn(), delete: vi.fn(), mes: vi.fn(),
-  actor: { id: "u", name: "Flor", role: "SECRETARY" }, count: vi.fn(), create: vi.fn(), findUnique: vi.fn(), audit: vi.fn()
+  actor: { id: "u", name: "Flor", role: "SECRETARY" }, count: vi.fn(), createMany: vi.fn(), findUnique: vi.fn(), audit: vi.fn()
 }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: {
   $transaction: (run: (tx: unknown) => unknown) => run({ cashMovement: mocks, cashHandover: mocks })
@@ -15,21 +15,22 @@ vi.mock("@/lib/booking/admin-filters", () => ({ argentinaDateKey: () => "2026-12
 vi.mock("./responsable", () => ({ bloquearCaja: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-function movimiento(tipo = "Egreso", importe = "1.250,50") {
+function movimiento(tipo = "Egreso", importe = "1.250,50", accion = registrarMovimiento) {
   const form = new FormData();
   const datos = { id: crypto.randomUUID(), fecha: "2026-12-14", tipo, importe, currency: "ARS", reason: "Cambio" };
   for (const [key, value] of Object.entries(datos)) form.set(key, value);
-  return registrarMovimiento(form);
+  return accion(form);
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.actor.role = "SECRETARY";
+  mocks.createMany.mockResolvedValue({ count: 1 });
 });
 
 it.each([["Egreso", -125050], ["Ingreso", 125050]] as const)("registra y audita %s", async (tipo, amountCents) => {
   expect(await movimiento(tipo)).toBe("");
-  expect(mocks.create).toHaveBeenCalledWith({ data: expect.objectContaining({ amountCents, actorId: "u", actorName: "Flor" }) });
+  expect(mocks.createMany).toHaveBeenCalledWith({ skipDuplicates: true, data: expect.objectContaining({ amountCents, actorId: "u", actorName: "Flor" }) });
   expect(mocks.audit).toHaveBeenCalledOnce();
 });
 
@@ -37,19 +38,35 @@ it("rechaza importes inválidos, entregas pendientes, y duplicados", async () =>
   for (const importe of ["0", "-1", "1,234"]) expect(await movimiento("Ingreso", importe)).toBeTruthy();
   mocks.count.mockResolvedValueOnce(1);
   expect(await movimiento()).toBeTruthy();
-  mocks.findUnique.mockResolvedValueOnce({ id: "existente" });
+  expect(mocks.createMany).not.toHaveBeenCalled();
+  mocks.createMany.mockResolvedValueOnce({ count: 0 });
   expect(await movimiento()).toBeTruthy();
-  expect(mocks.create).not.toHaveBeenCalled();
+  expect(mocks.createMany).toHaveBeenCalledOnce();
   expect(mocks.audit).not.toHaveBeenCalled();
 });
 
 it.each(["SECRETARY", "ADMIN", "SUPERADMIN"])("identifica al %s que opera durante otro turno", async role => {
   mocks.actor.role = role;
   expect(await movimiento()).toBe("");
-  expect(mocks.create).toHaveBeenCalledWith({ data: expect.objectContaining({ actorId: "u" }) });
+  expect(mocks.createMany).toHaveBeenCalledWith({ skipDuplicates: true, data: expect.objectContaining({ actorId: "u" }) });
   mocks.count.mockResolvedValueOnce(1);
   expect(await movimiento()).toBeTruthy();
-  expect(mocks.create).toHaveBeenCalledOnce();
+  expect(mocks.createMany).toHaveBeenCalledOnce();
+});
+
+it("registra el efectivo de administración con la sesión administrativa y fuera del turno de oficina", async () => {
+  mocks.admin.mockResolvedValue({ id: "adm", name: "Vale", role: "ADMIN" });
+  expect(await movimiento("Ingreso", "250", registrarMovimientoAdministrativo)).toBe("");
+  expect(mocks.count).not.toHaveBeenCalled();
+  expect(mocks.createMany).toHaveBeenCalledWith({ skipDuplicates: true, data: expect.objectContaining({
+    register: "ADMINISTRATION", actorId: "adm", actorName: "Vale", amountCents: 25000
+  }) });
+});
+
+it("exige permiso administrativo antes de escribir", async () => {
+  mocks.admin.mockRejectedValue(new Error("Acceso denegado"));
+  await expect(movimiento("Ingreso", "250", registrarMovimientoAdministrativo)).rejects.toThrow();
+  expect(mocks.createMany).not.toHaveBeenCalled();
 });
 
 const original = {
@@ -68,6 +85,7 @@ it("corrige el tipo, importe, moneda y motivo sin cambiar el autor ni la fecha",
   mocks.admin.mockResolvedValue(admin);
   mocks.findUnique.mockResolvedValue(original);
   expect(await corregir("editar")).toBe("");
+  expect(mocks.findUnique).toHaveBeenCalledWith({ where: { id: original.id, register: "OFFICE" } });
   expect(mocks.update).toHaveBeenCalledWith({ where: { id: original.id }, data: { amountCents: 10050, currency: "ARS", reason: "Cambio" } });
   expect(mocks.audit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
     actor: admin, action: "UPDATE", entityId: original.id, changes: {

@@ -1,5 +1,7 @@
 "use client";
 
+import { OrigenDelFormulario } from "./origen-del-formulario";
+
 import { TemporalField } from "@/components/temporal/temporal-field";
 import { useActionState } from "react";
 import { ACCOUNTING_CATEGORY_LABELS, EXPENSE_CATEGORIES, EXPENSE_METHODS, EXPENSE_METHOD_LABELS } from "@/lib/accounting/types";
@@ -76,7 +78,7 @@ export function ExpenseForm({ combustible, action, vehicles, mes, fecha, seccion
     <form className="admin-form-grid" action={formAction}>
       <AdminFormAlert state={state} />
       {mes ? <input type="hidden" name="volverA" value={mes} /> : null}
-      {seccion ? <input type="hidden" name="volverSeccion" value={seccion} /> : null}
+      {seccion ? <OrigenDelFormulario seccion={seccion} /> : null}
       {inicial ? <input type="hidden" name="id" value={inicial.id} /> : null}
       {combustible ? <input type="hidden" name="category" value="FUEL" /> : <label>
         Categoría
