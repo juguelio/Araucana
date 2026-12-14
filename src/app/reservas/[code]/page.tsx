@@ -7,6 +7,7 @@ import { formatDateTime, formatPrice, paymentLabel, statusBadge, statusHeading, 
 import { requireReservationAccess } from "@/lib/booking/access";
 import { AuthorizationError } from "@/lib/auth/service";
 import { getManualBankDetails } from "@/lib/payments/manual-bank-details";
+import { siteOrigin } from "@/lib/site-origin";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { SiteFooter } from "@/components/site-footer";
@@ -15,6 +16,29 @@ import { locationMapUrl } from "@/lib/booking/map-locations";
 import { formatShortCode } from "@/lib/booking/codes";
 import { comprobanteDe, comprobantePath } from "@/lib/booking/comprobante";
 import { ManualPaymentPanel } from "./manual-payment-panel";
+import { PagoOnline } from "./pago-online";
+import { after } from "next/server";
+import { cobroOnlineDisponible, reconciliarCobro, ultimoCobroDeLaReserva } from "@/lib/payments/online-checkout";
+import { pagoOnlineConfig } from "@/lib/payments/online-config";
+import { avisarReservasConfirmadas } from "@/lib/notifications/envios";
+import { WHATSAPP_OFICINA } from "@/lib/notifications/contenido";
+import { prisma } from "@/lib/db/prisma";
+
+/** Al volver de Payway: consulta el último cobro de la reserva y, si se acreditó, manda los avisos. */
+async function revisarCobroAlVolver(code: string) {
+  try {
+    const reserva = await prisma.reservation.findUnique({ where: { code }, select: { id: true } });
+    const cobro = reserva ? await ultimoCobroDeLaReserva(reserva.id) : null;
+    if (!cobro || cobro.status !== "CREATED") return;
+    const resultado = await reconciliarCobro(cobro.reference);
+    if (resultado.confirmadas.length) {
+      const origen = pagoOnlineConfig()?.origenPublico ?? await siteOrigin();
+      after(() => avisarReservasConfirmadas(resultado.confirmadas, origen));
+    }
+  } catch (error) {
+    console.error(JSON.stringify({ evento: "pago_online_vuelta_fallida", error: error instanceof Error ? error.message : "desconocido" }));
+  }
+}
 import { BoletoCard } from "./boleto-card";
 import "./reserva.css";
 
@@ -26,21 +50,30 @@ type ReservationConfirmationPageProps = {
   params: Promise<{
     code: string;
   }>;
+  /** `pagar=1`: recién reservada, arranca el pago online. `pago=volvio|cancelado`: vuelve de Payway. */
+  searchParams?: Promise<{ pagar?: string; pago?: string }>;
 };
 
-export default async function ReservationConfirmationPage({ params }: ReservationConfirmationPageProps) {
+export default async function ReservationConfirmationPage({ params, searchParams }: ReservationConfirmationPageProps) {
   const { code } = await params;
+  const query = await searchParams;
+  const vuelta = query?.pago === "volvio" ? "volvio" : query?.pago === "cancelado" ? "cancelado" : null;
   try {
     await requireReservationAccess(code.toUpperCase());
   } catch (error) {
     if (!(error instanceof AuthorizationError)) throw error;
     return <main className="page-shell section"><h1>Reserva privada</h1><p>Para consultar una reserva anterior, contactá al equipo de Araucana con tu código.</p><a href="/soporte">Contactar al equipo</a></main>;
   }
+  // Volvió de Payway: antes de mostrar la reserva se le pregunta a Payway cómo quedó el cobro.
+  if (vuelta === "volvio") await revisarCobroAlVolver(code.toUpperCase());
   const reservation = await getReservationByCode(code.toUpperCase());
 
   if (!reservation) {
     return notFound();
   }
+  const cobroOnline = reservation.status === "PENDING_PAYMENT" ? await cobroOnlineDisponible(reservation.code) : null;
+  // Payway cobró pero la reserva no se confirmó sola (cambió algo mientras pagaba): que no vuelva a pagar.
+  const pagoEnRevision = reservation.status !== "CONFIRMED" && (await ultimoCobroDeLaReserva(reservation.id))?.status === "REVIEW";
 
   const passengerName = `${reservation.passenger.firstName} ${reservation.passenger.lastName}`;
   const disabilityFare = reservation.payment?.provider === DISABILITY_DOCUMENT_PROVIDER;
@@ -66,7 +99,9 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
   const tripTitle = airport
     ? airport.direction === "ARRIVAL" ? "Traslado desde el Aeropuerto Chapelco" : "Traslado al Aeropuerto Chapelco"
     : `${reservation.boardingStop ?? reservation.route.from} → ${reservation.dropoffStop ?? reservation.route.to}`;
-  const showPaymentPanel = Boolean(reservation.payment && aceptaComprobantePendiente(reservation.status, reservation.payment.provider, Boolean(reservation.offlineConfirmedAt)) && ["PENDING", "REJECTED"].includes(reservation.payment.status));
+  const showPaymentPanel = Boolean(reservation.payment && aceptaComprobantePendiente(reservation.status, reservation.payment.provider, Boolean(reservation.offlineConfirmedAt)) && ["PENDING", "REJECTED"].includes(reservation.payment.status))
+    // Con un pago online en revisión no se ofrece transferir: ya pagó.
+    && !pagoEnRevision;
   const receiptRejected = showPaymentPanel && reservation.payment?.status === "REJECTED";
   const paymentText = disabilityFare ? "Sin cargo" : paymentLabel(reservation.payment?.status);
   const paymentTone = disabilityFare || reservation.payment?.status === "APPROVED" ? "ok" : reservation.payment?.status === "REJECTED" ? "grave" : "atencion";
@@ -94,7 +129,7 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
               <div><dt>{isChapelco ? "Cupo" : "Lugares"}</dt><dd>{placesLabel(reservation.passengerCount)}</dd></div>
               <div><dt>Total</dt><dd>{formatPrice(reservation.totalCents, reservation.currency)}</dd></div>
             </dl>
-            {showPaymentPanel ? (
+            {showPaymentPanel && !cobroOnline ? (
               <a className="button rp-hero-cta" href="#pago">{disabilityFare ? "Subir el comprobante" : receiptRejected ? "Enviar un comprobante nuevo" : "Ver cómo pagar"}</a>
             ) : null}
           </div>
@@ -106,6 +141,19 @@ export default async function ReservationConfirmationPage({ params }: Reservatio
             <span className="ticket-code-note rp-link-code">Código del link privado: {reservation.code}</span>
           </div>
         </section>
+
+        {pagoEnRevision ? (
+          <section className="plain-card rp-pago-online" role="status">
+            <p className="eyebrow">Recibimos tu pago</p>
+            <h2 className="route-title">La oficina lo está revisando</h2>
+            <p className="muted">Payway nos confirmó el pago, pero la reserva cambió mientras pagabas y necesita una revisión antes de quedar confirmada. No vuelvas a pagar: te escribimos, o consultanos por WhatsApp al {WHATSAPP_OFICINA} con el código {formatShortCode(reservation.shortCode)}.</p>
+          </section>
+        ) : null}
+
+        {cobroOnline ? (
+          <PagoOnline code={reservation.code} total={formatPrice(cobroOnline.totalCents, cobroOnline.moneda)} reservas={cobroOnline.reservas}
+            autoStart={query?.pagar === "1"} vuelta={vuelta} />
+        ) : null}
 
         {/* El boleto va a lo ancho: es el comprobante que el pasajero muestra en el viaje. */}
         {boletos.length ? (

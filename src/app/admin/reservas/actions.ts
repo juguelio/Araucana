@@ -1,6 +1,9 @@
 "use server";
 
+import { after } from "next/server";
 import { collectionCurrency } from "@/lib/payments/currency";
+import { avisarReservaConfirmada } from "@/lib/notifications/envios";
+import { siteOrigin } from "@/lib/site-origin";
 import { parseReservationPrice, reservationPriceError, reservationPriceOverride } from "@/lib/booking/admin-price";
 import { idempotencyKeySchema } from "@/lib/airport/validation";
 import { prisma } from "@/lib/db/prisma";
@@ -243,6 +246,11 @@ async function reviewPaymentAction(formData: FormData, decision: "approve" | "re
   revalidatePath("/admin/contabilidad");
   revalidatePath("/admin/clientes");
   revalidatePath("/admin/reportes");
+  // Validado el pago, la reserva quedó confirmada: email y WhatsApp al pasajero (si están prendidos).
+  if (decision === "approve") {
+    const sitio = process.env.PUBLIC_SITE_URL?.trim() || await siteOrigin();
+    after(() => avisarReservaConfirmada(code, sitio).then(() => undefined, () => undefined));
+  }
   const aviso = decision === "approve" ? "Pago validado con éxito." : "Comprobante rechazado. El pasajero puede enviar uno nuevo.";
   redirect(volverACobros(value(formData, "cobros"), aviso) ?? reservationNotice(path, aviso, query));
 }
@@ -529,4 +537,17 @@ export async function manageReservationAction(formData: FormData) {
   };
   const target = command.data.operation === "delete" ? "/admin/reservas" : returnPath;
   redirect(volverACobros(cobros, notices[command.data.operation]) ?? reservationNotice(target, notices[command.data.operation], errorQuery));
+}
+
+/** «Reenviar los avisos que faltan»: vuelve a probar email y WhatsApp de una reserva confirmada. */
+export async function reenviarAvisosAction(formData: FormData) {
+  await getCurrentReservationsUserOrRedirect();
+  const code = value(formData, "code").toUpperCase();
+  const detalle = `/admin/reservas/${code}`;
+  if (!/^ARC-[A-Z0-9-]+$/.test(code)) redirect(reservationNotice("/admin/reservas", "Falta el código de reserva."));
+  const sitio = process.env.PUBLIC_SITE_URL?.trim() || await siteOrigin();
+  const resultados = await avisarReservaConfirmada(code, sitio, { reintentar: true });
+  revalidatePath(detalle);
+  const texto = resultados.map((r) => `${r.canal === "EMAIL" ? "Email" : "WhatsApp"}: ${r.estado === "SENT" ? "enviado" : r.estado === "YA_ESTABA" ? "ya estaba enviado" : r.estado === "SKIPPED" ? `no se mandó (${r.detalle})` : `falló (${r.detalle})`}`).join(" · ");
+  redirect(reservationNotice(detalle, texto || "No encontramos la reserva."));
 }

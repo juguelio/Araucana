@@ -193,7 +193,8 @@ export function CheckoutForm({ route, selectedSchedule, vuelta, boardingStop = "
     }, vuelta?.id, vuelta ? { boardingStop: vuelta.boardingStop, dropoffStop: vuelta.dropoffStop } : undefined);
 
     if (result.ok) {
-      router.push(`/reservas/${result.code}`);
+      // `pagar=1`: con el pago online prendido, la reserva abre directo el pago con Payway.
+      router.push(`/reservas/${result.code}?pagar=1`);
       return;
     }
 

@@ -545,7 +545,8 @@ export function AirportCheckoutForm({ route, fares, initialDirection, initialDat
         setIsSubmitting(false);
         return;
       }
-      router.push(`${fromAdmin ? "/admin" : ""}/reservas/${data.reservation.code}`);
+      // `pagar=1`: con el pago online prendido, la reserva web abre directo el pago con Payway.
+      router.push(fromAdmin ? `/admin/reservas/${data.reservation.code}` : `/reservas/${data.reservation.code}?pagar=1`);
     } catch {
       setError("No pudimos crear la reserva. Probá de nuevo.");
       setIsSubmitting(false);

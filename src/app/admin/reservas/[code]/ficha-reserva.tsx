@@ -1,3 +1,4 @@
+import { AvisosDeLaReserva } from "./avisos";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatDateTime } from "@/app/reservas/[code]/presentation";
@@ -81,7 +82,8 @@ export async function FichaReserva({ params, searchParams, editar = false }: Rut
     {editar ? <EditarFicha reserva={reserva} ficha={ficha} pago={pago} cobros={cobros} /> :
       <FichaLayout estado={estado} acciones={acciones}
         principal={<Link className="button" href={edicion}>Editar reserva</Link>}
-        pago={<>{ficha.resumenPago}{ficha.operacionesPago}</>}>
+        pago={<>{ficha.resumenPago}{ficha.operacionesPago}
+          <AvisosDeLaReserva reservationId={reserva.id} code={reserva.code} confirmada={reserva.status === "CONFIRMED"} /></>}>
         <SeccionFicha id="viaje" titulo="Viaje y traslado">{ficha.viaje}</SeccionFicha>
         <SeccionFicha id="contacto" titulo="Pasajero y contacto" accion={whatsapp}>
           <dl className="ficha-datos">

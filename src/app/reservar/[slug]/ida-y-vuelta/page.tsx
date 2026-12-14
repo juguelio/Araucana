@@ -1,3 +1,4 @@
+import { pagoOnlineHabilitado } from "@/lib/payments/online-config";
 import { publicBookingEnabled } from "@/lib/booking/public-booking";
 import { localizePath } from "@/i18n/config";
 import { getTripCatalog, airportPlaces } from "@/lib/booking/public-trip-catalog";
@@ -100,7 +101,7 @@ export default async function AirportRoundTripPage({ params, searchParams }: Rut
         </section>
 
         {ambosSentidos ? (
-          <RoundTripCheckoutForm locale={locale}
+          <RoundTripCheckoutForm locale={locale} pagoOnline={pagoOnlineHabilitado()}
             lugaresExtra={airportPlaces(catalog, locale)}
             route={{ slug: route.slug, from: route.from, to: route.to, priceCents: route.priceCents, currency: route.currency }}
             fares={tarifas}

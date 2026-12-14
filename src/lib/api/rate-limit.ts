@@ -24,6 +24,11 @@ export const cuposDePedidoEspecial: CupoDePedidos[] = [
   { nombre: "pedido-especial-hora", limite: 8, ventanaSegundos: 3600 }
 ];
 
+/** Avisos de pago online: Payway reintenta, pero nadie legítimo pega cientos por minuto. */
+export const cuposDeAvisoDePago: CupoDePedidos[] = [
+  { nombre: "aviso-pago-minuto", limite: 60, ventanaSegundos: 60 }
+];
+
 export const cuposDeAcceso: CupoDePedidos[] = [
   { nombre: "acceso-corta", limite: 10, ventanaSegundos: 600 },
   { nombre: "acceso-hora", limite: 30, ventanaSegundos: 3600 }

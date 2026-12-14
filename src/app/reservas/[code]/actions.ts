@@ -71,3 +71,26 @@ export async function uploadManualPaymentReceiptAction(
     };
   }
 }
+
+export type PagoOnlineState = { url?: string; error?: string };
+
+/**
+ * «Pagar con Payway»: arma el cobro (o reusa el link vigente) y devuelve a dónde mandar al pasajero.
+ * El link privado de la reserva es la llave, igual que para subir el comprobante.
+ */
+export async function iniciarPagoOnlineAction(code: string): Promise<PagoOnlineState> {
+  const { requireReservationAccess } = await import("@/lib/booking/access");
+  const { iniciarPagoOnline, PagoOnlineError } = await import("@/lib/payments/online-checkout");
+  const { siteOrigin } = await import("@/lib/site-origin");
+  const normalized = code.trim().toUpperCase();
+  try {
+    await requireReservationAccess(normalized);
+    const { url } = await iniciarPagoOnline(normalized, await siteOrigin());
+    return { url };
+  } catch (error) {
+    if (error instanceof AuthorizationError) return { error: "No tenés acceso a esta reserva." };
+    if (error instanceof PagoOnlineError) return { error: error.message };
+    console.error(JSON.stringify({ evento: "pago_online_inicio_fallido", error: error instanceof Error ? error.message : "desconocido" }));
+    return { error: "No pudimos abrir el pago. Probá de nuevo en unos minutos." };
+  }
+}

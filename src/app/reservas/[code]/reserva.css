@@ -104,3 +104,7 @@
   .rp-total strong { font-size: 22px; }
 }
 .reserva-pasajero.section { padding-top: 28px; }
+
+/* Pago online (Payway): arriba de todo mientras la reserva espera el pago. */
+.rp-pago-online { display: grid; gap: 10px; border: 2px solid var(--primary); }
+.rp-pago-online h2, .rp-pago-online p { margin: 0; }

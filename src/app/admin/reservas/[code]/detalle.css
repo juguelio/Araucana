@@ -107,3 +107,9 @@
   .ficha-reserva { --ancla: 12px; }
   .ficha-barra { position: relative; top: auto; }
 }
+
+/* Pago online y avisos al pasajero (email y WhatsApp), debajo del pago. */
+.ficha-avisos { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ficha-aviso-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
+.ficha-aviso-fila small { flex-basis: 100%; overflow-wrap: anywhere; }
+.ficha-aviso-alerta { flex-basis: 100%; margin: 4px 0 0; padding: 8px 10px; border-radius: 8px; background: #fbeaea; color: #8a1f1f; font-size: 0.9rem; }

@@ -914,6 +914,7 @@ model AgencyMovement {
 model Reservation {
   surveyOffer   SurveyOffer?
   travelerClaims TravelerClaim[]
+  notificaciones NotificationDelivery[]
   review        TripReview?
   serviceRating Int?
   id          String     @id @default(cuid())
@@ -1021,8 +1022,13 @@ model Payment {
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
 
+  /// Cobro online (Payway) que incluye este pago; ida y vuelta comparten uno.
+  onlineCheckoutId String?
+  onlineCheckout   OnlineCheckout? @relation(fields: [onlineCheckoutId], references: [id], onDelete: SetNull)
+
   @@index([approvedAt])
   @@index([transferGroupId])
+  @@index([onlineCheckoutId])
 }
 
 model Ticket {
@@ -1804,6 +1810,54 @@ model FeedbackImage {
   storageKey String          @unique
 
   @@index([commentId, id])
+}
+
+model OnlineCheckout {
+  id                 String    @id @default(cuid())
+  /// Referencia propia que viaja a Payway y vuelve en el aviso.
+  reference          String    @unique
+  provider           String
+  /// CREATED | APPROVED | REJECTED | EXPIRED | REVIEW (aprobado pero la reserva ya no estaba pendiente)
+  status             String    @default("CREATED")
+  amountCents        Int
+  currency           String    @default("ARS")
+  /// Reservas que paga este cobro (una, o las dos de una ida y vuelta). Queda fija aunque después se
+  /// cree otro link para las mismas reservas: un pago tardío del link viejo igual se puede confirmar.
+  reservationIds     String[]
+  checkoutUrl        String?
+  providerCheckoutId String?
+  providerPaymentId  String?
+  lastProviderStatus String?
+  lastCheckedAt      DateTime?
+  expiresAt          DateTime
+  approvedAt         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  payments           Payment[]
+
+  @@index([status, expiresAt])
+}
+
+/// Un aviso al pasajero (email o WhatsApp). `key` evita mandar dos veces el mismo aviso.
+model NotificationDelivery {
+  id            String      @id @default(cuid())
+  /// «<canal>:<tipo>:<reservationId>», p. ej. «EMAIL:RESERVA_CONFIRMADA:ck…».
+  key           String      @unique
+  reservationId String
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  /// EMAIL | WHATSAPP
+  channel       String
+  kind          String
+  recipient     String?
+  /// SENT | FAILED | SKIPPED
+  status        String
+  providerId    String?
+  error         String?
+  attempts      Int         @default(1)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([reservationId])
 }
 
 /// Entradas y retiros físicos sin venta ni gasto asociado. Un retiro tiene signo negativo.

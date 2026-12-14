@@ -91,6 +91,8 @@ type RoundTripCheckoutFormProps = {
   officePickup?: (AirportOfficePickup & { point: [number, number] }) | null;
   /** A dónde llevan las tarjetas «Llegada» y «Salida»: la reserva de un tramo, con ese sentido elegido. */
   singleHrefs?: { ARRIVAL: string; DEPARTURE: string };
+  /** Pago online prendido: al terminar, «Pagar la ida y la vuelta» lleva a Payway por los dos tramos juntos. */
+  pagoOnline?: boolean;
   /** Al venir de la reserva de un tramo («¿Ida y vuelta?»): el sentido y el vuelo ya elegidos. */
   initialOrder?: "ARRIVAL" | "DEPARTURE";
   initialFirstFlightId?: string;
@@ -173,7 +175,7 @@ function descripcionVuelo(vuelo: FlightOption) {
 
 type LugaresExtra = { desde: LugarDeOtroServicio[]; hacia: LugarDeOtroServicio[] };
 
-export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlights, coverage, extras, officePickup = null, fromAdmin = false, singleHrefs, initialOrder = "ARRIVAL", initialFirstFlightId, lugaresExtra, locale, abrirLaVuelta = false, initialAgency = "", unified = false }: RoundTripCheckoutFormProps) {
+export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlights, coverage, extras, officePickup = null, fromAdmin = false, singleHrefs, initialOrder = "ARRIVAL", initialFirstFlightId, lugaresExtra, locale, abrirLaVuelta = false, initialAgency = "", unified = false, pagoOnline = false }: RoundTripCheckoutFormProps) {
   // Reserva online apagada: se ve todo, menos el botón de confirmar (ver reserva-web).
   const confirmable = useReservaConfirmable();
   /**
@@ -714,9 +716,16 @@ export function RoundTripCheckoutForm({ route, fares, initialDate, initialFlight
         <p className="eyebrow">Reserva recibida</p>
         <h2 className="route-title">Ida y vuelta reservada</h2>
         <p className="muted">
-          Cada tramo tiene su propio código. Si transferís por los dos, subí el comprobante en uno solo
-          e informale a Araucana ambos códigos para que confirme el pago de los dos tramos.
+          Cada tramo tiene su propio código. Si pagás online, un solo pago cubre la ida y la vuelta. Si
+          transferís, subí el comprobante en uno solo e informale a Araucana ambos códigos para que
+          confirme el pago de los dos tramos.
         </p>
+        {/* Con el pago online prendido, la reserva abre el pago de los dos tramos juntos. */}
+        {pagoOnline ? (
+          <a className="button" href={`/reservas/${orderedRoundTrip(resultado.arrival, resultado.departure, orden)[0].value.code}?pagar=1`}>
+            Pagar la ida y la vuelta
+          </a>
+        ) : null}
         <div className="summary-list">
           {orderedRoundTrip(resultado.arrival, resultado.departure, orden).map(({ label: etiqueta, value: tramo }) => (
             <div key={tramo.code}>

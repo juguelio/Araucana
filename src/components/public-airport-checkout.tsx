@@ -7,6 +7,7 @@ import { getAirportExtras } from "@/lib/airport/extras-settings";
 import { getAirportOfficePickup, officePickupReady } from "@/lib/airport/office-pickup";
 import { getAirportCoverage } from "@/lib/airport/pickup-zone-settings";
 import { airportPlaces, type TripCatalog } from "@/lib/booking/public-trip-catalog";
+import { pagoOnlineHabilitado } from "@/lib/payments/online-config";
 
 /**
  * El checkout web del aeropuerto en una sola pantalla: vuelo, lugar y datos.
@@ -37,7 +38,7 @@ export async function PublicAirportCheckout({ route, fares, catalog, fecha, sent
   if (idaYVuelta && fares.ARRIVAL && fares.DEPARTURE) {
     const llegada = fares.ARRIVAL;
     return (
-      <RoundTripCheckoutForm locale={locale}
+      <RoundTripCheckoutForm locale={locale} pagoOnline={pagoOnlineHabilitado()}
         lugaresExtra={airportPlaces(catalog, locale)}
         route={{ slug: llegada.slug, from: llegada.from, to: llegada.to, priceCents: llegada.priceCents, currency: llegada.currency }}
         fares={{ ARRIVAL: fares.ARRIVAL, DEPARTURE: fares.DEPARTURE }}
