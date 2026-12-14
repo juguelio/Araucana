@@ -18,14 +18,19 @@ function filtroExcursiones(periodo: AccountingPeriod) {
 }
 
 export async function datosCaja(periodo: AccountingPeriod, solicitada: string, opciones: { detalle: boolean; conCobradores: boolean }) {
-  const [report, concesiones, ventas] = await Promise.all([
+  const { from, to } = enHoraArgentina(periodo);
+  const [report, concesiones, ventas, movimientosCaja] = await Promise.all([
     getAccountingReport({ period: periodo, cashView: opciones.detalle ? "detail" : "summary" }),
     prisma.schoolRun.count({ where: { serviceDate: { gte: periodo.from, lt: periodo.to } } }),
     prisma.excursionBooking.groupBy({
       by: ["currency"], where: filtroExcursiones(periodo), _sum: { totalCents: true }, _count: { _all: true }
+    }),
+    prisma.cashMovement.findMany({
+      where: { createdAt: { gte: from, lt: to } }, orderBy: { createdAt: "desc" },
+      select: { id: true, createdAt: true, actorName: true, currency: true, reason: true, amountCents: true }
     })
   ]);
-  const disponibles = new Set([...report.incomes, ...report.expenses, ...ventas].map(f => f.currency || "ARS"));
+  const disponibles = new Set([...report.incomes, ...report.expenses, ...ventas, ...movimientosCaja].map(f => f.currency || "ARS"));
   const monedas = [...disponibles].sort((a, b) => Number(b === "ARS") - Number(a === "ARS") || a.localeCompare(b));
   const moneda = disponibles.has(solicitada) ? solicitada : monedas[0] ?? "ARS";
   const cobradores = await leerCobradores(opciones.conCobradores ? report.incomes
@@ -33,6 +38,7 @@ export async function datosCaja(periodo: AccountingPeriod, solicitada: string, o
     .map(i => i.id) : []);
   const venta = ventas.find(v => v.currency === moneda);
   return {
+    movimientosCaja: movimientosCaja.filter(m => m.currency === moneda),
     efectivo: await efectivoEnCaja(periodo, await netoEfectivo(report)),
     resumen: resumenDeCaja(report.incomes, report.expenses, moneda, cobradores), monedas, concesiones,
     excursiones: { cantidad: venta?._count._all ?? 0, importe: venta?._sum.totalCents ?? 0 }

@@ -2,12 +2,12 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { registrarMovimiento } from "./movimiento-action";
 
 const mocks = vi.hoisted(() => ({
-  responsable: vi.fn(), count: vi.fn(), create: vi.fn(), findUnique: vi.fn(), audit: vi.fn()
+  actor: { id: "u", name: "Flor", role: "SECRETARY" }, responsable: vi.fn(), count: vi.fn(), create: vi.fn(), findUnique: vi.fn(), audit: vi.fn()
 }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: {
   $transaction: (run: (tx: unknown) => unknown) => run({ cashMovement: mocks, cashHandover: mocks })
 } }));
-vi.mock("@/lib/auth/admin", () => ({ getCurrentOfficeUserOrRedirect: () => ({ id: "u", name: "Flor" }) }));
+vi.mock("@/lib/auth/admin", () => ({ getCurrentOfficeUserOrRedirect: () => mocks.actor }));
 vi.mock("@/lib/accounting/cierre", () => ({ assertMesAbierto: vi.fn() }));
 vi.mock("@/lib/audit/record", () => ({ recordAudit: mocks.audit }));
 vi.mock("@/lib/booking/admin-filters", () => ({ argentinaDateKey: () => "2026-12-14" }));
@@ -23,6 +23,7 @@ function movimiento(tipo = "Egreso", importe = "1.250,50") {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.actor.role = "SECRETARY";
   mocks.responsable.mockResolvedValue({ id: "u" });
 });
 
@@ -42,4 +43,14 @@ it("rechaza importes inválidos, entregas pendientes, otro responsable y duplica
   expect(await movimiento()).toBeTruthy();
   expect(mocks.create).not.toHaveBeenCalled();
   expect(mocks.audit).not.toHaveBeenCalled();
+});
+
+it.each(["ADMIN", "SUPERADMIN"])("identifica al %s que opera durante otro turno", async role => {
+  mocks.actor.role = role;
+  mocks.responsable.mockResolvedValue({ id: "otra-persona" });
+  expect(await movimiento()).toBe("");
+  expect(mocks.create).toHaveBeenCalledWith({ data: expect.objectContaining({ actorId: "u" }) });
+  mocks.count.mockResolvedValueOnce(1);
+  expect(await movimiento()).toBeTruthy();
+  expect(mocks.create).toHaveBeenCalledOnce();
 });

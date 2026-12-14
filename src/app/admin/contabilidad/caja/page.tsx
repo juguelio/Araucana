@@ -1,3 +1,4 @@
+import { MovimientosCaja } from "./movimientos-caja";
 import { TurnosCaja } from "./turnos";
 import { CajaOficina } from "./oficina";
 import Link from "next/link";
@@ -48,7 +49,7 @@ export default async function CajaPage({ searchParams }: {
   const enlace: Enlace = (cambios = {}, ancla = "desglose") =>
     enlaceCaja(fecha, { vista, moneda, ...cambios }) + (ancla ? "#" + encodeURIComponent(ancla) : "");
   const titulo = vista === "medios" ? "Arqueo por medio de pago" : vista === "choferes" ? "Cobros por chofer" : "Cobros por servicio";
-  const sinDatos = !resumen.movimientos.length && !confirmadas.length;
+  const sinDatos = !datos.movimientosCaja.length && !resumen.movimientos.length && !confirmadas.length;
   const props = { resumen, enlace, plata };
   const abrirFichas = isAdminRole(actor.role);
   const detalleDesplegado = servicioDesplegado === "aeropuerto"
@@ -71,28 +72,29 @@ export default async function CajaPage({ searchParams }: {
         <a className={s.diaria} href={`/admin/reportes/export?from=${fecha}&to=${fecha}`} download>Descargar Excel del día</a>
       </div>
 
-      <TurnosCaja user={actor} fecha={fecha} hoy={hoy} efectivo={datos.efectivo} />
+      <TurnosCaja user={actor} fecha={fecha} hoy={hoy} efectivo={datos.efectivo}>
+        <section className={s.resumen} aria-label={`Resumen de caja en ${moneda}`}>
+          <div className={s.neto}>
+            <span><Icono nombre="caja" />Neto de todos los medios <b>{moneda}</b></span>
+            <strong>{plata(saldo.saldoCents)}</strong>
+            <small>{cantidad(resumen.movimientos.length, "movimiento")}</small>
+          </div>
+          <div className={s.entrada}>
+            <span><Icono nombre="entrada" />Cobrado en el día</span>
+            <strong>{plata(saldo.ingresosCents)}</strong>
+            <small>{cantidad(total.cantidad, "cobro")}</small>
+          </div>
+          <div className={s.salida}>
+            <span><Icono nombre="salida" />Egresos del día</span>
+            <strong>{plata(saldo.egresosCents)}</strong>
+            <small>{cantidad(cantidadEgresos, "egreso")}</small>
+          </div>
+        </section>
+      </TurnosCaja>
       <nav className={s.monedas} aria-label="Movimientos contables del mes">
         <Link href={`/admin/contabilidad?month=${rango.mes}&seccion=ingresos`}>Ingresos del mes</Link>
         <Link href={`/admin/contabilidad?month=${rango.mes}&seccion=egresos`}>Egresos del mes</Link>
       </nav>
-      <section className={s.resumen} aria-label={`Resumen de caja en ${moneda}`}>
-        <div className={s.neto}>
-          <span><Icono nombre="caja" />Neto de todos los medios <b>{moneda}</b></span>
-          <strong>{plata(saldo.saldoCents)}</strong>
-          <small>{cantidad(resumen.movimientos.length, "movimiento")}</small>
-        </div>
-        <div className={s.entrada}>
-          <span><Icono nombre="entrada" />Cobrado en el día</span>
-          <strong>{plata(saldo.ingresosCents)}</strong>
-          <small>{cantidad(total.cantidad, "cobro")}</small>
-        </div>
-        <div className={s.salida}>
-          <span><Icono nombre="salida" />Egresos del día</span>
-          <strong>{plata(saldo.egresosCents)}</strong>
-          <small>{cantidad(cantidadEgresos, "egreso")}</small>
-        </div>
-      </section>
 
       {monedas.length > 1 && <nav className={s.monedas} aria-label="Moneda">
         Ver en {monedas.map(m => <Link key={m} href={enlaceCaja(fecha, { ...seleccion, moneda: m })}
@@ -116,7 +118,7 @@ export default async function CajaPage({ searchParams }: {
           : <>
             <header className={s.cabecera}><h2>{titulo}</h2><span>Importes en {moneda}</span></header>
             {sinDatos && vista === "servicios" && <p className={s.vacio}>Sin movimientos en este día.</p>}
-            {vista === "medios" ? <Arqueo {...props} /> : <Matriz {...props} choferes={vista === "choferes"}
+            {vista === "medios" ? <Arqueo {...props} /> : <Matriz {...props} caja={<MovimientosCaja filas={datos.movimientosCaja} moneda={moneda} />} choferes={vista === "choferes"}
               desplegado={servicioDesplegado && { grupo: servicioDesplegado, contenido: detalleDesplegado }} />}
           </>}
       </section>

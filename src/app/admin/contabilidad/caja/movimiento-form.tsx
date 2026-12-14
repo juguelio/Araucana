@@ -12,13 +12,13 @@ export function MovimientoForm({ fecha }: { fecha: string }) {
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   return <div className={s.acciones}>
-    {["Ingreso", "Egreso"].map(opcion => <button key={opcion} className="ghost-button" type="button"
+    {["Ingreso", "Egreso"].map(opcion => <button key={opcion} className={s.movimiento} data-tipo={opcion} type="button"
       aria-haspopup="dialog" onClick={() => {
         setError("");
         setTipo(opcion);
         setId(crypto.randomUUID());
         dialog.current?.showModal();
-      }}>Registrar {opcion.toLowerCase()}</button>)}
+      }}><span aria-hidden="true">{opcion === "Ingreso" ? "+" : "−"}</span>{opcion}</button>)}
     <dialog ref={dialog} className={s.dialogo} aria-labelledby={titulo} onCancel={e => { if (pending) e.preventDefault(); }}>
       <h2 id={titulo}>{tipo} de efectivo</h2>
       <p>{tipo === "Ingreso" ? "Registrá dinero que entra, como un aporte para cambio." : "Registrá dinero que sale, como un retiro para depositar."} Si ya cargaste el cobro o el gasto, no lo repitas acá.</p>

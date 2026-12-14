@@ -1,5 +1,6 @@
 "use server";
 
+import { isAdminRole } from "@/lib/auth/roles";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
@@ -27,7 +28,7 @@ export async function registrarMovimiento(form: FormData) {
     const createdAt = new Date();
     if (argentinaDateKey(createdAt) !== fecha) return "Cambió el día. Actualizá la caja.";
     const responsable = await responsableCaja(tx);
-    if (responsable.id !== actor.id || await tx.cashHandover.count({ where: { receivedAt: null, cancelledAt: null } }))
+    if ((!isAdminRole(actor.role) && responsable.id !== actor.id) || await tx.cashHandover.count({ where: { receivedAt: null, cancelledAt: null } }))
       return "Tomá o recibí la caja antes de registrar movimientos.";
     await assertMesAbierto(new Date(fecha), tx);
     if (await tx.cashMovement.findUnique({ where: { id } })) return "Ese movimiento ya se registró.";

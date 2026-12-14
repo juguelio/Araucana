@@ -88,6 +88,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  await db.cashMovement.deleteMany({ where: { actorId: { startsWith: id } } });
   const where = { id: { startsWith: id } };
   const archivos = await db.accountingAttachment.findMany({ where: { targetId: { startsWith: id } } });
   for (const a of archivos) if (a.storageKey.startsWith(".local-receipts/")) await unlink(a.storageKey).catch(() => {});
@@ -341,7 +342,7 @@ test("el efectivo pasa de un usuario a otro con recuento y constancia de la dife
   const resumen = page.getByRole("region", { name: "Resumen de caja en ARS" });
   const antes = await resumen.innerText();
   const entrega = turno.locator("article").filter({ hasText: "Vale" });
-  await expect(turno.getByRole("heading", { name: "Efectivo estimado en caja" })).toBeVisible();
+  await expect(turno.getByRole("heading", { name: "Total en efectivo" })).toBeVisible();
   await expect(turno.getByText("Responsable de caja · ADMIN · Recepción pendiente")).toBeVisible();
   await expect(entrega.getByText(/Pendiente de recepción/)).toBeVisible();
   await entrega.getByLabel("Pesos contados (ARS)").fill("12.400");
@@ -350,6 +351,11 @@ test("el efectivo pasa de un usuario a otro con recuento y constancia de la dife
   await expect(entrega.getByRole("alert")).toContainText("Explicá la diferencia");
   await entrega.getByLabel("Observación").fill("Faltan cien pesos en el recuento.");
   await entrega.getByRole("button", { name: "Confirmar recepción" }).click();
+  const indicador = turno.getByRole("button", { name: "Responsable de caja · ADMIN", exact: true });
+  await expect(indicador).toBeVisible();
+  await expect(turno.getByRole("tooltip")).toBeHidden();
+  await indicador.hover();
+  await expect(turno.getByRole("tooltip")).toBeVisible();
   await expect(entrega.getByText(/Diferencia/)).toContainText("100,00");
   await expect(entrega.getByRole("button")).toHaveCount(0);
   expect(await resumen.innerText()).toBe(antes);
@@ -360,7 +366,7 @@ test("el efectivo pasa de un usuario a otro con recuento y constancia de la dife
     { action: "CREATE", actorName: "Vale", entityLabel: "Vale → ADMIN" },
     { action: "CONFIRM", actorId: id + "0", changes: { cashARSCents: { before: 1250000, after: 1240000 }, cashUSDCents: { currency: "USD" } } }
   ]);
-  await expect(turno.locator("strong").first()).toContainText("12.400,00");
+  await expect(turno.getByRole("region", { name: "Total en efectivo" }).locator("strong").first()).toContainText("12.400,00");
   expect(await db.cashHandover.findUniqueOrThrow({ where: { closingId_currency: { closingId: fila.closingId!, currency: "USD" } } }))
     .toMatchObject({ recipientId: id + "0", sentCents: 5000, receivedCents: 5000 });
   expect(fila).toMatchObject({ recipientId: id + "0", sentCents: 1250000, receivedCents: 1240000 });
@@ -454,4 +460,28 @@ test("secretaría adjunta el PDF al registrar una transferencia y puede sumar ot
   expect((await page.request.get("/admin/contabilidad/comprobante/" + egreso.id)).status()).toBe(404);
   await page.goto("/admin/contabilidad/caja");
   await expect(page.getByRole("region", { name: "Cobros registrados" })).toContainText(/1.200,00/);
+});
+
+test("movimientos manuales aparecen en Caja sin modificar las ventas", async ({ page }) => {
+  await entrar(page);
+  await page.goto("/admin/contabilidad/caja");
+  const resumen = page.getByRole("region", { name: "Resumen de caja en ARS" });
+  const antes = await resumen.innerText();
+  for (const tipo of ["Ingreso", "Egreso"]) {
+    await page.getByRole("button", { name: tipo, exact: true }).click();
+    const modal = page.getByRole("dialog");
+    await modal.getByLabel("Importe").fill("500");
+    await modal.getByLabel("Motivo").fill(tipo + " de prueba");
+    await modal.getByRole("button", { name: "Confirmar " + tipo.toLowerCase() }).click();
+    await expect(modal).toBeHidden();
+  }
+  const tabla = page.getByRole("table", { name: "Cobros por servicio y medio de pago" });
+  await tabla.locator("summary").filter({ hasText: "Caja" }).click();
+  await expect(tabla.getByText("Ingreso de prueba")).toBeVisible();
+  await expect(tabla.getByText("Egreso de prueba")).toBeVisible();
+  await expect(tabla).toContainText(/ADMIN.*Egreso de prueba/);
+  expect(await resumen.innerText()).toBe(antes);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(tabla.getByText("Ingreso de prueba")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
