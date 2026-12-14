@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import type { PickupPoint } from "@/lib/airport/pickup-zone";
+import { useMemo, useEffect, useRef, useState } from "react";
 import * as L from "leaflet";
 import type { Map as LeafletMap } from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -11,12 +12,12 @@ import { normalizePlaceText } from "@/lib/airport/place-search-area";
 import { agregarTeselas } from "@/lib/maps/teselas";
 import { distanceMeters } from "@/lib/driver/location";
 
-const places = catalogueLodgings.map(item => {
+const catalogue = catalogueLodgings.map(item => {
   const name = lodgingDisplayName(item);
   const { point } = municipalLodgingSuggestion(item);
-  return { name, point, address: item.address, search: normalizePlaceText(name + " " + item.address) };
+  return { id: item.id, name, point, address: item.address, search: normalizePlaceText(name + " " + item.address) };
 }).sort((a,b) => a.name.localeCompare(b.name, "es"));
-const missing = places.filter(p => !p.point);
+
 const roads = streetNetwork(network.points, network.segments);
 const center: [number, number] = [-40.1588, -71.3538];
 const one = "#99400c", both = "#12649a";
@@ -53,18 +54,46 @@ function drawRoads(L: typeof import("leaflet"), map: LeafletMap) {
   return () => { map.off("moveend", draw); group.remove(); };
 }
 
-export default function InspectionMap() {
+type Props = {
+  points: Record<string, PickupPoint>;
+  save: (id: string, previous: PickupPoint | null, point: PickupPoint) => Promise<{ error: string | null }>;
+};
+
+export default function InspectionMap({ points, save }: Props) {
+  const places = useMemo(() => catalogue.map(p => ({ ...p, point: points[p.id] ?? p.point })), [points]);
+  const [draft, setDraft] = useState<PickupPoint>();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
   const host = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<LeafletMap>();
   const [query, setQuery] = useState("");
-  const [selected, select] = useState<typeof places[number]>();
+  const [selectedId, select] = useState<string>();
+  const selected = places.find(p => p.id === selectedId);
   const [directions, showDirections] = useState(true);
   const [hotels, showHotels] = useState(true);
   const [far, setFar] = useState(false);
   const [failed, setFailed] = useState(false);
   const term = normalizePlaceText(query);
-  const results = term ? places.filter(p => p.search.includes(term)) : places;
-  const point = selected?.point;
+  const results = term && !selected ? places.filter(p => p.search.includes(term)).slice(0, 10) : [];
+  const point = draft ?? selected?.point;
+  const locked = busy || !!draft;
+
+  async function commit() {
+    if (!selected || !draft || busy) return;
+    setBusy(true);
+    try {
+      const result = await save(selected.id, selected.point, draft);
+      if (result.error) setMessage(result.error);
+      else {
+        setDraft(undefined);
+        setMessage("Entrada guardada en el catálogo.");
+      }
+    } catch {
+      setMessage("No se pudo guardar. Volvé a intentar.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const stop = point && roads.snap({ latitude: point[0], longitude: point[1] });
 
   useEffect(() => {
@@ -87,14 +116,28 @@ export default function InspectionMap() {
     if (!map || !hotels) return;
     const layer = L.layerGroup().addTo(map);
     for (const place of places) {
-      if (!place.point || !place.search.includes(term)) continue;
+      if (place.id === selectedId || !place.point || !place.search.includes(term)) continue;
       const text = document.createElement("span");
       text.textContent = place.name + " · " + place.address;
-      L.circleMarker(place.point, { radius: 6, color: "white", weight: 2, fillColor: "#702696", fillOpacity: 1 })
-        .bindTooltip(text).on("click", () => select(place)).addTo(layer);
+      L.circleMarker(place.point, { radius: 6, color: "white", weight: 2, bubblingMouseEvents: false, fillColor: "#702696", fillOpacity: 1 })
+        .bindTooltip(text).on("click", () => { if (!locked) { select(place.id); setMessage(""); } }).addTo(layer);
     }
     return () => { layer.remove(); };
-  }, [map, hotels, term]);
+  }, [map, hotels, term, places, locked, selectedId]);
+
+  useEffect(() => {
+    if (map && selected?.point) map.setView(selected.point, 18);
+  }, [map, selected]);
+
+  useEffect(() => {
+    if (!map || !selected || busy) return;
+    function move({ latlng }: L.LeafletMouseEvent) {
+      setDraft([latlng.lat, latlng.lng]);
+      setMessage("");
+    }
+    map.on("click", move);
+    return () => { map.off("click", move); };
+  }, [map, selected, busy]);
 
   useEffect(() => {
     if (!map || !point) return;
@@ -104,10 +147,17 @@ export default function InspectionMap() {
       L.polyline([point, snap.point], { color: "#241433", dashArray: "4 4", interactive: false }).addTo(layer);
       L.circleMarker(snap.point, { radius: 5, color: "#111", fillColor: "#fff", fillOpacity: 1 }).addTo(layer);
     }
-    L.circleMarker(point, { radius: 10, color: "#702696", fill: false, interactive: false }).addTo(layer);
-    map.setView(point, 18);
+    const marker = L.marker(point, {
+      draggable: !busy, title: "Arrastrá hasta la entrada", autoPan: true,
+      icon: L.divIcon({ className: "inspection-pin", iconSize: [28,28], iconAnchor: [14,30] })
+    }).addTo(layer);
+    marker.on("dragend", () => {
+      const { lat, lng } = marker.getLatLng();
+      setDraft([lat, lng]);
+      setMessage("");
+    });
     return () => { layer.remove(); };
-  }, [map, point]);
+  }, [map, point, busy]);
 
   return <section className="plain-card admin-section inspection">
     <h2>Sentidos de circulación y alojamientos</h2>
@@ -116,27 +166,35 @@ export default function InspectionMap() {
       <label><input type="checkbox" checked={directions} onChange={e => showDirections(e.target.checked)} /> Sentidos</label>
       <strong style={{color:one}}>➜ Mano única</strong><strong style={{color:both}}>↔ Doble mano</strong>
       <label><input type="checkbox" checked={hotels} onChange={e => showHotels(e.target.checked)} /> <span style={{color:"#702696"}}>● Alojamientos</span></label>
-      <button type="button" className="ghost-button" onClick={() => { select(undefined); setQuery(""); map?.setView(center,16); }}>Volver al centro</button>
+      <button type="button" className="ghost-button" disabled={locked} onClick={() => { select(undefined); setQuery(""); map?.setView(center,16); }}>Volver al centro</button>
     </div>
     <div className="inspection-body">
       <div className="inspection-list">
-        <input type="search" aria-label="Buscar alojamiento o dirección" placeholder="Nombre o dirección" value={query}
-          onChange={e => { setQuery(e.target.value); select(undefined); showHotels(true); }} />
-        <small>{results.length} de {places.length} fichas · {missing.length} sin coordenadas</small>
+        <input type="search" aria-label="Buscar alojamiento o dirección" placeholder="Nombre o dirección" value={query} disabled={locked}
+          onChange={e => { setQuery(e.target.value); setMessage(""); select(undefined); showHotels(true); }} />
+        {!term && !selected && <small>Buscá por nombre o dirección, o tocá un punto violeta del mapa.</small>}
         {selected && <div className="inspection-detail" aria-live="polite">
           <strong>{selected.name}</strong><br/>{selected.address}
           {point && <div>{point[0].toFixed(6)}, {point[1].toFixed(6)}</div>}
           <div>{!point ? "Sin coordenadas en el catálogo" : !stop ? "Sin calle a menos de 75 m" :
             "◎ Punto de la ruta a " + Math.round(distanceMeters({latitude:point[0],longitude:point[1]}, {latitude:stop.point[0],longitude:stop.point[1]})) + " m del pin"}</div>
           {stop?.uncertain && <strong>Revisar lado de ascenso</strong>}
+          <p>{point ? "Arrastrá el pin o tocá el mapa para marcar la entrada." : "Tocá el mapa para marcar la entrada."}</p>
+          {draft && <button type="button" className="primary-button" onClick={commit} disabled={busy}>{busy ? "Guardando…" : "Guardar entrada"}</button>}
+          <button type="button" className="ghost-button" disabled={busy} onClick={() => {
+            if (draft) { setDraft(undefined); if (selected.point) map?.setView(selected.point,18); }
+            else { select(undefined); setQuery(""); }
+            setMessage("");
+          }}>{draft ? "Cancelar" : "Cerrar ficha"}</button>
+          {message && <p role="status">{message}</p>}
         </div>}
-        <div className="inspection-results">
+        {term && !selected && <div className="inspection-results">
           {!results.length && <p>Sin coincidencias</p>}
-          {results.map(p => <button type="button" key={places.indexOf(p)} aria-pressed={selected === p}
-            onClick={() => { select(p); showHotels(true); if (p.point) map?.setView(p.point,18); }}>
+          {results.map(p => <button type="button" key={p.id}
+            onClick={() => { select(p.id); showHotels(true); setMessage(""); }}>
             {p.name}<small>{p.address}{!p.point && " · Sin coordenadas"}</small>
           </button>)}
-        </div>
+        </div>}
       </div>
       <div className="inspection-view">
         <div className="inspection-map" ref={host} aria-label="Mapa de calles y alojamientos" />

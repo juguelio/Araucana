@@ -1,3 +1,4 @@
+import { lodgingPoints } from "@/lib/airport/lodging-points";
 import { CoverageTabs } from "./coverage-tabs";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
@@ -11,12 +12,12 @@ import { OfficePickupEditor } from "./office-pickup-editor";
 
 export default async function AirportCoveragePage() {
   const user = await getCurrentAdminOrRedirect();
-  const [coverage, extras, officePickup] = await Promise.all([getAirportCoverage(), getAirportExtras(), getAirportOfficePickup()]);
+  const [coverage, extras, officePickup, points] = await Promise.all([getAirportCoverage(), getAirportExtras(), getAirportOfficePickup(), lodgingPoints()]);
 
   return (
     <AdminShell title="Cobertura de aeropuerto" role={user.role}
       action={<Link className="ghost-button" href="/admin/aeropuerto">Volver a aeropuerto</Link>}>
-      <CoverageTabs>
+      <CoverageTabs points={points}>
         <section className="plain-card admin-section">
           <CoverageEditor initialCoverage={coverage} />
         </section>

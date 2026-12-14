@@ -229,16 +229,14 @@ export function AirportPlaceSearch({ coverage, useGoogle, disabled, onChange, on
       setLocatingLodging(true);
       let selected = suggestion;
       try {
-        if (!suggestion.point) {
-          const response = await fetch("/api/v1/airport/address", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ kind: "lodging", id: suggestion.lodgingId }),
-            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])
-          });
-          if (response.ok) {
-            const data = await response.json();
-            if (data.match?.lodgingId === suggestion.lodgingId) selected = data.match;
-          }
+        const response = await fetch("/api/v1/airport/address", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: "lodging", id: suggestion.lodgingId }),
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])
+        });
+        if (response.ok) {
+          const data = await response.json();
+          if (data.match?.lodgingId === suggestion.lodgingId) selected = data.match;
         }
       } catch { /* Conserva el alojamiento aunque no se pueda ubicar su domicilio. */ }
       if (version !== selectionVersion.current) return;

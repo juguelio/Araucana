@@ -62,6 +62,27 @@ export function PlaceSearchInput({ label, value, hasPoint, inline = false, requi
   for (const option of result?.options ?? []) {
     if (!options.some(existing => sameSuggestion(existing, option))) options.push(option);
   }
+  // Las sugerencias locales también aparecen antes de recibir la búsqueda remota.
+  const [points, setPoints] = useState<Record<string, PickupPoint> | null>(null);
+  const needsPoints = options.some(option => option.lodgingId);
+  useEffect(() => {
+    if (!needsPoints) { setPoints(null); return; }
+    const controller = new AbortController();
+    fetch("/api/v1/airport/address", { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]) })
+      .then(response => response.ok ? response.json() : {})
+      .then(data => { if (!controller.signal.aborted) setPoints(data); })
+      .catch(() => { if (!controller.signal.aborted) setPoints({}); });
+    return () => controller.abort();
+  }, [needsPoints]);
+  for (let index = options.length - 1; index >= 0; index--) {
+    const option = options[index];
+    if (option.lodgingId && !points) {
+      options.splice(index, 1);
+      continue;
+    }
+    const point = option.lodgingId && points?.[option.lodgingId];
+    if (point) options[index] = { ...option, point, approximate: false, detail: "Entrada marcada por La Araucana" };
+  }
   const hasOptions = editing && options.length > 0;
   const showPopup = searching || hasOptions;
 
