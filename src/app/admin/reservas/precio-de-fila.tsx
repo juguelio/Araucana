@@ -1,5 +1,7 @@
 "use client";
 
+import { AvisoEdicion } from "./aviso-edicion";
+
 import { useRouter } from "next/navigation";
 import { useActionState, useId, useRef, useState } from "react";
 import { formatPrice } from "@/app/reservas/[code]/presentation";
@@ -9,9 +11,9 @@ import { updateReservationAction } from "./actions";
 import { reservationNotice } from "./notices";
 import { RowModal } from "./row-modal";
 
-type PrecioProps = { code: string; totalCents: number; currency: string };
+type PrecioProps = { version?: string; code: string; totalCents: number; currency: string };
 
-export function PrecioDeFila({ code, totalCents, currency, subtitle, listQuery }: PrecioProps & { subtitle: string; listQuery: string }) {
+export function PrecioDeFila({ version, code, totalCents, currency, subtitle, listQuery }: PrecioProps & { subtitle: string; listQuery: string }) {
   const router = useRouter();
   const [initialCents, setInitialCents] = useState<number | null>(null);
   const trigger = useRef<HTMLSpanElement>(null);
@@ -32,7 +34,7 @@ export function PrecioDeFila({ code, totalCents, currency, subtitle, listQuery }
       triggerLabel={`Editar precio de ${subtitle}, ${importe}`} eyebrow="Reserva" title="Editar precio" subtitle={subtitle}
       modalClassName="reservas-modal-precio" open={initialCents !== null}
       onOpenChange={open => open ? setInitialCents(totalCents) : close()}>
-      {initialCents !== null && <FormularioPrecio code={code} totalCents={initialCents} currency={currency} onCancel={close}
+      {initialCents !== null && <FormularioPrecio version={version} code={code} totalCents={initialCents} currency={currency} onCancel={close}
         onError={() => { refreshOnClose.current = true; }}
         onSaved={message => {
           refreshOnClose.current = false;
@@ -43,9 +45,10 @@ export function PrecioDeFila({ code, totalCents, currency, subtitle, listQuery }
   </span>;
 }
 
-function FormularioPrecio({ code, totalCents, currency, onCancel, onSaved, onError }: PrecioProps & {
+function FormularioPrecio({ version, code, totalCents, currency, onCancel, onSaved, onError }: PrecioProps & {
   onCancel: () => void; onSaved: (message: string) => void; onError: () => void;
 }) {
+  const [originalVersion] = useState(version);
   const [value, setValue] = useState(() => String(totalCents / 100).replace(".", ","));
   const errorId = useId();
   const cents = parseReservationPrice(value);
@@ -58,6 +61,8 @@ function FormularioPrecio({ code, totalCents, currency, onCancel, onSaved, onErr
   const error = cents === null ? reservationPriceError : state.fieldErrors.customPrice || state.message;
 
   return <form action={action} className="reservas-modal-form reservas-precio-form">
+    <AvisoEdicion code={code} version={originalVersion} />
+    <input type="hidden" name="editVersion" value={originalVersion ?? ""} />
     <input type="hidden" name="origin" value="price-row" />
     <input type="hidden" name="code" value={code} />
     <input type="hidden" name="financialOperation" value="price" />

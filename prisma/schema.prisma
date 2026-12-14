@@ -1872,3 +1872,14 @@ model CashMovement {
 
   @@index([createdAt])
 }
+
+/// Una sesión por pestaña. Caduca aunque el navegador se cierre sin avisar.
+model ReservationEditor {
+  id            String   @id
+  reservationId String
+  userId        String
+  expiresAt     DateTime
+
+  @@index([reservationId])
+  @@index([expiresAt])
+}

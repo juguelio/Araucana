@@ -289,3 +289,49 @@ test("cambiar el día de un vuelo e invertir un traslado pagado desde la fila", 
     await db.travelRoute.deleteMany({ where: { slug: { in: [`fila-in-${suffix}`, `fila-out-${suffix}`] } } });
   }
 });
+
+test("la campana recibe avisos y lecturas por push sin recargar", async ({ page }) => {
+  const carga = page.waitForResponse(r => r.url().endsWith("/api/admin/booking-notices") && r.request().method() === "GET");
+  await page.goto(`/admin/reservas?code=${code}`);
+  const { userId, pendingCount } = await (await carga).json();
+  const campana = page.getByRole("button", { name: /^Notificaciones/ });
+  const aviso = await db.bookingNotice.create({ data: { name: "Consulta Push", email, message: "Prueba de avisos" } });
+  try {
+    await expect(campana).toContainText(String(pendingCount + 1), { timeout: 5000 });
+    await expect(page.getByLabel("Aviso del panel")).toContainText("Consulta Push");
+    await db.bookingNoticeRead.create({ data: { userId, noticeId: aviso.id } });
+    await expect(campana).toHaveText(`Notificaciones${pendingCount || ""}`, { timeout: 5000 });
+    await expect(page.getByLabel("Aviso del panel")).toHaveCount(0);
+  } finally {
+    await db.bookingNotice.delete({ where: { id: aviso.id } });
+  }
+});
+
+test("dos operadores ven quién edita y el segundo no pisa el cambio del primero", async ({ page, browser }) => {
+  const email2 = `segunda-${suffix}@example.com`;
+  const segunda = await db.user.create({ data: { name: "Operadora Dos", email: email2, role: "SECRETARY", isActive: true, passwordHash: await bcrypt.hash(password, 10) } });
+  const otra = await browser.newPage();
+  const { passengerId } = await db.reservation.findUniqueOrThrow({ where: { code } });
+  try {
+    expect((await otra.request.post("/api/v1/auth/login", { data: { email: email2, password } })).status()).toBe(200);
+    const url = `/admin/reservas/${code}/editar`;
+    await page.goto(url);
+    await otra.goto(url);
+    await expect(page.getByText("Operadora Dos también está editando esta reserva.")).toBeVisible();
+    await expect(otra.getByText("Admin fila también está editando esta reserva.")).toBeVisible();
+    const borrador = otra.locator('#editar-reserva input[name="firstName"]');
+    await borrador.fill("Segundo");
+    await page.locator('#editar-reserva input[name="firstName"]').fill("Primero");
+    await page.getByRole("button", { name: "Guardar cambios", exact: true }).click();
+    await expect(otra.getByText(/La reserva cambió mientras la editabas/)).toBeVisible();
+    await expect(borrador).toHaveValue("Segundo");
+    await otra.getByRole("button", { name: "Guardar cambios", exact: true }).click();
+    await expect(otra.getByText(/Otra sesión modificó esta reserva/)).toBeVisible();
+    await expect(borrador).toHaveValue("Segundo");
+    expect((await db.passenger.findUniqueOrThrow({ where: { id: passengerId } })).firstName).toBe("Primero");
+  } finally {
+    await otra.close();
+    await db.passenger.update({ where: { id: passengerId }, data: { firstName: "Fila" } });
+    await db.user.delete({ where: { id: segunda.id } });
+  }
+});

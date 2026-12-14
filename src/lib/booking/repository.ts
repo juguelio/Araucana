@@ -3,6 +3,7 @@ import { fullPaymentAmounts, type CollectionCurrency } from "@/lib/payments/curr
 import { privateStopsSchema } from "@/lib/airport/private-transfer";
 import { camposHorarioDeVuelo, type HorarioDeVuelo } from "@/lib/airport/effective-time";
 import { airportLocalDay, reliableEstimate } from "@/lib/airport/data-quality";
+import { editVersion } from "@/lib/booking/edit-version";
 import { randomUUID } from "node:crypto";
 import { mismoLugar } from "./place-names";
 import { extraUnitsCountInclude, extraUnitsSeatsInclude, scheduleSeatCount, scheduleSeatPool } from "./schedule-units";
@@ -148,6 +149,7 @@ type PassengerIdentityRecord = {
 };
 
 type ReservationRecord = {
+  updatedAt?: Date;
   id: string;
   offlineConfirmedAt?: Date | null;
   code: string;
@@ -186,6 +188,7 @@ type ReservationRecord = {
   serviceTicket?: ServiceTicketSummaryRecord | null;
   serviceTickets?: ServiceTicketSummaryRecord[] | null;
   chapelcoDetails?: {
+    updatedAt?: Date;
     serviceDate: Date;
     ascentSlot: string;
     pickupName: string;
@@ -195,6 +198,7 @@ type ReservationRecord = {
     pickupNotes?: string | null;
   } | null;
   airportDetails?: {
+    updatedAt?: Date;
     isPrivate?: boolean;
     privateStops?: unknown;
     halfFareCount?: number;
@@ -639,10 +643,10 @@ function adminReservationListInclude() {
   return {
     schedule: { select: { departureAt: true, route: { select: { from: true, to: true } } } },
     route: { select: { from: true, to: true } },
-    passenger: { select: { firstName: true, lastName: true, phone: true, documentId: true } },
+    passenger: { select: { firstName: true, lastName: true, phone: true, documentId: true, documentType: true, email: true, nationality: true } },
     payment: { select: { provider: true, status: true, method: true, externalRef: true, transferGroupId: true, updatedAt: true, receiptBlobPathname: true, receiptFileName: true, receiptUploadedAt: true } },
-    chapelcoDetails: { select: { serviceDate: true, pickupName: true, ascentSlot: true } },
-    airportDetails: { select: { serviceDate: true, flightId: true, flightNumber: true, direction: true, isPrivate: true, pickupName: true, pickupAddress: true, flight: { select: camposHorarioDeVuelo } } }
+    chapelcoDetails: { select: { updatedAt: true, serviceDate: true, pickupName: true, ascentSlot: true } },
+    airportDetails: { select: { updatedAt: true, serviceDate: true, flightId: true, flightNumber: true, direction: true, isPrivate: true, pickupName: true, pickupAddress: true, flight: { select: camposHorarioDeVuelo } } }
   };
 }
 
@@ -1360,7 +1364,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
         }) : []
       ]);
       return {
-        ...mapReservation(reservation), passengerProfileId: reservation.passenger.crmProfileId ?? reservation.passengerId, creatorLabel: reservationCreatorLabel(reservation), roundTripPartner,
+        ...mapReservation(reservation), editVersion: editVersion(reservation), passengerProfileId: reservation.passenger.crmProfileId ?? reservation.passengerId, creatorLabel: reservationCreatorLabel(reservation), roundTripPartner,
         sharedTransfer: Boolean(transferGroupId),
         paidTogether: companions.map((item) => ({
           code: item.code, shortCode: item.shortCode, status: item.status, totalCents: item.totalCents,
@@ -1672,6 +1676,7 @@ export function createBookingRepository(client: BookingClient, deps: BookingRepo
 
       return {
         items: reservations.map((reservation) => ({
+          editVersion: editVersion(reservation),
           id: reservation.id,
           code: reservation.code,
           shortCode: reservation.shortCode,

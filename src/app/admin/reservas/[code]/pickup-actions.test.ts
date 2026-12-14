@@ -38,6 +38,7 @@ import { updateReservationAction } from "@/app/admin/reservas/actions";
 const code = "ARC-2611-TEST";
 const form = (entries: Record<string, string>) => {
   const data = new FormData();
+  data.set("editVersion", "a".repeat(64));
   data.set("code", code);
   for (const [key, value] of Object.entries(entries)) data.set(key, value);
   return data;

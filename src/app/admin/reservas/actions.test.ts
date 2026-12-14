@@ -37,6 +37,7 @@ import { updateReservationAction } from "./actions";
 const code = "ARC-2611-TEST";
 const form = (entries: Record<string, string>) => {
   const data = new FormData();
+  data.set("editVersion", "a".repeat(64));
   for (const [key, value] of Object.entries(entries)) data.set(key, value);
   return data;
 };
@@ -49,6 +50,12 @@ beforeEach(() => {
 });
 
 describe("editar la cantidad y los adicionales desde el panel (#267)", () => {
+  it.each(["", "inválida"])("rechaza una edición sin versión válida (%s)", async editVersion => {
+    const result = await updateReservationAction(initial, form({ code, passengerCount: "3", editVersion }));
+    expect(result.message).toContain("comprobar su versión");
+    expect(m.manage).not.toHaveBeenCalled();
+  });
+
   it("manda la cantidad y el equipaje al comando de edición", async () => {
     await updateReservationAction(initial, form({
       code,
@@ -59,6 +66,7 @@ describe("editar la cantidad y los adicionales desde el panel (#267)", () => {
 
     expect(m.manage).toHaveBeenCalledWith(code, expect.objectContaining({
       operation: "edit",
+      editVersion: "a".repeat(64),
       passengerCount: 3,
       sportsLuggageCount: 2,
       acknowledgeTotalChange: true

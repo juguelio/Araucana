@@ -1,5 +1,6 @@
 "use server";
 
+import { editVersion } from "@/lib/booking/edit-version";
 import { privateStopsSchema } from "@/lib/airport/private-transfer";
 import { editedAirportCharges } from "@/lib/airport/leg-quote";
 import { getAirportCoverage } from "@/lib/airport/pickup-zone-settings";
@@ -14,16 +15,17 @@ export async function leerPasajeroDeFila(code: string) {
   const reservation = await prisma.reservation.findUnique({
     where: { code },
     select: {
+      id: true, updatedAt: true, chapelcoDetails: { select: { updatedAt: true } },
       bookingMode: true, status: true, passengerCount: true, halfFareCount: true, freeFareCount: true,
       currency: true, totalCents: true, boardingStop: true, dropoffStop: true,
       route: { select: { from: true, to: true, priceCents: true, currency: true, stops: true } },
       passenger: { select: { firstName: true, lastName: true, email: true, phone: true, documentType: true, documentId: true, nationality: true } },
       airportDetails: { select: {
-        isPrivate: true, privateStops: true, flightId: true, pickupName: true, pickupAddress: true, pickupLatitude: true, pickupLongitude: true,
+        updatedAt: true, isPrivate: true, privateStops: true, flightId: true, pickupName: true, pickupAddress: true, pickupLatitude: true, pickupLongitude: true,
         sportsLuggageCount: true, sportsLuggageUnitCents: true,
         zoneExtraCents: true, paihuenFareCents: true, paihuenUnitCents: true
       } },
-      payment: { select: { provider: true, status: true, receiptBlobPathname: true } }
+      payment: { select: { updatedAt: true, provider: true, status: true, receiptBlobPathname: true } }
     }
   });
   if (!reservation) return null;
@@ -46,7 +48,7 @@ export async function leerPasajeroDeFila(code: string) {
     }, { address: false, name: false }, coverage, extras);
   }
   return {
-    passenger, passengerCount, halfFareCount, freeFareCount, currency, totalCents, countLock,
+    editVersion: editVersion(reservation), passenger, passengerCount, halfFareCount, freeFareCount, currency, totalCents, countLock,
     airport: reservation.bookingMode === "AIRPORT", paid: payment?.status === "APPROVED", isPrivate,
     stops: stops?.success ? stops.data.map(({ destination, passengers }) => ({ destination, passengers })) : [],
     price, charges

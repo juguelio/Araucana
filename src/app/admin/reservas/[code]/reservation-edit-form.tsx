@@ -1,5 +1,7 @@
 "use client";
 
+import { AvisoEdicion } from "../aviso-edicion";
+
 import { FichaLayout, SeccionFicha, type ContenidoFicha } from "./ficha-layout";
 import { CurrencyField } from "@/components/currency-field";
 import { FormaDePagoCampo } from "@/components/forma-de-pago-campo";
@@ -26,6 +28,7 @@ import { ServiceMoveFields, type ServiceMoveDraft } from "./service-move-fields"
 import type { ServiceMove } from "./editar/service-options";
 
 type ReservationEditFormProps = {
+  version?: string;
   ficha: ContenidoFicha;
   cobros?: string;
   action: (state: AdminFormState, formData: FormData) => Promise<AdminFormState>;
@@ -64,9 +67,10 @@ type ReservationEditFormProps = {
   transfer?: { address: string; point: PickupPoint | null; notes: string; name: string; airport: boolean; direction?: string; coverage: AirportCoverage };
 };
 
-export function ReservationEditForm({ ficha, cobros, action, code, passenger, airport, transfer, financial, referredBy: initialReferredBy, counts, service }: ReservationEditFormProps) {
+export function ReservationEditForm({ version, ficha, cobros, action, code, passenger, airport, transfer, financial, referredBy: initialReferredBy, counts, service }: ReservationEditFormProps) {
   const fichaRef = useRef<HTMLDivElement>(null);
   const [move, setMove] = useState<ServiceMoveDraft>(null);
+  const [originalVersion] = useState(version);
   const [serviceIncomplete, setServiceIncomplete] = useState(false);
   const [initialPassenger] = useState(() => borradorDePasajero(passenger));
   const [draft, setDraft] = useState(initialPassenger);
@@ -202,6 +206,7 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
     setCorrectedFields({});
     const changes = new FormData();
     changes.set("code", code);
+    changes.set("editVersion", originalVersion ?? "");
     if (cobros) changes.set("cobros", cobros);
     for (const [field, value] of changedPassenger) changes.set(field, value);
     if (notesChanged) changes.set("notes", notes);
@@ -262,6 +267,7 @@ export function ReservationEditForm({ ficha, cobros, action, code, passenger, ai
     ? "Confirmá la diferencia del total antes de guardar." : errors.totalChange;
 
   return <div ref={fichaRef}>
+    <AvisoEdicion code={code} version={originalVersion} />
     <FichaLayout estado={ficha.estado} acciones={ficha.acciones}
       principal={<button form="editar-reserva" type="submit" className="button" disabled={pending || !canSave}
         aria-describedby={saveBlockedReason ? "reservation-save-blocked" : undefined}>{pending ? "Guardando…" : "Guardar cambios"}</button>}

@@ -119,6 +119,7 @@ export type ServiceTicketDto = {
 };
 
 export type ReservationDetailDto = {
+  editVersion?: string;
   id: string;
   offlineConfirmedAt?: Date;
   code: string;
@@ -252,6 +253,7 @@ export type AdminScheduleRowDto = {
 };
 
 export type AdminReservationRowDto = {
+  editVersion?: string;
   id: string;
   code: string;
   shortCode: string;

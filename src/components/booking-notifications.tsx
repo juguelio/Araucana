@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BookingNotice, BookingNoticeFeed } from "@/lib/booking/notices";
 import { feedbackTicketPath } from "@/lib/feedback/tickets";
+import { usePanelAvisos } from "./use-panel-avisos";
 import { useBookingChime } from "./use-booking-chime";
 import styles from "./booking-notifications.module.css";
 
@@ -110,6 +111,7 @@ export function BookingNotifications() {
       if (request.signal.aborted) return;
       setFeed(data);
       setError("");
+      setBanner(current => current && data.pending.some(item => item.id === current.id) ? current : null);
       const newest = data.pending[0];
       if (!newest) return;
       const key = "araucana:avisos:" + data.userId;
@@ -126,16 +128,11 @@ export function BookingNotifications() {
     }
   }, [ring]);
 
-  useEffect(() => {
-    void refresh();
-    const timer = window.setInterval(refresh, 15000);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-      activeRequest.current?.abort();
-    };
-  }, [refresh]);
+  usePanelAvisos(JSON.stringify({ bandeja: true }), linea => {
+    if (linea === "listo" || linea === "cambio") void refresh();
+    else if (linea === "error") setError("Reconectando los avisos…");
+  });
+  useEffect(() => () => activeRequest.current?.abort(), []);
 
   useEffect(() => {
     if (!banner) {

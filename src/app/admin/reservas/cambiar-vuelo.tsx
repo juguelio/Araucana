@@ -1,5 +1,7 @@
 "use client";
 
+import { AvisoEdicion } from "./aviso-edicion";
+
 import { useActionState, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { TripSearchBar, type Sentido, type VueloOpcion } from "@/app/reservar/[slug]/ida-y-vuelta/trip-search-bar";
@@ -14,10 +16,18 @@ const CambiarAlojamiento = dynamic(() => import("./cambiar-alojamiento").then(mo
 });
 type Transfer = NonNullable<AdminReservationRowDto["airportTransfer"]>;
 type Flight = VueloOpcion & { direction: Sentido; requiresStartedOverride: boolean };
-type Props = { code: string; transfer: Transfer; onSaved: () => void };
+type Props = { version?: string; code: string; transfer: Transfer; onSaved: () => void };
 type SaveResult = AdminFormState & { selection?: string };
 
-export function CambiarVuelo({ code, transfer, onSaved }: Props) {
+export function CambiarVuelo(props: Props) {
+  // Al reabrir puede quedar pendiente la actualización del último guardado.
+  const [base, setBase] = useState<Pick<Props, "version" | "transfer"> | null>(null);
+  const { version, transfer } = base ?? props;
+  return <FormularioVuelo {...props} key={version} version={version} transfer={transfer}
+    onEdit={() => { if (!base) setBase({ version, transfer }); }} />;
+}
+
+function FormularioVuelo({ version: originalVersion, code, transfer, onSaved, onEdit }: Props & { onEdit: () => void }) {
   const [date, setDate] = useState(transfer.flightDay);
   const [direction, setDirection] = useState(transfer.direction);
   const [selected, setSelected] = useState(transfer.flightId ?? "");
@@ -53,6 +63,7 @@ export function CambiarVuelo({ code, transfer, onSaved }: Props) {
   const selection = JSON.stringify([change?.id, place.fields]);
   const [saved, action, pending] = useActionState<SaveResult, FormData>(async (_previous, form) => {
     form.set("code", code);
+    form.set("editVersion", originalVersion ?? "");
     form.set("origin", "flight-row");
     if (change) {
       form.set("moveFlightId", change.id);
@@ -70,7 +81,8 @@ export function CambiarVuelo({ code, transfer, onSaved }: Props) {
     setSelected(day === transfer.flightDay && side === transfer.direction ? transfer.flightId ?? "" : "");
     setAllowStarted(false);
   }
-  return <div className="reserva-vuelo-editor">
+  return <div className="reserva-vuelo-editor" onClickCapture={onEdit} onChangeCapture={onEdit} onKeyDownCapture={onEdit}>
+    <AvisoEdicion code={code} version={originalVersion} />
     <fieldset className="reserva-vuelo-campos" aria-label="Vuelo del traslado" disabled={pending}>
       <TripSearchBar key={direction} openFirstFlight edicionDeVuelo={{
         lugar: place.label || transfer.otherPlace,

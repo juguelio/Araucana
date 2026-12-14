@@ -383,7 +383,7 @@ function FilaDeReserva({
           : "Sin fecha"}
       </span>
       {reservation.bookingMode === "AIRPORT" ? (
-        <VueloDeFila key={reservation.airportTransfer?.flightId ?? reservation.code} code={reservation.code}
+        <VueloDeFila version={reservation.editVersion} code={reservation.code}
           flightNumber={reservation.flightNumber} transfer={reservation.airportTransfer} time={reservation.travelTime}
           estimated={reservation.estimatedFlightTime} cancelled={estado.cancelada} subtitle={subtitulo} listQuery={listQuery}>
           {notasDelViaje}
@@ -408,7 +408,7 @@ function FilaDeReserva({
       <div className="reservas-fila-estado">
         <EstadoYPagoModal reservation={reservation} estado={estado} listQuery={listQuery} />
         {reservation.canEditTotal ? (
-          <PrecioDeFila code={reservation.code} subtitle={subtitulo} totalCents={reservation.totalCents}
+          <PrecioDeFila version={reservation.editVersion} code={reservation.code} subtitle={subtitulo} totalCents={reservation.totalCents}
             currency={reservation.currency} listQuery={listQuery} />
         ) : !estado.disabilityFare && <span className="reservas-fila-total">{formatTotal(reservation)}</span>}
       </div>

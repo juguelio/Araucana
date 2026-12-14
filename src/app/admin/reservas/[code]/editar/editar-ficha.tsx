@@ -25,7 +25,7 @@ export async function EditarFicha({ reserva: reservation, ficha, pago, cobros }:
 
   const reservaPago = pago.corregir ? reservation.payment : null;
   return (
-    <ReservationEditForm cobros={cobros} ficha={ficha} action={updateReservationAction} code={reservation.code} passenger={reservation.passenger}
+    <ReservationEditForm version={reservation.editVersion} cobros={cobros} ficha={ficha} action={updateReservationAction} code={reservation.code} passenger={reservation.passenger}
       referredBy={reservation.referredBy ?? ""}
       service={service ?? undefined}
       airport={reservation.bookingMode === "AIRPORT"}

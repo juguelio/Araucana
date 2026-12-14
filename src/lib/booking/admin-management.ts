@@ -1,3 +1,4 @@
+import { editVersion } from "@/lib/booking/edit-version";
 import { MAX_STORED_PASSENGERS } from "@/lib/booking/passenger-fares";
 import { editedAirportCharges } from "@/lib/airport/leg-quote";
 import { getAirportExtras } from "@/lib/airport/extras-settings";
@@ -72,6 +73,7 @@ export const reservationManagementSchema = z.discriminatedUnion("operation", [
   priceChange,
   z.object({
     operation: z.literal("edit"),
+    editVersion: z.string().length(64).optional(),
     passenger: adminPassengerPatchSchema,
     /**
      * `point` puede faltar: el alojamiento que ningún geocoder ubica se carga como texto y queda
@@ -178,6 +180,9 @@ export async function manageReservation(code: string, command: ReservationOperat
         include: reservationAuditInclude
       });
       if (!reservation) throw new BookingError("RESERVATION_NOT_FOUND", "No encontramos la reserva.");
+      if (command.operation === "edit" && command.editVersion && editVersion(reservation) !== command.editVersion) {
+        throw new BookingError("BOOKING_BUSY", "Otra sesión modificó esta reserva. No se guardaron tus cambios. Revisá la versión actual antes de volver a editar.");
+      }
       const before = reservationAuditSnapshot(reservation);
       const operationAudit = auditOfOperation[command.operation];
       const audit = {

@@ -1,3 +1,4 @@
+import { canalDeAvisos } from "@/lib/api/canal";
 import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { z } from "zod";
 import { escucharOrden, firmaValida } from "@/lib/airport/order-events";
@@ -24,45 +25,7 @@ export async function POST(request: Request) {
     reservas = new Set(ids);
     duracion = Math.min(duracion, vence - Date.now());
   }
-  const encoder = new TextEncoder();
-  let cancelado = false;
-  let cerrar = () => {};
-  const stream = new ReadableStream({
-    async start(controller) {
-      let terminado = false;
-      let salir: (() => void) | undefined;
-      const enviar = (texto: string) => {
-        if (!terminado) controller.enqueue(encoder.encode(texto + "\n"));
-      };
-      const latido = setInterval(() => enviar(""), 20_000);
-      const fin = setTimeout(() => cerrar(), duracion);
-      cerrar = () => {
-        if (terminado) return;
-        terminado = true;
-        clearInterval(latido);
-        clearTimeout(fin);
-        request.signal.removeEventListener("abort", cerrar);
-        salir?.();
-        if (!cancelado) controller.close();
-      };
-      request.signal.addEventListener("abort", cerrar);
-      if (request.signal.aborted) return cerrar();
-      try {
-        salir = await escucharOrden(id => {
-          if (id === null || !reservas || reservas.has(id)) enviar("cambio");
-        });
-        if (terminado) return salir();
-        enviar("listo");
-      } catch {
-        cerrar();
-      }
-    },
-    cancel() { cancelado = true; cerrar(); }
-  });
-  return new Response(stream, { headers: {
-    "Content-Type": "text/plain; charset=utf-8",
-    "Cache-Control": "no-store, no-transform",
-    "X-Accel-Buffering": "no",
-    "X-Content-Type-Options": "nosniff"
-  } });
+  return canalDeAvisos(request, duracion, enviar => escucharOrden(id => {
+    if (id === null || !reservas || reservas.has(id)) enviar("cambio");
+  }));
 }

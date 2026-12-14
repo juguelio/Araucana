@@ -379,8 +379,10 @@ export async function updateReservationAction(_state: AdminFormState, formData: 
     return errorState("No hay cambios para guardar.");
   }
 
+  const editVersion = value(formData, "editVersion");
+  if (!/^[a-f0-9]{64}$/.test(editVersion)) return errorState("Volvé a abrir la reserva para comprobar su versión antes de editar.");
   const command = reservationManagementSchema.safeParse({
-    operation: "edit", passenger, pickup, notes, referredBy, financial,
+    operation: "edit", editVersion, passenger, pickup, notes, referredBy, financial,
     previousPassengerCounts: value(formData, "previousPassengerCounts") || undefined,
     passengerCount, privateStopCounts, privateStopPlaces, previousPickupVersion: value(formData, "previousPickupVersion") || undefined,
     sportsLuggageCount, halfFareCount, freeFareCount, boardingStop, dropoffStop, pickupName, move,

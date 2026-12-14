@@ -1,5 +1,7 @@
 "use client";
 
+import { AvisoEdicion } from "./aviso-edicion";
+
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { formatPrice } from "@/app/reservas/[code]/presentation";
@@ -79,6 +81,7 @@ function FormularioPasajero({ code, data, onSaved }: { code: string; data: Datos
   const [state, action, pending] = useActionState(async (previous: AdminFormState, form: FormData) => {
     const changes = new FormData();
     changes.set("code", code);
+    changes.set("editVersion", data.editVersion);
     changes.set("origin", "passenger-row");
     for (const [name, value] of editedFields) changes.set(name, value);
     if (countsChanged && !data.isPrivate) {
@@ -109,6 +112,7 @@ function FormularioPasajero({ code, data, onSaved }: { code: string; data: Datos
   function changingCounts() { setAccepted(""); setCorrected(true); }
 
   return <form action={action} className="pasajero-form" noValidate>
+    <AvisoEdicion code={code} version={data.editVersion} />
     <fieldset className="pasajero-seccion" disabled={pending}>
       <legend>Datos del titular</legend>
       <div className="pasajero-datos-grid">

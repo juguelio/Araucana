@@ -12,6 +12,7 @@ const CambiarVuelo = dynamic(() => import("./cambiar-vuelo").then(mod => mod.Cam
 });
 
 type Props = {
+  version?: string;
   code: string;
   flightNumber: string | null;
   transfer: AdminReservationRowDto["airportTransfer"];
@@ -23,7 +24,7 @@ type Props = {
   children: ReactNode;
 };
 
-export function VueloDeFila({ code, flightNumber, transfer, time, estimated, cancelled, subtitle, listQuery, children }: Props) {
+export function VueloDeFila({ version, code, flightNumber, transfer, time, estimated, cancelled, subtitle, listQuery, children }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
@@ -63,7 +64,7 @@ export function VueloDeFila({ code, flightNumber, transfer, time, estimated, can
       <RowModal trigger={flight} triggerLabel={label} triggerClassName="reservas-vuelo-numero reservas-vuelo-boton"
         eyebrow="Traslado al aeropuerto" title="Cambiar vuelo" subtitle={`${subtitle} · ${flightNumber ? `Vuelo actual ${flightNumber}` : "Sin vuelo asignado"}`} modalClassName="reservas-modal-vuelo"
         open={open} onOpenChange={toggle}>
-        <CambiarVuelo code={code} transfer={transfer} onSaved={() => {
+        <CambiarVuelo version={version} code={code} transfer={transfer} onSaved={() => {
           toggle(false);
           router.replace(reservationNotice("/admin/reservas", "Cambios guardados.", listQuery), { scroll: false });
         }} />
