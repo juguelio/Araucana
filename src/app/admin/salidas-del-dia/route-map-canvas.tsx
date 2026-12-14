@@ -3,6 +3,7 @@ import type { FeatureGroup, Map as LeafletMap, Marker } from "leaflet";
 import { localDateKey } from "@/lib/operations/day-board";
 import type { MapMovement, MapPlace } from "@/lib/operations/route-map";
 import { mapPinKey, movementPath, routeProgress } from "@/lib/operations/route-map-places";
+import { agregarTeselas } from "@/lib/maps/teselas";
 import "leaflet/dist/leaflet.css";
 import "./route-map-canvas.css";
 
@@ -71,10 +72,9 @@ export function RouteMapCanvas({ movements, present, at, selected, onSelect, hig
       if (disposed || !container.current) return;
       map = L.map(container.current, { scrollWheelZoom: true }).setView([-39.8, -70.4], 7);
       map.createPane("departurePreview").style.zIndex = "450";
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-      }).on("tileerror", () => { if (!disposed) setTilesFailed(true); })
-        .on("tileload", () => { if (!disposed) setTilesFailed(false); }).addTo(map);
+      agregarTeselas(L, map)
+        .on("tileerror", () => { if (!disposed) setTilesFailed(true); })
+        .on("tileload", () => { if (!disposed) setTilesFailed(false); });
       if (typeof ResizeObserver !== "undefined") {
         observer = new ResizeObserver(() => map?.invalidateSize({ pan: false }));
         observer.observe(container.current);

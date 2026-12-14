@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Map as LeafletMap } from "leaflet";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
+import { agregarTeselas } from "@/lib/maps/teselas";
 import "leaflet/dist/leaflet.css";
 import styles from "./airport-address-map.module.css";
 
@@ -30,10 +31,7 @@ export function AirportAddressMapPreview({ point: [latitude, longitude] }: { poi
         if (disposed) return;
         const location: PickupPoint = [latitude, longitude];
         map = L.map(host, { scrollWheelZoom: true }).setView(location, 16);
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-          maxZoom: 19
-        }).addTo(map);
+        agregarTeselas(L, map);
         L.marker(location, {
           title: "Ubicación de la dirección",
           icon: L.divIcon({ className: styles.pickupMarker, iconSize: [28, 28] })

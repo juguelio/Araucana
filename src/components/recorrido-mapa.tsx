@@ -6,6 +6,7 @@ import "leaflet/dist/leaflet.css";
 import { AEROPUERTO_CHAPELCO } from "@/lib/airport/route-order";
 import type { AirportOfficePickup } from "@/lib/airport/office-pickup";
 import { distanceMeters } from "@/lib/driver/location";
+import { agregarTeselas } from "@/lib/maps/teselas";
 import "./recorrido-mapa.css";
 
 export type ParadaDelMapa = {
@@ -61,10 +62,7 @@ function MapaDelRecorrido({ roadPath, roadNote, paradas, sentido, titulo, oficin
       if (cancelado || !contenedor.current) return;
       const instancia = L.map(contenedor.current, { scrollWheelZoom: true });
       mapa.current = instancia;
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-        maxZoom: 19
-      }).addTo(instancia);
+      agregarTeselas(L, instancia);
 
       const aeropuerto: [number, number] = roadPath?.[sentido === "DEPARTURE" ? roadPath.length - 1 : 0] ?? [AEROPUERTO_CHAPELCO.latitude, AEROPUERTO_CHAPELCO.longitude];
       const paradasUbicadas = paradas.filter((parada) => parada.punto);

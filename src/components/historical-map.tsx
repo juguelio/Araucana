@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Map as LeafletMap, Polyline } from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { agregarTeselas } from "@/lib/maps/teselas";
 
 type Point = [number, number];
 
@@ -34,7 +35,7 @@ export function HistoricalMap() {
       const L = await import("leaflet");
       if (cancelled || !mapElement.current || mapRef.current) return;
       const map = L.map(mapElement.current, { scrollWheelZoom: true, zoomControl: true, zoomSnap: 0.25, minZoom: 3, maxZoom: 11 }).setView([-35.8, -68.5], 4.7);
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }).addTo(map);
+      agregarTeselas(L, map);
 
       provinces.forEach(([name, lat, lng]) => {
         L.marker([lat, lng], { icon: L.divIcon({ className: "province-pin", html: "<span></span>", iconSize: [14, 14], iconAnchor: [7, 7] }) }).addTo(map).bindTooltip(name, { direction: "top", offset: [0, -7] });

@@ -5,6 +5,7 @@ import type { Map as LeafletMap } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "@/components/recorrido-mapa.css";
 import type { ParadaDelViaje } from "@/lib/special-trips/pedido-web";
+import { agregarTeselas } from "@/lib/maps/teselas";
 
 /**
  * El recorrido del viaje especial en el mapa: los lugares numerados en orden (origen, puntos intermedios
@@ -24,10 +25,7 @@ export function MapaDelViaje({ paradas }: { paradas: ParadaDelViaje[] }) {
       if (cancelado || !contenedor.current) return;
       const instancia = L.map(contenedor.current, { scrollWheelZoom: true });
       mapa.current = instancia;
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-        maxZoom: 19
-      }).addTo(instancia);
+      agregarTeselas(L, instancia);
       const puntos = ubicadas.map((parada) => parada.punto!);
       if (puntos.length > 1) L.polyline(puntos, { dashArray: "6 8", color: "#1f5c4a", weight: 4, opacity: 0.75 }).addTo(instancia);
       for (const parada of ubicadas) {

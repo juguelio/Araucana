@@ -6,6 +6,7 @@ import type { NaveEnVivo } from "@/lib/driver/en-vivo";
 import { datosDelPlan, planesDeLaNave, planesEnHorario, type PlanMapa, type Punto } from "@/lib/driver/plan-mapa";
 import type { Recorrido } from "@/lib/driver/recorrido";
 import { horaSenal, nombreUnidad, puedeAnimar } from "@/lib/driver/mapa-vivo";
+import { agregarTeselas } from "@/lib/maps/teselas";
 import "leaflet/dist/leaflet.css";
 
 export const claveUnidad = (n: { driverId: string; vehicleId: string }) => `${n.driverId}/${n.vehicleId}`;
@@ -51,9 +52,7 @@ export function MapaUnidades({ naves, recorridos, mostrar, seleccion, onSeleccio
       // pero el color de los recorridos gana. Los mapas claros de CARTO ahora exigen clave y meten marca.
       const capaPlanes = map.createPane("planes");
       capaPlanes.style.zIndex = "390";
-      const tiles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19
-      }).addTo(map);
+      const tiles = agregarTeselas(L, map);
       tiles.on("tileerror", () => { if (!cancelado) setErrorTiles(true); });
       leaflet.current = L;
       mapa.current = map;

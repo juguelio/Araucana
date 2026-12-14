@@ -5,6 +5,7 @@ import type { Map as LeafletMap, Marker } from "leaflet";
 import type { PickupPrecision } from "@/lib/airport/place-suggestions";
 import "leaflet/dist/leaflet.css";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
+import { agregarTeselas } from "@/lib/maps/teselas";
 import styles from "./airport-address-map.module.css";
 
 export function AirportDraggableMap({ point, approximate, precision, pointHint, initialView, focusZoom, expanded = false, disabled, onMove, onSelect }: {
@@ -41,10 +42,7 @@ export function AirportDraggableMap({ point, approximate, precision, pointHint, 
       const instance = L.map(container.current, { scrollWheelZoom: true }).setView(view?.center ?? [-40.153, -71.344], view?.zoom ?? 14);
       map.current = instance;
       instance.on("click", (event) => select(event.latlng));
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        maxZoom: 19
-      }).addTo(instance);
+      agregarTeselas(L, instance);
       const pin = L.marker(instance.getCenter(), {
         draggable: true,
         title: "Arrastrá el marcador para ajustar el punto",

@@ -8,6 +8,7 @@ import { claveDeLugar } from "@/lib/booking/place-names";
 import { routeStopPoint } from "@/lib/booking/route-stops";
 import type { PickupPoint } from "@/lib/airport/pickup-zone";
 import { lugarDeTerminal } from "@/lib/booking/terminals";
+import { agregarTeselas } from "@/lib/maps/teselas";
 import { resolveMapPlace } from "@/lib/operations/route-map-places";
 import type { Locale } from "@/i18n/config";
 import styles from "./place-picker.module.css";
@@ -65,9 +66,7 @@ function StopDialog({ pointFor, linkFor, names, current, label, t, onClose, onCh
       if (cancelled || !canvas.current) return;
       // El diálogo puede cerrarse al elegir una parada mientras la rueda todavía está ampliando.
       map = L.map(canvas.current, { scrollWheelZoom: true, zoomAnimation: false });
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19
-      }).addTo(map);
+      agregarTeselas(L, map);
       for (const pin of pins) {
         const text = document.createElement("span");
         text.textContent = pin.name;

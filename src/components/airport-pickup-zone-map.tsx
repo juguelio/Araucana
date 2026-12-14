@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { CircleMarker, LayerGroup, Map as LeafletMap } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { airportPickupLimits, type AirportCoverage, type PickupPoint } from "@/lib/airport/pickup-zone";
+import { agregarTeselas } from "@/lib/maps/teselas";
 import styles from "./airport-address-map.module.css";
 
 export function AirportPickupZoneMap({ coverage, point, onSelect, selectedRing, onMoveVertex, arrival = false }: {
@@ -31,10 +32,7 @@ export function AirportPickupZoneMap({ coverage, point, onSelect, selectedRing, 
       if (cancelled || !container.current) return;
       const instance = L.map(container.current, { scrollWheelZoom: true }).setView([-40.153, -71.344], 14);
       map.current = instance;
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-        maxZoom: 19
-      }).addTo(instance);
+      agregarTeselas(L, instance);
       shapes.current = L.layerGroup().addTo(instance);
       marker.current = L.circleMarker(instance.getCenter(), { radius: 7, color: "#0645ad", fillOpacity: 1 });
       instance.on("click", ({ latlng }) => selectOnMap([latlng.lat, latlng.lng]));
