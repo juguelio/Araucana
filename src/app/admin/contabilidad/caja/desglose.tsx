@@ -33,8 +33,8 @@ export function FilaDesplegada({ id, columnas, children }: { id: string; columna
   </tr>;
 }
 
-export function Matriz({ caja, resumen, enlace, plata, choferes, desplegado }: Props & {
-  caja?: DatosCaja["movimientosCaja"]; choferes: boolean; desplegado?: { grupo: string; contenido: ReactNode };
+export function Matriz({ caja, administrarCaja, resumen, enlace, plata, choferes, desplegado }: Props & {
+  administrarCaja: boolean; caja?: DatosCaja["movimientosCaja"]; choferes: boolean; desplegado?: { grupo: string; contenido: ReactNode };
 }) {
   const grupos = choferes ? resumen.porChofer : resumen.porServicio;
   const conductores = grupos.filter(g => g.tipo === "chofer");
@@ -91,7 +91,7 @@ export function Matriz({ caja, resumen, enlace, plata, choferes, desplegado }: P
         <th scope="col">Total cobrado</th>
       </tr></thead>
       <tbody>{grupos.map(fila)}
-        {!choferes && caja && <MovimientosCaja filas={caja} moneda={resumen.moneda} columnas={columnas} />}
+        {!choferes && caja && <MovimientosCaja filas={caja} administrar={administrarCaja} moneda={resumen.moneda} columnas={columnas} />}
       </tbody>
       <tfoot>{fila(resumen.total)}</tfoot>
     </table>

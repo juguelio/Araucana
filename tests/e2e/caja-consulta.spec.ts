@@ -491,6 +491,31 @@ test("movimientos manuales aparecen en Caja sin modificar las ventas", async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(tabla.getByText("Ingreso de prueba")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  const ingreso = await db.cashMovement.findFirstOrThrow({ where: { actorId: id + "0", reason: "Ingreso de prueba" } });
+  const fila = tabla.getByText("Ingreso de prueba", { exact: true }).locator("..");
+  await fila.getByRole("button", { name: "Editar" }).click();
+  const dialogo = page.getByRole("dialog");
+  await expect(dialogo.getByLabel("Importe")).toHaveValue("500,00");
+  await dialogo.getByLabel("Importe").fill("320,25");
+  await dialogo.getByLabel("Motivo").fill("Cambio corregido");
+  await dialogo.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(dialogo).toBeHidden();
+  const corregida = tabla.getByText("Cambio corregido", { exact: true }).locator("..");
+  await expect(corregida).toContainText("320,25");
+  await corregida.getByRole("button", { name: "Borrar" }).click();
+  await dialogo.getByRole("button", { name: "Cancelar" }).click();
+  await corregida.getByRole("button", { name: "Borrar" }).click();
+  await dialogo.getByRole("button", { name: "Confirmar borrado" }).click();
+  await expect(dialogo).toBeHidden();
+  await expect(corregida).toHaveCount(0);
+  expect(await db.cashMovement.findUnique({ where: { id: ingreso.id } })).toBeNull();
+  expect(await db.auditLog.findMany({ where: { entity: "CASH_MOVEMENT", entityId: ingreso.id }, orderBy: { createdAt: "asc" } })).toMatchObject([
+    { action: "CREATE" },
+    { action: "UPDATE", actorId: id + "0", changes: { amountCents: { before: 50000, after: 32025 } } },
+    { action: "DELETE", actorId: id + "0", changes: { reason: { before: "Cambio corregido", after: null } } }
+  ]);
+  expect(await resumen.innerText()).toBe(antes);
 });
 
 test("secretaría registra efectivo durante el turno de otra persona sin poder cerrarlo", async ({ page }) => {

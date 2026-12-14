@@ -311,3 +311,12 @@
   .manual summary { padding-inline: 14px; }
   .movimiento { padding: 8px 10px; }
 }
+
+.registro:has(.correcciones) { grid-template-columns: auto 1fr 1.5fr auto auto; align-items: center; }
+.correcciones { display: flex; gap: 12px; }
+.correcciones > button { border: 0; background: transparent; padding: 6px 0; cursor: pointer; color: var(--primary-deep); font: inherit; font-weight: 650; }
+.correcciones > button:last-of-type { color: #a32e27; }
+@container (max-width: 650px) {
+  .registro:has(.correcciones) { grid-template-columns: auto 1fr; }
+  .correcciones { grid-column: 2; }
+}

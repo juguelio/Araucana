@@ -1,14 +1,15 @@
 "use client";
 
 import { useId, useState } from "react";
+import { MovimientoForm } from "./movimiento-form";
 import type { DatosCaja } from "./data";
 import { cantidad, formatearImportes, Icono } from "./presentacion";
 import s from "./caja.module.css";
 
 const hora = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Salta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-export function MovimientosCaja({ filas, moneda, columnas }: {
-  filas: DatosCaja["movimientosCaja"]; moneda: string; columnas?: string[];
+export function MovimientosCaja({ filas, moneda, columnas, administrar = false }: {
+  filas: DatosCaja["movimientosCaja"]; moneda: string; columnas?: string[]; administrar?: boolean;
 }) {
   const [abierto, mostrar] = useState(false);
   const id = useId();
@@ -26,6 +27,7 @@ export function MovimientosCaja({ filas, moneda, columnas }: {
       <strong data-tipo={m.amountCents > 0 ? "Ingreso" : "Egreso"}>
         {m.amountCents > 0 ? "Ingreso +" : "Egreso "}{plata(m.amountCents)}
       </strong>
+      {administrar && <MovimientoForm movimiento={m} />}
     </div>)}
   </div>;
   if (!columnas) return <details className={s.manual}>

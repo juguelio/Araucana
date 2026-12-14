@@ -117,7 +117,7 @@ export default async function CajaPage({ searchParams }: {
           : <>
             <header className={s.cabecera}><h2>{titulo}</h2><span>Importes en {moneda}</span></header>
             {sinDatos && vista === "servicios" && <p className={s.vacio}>Sin movimientos en este día.</p>}
-            {vista === "medios" ? <Arqueo {...props} /> : <Matriz {...props} caja={datos.movimientosCaja} choferes={vista === "choferes"}
+            {vista === "medios" ? <Arqueo {...props} /> : <Matriz {...props} caja={datos.movimientosCaja} administrarCaja={isAdminRole(actor.role)} choferes={vista === "choferes"}
               desplegado={servicioDesplegado && { grupo: servicioDesplegado, contenido: detalleDesplegado }} />}
           </>}
       </section>

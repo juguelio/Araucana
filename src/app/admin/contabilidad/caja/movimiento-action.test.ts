@@ -1,14 +1,15 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { registrarMovimiento } from "./movimiento-action";
+import { corregirMovimiento, registrarMovimiento } from "./movimiento-action";
 
 const mocks = vi.hoisted(() => ({
+  admin: vi.fn(), update: vi.fn(), delete: vi.fn(), mes: vi.fn(),
   actor: { id: "u", name: "Flor", role: "SECRETARY" }, count: vi.fn(), create: vi.fn(), findUnique: vi.fn(), audit: vi.fn()
 }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: {
   $transaction: (run: (tx: unknown) => unknown) => run({ cashMovement: mocks, cashHandover: mocks })
 } }));
-vi.mock("@/lib/auth/admin", () => ({ getCurrentOfficeUserOrRedirect: () => mocks.actor }));
-vi.mock("@/lib/accounting/cierre", () => ({ assertMesAbierto: vi.fn() }));
+vi.mock("@/lib/auth/admin", () => ({ getCurrentOfficeUserOrRedirect: () => mocks.actor, getCurrentAdminOrRedirect: mocks.admin }));
+vi.mock("@/lib/accounting/cierre", () => ({ assertMesAbierto: mocks.mes }));
 vi.mock("@/lib/audit/record", () => ({ recordAudit: mocks.audit }));
 vi.mock("@/lib/booking/admin-filters", () => ({ argentinaDateKey: () => "2026-12-14" }));
 vi.mock("./responsable", () => ({ bloquearCaja: vi.fn() }));
@@ -49,4 +50,57 @@ it.each(["SECRETARY", "ADMIN", "SUPERADMIN"])("identifica al %s que opera durant
   mocks.count.mockResolvedValueOnce(1);
   expect(await movimiento()).toBeTruthy();
   expect(mocks.create).toHaveBeenCalledOnce();
+});
+
+const original = {
+  id: crypto.randomUUID(), actorId: "s", actorName: "Vale", createdAt: new Date("2026-12-14T16:00Z"),
+  currency: "USD", amountCents: -1500, reason: "Retiro"
+};
+const admin = { id: "a", role: "ADMIN", name: "Ana" };
+
+function corregir(accion: "editar" | "borrar", importe = "100,50") {
+  const form = new FormData();
+  for (const [key, value] of Object.entries({ importe, tipo: "Ingreso", currency: "ARS", reason: "Cambio" })) form.set(key, value);
+  return corregirMovimiento(original, accion, form);
+}
+
+it("corrige el tipo, importe, moneda y motivo sin cambiar el autor ni la fecha", async () => {
+  mocks.admin.mockResolvedValue(admin);
+  mocks.findUnique.mockResolvedValue(original);
+  expect(await corregir("editar")).toBe("");
+  expect(mocks.update).toHaveBeenCalledWith({ where: { id: original.id }, data: { amountCents: 10050, currency: "ARS", reason: "Cambio" } });
+  expect(mocks.audit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+    actor: admin, action: "UPDATE", entityId: original.id, changes: {
+      amountCents: { before: -1500, after: 10050 }, currency: { before: "USD", after: "ARS" },
+      reason: { before: "Retiro", after: "Cambio" }
+    }
+  }));
+});
+
+it("conserva en auditoría el movimiento borrado y quién lo borró", async () => {
+  mocks.admin.mockResolvedValue(admin);
+  mocks.findUnique.mockResolvedValue(original);
+  expect(await corregir("borrar")).toBe("");
+  expect(mocks.delete).toHaveBeenCalledWith({ where: { id: original.id } });
+  expect(mocks.audit.mock.calls[0][1]).toMatchObject({
+    actor: admin, action: "DELETE", entity: "CASH_MOVEMENT", entityId: original.id,
+    changes: { actorName: { before: "Vale", after: null }, amountCents: { before: -1500, after: null },
+      reason: { before: "Retiro", after: null }, currency: { before: "USD", after: null } }
+  });
+});
+
+it.each(["editar", "borrar"] as const)("impide %s sin permisos, con datos desactualizados, entrega pendiente o mes cerrado", async accion => {
+  mocks.admin.mockRejectedValueOnce(new Error("Sin permiso")).mockResolvedValue(admin);
+  await expect(corregir(accion)).rejects.toThrow("Sin permiso");
+  expect(mocks.findUnique).not.toHaveBeenCalled();
+  mocks.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ ...original, reason: "Otro" }).mockResolvedValue(original);
+  expect(await corregir(accion)).toContain("cambió");
+  expect(await corregir(accion)).toContain("cambió");
+  mocks.count.mockResolvedValueOnce(1);
+  expect(await corregir(accion)).toContain("entrega pendiente");
+  mocks.mes.mockRejectedValueOnce(new Error("Mes cerrado"));
+  await expect(corregir(accion)).rejects.toThrow("Mes cerrado");
+  expect(mocks.update).not.toHaveBeenCalled();
+  expect(mocks.delete).not.toHaveBeenCalled();
+  expect(mocks.audit).not.toHaveBeenCalled();
 });
