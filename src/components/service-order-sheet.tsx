@@ -6,6 +6,7 @@ import {
   bloqueSinNaveAsignada,
   blockTimeLabel,
   fechaDeLaOrden,
+  FILAS_LIBRES_PARA_ANOTAR,
   FILAS_PARA_VENTA_MANUAL,
   horaEnSalta,
   inicioDeRecorrida,
@@ -84,6 +85,9 @@ function ServiceOrderSheet({ date, blocks, variante, oficina, documentoSuelto, e
           const token = enlaceDeCobro && block.vehicle?.assignmentId === enlaceDeCobro.assignmentId &&
             block.vehicle?.driverId === enlaceDeCobro.driverId ? enlaceDeCobro.token : null;
           const filas = block.passengers.map(p => filaDePasajero(p, date, conAcciones, token));
+          const filasEnBlanco = block.passengers.length
+            ? (block.direction === "ARRIVAL" ? FILAS_LIBRES_PARA_ANOTAR : 0)
+            : (block.vehicle ? FILAS_PARA_VENTA_MANUAL : 0);
           const inicio = inicioDeRecorrida(block);
           const pasajeros = lugaresDeLaOrden(block);
           return (
@@ -136,9 +140,9 @@ function ServiceOrderSheet({ date, blocks, variante, oficina, documentoSuelto, e
                   ))}
                 </tbody>
               )}
-              {block.vehicle && !block.passengers.length && (
+              {filasEnBlanco > 0 && (
                 <tbody className="orden-ventas-manuales" aria-label="Ventas para completar a mano">
-                  {Array.from({ length: FILAS_PARA_VENTA_MANUAL }, (_, fila) => (
+                  {Array.from({ length: filasEnBlanco }, (_, fila) => (
                     <tr key={fila}>
                       {SERVICE_ORDER_COLUMNS.map(columna => <td key={columna} data-columna={columna} />)}
                       {conAcciones && <td className="no-print" />}

@@ -324,6 +324,16 @@ test("los arribos siguen saliendo del aeropuerto", async ({ page }) => {
   try {
     await abrir(page);
     const b = orden(page, naves.b.name);
+    await expect(b.locator("tbody tr[data-codigo]")).not.toHaveCount(0);
+    await b.getByRole("button", { name: "Imprimir", exact: true }).click();
+    const preview = page.getByRole("dialog", { name: "Vista previa de impresión" });
+    const libres = preview.locator(".orden-ventas-manuales tr:visible");
+    await expect(libres).toHaveCount(2);
+    await expect(libres).toHaveText(["", ""]);
+    await preview.press("Escape");
+    await page.emulateMedia({ media: "print" });
+    await expect(page.locator(".orden-ventas-manuales tr:visible")).toHaveCount(4);
+    await page.emulateMedia({ media: "screen" });
     await b.getByRole("button", { name: "Visualizar recorrido" }).click();
     await expect(b.locator(".recorrido-mapa-aeropuerto")).toHaveAttribute("title", "Aeropuerto Chapelco (inicio del recorrido)");
     await expect(b.locator(".recorrido-mapa-oficina")).toHaveCount(0);
