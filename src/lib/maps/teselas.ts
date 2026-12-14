@@ -9,7 +9,9 @@ import type { Map as Mapa, TileLayer } from "leaflet";
  * La atribución obligatoria tampoco se cumple sólo con el cartel: hace falta un proveedor que acepte
  * que una app pida sus teselas.
  *
- * El valor por defecto es CARTO, que sirve teselas por HTTPS sin clave. Si mañana se contrata un
+ * El valor por defecto es Esri (World Street Map), que responde sin clave. **No usar CARTO**: su capa
+ * `light_all` pasó a exigir clave y, sin ella, devuelve mosaicos en blanco con un «API KEY REQUIRED»
+ * repetido encima (lo comprobamos en el navegador; el mapa queda tapado de agua). Si mañana se contrata un
  * proveedor con clave o se montan teselas propias, se cambia por variables de entorno y **no hay que
  * tocar ningún componente**:
  *
@@ -20,11 +22,12 @@ import type { Map as Mapa, TileLayer } from "leaflet";
  * así que cambiarlas pide un deploy nuevo (no alcanza con reiniciar el proceso).
  */
 export const TESELAS = {
-  url: process.env.NEXT_PUBLIC_MAP_TILES_URL?.trim() || "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
+  url: process.env.NEXT_PUBLIC_MAP_TILES_URL?.trim()
+    || "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
   attribution: process.env.NEXT_PUBLIC_MAP_TILES_ATTRIBUTION?.trim()
-    || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    || 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> — Source: Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   maxZoom: 19,
-  /** CARTO reparte entre a-d; si el proveedor no usa `{s}`, el parámetro no molesta. */
+  /** Si el proveedor reparte entre subdominios con `{s}`; si no lo usa, el parámetro no molesta. */
   subdomains: "abcd"
 } as const;
 

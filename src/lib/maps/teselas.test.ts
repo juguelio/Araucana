@@ -19,6 +19,11 @@ describe("teselas de los mapas", () => {
     expect(TESELAS.url).not.toMatch(/openstreetmap/i);
   });
 
+  it("no usa un proveedor que exija clave", () => {
+    // CARTO pasó a exigir apikey: sin ella devuelve mosaicos en blanco con «API KEY REQUIRED» encima.
+    expect(TESELAS.url).not.toMatch(/cartocdn|carto\.com/i);
+  });
+
   it("no deja ningún componente pidiendo teselas de OpenStreetMap a mano", () => {
     const culpables = archivosDeFuente(join(process.cwd(), "src"))
       // Con esquema: así no matchea el comentario de este módulo, que explica por qué no se usa.
