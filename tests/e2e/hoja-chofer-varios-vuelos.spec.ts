@@ -107,16 +107,17 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("incluye los cuatro vuelos asignados aunque un OUT y un IN estén vacíos", async ({ page }) => {
-  await page.goto(`/admin/aeropuerto?date=${day}`);
-  const jornada = page.locator("#por-chofer li.aero-jornada").filter({ hasText: `Sprinter ${suffix}` });
-  await expect(jornada).toContainText(`Chofer ${suffix}`);
-  await expect(jornada.locator(".aero-jornada-tramos li")).toHaveCount(4);
+  await page.goto(`/admin/aeropuerto?date=${day}&agrupar=chofer`);
+  const jornada = page.locator(`details[aria-label="Chofer ${suffix}"]`);
+  await expect(jornada.locator(".flight-card")).toHaveCount(4);
   for (const vuelo of [vuelos[1], vuelos[3]]) {
-    await expect(jornada).toContainText(`${vuelo.number} · 0 pasajeros`);
-    await expect(page.locator(`#vuelo-${vuelo.id}`).getByRole("button", { name: `Hoja del chofer del ${vuelo.number}` })).toBeVisible();
+    const card = jornada.locator(`#vuelo-${vuelo.id}`);
+    await expect(card.locator(".flight-pax strong")).toHaveText("0");
+    await expect(card.getByRole("button", { name: `Hoja del chofer del ${vuelo.number}` })).toBeVisible();
   }
-  const href = await jornada.getByRole("link", { name: "Hoja IN/OUT" }).getAttribute("href");
+  const href = await jornada.getByRole("link", { name: /Imprimir IN\/OUT/ }).getAttribute("href");
   await page.goto(href!);
+  await page.getByRole("dialog", { name: "Vista previa de impresión" }).getByRole("button", { name: "Cerrar" }).click();
   await page.emulateMedia({ media: "print" });
   const ordenes = page.locator("section.orden-bloque:visible");
   await expect(ordenes).toHaveCount(4);
@@ -313,38 +314,35 @@ test("en una recorrida con dos trafics, la hoja del chofer se elige por combi", 
   await expect(orden).toContainText(segundo.number);
 });
 
-test("«Por chofer» muestra el día de cada trafic, le suma el IN y abre su hoja IN/OUT", async ({ page, context }) => {
+test("«Por chofer» permite asignar una nave al IN y abrir la hoja IN/OUT", async ({ page }) => {
+  const nombre = `Chofer Lago ${suffix}`;
+  const lago = await db.user.create({ data: { email: `lago-${suffix}@example.com`, name: nombre, role: "DRIVER", isActive: true } });
+  await db.airportVehicleAssignment.updateMany({ where: { flightId: recorrida[1].id }, data: { driverId: lago.id } });
   await page.goto(`/admin/aeropuerto?date=${day}`);
-  const seccion = page.locator("#por-chofer");
-  const lago = seccion.locator("li.aero-jornada").filter({ hasText: `Trafic Lago ${suffix}` });
-  await expect(lago).toContainText(`OUT`);
-  await expect(lago).toContainText(`${recorrida[0].number} + ${recorrida[1].number}`);
-  await expect(lago).toContainText("sin IN después");
-
-  await lago.getByRole("button", { name: `Asignar IN a Trafic Lago ${suffix}` }).click();
-  const asignar = page.getByRole("dialog", { name: `Trafic Lago ${suffix}` });
-  await asignar.getByLabel(`IN para Trafic Lago ${suffix}`).selectOption(arribo.id);
-  await asignar.getByRole("button", { name: "Asignar IN", exact: true }).click();
+  await expect(page.getByText("Recorridas por combi")).toHaveCount(0);
+  await page.getByRole("link", { name: "Por chofer", exact: true }).click();
+  const grupo = page.locator(`details[aria-label="${nombre}"]`);
+  await expect(grupo.locator(".flight-card")).toHaveCount(2);
+  await expect(page.getByText("Recorridas por combi")).toHaveCount(0);
+  await grupo.getByRole("button", { name: `Asignar nave · ${nombre}` }).click();
+  const asignar = page.getByRole("dialog", { name: nombre });
+  await asignar.getByRole("combobox", { name: "Vuelo" }).selectOption(arribo.id);
+  await expect(asignar.locator(".flota-resumen")).toContainText(`Trafic Lago ${suffix}`);
+  await expect(asignar.locator(".flota-resumen")).toContainText(nombre);
+  await asignar.getByRole("button", { name: "Asignar", exact: true }).click();
   await expect(page.getByText("Combi asignada al vuelo.")).toBeVisible();
-  const lagoDespues = page.locator("#por-chofer li.aero-jornada").filter({ hasText: `Trafic Lago ${suffix}` });
-  await expect(lagoDespues).toContainText(`IN 22:40 · ${arribo.number} · 3 pasajeros`);
-  await expect(lagoDespues).not.toContainText("sin IN después");
-  await page.locator("#por-chofer").screenshot({ path: "/tmp/araucana-por-chofer.png" });
-
-  await context.addInitScript(() => { window.print = () => {}; });
-  const [hoja] = await Promise.all([context.waitForEvent("page"), lagoDespues.getByRole("link", { name: "Hoja IN/OUT" }).click()]);
-  await hoja.waitForLoadState();
-  // La orden OUT de esa trafic (con gente de los dos vuelos) y después su IN.
-  await expect(hoja.locator("section.orden-bloque")).toHaveCount(2);
-  await expect(hoja.locator("section.orden-bloque").nth(0)).toContainText(`Trafic Lago ${suffix}`);
-  await expect(hoja.locator("section.orden-bloque").nth(0)).toContainText(recorrida[0].number);
-  await expect(hoja.locator("section.orden-bloque").nth(1)).toContainText(`Ivo ${suffix}`);
-  await expect(hoja.locator("section.orden-bloque").nth(0).locator(".orden-pasajeros:visible > span"))
-    .toHaveText(["Pasajeros OUT 8"]);
-  await expect(hoja.locator("section.orden-bloque").nth(1).locator(".orden-pasajeros:visible > span"))
-    .toHaveText(["Pasajeros IN 3"]);
-  await hoja.getByRole("button", { name: "Imprimir las 2 órdenes" }).click();
+  await expect(asignar).toHaveCount(0);
+  await expect(grupo).toContainText(arribo.number);
+  await expect(page).toHaveURL(/agrupar=chofer/);
+  const [hoja] = await Promise.all([page.waitForEvent("popup"), grupo.getByRole("link", { name: /Imprimir IN\/OUT/ }).click()]);
   const preview = hoja.getByRole("dialog", { name: "Vista previa de impresión" });
+  const ordenes = preview.locator("section.orden-bloque");
+  await expect(ordenes).toHaveCount(2);
+  await expect(ordenes.nth(0)).toContainText(`Trafic Lago ${suffix}`);
+  await expect(ordenes.nth(0)).toContainText(recorrida[0].number);
+  await expect(ordenes.nth(1)).toContainText(`Ivo ${suffix}`);
+  await expect(ordenes.nth(0).locator(".orden-pasajeros:visible > span")).toHaveText(["Pasajeros OUT 8"]);
+  await expect(ordenes.nth(1).locator(".orden-pasajeros:visible > span")).toHaveText(["Pasajeros IN 3"]);
   await expect(preview.locator(".driver-print-sheet")).toHaveCount(1);
   await expect(preview.locator(".orden-bloque")).toHaveCount(2);
   const pdf = await hoja.pdf({ preferCSSPageSize: true });
@@ -397,7 +395,11 @@ test("agrupa los vuelos por chofer en Día y Mes y mantiene la vista al cerrar e
   await page.getByRole("link", { name: "Mes", exact: true }).click();
   const fila = page.getByRole("row").filter({ hasText: `Chofer ${suffix}` });
   await expect(fila).toContainText("4 vuelos en el mes");
-  await fila.getByRole("link", { name: new RegExp(vuelos[0].number) }).click();
+  await fila.getByRole("link", { name: `Asignar nave al ${vuelos[0].number}`, exact: false }).click();
+  await expect(page.getByRole("dialog").locator(".flota-selector").last()).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Cerrar", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await fila.getByRole("link", { name: new RegExp(`OUT · ${vuelos[0].number}`) }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText(vuelos[0].number);
   await dialog.getByRole("link", { name: "Editar vuelo" }).click();
@@ -432,4 +434,28 @@ test("Imprimir IN/OUT del chofer incluye sólo sus órdenes de aeropuerto en Dí
   await hoja.close();
   await page.getByRole("link", { name: "Mes", exact: true }).click();
   await expect(page.locator(".airport-month").getByRole("link", { name: `Imprimir IN/OUT de Chofer ${suffix} · 09/04/2031` })).toHaveAttribute("href", href!);
+});
+
+test("Por día mantiene visibles en gris los arribos y las partidas pasados", async ({ page }) => {
+  const fecha = "2025-02-03";
+  const nave = await db.vehicle.create({ data: { name: `Sprinter 15 ${suffix}` } });
+  const pasados = await Promise.all([
+    { number: "JA3183", direction: "ARRIVAL", status: "LANDED", hora: "09:58" },
+    { number: "JA3182", direction: "DEPARTURE", status: "EN_ROUTE", hora: "11:15" }
+  ].map(({ hora, ...vuelo }) => db.flight.create({ data: {
+    ...vuelo, airline: "JA", origin: vuelo.direction === "ARRIVAL" ? "Ezeiza" : "Chapelco",
+    source: "MANUAL", scheduledAt: new Date(`${fecha}T${hora}:00-03:00`),
+    assignments: { create: { vehicleId: nave.id, driverId } }
+  } })));
+  await page.goto(`/admin/aeropuerto?date=${fecha}`);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator(".flights-board details:has(.flight-card)")).toHaveCount(0);
+    for (const vuelo of pasados) {
+      const card = page.locator(`#vuelo-${vuelo.id}`);
+      await expect(card).toBeVisible();
+      await expect(card).toHaveCSS("filter", "grayscale(1)");
+      await expect(card.getByRole("button", { name: `Hoja del chofer del ${vuelo.number}` })).toBeVisible();
+    }
+  }
 });

@@ -4,7 +4,6 @@ import { esHorarioPublicado, flightEvidenceWarning, flightSourceLabel, reliableE
 import { aeropuertoLabel, extremoDelVuelo } from "@/lib/airport/airports";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
-import { DriverSheetLabel } from "@/components/driver-sheet-label";
 import { AirlineBadge } from "@/components/airline-badge";
 import { airlineName } from "@/lib/airport/airlines";
 import { combisSugeridas, pasajerosOcupados } from "@/lib/airport/booking";
@@ -19,7 +18,8 @@ import { getCurrentReservationsUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import type { Prisma } from "@prisma/client";
 import { asegurarVuelosRealesDelDia } from "@/lib/airport/freshness";
-import { assignVehicleAction, saveArrivalGroupAction, savePickupStartAction } from "./actions";
+import { AsignarNaveChofer } from "./asignar-nave-chofer";
+import { saveArrivalGroupAction, savePickupStartAction } from "./actions";
 import { ReservarVuelo } from "./reservar-vuelo";
 import { ImprimirInOut, VistasAeropuerto } from "./vistas";
 import { DriverGroup } from "@/components/service-agenda/driver-group";
@@ -29,10 +29,6 @@ import { fechaDeLaOrden } from "@/lib/airport/service-order";
 import { HojaDelChoferModal, type OrdenParaLaHoja } from "./hoja-del-chofer-modal";
 import { getAirportServiceOrder } from "@/lib/airport/service-order-data";
 import { lugaresDeLaOrden, naveDeLaOrden, referenciaDeLaOrden } from "@/lib/airport/service-order";
-import { jornadasPorCombi } from "@/lib/airport/driver-day";
-import { hojaDeOrdenesHref } from "@/lib/airport/flight-selection";
-import { SelectorNaveYChofer } from "@/components/asignar-flota/selector-nave-chofer";
-import { FleetAssignmentForm } from "../fleet-assignment-form";
 import { CombiDelVueloModal, combisCortas, combisDelVuelo, INCLUDE_COMBIS_DEL_VUELO, opcionesDeCombi, vueloDeLaRecorrida } from "./combi-modal";
 import { RowModal } from "../reservas/row-modal";
 import { VUELOS_QUE_NO_SE_OFRECEN } from "@/lib/airport/offered-flights";
@@ -171,8 +167,6 @@ export default async function AirportPage({ searchParams }: PageProps) {
   // Las órdenes del día tal como las imprime la hoja del chofer: una por vuelo, o una por combi en las
   // recorridas que salen con varias (con gente de todos sus vuelos). Es lo que lista «Hoja del chofer».
   const { blocks: bloquesDelDia } = await getAirportServiceOrder(fecha);
-  const jornadas = jornadasPorCombi(bloquesDelDia);
-  const arribosParaElIn = vuelosDelTablero.filter((vuelo) => vuelo.direction === "ARRIVAL" && !["CANCELLED", "DIVERTED"].includes(vuelo.status));
   const ordenesParaLaHoja: OrdenParaLaHoja[] = bloquesDelDia
     .filter((block) => block.flightId)
     .map((block) => ({
@@ -214,12 +208,16 @@ export default async function AirportPage({ searchParams }: PageProps) {
     new Map([[fecha, [...vuelosDelTablero].sort((a, b) => +horaEfectivaDelVuelo(a) - +horaEfectivaDelVuelo(b))]]),
     vuelo => visibles.includes(vuelo)
   ) : [];
+  const vuelosParaAsignar = porChofer ? visibles
+    .filter(v => !["CANCELLED", "DIVERTED"].includes(v.status))
+    .map(v => ({
+      id: v.id,
+      label: `${horarioVisibleDelVuelo(v)} · ${v.direction === "ARRIVAL" ? "IN" : "OUT"} · ${v.number}`
+    })) : [];
   const pasados = new Set(porChofer ? separarVuelosDelTablero(visibles, ahora).terminados : []);
   const grupo = porChofer && <input type="hidden" name="agrupar" value="chofer" />;
 
-  // La tarjeta se usa dos veces: arriba lo que sigue en juego y abajo, plegado y en gris, lo que
-  // ya pasó. Es la misma tarjeta —con pasajeros, combi y hoja del chofer— porque el operador
-  // todavía tiene que poder abrirla.
+  // Los vuelos pasados conservan las mismas acciones que los próximos.
   const tarjeta = (v: VueloDelDia, pasado = false, primera = true, navesDelChofer?: string) => {
     const snapshot = { status: v.status, scheduledAt: v.scheduledAt, estimatedAt: reliableEstimate(v) };
     const evidenceWarning = flightEvidenceWarning(v, ahora);
@@ -316,8 +314,8 @@ export default async function AirportPage({ searchParams }: PageProps) {
             cupo={cupo}
             paso={primera && !pasado && params?.naves === v.id ? { listoHref: filteredPath } : undefined}
             fleetReturn={porChofer ? filteredPath + (primera && params?.naves === v.id ? "&naves=" + v.id : "") : undefined}
-            trigger={pedidoRefuerzo ? "Asignar refuerzo" : navesDelChofer ?? textoCombi}
-            triggerLabel={pedidoRefuerzo ? `Asignar refuerzo a la recorrida del ${v.number}` : accionCombi}
+            trigger={pedidoRefuerzo ? "Asignar refuerzo" : porChofer && !recorridaDelVuelo.assignments.length ? "Asignar nave" : navesDelChofer ?? textoCombi}
+            triggerLabel={pedidoRefuerzo ? `Asignar refuerzo a la recorrida del ${v.number}` : porChofer ? `Asignar nave al ${v.number} · ${textoCombi}` : accionCombi}
             triggerClassName={`pill pill-combi aero-combi-boton${pedidoRefuerzo ? " pill-alerta" : recorridaDelVuelo.assignments.length ? " aero-combi-ok" : ocupados > 0 ? " pill-alerta" : " aero-combi-vacia"}`}
           />
           <span className="muted flight-info-origen" title={ciudad}>{ciudad}</span>
@@ -470,15 +468,24 @@ export default async function AirportPage({ searchParams }: PageProps) {
         </section>
       ) : porChofer ? (
         <div className="aero-tablero">
-          {choferesDelDia.map(({ clave, nombre, total, dias }) => (
-            <DriverGroup key={clave} name={nombre} unassigned={clave === "sin-chofer"} count={`${total} ${total === 1 ? "vuelo" : "vuelos"}`}
-              action={bloquesDelDia.some(b => b.vehicle?.driverId === clave) && <ImprimirInOut chofer={{ clave, nombre }} fecha={fecha} />}>
+          {choferesDelDia.map(({ clave, nombre, total, dias }) => {
+            const sinChofer = clave === "sin-chofer";
+            const filas = dias.get(fecha) ?? [];
+            const ordenes = bloquesDelDia.filter(b => b.vehicle?.driverId === clave);
+            const navesDelDia = new Set(ordenes.flatMap(b => b.vehicle && !b.privateOrderId ? [b.vehicle.vehicleId] : []));
+            const opciones = sinChofer ? vuelosParaAsignar.filter(v => filas.some(f => f.flight.id === v.id)) : vuelosParaAsignar;
+            return <DriverGroup key={clave} name={nombre} unassigned={sinChofer} count={`${total} ${total === 1 ? "vuelo" : "vuelos"}`}
+              action={<span className="aero-acciones-chofer">
+                <AsignarNaveChofer nombre={nombre} choferId={sinChofer ? undefined : clave}
+                  naveId={navesDelDia.size === 1 ? [...navesDelDia][0] : undefined} vuelos={opciones} />
+                {ordenes.length > 0 && <ImprimirInOut chofer={{ clave, nombre }} fecha={fecha} />}
+              </span>}>
               <div className="flights-list aero-vuelos-chofer">
-                {dias.get(fecha)?.map(({ flight, units, first }) =>
+                {filas.map(({ flight, units, first }) =>
                   tarjeta(flight, pasados.has(flight), first, units.map(u => u.vehicle).join(" + ")))}
               </div>
-            </DriverGroup>
-          ))}
+            </DriverGroup>;
+          })}
         </div>
       ) : (
         <div className="flights-board aero-tablero">
@@ -489,7 +496,6 @@ export default async function AirportPage({ searchParams }: PageProps) {
           // que no tiene ninguno. Lo que sigue en juego arriba (el más cercano primero) y lo que ya
           // pasó abajo, en gris; las proyecciones, por horario, después de lo que está en juego.
           const { enJuego, terminados, porVerificar, proyectados } = separarVuelosDelTablero(lista, ahora);
-          // Un vuelo que ya pasó pero tuvo demora o cancelación no se esconde: el bloque arranca abierto.
           const terminadosSinConfirmar = terminados.filter(
             (v) => v.status !== "LANDED" && !(v.direction === "DEPARTURE" && v.status === "EN_ROUTE")
           ).length;
@@ -513,80 +519,22 @@ export default async function AirportPage({ searchParams }: PageProps) {
                 </section>
               ) : null}
               {terminados.length ? (
-                <details className="flights-pasados" open={pasadosConImprevisto}>
-                  <summary>
+                <section className="flights-pasados">
+                  <h3>
                     {terminados.length} {terminados.length === 1 ? "vuelo pasado" : "vuelos pasados"}
                     {terminadosSinConfirmar ? ` · ${terminadosSinConfirmar} sin confirmar` : ""}
                     {pasadosConImprevisto ? " · con imprevisto" : ""}
-                  </summary>
+                  </h3>
                   <div className="flights-list">
                     {terminados.map((v) => tarjeta(v, true))}
                   </div>
-                </details>
+                </section>
               ) : null}
             </section>
           );
         })}
         </div>
       )}
-
-      {jornadas.length ? (
-        // El día de cada combi: sus OUT (recorridas de partidas) y sus IN (arribos), en orden. El IN se
-        // empareja asignándole la misma combi al arribo; la hoja IN/OUT imprime las órdenes juntas.
-        <section className="plain-card admin-section aero-por-chofer" id="por-chofer">
-          <h2>Recorridas por combi</h2>
-          <p className="muted">
-            Cada combi con lo que hace en el día: sus OUT (partidas) y sus IN (arribos). Para sumarle el IN que hace
-            después de dejar a la gente en el aeropuerto, elegí el arribo: se le asigna la misma combi con el mismo chofer.
-          </p>
-          <ul className="aero-jornadas">
-            {jornadas.map((jornada) => {
-              const propios = new Set(jornada.tramos.flatMap((tramo) => tramo.flightIds));
-              const arribos = arribosParaElIn.filter((vuelo) => !propios.has(vuelo.id));
-              return (
-                <li key={jornada.vehicleId} className="aero-jornada">
-                  <div className="aero-jornada-combi">
-                    <strong>{jornada.nave}</strong>
-                    <span className="muted">{jornada.choferes.length ? jornada.choferes.join(" / ") : "sin chofer"}</span>
-                  </div>
-                  <ol className="aero-jornada-tramos">
-                    {jornada.tramos.map((tramo) => (
-                      <li key={`${tramo.orden.flight}~${tramo.orden.vehicle ?? ""}`} data-sentido={tramo.direction === "DEPARTURE" ? "out" : "in"}>
-                        <strong>{tramo.direction === "DEPARTURE" ? "OUT" : "IN"} {hhmm(tramo.hora)}</strong> · {tramo.vuelos} ·{" "}
-                        {tramo.pasajeros} {tramo.pasajeros === 1 ? "pasajero" : "pasajeros"}
-                      </li>
-                    ))}
-                    {jornada.sinIn ? <li className="aero-jornada-falta">sin IN después</li> : null}
-                  </ol>
-                  <div className="aero-jornada-acciones">
-                    <a className="button" href={hojaDeOrdenesHref(fecha, jornada.tramos.map((tramo) => tramo.orden))} target="_blank" rel="noreferrer">
-                      <DriverSheetLabel>{new Set(jornada.tramos.map((tramo) => tramo.direction)).size > 1 ? "Hoja IN/OUT" : "Hoja del chofer"}</DriverSheetLabel>
-                    </a>
-                    {arribos.length ? (
-                      <RowModal trigger="Asignar IN" triggerLabel={`Asignar IN a ${jornada.nave}`} triggerClassName="ghost-button"
-                        modalClassName="asignar-flota-modal" title={jornada.nave} eyebrow="Asignar nave y chofer" closeKey={params?.notice}>
-                      <FleetAssignmentForm action={assignVehicleAction}>
-                        {porChofer && <>
-                          <input type="hidden" name="volver" value="tablero" />
-                          <input type="hidden" name="fleetReturn" value={filteredPath} />
-                        </>}
-                        <select name="flightId" aria-label={`IN para ${jornada.nave}`} defaultValue="">
-                          <option value="" disabled>Sumar IN…</option>
-                          {arribos.map((vuelo) => (
-                            <option key={vuelo.id} value={vuelo.id}>{vuelo.number} · llega {horarioVisibleDelVuelo(vuelo)}</option>
-                          ))}
-                        </select>
-                        <SelectorNaveYChofer servicio="el arribo" naves={naves} choferes={choferes}
-                          naveActual={jornada.vehicleId} choferActual={jornada.choferId ?? ""} allowUnchanged boton="Asignar IN" />
-                      </FleetAssignmentForm></RowModal>
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
 
       {reservasFantasma > 0 ? (
         <div className="flights-aviso">

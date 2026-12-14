@@ -7,6 +7,7 @@ type Assignment = {
   vehicle: { name: string };
   privateReservationId: string | null;
 };
+type Unit = Pick<Assignment, "driverId" | "driver" | "privateReservationId"> & { vehicleId: string | null; vehicle: string };
 type Flight = {
   id: string;
   pickupGroupId: string | null;
@@ -29,12 +30,12 @@ export function vuelosPorChofer<T extends Flight>(days: Map<string, T[]>, visibl
       for (const a of shared.get(flight.pickupGroupId ?? "") ?? []) {
         if (!assignments.has(a.vehicleId)) assignments.set(a.vehicleId, a);
       }
-      const units = Array.from(assignments.values(), a => ({
-        driverId: a.driverId, driver: a.driver, vehicle: a.vehicle.name, privateReservationId: a.privateReservationId
+      const units: Unit[] = Array.from(assignments.values(), a => ({
+        driverId: a.driverId, driver: a.driver, vehicleId: a.vehicleId, vehicle: a.vehicle.name, privateReservationId: a.privateReservationId
       }));
       const pending = flight.reservations.some(r => r.reservation.status !== "CANCELLED" &&
         !units.some(u => u.privateReservationId === (r.isPrivate ? r.reservationId : null)));
-      if (!units.length || pending) units.push({ driverId: null, driver: null, vehicle: "Sin nave asignada", privateReservationId: null });
+      if (!units.length || pending) units.push({ driverId: null, driver: null, vehicleId: null, vehicle: "Sin nave asignada", privateReservationId: null });
       return { flight, units, first: false };
     });
     return [date, rows] as const;

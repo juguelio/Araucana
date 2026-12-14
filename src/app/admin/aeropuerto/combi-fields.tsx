@@ -18,7 +18,8 @@ type Vuelo = ReturnType<typeof vueloParaSelector>;
 type Chofer = { id: string; name: string | null; email: string };
 export const nombreDeChofer = (chofer: { name: string | null; email: string }) => chofer.name?.trim() || chofer.email;
 
-export function CombiDelVueloModal({ vuelo, naves, choferes, trigger, triggerLabel, triggerClassName, resetKey, volverAOrden, recorrida = [], paso, ocupacion = [], cupo, fieldsOnly, fleetReturn, privateId }: {
+export function CombiDelVueloModal({ vuelo, naves, choferes, trigger, triggerLabel, triggerClassName, resetKey, volverAOrden, recorrida = [], paso, ocupacion = [], cupo, fieldsOnly, fleetReturn, privateId, initialDriverId, initialVehicleId }: {
+  initialDriverId?: string; initialVehicleId?: string;
   fieldsOnly?: boolean; privateId?: string;
   fleetReturn?: string;
   vuelo: Vuelo;
@@ -41,6 +42,11 @@ export function CombiDelVueloModal({ vuelo, naves, choferes, trigger, triggerLab
   ocupacion?: Ocupacion[];
   cupo?: { ocupados: number; capacidad: number; lugaresAsignados: number; naves: number; faltan?: number };
 }) {
+  // Sugerir la nave del chofer sólo al agregar otro vuelo, sin duplicar su asignación actual.
+  const choferInicial = choferes.find(c => c.id === initialDriverId)?.id;
+  const nuevaVuelta = choferInicial && !vuelo.assignments.some(a => a.driverId === choferInicial);
+  const naveInicial = nuevaVuelta && !vuelo.assignments.some(a => a.vehicleId === initialVehicleId)
+    ? naves.find(n => n.id === initialVehicleId)?.id : undefined;
   const compartidas = vuelo.assignments.filter(a => !a.privateReservationId);
   const privadas = vuelo.reservations.filter(r => r.flightId === vuelo.id && r.isPrivate && r.reservation.status !== "CANCELLED");
   const gruposPrivados = privadas.filter(r => !privateId || r.reservationId === privateId).map(r => ({
@@ -91,7 +97,7 @@ export function CombiDelVueloModal({ vuelo, naves, choferes, trigger, triggerLab
               <details className="aero-editar-nave"><summary>Cambiar chofer</summary>
                 <FleetAssignmentForm action={assignVehicleAction}>
                   <input type="hidden" name="flightId" value={vuelo.id} />{volver}
-                  <SelectorNaveYChofer servicio={tituloDeNave(a.vehicle)} naveActual={a.vehicle.id} choferActual={a.driver?.id}
+                  <SelectorNaveYChofer servicio={tituloDeNave(a.vehicle)} naveActual={a.vehicle.id} choferActual={a.driver?.id} initialChofer={choferInicial}
                     naves={[{ ...a.vehicle, seats: butacasParaAeropuerto(a.vehicle.seats.length) }]} choferes={choferesCon(a.driver)}
                     ocupacionChoferes={ocupacionEnVentana(ocupacion, "chofer", tramo, [...propios, `vuelo:${a.flightId}:${a.id}`])}
                     seatsLabel="lugares para aeropuerto" boton="Guardar chofer" />
@@ -115,6 +121,7 @@ export function CombiDelVueloModal({ vuelo, naves, choferes, trigger, triggerLab
           servicio={gruposPrivados.length ? `traslado público del ${vuelos}` : `vuelo ${vuelos}`}
           naves={naves.filter((nave) => !vuelo.assignments.some((a) => a.vehicle.id === nave.id))}
           choferes={choferes}
+          initialChofer={nuevaVuelta ? choferInicial : undefined} initialNave={naveInicial}
           ocupacionNaves={ocupacionNaves}
           ocupacionChoferes={ocupacionChoferes}
           lugaresQueFaltan={faltan || null}
@@ -157,6 +164,8 @@ export function CombiDelVueloModal({ vuelo, naves, choferes, trigger, triggerLab
             {volver}
             <SelectorNaveYChofer servicio={asignacion ? `${etiqueta} · ${tituloDeNave(asignacion.vehicle)}` : etiqueta}
               naves={disponibles} choferes={choferesCon(asignacion?.driver ?? null)}
+              initialChofer={nuevaVuelta ? choferInicial : undefined}
+              initialNave={disponibles.some(n => n.id === naveInicial) ? naveInicial : undefined}
               naveActual={asignacion?.vehicleId} choferActual={asignacion?.driverId ?? ""}
               ocupacionNaves={ocupacionEnVentana(ocupacion, "nave", tramo, excluir)}
               ocupacionChoferes={ocupacionEnVentana(ocupacion, "chofer", tramo, excluir)}

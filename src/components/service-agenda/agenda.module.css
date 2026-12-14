@@ -204,11 +204,11 @@
 .driver > summary svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .driver > summary svg:last-child { margin-left: auto; }
 .driver:not([open]) > summary svg:last-child { transform: rotate(-90deg); }
-.driver > summary > span {
+.driver > summary > strong + span {
   flex: none; border-radius: 20px; padding: 4px 9px; font-size: 12px; font-weight: 700; background: var(--primary-soft);
 }
 .driver[data-unassigned] > summary { color: var(--accent-deep); }
-.driver[data-unassigned] > summary > span { background: #fff0cf; }
+.driver[data-unassigned] > summary > strong + span { background: #fff0cf; }
 .driver[open] > summary { margin-bottom: 6px; }
 .driver + .driver { margin-top: 14px; }
 .driver:not([open]) + .driver { margin-top: 4px; }

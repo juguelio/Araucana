@@ -12,7 +12,9 @@ import { assignSchoolRunResources } from "@/app/admin/escolares/actions";
 
 export type FleetKind = "RUTA" | "AEROPUERTO" | "CHAPELCO" | "CONCESION" | "ESPECIAL";
 
-function Fields({ kind, id, privateId, day, initialVehicleId }: { kind: FleetKind; id: string; day?: string; privateId?: string; initialVehicleId?: string }) {
+export function ServiceCrewLoader({ kind, id, privateId, day, initialVehicleId, initialDriverId }: {
+  kind: FleetKind; id: string; day?: string; privateId?: string; initialVehicleId?: string; initialDriverId?: string;
+}) {
   const [fields, setFields] = useState<Awaited<ReturnType<typeof loadServiceCrew>> | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
@@ -27,7 +29,7 @@ function Fields({ kind, id, privateId, day, initialVehicleId }: { kind: FleetKin
   if (!fields) return <p role="status">Cargando naves y choferes…</p>;
   if (fields.type === "error") return <p role="alert">{fields.message}</p>;
   if (fields.type === "school") return <DraftFields {...fields.props} action={assignSchoolRunResources} />;
-  if (fields.type === "airport") return <CombiDelVueloModal {...fields.props} />;
+  if (fields.type === "airport") return <CombiDelVueloModal {...fields.props} initialVehicleId={initialDriverId ? initialVehicleId : undefined} initialDriverId={initialDriverId} />;
   return <ServiceCrewFields {...fields.props} initialVehicleId={initialVehicleId} />;
 }
 
@@ -45,6 +47,6 @@ export function ServiceCrewButton({ kind, id, privateId, day, title, subtitle, t
   return <RowModal trigger={trigger} triggerLabel={`${trigger} · ${title}`} triggerClassName={className}
     modalClassName="asignar-flota-modal aero-combi-modal" eyebrow="Asignar nave y chofer" title={title}
     subtitle={subtitle} closeKey={open === undefined ? query.toString() : undefined} open={open} onOpenChange={onOpenChange}>
-    <Fields day={day} kind={kind} id={id} privateId={privateId} initialVehicleId={initialVehicleId} />
+    <ServiceCrewLoader day={day} kind={kind} id={id} privateId={privateId} initialVehicleId={initialVehicleId} />
   </RowModal>;
 }

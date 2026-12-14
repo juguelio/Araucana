@@ -5,8 +5,8 @@ import { horaEfectivaDelVuelo } from "./effective-time";
  *
  * La operación mira el tablero desde el próximo vuelo: el que ya pasó no puede seguir arriba del
  * día, pero tampoco desaparecer —el chofer y el operador todavía tienen que poder abrirlo para
- * ver pasajeros, combi asignada y la hoja del chofer—. Por eso los vuelos terminados bajan a un
- * bloque plegado y en gris, y lo que sigue en juego queda ordenado por el horario real.
+ * ver pasajeros, combi asignada y la hoja del chofer—. Por eso los vuelos terminados quedan visibles
+ * al pie en gris, y lo que sigue en juego queda ordenado por el horario real.
  *
  * Distinto del selector de reserva (`flight-selector.ts`): ahí el criterio es «se puede reservar
  * o no». Acá es «todavía no pasó».

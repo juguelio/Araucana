@@ -2610,13 +2610,7 @@ dialog.manual-flight-dialog { position: fixed; inset: 0; width: min(460px, calc(
 .flights-group-title { display: flex; align-items: baseline; gap: 9px; margin: 0 0 10px; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); }
 .flights-group-title span { font-size: 12px; letter-spacing: 0; }
 .flights-list { display: grid; gap: 10px; }
-/* Vuelos que ya pasaron: bajan al pie del día, plegados y en gris. Siguen a un click porque el
-   operador todavía necesita abrirlos para ver pasajeros, combi asignada y la hoja del chofer. */
-.flights-pasados { margin-top: 12px; }
-.flights-pasados > summary { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-muted); cursor: pointer; list-style: none; }
-.flights-pasados > summary::-webkit-details-marker { display: none; }
-.flights-pasados > summary::before { content: "▸"; font-size: 11px; transition: transform .15s ease; }
-.flights-pasados[open] > summary::before { transform: rotate(90deg); }
+.flights-pasados > h3 { margin: 16px 0 10px; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-muted); }
 /* Aviso de reservas que quedaron sobre un vuelo que ninguna fuente confirma: no es un vuelo del
    tablero, es una reserva a reasignar. Se marca al costado para que no se pierda entre el texto. */
 .flights-aviso { margin: 14px 0 0; padding: 10px 12px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); border-radius: 0 8px 8px 0; font-size: 13px; line-height: 1.45; }
@@ -2629,7 +2623,6 @@ dialog.manual-flight-dialog { position: fixed; inset: 0; width: min(460px, calc(
 .flights-aviso-vuelo { font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--ink-soft); }
 .flights-aviso-lista ul { margin: 4px 0 0; padding: 0 0 0 14px; display: grid; gap: 4px; }
 .flights-aviso-lista ul li { line-height: 1.4; }
-.flights-pasados .flights-list { margin-top: 8px; }
 .flight-card[data-pasado="true"] { filter: grayscale(1); opacity: .62; }
 .flight-card[data-pasado="true"]:hover, .flight-card[data-pasado="true"]:focus-within { opacity: 1; filter: none; }
 .flight-card { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-left: 4px solid transparent; border-radius: 14px; background: var(--surface); }

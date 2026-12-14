@@ -84,3 +84,6 @@
   .airport-edit-content #airport-edit-form { grid-template-columns: minmax(0, 1fr); }
   .airport-flight-tabs a { padding: 8px 10px; font-size: 12px; }
 }
+
+.airport-month .airport-month-crew { position: relative; width: fit-content; font-size: 11px; text-decoration: underline; text-underline-offset: 2px; }
+.airport-month .airport-month-crew::after { content: none; }

@@ -112,15 +112,20 @@ export async function CalendarioPartidas({ date: focus, mes, editar, notice, pan
       alwaysShow={({ flight }) => flight.id === editar}
       renderDayAction={(chofer, date, trips) => trips.some(({ flight }) => !["CANCELLED", "DIVERTED"].includes(flight.status)) &&
         <ImprimirInOut chofer={chofer} fecha={date} compacta />}
-      renderService={({ flight, units, first }) => (
-        <div key={flight.id} className={styles.service} data-status={flight.status === "CANCELLED" ? "CANCELLED" : units[0].driverId ? "AEROPUERTO" : "PENDING"}>
-          <Link id={first ? `partida-${flight.id}` : undefined} prefetch={false} replace scroll={false} aria-haspopup="dialog"
-            href={`${path}?mes=${month.key}&agrupar=chofer&editar=${encodeURIComponent(flight.id)}`}>
+      renderService={({ flight, units, first }) => {
+        const href = `${path}?mes=${month.key}&agrupar=chofer&editar=${encodeURIComponent(flight.id)}`;
+        const naves = units.map(u => u.vehicle).join(" + ");
+        const operable = !["CANCELLED", "DIVERTED"].includes(flight.status);
+        return <div key={flight.id} className={styles.service} data-status={!operable ? "CANCELLED" : units[0].driverId ? "AEROPUERTO" : "PENDING"}>
+          <Link id={first ? `partida-${flight.id}` : undefined} prefetch={false} replace scroll={false} aria-haspopup="dialog" href={href}>
             <strong>{horarioVisibleDelVuelo(flight)} · {flight.direction === "ARRIVAL" ? "IN" : "OUT"} · {flight.number}</strong>
-            <span>{units.map(u => u.vehicle).join(" + ")}</span>
           </Link>
-        </div>
-      )} /> : <div className="airport-month-scroll">
+          {operable ? <Link className="airport-month-crew" prefetch={false} replace scroll={false} aria-haspopup="dialog"
+            aria-label={`Asignar nave al ${flight.number} · ${naves}`} href={href + "&panel=naves"}>
+            {units.map(u => u.vehicleId ? u.vehicle : "Asignar nave").join(" + ")}
+          </Link> : <span>{naves}</span>}
+        </div>;
+      }} /> : <div className="airport-month-scroll">
       <div className={`${styles.grid} airport-month-grid`} style={{ "--month-lanes": maxLanes } as CSSProperties}>
         {weekdays.map(label => <strong className={styles.weekday} key={label}>{label}</strong>)}
         {borders.antes.map(outside)}
