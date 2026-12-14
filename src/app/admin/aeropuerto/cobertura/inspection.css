@@ -1,0 +1,25 @@
+.coverage-switch { display:flex; gap:4px; padding:4px; border-radius:14px; background:#e9efed; width:fit-content; max-width:100%; }
+.coverage-switch button,.inspection-results button { border:0; background:transparent; font:inherit; color:#25433e; cursor:pointer; padding:10px 14px; border-radius:10px; }
+.coverage-switch button[aria-pressed=true] { background:#154d44; color:white; }
+.inspection { min-width:0; }
+.inspection-tools,.inspection-tools label { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.inspection-tools { gap:12px 20px; margin:16px 0; font-size:14px; }
+.inspection-tools input[type=checkbox] { width:17px; height:17px; min-height:0; accent-color:#154d44; }
+.inspection-body { display:grid; grid-template-columns:minmax(230px,26%) minmax(0,1fr); gap:16px; }
+.inspection-list { display:flex; flex-direction:column; gap:9px; min-width:0; }
+.inspection-list input { width:100%; padding:12px; border:1px solid #b9cec9; border-radius:10px; }
+.inspection-results { overflow:auto; height:0; flex:1; }
+.inspection-results button { display:block; text-align:left; width:100%; padding:10px; font-size:14px; font-weight:650; }
+.inspection-results small { display:block; font-weight:400; margin-top:3px; }
+.inspection-results button:hover,.inspection-results button[aria-pressed=true] { background:#e6f2ee; }
+.inspection-detail { background:#f3ebfa; color:#42215c; font-size:14px; line-height:1.55; padding:12px; border-radius:10px; }
+.inspection-view { position:relative; isolation:isolate; }
+.inspection-map { height:clamp(490px,69vh,820px); border-radius:14px; }
+.inspection-view [role=status] { position:absolute; bottom:30px; left:12px; padding:8px; border-radius:8px; background:white; z-index:500; }
+.road-direction span { display:block; font:bold 22px/26px Arial,sans-serif; text-align:center; text-shadow:0 1px 2px white,0 -1px 2px white,1px 0 white,-1px 0 white; }
+@media(max-width:760px) {
+  .inspection-body { grid-template-columns:minmax(0,1fr); }
+  .inspection-results { flex:none; height:112px; }
+  .inspection-map { height:55vh; }
+  .coverage-switch button { font-size:14px; padding:10px; }
+}
