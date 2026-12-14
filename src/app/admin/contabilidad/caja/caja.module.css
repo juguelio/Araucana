@@ -260,7 +260,8 @@
 .dialogo::backdrop { background: #18372e88; }
 .dialogo h2 { margin: 0; }
 .recuento, .acciones { display: flex; flex-wrap: wrap; gap: .75rem; grid-column: 1 / -1; }
-.recuento > label { flex: 1 1 8rem; min-width: 0; }
+.comparacion { display: grid; gap: 3px; margin-top: 6px; font-size: 14px; }
+.recuento > div { flex: 1 1 8rem; min-width: 0; }
 .recuento input { width: 100%; }
 
 .turno { position: relative; }

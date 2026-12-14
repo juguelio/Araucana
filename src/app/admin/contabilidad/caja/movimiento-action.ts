@@ -1,6 +1,5 @@
 "use server";
 
-import { isAdminRole } from "@/lib/auth/roles";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
@@ -9,7 +8,7 @@ import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { assertMesAbierto } from "@/lib/accounting/cierre";
 import { normalizarImporteDeCobro, parseMoney } from "@/lib/special-trips/data";
 import { recordAudit } from "@/lib/audit/record";
-import { bloquearCaja, responsableCaja } from "./responsable";
+import { bloquearCaja } from "./responsable";
 import { rutaCaja } from "./periodo";
 
 export async function registrarMovimiento(form: FormData) {
@@ -27,9 +26,8 @@ export async function registrarMovimiento(form: FormData) {
     await bloquearCaja(tx);
     const createdAt = new Date();
     if (argentinaDateKey(createdAt) !== fecha) return "Cambió el día. Actualizá la caja.";
-    const responsable = await responsableCaja(tx);
-    if ((!isAdminRole(actor.role) && responsable.id !== actor.id) || await tx.cashHandover.count({ where: { receivedAt: null, cancelledAt: null } }))
-      return "Tomá o recibí la caja antes de registrar movimientos.";
+    if (await tx.cashHandover.count({ where: { receivedAt: null, cancelledAt: null } }))
+      return "Hay una entrega pendiente. Esperá a que se reciba o se cancele.";
     await assertMesAbierto(new Date(fecha), tx);
     if (await tx.cashMovement.findUnique({ where: { id } })) return "Ese movimiento ya se registró.";
     await tx.cashMovement.create({ data: { id, createdAt, amountCents, currency, reason, actorId: actor.id, actorName: actor.name || actor.email } });

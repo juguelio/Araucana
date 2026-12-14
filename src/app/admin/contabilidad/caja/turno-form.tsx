@@ -1,12 +1,15 @@
 "use client";
 
 import { startTransition, useActionState, useId, useRef, useState } from "react";
+import { normalizarImporteDeCobro, parseMoney } from "@/lib/special-trips/data";
+import type { Efectivo } from "./efectivo";
+import { formatearImportes } from "./presentacion";
 import { cambiarTurno } from "./turno-actions";
 import s from "./caja.module.css";
 
 type Persona = { id: string; nombre: string };
 
-export function CerrarCaja({ id, personas }: { id: string; personas: Persona[] }) {
+export function CerrarCaja({ id, personas, estimado }: { estimado: Efectivo; id: string; personas: Persona[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titulo = useId();
   const [abierto, setAbierto] = useState(false);
@@ -18,14 +21,16 @@ export function CerrarCaja({ id, personas }: { id: string; personas: Persona[] }
     <dialog ref={dialog} aria-labelledby={titulo} className={s.dialogo} onClose={() => setAbierto(false)}>
       <h2 id={titulo}>Cerrar caja</h2>
       <p>Contá el efectivo y elegí quién lo recibe. Al confirmar, se cerrará tu sesión.</p>
-      {abierto && <TurnoForm id={id} accion="entregar" monedas={["ARS", "USD"]} personas={personas} volver={() => dialog.current?.close()} />}
+      {abierto && <TurnoForm id={id} accion="entregar" estimado={estimado} monedas={["ARS", "USD"]} personas={personas} volver={() => dialog.current?.close()} />}
     </dialog>
   </>;
 }
 
-export function TurnoForm({ id, accion, personas, monedas, volver }: {
+export function TurnoForm({ id, accion, personas, monedas, volver, estimado }: {
+  estimado?: Efectivo;
   id: string; accion: "tomar" | "entregar" | "recibir" | "cancelar"; personas?: Persona[]; monedas: string[]; volver?: () => void;
 }) {
+  const [conteo, contar] = useState<Record<string, string>>({});
   const [error, action, pending] = useActionState(cambiarTurno, "");
   return <form className="admin-form-grid" onSubmit={event => {
     event.preventDefault();
@@ -37,9 +42,25 @@ export function TurnoForm({ id, accion, personas, monedas, volver }: {
       <option value="">Elegir persona</option>{personas.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
     </select></label>}
     {(accion === "entregar" || accion === "recibir") && <>
-      <div className={s.recuento}>{monedas.map(m => <label key={m}>{m === "USD" ? "Dólares" : "Pesos"} contados ({m})
-        <input name={m} required inputMode="decimal" placeholder="0,00" autoComplete="off" />
-      </label>)}</div>
+      <div className={s.recuento}>{monedas.map(m => {
+        const esperado = estimado && (m === "ARS" || m === "USD") ? estimado[m] : undefined;
+        const contado = parseMoney(normalizarImporteDeCobro(conteo[m] ?? ""));
+        const diferencia = esperado !== undefined && contado !== null ? contado - esperado : null;
+        const plata = formatearImportes(m);
+        return <div key={m}>
+          <label>{m === "USD" ? "Dólares" : "Pesos"} contados ({m})
+            <input name={m} required inputMode="decimal" placeholder="0,00" autoComplete="off"
+              onChange={e => contar({ ...conteo, [m]: e.target.value })} />
+          </label>
+          {esperado !== undefined && <div className={s.comparacion} aria-live="polite">
+            <input type="hidden" name={"estimado" + m} value={esperado} />
+            <small>Estimado {plata(esperado)}</small>
+            {diferencia !== null && <strong data-tipo={diferencia ? "Egreso" : "Ingreso"}>
+              {diferencia === 0 ? "Coincide" : (diferencia < 0 ? "Faltan " : "Sobran ") + plata(Math.abs(diferencia))}
+            </strong>}
+          </div>}
+        </div>;
+      })}</div>
       <label>Observación<input name="nota" maxLength={500} /></label>
     </>}
     {error && <p role="alert">{error}</p>}

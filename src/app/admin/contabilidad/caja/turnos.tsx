@@ -4,7 +4,7 @@ import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
 import { createDayPeriod, enHoraArgentina } from "@/lib/accounting/period";
-import { isAdminRole, isOfficeRole, isSuperAdminRole } from "@/lib/auth/roles";
+import { isOfficeRole, isSuperAdminRole } from "@/lib/auth/roles";
 import s from "./caja.module.css";
 import type { Efectivo } from "./efectivo";
 import { CerrarCaja, TurnoForm } from "./turno-form";
@@ -69,9 +69,9 @@ export async function TurnosCaja({ user, fecha, hoy, efectivo, children }: { chi
         </DetallesTurno>
         {isSuperAdminRole(user.role) && <Link className={s.historialTurnos} href="/admin/auditoria?entity=CASH_HANDOVER">Ver auditoría de caja</Link>}
       </div>
-      {operar && !pendientes && (isAdminRole(user.role) || responsable.id === user.id) && <MovimientoForm fecha={fecha} />}
+      {operar && !pendientes && <MovimientoForm fecha={fecha} />}
       {operar && !responsable.nombre && !pendientes && <TurnoForm accion="tomar" id={randomUUID()} monedas={[]} />}
-      {operar && !pendientes && personas.length > 0 && <CerrarCaja id={randomUUID()} personas={personas.map(p => ({ id: p.id, nombre: p.name || p.email }))} />}
+      {operar && !pendientes && responsable.id === user.id && personas.length > 0 && <CerrarCaja estimado={efectivo.estimado} id={randomUUID()} personas={personas.map(p => ({ id: p.id, nombre: p.name || p.email }))} />}
     </header>
     <div className={s.totales}>
       <section className={s.efectivo} aria-label="Total en efectivo">

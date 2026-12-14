@@ -13,7 +13,10 @@ import { SESSION_COOKIE_NAME } from "@/lib/auth/session";
 import { closeTravelerSession } from "@/lib/traveler/session";
 import { prisma } from "@/lib/db/prisma";
 import { normalizarImporteDeCobro, parseMoney } from "@/lib/special-trips/data";
-import { monedasEfectivo } from "./efectivo";
+import { efectivoEnCaja, monedasEfectivo, netoEfectivo } from "./efectivo";
+import { createDayPeriod } from "@/lib/accounting/period";
+import { getAccountingReport } from "@/lib/accounting/service";
+import { argentinaDateKey } from "@/lib/booking/admin-filters";
 import { recordAudit } from "@/lib/audit/record";
 import type { AuditChanges } from "@/lib/audit/diff";
 import { aperturaCaja, bloquearCaja, responsableCaja } from "./responsable";
@@ -50,14 +53,26 @@ export async function cambiarTurno(_state: string, form: FormData): Promise<stri
     const jar = await cookies();
     const token = jar.get(SESSION_COOKIE_NAME)?.value;
     if (!token) redirect("/login");
+    // Otro operador puede haber registrado efectivo mientras se hacía el recuento.
+    const inicio = new Date();
+    const periodo = createDayPeriod(argentinaDateKey(inicio));
+    const reporte = await getAccountingReport({ period: periodo, cashView: "summary" });
+    const { estimado } = await efectivoEnCaja(periodo, await netoEfectivo(reporte));
+    const revisar = "El saldo cambió. Actualizá la página y verificá el efectivo antes de cerrar.";
+    if (monedasEfectivo.some(m => form.get("estimado" + m) !== String(estimado[m]))) return revisar;
     try {
-      const ok = await prisma.$transaction(async tx => {
+      const error = await prisma.$transaction(async tx => {
         await bloquearCaja(tx);
         const createdAt = new Date();
         const recibe = await tx.user.findFirst({ where: { id: recipientId, isActive: true, role: { in: ["SECRETARY", "ADMIN", "SUPERADMIN"] } },
           select: { name: true, email: true } });
-        if (!recibe) return false;
+        if (!recibe) return "La persona elegida ya no tiene acceso a la caja.";
         const anterior = await responsableCaja(tx);
+        if (anterior.id !== user.id) return "Solo la persona responsable del turno puede cerrar la caja.";
+        if (await tx.cashHandover.count({ where: { receivedAt: null, cancelledAt: null } }))
+          return "Hay una entrega pendiente. Completala antes de cerrar la caja.";
+        if (argentinaDateKey(createdAt) !== argentinaDateKey(inicio) ||
+            await tx.cashMovement.findFirst({ where: { createdAt: { gte: inicio } }, select: { id: true } })) return revisar;
         await tx.cashHandover.createMany({ data: monedasEfectivo.map(currency => ({
           id: currency === "ARS" ? id : randomUUID(), closingId: id, createdAt, currency,
           senderId: user.id, senderName: user.name || user.email, recipientId, recipientName: recibe.name || recibe.email,
@@ -67,13 +82,13 @@ export async function cambiarTurno(_state: string, form: FormData): Promise<stri
         await recordAudit(tx, { actor: user, entity: "CASH_HANDOVER", entityId: id, action: "CREATE",
           entityLabel: `${nombre} → ${destinatario}`, summary: `${nombre} cerró la caja y la entregó a ${destinatario}. Recepción pendiente.`,
           changes: { cashResponsible: { before: anterior.nombre ?? nombre, after: destinatario },
-            cashARSCents: { before: null, after: ars, currency: "ARS" },
-            cashUSDCents: { before: null, after: usd, currency: "USD" }, ...(note && { notes: { before: null, after: note } }) }
+            cashARSCents: { before: estimado.ARS, after: ars, currency: "ARS" },
+            cashUSDCents: { before: estimado.USD, after: usd, currency: "USD" }, ...(note && { notes: { before: null, after: note } }) }
         });
         await deleteSessionByToken(token, tx);
-        return true;
+        return "";
       });
-      if (!ok) return "La persona elegida ya no tiene acceso a la caja.";
+      if (error) return error;
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
       return "Ya hay una entrega registrada. Revisá las entregas pendientes antes de cerrar la caja.";

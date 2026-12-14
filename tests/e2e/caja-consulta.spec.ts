@@ -328,6 +328,7 @@ test("el efectivo pasa de un usuario a otro con recuento y constancia de la dife
   await dialog.getByLabel("Quién recibe la caja").selectOption(id + "0");
   await dialog.getByLabel("Pesos contados (ARS)").fill("12.500");
   await dialog.getByLabel("Dólares contados (USD)").fill("50");
+  await expect(dialog.getByText(/Sobran/).first()).toBeVisible();
   await dialog.getByRole("button", { name: "Confirmar cierre y salir" }).click();
   await expect(page).toHaveURL(/\/login$/);
   // Restaurar la cookie anterior tampoco debe reabrir la sesión saliente.
@@ -374,8 +375,8 @@ test("el efectivo pasa de un usuario a otro con recuento y constancia de la dife
   manana.setUTCDate(manana.getUTCDate() + 1);
   const fechaSiguiente = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Salta" }).format(manana);
   await db.accountingEntry.createMany({ data: [
-    { id: id + "-efectivo", amountCents: 20000, currency: "ARS", category: "OTHER", method: "CASH", occurredAt: new Date(fechaSiguiente) },
-    { id: id + "-banco", amountCents: 50000, currency: "USD", category: "OTHER", method: "TRANSFER", occurredAt: new Date(fechaSiguiente) }
+    { id: id + "-efectivo", amountCents: 20000, currency: "ARS", category: "OTHER", method: "CASH", occurredAt: new Date(fechaSiguiente + "T12:00:00-03:00") },
+    { id: id + "-banco", amountCents: 50000, currency: "USD", category: "OTHER", method: "TRANSFER", occurredAt: new Date(fechaSiguiente + "T12:00:00-03:00") }
   ] });
   await page.goto("/admin/contabilidad/caja?fecha=" + fechaSiguiente);
   await expect(turno).toContainText(/Pesos · ARS.*12\.200,00.*Dólares · USD.*50,00/);
@@ -394,6 +395,9 @@ test("una entrega anterior en una sola moneda se puede recibir antes del próxim
   await expect(entrega.getByLabel("Pesos contados (ARS)")).toHaveCount(0);
   await entrega.getByLabel("Dólares contados (USD)").fill("0");
   await entrega.getByRole("button", { name: "Confirmar recepción" }).click();
+  const tomar = caja.getByRole("button", { name: "Tomar caja" });
+  await expect(entrega.getByRole("button")).toHaveCount(0);
+  if (await tomar.isVisible()) await tomar.click();
   await expect(caja.getByRole("button", { name: "Cerrar caja" })).toBeVisible();
   expect((await db.cashHandover.findUniqueOrThrow({ where: { id: anterior.id } })).receivedCents).toBe(0);
 });
@@ -487,4 +491,39 @@ test("movimientos manuales aparecen en Caja sin modificar las ventas", async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(tabla.getByText("Ingreso de prueba")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("secretaría registra efectivo durante el turno de otra persona sin poder cerrarlo", async ({ page }) => {
+  const cierre = randomUUID();
+  await db.cashHandover.createMany({ data: ["ARS", "USD"].map(currency => ({
+    id: randomUUID(), closingId: cierre, currency, sentCents: 0, receivedCents: 0, receivedAt: new Date(),
+    senderId: id + "2", senderName: "Vale", recipientId: id + "0", recipientName: "ADMIN"
+  })) });
+  await entrar(page, 2);
+  await page.goto("/admin/contabilidad/caja");
+  await expect(page.getByText("Responsable de caja · ADMIN", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cerrar caja" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Ingreso", exact: true }).click();
+  const modal = page.getByRole("dialog");
+  await modal.getByLabel("Importe").fill("750");
+  await modal.getByLabel("Motivo").fill("Cambio de oficina");
+  await modal.getByRole("button", { name: "Confirmar ingreso" }).click();
+  await expect(modal).toBeHidden();
+  const movimiento = await db.cashMovement.findFirstOrThrow({ where: { actorId: id + "2", reason: "Cambio de oficina" } });
+  expect(movimiento).toMatchObject({ actorName: "Vale", amountCents: 75000 });
+  expect(await db.auditLog.count({ where: { entity: "CASH_MOVEMENT", actorId: id + "2", entityId: movimiento.id } })).toBe(1);
+  await page.context().clearCookies();
+  await entrar(page);
+  await page.goto("/admin/contabilidad/caja");
+  await page.getByRole("button", { name: "Cerrar caja" }).click();
+  const pesos = modal.getByLabel("Pesos contados (ARS)");
+  await pesos.fill("700");
+  await expect(modal.getByText(/Faltan/)).toContainText("50,00");
+  await pesos.fill("750");
+  await expect(modal.getByText("Coincide")).toBeVisible();
+  await modal.getByLabel("Dólares contados (USD)").fill("0");
+  await modal.getByLabel("Quién recibe la caja").selectOption(id + "2");
+  await db.cashMovement.create({ data: { id: randomUUID(), actorId: id + "2", actorName: "Vale", currency: "ARS", amountCents: -100, reason: "Retiro" } });
+  await modal.getByRole("button", { name: "Confirmar cierre y salir" }).click();
+  await expect(modal.getByRole("alert")).toContainText("El saldo cambió");
 });
