@@ -10,6 +10,7 @@ import type { ServicioEvaluado } from "@/lib/driver/servicios";
 import {
   asignarColores,
   distanciaVisible,
+  hace,
   horaSenal,
   nombreUnidad,
   unidadesActuales
@@ -28,15 +29,6 @@ const ESTADO = {
 } as const;
 
 const ORDEN = { "en-movimiento": 0, detenida: 1, "sin-senal": 2 } as const;
-
-function hace(minutos: number) {
-  if (minutos < 1) return "recién";
-  if (minutos < 60) return `hace ${minutos} min`;
-  const horas = Math.floor(minutos / 60);
-  const resto = minutos % 60;
-  if (resto === 0) return horas === 1 ? "hace 1 h" : `hace ${horas} h`;
-  return `hace ${horas} h ${resto} min`;
-}
 
 function haceSegundos(segundos: number) {
   return segundos < 60 ? "hace instantes" : hace(Math.floor(segundos / 60));
@@ -262,14 +254,6 @@ export function FlotaEnVivoMapa({
           <button
             type="button"
             className="flota-toggle"
-            aria-pressed={mostrar}
-            onClick={() => setMostrar((valor) => !valor)}
-          >
-            {mostrar ? "Ocultar huella GPS" : "Ver huella GPS"}
-          </button>
-          <button
-            type="button"
-            className="flota-toggle"
             onClick={() => setEncuadre((e) => ({ tipo: "todas", numero: e.numero + 1 }))}
           >
             Ver todas
@@ -278,7 +262,7 @@ export function FlotaEnVivoMapa({
             type="button"
             className="flota-toggle"
             disabled={!seleccion || tramosSeleccionados.length === 0}
-            onClick={() => setEncuadre((e) => ({ tipo: "recorrido", numero: e.numero + 1 }))}
+            onClick={() => { setMostrar(true); setEncuadre((e) => ({ tipo: "recorrido", numero: e.numero + 1 })); }}
           >
             Encuadrar recorrido
           </button>
@@ -353,16 +337,12 @@ export function FlotaEnVivoMapa({
             naves={naves}
             recorridos={recorridos}
             mostrar={mostrar}
+            onMostrar={setMostrar}
             seleccion={seleccion}
             onSeleccion={seleccionar}
             encuadre={encuadre}
             colores={colores}
           />
-          <p className="flota-mapa-leyenda">
-            <span><i className="plan" aria-hidden="true" /> Recorrido previsto</span>
-            <span><i className="huella" aria-hidden="true" /> Huella GPS de hoy</span>
-            <span>Las conexiones entre paradas son orientativas.</span>
-          </p>
         </div>
 
         <aside className="flota-panel" aria-label="Unidades y choferes">

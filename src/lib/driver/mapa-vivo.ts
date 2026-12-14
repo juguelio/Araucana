@@ -50,6 +50,34 @@ export function nombreUnidad(nave: NaveEnVivo) {
 export function distanciaVisible(metros: number) {
   return metros >= 1000 ? `${(metros / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(metros)} m`;
 }
+export function hace(minutos: number) {
+  if (minutos < 1) return "recién";
+  if (minutos < 60) return `hace ${minutos} min`;
+  const horas = Math.floor(minutos / 60);
+  const resto = minutos % 60;
+  if (resto === 0) return horas === 1 ? "hace 1 h" : `hace ${horas} h`;
+  return `hace ${horas} h ${resto} min`;
+}
+
+/**
+ * Rumbo de la recta que va de `anterior` a `ultimo`, en grados (0 = norte, 90 = este), para rotar la
+ * flecha del final de la huella. Se calcula en coordenadas de Mercator, como las teselas del mapa:
+ * con latitud y longitud crudas, a -40° un grado de longitud mide cos(40°) ≈ 0,77 de uno de latitud
+ * y la flecha salía inclinada. Devuelve `null` si los dos puntos son el mismo.
+ */
+export function rumboDeLaFlecha(anterior: [number, number], ultimo: [number, number]): number | null {
+  // Los dos deltas en radianes: `mercatorY` ya trabaja en radianes y sumar grados con radianes da
+  // cualquier cosa.
+  const dx = ((ultimo[1] - anterior[1]) * Math.PI) / 180;
+  const dy = mercatorY(ultimo[0]) - mercatorY(anterior[0]);
+  if (dx === 0 && dy === 0) return null;
+  return (Math.atan2(dx, dy) * 180) / Math.PI;
+}
+
+function mercatorY(latitud: number) {
+  return Math.log(Math.tan(Math.PI / 4 + (latitud * Math.PI) / 360));
+}
+
 export function horaSenal(iso: string) {
   return new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires",
     day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));

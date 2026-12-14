@@ -5,7 +5,7 @@ import type { Layer, LeafletMouseEvent, Map as LeafletMap, Marker } from "leafle
 import type { NaveEnVivo } from "@/lib/driver/en-vivo";
 import { datosDelPlan, planesDeLaNave, planesEnHorario, type PlanMapa, type Punto } from "@/lib/driver/plan-mapa";
 import type { Recorrido } from "@/lib/driver/recorrido";
-import { horaSenal, nombreUnidad, puedeAnimar } from "@/lib/driver/mapa-vivo";
+import { hace, horaSenal, nombreUnidad, puedeAnimar, rumboDeLaFlecha } from "@/lib/driver/mapa-vivo";
 import { agregarTeselas } from "@/lib/maps/teselas";
 import "leaflet/dist/leaflet.css";
 
@@ -20,8 +20,8 @@ function ficha(lineas: string[]) {
   return el;
 }
 
-export function MapaUnidades({ naves, recorridos, mostrar, seleccion, onSeleccion, encuadre, colores, planes, planesDelDia, planElegido, estadosPlan }: {
-  naves: NaveEnVivo[]; recorridos: Recorrido[]; mostrar: boolean; seleccion: string | null;
+export function MapaUnidades({ naves, recorridos, mostrar, onMostrar, seleccion, onSeleccion, encuadre, colores, planes, planesDelDia, planElegido, estadosPlan }: {
+  naves: NaveEnVivo[]; recorridos: Recorrido[]; mostrar: boolean; onMostrar: (visible: boolean) => void; seleccion: string | null;
   onSeleccion: (clave: string) => void; encuadre: { tipo: "todas" | "recorrido"; numero: number };
   colores: Map<string, string>;
   planes: PlanMapa[];
@@ -38,6 +38,7 @@ export function MapaUnidades({ naves, recorridos, mostrar, seleccion, onSeleccio
   const seleccionRef = useRef(onSeleccion);
   seleccionRef.current = onSeleccion;
   const inicial = useRef(false);
+  const [mostrarPlan, setMostrarPlan] = useState(true);
   const [listo, setListo] = useState(false);
   const [errorMapa, setErrorMapa] = useState("");
   const [errorTiles, setErrorTiles] = useState(false);
@@ -48,12 +49,12 @@ export function MapaUnidades({ naves, recorridos, mostrar, seleccion, onSeleccio
     void import("leaflet").then((L) => {
       if (cancelado || !contenedor.current) return;
       const map = L.map(contenedor.current, { scrollWheelZoom: true }).setView([-40.1579, -71.3534], 12);
-      // OSM estándar (sin API key) y el fondo se atenúa por CSS: así quedan las calles como referencia
-      // pero el color de los recorridos gana. Los mapas claros de CARTO ahora exigen clave y meten marca.
       const capaPlanes = map.createPane("planes");
       capaPlanes.style.zIndex = "390";
+      L.control.scale({ imperial: false, maxWidth: 90 }).addTo(map);
       const tiles = agregarTeselas(L, map);
       tiles.on("tileerror", () => { if (!cancelado) setErrorTiles(true); });
+      tiles.on("tileload", () => { if (!cancelado) setErrorTiles(false); });
       leaflet.current = L;
       mapa.current = map;
       observer = new ResizeObserver(() => map.invalidateSize());
@@ -103,6 +104,12 @@ export function MapaUnidades({ naves, recorridos, mostrar, seleccion, onSeleccio
         className: `flota-pin is-${nave.estado}${estado?.alerta ? " is-desvio" : ""}`, html: `<span style="border-color:${colorUnidad}"></span>`,
         iconSize: [22, 22], iconAnchor: [11, 11]
       });
+      const etiqueta = textoSeguro(nombreUnidad(nave));
+      if (nave.estado === "sin-senal") {
+        const aviso = document.createElement("small");
+        aviso.textContent = `Sin señal · ${hace(nave.minutosDesdeLaSenal)}`;
+        etiqueta.append(aviso);
+      }
       let entrada = pins.current.get(key);
       if (!entrada) {
         const marker = L.marker(posicion, { icon, title: nombreUnidad(nave) }).addTo(map).bindPopup(globo, { autoPan: false });
@@ -110,11 +117,11 @@ export function MapaUnidades({ naves, recorridos, mostrar, seleccion, onSeleccio
         marker.on("click", () => { const actual = pins.current.get(key); if (actual) seleccionRef.current(claveUnidad(actual.dato)); });
         entrada = { marker, dato: nave };
         pins.current.set(key, entrada);
-        marker.bindTooltip(textoSeguro(nombreUnidad(nave)), { permanent: true, direction: "top", offset: [0, -11], className: "flota-pin-etiqueta" });
+        marker.bindTooltip(etiqueta, { permanent: true, direction: "top", opacity: 1, offset: [0, -13], className: "flota-pin-etiqueta" });
       } else {
         const { marker, dato: anterior } = entrada;
         marker.setIcon(icon).setPopupContent(globo);
-        marker.setTooltipContent(textoSeguro(nombreUnidad(nave)));
+        marker.setTooltipContent(etiqueta);
         const nuevoReporte = anterior.recordedAt !== nave.recordedAt || anterior.driverId !== nave.driverId;
         if (nuevoReporte || nave.estado === "sin-senal") {
           const raf = animaciones.current.get(key);
@@ -160,7 +167,7 @@ export function MapaUnidades({ naves, recorridos, mostrar, seleccion, onSeleccio
       ...(mostrar ? recorridos.flatMap(r => r.puntos.map(p => p.punto)) : [])
     ];
     if (!puntos.length) return;
-    mapa.current.fitBounds(puntos, { padding: [45, 45], maxZoom: 14 });
+    mapa.current.fitBounds(puntos, { padding: [45, 45], maxZoom: puntos.length > 1 ? 16 : 15 });
     inicial.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listo, naves, recorridos, mostrar, planes]);
@@ -169,6 +176,7 @@ export function MapaUnidades({ naves, recorridos, mostrar, seleccion, onSeleccio
     const map = mapa.current;
     const L = leaflet.current;
     if (!map || !L || !listo) return;
+    if (!mostrarPlan) return;
     const grupo = L.layerGroup().addTo(map);
     for (const plan of planes) {
       for (const tramo of plan.tramos) {
@@ -182,7 +190,7 @@ export function MapaUnidades({ naves, recorridos, mostrar, seleccion, onSeleccio
       }
     }
     return () => { grupo.remove(); };
-  }, [listo, planes]);
+  }, [listo, planes, mostrarPlan]);
 
   const idPlanEnfocado = useRef("");
   useEffect(() => {
@@ -225,16 +233,19 @@ export function MapaUnidades({ naves, recorridos, mostrar, seleccion, onSeleccio
         radius: 4, color, weight: 2, fillColor: "#ffffff", fillOpacity: 1
       }).addTo(map);
       const ultimo = puntos[puntos.length - 1];
-      const anterior = puntos[puntos.length - 2] ?? ultimo;
-      const rumbo = (Math.atan2(ultimo[1] - anterior[1], ultimo[0] - anterior[0]) * 180) / Math.PI;
-      const llegada = L.marker(ultimo, {
-        interactive: false,
-        icon: L.divIcon({
-          className: "flota-flecha", iconSize: [18, 18], iconAnchor: [9, 9],
-          html: `<span style="transform:rotate(${90 - rumbo}deg);border-bottom-color:${color}"></span>`
-        })
-      }).addTo(map);
-      lineas.current.push(salida, llegada);
+      lineas.current.push(salida);
+      const anterior = puntos.slice(0, -1).reverse().find(p => p[0] !== ultimo[0] || p[1] !== ultimo[1]);
+      const rumbo = anterior ? rumboDeLaFlecha(anterior, ultimo) : null;
+      if (rumbo !== null) {
+        const llegada = L.marker(ultimo, {
+          interactive: false, keyboard: false, zIndexOffset: -100,
+          icon: L.divIcon({
+            className: "flota-flecha", iconSize: [18, 18], iconAnchor: [9, 9],
+            html: `<span style="transform:rotate(${rumbo}deg);border-bottom-color:${color}"></span>`
+          })
+        }).addTo(map);
+        lineas.current.push(llegada);
+      }
       const nombreHuella = `Huella GPS · ${recorrido.vehicleName}`;
       const posibles = planesDelDia.filter(plan => plan.unidades.some(u => u.id === recorrido.vehicleId));
       linea.bindTooltip(textoSeguro(nombreHuella), { sticky: true });
@@ -289,6 +300,13 @@ export function MapaUnidades({ naves, recorridos, mostrar, seleccion, onSeleccio
 
   return <div className="flota-mapa-wrap">
     <div ref={contenedor} className="flota-mapa" aria-label="Mapa de últimas posiciones y recorridos" />
+    {listo && <div className="flota-capas" role="group" aria-label="Capas del mapa">
+      <label><input type="checkbox" checked={mostrarPlan} onChange={e => setMostrarPlan(e.target.checked)} />
+        <i className="plan" aria-hidden="true" />Recorrido previsto</label>
+      <label><input type="checkbox" checked={mostrar} onChange={e => onMostrar(e.target.checked)} />
+        <i className="huella" aria-hidden="true" />Huella GPS de hoy</label>
+      {mostrarPlan && planes.some(p => p.tramos.some(t => !t.vial)) && <small>Los puntos unen paradas. El trayecto entre ellas es orientativo.</small>}
+    </div>}
     {errorMapa ? <p className="flota-en-vivo-error" role="alert">{errorMapa}</p> : !listo ? <p role="status">Cargando mapa…</p> : null}
     {errorTiles && <p className="flota-en-vivo-error" role="status">El mapa base no cargó por completo. Las posiciones y la lista siguen disponibles.</p>}
   </div>;

@@ -292,18 +292,18 @@ button.flota-fila:hover, button.flota-fila:focus-visible { background: #f1efe7; 
 }
 
 /* Etiqueta permanente con el interno: no hay que abrir el globo para saber qué unidad es. */
-.flota-pin-etiqueta {
-  padding: 1px 6px; border: 0; border-radius: 999px; background: #ffffffd9;
-  box-shadow: 0 1px 4px rgba(24, 59, 50, 0.25); color: #1e2b26;
-  font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums;
+.flota-mapa .flota-pin-etiqueta {
+  padding: 4px 9px; border: 1px solid #c9d6d0; border-radius: 8px; background: #fffefa;
+  box-shadow: 0 2px 6px #163a302b; color: #183b32; text-align: center;
+  font: 750 12px/1.2 system-ui, sans-serif; font-variant-numeric: tabular-nums;
 }
+.flota-pin-etiqueta small { display: block; margin-top: 2px; font-size: 10px; color: #595f5c; }
 .flota-pin-etiqueta::before { display: none; }
 
 /* Punta de flecha al final de cada tramo: indica el sentido del recorrido. */
 .flota-flecha span {
-  display: block;
-  width: 0;
-  height: 0;
+  position: absolute; left: 4px; top: 4.5px;
+  display: block; width: 0; height: 0; transform-origin: center;
   border-left: 5px solid transparent;
   border-right: 5px solid transparent;
   border-bottom: 9px solid #17664f;
@@ -311,23 +311,16 @@ button.flota-fila:hover, button.flota-fila:focus-visible { background: #f1efe7; 
 }
 .flota-pin span { border-width: 3px; }
 
-/* El mapa base se atenúa un poco: deja las calles de referencia y no compite con los recorridos. */
-.flota-mapa .leaflet-tile-pane { filter: grayscale(0.5) brightness(1.04) contrast(0.95); }
-.flota-mapa-leyenda {
-  display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
-  margin: 6px 2px 0; color: var(--ink-muted); font-size: 11.5px;
+.flota-capas { display: flex; flex-wrap: wrap; gap: 5px 14px; align-items: center; color: #24463e; }
+.flota-capas label {
+  display: inline-flex; align-items: center; min-height: 40px; gap: 7px; cursor: pointer;
+  font-size: 13px; font-weight: 650;
 }
-.flota-mapa-leyenda span { display: inline-flex; align-items: center; gap: 5px; }
-.flota-mapa-leyenda i {
-  display: inline-block; width: 7px; height: 7px; border-radius: 50%;
-}
-.flota-mapa-leyenda i.inicio { background: #fff; border: 2px solid #4f6a62; }
-.flota-mapa-leyenda i.fin { background: #4f6a62; }
-.flota-mapa-leyenda i.sentido {
-  width: 0; height: 0; border-radius: 0; border-left: 4px solid transparent;
-  border-right: 4px solid transparent; border-bottom: 7px solid #4f6a62;
-}
-
+.flota-capas input { width: 16px; height: 16px; margin: 0; accent-color: #28564a; }
+.flota-capas i { width: 21px; border-top: 3px solid #17664f; }
+.flota-capas .plan { border-top: 3px dashed #815518; }
+.flota-capas input:not(:checked) + i { opacity: .35; }
+.flota-capas small { color: var(--ink-muted, #51645c); font-size: 12px; }
 @media (max-width: 720px) {
   .flota-en-vivo-grid { grid-template-columns: 1fr; }
   .flota-mapa {
@@ -744,11 +737,11 @@ button.flota-fila:hover, button.flota-fila:focus-visible { background: #f1efe7; 
 .srv-ancla { scroll-margin-top: 20px; }
 
 .flota-selector-plan { display: grid; gap: 5px; margin-bottom: 8px; font-weight: 700; }
-.flota-selector-plan select { width: 100%; min-width: 0; padding: 8px; font: inherit; }
+.flota-selector-plan select {
+  width: 100%; min-width: 0; min-height: 42px; padding: 8px 12px; font: inherit;
+  border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--primary-deep);
+}
 .flota-plan-ficha { display: grid; gap: 3px; margin-bottom: 8px; font-size: 13px; }
-.flota-mapa-leyenda i.plan, .flota-mapa-leyenda i.huella { width: 23px; height: 0; border-radius: 0; }
-.flota-mapa-leyenda i.plan { border-top: 3px dashed #815518; }
-.flota-mapa-leyenda i.huella { border-top: 3px solid #17664f; }
 .flota-pin.is-desvio span { outline: 4px solid #b03b21; }
 .flota-fila-texto small.flota-desvio { color: #9b351d; font-weight: 700; }
 .flota-mapa .leaflet-tooltip .flota-globo { max-width: min(310px, 65vw); white-space: normal; }

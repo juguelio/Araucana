@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NaveEnVivo } from "./en-vivo";
-import { asignarColores, horaSenal, puedeAnimar, unidadesActuales } from "./mapa-vivo";
+import { asignarColores, hace, horaSenal, puedeAnimar, rumboDeLaFlecha, unidadesActuales } from "./mapa-vivo";
 const ahora = Date.parse("2026-11-20T20:00:00Z");
 const nave: NaveEnVivo = { vehicleId: "v1", driverId: "d1", driverName: "Juan", vehicleName: "Unidad",
   internalNumber: "08", licensePlate: null, latitude: -40.15, longitude: -71.35,
@@ -48,5 +48,34 @@ describe("mapa vivo", () => {
   it("con más choferes que colores, reparte toda la paleta antes de repetir", () => {
     const colores = asignarColores(Array.from({ length: 8 }, (_, i) => `chofer-${i}`));
     expect(new Set(colores.values()).size).toBe(8);
+  });
+});
+
+describe("rumbo de la flecha", () => {
+  const base: [number, number] = [-40.3, -71.3];
+  it("apunta al norte, al este, al sur y al oeste", () => {
+    expect(rumboDeLaFlecha(base, [-40.29, -71.3])).toBeCloseTo(0, 6);
+    expect(rumboDeLaFlecha(base, [-40.3, -71.29])).toBeCloseTo(90, 6);
+    expect(rumboDeLaFlecha(base, [-40.31, -71.3])).toBeCloseTo(180, 6);
+    expect(rumboDeLaFlecha(base, [-40.3, -71.31])).toBeCloseTo(-90, 6);
+  });
+  it("un grado de longitud no mide lo mismo que uno de latitud a esta latitud", () => {
+    // Mismo delta en grados de lat y de lon: la flecha queda a ~37°, no a 45°, porque cos(-40,3°) ≈ 0,76.
+    const rumbo = rumboDeLaFlecha(base, [-40.29, -71.29]);
+    expect(rumbo).not.toBeNull();
+    expect(rumbo!).toBeCloseTo(37.3, 1);
+    expect(Math.abs(rumbo! - 45)).toBeGreaterThan(5);
+  });
+  it("no inventa rumbo si los dos puntos son el mismo", () => {
+    expect(rumboDeLaFlecha(base, [...base])).toBeNull();
+  });
+});
+
+describe("hace", () => {
+  it("escribe la antigüedad de la señal en minutos y horas", () => {
+    expect(hace(0)).toBe("recién");
+    expect(hace(12)).toBe("hace 12 min");
+    expect(hace(60)).toBe("hace 1 h");
+    expect(hace(75)).toBe("hace 1 h 15 min");
   });
 });
