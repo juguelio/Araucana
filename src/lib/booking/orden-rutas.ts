@@ -31,3 +31,22 @@ export function ordenarRutasPorCorredor<T>(rutas: T[], tramo: (item: T) => Tramo
     })
     .map((item) => item.ruta);
 }
+
+function mismoLugar(a: string, b: string) {
+  return normalizar(a).trim() === normalizar(b).trim();
+}
+
+/**
+ * ¿La lista ya ordenada va de a pares ida → vuelta (A→B seguido de B→A)? La home lo usa para armar en
+ * escritorio una columna por tramo, con la ida arriba y su vuelta abajo (15-dic). Si un tramo no tiene
+ * vuelta, la grilla sigue fila por fila como siempre: una columna con dos tramos distintos confunde más.
+ */
+export function vanDeAParesIdaYVuelta<T>(items: T[], tramo: (item: T) => Tramo = (item) => item as unknown as Tramo): boolean {
+  if (items.length < 4 || items.length % 2 !== 0) return false;
+  for (let i = 0; i < items.length; i += 2) {
+    const ida = tramo(items[i]);
+    const vuelta = tramo(items[i + 1]);
+    if (!mismoLugar(ida.from, vuelta.to) || !mismoLugar(ida.to, vuelta.from)) return false;
+  }
+  return true;
+}

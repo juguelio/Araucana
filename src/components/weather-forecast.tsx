@@ -78,7 +78,7 @@ export async function WeatherStrip() {
   if (!forecast || forecast.days.length < 2) return null;
   const hoy = hoyEnSanMartin();
   return (
-    <div className="weather-strip" role="group" aria-label={dict.weather.forecastLabel}>
+    <div className="weather-strip" role="group" tabIndex={0} aria-label={dict.weather.forecastLabel}>
       <span className="weather-strip-title">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M7 4v3M7 17v3M3.5 7.5l2 2M14.5 14.5l2 2M4 12h3M17 12h3M6 18a4 4 0 0 1-.6-7.9 5.4 5.4 0 0 1 10.3.9 3.6 3.6 0 0 1 .3 7H6Z" />

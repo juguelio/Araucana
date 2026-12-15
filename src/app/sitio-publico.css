@@ -1,0 +1,44 @@
+/* Pulido del sitio público (15-dic, review UX/UI). Todo va bajo `body:not(:has(.admin-layout))`, igual que
+   site-header.css: el panel no cambia.
+
+   1. Tipografía de títulos: `--display` pedía «Arial Narrow», que no viene en Windows sin Office ni en
+      Android/Linux (ahí salía Impact o una sans ancha). Ahora usa Archivo Narrow, servida por el sitio
+      (`--font-display`, layout.tsx). Arial Narrow e Impact quedan como respaldo.
+   2. Gris de textos secundarios: #7b8981 daba 3,6:1 sobre las tarjetas (axe, WCAG AA pide 4,5:1).
+      #5f6e66 da 5,3:1 sobre #fffdf9 y 4,8:1 sobre el crema del fondo. */
+body:not(:has(.admin-layout)) {
+  --display: var(--font-display), "Arial Narrow", Impact, sans-serif;
+  --ink-muted: #5f6e66;
+}
+
+/* Títulos en oración, como la home y /reservar (#644). Las páginas internas seguían en MAYÚSCULAS. */
+body:not(:has(.admin-layout)) .section-title,
+body:not(:has(.admin-layout)) .display-title {
+  text-transform: none;
+  letter-spacing: -0.01em;
+}
+body:not(:has(.admin-layout)) main h1.section-title { font-size: clamp(32px, 4vw, 52px); line-height: 1.02; }
+body:not(:has(.admin-layout)) .display-title { font-size: clamp(44px, 6.5vw, 88px); line-height: 0.98; }
+
+/* Sin una palabra sola en la última línea («Andes.» en la portada). */
+body:not(:has(.admin-layout)) :is(h1, h2) { text-wrap: balance; }
+
+/* Pie alineado con el header y la home (antes 1180 px + 32 px de relleno extra: 48 px de margen en el
+   celular contra 16 del resto de la página). El logo arranca en el borde, no centrado en su caja. */
+body:not(:has(.admin-layout)) .site-footer-inner { width: min(1328px, calc(100% - 2 * clamp(16px, 4vw, 56px))); padding-inline: 0; }
+body:not(:has(.admin-layout)) .site-footer .footer-logo { object-position: left center; }
+body:not(:has(.admin-layout)) .site-footer .brand-lockup { justify-items: start; }
+/* Leyenda legal: 4,3:1 a 11 px; a este tamaño hace falta 4,5:1. */
+body:not(:has(.admin-layout)) .site-footer .muted { color: #b9c7c3; font-size: 12px; }
+body:not(:has(.admin-layout)) .footer-links { gap: 2px 18px; }
+body:not(:has(.admin-layout)) .footer-links a { display: inline-flex; align-items: center; min-height: 36px; }
+
+/* Lo que se desliza de costado se puede mover con el teclado (tiene foco): mostramos dónde está. */
+body:not(:has(.admin-layout)) [role="region"][tabindex="0"]:focus-visible,
+body:not(:has(.admin-layout)) .weather-strip:focus-visible { outline: 3px solid #a3261d; outline-offset: 3px; }
+
+/* «Contenido» del índice de Términos: 11 px sobre el gris del recuadro (3,9:1). */
+body:not(:has(.admin-layout)) .legal-toc b { color: var(--ink-soft); }
+
+/* Volanta roja sobre la foto oscura de /cruce-a-chile: casi no se leía. Mismo durazno que la portada. */
+body:not(:has(.admin-layout)) .hero .eyebrow { color: #f2c9a8; }

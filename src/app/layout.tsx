@@ -1,7 +1,7 @@
 import { TemporalLocaleProvider } from "@/components/temporal/locale";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Poppins } from "next/font/google";
+import { Archivo_Narrow, Poppins } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { MobileNav } from "@/components/mobile-nav";
@@ -16,11 +16,22 @@ import { SearchableSelects } from "@/components/searchable-selects";
 import { OFFLINE_ADMIN_PATH } from "@/lib/admin-offline/session";
 import "./globals.css";
 import "./site-header.css";
+import "./sitio-publico.css";
 
 const poppins = Poppins({
   subsets: ["latin"],
   weight: ["400", "700"],
   variable: "--font-poppins"
+});
+
+/* Títulos del sitio público (15-dic): `--display` pedía «Arial Narrow», que sólo trae macOS (y Windows con
+   Office). Sin ella el navegador caía en Impact (Windows) o en una sans ancha (Android/Linux), así que la
+   portada cambiaba de cara según el equipo. Archivo Narrow es la condensada más parecida y se sirve desde
+   el propio sitio (next/font); la variable va en <html> para que :root/body la puedan usar. */
+const display = Archivo_Narrow({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap"
 });
 
 /** Metadatos y `hreflang` por idioma: la misma página declarada en ES, EN y PT. */
@@ -65,7 +76,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   ];
 
   return (
-    <html lang={LOCALE_TAGS[locale]} data-scroll-behavior="smooth">
+    <html lang={LOCALE_TAGS[locale]} className={display.variable} data-scroll-behavior="smooth">
       <body className={poppins.variable}>
         <header className="site-header">
           <nav className="site-nav">

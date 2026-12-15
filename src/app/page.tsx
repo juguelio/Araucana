@@ -15,7 +15,7 @@ import { ReservaWebProvider } from "@/components/reserva-web";
 import { ReservaHome, type PestanaReserva } from "@/components/home/reserva-home";
 import { PedidoEspecialForm } from "@/app/reservar/pedido-especial";
 import { serviciosWeb } from "@/app/reservar/servicio";
-import { ordenarRutasPorCorredor } from "@/lib/booking/orden-rutas";
+import { ordenarRutasPorCorredor, vanDeAParesIdaYVuelta } from "@/lib/booking/orden-rutas";
 import { pedidosEspecialesHabilitados } from "@/lib/special-trips/pedido-web";
 import "./home.css";
 
@@ -108,6 +108,8 @@ export default async function HomePage() {
       href: home(`/reservar?${new URLSearchParams({ servicio: "transporte", from: ruta.from, to: ruta.to, scheduleId: proxima.id })}#buscador`), boton: t.trips.book
     }))
   ];
+  // En escritorio, una columna por tramo (ida arriba, vuelta abajo) cuando todos vienen de a pares.
+  const porTramo = vanDeAParesIdaYVuelta(viajes, (viaje) => ({ from: viaje.desde, to: viaje.hacia }));
   const fotosEspeciales = [foto("flota-ruta"), foto("flota-camioneta"), foto("flota-nieve")];
   const fotosExcursiones = [foto("destino-sma"), foto("destino-lanin"), foto("destino-cascada")];
   const conMensaje = (texto: string) => `${whatsappUrl}?text=${encodeURIComponent(texto)}`;
@@ -140,7 +142,7 @@ export default async function HomePage() {
             <p className="home-intro">{t.trips.intro}</p>
           </div>
           {viajes.length ? (
-            <div className="home-grilla home-grilla-viajes">
+            <div className={`home-grilla home-grilla-viajes${porTramo ? " home-grilla-tramos" : ""}`}>
               {viajes.map((viaje) => (
                 <article className="home-viaje" key={viaje.clave}>
                   <div className="home-viaje-foto">
@@ -149,7 +151,7 @@ export default async function HomePage() {
                   </div>
                   <div className="home-viaje-cuerpo">
                     <p className="home-viaje-tiempo">{viaje.tiempo}</p>
-                    <h3>{viaje.desde} <span aria-hidden="true">→</span> {viaje.hacia}</h3>
+                    <h3>{viaje.desde}{"\u00a0"}<span aria-hidden="true">→</span> {viaje.hacia}</h3>
                     {viaje.salida && (
                       <p className="home-viaje-salida">
                         {t.trips.nextDeparture} <time dateTime={viaje.salida.toISOString()}>{horarioLocal.format(viaje.salida)}</time>
@@ -171,7 +173,7 @@ export default async function HomePage() {
             <div><p className="home-eyebrow">{t.excursions.eyebrow}</p><h2>{t.excursions.title}</h2></div>
             <a className="home-boton home-boton-verde" href={conMensaje(t.excursions.ctaMessage)} target="_blank" rel="noreferrer">{t.excursions.cta}</a>
           </div>
-          <div className="home-grilla home-grilla-3 home-carrusel">
+          <div className="home-grilla home-grilla-3 home-carrusel" tabIndex={0} role="region" aria-label={t.excursions.title}>
             {t.excursions.items.map((item, indice) => (
               <article className="home-excursion" key={item.title}>
                 <img src={fotosExcursiones[indice]} alt={item.alt} loading="lazy" decoding="async" />
