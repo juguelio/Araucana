@@ -1,0 +1,98 @@
+/* Pie del sitio público (rediseño 15-dic). Lo memorable es una sola cosa: el borde de arriba es la
+   cordillera, con el Lanín, y el verde del pie sube como montaña sobre la página. Lo demás es sobrio:
+   marca y dos acciones, tres columnas y la línea legal, alineadas con el header y la home. */
+.pie {
+  --pie-bosque: #183b32;
+  --pie-lejos: #2c5549;
+  --pie-nieve: #f4efe7;
+  --pie-durazno: #f2c9a8;
+  --pie-musgo: #b9c7c3;
+  /* La cordillera del borde: SMA a la izquierda, el Lanín a la derecha (en el celular queda centrado). */
+  --pie-rojo: #a3261d;
+  --pie-linea: rgba(244, 239, 231, 0.16);
+  margin-top: clamp(32px, 5vw, 64px);
+  color: var(--pie-nieve);
+  font-family: var(--body);
+}
+
+.pie-cordillera { display: block; width: 100%; height: clamp(84px, 8vw, 120px); margin-bottom: -1px; }
+.pie-cordillera-lejos { fill: var(--pie-lejos); }
+.pie-cordillera-cerca { fill: var(--pie-bosque); }
+/* Nieve fría, no el crema de la página: si no, la cumbre del Lanín se confunde con el fondo. */
+.pie-cordillera-nieve { fill: #d3dfda; }
+
+.pie-cuerpo { padding: 12px 0 28px; background: var(--pie-bosque); }
+.pie-marco { width: min(1328px, calc(100% - 2 * clamp(16px, 4vw, 56px))); margin: 0 auto; }
+
+.pie-cabecera {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px 44px;
+  padding-bottom: 36px;
+  border-bottom: 1px solid var(--pie-linea);
+}
+.pie-marca { display: block; line-height: 0; border-radius: 8px; }
+.pie-marca img { width: 176px; height: auto; }
+.pie-lema { max-width: 24ch; margin: 0; font: 600 clamp(22px, 2.1vw, 30px)/1.12 var(--display); letter-spacing: -0.005em; text-wrap: balance; }
+.pie-acciones { display: flex; flex-wrap: wrap; gap: 12px; }
+.pie-boton {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 48px; padding: 0 24px; border-radius: 999px;
+  font: 800 15px var(--body); text-decoration: none; white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.pie-boton-reservar { background: var(--pie-rojo); color: #fff; }
+.pie-boton-reservar:hover { background: #7d1d14; }
+.pie-boton-whatsapp { border: 1.5px solid rgba(244, 239, 231, 0.55); color: var(--pie-nieve); }
+.pie-boton-whatsapp:hover { border-color: var(--pie-nieve); background: rgba(244, 239, 231, 0.08); }
+
+.pie-columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 32px 48px;
+  padding: 40px 0 44px;
+}
+.pie-columna h2 { margin: 0 0 12px; font: 700 21px/1.1 var(--display); color: var(--pie-durazno); letter-spacing: 0; text-transform: none; }
+.pie-columna ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.pie-columna a {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px;
+  color: var(--pie-nieve); font-size: 16px; text-decoration: none;
+  text-decoration-thickness: 1px; text-underline-offset: 4px;
+}
+.pie-columna a:hover { color: var(--pie-durazno); text-decoration-line: underline; }
+.pie-oficina address { margin: 0; font-size: 16px; font-style: normal; line-height: 1.5; }
+.pie-oficina p { margin: 6px 0 10px; color: var(--pie-musgo); font-size: 15px; }
+.pie-dato { color: var(--pie-musgo); font-size: 14px; }
+.pie-instagram svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.pie-instagram .pie-instagram-punto { fill: currentColor; stroke: none; }
+
+.pie-legal {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: 8px 32px; padding-top: 20px; border-top: 1px solid var(--pie-linea);
+  color: var(--pie-musgo); font-size: 13px;
+}
+.pie-legal p { max-width: 86ch; margin: 0; line-height: 1.5; }
+.pie-legal ul { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 0; padding: 0; list-style: none; }
+.pie-legal a { display: inline-flex; align-items: center; min-height: 36px; color: var(--pie-musgo); text-decoration: none; }
+.pie-legal a:hover { color: var(--pie-nieve); text-decoration: underline; text-underline-offset: 4px; }
+
+.pie a:focus-visible { outline: 3px solid var(--pie-durazno); outline-offset: 3px; border-radius: 6px; }
+
+@media (max-width: 900px) {
+  .pie-cabecera { grid-template-columns: auto minmax(0, 1fr); }
+  .pie-acciones { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .pie-cabecera { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-bottom: 28px; }
+  .pie-marca img { width: 148px; }
+  .pie-acciones { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .pie-columnas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 20px; padding: 32px 0 36px; }
+  .pie-oficina { grid-column: 1 / -1; }
+  .pie-legal { flex-direction: column; align-items: flex-start; }
+  /* Aire abajo para que el botón flotante de WhatsApp no tape la línea legal. */
+  .pie-cuerpo { padding-bottom: 96px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pie-boton { transition: none; }
+}

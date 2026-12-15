@@ -164,7 +164,16 @@ const es = {
     terms: "Términos y condiciones",
     privacy: "Privacidad",
     login: "Acceso al sistema",
-    legal: "Empresa habilitada como Agencia de Turismo Estudiantil · Leg. 14241 · Disp. 924/05"
+    legal: "Empresa habilitada como Agencia de Turismo Estudiantil · Leg. 14241 · Disp. 924/05",
+    travel: "Viajar",
+    company: "La Araucana",
+    office: "Oficina",
+    book: "Reservar un viaje",
+    whatsapp: "Escribinos por WhatsApp",
+    excursions: "Excursiones",
+    chile: "Viajes a Chile",
+    phone: "Teléfono",
+    instagramLabel: "Instagram de La Araucana"
   },
   weather: {
     conditions: {
@@ -472,7 +481,16 @@ const en: Dictionary = {
     terms: "Terms and conditions",
     privacy: "Privacy",
     login: "Staff access",
-    legal: "Licensed as a Student Travel Agency · Leg. 14241 · Disp. 924/05"
+    legal: "Licensed as a Student Travel Agency · Leg. 14241 · Disp. 924/05",
+    travel: "Travel",
+    company: "La Araucana",
+    office: "Office",
+    book: "Book a trip",
+    whatsapp: "Message us on WhatsApp",
+    excursions: "Excursions",
+    chile: "Trips to Chile",
+    phone: "Phone",
+    instagramLabel: "La Araucana on Instagram"
   },
   weather: {
     conditions: {
@@ -778,7 +796,16 @@ const pt: Dictionary = {
     terms: "Termos e condições",
     privacy: "Privacidade",
     login: "Acesso ao sistema",
-    legal: "Empresa habilitada como Agência de Turismo Estudantil · Leg. 14241 · Disp. 924/05"
+    legal: "Empresa habilitada como Agência de Turismo Estudantil · Leg. 14241 · Disp. 924/05",
+    travel: "Viajar",
+    company: "La Araucana",
+    office: "Escritório",
+    book: "Reservar uma viagem",
+    whatsapp: "Fale conosco no WhatsApp",
+    excursions: "Passeios",
+    chile: "Viagens ao Chile",
+    phone: "Telefone",
+    instagramLabel: "La Araucana no Instagram"
   },
   weather: {
     conditions: {

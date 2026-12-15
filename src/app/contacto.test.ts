@@ -42,3 +42,25 @@ describe("contacto del home", () => {
     expect(page).not.toContain('"https://www.instagram.com/"');
   });
 });
+
+/**
+ * Pie rediseñado (15-dic): además del teléfono, lleva a las tres formas de reservar, a Términos y
+ * Privacidad, y al Instagram y WhatsApp de la agencia.
+ */
+describe("pie del sitio", () => {
+  const footer = readFileSync(join(process.cwd(), "src/components/site-footer.tsx"), "utf8");
+
+  it("lleva a cada servicio de /reservar, a Términos y a Privacidad", () => {
+    for (const destino of ["/reservar?servicio=aeropuerto", "/reservar?servicio=transporte", "/reservar?servicio=especial", "/terminos", "/privacidad"]) {
+      expect(footer).toContain(`"${destino}"`);
+    }
+  });
+
+  it("usa el WhatsApp y el Instagram de la agencia", () => {
+    expect(footer).toMatch(/import \{[^}]*officeWhatsApp[^}]*\} from "@\/lib\/public\/seo"/);
+    expect(footer).toContain("href={officeWhatsApp}");
+    const seo = readFileSync(join(process.cwd(), "src/lib/public/seo.ts"), "utf8");
+    expect(seo).toContain('"https://wa.me/5492944649049"');
+    expect(footer).toContain('"https://www.instagram.com/viajesaraucana/"');
+  });
+});

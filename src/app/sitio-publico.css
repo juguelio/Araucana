@@ -23,15 +23,7 @@ body:not(:has(.admin-layout)) .display-title { font-size: clamp(44px, 6.5vw, 88p
 /* Sin una palabra sola en la última línea («Andes.» en la portada). */
 body:not(:has(.admin-layout)) :is(h1, h2) { text-wrap: balance; }
 
-/* Pie alineado con el header y la home (antes 1180 px + 32 px de relleno extra: 48 px de margen en el
-   celular contra 16 del resto de la página). El logo arranca en el borde, no centrado en su caja. */
-body:not(:has(.admin-layout)) .site-footer-inner { width: min(1328px, calc(100% - 2 * clamp(16px, 4vw, 56px))); padding-inline: 0; }
-body:not(:has(.admin-layout)) .site-footer .footer-logo { object-position: left center; }
-body:not(:has(.admin-layout)) .site-footer .brand-lockup { justify-items: start; }
-/* Leyenda legal: 4,3:1 a 11 px; a este tamaño hace falta 4,5:1. */
-body:not(:has(.admin-layout)) .site-footer .muted { color: #b9c7c3; font-size: 12px; }
-body:not(:has(.admin-layout)) .footer-links { gap: 2px 18px; }
-body:not(:has(.admin-layout)) .footer-links a { display: inline-flex; align-items: center; min-height: 36px; }
+/* El pie tiene su propio diseño y estilos: components/site-footer.css. */
 
 /* Lo que se desliza de costado se puede mover con el teclado (tiene foco): mostramos dónde está. */
 body:not(:has(.admin-layout)) [role="region"][tabindex="0"]:focus-visible,

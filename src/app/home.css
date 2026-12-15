@@ -29,10 +29,16 @@ body:has(.home-nueva) .site-header .weather-chip { display: none; }
 .home-grilla-3 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 .home-grilla-2 { grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
 .home-grilla-viajes { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
-/* Una columna por tramo en escritorio (15-dic): con 6 viajes y 4 columnas quedaban 4 arriba y 2 sueltos, y
-   la ida y la vuelta de Traful–SMA en filas distintas. Sólo cuando todos vienen de a pares (page.tsx). */
+/* Un renglón por tramo en escritorio (15-dic, pedido de Jugue): la ida y su vuelta lado a lado, empezando
+   por las dos del aeropuerto. Con 6 viajes y 4 columnas quedaban 4 arriba y 2 sueltos, y los tramos partidos
+   entre filas. Las tarjetas pasan a horizontales (foto a la izquierda) para que dos por renglón no queden
+   enormes. Sólo cuando todos vienen de a pares (page.tsx); si no, la grilla de siempre. */
 @media (min-width: 1000px) {
-  .home-grilla-tramos { grid-template-columns: none; grid-template-rows: repeat(2, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .home-grilla-tramos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 18px; }
+  .home-grilla-tramos .home-viaje { display: grid; grid-template-columns: minmax(180px, 38%) minmax(0, 1fr); }
+  .home-grilla-tramos .home-viaje { min-height: 214px; }
+  /* La foto llena su lado sin estirar la tarjeta: el alto lo pone el texto. */
+  .home-grilla-tramos .home-viaje-foto img { position: absolute; inset: 0; height: 100%; }
 }
 .home-boton { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px; border-radius: 999px; font-weight: 800; font-size: 15px; text-decoration: none; white-space: nowrap; }
 .home-boton-verde { background: var(--home-tinta); color: #fff; }
