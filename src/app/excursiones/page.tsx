@@ -1,4 +1,6 @@
-import { commercialMetadata } from "@/lib/public/seo";
+import { PublicSchema } from "@/components/public-schema";
+import { SITE_ORIGIN } from "@/lib/public/site-origin";
+import { commercialMetadata, officeWhatsApp as whatsappUrl } from "@/lib/public/seo";
 import Link from "next/link";
 import { SiteFooter } from "@/components/site-footer";
 import { getI18n } from "@/i18n/server";
@@ -9,8 +11,6 @@ import styles from "./excursiones.module.css";
 
 // Se consulta por pedido: no acceder a tablas nuevas durante el build ni conservar salidas pasadas.
 export const dynamic = "force-dynamic";
-
-const whatsappUrl = "https://wa.me/5492944649049";
 
 type CatalogCopy = {
   title: string; intro: string; duration: string; price: string; askPrice: string;
@@ -55,6 +55,16 @@ export default async function ExcursionsPage() {
 
   return (
     <>
+      <PublicSchema nodes={[{
+        "@type": "CollectionPage", name: t.title, description: t.intro, inLanguage: LOCALE_TAGS[locale],
+        url: SITE_ORIGIN + localizePath("/excursiones", locale),
+        ...(excursions.length ? { mainEntity: {
+          "@type": "ItemList", itemListElement: excursions.map((item, index) => ({
+            "@type": "ListItem", position: index + 1, name: item.name,
+            url: SITE_ORIGIN + localizePath("/excursiones/" + item.id, locale)
+          }))
+        } } : { mentions: dict.homeNueva.excursions.items.map(item => ({ "@type": "Thing", name: item.title })) })
+      }]} />
       <main className={`page-shell ${styles.page}`}>
         <header className={styles.heading}>
           <p className="eyebrow">La Araucana Viajes</p>

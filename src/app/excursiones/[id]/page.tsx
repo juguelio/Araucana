@@ -1,5 +1,6 @@
 import { cache } from "react";
-import { commercialMetadata } from "@/lib/public/seo";
+import { PublicSchema } from "@/components/public-schema";
+import { commercialMetadata, service, officeWhatsApp as whatsappUrl } from "@/lib/public/seo";
 import { BookingInquiry } from "@/components/booking-inquiry";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,8 +12,6 @@ import { formatExcursionDate } from "@/lib/excursions/validation";
 import styles from "../excursiones.module.css";
 
 export const dynamic = "force-dynamic";
-
-const whatsappUrl = "https://wa.me/5492944649049";
 
 type DetailCopy = {
   back: string; eyebrow: string; duration: string; price: string; askPrice: string;
@@ -73,6 +72,8 @@ export default async function ExcursionDetailPage({ params }: DetailProps) {
 
   return (
     <>
+      <PublicSchema nodes={[service(localizePath("/excursiones/" + id, locale), excursion.name,
+        excursion.description, ["San Martín de los Andes"])]} />
       <main className={`page-shell ${styles.page}`}>
         <Link className={styles.back} href={localizePath("/excursiones", locale)} prefetch={false}>← {t.back}</Link>
         <header className={styles.heading}>

@@ -27,5 +27,17 @@ export const agency = {
     "@type": "PostalAddress", streetAddress: "Mariano Moreno 829", postalCode: "8370",
     addressLocality: "San Martín de los Andes", addressRegion: "Neuquén", addressCountry: "AR"
   },
+  openingHours: "Mo-Su 08:30-21:00",
   sameAs: ["https://www.instagram.com/viajesaraucana/"]
 };
+
+export const officeWhatsApp = "https://wa.me/5492944649049";
+
+export function service(path: string, name: string, description: string, places: string[]) {
+  const url = SITE_ORIGIN + path;
+  return {
+    "@type": "Service", "@id": url + "#servicio", url, name, description,
+    provider: { "@id": agency["@id"] },
+    areaServed: places.map(place => ({ "@type": "Place", name: place }))
+  };
+}

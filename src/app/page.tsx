@@ -1,4 +1,5 @@
-import { agency, airportPath } from "@/lib/public/seo";
+import { PublicSchema } from "@/components/public-schema";
+import { airportPath, service } from "@/lib/public/seo";
 import { BookingInquiry } from "@/components/booking-inquiry";
 import { publicBookingEnabled } from "@/lib/booking/public-booking";
 import Link from "next/link";
@@ -117,7 +118,13 @@ export default async function HomePage() {
 
   return (
     <div className="home-nueva">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(agency).replace(/</g, "\\u003c") }} />
+      <PublicSchema nodes={[
+        ...(airportRoute ? [service(home(airportPath), t.trips.airportTag + " Chapelco (CPC)", t.trips.airportTime,
+          ["Aeropuerto Chapelco (CPC)", "San Martín de los Andes"])] : []),
+        service(home("/reservar?servicio=especial"), t.cards.groupsTitle, t.cards.groupsText, ["San Martín de los Andes"]),
+        ...rutas.map(route => service("/rutas/" + route.slug, route.from + " → " + route.to,
+          t.trips.routeTag, [route.from, route.to]))
+      ]} />
       <section className="home-portada">
         <picture>
           <source media="(max-width: 760px)" srcSet={foto("portada-ruta-movil")} />
@@ -249,6 +256,7 @@ export default async function HomePage() {
             </a>
           </div>
           <p className="home-contacto-datos">
+            <Link href={home("/soporte")}>{dict.footer.support} →</Link>
             <a href="tel:+542972420285">02972 420285</a>
             <a href="mailto:info@araucana.com.ar">info@araucana.com.ar</a>
             <a href={instagramUrl} target="_blank" rel="noreferrer">

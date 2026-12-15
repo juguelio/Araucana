@@ -1,5 +1,6 @@
 import { cache } from "react";
-import { commercialMetadata } from "@/lib/public/seo";
+import { PublicSchema } from "@/components/public-schema";
+import { commercialMetadata, service } from "@/lib/public/seo";
 import { publicBookingEnabled } from "@/lib/booking/public-booking";
 import Link from "next/link";
 import { getStopFares } from "@/lib/booking/stop-fares";
@@ -99,6 +100,8 @@ export default async function RouteDetailPage({ params }: RouteDetailPageProps) 
 
   return (
     <>
+      <PublicSchema nodes={[service("/rutas/" + route.slug, route.from + " → " + route.to,
+        route.description, [route.from, route.to])]} />
       <main>
         <section className="hero">
           <div className="hero-inner">

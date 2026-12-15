@@ -8,11 +8,11 @@ export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [routes, excursions] = await Promise.all([listPublicRoutes(), listPublicExcursions()]);
-  const paths = ["/", "/reservar", airportPath, "/excursiones", ...excursions.map(item => "/excursiones/" + item.id)];
+  const paths = ["/", "/reservar", airportPath, "/excursiones", "/soporte", "/cruce-a-chile", ...excursions.map(item => "/excursiones/" + item.id)];
   const pages = paths.flatMap(path => {
     const languages = translations(path);
     return Object.values(languages).map(url => ({ url, alternates: { languages } }));
   });
-  const spanish = ["/cruce-a-chile", "/soporte", "/privacidad", "/terminos", ...routes.map(route => "/rutas/" + route.slug)];
+  const spanish = ["/privacidad", "/terminos", ...routes.map(route => "/rutas/" + route.slug)];
   return [...pages, ...spanish.map(path => ({ url: SITE_ORIGIN + path }))];
 }

@@ -4,7 +4,8 @@ import { precio } from "@/components/home/tarifas";
 import { localizePath } from "@/i18n/config";
 import { getI18n } from "@/i18n/server";
 import { getAirportFares } from "@/lib/airport/fares";
-import { airportPath, commercialMetadata } from "@/lib/public/seo";
+import { PublicSchema } from "@/components/public-schema";
+import { airportPath, commercialMetadata, service, officeWhatsApp } from "@/lib/public/seo";
 import styles from "./airport.module.css";
 
 const copy = {
@@ -50,7 +51,17 @@ export default async function AirportPage() {
   const [{ locale }, fares] = await Promise.all([getI18n(), getAirportFares()]);
   const t = copy[locale];
   const booking = (query: string) => localizePath("/reservar?servicio=" + query + "#buscador", locale);
+  const transfer = service(localizePath(airportPath, locale), t.title, t.description,
+    ["Aeropuerto Chapelco (CPC)", "San Martín de los Andes"]);
+  const offers = (["ARRIVAL", "DEPARTURE"] as const).flatMap(direction => {
+    const fare = fares[direction];
+    return fare ? [{
+      "@type": "Offer", name: t[direction], priceCurrency: fare.currency,
+      price: (fare.priceCents / 100).toFixed(2), url: transfer.url + "#" + direction
+    }] : [];
+  });
   return <>
+    <PublicSchema nodes={[{ ...transfer, offers }]} />
     <main className={`page-shell ${styles.page}`}>
       <header className={styles.intro}>
         <div>
@@ -64,7 +75,7 @@ export default async function AirportPage() {
       <div className={styles.options}>
         {(["ARRIVAL", "DEPARTURE"] as const).map(direction => {
           const fare = fares[direction];
-          return fare && <section key={direction}>
+          return fare && <section id={direction} key={direction}>
             <h2>{t[direction]}</h2>
             <p>{direction === "ARRIVAL" ? t.arrival : t.departure}</p>
             <div>
@@ -77,7 +88,7 @@ export default async function AirportPage() {
       <section className={styles.help}>
         <h2>{t.help}</h2>
         <p>{t.advice}</p>
-        <a href={"https://wa.me/5492944649049?text=" + encodeURIComponent(t.message)}>WhatsApp ↗</a>
+        <a href={officeWhatsApp + "?text=" + encodeURIComponent(t.message)}>WhatsApp ↗</a>
         <Link href={booking("especial")}>{t.group} →</Link>
       </section>
     </main>
