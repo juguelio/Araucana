@@ -60,6 +60,7 @@ model Employee {
   userId    String? @unique
   user      User? @relation(fields: [userId], references: [id], onDelete: SetNull)
   days      EmployeeDay[]
+  payrollSettlements PayrollSettlement[]
   importNames EmployeeImportName[]
 }
 
@@ -1973,4 +1974,44 @@ model CashEditor {
   expiresAt DateTime
 
   @@index([expiresAt])
+}
+
+/// Preparación del pago mensual. Exportar una distribución no registra un egreso.
+model PayrollSettlement {
+  id String @id @default(cuid())
+  employeeId String
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  period String
+  currency String
+  receiptCents Int
+  extraCents Int
+  manualAdvanceCents Int
+  includedAdvanceCents Int
+  recordedAdvanceCents Int
+  recordedPaymentCents Int
+  bpnCents Int
+  patagoniaCents Int
+  transferCents Int
+  cashCents Int
+  destinationName String
+  cbu String
+  cuit String
+  revision Int @default(1)
+  batchId String?
+  batch PayrollBankBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  @@unique([period, currency, employeeId])
+  @@index([batchId])
+}
+
+/// Copia exacta del archivo generado, para volver a descargar el mismo lote.
+model PayrollBankBatch {
+  id String @id @default(cuid())
+  period String
+  currency String
+  accreditationDate DateTime @db.Date
+  createdAt DateTime @default(now())
+  reference String
+  file Bytes
+  settlements PayrollSettlement[]
+  @@index([period, currency])
 }

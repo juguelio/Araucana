@@ -1,0 +1,22 @@
+.cierre { display: grid; gap: 1rem; }
+.bloque { padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--line, #d6ded7); background: var(--surface, white); border-radius: 16px; }
+.cierre h2 { margin: 0 0 .6rem; font-size: 1.25rem; }
+.barra, .totales, .fila, .filtros { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1.25rem; }
+.barra, .fila { justify-content: space-between; }
+.filtros { align-items: end; }
+.totales { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); margin: 1rem 0 0; }
+.totales div { padding: .75rem; border-radius: 10px; background: #eef4f0; }
+.totales dd { font-size: 1.12rem; margin: .2rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.editor, .editor fieldset { display: grid; gap: .8rem; }
+.editor fieldset { min-width: 0; border: 1px solid #d5ded7; border-radius: 10px; padding: 1rem; }
+.editor fieldset[hidden] { display: none; }
+.editor legend { padding-inline: .4rem; font-weight: 650; }
+.campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: .7rem; }
+.editor p, .fila p { margin: 0; }
+.editor button { justify-self: start; }
+.campos label, .filtros label { display: grid; gap: .3rem; font-weight: 600; }
+.campos input, .filtros select { width: 100%; padding: .6rem .7rem; border: 1px solid #becbc1; border-radius: 8px; background: white; font: inherit; }
+.confirmar { display: flex; gap: .5rem; align-items: center; }
+.lista { list-style: none; padding: 0; margin: 0; }
+.fila { border-top: 1px solid #dde4df; padding: .85rem 0; font-variant-numeric: tabular-nums; }
+.aviso { color: #884011; font-weight: 650; }
