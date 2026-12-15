@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/db/prisma";
 import { AvisosDeLaReserva } from "./avisos";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -27,6 +28,9 @@ export async function FichaReserva({ params, searchParams, editar = false }: Rut
   const [user, { code }, query] = await Promise.all([getCurrentReservationsUserOrRedirect(), params, searchParams]);
   const reserva = await getAdminReservationByCode(code.toUpperCase());
   if (!reserva) notFound();
+  const group = reserva.airportDetails?.isPrivate ? await prisma.tripVoucherLink.findFirst({
+    where: { airport: { reservationId: reserva.id } }, select: { parent: { select: { id: true, client: true } } }
+  }) : null;
   const volver = volverACobros(query.cobros);
   const cobros = volver ? query.cobros : undefined;
   const contexto = cobros ? `?${new URLSearchParams({ cobros })}` : "";
@@ -79,6 +83,9 @@ export async function FichaReserva({ params, searchParams, editar = false }: Rut
   };
   return <AdminShell title={referencia || nombre} role={user.role} eyebrow={`${editar ? "Editar reserva" : "Reserva"} · ${corto}`}
     action={<Link className="ficha-volver" href={volver ?? (editar ? detalle : "/admin/reservas")}>← {volver ? "Volver a Contabilidad" : editar ? "Volver al detalle" : "Volver a reservas"}</Link>}>
+    {group && <p className="ficha-aviso">Viaje principal · <Link className="table-link"
+      href={`/admin/viajes-especiales/${group.parent.id}`}>{group.parent.client}</Link> · <Link className="table-link"
+      href={`/admin/viajes-especiales/${group.parent.id}/voucher`}>Ver voucher del grupo</Link></p>}
     {query.notice && <p className="ficha-aviso" role="status">{query.notice}</p>}
     {editar ? <EditarFicha reserva={reserva} ficha={ficha} pago={pago} cobros={cobros} /> :
       <FichaLayout estado={estado} acciones={acciones}

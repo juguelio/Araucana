@@ -1,6 +1,9 @@
-import { diaCalendario, importeDelVoucher, type VoucherRow } from "@/lib/booking/voucher";
+import { airportLocalDay } from "@/lib/airport/data-quality";
+import { privateItinerarySchema, privateLegs } from "@/lib/airport/private-itinerary";
+import { activeAirport, type PublicLink } from "./group";
+import { diaCalendario, tramoDeVoucher, importeDelVoucher, type VoucherRow } from "@/lib/booking/voucher";
 import {
-  argentina, cobrosRecibidos, dateOnly, horaDeMinutos, legSchema, paymentSchema, pointsForLeg,
+  argentina, localDateTime, cobrosRecibidos, dateOnly, horaDeMinutos, legSchema, paymentSchema, pointsForLeg,
   statuses, tripContactLabel, tripPaymentTotals, type Leg, type PaymentInput
 } from "./data";
 import { leerNotasDelPedido } from "./pedido-web";
@@ -36,7 +39,9 @@ function detalleDePago(payments: PaymentInput[]) {
   return [payment.method, date && diaCalendario(date)].filter(Boolean).join(" · ") || undefined;
 }
 
-export function buildSpecialTripVoucher(trip: VoucherTrip, now = new Date()) {
+type RouteTrip = Pick<VoucherTrip, "serviceDate" | "endDate" | "startMinutes" | "legs" | "destinationSearch" | "passengers">;
+
+function routeRows(trip: RouteTrip) {
   const firstDay = diaCalendario(trip.serviceDate);
   const lastDay = diaCalendario(ultimoDia(trip));
   const sameDay = firstDay === lastDay;
@@ -69,6 +74,55 @@ export function buildSpecialTripVoucher(trip: VoucherTrip, now = new Date()) {
     fecha: firstDay, horario: horaInicio || "—", inicio: "—", fin: "—", observaciones: trip.destinationSearch
   });
 
+  return rows.map((row, i) => {
+    const leg = legs[i];
+    const when = leg?.departure && localDateTime(leg.departure, leg.zone);
+    const fallback = (leg?.departureDate || trip.serviceDate.toISOString().slice(0, 10)) + "T" + (!i && horaInicio || "00:00");
+    return { row, at: +(when || localDateTime(fallback, argentina) || trip.serviceDate), passengers: trip.passengers };
+  });
+}
+
+export function buildSpecialTripVoucher(trip: VoucherTrip, now = new Date(), links: PublicLink[] = []) {
+  const entries = routeRows(trip);
+  const days = [trip.serviceDate, ultimoDia(trip)];
+  for (const { child, airport } of links) {
+    if (child && child.status !== "CANCELLED") {
+      const childRows = routeRows(child);
+      if (child.status === "PENDING") {
+        for (const { row } of childRows) row.observaciones = ["Pendiente de confirmación", row.observaciones].filter(Boolean).join(" · ");
+      }
+      entries.push(...childRows);
+      days.push(child.serviceDate, ultimoDia(child));
+    }
+    if (!airport || !activeAirport(airport)) continue;
+    const passengers = airport.reservation.passengerCount;
+    const { privateItinerary, ...transfer } = airport;
+    const { row, instante, recorrida } = tramoDeVoucher({
+      ...transfer, flightNumber: airport.flight?.number || airport.flightNumber
+    }, true);
+    const direction = airport.direction === "ARRIVAL" ? "IN" : "OUT";
+    row.observaciones = direction + " · " + row.observaciones;
+    if (airport.reservation.status !== "CONFIRMED") row.observaciones += " · Pago pendiente";
+    days.push(instante ? dateOnly(airportLocalDay(instante))! : airport.serviceDate);
+    if (recorrida) days.push(dateOnly(airportLocalDay(recorrida))!);
+    entries.push({ row, passengers, at: +(recorrida ?? instante ?? airport.serviceDate) });
+    const itinerary = privateItinerarySchema.safeParse(privateItinerary).data;
+    if (itinerary?.length) {
+      const legs = privateLegs(itinerary);
+      for (const leg of legs) days.push(dateOnly(leg.departureDate || leg.departure.slice(0, 10))!);
+      entries.push(...routeRows({ legs, passengers, serviceDate: airport.serviceDate, endDate: null, startMinutes: null, destinationSearch: "" }));
+    }
+  }
+  const grouped = links.some(({ airport, child }) => airport ? activeAirport(airport) : child && child.status !== "CANCELLED");
+  days.sort((a,b) => +a - +b);
+  const firstDay = diaCalendario(days[0]);
+  const lastDay = diaCalendario(days.at(-1)!);
+  const sameDay = firstDay === lastDay;
+  const horaInicio = !grouped && horaDeMinutos(trip.startMinutes);
+  if (grouped) entries.sort((a,b) => a.at - b.at);
+  const rows = entries.map(({row, passengers}) => grouped ? {
+    ...row, observaciones: [passengers ? passengers + " pax" : "Pasajeros a confirmar", row.observaciones].filter(Boolean).join(" · ")
+  } : row);
   const payments = Array.isArray(trip.payments) ? trip.payments.flatMap(payment => paymentSchema.safeParse(payment).data ?? []) : [];
   const deposits: PaymentInput[] = [];
   const otherPayments: PaymentInput[] = [];
@@ -104,6 +158,7 @@ export function buildSpecialTripVoucher(trip: VoucherTrip, now = new Date()) {
       { label: "Estado", value: statuses[trip.status as keyof typeof statuses] ?? trip.status }
     ],
     rows,
+    ...(grouped && { valuesLabel: "Valores del viaje principal" }),
     values,
     observations: observations?.trim() || undefined
   };

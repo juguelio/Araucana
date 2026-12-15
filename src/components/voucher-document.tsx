@@ -4,7 +4,7 @@ type Field = { label: string; value: string };
 
 export function VoucherDocument({
   eyebrow = "Comprobante de servicios", code, roundTrip, warning, details, dateLabel = "Fecha",
-  rows, values, observations, reference
+  rows, values, valuesLabel = "Valores", observations, reference
 }: {
   eyebrow?: string;
   code?: string;
@@ -13,6 +13,7 @@ export function VoucherDocument({
   details: Field[];
   dateLabel?: string;
   rows: VoucherRow[];
+  valuesLabel?: string;
   values: string | (Field & { highlight?: boolean; note?: string })[];
   observations?: string;
   reference?: string;
@@ -84,7 +85,7 @@ export function VoucherDocument({
       </section>}
 
       <section className="voucher-valores">
-        <h2>Valores</h2>
+        <h2>{valuesLabel}</h2>
         {typeof values === "string" ? <p className="voucher-sin-cargo">{values}</p> : (
           <dl>{values.map(({ label, value, highlight, note }) => (
             <div key={label} className={highlight ? "voucher-saldo" : undefined}>

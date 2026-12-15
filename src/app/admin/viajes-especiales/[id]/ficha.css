@@ -83,3 +83,19 @@
 .viaje-pedido-paradas li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; }
 .viaje-pedido-paradas li > span:last-child { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
 .viaje-pedido-observaciones { white-space: pre-line; padding: 10px 12px; border-radius: 10px; background: var(--surface-soft, rgba(0,0,0,.03)); }
+
+.grupo-reservas { border-left: 4px solid var(--primary); }
+.grupo-reservas h2 { margin-bottom: 6px; }
+.grupo-cabecera, .grupo-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.grupo-cabecera { flex-wrap: wrap; margin-bottom: 8px; }
+.grupo-fila { padding: 10px 0; border-top: 1px solid var(--line); }
+.grupo-resumen { display: grid; gap: 3px; overflow-wrap: anywhere; flex: 1; font-weight: 400; }
+.grupo-resumen small, .grupo-form small { color: var(--ink-soft); font-weight: 400; }
+.reservas-modal.grupo-modal { width: min(720px, 100%); min-width: 0; }
+.grupo-form { display: grid; gap: 16px; min-width: 0; margin: 0; border: 0; padding: 0; }
+.grupo-form h3 { margin: 0 0 6px; }
+.grupo-form input[type=checkbox] { width: 19px; height: 19px; margin: 0 6px; accent-color: var(--primary); }
+.grupo-form label.grupo-fila { display: flex; cursor: pointer; flex-direction: row; }
+.grupo-form .grupo-fila:has(:checked) { background: var(--primary-soft); }
+.grupo-pie { display: grid; gap: 8px; padding: 12px 0; background: var(--surface); border-top: 1px solid var(--line); }
+@media (min-height: 650px) { .grupo-pie { position: sticky; bottom: 0; } }

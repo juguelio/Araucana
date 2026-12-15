@@ -586,6 +586,7 @@ model FlightEvent {
 }
 
 model AirportReservationDetails {
+  voucherLink TripVoucherLink?
   arrivalCompletedAt DateTime?
   arrivalCompletedById String?
   surveyApprovedById String?
@@ -1202,7 +1203,21 @@ model ChapelcoManifestStop {
   @@index([runId, stopOrder])
 }
 
+model TripVoucherLink {
+  id String @id @default(cuid())
+  parentId String
+  parent SpecialTrip @relation("VoucherParent", fields: [parentId], references: [id], onDelete: Cascade)
+  childId String? @unique
+  child SpecialTrip? @relation("VoucherChild", fields: [childId], references: [id], onDelete: Cascade)
+  airportId String? @unique
+  airport AirportReservationDetails? @relation(fields: [airportId], references: [id], onDelete: Cascade)
+
+  @@index([parentId])
+}
+
 model SpecialTrip {
+  voucherLinks TripVoucherLink[] @relation("VoucherParent")
+  voucherParent TripVoucherLink? @relation("VoucherChild")
   id            String   @id @default(cuid())
   /** Día en que sale el viaje. */
   serviceDate   DateTime @db.Date

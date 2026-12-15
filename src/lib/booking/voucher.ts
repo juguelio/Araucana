@@ -141,7 +141,7 @@ function instanteParaOrdenarTramo(tramo: TramoAeropuerto): number {
 }
 
 /** Un renglón de la tabla del voucher para un traslado al aeropuerto. */
-function filaDelAeropuerto(airport: TramoAeropuerto, vigente: boolean): VoucherRow {
+export function tramoDeVoucher(airport: TramoAeropuerto, vigente: boolean) {
   const instante = airport.flight ? horaEfectivaDelVuelo(airport.flight) : null;
   const fecha = instante ? fechaArgentina(instante) : diaCalendario(airport.serviceDate);
   const horario = instante ? horaArgentina(instante) : "A confirmar";
@@ -160,7 +160,7 @@ function filaDelAeropuerto(airport: TramoAeropuerto, vigente: boolean): VoucherR
   if (airport.pickupName) notas.push(airport.pickupName);
   if (airport.pickupNotes) notas.push(airport.pickupNotes);
 
-  return {
+  const row: VoucherRow = {
     fecha, horario,
     ...(airport.flight && reliableEstimate(airport.flight) ? { estimado: true } : {}),
     recorrida: recorrida ? {
@@ -170,6 +170,7 @@ function filaDelAeropuerto(airport: TramoAeropuerto, vigente: boolean): VoucherR
     } : undefined,
     inicio, fin, observaciones: notas.filter(Boolean).join(" · ")
   };
+  return { row, instante, recorrida };
 }
 
 /**
@@ -191,7 +192,7 @@ export function buildVoucher(reservation: ReservationDetailDto, now = new Date()
     const tramos = otro ? [airport, otro] : [airport];
     tramos.sort((a, b) => instanteParaOrdenarTramo(a) - instanteParaOrdenarTramo(b)
       || Number(b.direction === "ARRIVAL") - Number(a.direction === "ARRIVAL"));
-    rows.push(...tramos.map(tramo => filaDelAeropuerto(tramo, reservation.status !== "CANCELLED")));
+    rows.push(...tramos.map(tramo => tramoDeVoucher(tramo, reservation.status !== "CANCELLED").row));
   } else if (chapelco) {
     const notas = [`Regreso incluido desde las 17:00`];
     if (chapelco.pickupNotes) notas.push(chapelco.pickupNotes);

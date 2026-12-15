@@ -1,3 +1,5 @@
+import { groupFields, groupItems } from "@/lib/special-trips/group";
+import { GroupPanel } from "../group-panel";
 import { legRoute, pendingDeparture } from "@/lib/special-trips/itinerary";
 import { ReceiptFile } from "@/components/receipt-file";
 import Link from "next/link";
@@ -42,6 +44,13 @@ export default async function TripPage({ params, searchParams }: { params: Promi
   const [{ id }, { guardado, planilla, aviso, cobro, cancelado }] = await Promise.all([params, searchParams]);
   const trip = await getTripRecord(id);
   if (!trip) notFound();
+  const { voucherParent, voucherLinks } = await prisma.specialTrip.findUniqueOrThrow({
+    where: { id }, select: {
+      voucherParent: { select: { parent: { select: { id: true, client: true } } } },
+      voucherLinks: { select: groupFields }
+    }
+  });
+  const linked = groupItems(voucherLinks);
   const fiscalClient = await getClient(prisma, trip.client);
   const legs = z.array(legSchema).safeParse(trip.legs).data ?? [];
   // Varios días: el viaje figura en cada día del rango. Y si la planilla lo cargó un renglón por día
@@ -97,7 +106,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
       notice={aviso ? decodeURIComponent(aviso) : planilla ? decodeURIComponent(planilla) : cancelado ? "Viaje cancelado." : cobro ? "Cobro registrado." : guardado ? "Viaje guardado." : undefined}
       action={<div className="inline-actions">
         <Link className="ghost-button" href="/admin/viajes-especiales">Volver a Viajes especiales</Link>
-        <Link className="ghost-button" href={`/admin/viajes-especiales/${id}/voucher`} prefetch={false}>Voucher</Link>
+        <Link className="ghost-button" href={`/admin/viajes-especiales/${id}/voucher`} prefetch={false}>{linked.some(i => i.active) ? "Voucher unificado" : "Voucher"}</Link>
         <Link className="ghost-button" href={`/admin/viajes-especiales/${id}/orden-de-servicio`}>Orden de servicio</Link>
         <Link className="button" href={`/admin/viajes-especiales/${id}/editar`}>Editar viaje</Link>
         {trip.status !== "CANCELLED" && <TripCancellation tripId={id} version={trip.updatedAt.toISOString()} client={trip.client} />}
@@ -135,6 +144,10 @@ export default async function TripPage({ params, searchParams }: { params: Promi
           </p>
         ) : null}
       </header>
+
+      {voucherParent ? <p className="plain-card admin-section">Viaje principal · <Link className="table-link"
+        href={`/admin/viajes-especiales/${voucherParent.parent.id}`}>{voucherParent.parent.client}</Link></p>
+        : <GroupPanel id={id} client={trip.client} passengers={trip.passengers} linked={linked} cancelled={trip.status === "CANCELLED"} />}
 
       {cadena.length > 1 && cadenaRango ? (
         <section className="plain-card admin-section viaje-unir" aria-label="Mismo viaje cargado por día">
