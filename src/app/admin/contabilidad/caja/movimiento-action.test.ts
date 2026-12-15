@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   actor: { id: "u", name: "Flor", role: "SECRETARY" }, count: vi.fn(), createMany: vi.fn(), findUnique: vi.fn(), audit: vi.fn()
 }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: {
-  $transaction: (run: (tx: unknown) => unknown) => run({ cashMovement: mocks, cashHandover: mocks })
+  $transaction: (run: (tx: unknown) => unknown) => run({ $executeRaw: vi.fn(), cashMovement: mocks, cashHandover: mocks })
 } }));
 vi.mock("@/lib/auth/admin", () => ({ getCurrentOfficeUserOrRedirect: () => mocks.actor, getCurrentAdminOrRedirect: mocks.admin }));
 vi.mock("@/lib/accounting/cierre", () => ({ assertMesAbierto: mocks.mes }));

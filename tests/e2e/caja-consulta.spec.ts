@@ -122,6 +122,8 @@ async function entrar(page: Page, usuario = 0) {
 }
 
 test("la responsable corrige y anula sólo sus movimientos del turno abierto", async ({ page }) => {
+  // Esta pestaña no recibe avisos en vivo: las validaciones deben valer igualmente en el POST.
+  await page.route("**/api/admin/caja/avisos**", route => route.abort());
   const uid = id + "2", caja = "/admin/contabilidad/caja";
   const inicio = new Date(), previo = new Date(inicio.getTime() - 1000);
   const periodo = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Argentina/Salta" }).format(inicio).slice(0, 7);
@@ -129,6 +131,7 @@ test("la responsable corrige y anula sólo sus movimientos del turno abierto", a
   const apertura = await db.auditLog.create({ data: { actorId: uid, actorName: "Vale", actorRole: "SECRETARY", entity: "CASH_HANDOVER",
     entityId: "oficina-apertura", action: "CREATE", summary: "Toma de prueba", createdAt: inicio } });
   const cierre = randomUUID();
+  const relevoRecibido = randomUUID();
   let mesId: string | undefined;
   try {
     await db.cashMovement.createMany({ data: ids.map((mid, i) => ({ id: mid, actorId: i === 1 ? id + "0" : uid, actorName: i === 1 ? "ADMIN" : "Vale",
@@ -153,6 +156,8 @@ test("la responsable corrige y anula sólo sus movimientos del turno abierto", a
     await modal.getByRole("button", { name: "Confirmar anulación" }).click();
     await expect(modal.getByRole("alert")).toContainText("pendiente");
     await db.cashHandover.update({ where: { id: cierre }, data: { cancelledAt: new Date() } });
+    await page.reload(); await abrir(); await fila.getByRole("button", { name: "Anular" }).click();
+    await modal.getByLabel("Motivo de la corrección").fill("Ingreso duplicado");
     const mes = await db.accountingPeriodClose.create({ data: { period: periodo, closedAt: new Date() } }); mesId = mes.id;
     await modal.getByRole("button", { name: "Confirmar anulación" }).click();
     await expect(modal.getByRole("alert")).toContainText("estado del mes");
@@ -167,9 +172,21 @@ test("la responsable corrige y anula sólo sus movimientos del turno abierto", a
     expect(await db.auditLog.findMany({ where: { entity: "CASH_MOVEMENT", entityId: ids[0] }, orderBy: { createdAt: "asc" } })).toMatchObject([
       { actorId: uid, action: "UPDATE", summary: expect.stringContaining("Importe contado"), changes: { amountCents: { before: 10000, after: 6000 } } },
       { actorId: uid, action: "CANCEL", summary: expect.stringContaining("Ingreso duplicado") } ]);
+    // Aunque vuelva a recibir la misma caja, la titular no recupera permisos del turno anterior.
+    ids.push(randomUUID());
+    await db.cashMovement.create({ data: { id: ids[3], actorId: uid, actorName: "Vale", currency: "ARS", amountCents: 1, reason: "Turno entregado" } });
+    await page.reload(); await abrir();
+    const vieja = lista.getByText("Turno entregado").locator(".."); await vieja.getByRole("button", { name: "Anular" }).click();
+    await modal.getByLabel("Motivo de la corrección").fill("Intenta corregir después del relevo");
+    await db.cashHandover.create({ data: { id: relevoRecibido, closingId: relevoRecibido, senderId: id + "0", senderName: "ADMIN",
+      recipientId: uid, recipientName: "Vale", currency: "ARS", sentCents: 20001, receivedCents: 20001, receivedAt: new Date() } });
+    await modal.getByRole("button", { name: "Confirmar anulación" }).click();
+    await expect(modal.getByRole("alert")).toContainText("No podés corregir");
+    await page.reload(); await abrir(); await expect(vieja.getByRole("button")).toHaveCount(0);
+    expect(await db.cashMovement.findUniqueOrThrow({ where: { id: ids[3] } })).toMatchObject({ revision: 0, voidedAt: null });
   } finally {
     if (mesId) await db.accountingPeriodClose.delete({ where: { id: mesId } });
-    await db.cashHandover.deleteMany({ where: { id: cierre } }); await db.cashMovement.deleteMany({ where: { id: { in: ids } } });
+    await db.cashHandover.deleteMany({ where: { id: { in: [cierre, relevoRecibido] } } }); await db.cashMovement.deleteMany({ where: { id: { in: ids } } });
     await db.auditLog.delete({ where: { id: apertura.id } });
   }
 });
@@ -395,7 +412,7 @@ test("el efectivo pasa de un usuario a otro con recuento y constancia de la dife
   await page.goto("/admin/contabilidad/caja");
   const resumen = page.getByRole("region", { name: "Resumen de caja en ARS" });
   // El recuento de recepción incluye el efectivo ingresado mientras la entrega estaba pendiente.
-  await db.cashMovement.create({ data: { id: randomUUID(), actorId: id + "0", actorName: "Oficina",
+  const intermedio = await db.cashMovement.create({ data: { id: randomUUID(), actorId: id + "0", actorName: "Oficina",
     currency: "ARS", amountCents: 100000, reason: "Ingreso entre entrega y recepción" } });
   await page.reload();
   await expect(turno.getByRole("region", { name: "Total en efectivo" }).locator("strong").first()).toContainText("13.500,00");
@@ -438,6 +455,7 @@ test("el efectivo pasa de un usuario a otro con recuento y constancia de la dife
   ] });
   await page.goto("/admin/contabilidad/caja?fecha=" + fechaSiguiente);
   await expect(turno).toContainText(/Pesos · ARS.*12\.200,00.*Dólares · USD.*50,00/);
+  await db.cashMovement.delete({ where: { id: intermedio.id } }); // Sólo fixture de este recuento.
 });
 
 test("una entrega anterior en una sola moneda se puede recibir antes del próximo cierre", async ({ page }) => {

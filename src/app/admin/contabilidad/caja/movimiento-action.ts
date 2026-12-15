@@ -83,6 +83,9 @@ export async function corregirMovimiento(original: z.infer<typeof originalSchema
     if (!actual || actual.voidedAt || actual.revision !== revision) return "El movimiento cambió o ya se anuló. Actualizá la caja.";
     if (await tx.cashHandover.count({ where: { receivedAt: null, cancelledAt: null } })) return entregaPendiente;
     if (!puedeCorregirMovimiento(actor, actual, await responsableCaja(tx))) return "No podés corregir este movimiento del turno.";
+    // El cierre mensual puede insertar una fila que aún no existe; bloquear sólo esa fila no alcanza.
+    // SHARE permite otras lecturas pero serializa esta corrección con el alta o actualización del cierre.
+    await tx.$executeRaw`LOCK TABLE "AccountingPeriodClose" IN SHARE MODE`;
     await assertMesAbierto(new Date(argentinaDateKey(actual.createdAt)), tx);
     const { amountCents, currency, reason } = actual;
     const antes = { amountCents, currency, reason };
@@ -97,6 +100,6 @@ export async function corregirMovimiento(original: z.infer<typeof originalSchema
       summary: `${nuevos ? "Corrección" : "Anulación"} de efectivo: ${motivo.data}`, changes });
     return "";
   });
-  revalidatePath(rutaCaja);
+  if (!error) revalidatePath(rutaCaja);
   return error;
 }
