@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Archivo_Narrow, Poppins } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { SITE_ORIGIN } from "@/lib/public/site-origin";
 import { MobileNav } from "@/components/mobile-nav";
 import { WeatherChip } from "@/components/weather-chip";
 import { WebVitals } from "@/components/web-vitals";
@@ -43,6 +44,7 @@ export async function generateMetadata(): Promise<Metadata> {
   );
 
   return {
+    metadataBase: new URL(SITE_ORIGIN),
     title: dict.meta.title,
     description: dict.meta.description,
     alternates: { canonical: localizePath(path, locale), languages },
