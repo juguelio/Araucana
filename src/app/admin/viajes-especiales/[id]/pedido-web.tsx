@@ -24,7 +24,7 @@ export function PedidoWebDelViaje({ trip, legs }: {
       <h2 id="pedido-web-titulo">{pedido.codigo}</h2>
       {pedido.recibido ? <p className="muted">Recibido el {pedido.recibido.slice(0, 10).split("-").reverse().join("/")} a las {pedido.recibido.slice(11)} h.</p> : null}
       <dl className="viaje-pedido-datos">
-        <div><dt>Titular</dt><dd>{trip.contactName || "—"}</dd></div>
+        <div><dt>Referente del grupo</dt><dd>{trip.contactName || "—"}</dd></div>
         <div><dt>Teléfono</dt><dd>{telefono ? <>
           <a className="table-link" href={`tel:${telefono.replace(/[^\d+]/g, "")}`}>{telefono}</a>
           {whatsapp.length >= 8 ? <> · <a className="table-link" href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer">WhatsApp ↗</a></> : null}

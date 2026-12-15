@@ -594,6 +594,7 @@ model AirportReservationDetails {
   surveyApprovedEmail String?
   surveyCampaignVersion DateTime?
   isPrivate     Boolean @default(false)
+  referenceName String?
   privateStops  Json?
   /// Recorridos terrestres antes o después del traslado privado, sin sumar pasajeros ni vuelos.
   privateItinerary Json?

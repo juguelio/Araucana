@@ -85,8 +85,9 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   await page.getByLabel(/Precio total del tramo/).fill("1000,50");
   await agencySelect.selectOption("");
   await expect(page.getByLabel(/Precio total del tramo.*\(USD\)/)).toHaveValue("1000,50");
-  await page.locator('[name="firstName"]').fill("Silvia");
-  await page.locator('[name="lastName"]').fill("Del Valle");
+  await page.getByLabel("Nombre de referencia").fill("Grupo Sur");
+  await page.getByLabel("Referente del grupo").fill("Silvia Del Valle");
+  await expect(page.getByLabel("Apellido", { exact: true })).toHaveCount(0);
   await page.locator('[name="phone"]').fill("2944123456");
   await page.getByRole("button", { name: "Crear reserva privada" }).click();
   await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
@@ -97,6 +98,8 @@ test("cinco pasajeros en tres alojamientos con una orden privada y una nave asig
   expect(saved.airportDetails?.privateItinerary).toMatchObject([{ legKind: "outing", origin: stops[2],
     destination: "Mirador del lago", departureDate: "2032-09-03", departure: "" }]);
   await expect(page.getByText(/Paseo · .*Mirador del lago/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Grupo Sur", exact: true })).toBeVisible();
+  await expect(page.getByText("Referente del grupo", { exact: true })).toBeVisible();
   const recorded = privateStopsSchema.parse(saved.airportDetails?.privateStops);
   expect(recorded).toMatchObject(stops.map((destination, i) => ({ destination, passengers: i === 2 ? 1 : 2 })));
   expect(recorded.map(stop => stop.point ?? null)).toEqual([[-40.765, -71.644], null, null]);
@@ -316,12 +319,12 @@ test("el selector privado invierte el recorrido, cambia de día y reserva los vu
   await expect(page.getByLabel(/Precio total del tramo de ida/)).toHaveValue("9000");
   await page.getByLabel(/Precio total del tramo de vuelta/).fill("8000");
   await expect(titular).toHaveValue("Luz");
-  await page.locator('[name="lastName"]').fill("Pérez");
+  await page.getByLabel("Nombre de referencia").fill("Familia Pérez");
   await page.locator('[name="phone"]').fill("2944123456");
   await page.getByRole("button", { name: "Crear reserva privada" }).click();
   await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
   const saved = await db.reservation.findUniqueOrThrow({ where: { code: page.url().split("/").pop()! }, include: { airportDetails: true } });
-  expect(saved).toMatchObject({ totalCents: 900000, airportDetails: { isPrivate: true, flightId: departure.id, privateStops: [{ destination: "Villa Traful", passengers: 1 }] } });
+  expect(saved).toMatchObject({ totalCents: 900000, airportDetails: { isPrivate: true, referenceName: "Familia Pérez", flightId: departure.id, privateStops: [{ destination: "Villa Traful", passengers: 1 }] } });
   expect(saved.roundTripId).toBeTruthy();
   const retorno = await db.reservation.findFirstOrThrow({
     where: { roundTripId: saved.roundTripId, airportDetails: { flightId: arrival.id } }, include: { airportDetails: true }
@@ -550,7 +553,7 @@ test("la vuelta privada sale de la última base y conserva el vuelo al agregar p
   expect(await bar.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(page.locator('[data-campo="DEPARTURE"]')).toContainText(flights[1].number);
   await page.locator('[name="firstName"]').fill("Sol");
-  await page.locator('[name="lastName"]').fill("Pérez");
+  await page.getByLabel("Nombre de referencia").fill("Familia Pérez");
   await page.locator('[name="phone"]').fill("2944123456");
   await page.getByRole("button", { name: "Crear reserva privada" }).click();
   await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);

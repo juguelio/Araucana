@@ -72,15 +72,16 @@ export function filterNationalityOptions(query: string) {
 export function validateCheckoutPassenger(
   passenger: PassengerForm,
   optionalIdentity = false,
-  optionalDocument = false
+  optionalDocument = false,
+  groupContact = false
 ): PassengerFieldErrors {
   const errors: PassengerFieldErrors = {};
 
   if (passenger.firstName.trim().length < 2) {
-    errors.firstName = "Ingresa el nombre del pasajero.";
+    errors.firstName = groupContact ? "Ingresá el referente del grupo." : "Ingresa el nombre del pasajero.";
   }
 
-  if (passenger.lastName.trim().length < 2) {
+  if (!groupContact && passenger.lastName.trim().length < 2) {
     errors.lastName = "Ingresa el apellido del pasajero.";
   }
 
@@ -240,6 +241,7 @@ type PassengerFieldsProps = {
   passenger: PassengerForm;
   fieldErrors: PassengerFieldErrors;
   disabled?: boolean;
+  groupContact?: boolean;
   optionalIdentity?: boolean;
   /** El ida y vuelta no pide documento: el campo queda visible pero sin `required`. */
   optionalDocument?: boolean;
@@ -247,7 +249,7 @@ type PassengerFieldsProps = {
 };
 
 /** Los campos del pasajero. El combobox de nacionalidad maneja su propia búsqueda. */
-export function PassengerFields({ passenger, fieldErrors, disabled = false, optionalIdentity = false, optionalDocument = false, onChange }: PassengerFieldsProps) {
+export function PassengerFields({ passenger, fieldErrors, disabled = false, groupContact = false, optionalIdentity = false, optionalDocument = false, onChange }: PassengerFieldsProps) {
   const [nationalitySearch, setNationalitySearch] = useState("");
   const [isNationalityListOpen, setIsNationalityListOpen] = useState(false);
   const nationalityOptions = useMemo(() => getNationalityOptions(), []);
@@ -288,10 +290,11 @@ export function PassengerFields({ passenger, fieldErrors, disabled = false, opti
   return (
     <div className="checkout-fields">
       <label>
-        Nombre
+        {groupContact ? "Referente del grupo" : "Nombre"}
         <input
           name="firstName"
-          autoComplete="given-name"
+          maxLength={groupContact ? 120 : undefined}
+          autoComplete={groupContact ? "name" : "given-name"}
           value={passenger.firstName}
           onChange={(event) => onChange("firstName", event.target.value)}
           disabled={disabled}
@@ -305,7 +308,7 @@ export function PassengerFields({ passenger, fieldErrors, disabled = false, opti
           </span>
         ) : null}
       </label>
-      <label>
+      {!groupContact && <label>
         Apellido
         <input
           name="lastName"
@@ -322,10 +325,10 @@ export function PassengerFields({ passenger, fieldErrors, disabled = false, opti
             {fieldErrors.lastName}
           </span>
         ) : null}
-      </label>
+      </label>}
       <PassengerEmailField value={passenger.email} optional={optionalIdentity} disabled={disabled}
         error={fieldErrors.email} onChange={value => onChange("email", value)} />
-      <PassengerPhoneFields passenger={passenger} fieldErrors={fieldErrors} disabled={disabled} onChange={onChange} />
+      <PassengerPhoneFields label={groupContact ? "Teléfono de contacto" : undefined} passenger={passenger} fieldErrors={fieldErrors} disabled={disabled} onChange={onChange} />
       <label>
         Tipo de documento
         <select
@@ -488,9 +491,10 @@ export function QuantityPicker({ icon, label, value, id, error, min = 1, max, di
 type PassengerPhoneFieldsProps = Pick<PassengerFieldsProps, "fieldErrors" | "disabled" | "onChange"> & {
   passenger: Pick<PassengerForm, "phone" | "phoneCountryCode">;
   optional?: boolean;
+  label?: string;
 };
 
-export function PassengerPhoneFields({ passenger, fieldErrors, disabled, onChange, optional = false }: PassengerPhoneFieldsProps) {
+export function PassengerPhoneFields({ label, passenger, fieldErrors, disabled, onChange, optional = false }: PassengerPhoneFieldsProps) {
   return (
     <div className="phone-field-row">
       <PhoneCountryPicker value={passenger.phoneCountryCode} onChange={value => {
@@ -502,7 +506,7 @@ export function PassengerPhoneFields({ passenger, fieldErrors, disabled, onChang
       }} disabled={disabled} required={(!optional || Boolean(passenger.phone.trim())) && !internationalPhoneInput(passenger.phone)}
         error={fieldErrors.phoneCountryCode} />
       <label>
-        {optional ? "Teléfono (opcional)" : "Telefono"}
+        {label ?? (optional ? "Teléfono (opcional)" : "Telefono")}
         <input
           name="phone"
           type="tel"

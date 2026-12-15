@@ -6,6 +6,15 @@ export function minimumDistanceOrder(fromStart: number[], between: number[][], t
   const n = fromStart.length;
   if (!n) return [];
 
+  // En un empate hasta la terminal, preferir terminar los retiros antes.
+  // A igual total, el tramo final más largo implica menos metros hasta la última puerta.
+  // Tolerar sólo el redondeo de las sumas de distancias (menos de un milímetro).
+  function better(total: number, last: number, best: number, previousLast: number) {
+    if (!Number.isFinite(total)) return false;
+    if (Math.abs(total - best) < 0.001) return toEnd[last] > toEnd[previousLast];
+    return total < best;
+  }
+
   if (n <= 12) {
     // Held–Karp: menor distancia hasta cada última parada para cada conjunto visitado.
     const states = 1 << n;
@@ -32,7 +41,7 @@ export function minimumDistanceOrder(fromStart: number[], between: number[][], t
     let best = Infinity;
     for (let i = 0; i < n; i++) {
       const total = costs[mask * n + i] + toEnd[i];
-      if (total < best) {
+      if (better(total, i, best, last)) {
         best = total;
         last = i;
       }
@@ -103,7 +112,7 @@ export function minimumDistanceOrder(fromStart: number[], between: number[][], t
     if (!Number.isFinite(length(route))) continue;
     improve(route);
     const total = length(route);
-    if (total < bestLength) {
+    if (better(total, route[n - 1], bestLength, best?.[n - 1] ?? -1)) {
       best = route;
       bestLength = total;
     }

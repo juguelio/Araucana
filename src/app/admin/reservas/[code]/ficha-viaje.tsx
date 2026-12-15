@@ -71,6 +71,7 @@ export async function Viaje({ reserva, editar, contexto }: { reserva: Reservatio
   return <>
     <dl className="ficha-datos">
       <Dato titulo="Ruta">{airport || cerro ? `${reserva.route.from} → ${reserva.route.to}` : <ParadasDeLaReserva reservation={reserva} />}</Dato>
+      {privado && airport.referenceName && <Dato titulo="Nombre de referencia">{airport.referenceName}</Dato>}
       {airport && <Dato titulo="Vuelo">{airport.flightNumber} · {airport.direction === "ARRIVAL" ? "Llegada a CPC" : "Salida de CPC"}</Dato>}
       <Dato titulo={airport ? (vuelo?.estimatedAt ? "Horario estimado del vuelo" : "Horario del vuelo") : cerro ? "Fecha y franja" : "Salida"}>
         {cerro ? `${fechaCerro} · ${cerro.ascentSlot}` : formatDateTime(vuelo ? horaEfectivaDelVuelo(vuelo) : airport?.serviceDate ?? reserva.schedule.departureAt)}

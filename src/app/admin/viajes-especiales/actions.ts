@@ -102,7 +102,7 @@ export async function saveTrip(id: string | null, version: string | null, _state
     const contactPhone = value("contactPhone");
     if (!client || client.length > 500 || !Object.hasOwn(statuses, status)) throw new TripError("Revisá el cliente y el estado.");
     if (passengers !== null && (!Number.isInteger(passengers) || passengers < 1 || passengers > MAX_STORED_PASSENGERS)) throw new TripError("Ingresá una cantidad válida de pasajeros.");
-    if (contactName.length > 120) throw new TripError("El nombre de referencia debe tener hasta 120 caracteres.");
+    if (contactName.length > 120) throw new TripError("El referente del grupo debe tener hasta 120 caracteres.");
     if (contactPhone && (!/^[+\d() .-]{6,32}$/.test(contactPhone) || !/^\d{6,15}$/.test(contactPhone.replace(/\D/g, "")))) {
       throw new TripError("Ingresá un teléfono de contacto válido, con código de área.");
     }

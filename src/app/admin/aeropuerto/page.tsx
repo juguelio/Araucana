@@ -305,7 +305,7 @@ export default async function AirportPage({ searchParams }: PageProps) {
         )}
         {privadas.map(r => (
           <Link key={r.id} className="table-link" href={`/admin/reservas/${r.reservation.code}`}>
-            Privada · {r.reservation.passenger.lastName} · {r.reservation.passengerCount} pax
+            Privada · {r.referenceName || r.reservation.passenger.lastName || r.reservation.passenger.firstName} · {r.reservation.passengerCount} pax
           </Link>
         ))}
         {evidenceWarning ? <p className="error" role="status">{evidenceWarning}</p> : null}

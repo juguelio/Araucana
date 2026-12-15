@@ -63,11 +63,12 @@ type ReservationEditFormProps = {
   };
   /** Pasar a otra salida, vuelo o fecha. `undefined` en una reserva cancelada (primero se restituye). */
   service?: ServiceMove;
+  groupContact?: boolean;
   airport: boolean;
   transfer?: { address: string; point: PickupPoint | null; notes: string; name: string; airport: boolean; direction?: string; coverage: AirportCoverage };
 };
 
-export function ReservationEditForm({ version, ficha, cobros, action, code, passenger, airport, transfer, financial, referredBy: initialReferredBy, counts, service }: ReservationEditFormProps) {
+export function ReservationEditForm({ version, ficha, cobros, action, code, passenger, airport, groupContact, transfer, financial, referredBy: initialReferredBy, counts, service }: ReservationEditFormProps) {
   const fichaRef = useRef<HTMLDivElement>(null);
   const [move, setMove] = useState<ServiceMoveDraft>(null);
   const [originalVersion] = useState(version);
@@ -374,7 +375,7 @@ export function ReservationEditForm({ version, ficha, cobros, action, code, pass
         </SeccionFicha>
         <SeccionFicha id="contacto" titulo="Pasajero y contacto" accion={ficha.whatsapp}>
           <div className="admin-form-grid">
-            <PassengerFields passenger={draft} errors={errors} disabled={pending} optionalDocument={airport}
+            <PassengerFields groupContact={groupContact} passenger={draft} errors={errors} disabled={pending} optionalDocument={airport}
               onChange={(field, value) => setDraft((current) => ({ ...current, [field]: value }))} />
           </div>
         </SeccionFicha>

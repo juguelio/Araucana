@@ -20,13 +20,9 @@ const nombreLimpio = (nombre: string, apellido: string) => `${nombre} ${apellido
  * varias hojas si hace falta para que los nombres se lean de lejos.
  * Se imprime sin la fecha ni la dirección que agrega el navegador.
  */
-export default async function ImprimirNombresPage({ params, searchParams }: {
-  params: Promise<{ id: string }>;
-  searchParams?: Promise<{ porReserva?: string }>;
-}) {
+export default async function ImprimirNombresPage({ params }: { params: Promise<{ id: string }> }) {
   await getCurrentReservationsUserOrRedirect();
   const { id } = await params;
-  const porReserva = (await searchParams)?.porReserva === "1";
   const flight = await prisma.flight.findUnique({
     where: { id, direction: "ARRIVAL" },
     select: {
@@ -61,6 +57,6 @@ export default async function ImprimirNombresPage({ params, searchParams }: {
     };
   });
   const pie = `Vuelo ${flight.number} · ${diaDelVuelo.format(horaEfectivaDelVuelo(flight))}`;
-  return <CartelEditor key={id} flightId={id} number={flight.number} grupos={grupos} pie={pie} porReserva={porReserva}
+  return <CartelEditor key={id} flightId={id} number={flight.number} grupos={grupos} pie={pie}
     backHref={`/admin/aeropuerto?date=${fechaLocal(flight.scheduledAt)}#vuelo-${id}`} />;
 }

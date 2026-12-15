@@ -44,18 +44,20 @@ type PassengerFieldsProps = {
   disabled: boolean;
   onChange: (name: keyof PassengerForm, value: string) => void;
   /** Reservas del aeropuerto: se reservan sin documento (#206, #208), así que puede quedar vacío. */
+  groupContact?: boolean;
   optionalDocument?: boolean;
   autoFocusField?: keyof PassengerForm;
 };
 
-export function PassengerFields({ passenger, errors, disabled, onChange, optionalDocument = false, autoFocusField }: PassengerFieldsProps) {
+export function PassengerFields({ passenger, errors, disabled, onChange, optionalDocument = false, groupContact = false, autoFocusField }: PassengerFieldsProps) {
   return fields.map(({ name, label, type, ...attributes }) => {
+    if (groupContact && name === "lastName") return null;
     if (name === "phone") return <PassengerPhoneFields key={name} passenger={passenger} fieldErrors={errors}
-      disabled={disabled} optional onChange={onChange} />;
+      disabled={disabled} label={groupContact ? "Teléfono de contacto" : undefined} optional={!groupContact} onChange={onChange} />;
     const opcional = optionalDocument && name === "documentId";
     return (
     <label key={name}>
-      {opcional ? `${label} (opcional)` : label}
+      {groupContact && name === "firstName" ? "Referente del grupo" : opcional ? `${label} (opcional)` : label}
       <input id={name === "documentId" ? "documento" : undefined} name={name} type={type} {...attributes} {...(opcional ? { required: false } : {})} value={passenger[name]} disabled={disabled} autoFocus={autoFocusField === name}
         aria-invalid={Boolean(errors[name])} aria-describedby={errors[name] ? `${name}-error` : undefined}
         onChange={(event) => onChange(name, event.target.value)} />

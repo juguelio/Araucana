@@ -58,6 +58,13 @@ describe("pedidoEspecialSchema", () => {
 });
 
 describe("viajeDelPedido", () => {
+  it("distingue la referencia del grupo de la persona a contactar", () => {
+    const pedido = pedidoEspecialSchema.parse({ ...base, referenceName: "  Grupo Sur  ", name: "Sol" });
+    expect(viajeDelPedido(pedido, ahora).data).toMatchObject({
+      client: "Grupo Sur", contactName: "Sol", contactPhone: base.phone
+    });
+    expect(pedidoEspecialSchema.safeParse({ ...base, referenceName: "  " }).success).toBe(false);
+  });
   it("arma un viaje especial pendiente, con importe por confirmar y sin naves ni cobros", () => {
     const { codigo, data } = viajeDelPedido({ ...base, email: "pasajera@prueba.test", notes: "Llevamos esquíes" }, ahora);
     expect(codigo).toBe("PED-4D3E2F");

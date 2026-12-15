@@ -56,7 +56,8 @@ const formaDelPedido = z.object({
   legs: z.array(tramoSchema).min(1, "Indicá el recorrido.").max(MAX_TRAMOS_WEB, `Podés pedir hasta ${MAX_TRAMOS_WEB} tramos.`),
   /** Día de vuelta para los viajes de varios días; vacío = lo marca el último tramo. */
   endDate: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/, "Revisá la fecha de fin."),
-  name: texto(120).min(2, "Escribí tu nombre y apellido."),
+  referenceName: texto(120).min(2, "Escribí el nombre de referencia.").optional(),
+  name: texto(120).min(2, "Escribí el referente del grupo."),
   phone: texto(32).refine((value) => /^[+\d() .-]{6,32}$/.test(value) && /^\d{6,15}$/.test(value.replace(/\D/g, "")),
     "Ingresá un teléfono con código de área."),
   email: z.union([z.literal(""), z.string().trim().max(200).email("Revisá el email.")]),
@@ -130,7 +131,7 @@ export function viajeDelPedido(pedido: PedidoEspecial, ahora = new Date()) {
     codigo,
     data: {
       id: pedido.creationId,
-      client: pedido.name,
+      client: pedido.referenceName ?? pedido.name,
       serviceDate: rango.serviceDate,
       endDate: rango.endDate,
       startMinutes: hora * 60 + minuto,

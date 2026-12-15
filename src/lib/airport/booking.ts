@@ -538,7 +538,7 @@ async function crearTramo(tx: Tx, params: CrearTramoParams, resolved?: Awaited<R
           flightId: vuelo.id,
           direction: vuelo.direction,
           serviceDate: desde,
-          ...(tramo.privateTransfer && { isPrivate: true, privateStops: tramo.privateTransfer.stops, privateItinerary }),
+          ...(tramo.privateTransfer && { isPrivate: true, referenceName: tramo.privateTransfer.referenceName, privateStops: tramo.privateTransfer.stops, privateItinerary }),
           pickupName: tramo.privateTransfer ? "Traslado privado" : tramo.pickupName ?? null,
           pickupAddress: tramo.privateTransfer ? privateDestination(tramo.privateTransfer.stops) : tramo.pickupAddress ?? null,
           pickupLatitude: tramo.pickupPoint?.[0] ?? null,

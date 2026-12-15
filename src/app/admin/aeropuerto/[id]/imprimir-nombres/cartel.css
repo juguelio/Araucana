@@ -183,6 +183,7 @@ body:has(.cartel-aeropuerto) .site-header {
   margin-top: 16px;
 }
 
+.cartel-nombre-individual input,
 .cartel-nombre-individual select {
   width: 100%;
   margin-bottom: 16px;
@@ -372,6 +373,12 @@ body:has(.cartel-aeropuerto) .site-header {
   padding: 0;
   list-style: none;
   font-size: calc(var(--pt) * .3528 * var(--mm));
+}
+
+/* Reservar la misma separación en la vista previa y en el A4 impreso. */
+.cartel-aeropuerto[data-orientacion="vertical"] .cartel-aeropuerto-hoja ul {
+  align-self: start;
+  margin-top: calc(8 * var(--mm));
 }
 
 .cartel-aeropuerto-hoja ul[data-columnas="2"] {

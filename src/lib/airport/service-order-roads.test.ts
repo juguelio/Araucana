@@ -101,3 +101,18 @@ it("va de Los Helechos a Georg Miciu por el camino corto entre retiros", () => {
   expect(lengthMeters).toBeGreaterThan(6500);
   expect(lengthMeters).toBeLessThan(7100);
 });
+
+it("JA3182 termina Ramayón antes de Curruhuinca si el total hasta Chapelco casi empata", () => {
+  const locations = [
+    ["Moreno", -40.16155985, -71.35162469], ["Pata Negra", -40.1567017, -71.3506143],
+    ["Turismo", -40.152522, -71.3473996], ["Ramayón 538", -40.15223591, -71.34594667],
+    ["Curruhuinca 729", -40.153962, -71.343371], ["Ramayón 840", -40.1551799, -71.3441517]
+  ] as const;
+  const passengers = locations.map(([lodging, latitude, longitude]) => ({ lodging, pickup: { latitude, longitude } }));
+  const block = { ...salida, passengers } as ServiceOrderBlock;
+  const start = { latitude: -40.1582659, longitude: -71.3536012 };
+  expect(routeServiceOrder(block, start).passengers.map(p => p.lodging)).toEqual([
+    "Moreno", "Pata Negra", "Turismo", "Ramayón 538", "Ramayón 840", "Curruhuinca 729"
+  ]);
+  expect(routeServiceOrder({ ...block, manualOrder: true }, start).passengers).toEqual(passengers);
+});

@@ -16,8 +16,11 @@ const grupos = [
   [["María de los Ángeles", "Fernández Gutiérrez"], ["Juan", "Cruz"], ["Sol", "Gómez"], ["Ana", "Ruiz"], ["Luis", "Díaz"]]
 ];
 
-test.beforeAll(async () => {
+let cookies: Awaited<ReturnType<import("@playwright/test").BrowserContext["cookies"]>>;
+test.beforeAll(async ({ request }) => {
   await db.user.create({ data: { email, name: "Operaciones", role: "ADMIN", isActive: true, passwordHash: await bcrypt.hash(id, 4) } });
+  expect((await request.post("/api/v1/auth/login", { data: { email, password: id } })).status()).toBe(200);
+  cookies = (await request.storageState()).cookies;
   const vuelo = await db.flight.create({ data: {
     id, number: "AR1654", origin: "AEP", destination: "CPC", direction: "ARRIVAL", scheduledAt: llegada
   } });
@@ -41,7 +44,7 @@ test.afterAll(async () => {
 });
 
 test.beforeEach(async ({ page }) => {
-  expect((await page.request.post("/api/v1/auth/login", { data: { email, password: id } })).status()).toBe(200);
+  await page.context().addCookies(cookies);
   await page.goto(`/admin/aeropuerto/${id}/imprimir-nombres`);
   await expect(page.getByText("Ajustes guardados en este navegador para este vuelo.")).toBeVisible();
 });
@@ -256,4 +259,27 @@ test("recuerda los ajustes de este vuelo al recargar, cambiar de modo y volver a
   await expect(page.getByLabel("Tamaño de Bienvenidos", { exact: true })).toHaveValue("76");
   await page.reload();
   await expect(page.getByRole("radio", { name: "Horizontal", exact: true })).toBeChecked();
+});
+
+test("edita el texto del cartel sin alterar la reserva y acerca los nombres en vertical", async ({ page }) => {
+  await page.getByText("Ajustar un nombre", { exact: true }).click();
+  const texto = page.getByLabel("Nombre para imprimir");
+  await texto.fill("Bienvenida");
+  await page.getByRole("link", { name: "Uno por reserva" }).click();
+  await expect(texto).toHaveValue("Bienvenida");
+  await page.getByText("Vertical", { exact: true }).click();
+  const hoja = page.locator(".cartel-aeropuerto-hoja").first();
+  for (const media of ["screen", "print"] as const) {
+    await page.emulateMedia({ media });
+    await expect(hoja.locator("li").first()).toHaveText("Bienvenida");
+    const gap = await hoja.evaluate(el => (el.querySelector("ul")!.getBoundingClientRect().top -
+      el.querySelector("header")!.getBoundingClientRect().bottom) * 210 / el.getBoundingClientRect().width);
+    expect(gap).toBeCloseTo(8, 0);
+  }
+  await page.emulateMedia({ media: "screen" });
+  await page.getByText("Recuperar nombre original").click();
+  await expect(texto).toHaveValue("Sofía Moreno");
+  await texto.fill("Familia");
+  await page.reload();
+  await expect(hoja).toContainText("Sofía");
 });

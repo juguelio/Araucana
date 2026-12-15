@@ -112,6 +112,7 @@ export function adminReservationWhere(input: AdminReservationFilters, passengerI
     const texto = { contains: term, mode: "insensitive" as const };
     const matches: Prisma.ReservationWhereInput[] = [
       { code: texto },
+      { airportDetails: { is: { referenceName: texto } } },
       { passenger: { is: { OR: [
         { firstName: texto },
         { lastName: texto },

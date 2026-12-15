@@ -201,6 +201,7 @@ export type ReservationDetailDto = {
   } | null;
   airportDetails?: {
     isPrivate?: boolean;
+    referenceName?: string | null;
     privateItinerary?: import("@/lib/airport/private-itinerary").PrivateItinerary;
     privateStops?: import("@/lib/airport/private-transfer").PrivateStop[];
     halfFareCount?: number;

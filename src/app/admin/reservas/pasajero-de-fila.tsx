@@ -116,7 +116,7 @@ function FormularioPasajero({ code, data, onSaved }: { code: string; data: Datos
     <fieldset className="pasajero-seccion" disabled={pending}>
       <legend>Datos del titular</legend>
       <div className="pasajero-datos-grid">
-        <PassengerFields passenger={passenger} optionalDocument={data.airport} errors={feedback.fieldErrors} disabled={pending}
+        <PassengerFields groupContact={data.isPrivate && !initialPassenger.lastName} passenger={passenger} optionalDocument={data.airport} errors={feedback.fieldErrors} disabled={pending}
           autoFocusField={data.passenger.documentId ? "firstName" : "documentId"}
           onChange={(key, value) => { setPassenger(current => ({ ...current, [key]: value })); setCorrected(true); }} />
       </div>

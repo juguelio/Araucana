@@ -33,7 +33,8 @@ export async function FichaReserva({ params, searchParams, editar = false }: Rut
   const detalle = `/admin/reservas/${reserva.code}`;
   const edicion = `${detalle}/editar${contexto}`;
   const titular = reserva.passenger;
-  const nombre = `${titular.firstName} ${titular.lastName}`;
+  const nombre = `${titular.firstName} ${titular.lastName}`.trim();
+  const referencia = reserva.airportDetails?.referenceName;
   const corto = formatShortCode(reserva.shortCode);
   const telefono = titular.phone.replace(/\D/g, "");
   const whatsapp = telefono ? <a className="table-link" href={`https://wa.me/${telefono}`} target="_blank" rel="noreferrer">WhatsApp al pasajero ↗</a> : null;
@@ -76,7 +77,7 @@ export async function FichaReserva({ params, searchParams, editar = false }: Rut
     resumenPago: <ResumenDePago reserva={reserva} estado={pago} editar={editar} />,
     operacionesPago: <OperacionesDePago reserva={reserva} estado={pago} cobros={cobros} />
   };
-  return <AdminShell title={nombre} role={user.role} eyebrow={`${editar ? "Editar reserva" : "Reserva"} · ${corto}`}
+  return <AdminShell title={referencia || nombre} role={user.role} eyebrow={`${editar ? "Editar reserva" : "Reserva"} · ${corto}`}
     action={<Link className="ficha-volver" href={volver ?? (editar ? detalle : "/admin/reservas")}>← {volver ? "Volver a Contabilidad" : editar ? "Volver al detalle" : "Volver a reservas"}</Link>}>
     {query.notice && <p className="ficha-aviso" role="status">{query.notice}</p>}
     {editar ? <EditarFicha reserva={reserva} ficha={ficha} pago={pago} cobros={cobros} /> :
@@ -87,7 +88,7 @@ export async function FichaReserva({ params, searchParams, editar = false }: Rut
         <SeccionFicha id="viaje" titulo="Viaje y traslado">{ficha.viaje}</SeccionFicha>
         <SeccionFicha id="contacto" titulo="Pasajero y contacto" accion={whatsapp}>
           <dl className="ficha-datos">
-            <Dato titulo="Titular">{admin ? <Link href={`/admin/pasajeros/${reserva.passengerProfileId}`}>{nombre}</Link> : nombre}</Dato>
+            <Dato titulo={referencia ? "Referente del grupo" : "Titular"}>{admin ? <Link href={`/admin/pasajeros/${reserva.passengerProfileId}`}>{nombre}</Link> : nombre}</Dato>
             <Dato titulo="Teléfono">{titular.phone || "Sin cargar"}</Dato>
             <Dato titulo="Email">{titular.email || "Sin cargar"}</Dato>
             <Dato titulo="Documento">{titular.documentId.trim() ? `${titular.documentType} ${titular.documentId}`

@@ -36,7 +36,7 @@ function manualKey(leg: Pick<PrivateAirportLeg, "direction" | "date">) {
   return `${leg.direction}/${leg.date}`;
 }
 
-function legPayload(leg: PrivateAirportLeg, draft: Draft, agency: string, itinerary?: Leg[]) {
+function legPayload(leg: PrivateAirportLeg, draft: Draft, agency: string, referenceName: string, itinerary?: Leg[]) {
   const manual = !leg.flight && draft.manualFor === manualKey(leg) ? draft.manualFlight : null;
   const totalCents = reservationPriceOverride(draft.price, agency);
   return {
@@ -47,6 +47,7 @@ function legPayload(leg: PrivateAirportLeg, draft: Draft, agency: string, itiner
       pickupTime: leg.direction === "DEPARTURE" ? manual.pickupTime || undefined : undefined,
       airline: manual.airline.trim() || undefined, origin: manual.origin.trim() || undefined } : undefined,
     privateTransfer: {
+      referenceName: referenceName.trim(),
       itinerary: itinerary?.length ? itinerary : undefined,
       flightId: leg.flight?.id, stops: draft.stops, crew: draft.crew.length ? draft.crew : undefined,
       totalCents
@@ -68,6 +69,7 @@ export function AirportTransferChoice({ special, children, fares, vehicles, driv
   const [second, setSecond] = useState(initialLeg);
   const [extraLegs, setExtraLegs] = useState<Leg[]>([]);
   const [passengers, setPassengers] = useState(1);
+  const [referenceName, setReferenceName] = useState("");
   const [passenger, setPassenger] = useState(initialPassenger);
   const [errors, setErrors] = useState<PassengerFieldErrors>({});
   const [error, setError] = useState("");
@@ -101,7 +103,7 @@ export function AirportTransferChoice({ special, children, fares, vehicles, driv
       return { ...(i ? second : first), stops: [{ destination: ground?.name ?? "", point: ground?.point, passengers }] };
     }) : [first, legs[1] ? returnDraft(legs[1].direction) : second];
     const itinerary = special?.itinerary ?? routeFor(legs[0]).slice(1);
-    const [ida, vuelta] = legs.map((leg, i) => legPayload(leg, drafts[i], referredBy, i === 0 ? itinerary : undefined));
+    const [ida, vuelta] = legs.map((leg, i) => legPayload(leg, drafts[i], referredBy, referenceName, i === 0 ? itinerary : undefined));
     if (!ida.flightNumber || (vuelta && !vuelta.flightNumber)) {
       setError(!ida.flightNumber ? "Elegí el vuelo de ida." : "Elegí el vuelo de vuelta.");
       return;
@@ -133,9 +135,10 @@ export function AirportTransferChoice({ special, children, fares, vehicles, driv
     const issue = privateItineraryError(itinerary, flightLocalTime(legs[0].flight ?? ida.privateFlight!),
       vuelta ? flightLocalTime(legs[1].flight ?? vuelta.privateFlight!) : undefined);
     if (issue) { setError(issue); return; }
-    const issues = validateCheckoutPassenger(passenger, true, true);
+    if (referenceName.trim().length < 2) { setError("Ingresá el nombre de referencia."); return; }
+    const issues = validateCheckoutPassenger(passenger, true, true, true);
     setErrors(issues);
-    if (Object.keys(issues).length) { setError("Revisá los datos del titular."); return; }
+    if (Object.keys(issues).length) { setError("Revisá los datos del referente del grupo."); return; }
     const count = privatePassengerCount(drafts[0].stops);
     if (vuelta && count !== privatePassengerCount(drafts[1].stops)) {
       setError("La cantidad de pasajeros debe coincidir en ambos tramos."); return;
@@ -201,9 +204,13 @@ export function AirportTransferChoice({ special, children, fares, vehicles, driv
         })}
         {special && <label>Pasajeros<input type="number" min={1} required value={passengers || ""}
           onChange={event => setPassengers(Number(event.target.value))} /></label>}
-        <h3>Datos del titular</h3>
-        <PassengerFields passenger={passenger} fieldErrors={errors} optionalIdentity optionalDocument
-          onChange={(key, value) => setPassenger({ ...passenger, [key]: value })} />
+        <h3>Grupo y contacto</h3>
+        <label>Nombre de referencia
+          <input name="referenceName" required minLength={2} maxLength={120} placeholder="Familia, grupo o empresa"
+            value={referenceName} onChange={event => setReferenceName(event.target.value)} />
+        </label>
+        <PassengerFields passenger={passenger} fieldErrors={errors} optionalIdentity optionalDocument groupContact
+          onChange={(key, value) => setPassenger(current => ({ ...current, [key]: value }))} />
         <ReferralAgencyField value={referredBy} disabled={pending} onChange={setReferredBy} />
         {legs.map((leg, i) => {
           const [draft, change] = i === 0 ? [first, setFirst] as const : [second, setSecond] as const;

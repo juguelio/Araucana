@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createReservationSchema } from "@/lib/booking/validation";
-import { adminAirportReservationSchema, airportReservationSchema, airportRoundTripSchema } from "./validation";
+import { adminAirportRoundTripSchema, adminAirportReservationSchema, airportReservationSchema, airportRoundTripSchema } from "./validation";
 
 /** Reserva pública mínima y válida: se le agrega un campo por test. */
 const reserva = {
@@ -21,6 +21,18 @@ const reserva = {
 };
 
 describe("contrato de la reserva de aeropuerto", () => {
+  it("solo los traslados privados con referencia admiten un referente sin apellido", () => {
+    const passenger = { ...reserva.passenger, firstName: "Sol", lastName: "" };
+    const privateTransfer = { referenceName: " Grupo Sur ", stops: [{ destination: "Centro", passengers: 1 }] };
+    const input = { ...reserva, passenger, privateTransfer };
+    expect(adminAirportReservationSchema.parse(input).privateTransfer?.referenceName).toBe("Grupo Sur");
+    expect(adminAirportReservationSchema.safeParse({ ...reserva, passenger }).success).toBe(false);
+    expect(airportReservationSchema.safeParse(input).success).toBe(false);
+    expect(adminAirportReservationSchema.safeParse({ ...input, passenger: { ...passenger, phone: "" } }).success).toBe(false);
+    const round = { routeSlug: reserva.routeSlug, passenger, passengerCount: 1, arrival: input,
+      departure: { ...input, flightNumber: "JA3182", serviceDate: "2026-11-15" } };
+    expect(adminAirportRoundTripSchema.parse(round).departure.privateTransfer?.referenceName).toBe("Grupo Sur");
+  });
   it("la reserva pública aplica la tarifa configurada", () => {
     const parsed = airportReservationSchema.safeParse({ ...reserva, overrideTotalCents: 1, overrideCurrency: "USD" });
     expect(parsed.success).toBe(true);

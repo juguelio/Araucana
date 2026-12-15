@@ -82,7 +82,7 @@ export async function getAirportServiceOrderInputs(
       payment: soloRecorrido ? false : { select: { status: true, method: true, provider: true, amountCents: true, currency: true } },
       airportDetails: {
         select: {
-          id: true, isPrivate: true, privateStops: true, privateItinerary: !soloRecorrido, direction: true, flightNumber: true, offlinePickupPending: true,
+          id: true, isPrivate: true, referenceName: !soloRecorrido, privateStops: true, privateItinerary: !soloRecorrido, direction: true, flightNumber: true, offlinePickupPending: true,
           pickupName: true, pickupAddress: true, pickupNotes: !soloRecorrido, pickupLatitude: true, pickupLongitude: true,
           assignmentId: true, routePosition: true,
           flight: { select: selectVuelo }
@@ -117,6 +117,7 @@ export async function getAirportServiceOrderInputs(
         reservationId: reserva.id,
         paymentOperation: canRegisterManualPayment(reserva.status, reserva.totalCents, reserva.payment) ? "register"
           : reserva.totalCents > 0 && canCorrectManualPayment(reserva.status, reserva.payment) ? "edit" : undefined,
+        referenceName: detalle.referenceName,
         privateOrderId: detalle.isPrivate ? detalle.id : null,
         privateItinerary: detalle.isPrivate && detalle.privateItinerary
           ? privateItinerarySchema.parse(detalle.privateItinerary).map(privateLegLabel) : undefined,

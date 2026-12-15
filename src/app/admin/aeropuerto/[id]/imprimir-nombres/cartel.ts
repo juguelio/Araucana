@@ -67,7 +67,7 @@ function zonaDelCartel(diseno: DisenoCartel) {
   const papel = papelDelCartel(diseno.orientacion);
   return {
     ancho: papel.ancho - 32,
-    alto: ZONA.alto + papel.alto - 210 + 64 - diseno.logoMm + (76 - diseno.bienvenidaPt) * MM_POR_PUNTO
+    alto: ZONA.alto - (diseno.orientacion === "vertical" ? 8 : 0) + papel.alto - 210 + 64 - diseno.logoMm + (76 - diseno.bienvenidaPt) * MM_POR_PUNTO
   };
 }
 /**

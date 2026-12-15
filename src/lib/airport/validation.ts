@@ -7,7 +7,7 @@ import { fareCounts, hasFullFare, sinAdultoMensaje } from "@/lib/booking/passeng
 import {
   adminOptionalDocumentPassengerSchema as adminPassengerSchema,
   optionalContactPassengerSchema as passengerSchema,
-  referredBySchema
+  groupContactSchema, referredBySchema
 } from "@/lib/booking/validation";
 
 /**
@@ -104,15 +104,18 @@ function stopsMatchCount(transfer: PrivateTransfer | undefined, count: number) {
   return !transfer || privatePassengerCount(transfer.stops) === count;
 }
 
+const airportContact = z.union([adminPassengerSchema, groupContactSchema]);
+const missingSurname = { path: ["passenger", "lastName"], message: "Ingresá el apellido del pasajero." };
 const stopCountError = { message: "La suma de pasajeros de las paradas debe coincidir con el total del grupo." };
 
 export const adminAirportReservationSchema = airportReservationFields.extend({
-  passenger: adminPassengerSchema,
+  passenger: airportContact,
   privateFlight: adminPrivateFlightSchema.optional(),
   privateTransfer: privateTransferSchema.optional(),
   ...reservationPriceOverrideFields,
   referredBy: referredBySchema
 })
+  .refine(v => v.passenger.lastName !== "" || Boolean(v.privateTransfer?.referenceName), missingSurname)
   .refine(v => stopsMatchCount(v.privateTransfer, v.passengerCount), stopCountError)
   .refine(halfFareFitsSeats, halfFareCountError)
   .refine(faresHaveFull, noFullFareError);
@@ -173,10 +176,11 @@ export const airportRoundTripSchema = airportRoundTripFields
 /** Alta desde el panel: los datos de identidad del pasajero son opcionales. */
 export const adminAirportRoundTripSchema = airportRoundTripFields
   .extend({
-    passenger: adminPassengerSchema, referredBy: referredBySchema,
+    passenger: airportContact, referredBy: referredBySchema,
     arrival: airportLegFields.extend({ ...reservationPriceOverrideFields, privateTransfer: privateTransferSchema.optional() }),
     departure: airportLegFields.extend({ ...reservationPriceOverrideFields, privateFlight: adminPrivateFlightSchema.optional(), privateTransfer: privateTransferSchema.optional() })
   })
+  .refine(v => v.passenger.lastName !== "" || Boolean(v.arrival.privateTransfer?.referenceName && v.departure.privateTransfer?.referenceName), missingSurname)
   .refine(v => !(v.firstLeg === "ARRIVAL" ? v.departure : v.arrival).privateTransfer?.itinerary?.length,
     "Las paradas intermedias se cargan en la ida.")
   .refine(v => stopsMatchCount(v.arrival.privateTransfer, v.passengerCount) && stopsMatchCount(v.departure.privateTransfer, v.passengerCount), stopCountError)

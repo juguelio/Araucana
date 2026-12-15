@@ -160,6 +160,11 @@ test("«Hoja del chofer» permite editar las hojas en la vista previa antes de i
 
   await c.getByRole("button", { name: `Hoja del chofer del ${vuelos[2].number}` }).click();
   const modal = page.getByRole("dialog", { name: `Hoja del chofer · ${vuelos[2].number}` });
+  const check = modal.getByRole("checkbox").first();
+  await expect(check).toHaveCSS("width", "20px");
+  await expect(check).toHaveCSS("height", "20px");
+  const gap = await check.evaluate(input => input.nextElementSibling!.getBoundingClientRect().left - input.getBoundingClientRect().right);
+  expect(gap).toBeCloseTo(10, 0);
   // Viene marcado sólo el vuelo propio: la hoja es la de ese vuelo.
   await expect(modal.getByRole("checkbox", { name: new RegExp(vuelos[2].number) })).toBeChecked();
   await expect(modal.getByRole("checkbox", { name: new RegExp(vuelos[0].number) })).not.toBeChecked();

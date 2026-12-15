@@ -1,5 +1,6 @@
 "use client";
 
+import styles from "./hoja-del-chofer.module.css";
 import { useState } from "react";
 import { DriverSheetLabel } from "@/components/driver-sheet-label";
 import { claveDeOrden, hojaDeOrdenesHref, type OrdenElegida } from "@/lib/airport/flight-selection";
@@ -55,7 +56,7 @@ export function HojaDelChoferModal({ date, flightId, flightNumber, ordenes }: {
           {ordenes.map((orden) => {
             const clave = claveDeOrden(orden);
             return (
-              <label key={clave} className="aero-coordinar-vuelo">
+              <label key={clave} className={styles.orden}>
                 <input type="checkbox" checked={marcadas.includes(clave)} onChange={() => alternar(clave)} />
                 <span>
                   <strong>{orden.vuelos}</strong> · {orden.hora}

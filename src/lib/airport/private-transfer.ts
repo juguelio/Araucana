@@ -13,6 +13,7 @@ export const privateStopsSchema = z.array(z.object({
 export type PrivateStop = z.infer<typeof privateStopsSchema>[number];
 
 export const privateTransferSchema = z.object({
+  referenceName: z.string().trim().min(2, "Ingresá el nombre de referencia.").max(120).optional(),
   stops: privateStopsSchema,
   itinerary: privateItinerarySchema.optional(),
   flightId: z.string().min(1).optional(),

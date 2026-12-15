@@ -154,11 +154,14 @@ test("elegir Neuquén desde San Martín abre y guarda el viaje especial con un s
   await swap.click();
   const client = name + " Neuquén";
   await page.getByRole("textbox", { name: "Salida", exact: true }).fill(date + "T09:30");
-  await page.getByLabel("Cliente o grupo").fill(client);
+  await page.getByLabel("Nombre de referencia").fill(client);
+  await page.getByLabel("Referente del grupo").fill("Sol");
+  await page.getByLabel("Teléfono de contacto").fill("2944123456");
   await page.getByRole("button", { name: "Guardar viaje" }).click();
   await expect(page).toHaveURL(/\/admin\/viajes-especiales\/[^/?]+\?guardado=1/);
   const trips = await db.specialTrip.findMany({ where: { client } });
   expect(trips).toHaveLength(1);
+  expect(trips[0]).toMatchObject({ client, contactName: "Sol", contactPhone: "2944123456" });
   expect(trips[0].legs).toMatchObject([{ origin: sma.name, destination: "Neuquén" }]);
 });
 

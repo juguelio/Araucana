@@ -169,7 +169,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia, f
             <section className={`plain-card admin-section ${styles.section}`}>
               <h2>Cliente y contacto</h2>
               <div className="admin-form-grid">
-                <label className="span-2">Cliente o grupo
+                <label className="span-2">Nombre de referencia (Cliente o grupo)
                   <input name="client" required maxLength={500} list="clientes-especiales" value={client}
                     onChange={(event) => chooseClient(event.target.value)} />
                   <datalist id="clientes-especiales">
@@ -185,7 +185,7 @@ export function TripForm({ draft, vehicles, drivers, clients = [], sugerencia, f
                   </small> : null}
                 </label>
                 {draft.contact ? <label>Contacto del registro original<input name="contact" maxLength={500} defaultValue={draft.contact} /></label> : null}
-                <label>Nombre de referencia<input name="contactName" maxLength={120} autoComplete="name" value={contactName}
+                <label>Referente del grupo<input name="contactName" maxLength={120} autoComplete="name" value={contactName}
                   onChange={(event) => setContactName(event.target.value)} /></label>
                 <label>Teléfono de contacto<input name="contactPhone" type="tel" maxLength={32} autoComplete="tel" value={contactPhone}
                   onChange={(event) => setContactPhone(event.target.value)} /></label>

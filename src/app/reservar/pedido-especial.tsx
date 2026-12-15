@@ -85,7 +85,7 @@ export function PedidoEspecialForm({ habilitado, initialDate, fares }: { fares?:
             points: (item.points ?? []).map(({ name, point, date }) => ({ name, point: point ?? null, date }))
           })),
           endDate: finish,
-          name: value("name"), phone: value("phone"), email: value("email"),
+          name: value("name"), referenceName: value("referenceName"), phone: value("phone"), email: value("email"),
           passengers: Number(passengers), notes: [flightInfo, value("notes")].filter(Boolean).join("\n"), website: value("website")
         })
       });
@@ -119,8 +119,9 @@ export function PedidoEspecialForm({ habilitado, initialDate, fares }: { fares?:
             <h2>Tus datos</h2>
             <p className="muted">La oficina te escribe a este teléfono con el precio del viaje.</p>
             <div className={`admin-form-grid ${styles.datos}`}>
-              <label className="span-2">Nombre y apellido<input name="name" required maxLength={120} autoComplete="name" /></label>
-              <label>Teléfono (con código de área)<input name="phone" required maxLength={32} inputMode="tel" autoComplete="tel" placeholder="+54 9 2972 …" /></label>
+              <label className="span-2">Nombre de referencia<input name="referenceName" required minLength={2} maxLength={120} placeholder="Familia, grupo o empresa" /></label>
+              <label className="span-2">Referente del grupo<input name="name" required maxLength={120} autoComplete="name" /></label>
+              <label>Teléfono de contacto (con código de área)<input name="phone" required maxLength={32} inputMode="tel" autoComplete="tel" placeholder="+54 9 2972 …" /></label>
               <label>Email (opcional)<input name="email" type="email" maxLength={200} autoComplete="email" /></label>
               <label>Pasajeros<input name="passengers" required inputMode="numeric" value={passengers}
                 onChange={(event) => setPassengers(event.target.value.replace(/\D/g, "").slice(0, 3))} /></label>

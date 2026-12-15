@@ -28,6 +28,7 @@ export async function EditarFicha({ reserva: reservation, ficha, pago, cobros }:
     <ReservationEditForm version={reservation.editVersion} cobros={cobros} ficha={ficha} action={updateReservationAction} code={reservation.code} passenger={reservation.passenger}
       referredBy={reservation.referredBy ?? ""}
       service={service ?? undefined}
+      groupContact={Boolean(airport?.referenceName && !reservation.passenger.lastName)}
       airport={reservation.bookingMode === "AIRPORT"}
       counts={airport?.isPrivate || reservation.status === "CANCELLED" ? undefined : {
         price: reservationPriceBasis(reservation),

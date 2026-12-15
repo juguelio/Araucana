@@ -202,6 +202,7 @@ type ReservationRecord = {
   airportDetails?: {
     updatedAt?: Date;
     isPrivate?: boolean;
+    referenceName?: string | null;
     privateStops?: unknown;
     privateItinerary?: unknown;
     halfFareCount?: number;
@@ -571,7 +572,7 @@ function mapReservation(reservation: ReservationRecord): ReservationDetailDto {
       : null,
     airportDetails: reservation.airportDetails
       ? {
-          ...(airport?.isPrivate && { isPrivate: true, privateStops: privateStopsSchema.parse(airport.privateStops),
+          ...(airport?.isPrivate && { isPrivate: true, referenceName: airport.referenceName, privateStops: privateStopsSchema.parse(airport.privateStops),
             ...(airport.privateItinerary != null && { privateItinerary: privateItinerarySchema.parse(airport.privateItinerary) }) }),
           halfFareCount: reservation.airportDetails.halfFareCount ?? 0,
           sportsLuggageCount: reservation.airportDetails.sportsLuggageCount ?? 0,

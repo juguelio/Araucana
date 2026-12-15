@@ -624,6 +624,7 @@ test("una parada elegida fuera de la base antes del vuelo se guarda en su tramo 
   const stops = { ARRIVAL: "Hostería del lago, Pucón, Chile", DEPARTURE: "Muelle de Villa Traful" };
   const point = [-39.277, -71.975];
   await page.route("**/api/v1/airport/address", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: {} });
     const query = route.request().postDataJSON();
     const matches = query.scope === "private" && query.address === "Hostería del lago"
       ? [{ source: "photon", label: stops.ARRIVAL, point, precision: "exact", approximate: false }] : [];
@@ -648,10 +649,10 @@ test("una parada elegida fuera de la base antes del vuelo se guarda en su tramo 
   await page.getByRole("button", { name: "Listo", exact: true }).click();
   await page.getByLabel(/Precio total del tramo de ida/).fill("80000");
   await page.getByLabel(/Precio total del tramo de vuelta/).fill("90000");
-  await page.getByLabel("Nombre", { exact: true }).fill("Prueba");
-  await page.getByLabel("Apellido", { exact: true }).fill("Traful");
+  await page.getByLabel("Referente del grupo", { exact: true }).fill("Prueba");
+  await page.getByLabel("Nombre de referencia", { exact: true }).fill("Traful");
   await page.getByLabel("Codigo de pais").selectOption("+54");
-  await page.getByLabel("Telefono", { exact: true }).fill("9 294 400 0000");
+  await page.getByLabel("Teléfono de contacto", { exact: true }).fill("9 294 400 0000");
   await page.getByRole("button", { name: "Crear reserva privada" }).click();
   await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
   const code = new URL(page.url()).pathname.split("/").at(-1)!;
@@ -662,7 +663,7 @@ test("una parada elegida fuera de la base antes del vuelo se guarda en su tramo 
   for (const direction of directions) {
     expect(legs.find(leg => leg.airportDetails?.direction === direction)).toMatchObject({
       totalCents: direction === "ARRIVAL" ? 8000000 : 9000000,
-      airportDetails: { isPrivate: true, flightNumber: numbers[direction], privateStops: [{
+      airportDetails: { isPrivate: true, referenceName: "Traful", flightNumber: numbers[direction], privateStops: [{
         destination: stops[direction], passengers: 1, ...(direction === "ARRIVAL" && { point })
       }] }
     });
@@ -694,10 +695,10 @@ for (const direction of directions) {
     await page.locator(".trip-search-flight").filter({ hasText: numbers[direction] }).click();
     await expect(chooser).toContainText(numbers[direction]);
     await page.getByLabel(/Precio total del tramo de ida/).fill("85000");
-    await page.getByLabel("Nombre", { exact: true }).fill("Prueba");
-    await page.getByLabel("Apellido", { exact: true }).fill("Bariloche");
+    await page.getByLabel("Referente del grupo", { exact: true }).fill("Prueba");
+    await page.getByLabel("Nombre de referencia", { exact: true }).fill("Bariloche");
     await page.getByLabel("Codigo de pais").selectOption("+54");
-    await page.getByLabel("Telefono", { exact: true }).fill("9 294 400 0000");
+    await page.getByLabel("Teléfono de contacto", { exact: true }).fill("9 294 400 0000");
     await page.getByRole("button", { name: "Crear reserva privada" }).click();
     await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
     const code = new URL(page.url()).pathname.split("/").at(-1)!;
@@ -732,10 +733,10 @@ for (const direction of directions) {
       else await expect(pickup).toHaveCount(0);
       await modal.getByRole("button", { name: "Guardar vuelo" }).click();
 
-      await page.getByLabel("Nombre", { exact: true }).fill("Mar");
-      await page.getByLabel("Apellido", { exact: true }).fill(number);
+      await page.getByLabel("Referente del grupo", { exact: true }).fill("Mar");
+      await page.getByLabel("Nombre de referencia", { exact: true }).fill(number);
       await page.getByLabel("Codigo de pais").selectOption("+54");
-      await page.getByLabel("Telefono", { exact: true }).fill("9 294 400 0000");
+      await page.getByLabel("Teléfono de contacto", { exact: true }).fill("9 294 400 0000");
       const save = page.getByRole("button", { name: "Crear reserva privada" });
       await save.click();
       await expect(page.getByText(/Elegí el lugar de cada parada/)).toBeVisible();
@@ -762,7 +763,7 @@ for (const direction of directions) {
       }
       await save.click();
       await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
-      const bookings = await db.reservation.findMany({ where: { passenger: { lastName: number } }, include: { payment: true, airportDetails: { include: { flight: true } } } });
+      const bookings = await db.reservation.findMany({ where: { airportDetails: { referenceName: number } }, include: { payment: true, airportDetails: { include: { flight: true } } } });
       const cents = departure ? 1800001 : 0;
       const currency = departure ? "ARS" : "USD";
       expect(bookings).toHaveLength(1);
@@ -808,10 +809,10 @@ test("especial con paseo y dos vuelos se ve una vez y conserva los importes de a
   await page.getByLabel("Pasajeros", { exact: true }).fill("3");
   await page.getByLabel(/Precio total del tramo de ida/).fill("80000");
   await page.getByLabel(/Precio total del tramo de vuelta/).fill("90000");
-  await page.getByLabel("Nombre", { exact: true }).fill("Ana");
-  await page.getByLabel("Apellido", { exact: true }).fill(client);
+  await page.getByLabel("Referente del grupo", { exact: true }).fill("Ana");
+  await page.getByLabel("Nombre de referencia", { exact: true }).fill(client);
   await page.getByLabel("Codigo de pais").selectOption("+54");
-  await page.getByLabel("Telefono", { exact: true }).fill("9 294 400 0000");
+  await page.getByLabel("Teléfono de contacto", { exact: true }).fill("9 294 400 0000");
   await page.getByRole("button", { name: "Crear reserva privada" }).click();
   await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
   const code = page.url().split("/").at(-1)!;
@@ -844,10 +845,10 @@ test("detecta CPC en una parada posterior y conserva la salida del primer tramo 
   await row.getByLabel("Hasta", { exact: true }).fill("Aviador Carlos Campos");
   await expect(row.locator('[data-campo="DEPARTURE"]')).toHaveAttribute("aria-expanded", "true");
   await page.locator(".trip-search-flight").filter({ hasText: numbers.DEPARTURE }).click();
-  await page.getByLabel("Nombre", { exact: true }).fill("Sol");
-  await page.getByLabel("Apellido", { exact: true }).fill("Montaña");
+  await page.getByLabel("Referente del grupo", { exact: true }).fill("Sol");
+  await page.getByLabel("Nombre de referencia", { exact: true }).fill("Montaña");
   await page.getByLabel("Codigo de pais").selectOption("+54");
-  await page.getByLabel("Telefono", { exact: true }).fill("9 294 400 0000");
+  await page.getByLabel("Teléfono de contacto", { exact: true }).fill("9 294 400 0000");
   await page.getByRole("button", { name: "Crear reserva privada" }).click();
   await expect(page).toHaveURL(/\/admin\/reservas\/ARC-/);
   const code = page.url().split("/").at(-1)!;

@@ -34,6 +34,7 @@ export type ServiceOrderDirection = "ARRIVAL" | "DEPARTURE";
 /** Lo mínimo que necesita la hoja; no depende de Prisma para poder testearse sin base. */
 export type ServiceOrderReservationInput = {
   privateOrderId?: string | null;
+  referenceName?: string | null;
   privateStops?: PrivateStop[];
   privateItinerary?: string[];
   code: string;
@@ -619,7 +620,9 @@ export function buildServiceOrderBlocks(
     if (reserva.privateOrderId && reserva.privateItinerary?.length) grupo.privateItinerary = reserva.privateItinerary;
     if (reserva.privateStops?.length) {
       grupo.passengers.push(...reserva.privateStops.map((stop, index): ServiceOrderPassenger => ({
-        ...pasajero, seats: stop.passengers, lodging: stop.destination, lodgingDetail: null,
+        ...pasajero,
+        name: reserva.referenceName ? `${reserva.referenceName} · ${pasajero.name}` : pasajero.name,
+        seats: stop.passengers, lodging: stop.destination, lodgingDetail: null,
         pickup: stop.point ? { latitude: stop.point[0], longitude: stop.point[1] } : null,
         amountCents: index === 0 ? pasajero.amountCents : 0,
         payment: index === 0 ? pasajero.payment : "Incluido",

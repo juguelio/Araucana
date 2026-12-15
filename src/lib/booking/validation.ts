@@ -94,6 +94,14 @@ export const adminPassengerSchema = adminPassengerFields.extend({
 /** Lo mismo desde el panel: el aeropuerto no exige documento, ni al pasajero ni al operador. */
 export const adminOptionalDocumentPassengerSchema = adminPassengerSchema;
 
+// Un referente puede identificarse con un único nombre. Exigir teléfono aunque sea venta del panel.
+export const groupContactSchema = passengerFieldsSchema.extend({
+  firstName: z.string().trim().min(2, "Ingresá el referente del grupo.").max(120),
+  lastName: z.literal(""),
+  email: optionalPassengerEmailSchema.default(""),
+  documentId: passengerFieldsSchema.shape.documentId.default("")
+}).transform((passenger, ctx) => validatePassengerDocument(passenger, ctx, true));
+
 export const adminPassengerPatchSchema = adminPassengerFields.partial();
 
 const fareCounter = z.coerce.number().min(0, "La cantidad no puede ser negativa.").pipe(z.int32()).default(0);
