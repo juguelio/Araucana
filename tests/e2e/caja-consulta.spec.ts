@@ -121,6 +121,59 @@ async function entrar(page: Page, usuario = 0) {
   await page.goto(ruta);
 }
 
+test("la responsable corrige y anula sólo sus movimientos del turno abierto", async ({ page }) => {
+  const uid = id + "2", caja = "/admin/contabilidad/caja";
+  const inicio = new Date(), previo = new Date(inicio.getTime() - 1000);
+  const periodo = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Argentina/Salta" }).format(inicio).slice(0, 7);
+  const ids = [randomUUID(), randomUUID(), randomUUID()];
+  const apertura = await db.auditLog.create({ data: { actorId: uid, actorName: "Vale", actorRole: "SECRETARY", entity: "CASH_HANDOVER",
+    entityId: "oficina-apertura", action: "CREATE", summary: "Toma de prueba", createdAt: inicio } });
+  const cierre = randomUUID();
+  let mesId: string | undefined;
+  try {
+    await db.cashMovement.createMany({ data: ids.map((mid, i) => ({ id: mid, actorId: i === 1 ? id + "0" : uid, actorName: i === 1 ? "ADMIN" : "Vale",
+      reason: ["Propio del turno", "Ajeno del turno", "Propio previo"][i], amountCents: 10000, currency: "ARS", createdAt: i === 2 ? previo : new Date() })) });
+    await entrar(page, 2); await page.goto(caja);
+    const lista = page.getByRole("region", { name: "Movimientos de efectivo" });
+    const abrir = async () => { if (await lista.locator("details").getAttribute("open") === null) await lista.locator("summary").click(); };
+    await abrir();
+    const fila = lista.getByText("Propio del turno", { exact: true }).locator("..");
+    const modal = page.getByRole("dialog");
+    await expect(lista.getByRole("button", { name: "Editar" })).toHaveCount(1);
+    await fila.getByRole("button", { name: "Editar" }).click();
+    await modal.getByLabel("Importe").fill("60"); await modal.getByLabel("Motivo de la corrección").fill("Importe contado");
+    await modal.getByRole("button", { name: "Guardar cambios" }).click(); await expect(modal).toBeHidden();
+    const efectivo = page.getByRole("region", { name: "Total en efectivo" });
+    await expect(efectivo).toContainText("260,00");
+    await fila.getByRole("button", { name: "Anular" }).click();
+    await modal.getByLabel("Motivo de la corrección").fill("Ingreso duplicado");
+    // Un cambio de turno o cierre mientras el diálogo ya está abierto se comprueba en el servidor.
+    await db.cashHandover.create({ data: { id: cierre, closingId: cierre, senderId: uid, senderName: "Vale",
+      recipientId: id + "0", recipientName: "ADMIN", currency: "ARS", sentCents: 26000 } });
+    await modal.getByRole("button", { name: "Confirmar anulación" }).click();
+    await expect(modal.getByRole("alert")).toContainText("pendiente");
+    await db.cashHandover.update({ where: { id: cierre }, data: { cancelledAt: new Date() } });
+    const mes = await db.accountingPeriodClose.create({ data: { period: periodo, closedAt: new Date() } }); mesId = mes.id;
+    await modal.getByRole("button", { name: "Confirmar anulación" }).click();
+    await expect(modal.getByRole("alert")).toContainText("estado del mes");
+    await page.reload(); await abrir(); await expect(lista.getByRole("button", { name: "Editar" })).toHaveCount(0);
+    await db.accountingPeriodClose.delete({ where: { id: mesId } }); mesId = undefined;
+    await page.reload(); await abrir(); await fila.getByRole("button", { name: "Anular" }).click();
+    await modal.getByLabel("Motivo de la corrección").fill("Ingreso duplicado");
+    await modal.getByRole("button", { name: "Confirmar anulación" }).click(); await expect(fila).toHaveCount(0);
+    await expect(efectivo).toContainText("200,00");
+    expect(await db.cashMovement.findUniqueOrThrow({ where: { id: ids[0] } })).toMatchObject({ revision: 2,
+      actorId: uid, voidedAt: expect.any(Date), original: { amountCents: 10000, currency: "ARS", reason: "Propio del turno" } });
+    expect(await db.auditLog.findMany({ where: { entity: "CASH_MOVEMENT", entityId: ids[0] }, orderBy: { createdAt: "asc" } })).toMatchObject([
+      { actorId: uid, action: "UPDATE", summary: expect.stringContaining("Importe contado"), changes: { amountCents: { before: 10000, after: 6000 } } },
+      { actorId: uid, action: "CANCEL", summary: expect.stringContaining("Ingreso duplicado") } ]);
+  } finally {
+    if (mesId) await db.accountingPeriodClose.delete({ where: { id: mesId } });
+    await db.cashHandover.deleteMany({ where: { id: cierre } }); await db.cashMovement.deleteMany({ where: { id: { in: ids } } });
+    await db.auditLog.delete({ where: { id: apertura.id } });
+  }
+});
+
 test("Caja separa lo cobrado de las confirmaciones, las ventas y los recorridos", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1020 });
   await entrar(page);
@@ -533,23 +586,25 @@ test("movimientos manuales aparecen en Caja sin modificar las ventas", async ({ 
   expect(await dialogo.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(dialogo.getByLabel("Importe")).toHaveValue("500,00");
   await dialogo.getByLabel("Importe").fill("320,25");
-  await dialogo.getByLabel("Motivo").fill("Cambio corregido");
+  await dialogo.getByLabel("Motivo", { exact: true }).fill("Cambio corregido");
+  await dialogo.getByLabel("Motivo de la corrección").fill("Importe mal cargado");
   await dialogo.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(dialogo).toBeHidden();
   await verificarResumen("320,25", "1 egreso");
   const corregida = tabla.getByText("Cambio corregido", { exact: true }).locator("..");
   await expect(corregida).toContainText("320,25");
-  await corregida.getByRole("button", { name: "Borrar" }).click();
+  await corregida.getByRole("button", { name: "Anular" }).click();
   await dialogo.getByRole("button", { name: "Cancelar" }).click();
-  await corregida.getByRole("button", { name: "Borrar" }).click();
-  await dialogo.getByRole("button", { name: "Confirmar borrado" }).click();
+  await corregida.getByRole("button", { name: "Anular" }).click();
+  await dialogo.getByLabel("Motivo de la corrección").fill("No correspondía retirar");
+  await dialogo.getByRole("button", { name: "Confirmar anulación" }).click();
   await expect(dialogo).toBeHidden();
   await expect(corregida).toHaveCount(0);
-  expect(await db.cashMovement.findUnique({ where: { id: egreso.id } })).toBeNull();
+  expect(await db.cashMovement.findUnique({ where: { id: egreso.id } })).toMatchObject({ revision: 2, voidedAt: expect.any(Date), original: { amountCents: -50000, reason: "Egreso de prueba", currency: "ARS" } });
   expect(await db.auditLog.findMany({ where: { entity: "CASH_MOVEMENT", entityId: egreso.id }, orderBy: { createdAt: "asc" } })).toMatchObject([
     { action: "CREATE" },
     { action: "UPDATE", actorId: id + "0", changes: { amountCents: { before: -50000, after: -32025 } } },
-    { action: "DELETE", actorId: id + "0", changes: { reason: { before: "Cambio corregido", after: null } } }
+    { action: "CANCEL", actorId: id + "0", summary: expect.stringContaining("No correspondía retirar") }
   ]);
   await verificarResumen("0,00", "0 egresos");
 });

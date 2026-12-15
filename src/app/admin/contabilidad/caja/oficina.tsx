@@ -16,7 +16,7 @@ import s from "./caja.module.css";
 export async function CajaOficina({ user, rango, hoy, moneda, pagina }: {
   user: { id: string; role: AppRole }; rango: ReturnType<typeof periodoCaja>; hoy: string; moneda: string; pagina: number;
 }) {
-  const { resumen, monedas, efectivo, movimientosCaja } = await datosCaja(rango.periodo, moneda, { detalle: true, conCobradores: false });
+  const { resumen, monedas, efectivo, movimientosCaja } = await datosCaja(rango.periodo, moneda, { detalle: true, conCobradores: false, actor: user });
   const seleccion: Seleccion = { vista: "servicios", moneda: resumen.moneda };
   const plata = formatearImportes(resumen.moneda);
   const cobros = paginar(resumen.movimientos.filter(m => m.tipo === "cobro"), pagina, 20);
@@ -45,7 +45,7 @@ export async function CajaOficina({ user, rango, hoy, moneda, pagina }: {
         </table>
       </section>
       <section className={s.panel} aria-label="Movimientos de efectivo">
-        <MovimientosCaja filas={movimientosCaja} moneda={resumen.moneda} />
+        <MovimientosCaja filas={movimientosCaja} administrar moneda={resumen.moneda} />
       </section>
       <section className={s.panel} aria-label="Cobros registrados">
         <header className={s.cabecera}><h2>Cobros registrados</h2><span>{resumen.moneda}</span></header>

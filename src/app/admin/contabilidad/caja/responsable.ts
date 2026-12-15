@@ -19,24 +19,31 @@ export async function responsableCaja(db: Prisma.TransactionClient, hasta?: Date
   });
   if (cierre) {
     const recibido = cierre.receivedAt && (!hasta || cierre.receivedAt < hasta);
-    return { id: cierre.recipientId, nombre: cierre.recipientName, pendiente: !recibido };
+    return { id: cierre.recipientId, nombre: cierre.recipientName, desde: cierre.receivedAt, pendiente: !recibido };
   }
   // Un cierre cancelado no cambia al responsable, incluso si lo hizo un administrador.
   const apertura = await db.auditLog.findFirst({
     where: { entity: "CASH_HANDOVER", entityId: aperturaCaja, action: "CREATE", createdAt },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    select: { actorId: true, actorName: true, actorEmail: true }
+    select: { actorId: true, actorName: true, actorEmail: true, createdAt: true }
   });
-  if (apertura) return { id: apertura.actorId, nombre: apertura.actorName || apertura.actorEmail || null, pendiente: false };
+  if (apertura) return { id: apertura.actorId, desde: apertura.createdAt, nombre: apertura.actorName || apertura.actorEmail || null, pendiente: false };
   // En cajas antiguas sin apertura registrada solo consta quién hizo la primera entrega.
   const primera = await db.cashHandover.findFirst({
     where: { closingId: { not: null }, currency: "ARS", createdAt, cancelledAt: { not: null } },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: { senderId: true, senderName: true }
   });
-  return { id: primera?.senderId, nombre: primera?.senderName ?? null, pendiente: false };
+  return { id: primera?.senderId, desde: null, nombre: primera?.senderName ?? null, pendiente: false };
 }
 
 export async function bloquearCaja(tx: Prisma.TransactionClient) {
   await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended('office-cash-shift', 0))`;
+}
+/** Sin un inicio comprobable, no se delegan permisos sobre movimientos históricos. */
+export function puedeCorregirMovimiento(actor: { id: string; role: string }, movimiento: { actorId: string; createdAt: Date },
+  turno: Awaited<ReturnType<typeof responsableCaja>>) {
+  if (turno.pendiente || (turno.desde && movimiento.createdAt < turno.desde)) return false;
+  if (isAdminRole(actor.role)) return true;
+  return actor.role === "SECRETARY" && actor.id === turno.id && actor.id === movimiento.actorId && !!turno.desde;
 }

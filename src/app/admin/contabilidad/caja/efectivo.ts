@@ -31,7 +31,7 @@ export async function efectivoEnCaja(periodo: AccountingPeriod, delDia: Efectivo
   const ultimo = ultimos[0];
   const recuento = ultimo?.receivedAt && ultimo.receivedAt < hasta ? ultimo.receivedAt : ultimo?.createdAt ?? from;
   const movimientos = await prisma.cashMovement.groupBy({
-    by: ["currency"], where: { register: "OFFICE", createdAt: { gte: recuento, lt: hasta } },
+    by: ["currency"], where: { register: "OFFICE", voidedAt: null, createdAt: { gte: recuento, lt: hasta } },
     _sum: { amountCents: true }
   });
   const manual = { ARS: 0, USD: 0 };

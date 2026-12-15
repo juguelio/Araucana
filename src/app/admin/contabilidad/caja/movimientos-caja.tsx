@@ -27,7 +27,7 @@ export function MovimientosCaja({ filas, moneda, columnas, administrar = false }
       <strong data-tipo={m.amountCents > 0 ? "Ingreso" : "Egreso"}>
         {m.amountCents > 0 ? "Ingreso +" : "Egreso "}{plata(m.amountCents)}
       </strong>
-      {administrar && <MovimientoForm movimiento={m} />}
+      {administrar && m.editable && <MovimientoForm movimiento={m} />}
     </div>)}
   </div>;
   if (!columnas) return <details className={s.manual}>

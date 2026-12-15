@@ -1,0 +1,5 @@
+ALTER TABLE "CashMovement"
+  ADD COLUMN "original" JSONB,
+  ADD COLUMN "revision" INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN "correctedAt" TIMESTAMP(3),
+  ADD COLUMN "voidedAt" TIMESTAMP(3);

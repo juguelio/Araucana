@@ -73,7 +73,7 @@ export async function cambiarTurno(_state: string, form: FormData): Promise<stri
         if (await tx.cashHandover.count({ where: { receivedAt: null, cancelledAt: null } }))
           return "Hay una entrega pendiente. Completala antes de cerrar la caja.";
         if (argentinaDateKey(createdAt) !== argentinaDateKey(inicio) ||
-            await tx.cashMovement.findFirst({ where: { register: "OFFICE", createdAt: { gte: inicio } }, select: { id: true } })) return revisar;
+            await tx.cashMovement.findFirst({ where: { register: "OFFICE", OR: [{ createdAt: { gte: inicio } }, { correctedAt: { gte: inicio } }] }, select: { id: true } })) return revisar;
         await tx.cashHandover.createMany({ data: monedasEfectivo.map(currency => ({
           id: currency === "ARS" ? id : randomUUID(), closingId: id, createdAt, currency,
           senderId: user.id, senderName: user.name || user.email, recipientId, recipientName: recibe.name || recibe.email,

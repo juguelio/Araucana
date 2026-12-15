@@ -9,7 +9,7 @@ import { assertMesAbierto } from "@/lib/accounting/cierre";
 import { normalizarImporteDeCobro, parseMoney } from "@/lib/special-trips/data";
 import { diffRecords, hasChanges } from "@/lib/audit/diff";
 import { recordAudit } from "@/lib/audit/record";
-import { bloquearCaja } from "./responsable";
+import { bloquearCaja, puedeCorregirMovimiento, responsableCaja } from "./responsable";
 import { rutaCaja, rutaCajaAdministrativa } from "./periodo";
 
 function leerMovimiento(form: FormData) {
@@ -65,36 +65,36 @@ async function guardarMovimiento(form: FormData, register: "OFFICE" | "ADMINISTR
   return error;
 }
 
-const originalSchema = z.object({
-  id: z.uuid(), amountCents: z.int(), currency: z.string(), reason: z.string().max(250)
-});
+const originalSchema = z.object({ id: z.uuid(), revision: z.int().nonnegative() });
 
-export async function corregirMovimiento(original: z.infer<typeof originalSchema>, accion: "editar" | "borrar", form: FormData) {
-  const actor = await getCurrentAdminOrRedirect();
+export async function corregirMovimiento(original: z.infer<typeof originalSchema>, accion: "editar" | "anular", form: FormData) {
+  const actor = await getCurrentOfficeUserOrRedirect();
   const previo = originalSchema.safeParse(original);
-  if (!previo.success || (accion !== "editar" && accion !== "borrar")) return "Movimiento inválido.";
-  const { id, amountCents, currency, reason } = previo.data;
+  if (!previo.success || (accion !== "editar" && accion !== "anular")) return "Movimiento inválido.";
+  const motivo = z.string().trim().min(1).max(250).safeParse(form.get("motivoCorreccion"));
+  if (!motivo.success) return "Explicá el motivo de la corrección (hasta 250 caracteres).";
   const nuevos = accion === "editar" ? leerMovimiento(form) : null;
   if (typeof nuevos === "string") return nuevos;
 
   const error = await prisma.$transaction(async tx => {
     await bloquearCaja(tx);
+    const { id, revision } = previo.data;
     const actual = await tx.cashMovement.findUnique({ where: { id, register: "OFFICE" } });
-    if (!actual || actual.amountCents !== amountCents || actual.currency !== currency || actual.reason !== reason)
-      return "El movimiento cambió o ya se borró. Actualizá la caja.";
+    if (!actual || actual.voidedAt || actual.revision !== revision) return "El movimiento cambió o ya se anuló. Actualizá la caja.";
     if (await tx.cashHandover.count({ where: { receivedAt: null, cancelledAt: null } })) return entregaPendiente;
+    if (!puedeCorregirMovimiento(actor, actual, await responsableCaja(tx))) return "No podés corregir este movimiento del turno.";
     await assertMesAbierto(new Date(argentinaDateKey(actual.createdAt)), tx);
-
-    const changes = diffRecords(actual, nuevos ? { ...actual, ...nuevos.data } : null);
-    if (!hasChanges(changes)) return "";
-    if (nuevos) await tx.cashMovement.update({ where: { id }, data: nuevos.data });
-    else await tx.cashMovement.delete({ where: { id } });
-
-    const tipo = nuevos?.tipo ?? (actual.amountCents > 0 ? "Ingreso" : "Egreso");
-    await recordAudit(tx, {
-      actor, entity: "CASH_MOVEMENT", entityId: id, action: nuevos ? "UPDATE" : "DELETE",
-      entityLabel: tipo, summary: tipo + " de efectivo · " + (nuevos?.data.reason ?? actual.reason), changes
-    });
+    const { amountCents, currency, reason } = actual;
+    const antes = { amountCents, currency, reason };
+    const ahora = new Date();
+    const changes = diffRecords(antes, nuevos ? nuevos.data : { ...antes, voidedAt: ahora });
+    if (!hasChanges(changes)) return "No hay cambios para guardar.";
+    // Una sola fila vigente. La foto inicial y el autor/fecha de alta no cambian en revisiones posteriores.
+    await tx.cashMovement.update({ where: { id }, data: { ...(nuevos ? nuevos.data : { voidedAt: ahora }),
+      ...(revision === 0 && { original: antes }), correctedAt: ahora, revision: { increment: 1 } } });
+    await recordAudit(tx, { actor, entity: "CASH_MOVEMENT", entityId: id, action: nuevos ? "UPDATE" : "CANCEL",
+      entityLabel: nuevos?.tipo ?? (amountCents > 0 ? "Ingreso" : "Egreso"),
+      summary: `${nuevos ? "Corrección" : "Anulación"} de efectivo: ${motivo.data}`, changes });
     return "";
   });
   revalidatePath(rutaCaja);

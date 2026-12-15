@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { corregirMovimiento, registrarMovimiento, registrarMovimientoAdministrativo } from "./movimiento-action";
 
 const mocks = vi.hoisted(() => ({
-  admin: vi.fn(), update: vi.fn(), delete: vi.fn(), mes: vi.fn(),
+  turno: vi.fn(), admin: vi.fn(), update: vi.fn(), delete: vi.fn(), mes: vi.fn(),
   actor: { id: "u", name: "Flor", role: "SECRETARY" }, count: vi.fn(), createMany: vi.fn(), findUnique: vi.fn(), audit: vi.fn()
 }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: {
@@ -12,7 +12,7 @@ vi.mock("@/lib/auth/admin", () => ({ getCurrentOfficeUserOrRedirect: () => mocks
 vi.mock("@/lib/accounting/cierre", () => ({ assertMesAbierto: mocks.mes }));
 vi.mock("@/lib/audit/record", () => ({ recordAudit: mocks.audit }));
 vi.mock("@/lib/booking/admin-filters", () => ({ argentinaDateKey: () => "2026-12-14" }));
-vi.mock("./responsable", () => ({ bloquearCaja: vi.fn() }));
+vi.mock("./responsable", async importOriginal => ({ ...await importOriginal<typeof import("./responsable")>(), responsableCaja: mocks.turno, bloquearCaja: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 function movimiento(tipo = "Egreso", importe = "1.250,50", accion = registrarMovimiento) {
@@ -69,56 +69,40 @@ it("exige permiso administrativo antes de escribir", async () => {
   expect(mocks.createMany).not.toHaveBeenCalled();
 });
 
-const original = {
-  id: crypto.randomUUID(), actorId: "s", actorName: "Vale", createdAt: new Date("2026-12-14T16:00Z"),
-  currency: "USD", amountCents: -1500, reason: "Retiro"
-};
-const admin = { id: "a", role: "ADMIN", name: "Ana" };
-
-function corregir(accion: "editar" | "borrar", importe = "100,50") {
+const original = { id: crypto.randomUUID(), actorId: "u", actorName: "Flor", createdAt: new Date("2026-12-14T16:00Z"),
+  revision: 0, currency: "USD", amountCents: -1500, reason: "Retiro" };
+const turno = { id: "u", desde: new Date("2026-12-14T15:00Z"), pendiente: false };
+function corregir(accion: "editar" | "anular", motivo = "Error de carga") {
   const form = new FormData();
-  for (const [key, value] of Object.entries({ importe, tipo: "Ingreso", currency: "ARS", reason: "Cambio" })) form.set(key, value);
+  for (const [key, value] of Object.entries({ importe: "100,50", tipo: "Ingreso", currency: "ARS", reason: "Cambio", motivoCorreccion: motivo })) form.set(key, value);
   return corregirMovimiento(original, accion, form);
 }
 
-it("corrige el tipo, importe, moneda y motivo sin cambiar el autor ni la fecha", async () => {
-  mocks.admin.mockResolvedValue(admin);
+it.each(["editar", "anular"] as const)("permite %s sólo al titular del movimiento y del turno", async accion => {
+  mocks.turno.mockResolvedValue(turno);
   mocks.findUnique.mockResolvedValue(original);
-  expect(await corregir("editar")).toBe("");
-  expect(mocks.findUnique).toHaveBeenCalledWith({ where: { id: original.id, register: "OFFICE" } });
-  expect(mocks.update).toHaveBeenCalledWith({ where: { id: original.id }, data: { amountCents: 10050, currency: "ARS", reason: "Cambio" } });
-  expect(mocks.audit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-    actor: admin, action: "UPDATE", entityId: original.id, changes: {
-      amountCents: { before: -1500, after: 10050 }, currency: { before: "USD", after: "ARS" },
-      reason: { before: "Retiro", after: "Cambio" }
-    }
-  }));
+  expect(await corregir(accion)).toBe("");
+  expect(mocks.update).toHaveBeenCalledOnce();
+  expect(mocks.delete).not.toHaveBeenCalled();
+  expect(mocks.audit.mock.calls[0][1]).toMatchObject({ actor: mocks.actor, entityId: original.id,
+    action: accion === "anular" ? "CANCEL" : "UPDATE", summary: expect.stringContaining("Error de carga") });
 });
-
-it("conserva en auditoría el movimiento borrado y quién lo borró", async () => {
-  mocks.admin.mockResolvedValue(admin);
+it.each(["editar", "anular"] as const)("rechaza %s sin alterar caja ni auditoría", async accion => {
+  mocks.turno.mockResolvedValue(turno);
   mocks.findUnique.mockResolvedValue(original);
-  expect(await corregir("borrar")).toBe("");
-  expect(mocks.delete).toHaveBeenCalledWith({ where: { id: original.id } });
-  expect(mocks.audit.mock.calls[0][1]).toMatchObject({
-    actor: admin, action: "DELETE", entity: "CASH_MOVEMENT", entityId: original.id,
-    changes: { actorName: { before: "Vale", after: null }, amountCents: { before: -1500, after: null },
-      reason: { before: "Retiro", after: null }, currency: { before: "USD", after: null } }
-  });
-});
-
-it.each(["editar", "borrar"] as const)("impide %s sin permisos, con datos desactualizados, entrega pendiente o mes cerrado", async accion => {
-  mocks.admin.mockRejectedValueOnce(new Error("Sin permiso")).mockResolvedValue(admin);
-  await expect(corregir(accion)).rejects.toThrow("Sin permiso");
-  expect(mocks.findUnique).not.toHaveBeenCalled();
-  mocks.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ ...original, reason: "Otro" }).mockResolvedValue(original);
-  expect(await corregir(accion)).toContain("cambió");
-  expect(await corregir(accion)).toContain("cambió");
+  for (const fila of [null, { ...original, actorId: "otra" }, { ...original, revision: 1 },
+    { ...original, voidedAt: new Date() }, { ...original, createdAt: new Date("2026-12-14T14:00Z") }]) {
+    mocks.findUnique.mockResolvedValueOnce(fila);
+    expect(await corregir(accion)).toBeTruthy();
+  }
+  for (const estado of [{ ...turno, pendiente: true }, { ...turno, id: "otra" }, { ...turno, desde: null }]) {
+    mocks.turno.mockResolvedValueOnce(estado);
+    expect(await corregir(accion)).toBeTruthy();
+  }
+  expect(await corregir(accion, "  ")).toBeTruthy();
   mocks.count.mockResolvedValueOnce(1);
-  expect(await corregir(accion)).toContain("entrega pendiente");
+  expect(await corregir(accion)).toContain("pendiente");
   mocks.mes.mockRejectedValueOnce(new Error("Mes cerrado"));
   await expect(corregir(accion)).rejects.toThrow("Mes cerrado");
-  expect(mocks.update).not.toHaveBeenCalled();
-  expect(mocks.delete).not.toHaveBeenCalled();
-  expect(mocks.audit).not.toHaveBeenCalled();
+  expect(mocks.update).not.toHaveBeenCalled(); expect(mocks.audit).not.toHaveBeenCalled();
 });

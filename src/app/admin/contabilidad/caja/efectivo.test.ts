@@ -57,7 +57,7 @@ describe("efectivoEnCaja", () => {
     const { estimado } = await efectivoEnCaja(createDayPeriod("2026-12-15"), { ARS: 0, USD: 0 });
     expect(estimado.ARS).toBe(esperado);
     expect(db.cashMovement.groupBy).toHaveBeenCalledWith(expect.objectContaining({
-      where: { register: "OFFICE", createdAt: { gte: recepcion < hasta ? recepcion : entrega, lt: hasta } }
+      where: { register: "OFFICE", voidedAt: null, createdAt: { gte: recepcion < hasta ? recepcion : entrega, lt: hasta } }
     }));
   });
 
@@ -92,6 +92,6 @@ it("suma aportes y resta retiros desde el cierre hasta el fin del día argentino
   const resultado = await efectivoEnCaja(createDayPeriod("2026-12-14"), { ARS: 0, USD: 0 });
   expect(resultado.estimado).toEqual({ ARS: 10000000, USD: 2000 });
   expect(db.cashMovement.groupBy).toHaveBeenCalledWith(expect.objectContaining({
-    where: { register: "OFFICE", createdAt: { gte: ultimo.createdAt, lt: new Date("2026-12-15T03:00:00Z") } }
+    where: { register: "OFFICE", voidedAt: null, createdAt: { gte: ultimo.createdAt, lt: new Date("2026-12-15T03:00:00Z") } }
   }));
 });

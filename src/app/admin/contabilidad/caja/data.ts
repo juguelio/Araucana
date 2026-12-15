@@ -1,3 +1,5 @@
+import { cierreDelMes, estaCerrado } from "@/lib/accounting/cierre";
+import { responsableCaja, puedeCorregirMovimiento } from "./responsable";
 import { leerCobradores } from "./cobradores";
 import { netoEfectivo, efectivoEnCaja } from "./efectivo";
 import { prisma } from "@/lib/db/prisma";
@@ -17,7 +19,7 @@ function filtroExcursiones(periodo: AccountingPeriod) {
   return { status: { not: "CANCELLED" }, departureAt: { gte: limite.from, lt: limite.to } };
 }
 
-export async function datosCaja(periodo: AccountingPeriod, solicitada: string, opciones: { detalle: boolean; conCobradores: boolean }) {
+export async function datosCaja(periodo: AccountingPeriod, solicitada: string, opciones: { detalle: boolean; conCobradores: boolean; actor?: { id: string; role: string } }) {
   const { from, to } = enHoraArgentina(periodo);
   const [report, concesiones, ventas, movimientosCaja] = await Promise.all([
     getAccountingReport({ period: periodo, cashView: opciones.detalle ? "detail" : "summary" }),
@@ -26,8 +28,8 @@ export async function datosCaja(periodo: AccountingPeriod, solicitada: string, o
       by: ["currency"], where: filtroExcursiones(periodo), _sum: { totalCents: true }, _count: { _all: true }
     }),
     prisma.cashMovement.findMany({
-      where: { register: "OFFICE", createdAt: { gte: from, lt: to } }, orderBy: { createdAt: "desc" },
-      select: { id: true, createdAt: true, actorName: true, currency: true, reason: true, amountCents: true }
+      where: { register: "OFFICE", voidedAt: null, createdAt: { gte: from, lt: to } }, orderBy: { createdAt: "desc" },
+      select: { id: true, revision: true, actorId: true, createdAt: true, actorName: true, currency: true, reason: true, amountCents: true }
     })
   ]);
   const disponibles = new Set([...report.incomes, ...report.expenses, ...ventas, ...movimientosCaja].map(f => f.currency || "ARS"));
@@ -37,8 +39,14 @@ export async function datosCaja(periodo: AccountingPeriod, solicitada: string, o
     .filter(i => i.source === "reservation" && i.paymentStatus === "APPROVED" && (i.currency || "ARS") === moneda)
     .map(i => i.id) : []);
   const venta = ventas.find(v => v.currency === moneda);
+  const visibles = movimientosCaja.filter(m => m.currency === moneda);
+  const actor = opciones.actor;
+  const permiso = actor && visibles.length && actor.role !== "ACCOUNTANT" ? await Promise.all([
+    responsableCaja(prisma), cierreDelMes(argentinaDateKey(from).slice(0, 7)),
+    prisma.cashHandover.count({ where: { receivedAt: null, cancelledAt: null } })
+  ]) : null;
   return {
-    movimientosCaja: movimientosCaja.filter(m => m.currency === moneda),
+    movimientosCaja: visibles.map(m => ({ ...m, editable: !!(actor && permiso && !estaCerrado(permiso[1]) && !permiso[2] && puedeCorregirMovimiento(actor, m, permiso[0])) })),
     efectivo: await efectivoEnCaja(periodo, await netoEfectivo(report)),
     resumen: resumenDeCaja(report.incomes, report.expenses, moneda, cobradores, movimientosCaja), monedas, concesiones,
     excursiones: { cantidad: venta?._count._all ?? 0, importe: venta?._sum.totalCents ?? 0 }

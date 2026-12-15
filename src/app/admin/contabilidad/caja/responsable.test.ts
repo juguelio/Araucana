@@ -13,19 +13,19 @@ function cliente(cerrada: ReturnType<typeof cierre> | null, apertura: { actorNam
 
 describe("responsableCaja", () => {
   it("sin entrega ni apertura no atribuye la caja a nadie", async () => {
-    await expect(responsableCaja(cliente(null).db)).resolves.toEqual({ nombre: null, pendiente: false });
+    await expect(responsableCaja(cliente(null).db)).resolves.toMatchObject({ nombre: null, pendiente: false });
   });
 
   it("cuenta la entrega pendiente a quien la recibe", async () => {
     const { db, findFirst } = cliente(cierre({ senderName: "Vale", recipientName: "Iván" }));
-    await expect(responsableCaja(db)).resolves.toEqual({ nombre: "Iván", pendiente: true });
+    await expect(responsableCaja(db)).resolves.toMatchObject({ nombre: "Iván", pendiente: true });
     // La primera consulta es el último cierre completo en pesos.
     expect(findFirst.mock.calls[0][0]).toMatchObject({ where: { closingId: { not: null }, currency: "ARS" } });
   });
 
   it("una vez recibida, la caja sigue en manos de quien la recibió", async () => {
     const { db } = cliente(cierre({ senderName: "Vale", recipientName: "Iván", receivedAt: new Date() }));
-    await expect(responsableCaja(db)).resolves.toEqual({ nombre: "Iván", pendiente: false });
+    await expect(responsableCaja(db)).resolves.toMatchObject({ nombre: "Iván", pendiente: false });
   });
 
   it("ignora las entregas canceladas y recupera la apertura del turno", async () => {
@@ -44,19 +44,19 @@ describe("responsableCaja", () => {
   it("mirando un día anterior al cierre muestra el estado de ese momento", async () => {
     const recibida = new Date("2026-12-13T22:00:00Z");
     const { db } = cliente(cierre({ senderName: "Vale", recipientName: "Iván", receivedAt: recibida }));
-    await expect(responsableCaja(db, new Date("2026-12-13T20:00:00Z"))).resolves.toEqual({ nombre: "Iván", pendiente: true });
+    await expect(responsableCaja(db, new Date("2026-12-13T20:00:00Z"))).resolves.toMatchObject({ nombre: "Iván", pendiente: true });
   });
 
   it("antes de la primera entrega, la caja es de quien la tomó", async () => {
     const { db, findFirst } = cliente(null, { actorName: "Vale", actorEmail: "vale@example.test" });
-    await expect(responsableCaja(db)).resolves.toEqual({ nombre: "Vale", pendiente: false });
+    await expect(responsableCaja(db)).resolves.toMatchObject({ nombre: "Vale", pendiente: false });
     // Con varias tomas gana la última, no la que el motor devuelva primero.
     expect(findFirst.mock.calls[1][0]).toMatchObject({ orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
   });
 
   it("si nadie dejó nombre, cae al correo de quien tomó la caja", async () => {
     const { db } = cliente(null, { actorName: null, actorEmail: "vale@example.test" });
-    await expect(responsableCaja(db)).resolves.toEqual({ nombre: "vale@example.test", pendiente: false });
+    await expect(responsableCaja(db)).resolves.toMatchObject({ nombre: "vale@example.test", pendiente: false });
   });
 });
 

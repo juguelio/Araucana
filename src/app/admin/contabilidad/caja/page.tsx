@@ -41,7 +41,7 @@ export default async function CajaPage({ searchParams }: {
   const viaje = valor("viaje");
   const pago = medios.find(m => m === query.pago && (!medio || m === medio));
   const detalle = Boolean(grupo && !actividad && (!servicioDesplegado || ((vuelo || viaje) && pago)));
-  const datos = await datosCaja(periodo, valor("moneda"), { detalle, conCobradores: vista === "choferes" || (detalle && grupo !== "confirmadas") });
+  const datos = await datosCaja(periodo, valor("moneda"), { actor, detalle, conCobradores: vista === "choferes" || (detalle && grupo !== "confirmadas") });
   const { resumen, monedas } = datos;
   const { saldo, moneda, total, cantidadEgresos, confirmadas } = resumen;
   const plata = formatearImportes(moneda);

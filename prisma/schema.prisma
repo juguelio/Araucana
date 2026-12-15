@@ -1905,6 +1905,10 @@ enum CashRegister {
 
 /// Entradas y retiros físicos sin venta ni gasto asociado. Un retiro tiene signo negativo.
 model CashMovement {
+  original    Json?
+  revision    Int      @default(0)
+  correctedAt DateTime?
+  voidedAt    DateTime?
   register    CashRegister @default(OFFICE)
   id          String   @id
   currency    String
