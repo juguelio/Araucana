@@ -54,7 +54,7 @@ test("caja compartida con arrastre mensual, responsable, moneda y permisos", asy
   await page.getByRole("link", { name: "Mes siguiente" }).click();
   await expect(page).toHaveURL(new RegExp("month=" + mes));
   await navegacion.getByRole("link", { name: "Caja administrativa", exact: true }).click();
-  const resumen = page.getByRole("region", { name: "Efectivo administrativo en ARS" });
+  const resumen = page.getByRole("region", { name: "Caja administrativa en ARS" });
   await expect(resumen).toContainText(/Saldo acumulado · ARS.*1\.250,00/);
   await expect(page.getByText("Cambio de oficina " + id)).toHaveCount(0);
   for (const [tipo, importe] of [["Ingreso", "100,50"], ["Egreso", "10,25"]]) {
@@ -81,7 +81,7 @@ test("caja compartida con arrastre mensual, responsable, moneda y permisos", asy
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("link", { name: "USD", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Efectivo administrativo en USD" })).toContainText("124,00");
+  await expect(page.getByRole("region", { name: "Caja administrativa en USD" })).toContainText("124,00");
   await page.getByRole("link", { name: "Mes anterior" }).click();
   await expect(page.getByText("Apertura " + id)).toBeVisible();
   await expect(page.getByRole("button", { name: "Ingreso", exact: true })).toHaveCount(0);

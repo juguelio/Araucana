@@ -12,8 +12,7 @@ export async function EfectivoAdministrativo({ periodo, origen }: { periodo: Acc
   });
   return <section className="plain-card admin-section cont-disponible" aria-labelledby="cont-efectivo">
     <header className="cont-seccion-cabeza"><div>
-      <h2 id="cont-efectivo">Efectivo administrativo</h2>
-      <p>Saldo acumulado de la caja de Quique, Vale y Kevin.</p>
+      <h2 id="cont-efectivo">Caja administrativa</h2>
     </div></header>
     <div>{["ARS", "USD"].map(moneda => <Link key={moneda} aria-label={`Abrir caja administrativa en ${moneda}`}
       href={rutaCajaAdministrativa + "?" + new URLSearchParams({ month: mes, moneda, origen })}>

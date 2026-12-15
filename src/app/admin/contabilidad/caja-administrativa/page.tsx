@@ -77,7 +77,7 @@ export default async function CajaAdministrativa({ searchParams }: {
           {(["ARS", "USD"] as const).map(m => <Link key={m} href={href({ moneda: m })} aria-current={m === moneda ? "page" : undefined}>{m}</Link>)}
         </nav>
       </div>
-      <section className={s.resumen} aria-label={"Efectivo administrativo en " + moneda}>
+      <section className={s.resumen} aria-label={"Caja administrativa en " + moneda}>
         <div className={s.saldoAdministrativo}><span><Icono nombre="caja" />Saldo acumulado · {moneda}</span>
           <strong>{plata(anterior + ingresos - egresos)}</strong><small>Al inicio del mes {plata(anterior)}</small></div>
         <div className={s.entrada} data-seleccionado={tipo === "ingresos" || undefined}>
