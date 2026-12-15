@@ -1,3 +1,4 @@
+import { commercialMetadata } from "@/lib/public/seo";
 import { publicBookingEnabled } from "@/lib/booking/public-booking";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -17,6 +18,16 @@ import { PedidoEspecialForm } from "./pedido-especial";
 import styles from "./reservar.module.css";
 
 export const revalidate = 300;
+
+export async function generateMetadata() {
+  const { locale } = await getI18n();
+  const [title, description] = {
+    es: ["Pasajes y traslados en San Martín de los Andes", "Consultá precios y horarios para viajar a Villa Traful y Villa La Angostura. Elegí tu vuelo de Chapelco o pedí una cotización para una combi privada."],
+    en: ["Bus tickets and transfers in San Martín de los Andes", "Check fares and schedules for Villa Traful and Villa La Angostura, select a Chapelco Airport flight or request a private van quote."],
+    pt: ["Passagens e transfers em San Martín de los Andes", "Consulte tarifas e horários para Villa Traful e Villa La Angostura, escolha seu voo em Chapelco ou peça um orçamento para uma van privativa."]
+  }[locale];
+  return commercialMetadata("/reservar", locale, title, description);
+}
 
 type RoutesPageProps = {
   searchParams?: Promise<{

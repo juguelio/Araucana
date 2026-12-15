@@ -1,3 +1,4 @@
+import { commercialMetadata } from "@/lib/public/seo";
 import Link from "next/link";
 import { SiteFooter } from "@/components/site-footer";
 import { getI18n } from "@/i18n/server";
@@ -19,21 +20,21 @@ type CatalogCopy = {
 
 const copy: Record<Locale, CatalogCopy> = {
   es: {
-    title: "Excursiones y destinos", intro: "Conocé nuestras excursiones y las próximas salidas. Consultanos por WhatsApp para planificar tu viaje.",
+    title: "Excursiones desde San Martín de los Andes", intro: "Consultá por paseos en la Patagonia. Contanos qué destino te interesa, en qué fechas vas a estar en San Martín de los Andes y cuántas personas viajan.",
     duration: "Duración", price: "Precio", askPrice: "Consultar precio", departures: "Próximas salidas",
     noDepartures: "Consultanos por las próximas fechas.", detail: "Ver excursión", moreDates: "Ver todas las fechas",
     empty: "Estamos preparando nuevas excursiones.", emptyHint: "Pronto vas a encontrar acá nuestros destinos y próximas salidas. Mientras tanto, escribinos y te ayudamos a planificar tu viaje.",
     contact: "Consultar por WhatsApp"
   },
   en: {
-    title: "Excursions and destinations", intro: "Explore our excursions and upcoming departures. Contact us on WhatsApp to plan your trip.",
+    title: "Day trips from San Martín de los Andes", intro: "Plan a day out in Patagonia. Tell us where you’d like to go, when you’ll be in San Martín de los Andes and how many people are travelling.",
     duration: "Duration", price: "Price", askPrice: "Ask about pricing", departures: "Upcoming departures",
     noDepartures: "Contact us for upcoming dates.", detail: "View excursion", moreDates: "View all dates",
     empty: "We’re preparing new excursions.", emptyHint: "Our destinations and upcoming departures will appear here soon. In the meantime, message us and we’ll help you plan your trip.",
     contact: "Ask on WhatsApp"
   },
   pt: {
-    title: "Excursões e destinos", intro: "Conheça nossas excursões e próximas saídas. Fale com a gente pelo WhatsApp para planejar sua viagem.",
+    title: "Passeios saindo de San Martín de los Andes", intro: "Planeje um passeio pela Patagônia. Conte para onde quer ir, quando estará em San Martín de los Andes e quantas pessoas vão viajar.",
     duration: "Duração", price: "Preço", askPrice: "Consultar preço", departures: "Próximas saídas",
     noDepartures: "Fale com a gente sobre as próximas datas.", detail: "Ver excursão", moreDates: "Ver todas as datas",
     empty: "Estamos preparando novas excursões.", emptyHint: "Em breve você encontrará aqui nossos destinos e próximas saídas. Enquanto isso, fale com a gente para planejar sua viagem.",
@@ -41,8 +42,13 @@ const copy: Record<Locale, CatalogCopy> = {
   }
 };
 
-export default async function ExcursionsPage() {
+export async function generateMetadata() {
   const { locale } = await getI18n();
+  return commercialMetadata("/excursiones", locale, copy[locale].title, copy[locale].intro, "/home/destino-sma.webp");
+}
+
+export default async function ExcursionsPage() {
+  const { locale, dict } = await getI18n();
   const t = copy[locale];
   const now = new Date();
   const excursions = await listPublicExcursions(now);
@@ -94,11 +100,32 @@ export default async function ExcursionsPage() {
             })}
           </div>
         ) : (
-          <section className={styles.empty}>
-            <h2>{t.empty}</h2>
-            <p>{t.emptyHint}</p>
-            <a className="button" href={whatsappUrl} target="_blank" rel="noopener noreferrer">{t.contact} <span aria-hidden="true">↗</span></a>
-          </section>
+          <>
+            <section className={styles.empty}>
+              <h2>{t.empty}</h2>
+              <p>{t.emptyHint}</p>
+              <a className="button" href={whatsappUrl} target="_blank" rel="noopener noreferrer">{t.contact} <span aria-hidden="true">↗</span></a>
+            </section>
+            <div className={styles.grid} style={{ marginTop: 24 }}>
+              {dict.homeNueva.excursions.items.map((item, index) => {
+                const message = {
+                  es: `Hola, ¿me avisan cuando haya fechas para ${item.title}?`,
+                  en: `Hello, could you let me know when dates are available for ${item.title}?`,
+                  pt: `Olá, podem me avisar quando houver datas para ${item.title}?`
+                }[locale];
+                return <article key={item.title} className={styles.card}>
+                  <div className={styles.cover}>
+                    <img src={`/home/destino-${["sma", "lanin", "cascada"][index]}.webp`} alt={item.alt} loading="lazy" />
+                  </div>
+                  <div className={styles.cardBody}>
+                    <h2 className={styles.cardTitle}>{item.title}</h2>
+                    <p className={styles.note}>{item.text}</p>
+                    <a className={styles.textLink} href={whatsappUrl + "?text=" + encodeURIComponent(message)}>{dict.homeNueva.excursions.cta} ↗</a>
+                  </div>
+                </article>;
+              })}
+            </div>
+          </>
         )}
       </main>
       <SiteFooter />

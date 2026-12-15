@@ -38,7 +38,7 @@ const display = Archivo_Narrow({
 /** Metadatos y `hreflang` por idioma: la misma página declarada en ES, EN y PT. */
 export async function generateMetadata(): Promise<Metadata> {
   const { locale, dict } = await getI18n();
-  const path = await currentPath();
+  const path = (await currentPath()).split("?")[0];
   const languages = Object.fromEntries(
     (Object.keys(LOCALE_TAGS) as Locale[]).map((item) => [LOCALE_TAGS[item], localizePath(path, item)])
   );

@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { SiteFooter } from "@/components/site-footer";
 
+export const metadata = {
+  title: "Ayuda con pasajes y traslados | La Araucana",
+  description: "Consultá con La Araucana por cambios de fecha, reembolsos y dudas sobre tu viaje desde San Martín de los Andes.",
+  alternates: { canonical: "/soporte" }
+};
+
 export default function SupportPage() {
   return (
     <>

@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { commercialMetadata } from "@/lib/public/seo";
 import { publicBookingEnabled } from "@/lib/booking/public-booking";
 import Link from "next/link";
 import { getStopFares } from "@/lib/booking/stop-fares";
@@ -67,9 +69,21 @@ function normalizeStops(stops: unknown): RouteStop[] {
     .filter((stop): stop is RouteStop => Boolean(stop?.name));
 }
 
+const readRoute = cache(getPublicRouteBySlug);
+
+export async function generateMetadata({ params }: RouteDetailPageProps) {
+  const { slug } = await params;
+  const route = await readRoute(slug);
+  if (!route) notFound();
+  const trip = `${route.from} a ${route.to}`.replace(/San Martin de los Andes/g, "San Martín de los Andes");
+  return commercialMetadata(`/rutas/${slug}`, "es", `Pasajes de ${trip}`,
+    `Consultá horarios, paradas y tarifas de ${trip}. Duración estimada del viaje en transporte público: ${formatDuration(route.durationMin)}.`,
+    "/home/flota-ruta.webp", false);
+}
+
 export default async function RouteDetailPage({ params }: RouteDetailPageProps) {
   const { slug } = await params;
-  const route = await getPublicRouteBySlug(slug);
+  const route = await readRoute(slug);
 
   if (!route) {
     notFound();
@@ -106,11 +120,11 @@ export default async function RouteDetailPage({ params }: RouteDetailPageProps) 
             </div>
             <div className="booking-dock">
               <div className="dock-field">
-                <span>Via</span>
+                <span>Vía</span>
                 <strong>{route.via}</strong>
               </div>
               <div className="dock-field">
-                <span>Duracion</span>
+                <span>Duración</span>
                 <strong>{duration}</strong>
               </div>
               <div className="dock-field">

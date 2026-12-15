@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { commercialMetadata } from "@/lib/public/seo";
 import { BookingInquiry } from "@/components/booking-inquiry";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -46,11 +48,23 @@ const copy: Record<Locale, DetailCopy> = {
   }
 };
 
-export default async function ExcursionDetailPage({ params }: { params: Promise<{ id: string }> }) {
+type DetailProps = { params: Promise<{ id: string }> };
+const readExcursion = cache((id: string) => getPublicExcursion(id, new Date()));
+
+export async function generateMetadata({ params }: DetailProps) {
+  const { id } = await params;
+  const excursion = await readExcursion(id);
+  if (!excursion) notFound();
+  const { locale } = await getI18n();
+  return commercialMetadata(`/excursiones/${id}`, locale, excursion.name,
+    excursion.description.replace(/\s+/g, " ").slice(0, 160), `/excursiones/fotos/${excursion.photos[0].id}`);
+}
+
+export default async function ExcursionDetailPage({ params }: DetailProps) {
   const { id } = await params;
   const { locale } = await getI18n();
   const now = new Date();
-  const excursion = await getPublicExcursion(id, now);
+  const excursion = await readExcursion(id);
   if (!excursion) notFound();
 
   const t = copy[locale];

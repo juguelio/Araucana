@@ -6,7 +6,7 @@ import type { Locale } from "./config";
  */
 const es = {
   meta: {
-    title: "La Araucana | Agencia de viajes desde 2009",
+    title: "Traslados y excursiones en San Martín de los Andes | La Araucana",
     description: "Traslados puerta a puerta al Aeropuerto Chapelco, salidas a Villa Traful y Villa La Angostura y combis para grupos en San Martín de los Andes. Reservá online, desde 2009."
   },
   nav: {
@@ -314,7 +314,7 @@ export type Dictionary = typeof es;
 
 const en: Dictionary = {
   meta: {
-    title: "La Araucana | Travel agency since 2009",
+    title: "San Martín de los Andes transfers and tours | La Araucana",
     description: "Door-to-door transfers to Chapelco Airport, departures to Villa Traful and Villa La Angostura, and vans for groups in San Martín de los Andes. Book online, since 2009."
   },
   nav: {
@@ -620,7 +620,7 @@ const en: Dictionary = {
 
 const pt: Dictionary = {
   meta: {
-    title: "La Araucana | Agência de viagens desde 2009",
+    title: "Transfers e passeios em San Martín de los Andes | La Araucana",
     description: "Transfers porta a porta ao Aeroporto Chapelco, saídas para Villa Traful e Villa La Angostura e vans para grupos em San Martín de los Andes. Reserve online, desde 2009."
   },
   nav: {

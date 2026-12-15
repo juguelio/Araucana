@@ -1,17 +1,18 @@
 import type { MetadataRoute } from "next";
-import { LOCALES, LOCALE_TAGS, localizePath } from "@/i18n/config";
+import { listPublicRoutes } from "@/lib/booking/repository";
+import { listPublicExcursions } from "@/lib/excursions/repository";
+import { airportPath, translations } from "@/lib/public/seo";
 import { SITE_ORIGIN } from "@/lib/public/site-origin";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const pages = ["/", "/reservar", "/excursiones"].flatMap((path) => {
-    const languages = Object.fromEntries(
-      LOCALES.map((locale) => [LOCALE_TAGS[locale], SITE_ORIGIN + localizePath(path, locale)])
-    );
-    return Object.values(languages).map((url) => ({ url, alternates: { languages } }));
-  });
+export const dynamic = "force-dynamic";
 
-  return [
-    ...pages,
-    ...["/cruce-a-chile", "/soporte", "/privacidad", "/terminos"].map((path) => ({ url: SITE_ORIGIN + path }))
-  ];
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const [routes, excursions] = await Promise.all([listPublicRoutes(), listPublicExcursions()]);
+  const paths = ["/", "/reservar", airportPath, "/excursiones", ...excursions.map(item => "/excursiones/" + item.id)];
+  const pages = paths.flatMap(path => {
+    const languages = translations(path);
+    return Object.values(languages).map(url => ({ url, alternates: { languages } }));
+  });
+  const spanish = ["/cruce-a-chile", "/soporte", "/privacidad", "/terminos", ...routes.map(route => "/rutas/" + route.slug)];
+  return [...pages, ...spanish.map(path => ({ url: SITE_ORIGIN + path }))];
 }

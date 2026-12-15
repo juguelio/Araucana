@@ -1,3 +1,4 @@
+import { airportPath } from "@/lib/public/seo";
 import Link from "next/link";
 import { localizePath } from "@/i18n/config";
 import { getI18n } from "@/i18n/server";
@@ -7,6 +8,8 @@ export async function SiteFooter() {
   const f = dict.footer;
   const links = [
     { label: f.transfers, href: "/reservar" },
+    { label: { es: "Traslados al Aeropuerto Chapelco", en: "Chapelco Airport transfers", pt: "Transfer Aeroporto de Chapelco" }[locale], href: airportPath },
+    { label: { es: "Excursiones", en: "Tours", pt: "Passeios" }[locale], href: "/excursiones" },
     { label: f.services, href: "/#servicios" },
     { label: f.destinations, href: "/#destinos" },
     { label: f.contact, href: "/#contacto" },

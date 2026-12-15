@@ -1,3 +1,4 @@
+import { agency, airportPath } from "@/lib/public/seo";
 import { BookingInquiry } from "@/components/booking-inquiry";
 import { publicBookingEnabled } from "@/lib/booking/public-booking";
 import Link from "next/link";
@@ -116,6 +117,7 @@ export default async function HomePage() {
 
   return (
     <div className="home-nueva">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(agency).replace(/</g, "\\u003c") }} />
       <section className="home-portada">
         <picture>
           <source media="(max-width: 760px)" srcSet={foto("portada-ruta-movil")} />
@@ -151,7 +153,9 @@ export default async function HomePage() {
                   </div>
                   <div className="home-viaje-cuerpo">
                     <p className="home-viaje-tiempo">{viaje.tiempo}</p>
-                    <h3>{viaje.desde}{"\u00a0"}<span aria-hidden="true">→</span> {viaje.hacia}</h3>
+                    <h3><Link href={viaje.salida ? `/rutas/${viaje.clave}` : home(airportPath)} prefetch={false}>
+                      {viaje.desde}{"\u00a0"}<span>→</span> {viaje.hacia}
+                    </Link></h3>
                     {viaje.salida && (
                       <p className="home-viaje-salida">
                         {t.trips.nextDeparture} <time dateTime={viaje.salida.toISOString()}>{horarioLocal.format(viaje.salida)}</time>
@@ -170,7 +174,7 @@ export default async function HomePage() {
 
         <section id="destinos" className="home-shell home-seccion">
           <div className="home-cabecera">
-            <div><p className="home-eyebrow">{t.excursions.eyebrow}</p><h2>{t.excursions.title}</h2></div>
+            <div><p className="home-eyebrow">{t.excursions.eyebrow}</p><h2><Link href={home("/excursiones")}>{t.excursions.title} →</Link></h2></div>
             <a className="home-boton home-boton-verde" href={conMensaje(t.excursions.ctaMessage)} target="_blank" rel="noreferrer">{t.excursions.cta}</a>
           </div>
           <div className="home-grilla home-grilla-3 home-carrusel" tabIndex={0} role="region" aria-label={t.excursions.title}>
