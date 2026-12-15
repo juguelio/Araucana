@@ -12,7 +12,7 @@ export default function robots(): MetadataRoute.Robots {
     // Una regla común evita que los agentes específicos pierdan las exclusiones.
     rules: {
       userAgent: "*",
-      allow: "/",
+      // El resto es público por defecto. Evitamos Allow: / para lectores que usan la primera coincidencia.
       disallow: [
         "/admin", "/api/", "/chofer", "/perfil", "/login", "/registro", "/acceso-pendiente",
         "/inicializar-admin", "/app/", "/app$", ...personalPaths,

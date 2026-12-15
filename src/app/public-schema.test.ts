@@ -53,7 +53,8 @@ describe("información pública para rastreadores", () => {
   });
 
   it("mantiene la política pública común y excluye páginas personales", () => {
-    expect(robots().rules).toMatchObject({ userAgent: "*", allow: "/", disallow:
+    expect(robots().rules).not.toHaveProperty("allow");
+    expect(robots().rules).toMatchObject({ userAgent: "*", disallow:
       expect.arrayContaining(["/admin", "/api/", "/perfil", "/pt/mis-viajes", "/en/reservas/", "/orden/"]) });
   });
 });
