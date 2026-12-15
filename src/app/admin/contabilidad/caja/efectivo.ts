@@ -27,9 +27,11 @@ export async function efectivoEnCaja(periodo: AccountingPeriod, delDia: Efectivo
     where: { closingId: { not: null }, createdAt: { lt: hasta }, OR: [{ cancelledAt: null }, { cancelledAt: { gte: hasta } }] },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 2
   });
-  // Un recuento ya incluye todos los movimientos manuales anteriores.
+  // Ambas monedas se entregan y reciben juntas. El importe y el corte deben ser del mismo recuento.
+  const ultimo = ultimos[0];
+  const recuento = ultimo?.receivedAt && ultimo.receivedAt < hasta ? ultimo.receivedAt : ultimo?.createdAt ?? from;
   const movimientos = await prisma.cashMovement.groupBy({
-    by: ["currency"], where: { register: "OFFICE", createdAt: { gte: ultimos[0]?.createdAt ?? from, lt: hasta } },
+    by: ["currency"], where: { register: "OFFICE", createdAt: { gte: recuento, lt: hasta } },
     _sum: { amountCents: true }
   });
   const manual = { ARS: 0, USD: 0 };
@@ -37,7 +39,6 @@ export async function efectivoEnCaja(periodo: AccountingPeriod, delDia: Efectivo
     if (currency === "ARS" || currency === "USD") manual[currency] = _sum.amountCents ?? 0;
   }
   if (!ultimos.length) return { estimado: { ARS: delDia.ARS + manual.ARS, USD: delDia.USD + manual.USD }, desde: null };
-  const cierre = ultimos[0].createdAt;
   const estimado: Efectivo = { ARS: 0, USD: 0 };
   for (const fila of ultimos) {
     if (fila.currency !== "ARS" && fila.currency !== "USD") continue;
@@ -49,10 +50,10 @@ export async function efectivoEnCaja(periodo: AccountingPeriod, delDia: Efectivo
   // hora y el recuento se sumaría dos veces (una en el neto del rango y otra en el ajuste).
   const fin = new Date(hasta.getTime() - 1);
   const despues = await netoEfectivo(recortado(await getAccountingReport({
-    period: createRangePeriod(cierre.toISOString().slice(0, 10), fin.toISOString().slice(0, 10)), cashView: "summary"
-  }), cierre, hasta));
+    period: createRangePeriod(recuento.toISOString().slice(0, 10), fin.toISOString().slice(0, 10)), cashView: "summary"
+  }), recuento, hasta));
   for (const moneda of monedasEfectivo) estimado[moneda] += despues[moneda] + manual[moneda];
-  return { estimado, desde: argentinaDateKey(cierre) };
+  return { estimado, desde: argentinaDateKey(recuento) };
 }
 
 function recortado<I extends { occurredAt: Date }, E extends { occurredAt: Date }>(report: { incomes: I[]; expenses: E[] }, desde: Date, hasta: Date) {

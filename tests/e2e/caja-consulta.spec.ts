@@ -341,6 +341,11 @@ test("el efectivo pasa de un usuario a otro con recuento y constancia de la dife
   await entrar(page);
   await page.goto("/admin/contabilidad/caja");
   const resumen = page.getByRole("region", { name: "Resumen de caja en ARS" });
+  // El recuento de recepción incluye el efectivo ingresado mientras la entrega estaba pendiente.
+  await db.cashMovement.create({ data: { id: randomUUID(), actorId: id + "0", actorName: "Oficina",
+    currency: "ARS", amountCents: 100000, reason: "Ingreso entre entrega y recepción" } });
+  await page.reload();
+  await expect(turno.getByRole("region", { name: "Total en efectivo" }).locator("strong").first()).toContainText("13.500,00");
   const antes = await resumen.innerText();
   const entrega = turno.locator("article").filter({ hasText: "Vale" });
   await expect(turno.getByRole("heading", { name: "Total en efectivo" })).toBeVisible();

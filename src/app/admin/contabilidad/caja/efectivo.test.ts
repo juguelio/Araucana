@@ -42,6 +42,25 @@ describe("efectivoEnCaja", () => {
     expect(estimado.ARS).toBe(13500000);
   });
 
+  it.each([
+    ["2026-12-15T18:42:11Z", 19145000], // ya se recontó: sólo se agrega el ingreso manual posterior
+    ["2026-12-16T03:00:00Z", 19145000], // al cierre del día aún se parte de lo entregado
+  ] as const)("aplica los cobros una sola vez con recepción en %s", async (cuando, esperado) => {
+    const entrega = new Date("2026-12-15T17:26:54Z"), recepcion = new Date(cuando);
+    const hasta = new Date("2026-12-16T03:00:00Z");
+    db.cashHandover.findMany.mockResolvedValue([cierre({ createdAt: entrega, sentCents: 14545000,
+      receivedCents: 18145000, receivedAt: recepcion })]);
+    vi.mocked(getAccountingReport).mockResolvedValue({ incomes: [
+      ingreso("ida", 1200000, "2026-12-15T18:33:03Z"), ingreso("vuelta", 2400000, "2026-12-15T18:33:12Z")
+    ], expenses: [] } as unknown as Awaited<ReturnType<typeof getAccountingReport>>);
+    db.cashMovement.groupBy.mockResolvedValue([{ currency: "ARS", _sum: { amountCents: 1000000 } }]);
+    const { estimado } = await efectivoEnCaja(createDayPeriod("2026-12-15"), { ARS: 0, USD: 0 });
+    expect(estimado.ARS).toBe(esperado);
+    expect(db.cashMovement.groupBy).toHaveBeenCalledWith(expect.objectContaining({
+      where: { register: "OFFICE", createdAt: { gte: recepcion < hasta ? recepcion : entrega, lt: hasta } }
+    }));
+  });
+
   it("una entrega que nadie recibió cuenta por lo declarado", async () => {
     db.cashHandover.findMany.mockResolvedValue([cierre({ sentCents: 5000000 })]);
     const { estimado } = await efectivoEnCaja(createDayPeriod("2026-12-14"), { ARS: 0, USD: 0 });
