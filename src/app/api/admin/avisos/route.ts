@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     if (!parsed.success) return new Response(null, { status: 400 });
     if ("bandeja" in parsed.data) {
       return canalDeAvisos(request, duracion, enviar => escucharPanel(tema => {
-        if (tema === null || tema === "avisos" || tema === "leido:" + user.id ||
+        if (tema === null || tema === "avisos" || tema === "leido:" + user.id || tema === "ticket:" + user.id ||
           (tema === "mejoras" && isSuperAdminRole(user.role))) enviar("cambio");
       }));
     }

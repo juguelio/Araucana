@@ -137,8 +137,9 @@ export function AdminShell({ reservationContext, children, title, eyebrow = "Ope
             <AdminProfileLink active={profileActive} />
           </Suspense>
         </div>
-        {isOfficeRole(role) && <BookingNotifications />}
-        <AdminNav grupos={visibles} offlineEnabled={isOfficeRole(role)} />
+        {isOfficeRole(role)
+          ? <BookingNotifications><AdminNav grupos={visibles} offlineEnabled /></BookingNotifications>
+          : <AdminNav grupos={visibles} />}
       </aside>
       <section className="admin-main">
         <div className="admin-top">

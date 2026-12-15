@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useRef, type ChangeEvent } from "react";
-import type { FeedbackTicketStatus } from "@prisma/client";
+
 import { AdminFormAlert, FieldError } from "@/app/admin/form-ui";
 import { initialAdminFormState, type AdminFormState } from "@/app/admin/form-state";
 import { receiptAccept } from "@/lib/payments/receipt-validation";
 import {
   feedbackFileSizeError, feedbackFilesLimit, feedbackFilesTotalMB, feedbackLinksLimit,
-  feedbackStatusLabels, feedbackStatuses, feedbackTextLimit, feedbackTitleLimit
+  categories, feedbackTextLimit, feedbackTitleLimit
 } from "@/lib/feedback/tickets";
 
 const imageAccept = receiptAccept.replace("application/pdf,", "");
@@ -52,6 +52,9 @@ export function TicketForm({ action, cancelHref, onCancel, requestId, sourcePath
           aria-invalid={Boolean(description)} aria-describedby={description ? "feedback-description-error" : undefined} />
         <FieldError id="feedback-description-error" message={description} />
       </label>
+      {requestId && <label>Tipo de ticket
+        <select name="category" defaultValue="Mejora">{categories.map(c => <option key={c}>{c}</option>)}</select>
+      </label>}
       {requestId && (
         <div className="feedback-field">
           <label htmlFor="feedback-attachments-input">Archivos adjuntos</label>
@@ -75,24 +78,43 @@ export function TicketForm({ action, cancelHref, onCancel, requestId, sourcePath
   );
 }
 
-export function FeedbackStatusForm({ action, status }: { action: TicketAction; status: FeedbackTicketStatus }) {
+type Intent = "assign" | "resolve" | "approve" | "reopen" | "dismiss" | "priority";
+export function TicketActionForm({ action, intent, label, children, prompt, secondary }: {
+  action: TicketAction; intent: Intent; label: string; children?: React.ReactNode; prompt?: string; secondary?: boolean;
+}) {
   const [state, submit, pending] = useActionState(action, initialAdminFormState);
-  return (
-    <form className="admin-form-grid feedback-form feedback-status-form" action={submit}>
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (state.status === "success") dialog.current?.close();
+  }, [state]);
+  const style = secondary ? "ghost-button" : "button";
+  const form = (
+    <form className="admin-form-grid feedback-form feedback-command" action={submit} onSubmit={event => {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      startTransition(() => submit(data));
+    }}>
+      <input type="hidden" name="intent" value={intent} />
       <AdminFormAlert state={state} />
-      <label>
-        Cambiar estado
-        <select key={status} name="status" defaultValue={status}>
-          {feedbackStatuses.map((value) => <option key={value} value={value}>{feedbackStatusLabels[value]}</option>)}
-        </select>
-      </label>
-      <div>
-        <button type="submit" className="ghost-button" disabled={pending}>
-          {pending ? "Guardando…" : "Guardar estado"}
-        </button>
-      </div>
+      {children}
+      {prompt && <>
+        <label>{prompt}<textarea name="note" required rows={5} maxLength={feedbackTextLimit} /></label>
+        <label>Capturas opcionales<input type="file" multiple name="images" accept={imageAccept} onChange={validateFileSelection} />
+          <small>Hasta {feedbackFilesLimit} imágenes y {feedbackFilesTotalMB} MB en total.</small>
+        </label>
+      </>}
+      <button className={style} disabled={pending}>{pending ? "Guardando…" : label}</button>
+      {prompt && <button type="button" className="ghost-button" disabled={pending} onClick={() => dialog.current?.close()}>Cancelar</button>}
     </form>
   );
+  if (!prompt) return form;
+  return <>
+    <button className={style} type="button" onClick={() => dialog.current?.showModal()}>{label}</button>
+    <dialog className="feedback-dialog" aria-label={label} ref={dialog}>
+      <h2>{label}</h2>
+      {form}
+    </dialog>
+  </>;
 }
 
 export function FeedbackCommentForm({ action, requestId }: { action: TicketAction; requestId: string }) {

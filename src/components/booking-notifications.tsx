@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Icono } from "@/app/admin/contabilidad/caja/presentacion";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import type { BookingNotice, BookingNoticeFeed } from "@/lib/booking/notices";
 import { feedbackTicketPath } from "@/lib/feedback/tickets";
 import { usePanelAvisos } from "./use-panel-avisos";
@@ -26,7 +26,7 @@ const symbols = {
 };
 
 function symbolFor(notice: BookingNotice) {
-  if (notice.kind === "feedback") return symbols.feedback;
+  if (notice.kind === "feedback") return { ...symbols.feedback, title: notice.event || symbols.feedback.title };
   if (notice.kind === "inquiry") return symbols.inquiry;
   switch (notice.bookingMode) {
     case "AIRPORT": return symbols.airport;
@@ -80,7 +80,9 @@ function BellIcon() {
   );
 }
 
-export function BookingNotifications() {
+export const FeedbackCount = createContext(0);
+
+export function BookingNotifications({ children }: { children: React.ReactNode }) {
   const { enabled, unavailable, toggle, ring } = useBookingChime();
   const dialog = useRef<HTMLDialogElement>(null);
   const activeRequest = useRef<AbortController | null>(null);
@@ -128,6 +130,13 @@ export function BookingNotifications() {
       if (!request.signal.aborted) setError("No pudimos actualizar los avisos.");
     }
   }, [ring]);
+
+  useEffect(() => {
+    if (!feed?.nextReminder) return;
+    const delay = Math.max(1000, Date.parse(feed.nextReminder) - Date.now() + 500);
+    const timer = window.setTimeout(refresh, delay);
+    return () => window.clearTimeout(timer);
+  }, [feed, refresh]);
 
   usePanelAvisos(JSON.stringify({ bandeja: true }), linea => {
     if (linea === "listo" || linea === "cambio") void refresh();
@@ -269,6 +278,7 @@ export function BookingNotifications() {
           {unavailable && <small role="status">El navegador no pudo activar el audio.</small>}
         </footer>
       </dialog>
+      <FeedbackCount.Provider value={feed?.feedbackCount ?? 0}>{children}</FeedbackCount.Provider>
     </>
   );
 }

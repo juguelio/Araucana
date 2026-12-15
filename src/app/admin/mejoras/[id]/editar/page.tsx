@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
-import { feedbackScope, feedbackTicketPath } from "@/lib/feedback/tickets";
+import { permissions, feedbackScope, feedbackTicketPath } from "@/lib/feedback/tickets";
 import { editFeedbackTicket } from "../../actions";
 import { TicketForm } from "../../forms";
 import "../../mejoras.css";
@@ -12,9 +12,9 @@ export default async function EditFeedbackTicketPage({ params }: { params: Promi
   const { id } = await params;
   const ticket = await prisma.feedbackTicket.findFirst({
     where: { id, ...feedbackScope(user) },
-    select: { title: true, description: true, version: true }
+    select: { authorId: true, developerId: true, status: true, title: true, description: true, version: true }
   });
-  if (!ticket) notFound();
+  if (!ticket || !permissions(ticket, user).edit) notFound();
 
   return (
     <AdminShell role={user.role} title="Editar ticket" eyebrow="Tickets de mejora">

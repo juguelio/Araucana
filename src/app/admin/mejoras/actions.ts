@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
-import type { FeedbackTicketStatus } from "@prisma/client";
+
 import { z } from "zod";
 import { errorState, fieldErrorsFromZodError, successState, type AdminFormState } from "@/app/admin/form-state";
 import { diffRecords, hasChanges } from "@/lib/audit/diff";
 import { recordAudit } from "@/lib/audit/record";
-import { getCurrentAdminOrRedirect, getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
+import { getCurrentOfficeUserOrRedirect } from "@/lib/auth/admin";
 import type { AppUser } from "@/lib/auth/service";
 import { prisma } from "@/lib/db/prisma";
 import { prepareFeedbackAttachments } from "@/lib/feedback/attachments";
@@ -16,7 +16,7 @@ import {
   FeedbackFileError, removeFeedbackFiles, storeFeedbackFiles, type StoredFeedbackFile
 } from "@/lib/feedback/storage";
 import {
-  feedbackAuthorName, feedbackLinksLimit, feedbackPath, feedbackScope, feedbackStatuses, feedbackTextLimit,
+  feedbackAuthorName, feedbackLinksLimit, feedbackPath, feedbackScope, permissions, categories, priorities, reminder, feedbackTextLimit,
   feedbackTicketPath, feedbackTitleLimit, normalizeFeedbackSourcePath
 } from "@/lib/feedback/tickets";
 
@@ -25,8 +25,8 @@ const ticketFields = z.object({
   description: z.string().trim().min(1, "Contanos qué necesitás.").max(feedbackTextLimit)
 });
 const requestId = z.uuid();
-const statusField = z.enum(feedbackStatuses);
-type TicketEdit = z.infer<typeof ticketFields> | { status: FeedbackTicketStatus };
+
+type TicketEdit = z.infer<typeof ticketFields>;
 
 function readTicketFields(form: FormData) {
   return ticketFields.safeParse({ title: form.get("title"), description: form.get("description") });
@@ -48,6 +48,8 @@ export async function createFeedbackTicket(_previous: AdminFormState, form: Form
   if (!id.success) return errorState("Volvé a abrir el formulario para crear el ticket.");
   const fields = readTicketFields(form);
   if (!fields.success) return errorState("Revisá los datos del ticket.", fieldErrorsFromZodError(fields.error));
+  const category = z.enum(categories).safeParse(form.get("category") ?? "Mejora");
+  if (!category.success) return errorState("Elegí un tipo válido.");
   const rawSource = form.get("sourcePath");
   const sourcePath = typeof rawSource === "string" ? normalizeFeedbackSourcePath(rawSource) : null;
   if (rawSource !== null && !sourcePath) return errorState("No pudimos reconocer la página de origen. Volvé a abrir el formulario.");
@@ -64,8 +66,9 @@ export async function createFeedbackTicket(_previous: AdminFormState, form: Form
       await prisma.$transaction(async (tx) => {
         const ticket = await tx.feedbackTicket.create({
           data: {
-            id: id.data, authorId: user.id, authorName: feedbackAuthorName(user), ...fields.data, sourcePath,
-            attachments: { create: attachments }, notice: { create: {} }
+            id: id.data, authorId: user.id, authorName: feedbackAuthorName(user), ...fields.data, sourcePath, category: category.data,
+            module: sourcePath?.match(/^\/admin\/([a-z0-9-]+)/)?.[1] ?? "General",
+            attachments: { create: attachments }, notices: { create: {} }
           }
         });
         await recordAudit(tx, {
@@ -93,9 +96,9 @@ async function saveTicketChanges(user: AppUser, id: string, version: number, cha
   const where = { id, ...feedbackScope(user) };
   const result = await prisma.$transaction(async (tx) => {
     const ticket = await tx.feedbackTicket.findFirst({
-      where, select: { title: true, description: true, status: true, version: true }
+      where, select: { title: true, description: true, status: true, version: true, authorId: true, developerId: true }
     });
-    if (!ticket) return "missing";
+    if (!ticket || !permissions(ticket, user).edit) return "missing";
     const after = { ...ticket, ...change };
     const changes = diffRecords(ticket, after);
     if (!hasChanges(changes)) return "saved";
@@ -107,7 +110,7 @@ async function saveTicketChanges(user: AppUser, id: string, version: number, cha
     if (!saved.count) return "conflict";
     await recordAudit(tx, {
       actor: user, action: "UPDATE", entity: "FEEDBACK_TICKET", entityId: id, entityLabel: after.title,
-      summary: "status" in change ? "Cambió el estado." : "Editó el ticket.", changes
+      summary: "Editó el ticket.", changes
     });
     return "saved";
   }).catch((error: unknown) => {
@@ -131,10 +134,100 @@ export async function editFeedbackTicket(id: string, version: number, _previous:
 }
 
 export async function changeFeedbackStatus(id: string, version: number, _previous: AdminFormState, form: FormData) {
-  const user = await getCurrentAdminOrRedirect();
-  const status = statusField.safeParse(form.get("status"));
-  if (!status.success) return errorState("Elegí un estado válido.");
-  return saveTicketChanges(user, id, version, { status: status.data });
+  const user = await getCurrentOfficeUserOrRedirect();
+  const intent = form.get("intent");
+  const note = z.string().trim().max(feedbackTextLimit).safeParse(form.get("note") ?? "");
+  const needsNote = intent === "resolve" || intent === "reopen" || intent === "dismiss";
+  if (!note.success || (needsNote && !note.data)) return errorState("Explicá el cambio en hasta 5.000 caracteres.");
+  const where = { id, version, ...feedbackScope(user) };
+  const ticket = await prisma.feedbackTicket.findFirst({ where });
+  const conflict = "El ticket cambió o ya no está disponible. Recargá la página.";
+  if (!ticket) return errorState(conflict);
+  const can = permissions(ticket, user);
+  const change: Partial<Pick<typeof ticket, "status" | "developerId" | "developerName" | "priority" | "stateSince">> = {};
+  const notices: { recipientId: string | null; feedbackEvent: string; createdAt?: Date }[] = [];
+  function notify(recipientId: string | null, feedbackEvent: string) {
+    if (recipientId !== user.id) notices.push({ recipientId, feedbackEvent });
+  }
+  let summary: string;
+  if (intent === "assign" && can.assign) {
+    const target = form.get("developerId") || user.id;
+    if (typeof target !== "string" || target === ticket.developerId) return errorState("Elegí otro responsable.");
+    const developer = await prisma.user.findFirst({
+      where: { id: target, role: { in: ["ADMIN", "SUPERADMIN"] }, isActive: true },
+      select: { id: true, name: true, email: true }
+    });
+    if (!developer) return errorState("Elegí un administrador activo.");
+    change.developerId = developer.id;
+    change.developerName = feedbackAuthorName(developer);
+    change.status = "IN_REVIEW";
+    summary = "Asignó el ticket a " + change.developerName + ".";
+    notify(target, "Te asignaron un ticket");
+    if (ticket.authorId !== target) notify(ticket.authorId, change.developerName + " se encarga de tu ticket");
+  } else if (intent === "priority" && can.prioritize) {
+    const priority = z.enum(priorities).safeParse(form.get("priority"));
+    if (!priority.success) return errorState("Elegí una prioridad válida.");
+    if (priority.data === ticket.priority) return successState("Prioridad actualizada.");
+    change.priority = priority.data;
+    summary = "Cambió la prioridad a " + priority.data + ".";
+  } else if (intent === "resolve" && can.resolve) {
+    change.status = "VALIDATION";
+    summary = "Envió la solución a " + ticket.authorName + " para validar.";
+    notify(ticket.authorId, "Tenés una solución para validar");
+    notices.push({ recipientId: ticket.authorId, feedbackEvent: reminder, createdAt: new Date(Date.now() + 48 * 3600000) });
+  } else if (intent === "approve" && can.validate) {
+    change.status = "APPROVED";
+    summary = "Aprobó la solución y cerró el ticket.";
+    notify(ticket.developerId, "Aprobaron tu solución");
+  } else if (intent === "reopen" && can.validate) {
+    change.status = "REOPENED";
+    summary = "Solicitó cambios y reabrió el ticket.";
+    notify(ticket.developerId, "Te solicitaron cambios");
+  } else if (intent === "dismiss" && can.dismiss) {
+    change.status = "DISMISSED";
+    summary = "Descartó el ticket.";
+    notify(ticket.authorId, "Descartaron tu ticket");
+    if (ticket.developerId && ticket.developerId !== ticket.authorId) notify(ticket.developerId, "Ticket descartado");
+  } else return errorState("No podés realizar esa acción en este ticket.");
+
+  if (change.status) change.stateSince = new Date();
+  const commentId = crypto.randomUUID();
+  let images: StoredFeedbackFile[] = [];
+  try {
+    if (needsNote) images = await storeFeedbackFiles(await prepareFeedbackImages(selectedFiles(form, "images")));
+    const saved = await prisma.$transaction(async tx => {
+      const result = await tx.feedbackTicket.updateMany({ where, data: { ...change, version: { increment: 1 } } });
+      if (!result.count) return false;
+      if (ticket.status === "VALIDATION") {
+        await tx.bookingNotice.deleteMany({ where: { feedbackTicketId: id, feedbackEvent: reminder, createdAt: { gt: new Date() } } });
+      }
+      if (notices.length) await tx.bookingNotice.createMany({ data: notices.map(n => ({ ...n, feedbackTicketId: id })) });
+      await recordAudit(tx, {
+        actor: user, action: "UPDATE", entity: "FEEDBACK_TICKET", entityId: id, entityLabel: ticket.title,
+        summary, changes: diffRecords(ticket, { ...ticket, ...change })
+      });
+      if (needsNote) await tx.feedbackComment.create({ data: {
+        id: commentId, ticketId: id, authorId: user.id, authorName: feedbackAuthorName(user),
+        body: (intent === "resolve" ? "Solución: " : intent === "dismiss" ? "Motivo: " : "Cambios solicitados: ") + note.data,
+        links: [], images: { create: images.map(({ storageKey, fileName }) => ({ storageKey, fileName })) }
+      } });
+      return true;
+    });
+    if (!saved) {
+      await removeFeedbackFiles(images);
+      return errorState(conflict);
+    }
+  } catch (error) {
+    const existing = await prisma.feedbackComment.findUnique({ where: { id: commentId } }).catch(() => undefined);
+    if (existing === null) await removeFeedbackFiles(images);
+    if (!existing) {
+      if (error instanceof FeedbackFileError) return errorState(error.message);
+      console.error("Error al cambiar el ticket", error);
+      return errorState("No pudimos confirmar el cambio. Recargá la página.");
+    }
+  }
+  refreshTicket(id);
+  return successState("Cambios guardados.");
 }
 
 function parseLinks(value: FormDataEntryValue | null) {
@@ -185,6 +278,14 @@ export async function addFeedbackComment(id: string, _previous: AdminFormState, 
             body: body.data, links,
             images: { create: storedImages.map(({ storageKey, fileName }) => ({ storageKey, fileName })) }
           }
+        });
+        const current = await tx.feedbackTicket.findUniqueOrThrow({ where: { id } });
+        const recipients = new Set([current.authorId, current.developerId]);
+        recipients.delete(user.id);
+        if (recipients.size) await tx.bookingNotice.createMany({
+          data: [...recipients].map(recipientId => ({
+            recipientId, feedbackTicketId: id, feedbackEvent: feedbackAuthorName(user) + " comentó el ticket"
+          }))
         });
         return true;
       });

@@ -93,7 +93,7 @@ test("las mejoras conservan conversación e historial y respetan los permisos po
     await expect(modal).toBeHidden();
     const ticketPath = new URL(page.url()).pathname;
     ticketId = ticketPath.split("/").at(-1)!;
-    const notice = await db.bookingNotice.findUniqueOrThrow({
+    const notice = await db.bookingNotice.findFirstOrThrow({
       where: { feedbackTicketId: ticketId }, select: { id: true }
     });
     expect((await readNotices()).pending.some((item) => item.id === notice.id)).toBe(false);
@@ -187,9 +187,16 @@ test("las mejoras conservan conversación e historial y respetan los permisos po
     await page.getByLabel("Título").fill(updatedTitle);
     await page.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(page.getByRole("heading", { name: updatedTitle })).toBeVisible();
-    await page.getByLabel("Cambiar estado").selectOption("IN_REVIEW");
-    await page.getByRole("button", { name: "Guardar estado" }).click();
-    await expect(page.getByText("Cambios guardados.")).toBeVisible();
+    await page.getByRole("button", { name: "Asignarme" }).click();
+    await expect(page.locator(".feedback-status").filter({ hasText: "En desarrollo" })).toBeVisible();
+    expect((await readNotices()).feedbackCount).toBe(1);
+    await page.goto(base + "?tab=mine");
+    await page.getByRole("searchbox", { name: "Buscar tickets" }).fill("Filtrar reservas");
+    await page.getByLabel("Módulo", { exact: true }).selectOption("reservas");
+    await page.getByRole("button", { name: "Filtrar", exact: true }).click();
+    await expect(page).toHaveURL(/module=reservas/);
+    await page.getByRole("link", { name: "Ver Kanban" }).click();
+    await expect(page.locator(".feedback-board").getByRole("link", { name: updatedTitle, exact: true })).toBeVisible();
 
     await login("superadmin");
     await page.goto(base);
@@ -197,7 +204,7 @@ test("las mejoras conservan conversación e historial y respetan los permisos po
     await expect(banner.getByRole("link", { name: `Ver ticket: ${updatedTitle}` })).toHaveAttribute("href", ticketPath);
     await page.getByRole("button", { name: /^Notificaciones/ }).click();
     const inbox = page.getByRole("dialog", { name: "Notificaciones" });
-    const ticketNotice = inbox.getByRole("article").filter({ hasText: updatedTitle });
+    const ticketNotice = inbox.getByRole("article").filter({ hasText: updatedTitle }).filter({ hasText: "Nuevo ticket de mejora" });
     await expect(ticketNotice.getByText("Nuevo ticket de mejora")).toBeVisible();
     await expect(ticketNotice.getByText("Creado por Ana Secretaría")).toBeVisible();
     await ticketNotice.getByRole("button", { name: "Marcar como visto" }).click();
@@ -210,9 +217,16 @@ test("las mejoras conservan conversación e historial y respetan los permisos po
     await page.getByRole("textbox", { name: "Comentario", exact: true }).fill("El pedido queda aprobado.");
     await page.getByRole("button", { name: "Publicar comentario" }).click();
     await expect(page.getByText("El pedido queda aprobado.", { exact: true })).toBeVisible();
-    await page.getByLabel("Cambiar estado").selectOption("APPROVED");
-    await page.getByRole("button", { name: "Guardar estado" }).click();
-    await expect(page.getByText("Cambios guardados.")).toBeVisible();
+    await page.getByRole("button", { name: "Asignarme" }).click();
+    const resolve = async () => {
+      await page.getByRole("button", { name: "Marcar como resuelto" }).click();
+      const dialog = page.getByRole("dialog", { name: "Marcar como resuelto" });
+      await dialog.getByRole("textbox").fill("Probá el filtro.");
+      await dialog.getByRole("button", { name: "Marcar como resuelto" }).click();
+      await expect(page.locator(".feedback-status").filter({ hasText: "Por validar" }).first()).toBeVisible();
+      await expect(page.getByRole("button", { name: "Aprobar y cerrar" })).toHaveCount(0);
+    };
+    await resolve();
 
     await login("otherSuperadmin");
     const otherFeed = await readNotices();
@@ -224,13 +238,34 @@ test("las mejoras conservan conversación e historial y respetan los permisos po
     await login("author");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(base);
-    await expect(page.getByText("Aprobado", { exact: true })).toBeVisible();
-    await page.getByRole("link", { name: updatedTitle }).click();
+    await expect(page.locator(".feedback-list").getByText("Por validar", { exact: true })).toBeVisible();
+    expect(await page.locator("body").evaluate(body => body.scrollWidth)).toBeLessThanOrEqual(390);
+    const scheduled = await db.bookingNotice.findFirstOrThrow({ where: { feedbackTicketId: ticketId, createdAt: { gt: new Date() } } });
+    expect(scheduled.createdAt.getTime() - Date.now()).toBeGreaterThan(47 * 3600000);
+    expect((await markSeen(scheduled.id)).status()).toBe(404);
+    await db.bookingNotice.update({ where: { id: scheduled.id }, data: { createdAt: new Date(Date.now() - 1000) } });
+    expect((await readNotices()).pending).toContainEqual(expect.objectContaining({ id: scheduled.id }));
+    expect((await readNotices()).pending).toContainEqual(expect.objectContaining({ event: "Tenés una solución para validar" }));
+    await page.getByRole("link", { name: updatedTitle, exact: true }).click();
     await expect(page.getByText("El pedido queda aprobado.")).toBeVisible();
     await expect(page.getByRole("link", { name: sourcePath })).toHaveAttribute("href", sourcePath);
-    const history = page.getByRole("region", { name: "Historial" });
+    await page.getByRole("button", { name: "Solicitar cambios" }).click();
+    const changes = page.getByRole("dialog", { name: "Solicitar cambios" });
+    await changes.getByRole("textbox").fill("Faltan choferes.");
+    await changes.getByRole("button", { name: "Solicitar cambios" }).click();
+    await expect(page.locator(".feedback-status").filter({ hasText: "Reabierto" })).toBeVisible();
+    await login("superadmin");
+    await page.goto(ticketPath);
+    expect((await readNotices()).pending).toContainEqual(expect.objectContaining({ event: "Te solicitaron cambios" }));
+    await resolve();
+    await login("author");
+    await page.goto(ticketPath);
+    await page.getByRole("button", { name: "Aprobar y cerrar" }).click();
+    await expect(page.locator(".feedback-status").filter({ hasText: "Cerrado" })).toBeVisible();
+    expect(await db.bookingNotice.count({ where: { feedbackTicketId: ticketId, createdAt: { gt: new Date() } } })).toBe(0);
+    const history = page.getByRole("region", { name: "Actividad e historial" });
     await expect(history.getByText("Creó el ticket.")).toBeVisible();
-    await expect(history.getByText("Cambió el estado.")).toHaveCount(2);
+    await expect(history.getByText(/Envió la solución/)).toHaveCount(2);
     const edit = history.getByRole("listitem").filter({ hasText: "Martín Administración" }).filter({ hasText: "Editó el ticket." });
     await edit.getByText("Ver cambios").click();
     await expect(edit.getByText(title, { exact: true })).toBeVisible();

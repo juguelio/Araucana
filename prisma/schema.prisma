@@ -1620,13 +1620,18 @@ model BookingNotice {
   id               String          @id @default(cuid())
   reservationId    String?         @unique
   reservation      Reservation?    @relation(fields: [reservationId], references: [id], onDelete: Cascade)
-  feedbackTicketId String?         @unique
+  feedbackTicketId String?
+  recipientId      String?
+  feedbackEvent    String?
   feedbackTicket   FeedbackTicket? @relation(fields: [feedbackTicketId], references: [id], onDelete: Cascade)
   name             String?
   email            String?
   message          String?
   createdAt        DateTime        @default(now())
   reads            BookingNoticeRead[]
+
+  @@index([feedbackTicketId])
+  @@index([recipientId, createdAt])
 
   @@index([createdAt, id])
 }
@@ -1758,6 +1763,8 @@ model SurveyCampaign {
 }
 
 enum FeedbackTicketStatus {
+  VALIDATION
+  REOPENED
   NEW
   IN_REVIEW
   APPROVED
@@ -1777,10 +1784,18 @@ model FeedbackTicket {
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt
   comments    FeedbackComment[]
-  notice      BookingNotice?
+  notices     BookingNotice[]
+  number      Int                  @unique @default(autoincrement())
+  developerId String?
+  developerName String?
+  priority    String               @default("Media")
+  category    String               @default("Mejora")
+  module      String               @default("General")
+  stateSince  DateTime             @default(now())
   attachments FeedbackAttachment[]
 
   @@index([updatedAt, id])
+  @@index([developerId, status])
   @@index([authorId, updatedAt, id])
 }
 

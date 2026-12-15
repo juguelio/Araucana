@@ -12,7 +12,8 @@ const { findMany, count, createMany, update, requireReservationsUser } = vi.hois
 
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
-    bookingNotice: { findMany, count, update },
+    bookingNotice: { findMany, count, update, findFirst: vi.fn() },
+    feedbackTicket: { count: vi.fn().mockResolvedValue(0) },
     bookingNoticeRead: { createMany },
     $transaction: (operaciones: Promise<unknown>[]) => Promise.all(operaciones)
   }
@@ -36,15 +37,18 @@ beforeEach(() => {
   requireReservationsUser.mockResolvedValue({ id: "u1", role: "SECRETARY" });
 });
 
+const secretary = { OR: [{ feedbackTicketId: null }, { recipientId: "u1", feedbackTicket: { is: { authorId: "u1" } } }] };
+const available = { createdAt: { lte: expect.any(Date) } };
+
 describe("GET avisos del panel", () => {
   it("deja de lado las reservas cargadas por la oficina en pendientes, vistos y el contador", async () => {
     const response = await GET(new Request("http://localhost/api/admin/booking-notices"));
 
     expect(response.status).toBe(200);
     const filtro = avisosDeTerceros();
-    const pendientes = { AND: [{ feedbackTicketId: null }, filtro], reads: { none: { userId: "u1" } } };
+    const pendientes = { AND: [secretary, filtro, available], reads: { none: { userId: "u1" } } };
     expect(findMany.mock.calls[0][0].where).toEqual(pendientes);
-    expect(findMany.mock.calls[1][0].where).toEqual({ AND: [{ feedbackTicketId: null }, filtro], reads: { some: { userId: "u1" } } });
+    expect(findMany.mock.calls[1][0].where).toEqual({ AND: [secretary, filtro, available], reads: { some: { userId: "u1" } } });
     expect(count).toHaveBeenCalledWith({ where: pendientes });
   });
 
@@ -52,7 +56,10 @@ describe("GET avisos del panel", () => {
     requireReservationsUser.mockResolvedValue({ id: "s1", role: "SUPERADMIN" });
     await GET(new Request("http://localhost/api/admin/booking-notices"));
 
-    expect(findMany.mock.calls[0][0].where).toEqual({ AND: [{}, avisosDeTerceros()], reads: { none: { userId: "s1" } } });
+    expect(findMany.mock.calls[0][0].where).toEqual({ AND: [
+      { OR: [{ feedbackTicketId: null }, { recipientId: "s1", feedbackTicket: { is: {} } }, { recipientId: null }] },
+      avisosDeTerceros(), available
+    ], reads: { none: { userId: "s1" } } });
   });
 
   it("propaga los fallos de lectura al manejador de errores", async () => {
@@ -67,7 +74,7 @@ describe("POST avisos del panel", () => {
 
     expect(response.status).toBe(204);
     expect(update).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: "n-1", AND: [{ feedbackTicketId: null }, avisosDeTerceros()] }
+      where: { id: "n-1", AND: [secretary, avisosDeTerceros(), available] }
     }));
     expect(createMany).not.toHaveBeenCalled();
   });
@@ -78,7 +85,7 @@ describe("POST avisos del panel", () => {
 
     expect(response.status).toBe(204);
     expect(findMany).toHaveBeenCalledWith({
-      where: { AND: [{ feedbackTicketId: null }, avisosDeTerceros()], reads: { none: { userId: "u1" } } },
+      where: { AND: [secretary, avisosDeTerceros(), available], reads: { none: { userId: "u1" } } },
       select: { id: true }
     });
     expect(createMany).toHaveBeenCalledWith({

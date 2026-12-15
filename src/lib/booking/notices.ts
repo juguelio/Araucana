@@ -8,7 +8,7 @@ export type BookingNotice = {
 } & (
   | { kind: "reservation"; bookingMode: string; code: string; shortCode: string; route: string; passengers: number }
   | { kind: "inquiry"; email: string; message: string }
-  | { kind: "feedback"; ticketId: string; title: string }
+  | { kind: "feedback"; event?: string | null; ticketId: string; title: string }
 );
 
 export type BookingNoticeFeed = {
@@ -16,6 +16,8 @@ export type BookingNoticeFeed = {
   pending: BookingNotice[];
   recent: BookingNotice[];
   pendingCount: number;
+  feedbackCount: number;
+  nextReminder?: string;
 };
 
 /** Roles que atienden la oficina: lo que cargan desde el panel no se avisan a sí mismos. */
