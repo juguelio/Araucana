@@ -142,9 +142,12 @@ test("administración simula y confirma referencias sin registrar pagos", async 
   await page.getByRole("button", { name: "Simular importación" }).click();
   await expect(page.getByText(/Sin cambios: las tres fuentes/)).toBeVisible();
   await page.getByRole("link", { name: "Abrir mes importado" }).click();
+  const navegar = (nombre: string) => page.getByRole("navigation", { name: "Vistas de la planilla" }).getByRole("link", { name: nombre }).click();
+  await navegar("Fuentes originales");
   await expect(
     page.getByRole("rowheader", { name: /Persona sintética/ }),
   ).toBeVisible();
+  await page.getByRole("link", { name: "Editar copia" }).first().click();
   const original = (await db.appSetting.findUniqueOrThrow({ where: { key } }))
     .value;
   for (const [label, value] of [
@@ -178,6 +181,14 @@ test("administración simula y confirma referencias sin registrar pagos", async 
   await expect(page.getByLabel("Nombre de la persona")).toHaveValue(
     "Otra sintética",
   );
+  await page.getByRole("searchbox", { name: "Buscar persona" }).fill("sintetica");
+  await expect(page.getByLabel("Nombre de la persona")).toHaveValue("Otra sintética");
+  await expect(page.getByText("2 coincidencias")).toBeVisible();
+  await page.getByRole("searchbox", { name: "Buscar persona" }).fill("inexistente");
+  await expect(page.getByText("Sin coincidencias")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await navegar("Control y nómina BPN");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(page.getByText(/2 filas positivas/)).toContainText("40,00");
   await stale
     .getByRole("textbox", { name: "BPN (ARS)", exact: true })
@@ -218,6 +229,7 @@ test("administración simula y confirma referencias sin registrar pagos", async 
   expect(text).toMatch(/Total BPN \$ 40,00/);
   expect(text).toContain("No acredita pagos");
   await doc.cleanup();
+  await navegar("Planilla de trabajo");
   expect(
     await db.auditLog.count({ where: { actorId: id, action: "EXPORT" } }),
   ).toBe(1);
@@ -225,6 +237,7 @@ test("administración simula y confirma referencias sin registrar pagos", async 
   await page.getByLabel("Nombre de la persona").fill("Destino pendiente");
   await page.getByLabel("Destino BPN previsto", { exact: false }).check();
   await page.getByRole("button", { name: "Guardar persona" }).click();
+  await page.getByRole("navigation", { name: "Vistas de la planilla" }).getByRole("link", { name: /Control y nómina BPN.*1 sin importe/ }).click();
   await expect(page.getByText(/2 filas positivas/)).toContainText(
     "1 destino sin importe",
   );
@@ -244,6 +257,7 @@ test("administración simula y confirma referencias sin registrar pagos", async 
   expect(partialText).toContain("Destino pendiente Sin importe");
   expect(partialText).toContain("Total BPN parcial (informado) $ 40,00");
   await partial.cleanup();
+  await page.getByRole("link", { name: /Completar importe: Destino pendiente/ }).click();
   await db.accountingPeriodClose.create({
     data: { period: month, closedAt: new Date(), closedById: id },
   });

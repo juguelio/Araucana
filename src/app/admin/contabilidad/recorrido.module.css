@@ -1,0 +1,9 @@
+.tarjetas { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 185px),1fr)); gap:10px; margin-top:12px; }
+.tarjeta { display:grid; align-content:start; gap:9px; min-width:0; padding:15px 16px; background:var(--surface,#fff); color:var(--ink); border:1px solid var(--line); border-radius:12px; text-decoration:none; }
+.tarjeta:hover, .tarjeta:focus-visible { border-color:var(--primary); background:var(--primary-soft); }
+.tarjeta strong { display:grid; font-size:clamp(1.02rem,1.6vw,1.28rem); line-height:1.25; font-variant-numeric:tabular-nums; }
+.tarjeta small { font-size:.77rem; color:var(--ink-soft); }
+.etiqueta,.pie { display:flex; align-items:center; gap:8px; }
+.etiqueta { color:var(--primary-deep); font-weight:650; }
+.etiqueta svg { width:18px; height:18px; flex:none; }
+.pie { color:var(--ink-soft); justify-content:space-between; font-size:.88rem; }

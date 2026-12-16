@@ -1,3 +1,7 @@
+import { RecorridoSueldos } from "./recorrido-sueldos";
+import { CobrosPorServicio } from "./cobros-por-servicio";
+import { servicios } from "@/lib/accounting/caja-detalle";
+import { estadosDeIngreso } from "@/lib/accounting/ingresos-por-servicio";
 import { FilasContinuas } from "@/components/admin-list/scroll-continuo";
 import { cajaDeSueldos, pagosDelPeriodoSalarial } from "@/lib/accounting/pagos-de-sueldos";
 import { TemporalField } from "@/components/temporal/temporal-field";
@@ -68,7 +72,7 @@ import { ViajesEspecialesEnContabilidad } from "./viajes-especiales";
 import { concesiones } from "@/lib/accounting/concesiones";
 import { schoolUnitDetails } from "@/lib/school-runs/crew";
 import { SelectorPeriodo } from "./selector-periodo";
-import { cantidad, Icono } from "./caja/presentacion";
+import { cantidad, formatearImportes, Icono } from "./caja/presentacion";
 import { EnlaceDeIngreso } from "./enlace-de-ingreso";
 import { EfectivoAdministrativo } from "./efectivo-administrativo";
 import { NavegacionContable } from "./navegacion";
@@ -186,7 +190,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   const periodoIngresos = periodoDeIngresos({ ...params, month: mes });
   const muestraCifrasDelMes = seccion !== "viajes" && seccion !== "dia" && seccion !== "concesiones";
   const informeDelMes = muestraCifrasDelMes
-    ? getAccountingReport({ period })
+    ? getAccountingReport({ period, cashView: seccion === "resumen" || seccion === "ingresos" ? "summary" : undefined })
     : buildAccountingReport({ reservations: [], expenses: [] });
   const mismoPeriodo = +period.from === +periodoIngresos.period.from && +period.to === +periodoIngresos.period.to;
   // Los anulados no suman, pero se muestran abajo de la tabla: si desaparecen sin rastro, el que cargó
@@ -211,7 +215,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
   });
   const [report, incomeReport, vehicles, personas, pagos, cargasYpfDelMes, mesRows, anulados, adelantos] = await Promise.all([
     informeDelMes,
-    seccion !== "ingresos" || mismoPeriodo ? informeDelMes : getAccountingReport({ period: periodoIngresos.period }),
+    seccion !== "ingresos" || mismoPeriodo ? informeDelMes : getAccountingReport({ period: periodoIngresos.period, cashView: "summary" }),
     prisma.vehicle.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.user.findMany({
       where: { role: { in: ["DRIVER", "SECRETARY"] } },
@@ -441,7 +445,8 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
     orden: texto(params.ordenIngresos), dir: texto(params.dirIngresos)
   });
   const ingresosFiltrados = ordenarIngresos(
-    filtrarIngresos(incomeReport.incomes, { q: texto(params.qIngresos), driverId: texto(params.driverId) }),
+    filtrarIngresos(incomeReport.incomes, { q: texto(params.qIngresos), driverId: texto(params.driverId),
+      servicio: texto(params.servicioIngreso), estado: texto(params.estadoIngreso) }),
     ordenIngresos
   );
   const paginaIngresos = paginar(ingresosFiltrados, leerPagina(params.pageIngresos), tamanoPagina);
@@ -453,7 +458,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
       .map((ingreso) => [ingreso.driverId!, ingreso.driverName ?? "Chofer sin nombre"])
   ).entries()].sort((a, b) => a[1].localeCompare(b[1], "es"));
   const hayIngresosSinChofer = incomeReport.incomes.some(reservaSinChofer);
-  const totalesIngresos = totalsByCurrency(incomeReport);
+  const totalesIngresos = totalsByCurrency({ ...incomeReport, incomes: ingresosFiltrados, expenses: [] });
 
   // Liquidaciones: el mes sigue siendo el período del sueldo; la tabla se ordena, filtra y pagina.
   const ordenLiquidaciones = leerOrden<OrdenDeLiquidacion>(ORDEN_DE_LIQUIDACIONES, ORDEN_DE_LIQUIDACIONES_POR_DEFECTO, {
@@ -713,6 +718,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
           <details className="cont-criterio"><summary>Cómo se calcula el saldo</summary><p>Los ingresos incluyen las reservas pagadas o confirmadas y los cobros de viajes especiales por fecha de pago;
             los egresos, lo cargado a mano más el combustible del reporte de YPF (incluidos los sueldos pagados en el mes).
           </p></details>
+          <CobrosPorServicio ingresos={report.incomes} mes={mes} />
           <div className="cont-prioridades">
             <PendientesPorServicio soloLectura={soloLectura} periodo={period} seleccionado={texto(params.pendientes)} pagina={texto(params.paginaCobros)} />
             <EfectivoAdministrativo periodo={period} origen={origen} />
@@ -896,9 +902,9 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
             </p>
           </div>
           <div className="cont-ingresos-total">
-            <span className="muted">{periodoIngresos.period.label}</span>
+            <span className="muted">{periodoIngresos.period.label} · {cantidad(ingresosFiltrados.length, "movimiento")}</span>
             {totalesIngresos.map((total) => (
-              <strong key={total.currency}>{formatCurrency(total.incomeCents, total.currency)}</strong>
+              <strong key={total.currency}>{formatearImportes(total.currency)(total.incomeCents)} {total.currency}</strong>
             ))}
           </div>
         </header>
@@ -920,7 +926,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
         <form className="cont-filtros" action={BASE} method="get">
           <CamposOcultos
             params={params}
-            omitir={["seccion", "vista", "month", "semana", "dia", "desde", "hasta", "qIngresos", "driverId", "pageIngresos"]}
+            omitir={["seccion", "vista", "month", "semana", "dia", "desde", "hasta", "qIngresos", "driverId", "servicioIngreso", "estadoIngreso", "pageIngresos"]}
           />
           <input type="hidden" name="seccion" value="ingresos" />
           <input type="hidden" name="vista" value={periodoIngresos.vista} />
@@ -939,6 +945,14 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
                 <TemporalField label="Hasta" kind="date" name="hasta" defaultValue={periodoIngresos.hasta} />
               </>
             ) : null}
+            <label>Servicio<select name="servicioIngreso" defaultValue={texto(params.servicioIngreso) ?? ""}>
+              <option value="">Todos los servicios</option>
+              {Object.entries(servicios).map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+            </select></label>
+            <label>Estado del ingreso<select name="estadoIngreso" defaultValue={texto(params.estadoIngreso) ?? ""}>
+              <option value="">Todos los estados</option>
+              {Object.entries(estadosDeIngreso).map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+            </select></label>
             <label>Buscar<input type="search" name="qIngresos" defaultValue={texto(params.qIngresos)} placeholder="Código, chofer o ruta" /></label>
             <label>Chofer
               <select name="driverId" defaultValue={texto(params.driverId) ?? ""}>
@@ -1025,11 +1039,11 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
 
       {seccion === "sueldos" ? (
       <section className="plain-card admin-section cont-sueldos" id="sueldos" aria-labelledby="cont-sueldos-titulo">
+        <h2 id="cont-sueldos-titulo">Sueldos de {mesLabel}</h2>
+        {!soloLectura && <RecorridoSueldos mes={mes} />}
         <header className="cont-seccion-cabeza">
           <div>
-            <h2 id="cont-sueldos-titulo">Sueldos de {mesLabel}</h2>
-            {!soloLectura && <Link className="ghost-button" href={`/admin/contabilidad/referencias?month=${mes}`}>Consultar planillas mensuales</Link>}
-            {!soloLectura && <Link className="button" href={`/admin/contabilidad/haberes?month=${mes}`}>Preparar liquidación y archivo BPN</Link>}
+            <h3>Pagos y adelantos del período</h3>
             <p className="muted">
               Lo pactado es el sueldo mensual de la ficha; lo pagado, los pagos con período {mesLabel}, aunque se hayan hecho
               después; los adelantos, la plata que ya se le entregó y se descuenta de ese sueldo. Días, servicios y horas salen

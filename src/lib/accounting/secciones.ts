@@ -28,7 +28,7 @@ export const ETIQUETA_SECCION: Record<Seccion, string> = {
 /** Los parámetros propios de cada tabla (los que agregó #461 y los de egresos de #192). */
 const PARAMETROS: Record<Exclude<Seccion, "resumen">, readonly string[]> = {
   dia: ["fecha"],
-  ingresos: ["vista", "semana", "dia", "desde", "hasta", "qIngresos", "driverId", "pageIngresos", "ordenIngresos", "dirIngresos", "colsIngresos"],
+  ingresos: ["vista", "semana", "dia", "desde", "hasta", "qIngresos", "driverId", "servicioIngreso", "estadoIngreso", "pageIngresos", "ordenIngresos", "dirIngresos", "colsIngresos"],
   sueldos: ["qSueldos", "rolSueldo", "estadoSueldo", "pageSueldos", "ordenSueldos", "dirSueldos", "colsSueldos"],
   egresos: ["gasto", "orden", "dir", "page"],
   concesiones: [],
@@ -84,7 +84,7 @@ export function filtrosDelMes(seccion: Seccion, params: Params) {
   const query = new URLSearchParams();
   if (seccion !== "resumen") query.set("seccion", seccion);
   const conservar: Record<Seccion, string[]> = {
-    resumen: ["pendientes"], dia: [], ingresos: ["qIngresos", "driverId", "ordenIngresos", "dirIngresos", "colsIngresos", "pageSize"],
+    resumen: ["pendientes"], dia: [], ingresos: ["qIngresos", "driverId", "servicioIngreso", "estadoIngreso", "ordenIngresos", "dirIngresos", "colsIngresos", "pageSize"],
     egresos: ["gasto", "orden", "dir"], sueldos: ["qSueldos", "rolSueldo", "estadoSueldo", "ordenSueldos", "dirSueldos", "colsSueldos", "pageSize"],
     concesiones: [], viajes: ["cliente", "q", "orden"]
   };

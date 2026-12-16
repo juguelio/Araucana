@@ -31,7 +31,7 @@ export function volverACobros(contexto: unknown, aviso?: string) {
   const ingresos = seccion === "ingresos";
   if (ingresos) {
     query.set("seccion", "ingresos");
-    for (const clave of ["vista", "semana", "dia", "desde", "hasta", "qIngresos", "driverId", "pageIngresos", "pageSize", "ordenIngresos", "dirIngresos", "colsIngresos"]) {
+    for (const clave of ["vista", "semana", "dia", "desde", "hasta", "qIngresos", "driverId", "servicioIngreso", "estadoIngreso", "pageIngresos", "pageSize", "ordenIngresos", "dirIngresos", "colsIngresos"]) {
       for (const valor of filtros.getAll(clave)) query.append(clave, valor);
     }
   } else {

@@ -1,3 +1,5 @@
+import { servicioDeCaja, servicios } from "./caja-detalle";
+import { estadoDeIngreso, estadosDeIngreso } from "./ingresos-por-servicio";
 import { ordenarEnMemoria, type OrdenDeListado } from "@/lib/admin/list-order";
 import { createDayPeriod, createMonthPeriod, createRangePeriod, createWeekPeriod } from "./period";
 import type { AccountingIncomeItem, AccountingPeriod } from "./types";
@@ -107,10 +109,12 @@ export function reservaSinChofer(ingreso: AccountingIncomeItem) {
 
 export function filtrarIngresos(
   ingresos: readonly AccountingIncomeItem[],
-  filtros: { q?: string; driverId?: string }
+  filtros: { q?: string; driverId?: string; servicio?: string; estado?: string }
 ) {
   const texto = normalizar(filtros.q ?? "");
   return ingresos.filter((ingreso) => {
+    if (filtros.servicio && Object.hasOwn(servicios, filtros.servicio) && servicioDeCaja(ingreso) !== filtros.servicio) return false;
+    if (filtros.estado && Object.hasOwn(estadosDeIngreso, filtros.estado) && estadoDeIngreso(ingreso) !== filtros.estado) return false;
     if (filtros.driverId) {
       const id = reservaSinChofer(ingreso) ? "sin-chofer" : ingreso.driverId;
       if (id !== filtros.driverId) return false;

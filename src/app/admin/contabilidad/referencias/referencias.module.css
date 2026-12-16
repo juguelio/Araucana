@@ -3,3 +3,28 @@
 .table th,.table td { text-align:left; padding:.6rem .7rem; border-bottom:1px solid #d8e1db; font-variant-numeric:tabular-nums; }
 .table thead { background:#eff4f1; } .table tr[data-control=true] { background:#f4f1e9; font-weight:650; }
 .table tr:target { outline:2px solid currentColor; scroll-margin-top:5rem; }
+
+.periodo { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:14px 24px; background:#eff5f1; color:#173e34; border:1px solid #cdded4; border-radius:16px; padding:clamp(16px,3vw,26px); }
+.periodo h2,.periodo p { margin:0; }
+.periodo p { margin-top:5px; }
+.periodos { width:100%; }
+.periodos summary { cursor:pointer; width:fit-content; }
+.periodos div { display:flex; flex-wrap:wrap; gap:8px 16px; padding-top:10px; }
+.periodos a[aria-current] { font-weight:700; }
+.vistas { display:flex; flex-wrap:wrap; gap:4px; background:#fff; padding:4px; border:1px solid var(--line); border-radius:12px; }
+.vistas a { flex:1 1 auto; text-align:center; min-height:44px; padding:12px; font-weight:650; border-radius:8px; text-decoration:none; color:var(--primary-deep); }
+.vistas a[aria-current] { background:#204e43; color:#fff; }
+.vistas small { margin-left:6px; font-size:.8rem; }
+.resultados { margin-block:.75rem; }
+.resultados p { font-size:.9rem; color:var(--ink-soft); }
+.resultados ul { list-style:none; margin:0; padding:0; max-height:14rem; overflow:auto; }
+.resultados button { width:100%; padding:.65rem; display:flex; justify-content:space-between; gap:1rem; border:0; border-bottom:1px solid var(--line); background:transparent; color:var(--ink); text-align:left; cursor:pointer; }
+.resultados button:hover,.resultados button[aria-pressed=true] { background:var(--primary-soft); }
+.salidas { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:1rem; }
+.salidas section { display:grid; align-content:start; justify-items:start; gap:12px; }
+.salidas :is(h2,p) { margin:0; }
+.revision { width:100%; padding:12px; background:#fff4df; border-radius:9px; color:#704215; }
+.revision ul { margin:.4rem 0 0; padding-inline-start:1.25rem; }
+.diferencias { list-style:none; margin:0; padding:0; }
+.diferencias li { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); gap:10px; padding:12px 0; border-bottom:1px solid var(--line); }
+.diferencias li div { display:grid; gap:4px; }

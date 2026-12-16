@@ -41,7 +41,7 @@ export default async function HaberesPage({ searchParams }: { searchParams: Prom
   const nuevas = borradores.filter(f => f.bpnCents > 0);
   const medios = Object.entries(canales) as [keyof typeof canales, string][];
   return <AdminShell role={actor.role} eyebrow="Contabilidad · Sueldos" title="Liquidación de haberes"
-    action={<Link className="ghost-button" href={"/admin/contabilidad?seccion=sueldos&month=" + month}>Volver a Sueldos</Link>}>
+    action={<div className="inline-actions"><Link className="ghost-button" href={"/admin/contabilidad/referencias?month=" + month}>Planillas mensuales</Link><Link className="ghost-button" href={"/admin/contabilidad?seccion=sueldos&month=" + month}>Volver a Sueldos</Link></div>}>
     <div className={s.cierre}>
       <section className={s.bloque}><div className={s.barra}><div><h2>{label}</h2>
         <p>{filas.length} recibos cargados · {cerrado ? "Mes cerrado" : revisar.length ? revisar.length + " para revisar" : "Mes abierto"}</p></div>

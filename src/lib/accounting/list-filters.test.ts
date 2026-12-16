@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { cobrosPorServicio } from "./ingresos-por-servicio";
 import { paginar } from "@/lib/admin/list-order";
 import {
   COLUMNAS_DE_INGRESOS_POR_DEFECTO,
@@ -73,6 +74,21 @@ describe("filtros de ingresos", () => {
     const cobro = ingreso({ source: "special-trip", driverId: null });
     expect(filtrarIngresos([cobro], { driverId: "sin-chofer" })).toEqual([]);
     expect(filtrarIngresos([cobro], {})).toEqual([cobro]);
+  });
+
+  it("el detalle reproduce los cobros vigentes por servicio y mantiene cada moneda", () => {
+    const aeropuerto = ingreso({ bookingMode: "AIRPORT" });
+    const usd = { ...aeropuerto, currency: "USD", amountCents: 1250 };
+    const cancelado = { ...aeropuerto, status: "CANCELLED" };
+    const confirmado = { ...aeropuerto, paymentStatus: null };
+    const especial = ingreso({ source: "special-trip", paymentStatus: "SEÑA" });
+    const todos = [aeropuerto, usd, cancelado, confirmado, especial];
+    const grupos = cobrosPorServicio(todos);
+    expect(grupos.get("aeropuerto")?.monedas).toEqual(new Map([["ARS",100000],["USD",1250]]));
+    expect(filtrarIngresos(todos, { servicio: "aeropuerto", estado: "cobrado" })).toEqual([aeropuerto, usd]);
+    expect(filtrarIngresos(todos, { estado: "confirmado" })).toEqual([confirmado]);
+    expect(filtrarIngresos(todos, { estado: "cancelado" })).toEqual([cancelado]);
+    expect(grupos.get("especiales")?.cantidad).toBe(1);
   });
 
   it("ordena por monto dentro de la misma moneda y pagina el resultado", () => {

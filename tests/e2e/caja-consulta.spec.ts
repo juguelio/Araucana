@@ -733,3 +733,24 @@ test("administración cierra el turno de otra persona y al cancelar devuelve la 
     actorId: id + "0", changes: { cashResponsible: { before: "SUPERADMIN", after: "Vale" } }
   });
 });
+test("el resumen mensual abre los cobros de aeropuerto y mantiene el filtro al volver de la reserva", async ({ page }) => {
+  const codigoReserva = "ARC-" + id.toUpperCase();
+  await db.reservation.update({ where: { id: id + "0" }, data: { code: codigoReserva } });
+  await entrar(page);
+  await page.goto("/admin/contabilidad?month=" + mes);
+  const servicio = page.getByRole("region", { name: "Cobros por servicio" }).getByRole("link", { name: /Aeropuerto/ });
+  await expect(servicio).toContainText("251.000,00");
+  await expect(servicio).toContainText("225,00");
+  await servicio.click();
+  await expect(page.locator("select[name=servicioIngreso]")).toHaveValue("aeropuerto");
+  await expect(page.locator("select[name=estadoIngreso]")).toHaveValue("cobrado");
+  await expect(page.locator(".cont-ingresos-total")).toContainText("9 movimientos");
+  const reserva = page.locator(`.cont-tabla-ingresos a[href*="/admin/reservas/${codigoReserva}"]`);
+  await reserva.click();
+  await page.getByRole("link", { name: /Volver a (Ingresos|Contabilidad|cobros)/i }).first().click();
+  await expect(page.locator("select[name=servicioIngreso]")).toHaveValue("aeropuerto");
+  await page.locator("select[name=estadoIngreso]").selectOption("confirmado");
+  await page.locator("form").filter({ has: page.locator("[name=qIngresos]") }).getByRole("button", { name: "Aplicar", exact: true }).click();
+  await expect(page.locator(".cont-ingresos-total")).toContainText("1 movimiento");
+  await expect(page.locator(".cont-ingresos-total")).toContainText("12.000,00");
+});
