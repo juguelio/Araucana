@@ -104,9 +104,14 @@ export async function assertMesAbierto(fecha: Date, db: Pick<typeof prisma, "acc
   }
 }
 
+/** Serializa cierre/reapertura y edición aun si todavía no existe la fila de cierre. */
+export async function bloquearPeriodo(tx: Pick<typeof prisma,"$executeRaw">, period: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(713281, hashtext(${period}))`;
+}
 export async function cerrarMes(period: string, note: string | null, actor?: AuditActor | null) {
   if (!/^\d{4}-\d{2}$/.test(period)) throw new Error("El mes tiene que venir como AAAA-MM.");
   return prisma.$transaction(async (tx) => {
+    await bloquearPeriodo(tx,period);
     const antes = await tx.accountingPeriodClose.findUnique({ where: { period } });
     if (estaCerrado(antes)) throw new Error(`${nombreDelMes(period)} ya estaba cerrado.`);
 
@@ -168,6 +173,7 @@ export async function reabrirMes(period: string, reason: string, hasta: Date | s
   }
 
   return prisma.$transaction(async (tx) => {
+    await bloquearPeriodo(tx,period);
     const antes = await tx.accountingPeriodClose.findUnique({ where: { period } });
     if (!estaCerrado(antes)) throw new Error(`${nombreDelMes(period)} no está cerrado.`);
 

@@ -62,7 +62,9 @@ test("corrige el adelanto, distribuye por canal y descarga el mismo lote sin reg
   const sheet = read(bytes).Sheets["Pago de haberes"];
   expect(sheet.A2.v).toBe("0000000000000000000001");
   expect(sheet.D2.v).toBe(60000.01);
-  expect(await (await page.request.get(href!)).body()).toEqual(bytes);
+  const again = page.waitForEvent("download");
+  await link.click();
+  expect(await readFile((await (await again).path())!)).toEqual(bytes);
   await expect(page.getByRole("button", { name: "Generar archivo BPN" })).toHaveCount(0);
   expect(await db.accountingEntry.count({ where: { salaryPeriod: period, userId: id } })).toBe(0);
 });

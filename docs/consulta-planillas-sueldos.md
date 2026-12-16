@@ -1,5 +1,7 @@
 # Planillas mensuales de referencia
 
+Para editar por persona o descargar la nómina PDF, ver [Planilla operativa de sueldos](./planilla-operativa-sueldos.md).
+
 Contabilidad → Sueldos → Consultar planillas mensuales. Sólo ADMIN/SUPERADMIN, incluso por URL directa. No es el importador contable ni el generador de lotes. No registra egresos ni acredita pagos. El contraste utiliza importes en centavos y sólo empareja nombres normalizados idénticos y únicos; los ambiguos quedan abiertos. Una diferencia cero en el total no prueba coincidencia fila por fila.
 
 ## Carga privada desde la plataforma (incluida en el despliegue)
