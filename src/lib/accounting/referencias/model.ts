@@ -1,7 +1,7 @@
 export const views = ["novedades", "distribucion", "bpn"] as const;
 export type View = typeof views[number];
 export const titles = { novedades: "Novedades para el contador", distribucion: "Distribución por canal", bpn: "Archivo para el BPN" };
-export type Line = { row: number; group: string; name: string; values: (string | number | null)[]; control?: boolean; annotation?: string };
+export type Line = { row: number; group: string; name: string; values: (string | number | null)[]; control?: boolean; annotation?: string; facts?: Partial<import("./working").Values> };
 export type Book = { hash: string; lines: Line[] };
 export type Reference = Record<View, Book>;
 export const prefix = "salary-reference:v1:";

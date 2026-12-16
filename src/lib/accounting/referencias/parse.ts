@@ -1,3 +1,4 @@
+import { explicitFacts } from "./working";
 import * as X from "xlsx";
 import JSZip from "jszip";
 import { inflateRawSync } from "node:zlib";
@@ -42,7 +43,8 @@ export async function parse(view: View, period: string, bytes: Buffer): Promise<
     if (!d || d.y !== +period.slice(0,4) || d.m !== +period.slice(5) || !norm(text(rows[2]?.[0])).startsWith("personal")) invalid();
     rows.slice(2).forEach((r,i) => { if (!r.length) return; const name = clean(text(r[0]));
       if (!r.slice(1).some(x=>x != null)) { group = name; return; }
-      lines.push({row:i+3,group,name,values:r.slice(1).filter(v=>v!=null).map(v=>clean(text(v)))});
+      const notes=r.slice(1).filter(v=>v!=null).map(v=>text(v));
+      lines.push({row:i+3,group,name,values:notes.map(clean),facts:explicitFacts(notes.join(" ; "))});
     });
   } else if (view === "distribucion") {
     if (!monthLabel(rows[0]?.[0]) || norm(text(rows[2]?.[0])) !== "nombre" || norm(text(rows[2]?.[3])) !== "a depositar") invalid();
