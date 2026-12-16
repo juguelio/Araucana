@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
 
 const isolatedDatabaseUrl = process.env.E2E_DATABASE_URL;
@@ -40,6 +41,6 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 120_000,
     // The app under test always talks to the isolated database, whatever .env says.
-    env: { DATABASE_URL: isolatedDatabaseUrl }
+    env: { DATABASE_URL: isolatedDatabaseUrl, PAYROLL_REFERENCE_IMPORT_ENABLED: "true", PAYROLL_REFERENCE_KEY: randomBytes(32).toString("hex") }
   }
 });

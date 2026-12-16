@@ -1,0 +1,5 @@
+.table { overflow-x:auto; }
+.table table { width:100%; border-collapse:collapse; font-size:.92rem; }
+.table th,.table td { text-align:left; padding:.6rem .7rem; border-bottom:1px solid #d8e1db; font-variant-numeric:tabular-nums; }
+.table thead { background:#eff4f1; } .table tr[data-control=true] { background:#f4f1e9; font-weight:650; }
+.table tr:target { outline:2px solid currentColor; scroll-margin-top:5rem; }

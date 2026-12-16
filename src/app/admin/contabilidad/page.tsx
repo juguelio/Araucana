@@ -1028,6 +1028,7 @@ export default async function AccountingPage({ searchParams }: AccountingPagePro
         <header className="cont-seccion-cabeza">
           <div>
             <h2 id="cont-sueldos-titulo">Sueldos de {mesLabel}</h2>
+            {!soloLectura && <Link className="ghost-button" href={`/admin/contabilidad/referencias?month=${mes}`}>Consultar planillas mensuales</Link>}
             {!soloLectura && <Link className="button" href={`/admin/contabilidad/haberes?month=${mes}`}>Preparar liquidación y archivo BPN</Link>}
             <p className="muted">
               Lo pactado es el sueldo mensual de la ficha; lo pagado, los pagos con período {mesLabel}, aunque se hayan hecho
